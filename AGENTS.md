@@ -797,7 +797,8 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   zona segura se oculta; Mystery, ¡HIT! y Ranking pasan por encima. Escena: entra girando, focos del aro corriendo, flecha
   que aletea con «clac» por rebanada (`tick`), cae → la ganadora brilla y las demás se apagan, a 1.1 s cartel «¡Salió!» con
   rayos + confeti + fanfarria (7 s) y luego «Salió: X» abajo. «Quitar la que salga» (la ganadora deja la lista; «Regresar
-  todas») y «Ocultar sola al terminar». Acciones `roulette_visible|settings|options|paste|shuffle|spin|restore|clear_history`.
+  todas») y «Ocultar sola al terminar». «Reiniciar» (`roulette_reset`) la deja neutral: sin resultado ni ganadora brillando, derecha; las
+  opciones, las quitadas y el historial se quedan. Acciones `roulette_visible|settings|options|paste|shuffle|spin|restore|clear_history|reset`.
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

@@ -875,12 +875,27 @@ export const removeLiveOverlayScene = (token: string, id: string) =>
     scenes: state.scenes.filter((s) => s.id !== id),
   }));
 
-/** Limpia todo el stack de escenas. */
+/** Limpia todo el stack de escenas (la ruleta solo se oculta: sus opciones se quedan). */
 export const clearLiveOverlayScenes = (token: string) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
     counters: state.counters,
-    scenes: [],
+    scenes: state.scenes.filter((s) => s.type === "roulette").map((s) => ({ ...s, visible: false })),
+  }));
+
+/**
+ * Cambia UNA escena por id leyendo la actual (la ruleta: lib/live-overlay/rouletteServer.ts). `build` recibe la escena
+ * que hay (o undefined) y regresa la nueva; puede lanzar un error para no guardar nada.
+ */
+export const updateLiveOverlayScene = (
+  token: string,
+  id: string,
+  build: (existing: LiveOverlayScene | undefined) => LiveOverlayScene
+) =>
+  updateState(token, (state) => ({
+    currentCard: state.currentCard,
+    counters: state.counters,
+    scenes: upsertScene(state.scenes, build(state.scenes.find((s) => s.id === id))),
   }));
 
 /** Dispara el sello one-shot (ej. "¡VENDIDO!"). */

@@ -78,6 +78,17 @@ import {
   startWordGame,
   undoWordGame,
 } from "@/lib/live-stream/wordGame";
+import {
+  RouletteError,
+  clearRouletteHistory,
+  pasteRouletteOptions,
+  restoreRouletteOptions,
+  setRouletteOptions,
+  setRouletteSettings,
+  setRouletteVisible,
+  shuffleRouletteOptions,
+  spinRoulette,
+} from "@/lib/live-overlay/rouletteServer";
 import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
@@ -315,6 +326,15 @@ export type OverlayAction =
   | { action: "duel_cancel"; token: string }
   | { action: "duel_rematch"; token: string }
   | { action: "duel_reset"; token: string }
+  // Ruleta (lib/live-overlay/rouletteServer.ts).
+  | { action: "roulette_visible"; token: string; visible: boolean | "toggle" }
+  | { action: "roulette_settings"; token: string; settings: Record<string, unknown> }
+  | { action: "roulette_options"; token: string; options: unknown }
+  | { action: "roulette_paste"; token: string; text: string; replace?: boolean }
+  | { action: "roulette_shuffle"; token: string }
+  | { action: "roulette_spin"; token: string }
+  | { action: "roulette_restore"; token: string }
+  | { action: "roulette_clear_history"; token: string }
   // «Adivina la palabra» (lib/live-stream/wordGame.ts).
   | { action: "word_active"; token: string; active: boolean | "toggle" }
   | { action: "word_settings"; token: string; settings: Record<string, unknown> }
@@ -334,6 +354,8 @@ export type OverlayAction =
 
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
+  // La ruleta tiene sus acciones (roulette_*): trigger_scene le borraría las opciones.
+  if (normalized === "roulette") return null;
   return LIVE_OVERLAY_SCENE_TYPES.includes(normalized) ? normalized : null;
 };
 
@@ -444,7 +466,7 @@ export async function executeLiveOverlayAction(
     if (error instanceof LiveOverlayCounterError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
-    if (error instanceof ColorBreakError || error instanceof DuelError || error instanceof WordGameError) {
+    if (error instanceof ColorBreakError || error instanceof DuelError || error instanceof WordGameError || error instanceof RouletteError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     throw error;
@@ -842,6 +864,30 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       nextState = await getLiveOverlayState(overlayToken);
       break;
     }
+    case "roulette_visible":
+      nextState = await setRouletteVisible(overlayToken, body.visible === "toggle" ? "toggle" : body.visible === true);
+      break;
+    case "roulette_settings":
+      nextState = await setRouletteSettings(overlayToken, body.settings ?? {});
+      break;
+    case "roulette_options":
+      nextState = await setRouletteOptions(overlayToken, body.options);
+      break;
+    case "roulette_paste":
+      nextState = await pasteRouletteOptions(overlayToken, String(body.text ?? ""), body.replace === true);
+      break;
+    case "roulette_shuffle":
+      nextState = await shuffleRouletteOptions(overlayToken);
+      break;
+    case "roulette_spin":
+      nextState = await spinRoulette(overlayToken);
+      break;
+    case "roulette_restore":
+      nextState = await restoreRouletteOptions(overlayToken);
+      break;
+    case "roulette_clear_history":
+      nextState = await clearRouletteHistory(overlayToken);
+      break;
     case "word_active":
     case "word_settings":
     case "word_list":

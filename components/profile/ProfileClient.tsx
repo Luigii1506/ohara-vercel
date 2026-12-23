@@ -45,6 +45,8 @@ import { Badge, Button, DisplayTitle, PageSheet, ResponsiveModal, SheetCap, Skel
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 import { PurchaseLog } from "@/components/profile/PurchaseLog";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { useQueryClient } from "@tanstack/react-query";
+import { PENDING_REWARDS_KEY } from "@/components/oh/shell/PendingRewards";
 import { tx as txl, type Lang } from "@/lib/i18n/lang";
 import { berryMoveLabel } from "@/lib/profile/i18n";
 
@@ -203,6 +205,7 @@ export default function ProfileClient() {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [party, setParty] = useState<Celebration | null>(null);
   const wasPending = useRef(false);
+  const queryClient = useQueryClient();
 
   const celebrate = useCallback((title: string, amount: number | null) => {
     setParty({ id: Date.now(), title, amount });
@@ -219,14 +222,26 @@ export default function ProfileClient() {
       wasPending.current = Boolean(next.pending);
       setProfile(next);
       setError(null);
+      // El punto dorado del menú («por reclamar») se pone al día con lo que acaba de pasar aquí.
+      void queryClient.invalidateQueries({ queryKey: PENDING_REWARDS_KEY });
     } catch (e) {
       setError(e instanceof Error ? e.message : tx("No pudimos cargar tu perfil", "We couldn’t load your profile"));
     }
-  }, [celebrate, tx]);
+  }, [celebrate, tx, queryClient]);
 
   useEffect(() => {
     if (status === "authenticated") void load();
   }, [status, load]);
+
+  // Llegó desde el aviso del menú (/perfil#ganar): el perfil carga después, así que bajamos a mano UNA vez.
+  const scrolledToHash = useRef(false);
+  useEffect(() => {
+    if (!profile || scrolledToHash.current) return;
+    scrolledToHash.current = true;
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [profile]);
 
   // Mientras espera su «!cuenta», revisa cada 4 s (solo con la pestaña a la vista).
   const pendingCode = profile?.pending?.code ?? null;
@@ -702,6 +717,7 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
           <Button
             size="lg"
             block
+            className={cn(!daily.claimedToday && "oh-claim-glow")}
             disabled={daily.claimedToday || busy}
             onClick={async () => {
               setBusy(true);
@@ -1033,6 +1049,7 @@ function EarnTile({
   children,
   done,
   locked,
+  claimable,
   index,
 }: {
   icon: LucideIcon;
@@ -1041,6 +1058,8 @@ function EarnTile({
   children: ReactNode;
   done?: boolean;
   locked?: boolean;
+  /** Ya lo ganó y falta tocar «Reclamar»: brilla en dorado. */
+  claimable?: boolean;
   index: number;
 }) {
   const { tx } = useI18n();
@@ -1053,6 +1072,7 @@ function EarnTile({
           done
             ? "border-oh-ok/25 bg-oh-ok-soft/60"
             : "border-oh-line bg-oh-surface shadow-oh-xs hover:border-oh-border-strong hover:shadow-oh-card",
+          claimable && "oh-claim-glow",
         )}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 sm:w-full">
@@ -1154,6 +1174,7 @@ function EarnGrid({
         title={tx("Ven a los lives", "Come to the lives")}
         reward={tx(`+${LIVE_BERRIES} por live`, `+${LIVE_BERRIES} per live`)}
         locked={!linked}
+        claimable={linked && Boolean(lives.claimable)}
         index={1}
       >
         {linked ? (
@@ -1212,6 +1233,7 @@ function EarnGrid({
         reward={tx(`+${ADDRESS_BONUS} una vez`, `+${ADDRESS_BONUS} one time`)}
         done={address === "claimed"}
         locked={!linked}
+        claimable={linked && address === "ready"}
         index={2}
       >
         {address === "claimed" ? (
@@ -1250,6 +1272,7 @@ function EarnGrid({
         title={tx("Vincula Palmstreet", "Link Palmstreet")}
         reward={tx(`+${LINK_BONUS} una vez`, `+${LINK_BONUS} one time`)}
         done={linked && linkBonus !== "ready"}
+        claimable={linked && linkBonus === "ready"}
         index={3}
       >
         {linked && linkBonus === "ready" ? (

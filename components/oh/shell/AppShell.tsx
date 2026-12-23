@@ -31,6 +31,7 @@ import { IconButton, Segmented } from "@/components/oh/primitives";
 import { Sheet } from "@/components/oh/overlays";
 import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/components/oh/shell/nav";
 import { OharaLogo } from "@/components/oh/OharaLogo";
+import { RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
 
 /**
  * Marco de la web pública (Tema Ohara, docs/diseno.md: barra azul marino = navegación e identidad). Dos versiones:
@@ -185,6 +186,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
   const { lang, tx } = useI18n();
   const isAdmin = role === "ADMIN";
   const items = PRIMARY_NAV.filter((item) => !item.private || userId);
+  const pending = usePendingRewards();
 
   return (
     <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-10 bg-oh-bar px-6 text-oh-on-bar md:flex lg:px-10">
@@ -308,17 +310,26 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
         ) : userId ? (
           <RP.Root>
             <RP.Trigger asChild>
-              <button type="button" aria-label={tx("Mi cuenta", "My account")} className="oh-press rounded-full ring-2 ring-transparent hover:ring-oh-gold">
+              <button type="button" aria-label={tx("Mi cuenta", "My account")} className="oh-press relative rounded-full ring-2 ring-transparent hover:ring-oh-gold">
                 <Avatar size={40} />
+                <RewardDot className="right-0 top-0" />
               </button>
             </RP.Trigger>
             <RP.Portal>
-              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[300px] rounded-oh-modal border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[320px] rounded-oh-modal border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+                {hasRewardsCallout(pending) ? (
+                  <RP.Close asChild>
+                    <RewardsCallout pending={pending} className="mb-1.5" />
+                  </RP.Close>
+                ) : null}
                 {MORE_NAV.map((item) => (
                   <RP.Close asChild key={item.href}>
-                    <Link href={item.href} className="flex flex-col rounded-oh-control px-3 py-2.5 transition-colors hover:bg-oh-muted">
-                      <span className="text-sm font-semibold">{tx(item.label, item.labelEn)}</span>
-                      <span className="text-xs text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
+                    <Link href={item.href} className="flex items-center gap-3 rounded-oh-control px-3 py-2.5 transition-colors hover:bg-oh-muted">
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-sm font-semibold">{tx(item.label, item.labelEn)}</span>
+                        <span className="text-xs text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
+                      </span>
+                      {item.href === "/perfil" ? <RewardPill /> : null}
                     </Link>
                   </RP.Close>
                 ))}
@@ -361,8 +372,9 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
         {loading ? (
           <span className="h-9 w-9 rounded-full bg-oh-bar-field" />
         ) : userId ? (
-          <button type="button" aria-label={tx("Mi cuenta y más opciones", "My account and more")} onClick={onMore} className="oh-press rounded-full">
+          <button type="button" aria-label={tx("Mi cuenta y más opciones", "My account and more")} onClick={onMore} className="oh-press relative rounded-full">
             <Avatar size={36} />
+            <RewardDot className="-right-0.5 -top-0.5" />
           </button>
         ) : (
           <button
@@ -426,8 +438,9 @@ export function BottomTabs({ onMore, onLogin }: { onMore: () => void; onLogin: (
           onClick={onMore}
           className="oh-press flex flex-col items-center justify-center gap-1 text-[11.5px] font-semibold text-oh-subtle"
         >
-          <span className="flex h-8 w-14 items-center justify-center">
+          <span className="relative flex h-8 w-14 items-center justify-center">
             <MoreHorizontal className="h-5 w-5" aria-hidden />
+            <RewardDot tone="surface" className="right-3 top-0.5" />
           </span>
           {tx("Más", "More")}
         </button>
@@ -441,6 +454,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
   const { data } = useSession();
   const isAdmin = role === "ADMIN";
   const { tx } = useI18n();
+  const pending = usePendingRewards();
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={tx("Más", "More")} full>
       <div className="flex flex-col gap-7 pt-1">
@@ -466,16 +480,23 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
           </button>
         )}
 
+        {userId && hasRewardsCallout(pending) ? (
+          <RewardsCallout pending={pending} onClick={() => onOpenChange(false)} className="-mt-3 p-3.5" />
+        ) : null}
+
         <div className="flex flex-col">
           {MORE_NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => onOpenChange(false)}
-              className="oh-press flex min-h-[60px] flex-col justify-center border-b border-oh-border/70 px-1 last:border-b-0"
+              className="oh-press flex min-h-[60px] items-center gap-3 border-b border-oh-border/70 px-1 last:border-b-0"
             >
-              <span className="text-base font-semibold">{tx(item.label, item.labelEn)}</span>
-              <span className="text-[13px] text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
+              <span className="flex min-w-0 flex-1 flex-col justify-center">
+                <span className="text-base font-semibold">{tx(item.label, item.labelEn)}</span>
+                <span className="text-[13px] text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
+              </span>
+              {item.href === "/perfil" ? <RewardPill /> : null}
             </Link>
           ))}
         </div>

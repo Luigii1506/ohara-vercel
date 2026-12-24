@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Palmtree } from "lucide-react";
 import type { LiveOverlayChatItem, LiveOverlayScene } from "@/lib/live-overlay/types";
 import { PALM } from "@/components/live-overlay/overlayTheme";
 import { overlayNow } from "@/lib/live-overlay/clock";
 import { TikTokGlyph } from "@/components/live-stream/PlatformIcon";
 import {
-  CHAT_SIZES,
+  chatSizing,
   chatBox,
   unifiedChatFromScenes,
   visibleChatItems,
@@ -98,6 +98,25 @@ function Avatar({ item, size }: { item: LiveOverlayChatItem; size: number }) {
   );
 }
 
+/** Color del @ sobre el video (sin fondo o con sombra): cian de TikTok / lima de la palmera. */
+const NAME_ON_VIDEO: Record<ChatPlatform, string> = { tiktok: "#25F4EE", palmstreet: PALM.lime };
+
+/** Contorno de letra que se lee sobre cualquier cámara (crece con la letra). */
+const videoTextShadow = (font: number) => {
+  const w = Math.max(1, Math.round(font / 12));
+  return [
+    `${w}px 0 0 ${PALM.ink}`,
+    `-${w}px 0 0 ${PALM.ink}`,
+    `0 ${w}px 0 ${PALM.ink}`,
+    `0 -${w}px 0 ${PALM.ink}`,
+    `${w}px ${w}px 0 ${PALM.ink}`,
+    `-${w}px -${w}px 0 ${PALM.ink}`,
+    `${w}px -${w}px 0 ${PALM.ink}`,
+    `-${w}px ${w}px 0 ${PALM.ink}`,
+    `0 ${w * 2}px ${w * 4}px rgba(0,0,0,.55)`,
+  ].join(", ");
+};
+
 /** Un comentario (sin posición): lo usan el overlay y la vista previa del panel. */
 export function ChatBubble({
   item,
@@ -110,7 +129,7 @@ export function ChatBubble({
   ageMs: number;
   fromLeft: boolean;
 }) {
-  const size = CHAT_SIZES.find((s) => s.id === settings.size) ?? CHAT_SIZES[1];
+  const size = chatSizing(settings.fontPx);
   const platform: ChatPlatform = item.platform ?? "tiktok";
   const lifeMs = settings.lifeSec * 1000;
   // La edad AL APARECER: los retrasos no deben cambiar después (cambiarlos mueve la animación a la mitad).
@@ -118,70 +137,106 @@ export function ChatBubble({
   // Todo en el shorthand (con su retraso): mezclar animation + animationDelay confunde a React al cambiar.
   const animations = [`${fromLeft ? IN_L : IN_R} .45s cubic-bezier(.2,.9,.25,1.15) ${-Math.min(bornAge, 450)}ms both`];
   if (lifeMs > 0) animations.push(`${OUT} ${FADE_MS}ms ease ${lifeMs - FADE_MS - bornAge}ms forwards`);
-  const badge = Math.round(size.avatar * 0.62);
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "flex-start",
-        gap: Math.round(size.font * 0.5),
-        maxWidth: "100%",
-        alignSelf: fromLeft ? "flex-start" : "flex-end",
-        boxSizing: "border-box",
+  const card = settings.look === "card";
+  // Sobre el video (transparente / sombra) la foto va un poco más chica: tapa menos.
+  const avatar = card ? size.avatar : Math.round(size.avatar * 0.85);
+  const badge = Math.round(avatar * 0.62);
+
+  const look: CSSProperties = card
+    ? {
         padding: `${Math.round(size.font * 0.42)}px ${Math.round(size.font * 0.6)}px`,
         background: PALM.white,
         color: PALM.ink,
         border: `3px solid ${PALM.ink}`,
         borderRadius: Math.round(size.font * 0.8),
         boxShadow: `0 0 0 3px ${PALM.white}, 4px 4px 0 3px ${PALM.ink}`,
+      }
+    : settings.look === "shade"
+      ? {
+          padding: `${Math.round(size.font * 0.3)}px ${Math.round(size.font * 0.55)}px`,
+          background: "rgba(14,14,14,.55)",
+          color: PALM.white,
+          borderRadius: Math.round(size.font * 0.6),
+          textShadow: `0 1px 2px rgba(0,0,0,.7)`,
+        }
+      : { padding: `${Math.round(size.font * 0.12)}px 0`, color: PALM.white, textShadow: videoTextShadow(size.font) };
+
+  const icon = settings.showAvatars ? (
+    <span style={{ position: "relative", flexShrink: 0 }}>
+      <Avatar item={item} size={avatar} />
+      <span style={{ position: "absolute", right: -badge * 0.3, bottom: -badge * 0.25 }}>
+        <ChatPlatformBadge platform={platform} size={badge} />
+      </span>
+    </span>
+  ) : (
+    <span style={{ paddingTop: Math.round(size.font * 0.08), flexShrink: 0 }}>
+      <ChatPlatformBadge platform={platform} size={Math.round(size.font * 1.25)} />
+    </span>
+  );
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: card ? "flex-start" : "center",
+        gap: Math.round(size.font * 0.5),
+        maxWidth: "100%",
+        alignSelf: fromLeft ? "flex-start" : "flex-end",
+        boxSizing: "border-box",
+        ...look,
         animation: animations.join(", "),
       }}
     >
-      {settings.showAvatars ? (
-        <span style={{ position: "relative", flexShrink: 0 }}>
-          <Avatar item={item} size={size.avatar} />
-          <span style={{ position: "absolute", right: -badge * 0.3, bottom: -badge * 0.25 }}>
-            <ChatPlatformBadge platform={platform} size={badge} />
-          </span>
+      {icon}
+      {card ? (
+        <span style={{ minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
+          {item.user ? (
+            <span
+              style={{
+                fontSize: Math.round(size.font * 0.78),
+                fontWeight: 900,
+                fontStyle: "italic",
+                color: platform === "tiktok" ? "#E8264A" : PALM.ink,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              @{item.user}
+            </span>
+          ) : null}
+          <span style={{ fontSize: size.font, fontWeight: 700, overflowWrap: "anywhere", ...clamp3 }}>{item.text}</span>
         </span>
       ) : (
-        <span style={{ paddingTop: Math.round(size.font * 0.08) }}>
-          <ChatPlatformBadge platform={platform} size={Math.round(size.font * 1.25)} />
+        // Como cualquier chat en vivo: «@usuario  mensaje» en el mismo renglón (ocupa menos alto). SIN overflow: hidden
+        // (recortaría el contorno de la letra): el texto se acorta antes, a lo que cabe en ~3 renglones.
+        <span style={{ minWidth: 0, fontSize: size.font, fontWeight: 800, lineHeight: 1.2, overflowWrap: "anywhere" }}>
+          {item.user ? (
+            <span style={{ color: NAME_ON_VIDEO[platform], fontWeight: 900, marginRight: Math.round(size.font * 0.35) }}>@{item.user}</span>
+          ) : null}
+          {fitText(item.text, (item.user ? item.user.length + 2 : 0), settings.width, size.font, showIcon(settings, avatar, size.font))}
         </span>
       )}
-      <span style={{ minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
-        {item.user ? (
-          <span
-            style={{
-              fontSize: Math.round(size.font * 0.78),
-              fontWeight: 900,
-              fontStyle: "italic",
-              color: platform === "tiktok" ? "#E8264A" : PALM.ink,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            @{item.user}
-          </span>
-        ) : null}
-        <span
-          style={{
-            fontSize: size.font,
-            fontWeight: 700,
-            overflowWrap: "anywhere",
-            display: "-webkit-box",
-            WebkitLineClamp: 3,
-            WebkitBoxOrient: "vertical",
-            overflow: "hidden",
-          }}
-        >
-          {item.text}
-        </span>
-      </span>
     </div>
   );
 }
+
+/** Ancho que ocupa la foto o el ícono (más su separación), para saber cuánto texto cabe. */
+const showIcon = (settings: ChatSettings, avatar: number, font: number) =>
+  (settings.showAvatars ? avatar : Math.round(font * 1.25)) + Math.round(font * 0.5);
+
+/**
+ * Acorta el mensaje a lo que cabe en ~3 renglones (con «…»), sin recortar con CSS: el contorno de la letra se sale de
+ * su caja y `overflow: hidden` lo cortaba (orilla de la primera letra y abajo del último renglón).
+ */
+function fitText(text: string, used: number, width: number, font: number, icon: number) {
+  const perLine = Math.max(8, Math.floor((width - icon) / (font * 0.56)));
+  const max = Math.max(12, perLine * 3 - used);
+  const chars = Array.from(text); // no partir emojis a la mitad
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join("").trimEnd()}…`;
+}
+
+const clamp3: CSSProperties = { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" };
 
 /** La columna de comentarios (sin posición absoluta: el overlay y la vista previa la colocan). */
 export function ChatColumn({ items, settings, now }: { items: LiveOverlayChatItem[]; settings: ChatSettings; now: number }) {
@@ -194,7 +249,7 @@ export function ChatColumn({ items, settings, now }: { items: LiveOverlayChatIte
         display: "flex",
         flexDirection: "column",
         justifyContent: box.anchor === "top" ? "flex-start" : "flex-end",
-        gap: 8,
+        gap: settings.look === "card" ? 8 : 5,
       }}
     >
       {items.map((item) => {

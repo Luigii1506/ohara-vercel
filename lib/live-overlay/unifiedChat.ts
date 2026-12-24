@@ -14,8 +14,9 @@ export const CHAT_SCENE_ID = "chat";
 
 export type ChatPlatform = "palmstreet" | "tiktok";
 export type ChatCorner = "tl" | "tr" | "bl" | "br";
-export type ChatSize = "s" | "m" | "l";
 export type ChatPlatforms = "both" | ChatPlatform;
+/** Cómo se ve cada comentario (dueño 2026-12-24: «transparentes como cualquier chat en vivo, que no tapen»). */
+export type ChatLook = "clear" | "shade" | "card";
 
 export const CHAT_CORNERS: { id: ChatCorner; label: string }[] = [
   { id: "tl", label: "Arriba a la izquierda" },
@@ -23,10 +24,24 @@ export const CHAT_CORNERS: { id: ChatCorner; label: string }[] = [
   { id: "bl", label: "Abajo a la izquierda" },
   { id: "br", label: "Abajo a la derecha" },
 ];
-export const CHAT_SIZES: { id: ChatSize; label: string; font: number; avatar: number }[] = [
-  { id: "s", label: "Chica", font: 15, avatar: 24 },
-  { id: "m", label: "Mediana", font: 18, avatar: 30 },
-  { id: "l", label: "Grande", font: 22, avatar: 36 },
+/** Tamaño de letra libre en px del lienzo (dueño 2026-12-24: «tamaño libre»); atajos para lo de siempre. */
+export const CHAT_FONT_MIN = 12;
+export const CHAT_FONT_MAX = 36;
+export const CHAT_FONT_PRESETS: { label: string; px: number }[] = [
+  { label: "Chica", px: 15 },
+  { label: "Mediana", px: 18 },
+  { label: "Grande", px: 22 },
+  { label: "Enorme", px: 28 },
+];
+/** Los tamaños de antes (`size: "s" | "m" | "l"`), para leer lo que ya estaba guardado. */
+const LEGACY_SIZES: Record<string, number> = { s: 15, m: 18, l: 22 };
+
+/** Letra y foto a partir del tamaño de letra (la foto crece con ella: 18 px → 30 px). */
+export const chatSizing = (fontPx: number) => ({ font: fontPx, avatar: Math.round(fontPx * 1.65) });
+export const CHAT_LOOKS: { id: ChatLook; label: string; hint: string }[] = [
+  { id: "clear", label: "Transparente", hint: "Sin fondo: letra blanca con contorno, casi no tapa." },
+  { id: "shade", label: "Sombra", hint: "Franja oscura medio transparente: se lee sobre fondos claros." },
+  { id: "card", label: "Burbuja", hint: "Tarjeta blanca: se ve mucho, tapa más." },
 ];
 export const CHAT_PLATFORM_CHOICES: { id: ChatPlatforms; label: string }[] = [
   { id: "both", label: "Las dos" },
@@ -61,7 +76,9 @@ export type ChatSettings = {
   maxVisible: number;
   /** Segundos que dura cada mensaje (0 = no se va solo). */
   lifeSec: number;
-  size: ChatSize;
+  /** Tamaño de letra (px del lienzo, CHAT_FONT_MIN–MAX). */
+  fontPx: number;
+  look: ChatLook;
   platforms: ChatPlatforms;
   /** Números sueltos («1», «2️⃣», «B»): votos de encuestas, picks del duelo. */
   hideNumbers: boolean;
@@ -86,7 +103,8 @@ export const createDefaultChatSettings = (): ChatSettings => ({
   width: 340,
   maxVisible: 5,
   lifeSec: 30,
-  size: "m",
+  fontPx: 18,
+  look: "clear",
   platforms: "both",
   hideNumbers: true,
   hideCommands: true,
@@ -116,7 +134,13 @@ export function normalizeChatSettings(raw: unknown, base: ChatSettings = createD
     width: intIn(r.width, CHAT_WIDTH_MIN, CHAT_WIDTH_MAX, base.width),
     maxVisible: intIn(r.maxVisible, CHAT_VISIBLE_MIN, CHAT_VISIBLE_MAX, base.maxVisible),
     lifeSec: lifeIn(r.lifeSec, base.lifeSec),
-    size: CHAT_SIZES.some((s) => s.id === r.size) ? (r.size as ChatSize) : base.size,
+    fontPx: intIn(
+      r.fontPx ?? (typeof r.size === "string" ? LEGACY_SIZES[r.size] : undefined),
+      CHAT_FONT_MIN,
+      CHAT_FONT_MAX,
+      base.fontPx
+    ),
+    look: CHAT_LOOKS.some((l) => l.id === r.look) ? (r.look as ChatLook) : base.look,
     platforms: CHAT_PLATFORM_CHOICES.some((p) => p.id === r.platforms) ? (r.platforms as ChatPlatforms) : base.platforms,
     hideNumbers: bool(r.hideNumbers, base.hideNumbers),
     hideCommands: bool(r.hideCommands, base.hideCommands),
@@ -188,5 +212,27 @@ export function chatBox(settings: Pick<ChatSettings, "corner" | "offsetX" | "off
     top: top ? settings.offsetY : undefined,
     bottom: top ? undefined : settings.offsetY,
     anchor: top ? "top" : "bottom",
+  };
+}
+
+/**
+ * Arrastrar el chat en la vista previa (dueño 2026-12-24): de la caja suelta en px del lienzo (`left`/`top` de su orilla
+ * de arriba a la izquierda, con su alto medido) a esquina + separaciones. La esquina es la del cuadrante donde cae su
+ * centro, así queda pegada a la orilla más cercana y crece hacia el lado correcto (abajo crece hacia arriba).
+ */
+export function placeChatBox(
+  rect: { left: number; top: number; width: number; height: number },
+  canvas: { width: number; height: number }
+): Pick<ChatSettings, "corner" | "offsetX" | "offsetY"> {
+  const left = Math.min(Math.max(0, rect.left), Math.max(0, canvas.width - rect.width));
+  const top = Math.min(Math.max(0, rect.top), Math.max(0, canvas.height - rect.height));
+  const onLeft = left + rect.width / 2 < canvas.width / 2;
+  const onTop = top + rect.height / 2 < canvas.height / 2;
+  const offsetX = onLeft ? left : canvas.width - left - rect.width;
+  const offsetY = onTop ? top : canvas.height - top - rect.height;
+  return {
+    corner: onTop ? (onLeft ? "tl" : "tr") : onLeft ? "bl" : "br",
+    offsetX: Math.round(Math.min(CHAT_OFFSET_X_MAX, Math.max(0, offsetX))),
+    offsetY: Math.round(Math.min(CHAT_OFFSET_Y_MAX, Math.max(0, offsetY))),
   };
 }

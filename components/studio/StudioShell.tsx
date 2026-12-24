@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import {
+  BellRing,
   ArrowLeft,
   Bot,
   Moon,
@@ -55,6 +56,7 @@ const ICONS: Record<StudioSectionKey, Icon> = {
   clientes: Users,
   ranking: Crown,
   berries: Coins,
+  notificaciones: BellRing,
   archivos: FolderOpen,
   historial: History,
   muse: Bot,

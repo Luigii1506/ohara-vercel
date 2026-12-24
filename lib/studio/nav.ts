@@ -6,7 +6,7 @@
 
 export const STUDIO_HOME = "/studio/en-vivo";
 
-export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "berries" | "archivos" | "historial" | "muse" | "ajustes";
+export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "berries" | "notificaciones" | "archivos" | "historial" | "muse" | "ajustes";
 
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
@@ -83,6 +83,19 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { href: "/studio/berries/premios", label: "Premios" },
       { href: "/studio/berries/saldos", label: "Saldos" },
       { href: "/studio/berries/vincular", label: "Vincular" },
+    ],
+  },
+  // Notificaciones a los teléfonos con la app (dueño 2026-12-24).
+  {
+    key: "notificaciones",
+    group: "ventas",
+    href: "/studio/notificaciones",
+    label: "Notificaciones",
+    hint: "Mensajes a los teléfonos con la app, a quién le llegan y las automáticas (Berries por reclamar)",
+    tabs: [
+      { href: "/studio/notificaciones", label: "Mandar" },
+      { href: "/studio/notificaciones/personas", label: "Personas" },
+      { href: "/studio/notificaciones/automaticas", label: "Automáticas" },
     ],
   },
   { key: "clientes", group: "ventas", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },

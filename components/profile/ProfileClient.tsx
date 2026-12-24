@@ -44,6 +44,7 @@ import {
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
 import { Badge, Button, DisplayTitle, PageSheet, ResponsiveModal, SheetCap, Skeleton } from "@/components/oh";
 import { InstallAppCard, useShowInstallEntry } from "@/components/pwa/InstallAppButton";
+import { PushSettingsCard, usePushAvailable } from "@/components/push/PushSettings";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 import { PurchaseLog } from "@/components/profile/PurchaseLog";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -206,6 +207,7 @@ export default function ProfileClient() {
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const showInstall = useShowInstallEntry();
+  const showPush = usePushAvailable();
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [party, setParty] = useState<Celebration | null>(null);
   const wasPending = useRef(false);
@@ -406,8 +408,9 @@ export default function ProfileClient() {
                     ),
                   }
                 : null,
-              // Instalar la app siempre a la mano (dueño 2026-12-23); no sale si ya estás dentro de la app.
-              showInstall
+              // Instalar la app siempre a la mano (dueño 2026-12-23; no sale si ya estás dentro de la app) y las
+              // notificaciones de este teléfono (dueño 2026-12-24).
+              showInstall || showPush
                 ? {
                     key: "app",
                     label: "App",
@@ -416,9 +419,16 @@ export default function ProfileClient() {
                         <SectionHead
                           id="app-title"
                           title={tx("Ohara en tu celular", "Ohara on your phone")}
-                          subtitle={tx("Instálala como app: un toque desde tu pantalla de inicio.", "Install it as an app: one tap from your home screen.")}
+                          subtitle={
+                            showInstall
+                              ? tx("Instálala como app y activa los avisos.", "Install it as an app and turn on alerts.")
+                              : tx("Qué te avisamos en este teléfono.", "What we notify you about on this device.")
+                          }
                         />
-                        <InstallAppCard />
+                        <div className="flex flex-col gap-3">
+                          <InstallAppCard />
+                          <PushSettingsCard />
+                        </div>
                       </section>
                     ),
                   }

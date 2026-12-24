@@ -67,6 +67,10 @@
     {
       "path": "/api/cron/list-claims",
       "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/cron/push-berries",
+      "schedule": "5 * * * *"
     }
   ]
 }

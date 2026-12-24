@@ -11,6 +11,8 @@ import { usePush } from "@/lib/push/pushStore";
 
 const SESSION_KEY = "ohara-pwa-session";
 const SHOWN_KEY = "ohara-pwa-shown";
+/** Una invitación por visita: si ya salió «¿Te avisamos?» (PushHost), el aviso de instalar espera a otra visita. */
+const PUSH_SHOWN_KEY = "ohara-push-shown";
 const CHECK_EVERY_MS = 3000;
 
 /** Hay otra ventana abierta (anuncio, login, hoja «Más», carrito…): el aviso espera. */
@@ -75,7 +77,7 @@ export default function PwaInstallHost() {
       if (!state.ready || !state.device || state.open) return;
       let shown = false;
       try {
-        shown = window.sessionStorage.getItem(SHOWN_KEY) === "1";
+        shown = window.sessionStorage.getItem(SHOWN_KEY) === "1" || window.sessionStorage.getItem(PUSH_SHOWN_KEY) === "1";
       } catch {
         shown = true;
       }

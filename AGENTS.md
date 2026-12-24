@@ -1686,8 +1686,9 @@ Cualquiera puede activarlas; las Berries solo llegan con cuenta. Web Push = grat
   instalar: en iOS SOLO llegan a la app instalada, iOS 16.4+) `| denied | ready`. `enable()` pide el permiso PRIMERO, directo
   del toque (Safari lo exige). `PushHost` (ClientLayout) vuelve a guardar el teléfono al cambiar de cuenta (una vez al día)
   y ofrece «¿Te avisamos?» (ventanita propia con «Sí, avísame»; el permiso del navegador se pide SOLO al tocarlo, porque
-  su «Bloquear» es para siempre) **al entrar** (dueño 2026-12-24: 3 s a la vista, también en el navegador de Android y
-  compu; iPhone solo en la app instalada). Dónde (al entrar · solo en la app), cuándo y prendido = Automáticas
+  su «Bloquear» es para siempre) **al entrar** (dueño 2026-12-24: 3 s a la vista). En la app instalada a todos; en el
+  navegador (Android y compu) solo a quien ya regresó (`sessions ≥ 2` de la memoria de instalar) o tiene sesión; iPhone
+  solo en la app instalada. UNA invitación por visita: si ya salió la de instalar, esta espera (y al revés). Dónde (al entrar · solo en la app), cuándo y prendido = Automáticas
   (`GET /api/push/config`). Una vez por sesión, nunca en las rutas silenciosas ni encima de otra ventana; «Ahora no» = 7 días, 30 días, al 3.º ya no sale solo. También: botón «Activar
   avisos» en el «¡Listo!» de instalar (Android/compu), «Notificaciones» en el menú (hoja «Más» y menú de tu foto) y tarjeta
   en /perfil (bloque «App»): Novedades · Berries por reclamar (sin sesión, «Inicia sesión») · «Apagar en este teléfono».

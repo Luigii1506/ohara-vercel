@@ -261,6 +261,9 @@ export type PushPromptInput = {
   shownThisSession: boolean;
   activeMs: number;
   now: number;
+  /** Ya vino antes (2.ª visita o más) o tiene sesión: en el navegador solo a ellos (quien llega por primera vez no conoce Ohara). */
+  returning?: boolean;
+  signedIn?: boolean;
   /** Ajustes de Studio (prendido y espera). */
   prompt?: PushSettings["prompt"];
 };
@@ -274,6 +277,8 @@ export function shouldOfferPush(input: PushPromptInput): PushPromptDecision {
   if (!prompt.enabled) return { show: false, retry: false };
   if (input.permission !== "default" || input.subscribed) return { show: false, retry: false };
   if (prompt.where === "app" && !input.standalone) return { show: false, retry: false };
+  // En el navegador: solo a quien ya regresó o tiene cuenta (la sesión puede llegar después: se vuelve a revisar).
+  if (!input.standalone && !input.returning && !input.signedIn) return { show: false, retry: true };
   if (input.shownThisSession) return { show: false, retry: false };
   if (memory.dismissals >= PUSH_MAX_DISMISSALS) return { show: false, retry: false };
   if (memory.dismissals > 0 && memory.lastDismissAt) {

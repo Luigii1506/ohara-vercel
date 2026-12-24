@@ -10,9 +10,12 @@ import { PushBenefits, PushSettings } from "@/components/push/PushSettings";
 import { usePush } from "@/lib/push/pushStore";
 import { DEFAULT_PUSH_SETTINGS, parsePromptMemory, shouldOfferPush, type PushPromptMemory, type PushSettings as PushSettingsConfig } from "@/lib/push/rules";
 import { isQuietPath } from "@/lib/pwa/install";
+import { readInstallMemory } from "@/lib/pwa/installStore";
 
 const MEMORY_KEY = "ohara-push-prompt";
 const SHOWN_KEY = "ohara-push-shown";
+/** Una invitación por visita: si ya salió la de instalar, esta espera a otra visita (y al revés, en PwaInstallHost). */
+const INSTALL_SHOWN_KEY = "ohara-pwa-shown";
 const CHECK_EVERY_MS = 1000;
 
 const otherDialogOpen = () => Boolean(document.querySelector('[role="dialog"], [role="alertdialog"]'));
@@ -52,6 +55,8 @@ export default function PushHost() {
   const activeMs = useRef(0);
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
+  const signedInRef = useRef(false);
+  signedInRef.current = !loading && Boolean(userId);
   // Ajustes del aviso (Studio → Notificaciones → Automáticas). Solo se piden a quien todavía se le puede ofrecer.
   const promptRef = useRef<PushSettingsConfig["prompt"] | null | "loading">(null);
 
@@ -79,7 +84,7 @@ export default function PushHost() {
       if (state.support === "loading" || state.promptOpen) return;
       let shown = false;
       try {
-        shown = window.sessionStorage.getItem(SHOWN_KEY) === "1";
+        shown = window.sessionStorage.getItem(SHOWN_KEY) === "1" || window.sessionStorage.getItem(INSTALL_SHOWN_KEY) === "1";
       } catch {
         shown = true;
       }
@@ -106,6 +111,8 @@ export default function PushHost() {
         subscribed: state.subscribed,
         quietPath: isQuietPath(pathRef.current),
         shownThisSession: shown,
+        returning: readInstallMemory().sessions >= 2,
+        signedIn: signedInRef.current,
         activeMs: activeMs.current,
         now: Date.now(),
       });

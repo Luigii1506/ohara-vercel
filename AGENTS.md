@@ -739,7 +739,8 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   el live actual (`pickCurrentLive`). Llave de orden: `queueKey ?? createdAt − nivel × 1e13` (Rey 3, Yonko 2, VIP 1);
   despachar SIN `orderId` (pedal / atajos de `~/Ohara-pedal`) se rechaza (409) si hubo otro despacho hace < 2 s
   (`BLIND_DISPATCH_GAP_MS`: doble pisotón); el teclado y el panel mandan `orderId` y no les aplica;
-  arrastrar en el panel (`queue_move`, dnd-kit) fija `queueKey` entre los vecinos y
+  arrastrar en el panel (`queue_move`, dnd-kit) fija `queueKey` entre los vecinos; ⋯ de la orden → «Mandar al final de la
+  fila» (`queue_move_end`, `moveQueueOrderToEnd`; dueño 2026-12-23) pasa a la persona completa detrás de la última; y
   `queue_reset_order` vuelve al automático. En el overlay: franja mini (arriba/abajo), lista con nombres o solo
   avatares (columna izquierda/derecha; los contadores van al otro lado), **carrusel** (dueño 2026-12-22: franja hasta arriba de la zona segura, 3 primeros fijos + TODA la demás fila corriendo de derecha a izquierda con su número; `QueueCarousel`, movimiento por cuadro sin reiniciarse al cambiar la fila; con esa vista `full` trae toda la fila), tablero "fila
   completa" (`queue_board`: toda la fila en páginas de 16, se oculta solo) + avisos

@@ -19,6 +19,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  ArrowDownToLine,
   Bell,
   BellOff,
   Check,
@@ -584,6 +585,11 @@ function OrderRow({
           onStatus={setStatus}
           onNote={() => setEditingNote(true)}
           onOpen={() => onOpen(order.id)}
+          onMoveEnd={
+            order.status === "PENDING"
+              ? () => act({ action: "queue_move_end", orderId: order.id }, `order-${order.id}-end`)
+              : undefined
+          }
           onVip={() =>
             act(
               order.vip
@@ -676,6 +682,7 @@ function RowMenu({
   onNote,
   onOpen,
   onVip,
+  onMoveEnd,
 }: {
   order: Order;
   disabled: boolean;
@@ -684,6 +691,8 @@ function RowMenu({
   onNote: () => void;
   onOpen: () => void;
   onVip: () => void;
+  /** Solo en la fila (PENDING): la persona con todas sus órdenes pasa al final. */
+  onMoveEnd?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const printer = useLabelPrinter();
@@ -714,6 +723,11 @@ function RowMenu({
             <RotateCcw className="h-4 w-4 text-st-subtle" /> Regresar a la fila
           </button>
         )}
+        {onMoveEnd ? (
+          <button type="button" disabled={disabled} onClick={run(onMoveEnd)} className={item}>
+            <ArrowDownToLine className="h-4 w-4 text-st-subtle" /> Mandar al final de la fila
+          </button>
+        ) : null}
         <button type="button" disabled={vipBusy} onClick={run(onVip)} className={item}>
           <Crown className={`h-4 w-4 ${order.vip ? "fill-st-warn-dot text-st-warn-ink" : "text-st-subtle"}`} />
           {order.vip ? "Quitar VIP" : "Hacer VIP"}

@@ -40,6 +40,7 @@ import {
   addVip,
   announceShoutout,
   moveQueueOrder,
+  moveQueueOrderToEnd,
   removeVip,
   resetQueueOrder,
   setQueueBoard,
@@ -556,10 +557,15 @@ export async function POST(request: NextRequest) {
 
     // ── Acomodar la fila a mano (arrastrar) ──────────────────────────────────
     case "queue_move":
+    case "queue_move_end":
     case "queue_reset_order": {
       try {
         let result: unknown;
-        if (body.action === "queue_move") {
+        if (body.action === "queue_move_end") {
+          const orderId = Number(body.orderId);
+          if (!Number.isInteger(orderId)) return bad("orderId inválido");
+          result = await moveQueueOrderToEnd(orderId);
+        } else if (body.action === "queue_move") {
           const orderId = Number(body.orderId);
           if (!Number.isInteger(orderId)) return bad("orderId inválido");
           const after = body.afterOrderId == null ? null : Number(body.afterOrderId);

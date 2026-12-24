@@ -33,6 +33,12 @@ export const CHAT_PLATFORM_CHOICES: { id: ChatPlatforms; label: string }[] = [
   { id: "tiktok", label: "Solo TikTok" },
   { id: "palmstreet", label: "Solo Palmstreet" },
 ];
+/** Cada cuánto como máximo la tienda escribe en Palmstreet (dueño 2026-12-24: «¿no puede ser instantáneo?»). */
+export const RELAY_SPEEDS: { sec: number; label: string }[] = [
+  { sec: 2, label: "Rápido · 2 s" },
+  { sec: 4, label: "Normal · 4 s" },
+  { sec: 8, label: "Tranquilo · 8 s" },
+];
 /** 0 = se quedan hasta que los empuje uno nuevo. */
 export const CHAT_LIFETIMES = [15, 30, 60, 0] as const;
 
@@ -67,6 +73,8 @@ export type ChatSettings = {
    * extensión los escribe en el Seller Hub). Va aparte de `visible`: puede estar prendido sin el chat en pantalla.
    */
   relay: boolean;
+  /** Segundos mínimos entre mensajes de la tienda (uno de RELAY_SPEEDS). */
+  relayGapSec: number;
 };
 
 export type LiveOverlayUnifiedChat = ChatSettings & { visible: boolean };
@@ -84,6 +92,7 @@ export const createDefaultChatSettings = (): ChatSettings => ({
   hideCommands: true,
   showAvatars: true,
   relay: false,
+  relayGapSec: 2,
 });
 
 const intIn = (v: unknown, min: number, max: number, fallback: number) => {
@@ -113,6 +122,7 @@ export function normalizeChatSettings(raw: unknown, base: ChatSettings = createD
     hideCommands: bool(r.hideCommands, base.hideCommands),
     showAvatars: bool(r.showAvatars, base.showAvatars),
     relay: bool(r.relay, base.relay),
+    relayGapSec: RELAY_SPEEDS.some((s) => s.sec === Number(r.relayGapSec)) ? Number(r.relayGapSec) : base.relayGapSec,
   };
 }
 

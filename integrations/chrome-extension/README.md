@@ -174,9 +174,9 @@ hace dos cosas:
 ## TikTok → chat de Palmstreet (v0.13.0)
 
 `ps-relay.js` (en la página del broadcast del Seller Hub): si en Studio → Live Desk → Efectos → Chat en pantalla está
-prendido «Pasar los de TikTok a Palmstreet», pregunta a Ohara cada ~3.5 s (`POST /api/live/stream/relay`, misma llave)
+prendido «Pasar los de TikTok a Palmstreet», pregunta a Ohara cada ~1.5 s (`POST /api/live/stream/relay`, misma llave)
 qué comentario de TikTok toca y lo **escribe y envía** en el chat del live desde la cuenta de la tienda:
-«🎵 @usuario: texto» (si llegaron varios, juntos en un mensaje; uno cada 4 s como máximo; nunca votos ni comandos).
+«🎵 @usuario: texto» (si llegaron varios, juntos en un mensaje; uno cada 2, 4 u 8 s como máximo, según el panel; nunca votos ni comandos).
 
 - Si estás escribiendo tú en el cuadro del chat, espera. Si no logra enviarlo, borra lo que escribió y avisa arriba a la
   derecha de la página.

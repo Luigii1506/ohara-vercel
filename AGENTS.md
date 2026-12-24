@@ -900,8 +900,9 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - **TikTok → chat de Palmstreet** (dueño 2026-12-24: «que la tienda escriba los comentarios de TikTok», todos con freno;
   `lib/tiktok/relay.ts` + `POST /api/live/stream/relay` + extensión 0.13.0 `ps-relay.js`): interruptor «Pasar los de TikTok a
   Palmstreet» del mismo panel (`relay` en los ajustes de la escena `chat`, aparte de `visible`). En la página del broadcast del
-  Seller Hub la extensión pregunta cada ~3.5 s y ESCRIBE Y ENVÍA en el chat del live «🎵 @usuario: texto» desde la cuenta de la
-  tienda (varios = un mensaje con « · », máx. 200 letras, se quedan los más nuevos; uno cada 4 s; solo comentarios de los
+  Seller Hub la extensión pregunta cada ~1.5 s y ESCRIBE Y ENVÍA en el chat del live «🎵 @usuario: texto» desde la cuenta de la
+  tienda (varios = un mensaje con « · », máx. 200 letras, se quedan los más nuevos; uno cada 2/4/8 s = «Rápido/Normal/Tranquilo», `relayGapSec`, 2 por
+  defecto, para bajarlo si Palmstreet frena a la tienda; solo comentarios de los
   últimos 45 s; nunca votos ni comandos). Cada comentario se aparta UNA vez con una fila `LiveStreamEvent` `platform: "tiktok"`,
   `kind: "relay"`, `externalId: relay:<id>` (`INSERT … ON CONFLICT DO NOTHING RETURNING`; dos pestañas/compus no repiten; se
   borran a los 3 días). Si estás escribiendo en el cuadro no toca nada; si no logra enviar, borra su texto y avisa en la página;

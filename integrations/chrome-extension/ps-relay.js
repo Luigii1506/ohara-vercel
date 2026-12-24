@@ -1,7 +1,7 @@
 /*
  * Ohara Live — comentarios de TikTok → chat de Palmstreet (0.13.0, dueño 2026-12-24).
  *
- * En la página del broadcast del Seller Hub (/seller/broadcast…?live_id=…) pregunta a Ohara cada ~3.5 s qué comentario
+ * En la página del broadcast del Seller Hub (/seller/broadcast…?live_id=…) pregunta a Ohara cada ~1.5 s qué comentario
  * de TikTok toca y lo ESCRIBE Y ENVÍA en el chat del live desde la cuenta de la tienda («🎵 @usuario: texto»). El dueño
  * lo pidió así (a diferencia de los mensajes a compradores de ps-message.js, que nunca se envían solos). Se prende y
  * apaga en Studio → Live Desk → Efectos → Chat en pantalla → «Pasar los de TikTok a Palmstreet».
@@ -19,7 +19,7 @@
   if (window.__oharaPsRelay && window.__oharaPsRelay === chrome.runtime?.id) return;
   window.__oharaPsRelay = chrome.runtime?.id;
 
-  const TICK_MS = 3500;
+  const TICK_MS = 1500; // el servidor manda esperar más si toca freno (2/4/8 s)
   const LEARN_KEY = "psRelayInput";
   let busy = false;
   let nextAt = 0;

@@ -15,6 +15,7 @@ import {
   CHAT_VISIBLE_MIN,
   CHAT_WIDTH_MAX,
   CHAT_WIDTH_MIN,
+  RELAY_SPEEDS,
   chatBox,
   unifiedChatFromScenes,
   visibleChatItems,
@@ -220,10 +221,23 @@ export default function ChatOverlayPanel({
           <section className="flex flex-col gap-1.5">
             <Toggle
               label="Pasar los de TikTok a Palmstreet"
-              hint="La tienda escribe «🎵 @usuario: comentario» en el chat de tu live de Palmstreet (uno cada 4 s; si llegan varios van juntos; nunca votos ni comandos). Funciona aunque el chat en pantalla esté oculto. Necesita la extensión 0.13 con la página del live abierta en el Seller Hub."
+              hint="La tienda escribe «🎵 @usuario: comentario» en el chat de tu live de Palmstreet (si llegan varios van juntos; nunca votos ni comandos). Funciona aunque el chat en pantalla esté oculto. Necesita la extensión 0.13 con la página del live abierta en el Seller Hub."
               on={view.relay}
               onChange={() => setting({ relay: !view.relay })}
             />
+            {view.relay ? (
+              <div className="flex flex-col gap-1.5 px-1 pt-1">
+                <span className="text-xs font-medium text-st-text">Un mensaje como máximo cada</span>
+                <StudioSegmented<number>
+                  value={view.relayGapSec}
+                  onChange={(relayGapSec) => setting({ relayGapSec })}
+                  options={RELAY_SPEEDS.map((s) => ({ value: s.sec, label: s.label }))}
+                />
+                <span className="text-xs text-st-subtle">
+                  Si Palmstreet empieza a frenar o perder mensajes de la tienda, bájalo a Normal o Tranquilo.
+                </span>
+              </div>
+            ) : null}
           </section>
 
           <section className="grid gap-2 sm:grid-cols-3">

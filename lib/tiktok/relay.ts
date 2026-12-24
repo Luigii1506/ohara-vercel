@@ -6,7 +6,7 @@
  * - Sin repetir aunque haya dos pestañas o dos compus: cada comentario se APARTA con una fila `kind: "relay"`
  *   (externalId `relay:<id del comentario>`, único por plataforma) → `INSERT … ON CONFLICT DO NOTHING RETURNING`.
  *   Esa fila es también el registro de lo que se pasó (se borra a los 3 días).
- * - Freno: un mensaje cada `RELAY_GAP_MS`; si llegaron varios, se juntan en uno («@a: hola · @b: ¿precio?») y si no
+ * - Freno: un mensaje cada 2/4/8 s (`relayGapSec`, lo elige el dueño; 2 por defecto); si llegaron varios, se juntan en uno («@a: hola · @b: ¿precio?») y si no
  *   caben, se quedan los más nuevos. Solo comentarios de los últimos 45 s (prenderlo a la mitad no suelta lo viejo).
  * - Nunca pasa votos ni comandos (en el chat de Palmstreet contarían como de la tienda).
  * - El eco: Palmstreet nos regresa ese mensaje como chat de la tienda; `isRelayEcho` lo saca del chat en pantalla y del
@@ -21,7 +21,8 @@ import { TIKTOK } from "./liveLog";
 
 export const RELAY_PREFIX = "🎵";
 export const RELAY_KIND = "relay";
-export const RELAY_GAP_MS = 4_000;
+/** Cada cuánto pregunta la extensión cuando no hay freno pendiente. */
+export const RELAY_POLL_MS = 1_500;
 const RELAY_WINDOW_MS = 45_000;
 /** Largo máximo del mensaje en el chat de Palmstreet (conservador). */
 export const RELAY_MAX_CHARS = 200;
@@ -63,17 +64,19 @@ export function composeRelayMessage(lines: string[], maxChars = RELAY_MAX_CHARS)
 
 export type RelayTake = { enabled: boolean; message: string | null; waitMs: number };
 
-async function relayEnabled(): Promise<boolean> {
+async function relaySettings(): Promise<{ on: boolean; gapMs: number }> {
   const token = getLiveOverlayToken();
-  if (!token) return false;
+  if (!token) return { on: false, gapMs: 0 };
   const row = await prisma.liveOverlayState.findUnique({ where: { token }, select: { scenes: true } });
   const scenes = Array.isArray(row?.scenes) ? (row!.scenes as unknown as LiveOverlayScene[]) : [];
-  return unifiedChatFromScenes(scenes).relay;
+  const chat = unifiedChatFromScenes(scenes);
+  return { on: chat.relay, gapMs: chat.relayGapSec * 1000 };
 }
 
 /** Lo que la extensión debe escribir ahora en el chat de Palmstreet (o nada). */
 export async function takeRelayMessage(): Promise<RelayTake> {
-  if (!(await relayEnabled())) return { enabled: false, message: null, waitMs: 30_000 };
+  const { on, gapMs } = await relaySettings();
+  if (!on) return { enabled: false, message: null, waitMs: 30_000 };
 
   const last = await prisma.liveStreamEvent.findFirst({
     where: { platform: TIKTOK, kind: RELAY_KIND },
@@ -81,7 +84,7 @@ export async function takeRelayMessage(): Promise<RelayTake> {
     select: { createdAt: true },
   });
   const sinceLast = last ? Date.now() - last.createdAt.getTime() : Infinity;
-  if (sinceLast < RELAY_GAP_MS) return { enabled: true, message: null, waitMs: RELAY_GAP_MS - sinceLast };
+  if (sinceLast < gapMs) return { enabled: true, message: null, waitMs: gapMs - sinceLast };
 
   const since = new Date(Date.now() - RELAY_WINDOW_MS);
   const pending = await prisma.$queryRaw<{ id: number; username: string | null; text: string | null }[]>`
@@ -97,7 +100,7 @@ export async function takeRelayMessage(): Promise<RelayTake> {
   const wanted = pending.filter(
     (row) => row.text && passesChatFilter({ text: row.text }, { platforms: "both", hideNumbers: true, hideCommands: true })
   );
-  if (!wanted.length) return { enabled: true, message: null, waitMs: 0 };
+  if (!wanted.length) return { enabled: true, message: null, waitMs: RELAY_POLL_MS };
 
   // Apartar (atómico): lo que otra pestaña ya apartó no regresa.
   const ids = wanted.map((row) => row.id);
@@ -115,5 +118,5 @@ export async function takeRelayMessage(): Promise<RelayTake> {
     where: { platform: TIKTOK, kind: RELAY_KIND, createdAt: { lt: new Date(Date.now() - RELAY_KEEP_MS) } },
   });
 
-  return { enabled: true, message: composeRelayMessage(lines), waitMs: RELAY_GAP_MS };
+  return { enabled: true, message: composeRelayMessage(lines), waitMs: gapMs };
 }

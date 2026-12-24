@@ -741,6 +741,17 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (`components/live-overlay/scenes/OrderQueue.tsx`); vista, posición, último aviso y deshacer
   viven en `LiveOverlayState.orderQueue`. Teclado: acciones `queue_*` de `/api/live/device`
   (página "Ohara · Fila" del plugin).
+- **Etiquetas Zebra de la fila** (dueño 2026-12-23: Zebra ZD421, papel 2 × 1 in; `lib/live-stream/orderLabel.ts` puro +
+  `orderLabelsServer.ts` + `POST /api/admin/live-stream/labels` + `components/live-stream/labels/`): @usuario grande, nombre
+  real (dirección de Palmstreet y si no la que nos dejó, también de sus cuentas unidas), qué compró (2–4 renglones, se achica
+  hasta caber), fecha y hora (hora de la tienda) y en la esquina el Nº de orden o el precio. Botón «Etiqueta» junto a
+  Despachar, 🖨 en cada orden (verde = ya impresa en este navegador, `localStorage["ohara-label-printed"]`) y «Etiquetas ▾»
+  (las que faltan / toda la fila / prueba, vista previa = el MISMO documento que se imprime). «Imprimir sola»: No · Al comprar ·
+  Al despachar (botón, pedal o teclado; solo con el panel abierto, nunca lo de antes de abrirlo). Dos formas
+  (`localStorage["ohara-label-settings"]`): **Ventana** (HTML de 2 × 1 in con `@page` en un iframe → ventana del navegador;
+  la primera vez: ZD421, tamaño 2 × 1 in, márgenes Ninguno, escala 100) o **Zebra directo** (ZPL a Zebra Browser Print en
+  127.0.0.1:9100/9101, sin ventana; 203/300 dpi; `×`/`·` van como `x`/`-` porque la fuente de la Zebra es Latin-1). En el
+  riel angosto la fila va `compact` (hora y precio dentro del renglón, botones con nombre debajo de los filtros).
 - Agradecimientos en el overlay (`announceShoutout` → `LiveOverlayState.orderQueue.shoutouts`,
   `ShoutoutCard` en `scenes/OrderQueue.tsx`): suscripción (con confeti) y propina (`send_tip`,
   monto en `ext.amount`; sin aviso del sistema que la confirme, así que solo se usa para el

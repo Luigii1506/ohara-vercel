@@ -22,6 +22,8 @@ import { saveBirthdaysFromChat, type BirthdayMessage } from "@/lib/customers/bir
 import { BIRTHDAY_HINT_RE } from "@/lib/customers/birthday";
 import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { hintTikTokLive } from "@/lib/live-overlay/tiktokControl";
+import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import {
   matchPollOption,
   normalizeVoter,
@@ -54,6 +56,8 @@ import {
  */
 
 const MAX_FRAMES_PER_BATCH = 500;
+/** Avisar al worker de TikTok durante los primeros minutos del live de Palmstreet. */
+const TIKTOK_HINT_AFTER_START_MS = 10 * 60_000;
 const MAX_FRAME_LENGTH = 64_000;
 const MAX_TEXT = 2_000;
 /** Ventana para tratar dos frames idénticos sin id como el mismo evento. */
@@ -631,11 +635,23 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
           }
         : {}),
     };
-    await prisma.liveStreamLive.upsert({
+    const live = await prisma.liveStreamLive.upsert({
       where: { platform_liveId: { platform, liveId } },
       create: { platform, liveId, ...fields },
       update: fields,
+      select: { firstSeenAt: true, endedAt: true },
     });
+    // Multistream: al empezar el live de Palmstreet, el de TikTok casi siempre empieza también → que el worker
+    // revise YA en vez de esperar su vuelta de 20 min (plan gratis). Solo los primeros minutos del live.
+    if (
+      platform === "palmstreet" &&
+      liveId !== LIVE_SANDBOX_LIVE_ID &&
+      !live.endedAt &&
+      now.getTime() - live.firstSeenAt.getTime() < TIKTOK_HINT_AFTER_START_MS
+    ) {
+      // await: en Vercel lo que queda suelto tras responder se puede cortar (máx. 5 s, una vez cada 2 min).
+      await hintTikTokLive(getLiveOverlayToken());
+    }
   }
 
   // Fin del live: deja de contar como al aire aunque la pestaña siga abierta

@@ -7,14 +7,15 @@ import prisma from "@/lib/prisma";
  *   ps:<viewerKey>  cuenta de Palmstreet (userId, o name:usuario si no hubo id)
  *   u:<User.id>     cuenta web (carpeta con sesión)
  *   g:<sha256>      invitado de la carpeta (llave de su navegador)
+ *   tt:<userId>     cuenta de TikTok LIVE (comentó o regaló; lib/tiktok/people.ts)
  *
  * Se crean solos la primera vez que se ve la identidad (ensureCustomers). Unir
  * clientes mueve identidades; separar saca una identidad a un cliente nuevo.
  * Quien lee de aquí (Ventas, VIP, Envíos, la ficha) ve a la persona completa.
  */
 
-export const IDENTITY_KEY_RE = /^(ps|u|g):.{1,200}$/;
-export type IdentityKind = "ps" | "u" | "g";
+export const IDENTITY_KEY_RE = /^(ps|u|g|tt):.{1,200}$/;
+export type IdentityKind = "ps" | "u" | "g" | "tt";
 export type IdentityInput = { key: string; label: string; avatarUrl?: string | null };
 
 export class CustomerError extends Error {}
@@ -94,13 +95,13 @@ export async function liveCustomerId(id: number): Promise<number | null> {
 
 /**
  * Referencia de una URL o del panel → cliente: un id numérico, o una identidad
- * ("ps:…", "u:…", "g:…"; se crea si no existía, con `label` como nombre).
+ * ("ps:…", "u:…", "g:…", "tt:…"; se crea si no existía, con `label` como nombre).
  */
 export async function resolveCustomerRef(ref: string, label?: string | null): Promise<number | null> {
   const value = decodeURIComponent(ref).trim();
   if (/^\d+$/.test(value)) return liveCustomerId(Number(value));
   if (!IDENTITY_KEY_RE.test(value)) return null;
-  const map = await ensureCustomers([{ key: value, label: label || value.replace(/^(ps:|u:|g:)(name:)?/, "") }]);
+  const map = await ensureCustomers([{ key: value, label: label || value.replace(/^(ps:|u:|g:|tt:)(name:)?/, "") }]);
   return map.get(value) ?? null;
 }
 

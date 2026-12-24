@@ -18,7 +18,6 @@ import {
   MoreHorizontal,
   Package,
   Pencil,
-  Radio,
   Sparkles,
   RefreshCw,
   Truck,
@@ -28,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import MergeDrawer from "@/components/customers/MergeDrawer";
+import { PalmstreetIcon, PlatformIcon, TikTokIcon } from "@/components/live-stream/PlatformIcon";
 import { LORE_KIND } from "@/components/live-assistant/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
@@ -71,7 +71,8 @@ const timeLabel = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
 const IDENTITY = {
-  ps: { label: "Palmstreet", Icon: Radio, tone: "danger" as const },
+  ps: { label: "Palmstreet", Icon: PalmstreetIcon, tone: "neutral" as const },
+  tt: { label: "TikTok", Icon: TikTokIcon, tone: "neutral" as const },
   u: { label: "Cuenta web", Icon: UserRound, tone: "info" as const },
   g: { label: "Invitado carpeta", Icon: FolderOpen, tone: "neutral" as const },
 } as const;
@@ -280,7 +281,7 @@ function Hero({
                 <StudioBadge key={identity.key} tone={meta.tone}>
                   <meta.Icon className="h-3 w-3 shrink-0" />
                   <span className="max-w-[140px] truncate">
-                    {identity.kind === "ps" ? `@${identity.label}` : identity.webName ?? identity.label}
+                    {identity.kind === "ps" || identity.kind === "tt" ? `@${identity.label}` : identity.webName ?? identity.label}
                   </span>
                 </StudioBadge>
               );
@@ -523,16 +524,16 @@ function ChatTab({ profile }: { profile: Profile }) {
     const list = profile.chat.filter((m) => !needle || norm(m.text ?? "").includes(needle));
     const map = new Map<string, typeof list>();
     for (const message of list) {
-      const key = message.liveId ?? dateLabel(message.at);
+      const key = `${message.platform}:${message.liveId ?? dateLabel(message.at)}`;
       map.set(key, [...(map.get(key) ?? []), message]);
     }
     return Array.from(map.entries());
   }, [profile.chat, needle]);
 
-  if (!profile.palmstreet) {
+  if (!profile.palmstreet && !profile.tiktok) {
     return (
       <StudioCard>
-        <StudioEmpty icon={MessageCircle} title="Sin chat del live" description="Esta persona aún no tiene cuenta de Palmstreet vinculada." />
+        <StudioEmpty icon={MessageCircle} title="Sin chat del live" description="Esta persona aún no tiene cuenta de Palmstreet ni de TikTok vinculada." />
       </StudioCard>
     );
   }
@@ -560,8 +561,9 @@ function ChatTab({ profile }: { profile: Profile }) {
       {groups.map(([key, messages]) => (
         <StudioCard key={key} className="overflow-hidden">
           <header className="flex items-center gap-2 border-b border-st-border-soft bg-st-hover/70 px-4 py-2 text-xs font-medium text-st-subtle">
-            <Radio className="h-3.5 w-3.5 text-st-live-ink" />
-            Live {dateLabel(messages[0].liveStartedAt ?? messages[0].at)}
+            <PlatformIcon platform={messages[0].platform} className="h-3.5 w-3.5" />
+            Live {messages[0].platform === "tiktok" ? "de TikTok " : ""}
+            {dateLabel(messages[0].liveStartedAt ?? messages[0].at)}
             <span className="tabular-nums text-st-subtle">· {messages.length}</span>
           </header>
           <ul className="flex flex-col gap-1.5 px-4 py-3">

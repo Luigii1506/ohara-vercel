@@ -28,6 +28,10 @@ export function PlatformIcon({ platform, className }: { platform: LivePlatform; 
   );
 }
 
+/** Para donde se espera un ícono como los de lucide (`Icon className`). */
+export const PalmstreetIcon = ({ className }: { className?: string }) => <PlatformIcon platform="palmstreet" className={className} />;
+export const TikTokIcon = ({ className }: { className?: string }) => <PlatformIcon platform="tiktok" className={className} />;
+
 /** Ícono + nombre en una pastilla («TikTok», «Palmstreet»). */
 export function PlatformBadge({ platform, className }: { platform: LivePlatform; className?: string }) {
   return (

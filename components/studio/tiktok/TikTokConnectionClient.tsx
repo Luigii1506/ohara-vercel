@@ -34,8 +34,11 @@ type Status = {
   lastMessageAt?: number | null;
   lastCheckAt?: number | null;
   checkMode?: "api" | "socket" | null;
+  hintUntil?: number | null;
   error?: string;
 };
+
+type Capture = { count: number; lastAt: string | null; paths: { path: string; count: number; lastAt: string }[] };
 
 const ago = (ms: number | null | undefined) => {
   if (!ms) return null;
@@ -47,6 +50,7 @@ const ago = (ms: number | null | undefined) => {
 
 export default function TikTokConnectionClient() {
   const [status, setStatus] = useState<Status | null>(null);
+  const [capture, setCapture] = useState<Capture | null>(null);
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,8 +58,9 @@ export default function TikTokConnectionClient() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/tiktok", { cache: "no-store" });
-      const json = (await res.json()) as { status: Status };
+      const json = (await res.json()) as { status: Status; capture: Capture | null };
       setStatus(json.status);
+      setCapture(json.capture);
       setUsername((prev) => prev || json.status.username || "");
     } catch (e) {
       setError((e as Error).message);
@@ -158,11 +163,21 @@ export default function TikTokConnectionClient() {
             {watching && !status?.connected && status?.lastCheckAt ? (
               <span>
                 Revisó {ago(status.lastCheckAt)}
-                {status.checkMode === "socket" ? " · revisa cada 20 min (plan gratis de Eulerstream). Al empezar tu live, toca «Revisar ahora»" : " · revisa cada 2 min"}
+                {status.checkMode !== "socket"
+                  ? " · revisa cada 2 min"
+                  : status.hintUntil
+                    ? ` · revisando cada 3 min hasta las ${new Date(status.hintUntil).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}`
+                    : " · revisa cada 20 min (plan gratis de Eulerstream)"}
               </span>
             ) : null}
             {status?.roomId ? <span>Live {status.roomId}</span> : null}
           </div>
+          {watching && status?.checkMode === "socket" ? (
+            <p className="text-xs text-st-subtle">
+              Revisa al momento cuando empieza tu live de Palmstreet o cuando abres TikTok Shop / TikTok Studio con la
+              extensión (0.12.0). Si no, toca «Revisar ahora».
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap items-center gap-2">
             <StudioButton variant="secondary" size="sm" disabled={busy || !watching} onClick={() => save(true)}>
@@ -172,6 +187,40 @@ export default function TikTokConnectionClient() {
               <History className="h-3.5 w-3.5" /> Ver lives guardados
             </Link>
           </div>
+        </StudioCardBody>
+      </StudioCard>
+
+      <StudioCard>
+        <StudioCardHeader
+          title="TikTok Shop · modo aprender"
+          description="Copia limpia de TikTok Shop para meter tus compras a la fila."
+          actions={
+            capture ? (
+              <StudioBadge tone={capture.count ? "success" : "neutral"}>
+                {capture.count ? `${capture.count.toLocaleString("es-MX")} guardadas` : "Nada todavía"}
+              </StudioBadge>
+            ) : null
+          }
+        />
+        <StudioCardBody className="flex flex-col gap-3 text-sm">
+          {!capture?.count ? (
+            <p className="text-st-subtle">
+              Abre el Seller Center de TikTok Shop (órdenes y tu live) con la extensión 0.12.0 prendida. Nunca guarda
+              dirección, teléfono, correo ni pagos.
+            </p>
+          ) : (
+            <>
+              <span className="text-xs text-st-subtle">Última {ago(capture.lastAt ? Date.parse(capture.lastAt) : null)}</span>
+              <ul className="flex flex-col divide-y divide-st-border-soft rounded-st-md border border-st-border-soft">
+                {capture.paths.map((row) => (
+                  <li key={row.path} className="flex items-center gap-3 px-3 py-1.5 text-xs">
+                    <span className="min-w-0 flex-1 truncate font-mono text-st-text">{row.path}</span>
+                    <span className="shrink-0 tabular-nums text-st-subtle">×{row.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </StudioCardBody>
       </StudioCard>
     </StudioPage>

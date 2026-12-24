@@ -279,10 +279,29 @@ async function injectJtScript(tabId) {
   }
 }
 
+// Pestañas de TikTok ya abiertas al instalar/actualizar: aviso y «modo aprender» sin recargar (el hook solo ve lo
+// que la página pida de aquí en adelante).
+async function reinjectTikTokTabs() {
+  const manifest = chrome.runtime.getManifest();
+  const hook = manifest.content_scripts.find((c) => c.js.includes("tiktok-hook.js"));
+  const relay = manifest.content_scripts.find((c) => c.js.includes("tiktok-content.js"));
+  if (!hook || !relay) return;
+  const hookTabs = new Set((await chrome.tabs.query({ url: hook.matches })).map((tab) => tab.id));
+  for (const tab of await chrome.tabs.query({ url: relay.matches })) {
+    try {
+      if (hookTabs.has(tab.id)) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["tiktok-hook.js"], world: "MAIN" });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["tiktok-content.js"] });
+    } catch (_) {
+      // pestaña dormida o sin permiso: se engancha al recargarla
+    }
+  }
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureAlarm();
   await reinjectOpenTabs();
   for (const tab of await chrome.tabs.query({ url: "https://vip.jtjms-mx.com/*" })) await injectJtScript(tab.id);
+  await reinjectTikTokTabs();
   heartbeat();
 });
 chrome.runtime.onStartup.addListener(ensureAlarm);
@@ -536,6 +555,73 @@ async function sendOrderExport(url) {
   );
 }
 
+// ── TikTok (0.12.0, dueño 2026-12-24) ────────────────────────────────────────
+// Páginas de TikTok del dueño abiertas (Seller Center, LIVE Manager, TikTok Studio): avisar a Ohara para que el worker
+// revise si ya empezó el live (máx. cada 10 min) y mandar lo que tiktok-hook.js copió y limpió («modo aprender»).
+const TT_HOST_RE = /^(seller(-[a-z]{2})?\.tiktok\.com|seller\.tiktokglobalshop\.com|seller\.tiktokshop\.com|shop\.tiktok\.com|livecenter\.tiktok\.com|www\.tiktok\.com)$/;
+const TT_HINT_EVERY_MS = 10 * 60_000;
+const TT_FLUSH_MS = 5_000;
+const TT_MAX_QUEUE = 60;
+let ttQueue = [];
+let ttTimer = null;
+const ttSent = new Set();
+
+function isTikTokPage(sender) {
+  try {
+    return TT_HOST_RE.test(new URL(sender.url).hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function ttHint(host) {
+  const { ttHintAt = 0 } = await chrome.storage.session.get("ttHintAt");
+  if (Date.now() - ttHintAt < TT_HINT_EVERY_MS) return;
+  await chrome.storage.session.set({ ttHintAt: Date.now() });
+  const result = await post({ tiktokHint: { host: String(host || "").slice(0, 80) } });
+  if (result.paused) return;
+  await setStatus(result.ok ? { tiktokHintAt: Date.now(), tiktokError: null } : { tiktokError: result.error || "No se pudo avisar", tiktokErrorAt: Date.now() });
+}
+
+function ttHash(text) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (Math.imul(31, h) + text.charCodeAt(i)) | 0;
+  return `${text.length}:${h}`;
+}
+
+function ttQueueCapture(item) {
+  let text;
+  try {
+    text = JSON.stringify(item);
+  } catch (_) {
+    return;
+  }
+  if (!text || text.length > 60_000) return;
+  const key = ttHash(String(item.url) + JSON.stringify(item.data));
+  if (ttSent.has(key)) return;
+  ttSent.add(key);
+  if (ttSent.size > 2000) ttSent.clear();
+  ttQueue.push(item);
+  if (ttQueue.length > TT_MAX_QUEUE) ttQueue = ttQueue.slice(-TT_MAX_QUEUE);
+  if (!ttTimer) ttTimer = setTimeout(ttFlush, TT_FLUSH_MS);
+}
+
+async function ttFlush() {
+  ttTimer = null;
+  if (!ttQueue.length) return;
+  const items = ttQueue.splice(0, 30);
+  const result = await post({ tiktokCapture: items });
+  if (result.ok) {
+    const { status = {} } = await chrome.storage.local.get("status");
+    const saved = (result.json && result.json.tiktokCapture && result.json.tiktokCapture.saved) || 0;
+    await setStatus({ tiktokCaptureAt: Date.now(), tiktokCaptured: (status.tiktokCaptured || 0) + saved, tiktokError: null });
+  } else if (!result.paused) {
+    // No se reintenta: es solo para aprender y la página lo vuelve a pedir sola.
+    await setStatus({ tiktokError: result.error || "No se pudo mandar", tiktokErrorAt: Date.now() });
+  }
+  if (ttQueue.length && !ttTimer) ttTimer = setTimeout(ttFlush, TT_FLUSH_MS);
+}
+
 // ── Mensaje con el link de envío (panel «Por confirmar» → chat de Palmstreet) ──
 // Abre el chat del comprador y ps-message.js DEJA ESCRITO el mensaje. Nunca lo
 // envía: el dueño lo revisa y presiona Enter.
@@ -674,6 +760,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "jt_sync" && isOharaAdmin(sender)) {
     syncJtNow().then(sendResponse);
     return true;
+  }
+  if (message.type === "tt_seen" && isTikTokPage(sender)) {
+    ttHint(message.host).catch(() => {});
+    return false;
+  }
+  if (message.type === "tt_capture" && message.item && typeof message.item === "object" && isTikTokPage(sender)) {
+    ttQueueCapture(message.item);
+    return false;
   }
   if (message.type === "hello") {
     if (sender.tab?.id) chrome.tabs.update(sender.tab.id, { autoDiscardable: false }).catch(() => {});

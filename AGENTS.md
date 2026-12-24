@@ -705,7 +705,7 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
   title, viewerPeak, likeTotal }`) y `LiveStreamEvent` (`platform: "tiktok"`, `source: "euler"`, `externalId` = msgId; kinds
   `chat | gift | follow | share | join | shop | raw`; `payload` = nickname, regalo, o el mensaje crudo). Todo lo de
   Palmstreet filtra `platform: "palmstreet"` (al agregar una consulta nueva sobre esas tablas, FILTRA la plataforma).
-  Tipo y nombres: `lib/live-stream/platform.ts`; ícono único `PlatformIcon` / `PlatformBadge`
+  Tipo y nombres: `lib/live-stream/platform.ts`; ícono único `PlatformIcon` / `PlatformBadge` / `PalmstreetIcon` / `TikTokIcon`
   (`components/live-stream/PlatformIcon.tsx`).
 - **No es la extensión de Chrome**: llega por el worker de Cloudflare (`cloudflare-live`, Durable Object `OverlayRoom`) que
   se conecta a Eulerstream (`EULERSTREAM_API_KEY`) → `POST /api/live-overlay/tiktok-event` → `recordTikTokEvent`
@@ -719,10 +719,23 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
 - **Vistas**: Historial de lives junta los dos con su ícono y filtro Todas · Palmstreet · TikTok (`tiktokHistoryRows`,
   `lib/tiktok/liveHistory.ts`); «Revisar live» de TikTok = `/studio/historial/<roomId>?platform=tiktok` (chat + regalos,
   follows, compartidos y avisos de la tienda; sin video, órdenes ni resumen de Muse).
+- **Conectarse al instante y gratis** (avisos a `POST /tiktok/:token/check` del worker, `hintTikTokLive` en
+  `lib/live-overlay/tiktokControl.ts`, máx. cada 2 min por instancia): el inicio del live de Palmstreet (primeros 10 min,
+  `ingest.ts`) y la extensión 0.12.0 al abrir TikTok Shop / LIVE Manager / TikTok Studio (`{ tiktokHint }`, máx. cada
+  10 min). El worker revisa YA y cada 3 min por 15 min, como mucho UNA ventana por hora (una página abierta todo el día
+  no gasta el plan). Solo con «Conectar sola» prendido; `hintUntil` sale en el estado.
+- **Clientes**: identidad `tt:<userId de TikTok>` (`lib/tiktok/people.ts`): tiene ficha quien comentó o regaló (entrar o
+  dar like no). `listCustomers` la crea y suma mensajes/lives/visto; la ficha junta el chat de las dos plataformas (cada
+  mensaje con `platform`, agrupado por live con su ícono) y trae `tiktok` (cuenta principal). Filtro «TikTok» (sale si hay),
+  ícono por plataforma en la lista, ficha y «unir» (`PalmstreetIcon` / `TikTokIcon`). Unir con su Palmstreet = a mano
+  («¿Misma persona?» ya los sugiere por el @). Muse, VIP, Berries y envíos siguen siendo solo Palmstreet.
 - **Tienda (TikTok Shop)**: el worker guarda crudo todo mensaje cuyo tipo suena a tienda (`kind: "shop"`) y los 3 primeros
-  de cada tipo desconocido (`raw`): de ahí se arman las compras en la fila (fase 2, cuando veamos qué manda TikTok en un
-  live real; si no trae al comprador, la extensión leería el Seller Center). Muse, Berries, Clientes y la fila siguen
-  siendo solo Palmstreet por ahora.
+  de cada tipo desconocido (`raw`). Además la extensión 0.12.0 tiene **«modo aprender»** en el Seller Center / LIVE
+  Manager (`tiktok-hook.js`, mundo MAIN): copia las respuestas JSON de órdenes y del live que la página ya pidió, LIMPIAS
+  (`lib/tiktok/sanitize.ts`, mismas reglas en la extensión: sin dirección, teléfono, correo, pagos ni tokens; solo la ruta
+  sin `?query`; nunca rutas de login/pagos/finanzas) → `{ tiktokCapture }` → `LiveStreamEvent` `source: "seller"`,
+  `kind: "capture"` (sin repetir, 30 días; `lib/tiktok/sellerCapture.ts`). Ajustes → TikTok enseña cuántas y qué rutas.
+  Con eso se arma la fase 2 (compras de TikTok en la fila y Pedidos con su ícono) después del primer live real.
 
 ## 📺 Live Stream (chat de Palmstreet)
 
@@ -1084,7 +1097,7 @@ números rellenos) y los premios que no son carta (`SaleItem.product` = sorteo c
 ## 👥 Clientes (`/studio/clientes`)
 
 Una persona = un `Customer` con varias `CustomerIdentity` (`key` única): `ps:<viewerKeyOf>` (Palmstreet: userId o
-`name:<usuario>`), `u:<User.id>` (carpeta con cuenta), `g:<guestKey sha256>` (invitado de carpeta). Todo lo que lee
+`name:<usuario>`), `u:<User.id>` (carpeta con cuenta), `g:<guestKey sha256>` (invitado de carpeta), `tt:<userId>` (TikTok LIVE: comentó o regaló). Todo lo que lee
 de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
 
 - `lib/customers/index.ts`: `ensureCustomers` (crea al cliente la primera vez que ve la cuenta; Ventas lo llama en

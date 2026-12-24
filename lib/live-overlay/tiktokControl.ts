@@ -14,8 +14,10 @@ export type TikTokStatus = {
   connectedSince?: number | null;
   lastMessageAt?: number | null;
   lastCheckAt?: number | null;
-  /** api = pregunta a Eulerstream si estás en vivo (cada 2 min) · socket = intenta conectarse (cada 15 min, plan gratis). */
+  /** api = pregunta a Eulerstream si estás en vivo (cada 2 min) · socket = intenta conectarse (cada 20 min, plan gratis). */
   checkMode?: "api" | "socket" | null;
+  /** Hasta cuándo revisa cada 3 min por un aviso de «a lo mejor ya empezó» (ms epoch). */
+  hintUntil?: number | null;
 };
 
 const workerFetch = async (path: string, init?: RequestInit) => {
@@ -60,3 +62,22 @@ export const watchTikTok = (token: string, username: string, enabled: boolean) =
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, enabled }),
   });
+
+/**
+ * «A lo mejor ya empezó el live de TikTok» (dueño 2026-12-24: conectarse al instante y gratis). Lo mandan el inicio del
+ * live de Palmstreet (multistream) y la extensión al ver TikTok Studio / Seller Center abierto. El worker revisa ya y
+ * luego cada 3 min por 15 min, y solo si «Conectar sola» está prendido. Nunca truena: es solo una pista.
+ */
+const HINT_EVERY_MS = 2 * 60_000;
+let lastHintAt = 0;
+
+export async function hintTikTokLive(token: string | null | undefined): Promise<void> {
+  if (!token || Date.now() - lastHintAt < HINT_EVERY_MS) return;
+  lastHintAt = Date.now();
+  try {
+    await workerFetch(`/tiktok/${encodeURIComponent(token)}/check`, { method: "POST" });
+  } catch (error) {
+    // Worker viejo (404) o sin configurar: la revisión de cada 20 min sigue.
+    console.warn("[tiktok] aviso de live al worker falló:", String(error));
+  }
+}

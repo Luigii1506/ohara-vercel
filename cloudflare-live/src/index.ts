@@ -28,6 +28,10 @@
  *   POST /tiktok/:token/watch      → body {username, enabled}. Conexión SOLA (dueño 2026-12-24): revisa si la
  *                                    cuenta está en vivo (API de Eulerstream cada 2 min; si el plan no la deja,
  *                                    intenta el socket cada 20 min) y se conecta. enabled=false lo apaga.
+ *   POST /tiktok/:token/check      → «a lo mejor ya empezó» (lo manda Next.js cuando empieza el live de Palmstreet o
+ *                                    la extensión ve TikTok Studio / Seller Center abierto). Revisa YA y luego cada
+ *                                    3 min por 15 min; nunca más seguido que cada 3 min ni más de una ventana por
+ *                                    hora (cuida el plan gratis).
  *
  * Cada evento que se reenvía a Next.js lleva roomId, msgId, userId, nickname, at (createTime) y streamer: Next lo
  * guarda en LiveStreamEvent con platform "tiktok". También: "join" (entró), "session" (live empezó / terminó), "shop"
@@ -112,6 +116,11 @@ export class OverlayRoom {
   private static readonly TIKTOK_WATCH_SOCKET_MS = 20 * 60_000;
   // Se cayó en pleno live (no fue fin): reconectar directo un rato, sin esperar la revisión.
   private static readonly TIKTOK_RECENT_LIVE_MS = 10 * 60_000;
+  // Aviso de «a lo mejor ya empezó» (/check): revisar seguido un rato (máx. 5 intentos extra por aviso).
+  private static readonly TIKTOK_HINT_GAP_MS = 3 * 60_000;
+  private static readonly TIKTOK_HINT_WINDOW_MS = 15 * 60_000;
+  // Una ventana por hora como mucho (una página de TikTok abierta todo el día no gasta el plan gratis).
+  private static readonly TIKTOK_HINT_COOLDOWN_MS = 60 * 60_000;
 
   private state: DurableObjectState;
   private env: Env;
@@ -142,6 +151,9 @@ export class OverlayRoom {
   private tiktokLiveSeenAt: number | null = null;
   private tiktokLastCheckAt: number | null = null;
   private tiktokLastSocketTryAt = 0;
+  /** Hasta cuándo vale el último aviso de /check (revisar cada 3 min en vez de 20). */
+  private tiktokHintUntil = 0;
+  private tiktokHintStartedAt = 0;
   private tiktokCheckMode: "api" | "socket" | null = null;
   private tiktokRawSeen = new Map<string, number>();
 
@@ -321,6 +333,26 @@ export class OverlayRoom {
         });
       }
 
+      if (subAction === "check") {
+        // Sin conexión sola prendida no hace nada (el dueño no la pidió).
+        const now = Date.now();
+        if (this.tiktokWatch && !this.tiktokWs && now - this.tiktokHintStartedAt >= OverlayRoom.TIKTOK_HINT_COOLDOWN_MS) {
+          this.tiktokHintStartedAt = now;
+          this.tiktokHintUntil = now + OverlayRoom.TIKTOK_HINT_WINDOW_MS;
+          const since = Date.now() - this.tiktokLastSocketTryAt;
+          if (since >= OverlayRoom.TIKTOK_HINT_GAP_MS) {
+            this.tiktokLastSocketTryAt = 0;
+            await this.watchTick();
+          } else {
+            await this.scheduleWatch(OverlayRoom.TIKTOK_HINT_GAP_MS - since);
+          }
+        }
+        return new Response(JSON.stringify(this.statusBody()), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
       if (subAction === "disconnect") {
         await this.disconnectTikTok();
         return new Response(JSON.stringify({ ok: true }), {
@@ -353,6 +385,7 @@ export class OverlayRoom {
       lastMessageAt: this.tiktokLastMessageAt,
       lastCheckAt: this.tiktokLastCheckAt,
       checkMode: this.tiktokCheckMode,
+      hintUntil: this.tiktokHintUntil > Date.now() ? this.tiktokHintUntil : null,
       reconnectCount: this.tiktokReconnectCount,
     };
   }
@@ -475,7 +508,7 @@ export class OverlayRoom {
     }
 
     if (!recentLive && this.tiktokCheckMode === "socket") {
-      const wait = OverlayRoom.TIKTOK_WATCH_SOCKET_MS - (Date.now() - this.tiktokLastSocketTryAt);
+      const wait = this.socketGap() - (Date.now() - this.tiktokLastSocketTryAt);
       if (wait > 0) {
         await this.scheduleWatch(wait);
         return;
@@ -486,9 +519,14 @@ export class OverlayRoom {
     const result = await this.connectTikTok(username).catch((err) => ({ connected: false, error: String(err) }));
     if (!result.connected) {
       await this.scheduleWatch(
-        recentLive ? 15_000 : this.tiktokCheckMode === "socket" ? OverlayRoom.TIKTOK_WATCH_SOCKET_MS : OverlayRoom.TIKTOK_WATCH_API_MS
+        recentLive ? 15_000 : this.tiktokCheckMode === "socket" ? this.socketGap() : OverlayRoom.TIKTOK_WATCH_API_MS
       );
     }
+  }
+
+  /** Cada cuánto intentar el socket: 3 min mientras vale un aviso de /check, si no 20 min. */
+  private socketGap() {
+    return Date.now() < this.tiktokHintUntil ? OverlayRoom.TIKTOK_HINT_GAP_MS : OverlayRoom.TIKTOK_WATCH_SOCKET_MS;
   }
 
   /** Avisa a Next.js que el live terminó (una vez por conexión). */
@@ -600,9 +638,7 @@ export class OverlayRoom {
           this.tiktokConnectedAt = null;
           this.announceEnded()
             .then(() =>
-              this.scheduleWatch(
-                this.tiktokCheckMode === "socket" ? OverlayRoom.TIKTOK_WATCH_SOCKET_MS : OverlayRoom.TIKTOK_WATCH_API_MS
-              )
+              this.scheduleWatch(this.tiktokCheckMode === "socket" ? this.socketGap() : OverlayRoom.TIKTOK_WATCH_API_MS)
             )
             .catch((err) => console.error("[tiktok] error tras fin de live:", String(err)));
           return;
@@ -719,6 +755,7 @@ export class OverlayRoom {
       this.tiktokLiveSeenAt = Date.now();
       if (!this.tiktokSessionAnnounced) {
         this.tiktokSessionAnnounced = true;
+        this.tiktokHintUntil = 0;
         this.queueTikTokForward({
           type: "session",
           state: "live",

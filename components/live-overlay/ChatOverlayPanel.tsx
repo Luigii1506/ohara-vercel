@@ -1,28 +1,30 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { CounterActionResult } from "@/components/live-overlay/LiveCountersManager";
 import type { LiveOverlayChatItem, LiveOverlayScene } from "@/lib/live-overlay/types";
 import { OVERLAY_H, OVERLAY_W } from "@/lib/live-overlay/gallery";
 import {
   CHAT_CORNERS,
+  CHAT_FONT_MAX,
+  CHAT_FONT_MIN,
+  CHAT_FONT_PRESETS,
   CHAT_LIFETIMES,
   CHAT_OFFSET_X_MAX,
   CHAT_OFFSET_Y_MAX,
   CHAT_PLATFORM_CHOICES,
-  CHAT_SIZES,
   CHAT_VISIBLE_MAX,
   CHAT_VISIBLE_MIN,
   CHAT_WIDTH_MAX,
   CHAT_WIDTH_MIN,
   RELAY_SPEEDS,
   chatBox,
+  placeChatBox,
   unifiedChatFromScenes,
   visibleChatItems,
   type ChatCorner,
   type ChatPlatforms,
   type ChatSettings,
-  type ChatSize,
 } from "@/lib/live-overlay/unifiedChat";
 import { ChatColumn, UnifiedChatKeyframes } from "@/components/live-overlay/scenes/UnifiedChat";
 import { SAFE_ZONE } from "@/components/live-overlay/overlayTheme";
@@ -32,13 +34,13 @@ import { cn } from "@/lib/utils";
 
 /**
  * Chat en pantalla (Live Desk → Efectos; dueño 2026-12-24): los comentarios de Palmstreet y TikTok juntos en el overlay,
- * cada uno con su ícono, para que las dos audiencias se lean. Esquina, tamaño, cuántos y cuánto duran; ocultar votos y
- * comandos. Todo se guarda solo.
+ * cada uno con su ícono, para que las dos audiencias se lean. Se mueve arrastrándolo en la vista previa (o con las
+ * flechas) y la letra va de 12 a 36 px; cuántos y cuánto duran; ocultar votos y comandos. Todo se guarda solo.
  */
 
 type RunAction = (payload: Record<string, unknown>, loadingKey: string) => Promise<CounterActionResult>;
 
-const PREVIEW_W = 190;
+const PREVIEW_W = 220;
 
 /** Ejemplos para la vista previa cuando todavía no hay comentarios. */
 const SAMPLE: LiveOverlayChatItem[] = [
@@ -90,6 +92,55 @@ export default function ChatOverlayPanel({
   const previewItems = live.length ? live : SAMPLE.slice(0, Math.min(SAMPLE.length, view.maxVisible));
   const scale = PREVIEW_W / OVERLAY_W;
   const box = chatBox(view);
+
+  // Arrastrar el chat en la vista previa: se ve al instante y se guarda al soltar (la esquina = la más cercana).
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; left: number; top: number; height: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  /** La caja ahora, en px del lienzo (orilla de arriba a la izquierda). */
+  const boxRect = () => {
+    const height = boxRef.current?.offsetHeight ?? 0; // offsetHeight no lo cambia el scale() de la vista previa
+    return {
+      left: box.left ?? OVERLAY_W - (box.right ?? 0) - view.width,
+      top: box.top ?? OVERLAY_H - (box.bottom ?? 0) - height,
+      width: view.width,
+      height,
+    };
+  };
+  const canvas = { width: OVERLAY_W, height: OVERLAY_H };
+  const onDragStart = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const rect = boxRect();
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: rect.left, top: rect.top, height: rect.height };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+  };
+  const dragPlacement = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return null;
+    return placeChatBox(
+      { left: d.left + (e.clientX - d.x) / scale, top: d.top + (e.clientY - d.y) / scale, width: view.width, height: d.height },
+      canvas
+    );
+  };
+  const onDragMove = (e: PointerEvent<HTMLDivElement>) => {
+    const next = dragPlacement(e);
+    if (next) setDraft((dr) => ({ ...dr, ...next }));
+  };
+  const onDragEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const next = dragPlacement(e);
+    drag.current = null;
+    setDragging(false);
+    if (next) setting(next);
+  };
+  const onBoxKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 20 : 4;
+    const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const rect = boxRect();
+    setting(placeChatBox({ ...rect, left: rect.left + move[0], top: rect.top + move[1] }, canvas), 350);
+  };
 
   return (
     <StudioCard className="w-full">
@@ -147,13 +198,37 @@ export default function ChatOverlayPanel({
                 className="border-[6px] border-dashed border-st-subtle/40"
                 style={{ position: "absolute", left: SAFE_ZONE.left, top: SAFE_ZONE.top, width: SAFE_ZONE.width, height: SAFE_ZONE.height, borderRadius: 18 }}
               />
-              <div style={{ position: "absolute", left: box.left, right: box.right, top: box.top, bottom: box.bottom }}>
+              <div
+                ref={boxRef}
+                role="button"
+                tabIndex={0}
+                aria-label="Chat: arrástralo o usa las flechas para moverlo"
+                onPointerDown={onDragStart}
+                onPointerMove={onDragMove}
+                onPointerUp={onDragEnd}
+                onPointerCancel={onDragEnd}
+                onKeyDown={onBoxKey}
+                className={cn("select-none outline-none", dragging ? "cursor-grabbing" : "cursor-grab")}
+                style={{
+                  position: "absolute",
+                  left: box.left,
+                  right: box.right,
+                  top: box.top,
+                  bottom: box.bottom,
+                  width: view.width,
+                  touchAction: "none",
+                  borderRadius: 24,
+                  outline: `8px dashed ${dragging ? "rgb(var(--st-gold))" : "transparent"}`,
+                  outlineOffset: 10,
+                }}
+              >
                 <ChatColumn items={previewItems} settings={{ ...view, lifeSec: 0 }} now={Date.now()} />
               </div>
             </div>
           </div>
-          <span className="max-w-[190px] text-center text-[11px] text-st-subtle">
-            {live.length ? "Los últimos comentarios" : "Ejemplo"} · la raya punteada es la zona segura de Palmstreet
+          <span className="max-w-[220px] text-center text-[11px] text-st-subtle">
+            Arrastra el chat para moverlo (o tócalo y usa las flechas) · {live.length ? "los últimos comentarios" : "ejemplo"} · la
+            raya punteada es la zona segura de Palmstreet
           </span>
         </div>
 
@@ -175,12 +250,21 @@ export default function ChatOverlayPanel({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-st-text">Tamaño de letra</span>
-                <StudioSegmented<ChatSize>
-                  value={view.size}
-                  onChange={(size) => setting({ size })}
-                  options={CHAT_SIZES.map((s) => ({ value: s.id, label: s.label }))}
+                <Slider
+                  label="Tamaño de letra"
+                  min={CHAT_FONT_MIN}
+                  max={CHAT_FONT_MAX}
+                  step={1}
+                  value={view.fontPx}
+                  onChange={(fontPx) => setting({ fontPx }, 350)}
                 />
+                <div className="flex flex-wrap gap-1.5">
+                  {CHAT_FONT_PRESETS.map((p) => (
+                    <StudioButton key={p.px} size="xs" variant={view.fontPx === p.px ? "gold" : "secondary"} onClick={() => setting({ fontPx: p.px })}>
+                      {p.label}
+                    </StudioButton>
+                  ))}
+                </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -289,13 +373,27 @@ function CornerPicker({ value, onChange }: { value: ChatCorner; onChange: (c: Ch
   );
 }
 
-function Slider({ label, value, onChange, min = 0, max }: { label: string; value: number; onChange: (v: number) => void; min?: number; max: number }) {
+function Slider({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max,
+  step = 2,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max: number;
+  step?: number;
+}) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between text-xs font-medium text-st-text">
         {label} <span className="font-mono text-st-subtle">{value} px</span>
       </span>
-      <input type="range" min={min} max={max} step={2} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-st-gold" />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-st-gold" />
     </label>
   );
 }

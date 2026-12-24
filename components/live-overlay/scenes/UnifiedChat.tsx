@@ -7,7 +7,7 @@ import { PALM } from "@/components/live-overlay/overlayTheme";
 import { overlayNow } from "@/lib/live-overlay/clock";
 import { TikTokGlyph } from "@/components/live-stream/PlatformIcon";
 import {
-  CHAT_SIZES,
+  chatSizing,
   chatBox,
   unifiedChatFromScenes,
   visibleChatItems,
@@ -110,7 +110,7 @@ export function ChatBubble({
   ageMs: number;
   fromLeft: boolean;
 }) {
-  const size = CHAT_SIZES.find((s) => s.id === settings.size) ?? CHAT_SIZES[1];
+  const size = chatSizing(settings.fontPx);
   const platform: ChatPlatform = item.platform ?? "tiktok";
   const lifeMs = settings.lifeSec * 1000;
   // La edad AL APARECER: los retrasos no deben cambiar después (cambiarlos mueve la animación a la mitad).

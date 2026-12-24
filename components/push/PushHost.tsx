@@ -8,12 +8,12 @@ import { Button, ResponsiveModal } from "@/components/oh";
 import { AppIdentity } from "@/components/pwa/InstallSheet";
 import { PushBenefits, PushSettings } from "@/components/push/PushSettings";
 import { usePush } from "@/lib/push/pushStore";
-import { parsePromptMemory, shouldOfferPush, type PushPromptMemory, type PushSettings as PushSettingsConfig } from "@/lib/push/rules";
+import { DEFAULT_PUSH_SETTINGS, parsePromptMemory, shouldOfferPush, type PushPromptMemory, type PushSettings as PushSettingsConfig } from "@/lib/push/rules";
 import { isQuietPath } from "@/lib/pwa/install";
 
 const MEMORY_KEY = "ohara-push-prompt";
 const SHOWN_KEY = "ohara-push-shown";
-const CHECK_EVERY_MS = 3000;
+const CHECK_EVERY_MS = 1000;
 
 const otherDialogOpen = () => Boolean(document.querySelector('[role="dialog"], [role="alertdialog"]'));
 
@@ -35,7 +35,8 @@ function writeMemory(patch: Partial<PushPromptMemory>) {
 /**
  * Va una vez en la web pública (ClientLayout, junto a PwaInstallHost). Revisa si este teléfono ya tiene las
  * notificaciones, las vuelve a guardar al cambiar de cuenta (así las Berries le llegan a la cuenta correcta) y ofrece
- * activarlas SOLO dentro de la app instalada cuando `shouldOfferPush` dice (dueño 2026-12-24: «en el momento justo»).
+ * activarlas cuando `shouldOfferPush` dice (dueño 2026-12-24: «un botón para aceptar notificaciones al entrar»; dónde y
+ * cuándo se elige en Studio → Notificaciones → Automáticas).
  */
 export default function PushHost() {
   const { tx } = useI18n();
@@ -51,7 +52,7 @@ export default function PushHost() {
   const activeMs = useRef(0);
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
-  // Ajustes del aviso (Studio → Notificaciones → Automáticas). Solo se piden dentro de la app instalada.
+  // Ajustes del aviso (Studio → Notificaciones → Automáticas). Solo se piden a quien todavía se le puede ofrecer.
   const promptRef = useRef<PushSettingsConfig["prompt"] | null | "loading">(null);
 
   useEffect(() => {
@@ -82,16 +83,16 @@ export default function PushHost() {
       } catch {
         shown = true;
       }
-      if (state.standalone && state.support === "ready" && Notification.permission === "default" && !state.subscribed) {
+      if (state.support === "ready" && Notification.permission === "default" && !state.subscribed) {
         if (promptRef.current === null) {
           promptRef.current = "loading";
           fetch("/api/push/config")
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
-              promptRef.current = data?.prompt ?? { enabled: true, waitSec: 15 };
+              promptRef.current = data?.prompt ?? DEFAULT_PUSH_SETTINGS.prompt;
             })
             .catch(() => {
-              promptRef.current = { enabled: true, waitSec: 15 };
+              promptRef.current = DEFAULT_PUSH_SETTINGS.prompt;
             });
         }
         if (promptRef.current === "loading" || promptRef.current === null) return;

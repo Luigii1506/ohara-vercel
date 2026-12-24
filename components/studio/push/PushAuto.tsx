@@ -213,7 +213,7 @@ export function AutoView({ data, onSaved }: { data: PushOverview | null; onSaved
         <StudioCardHeader
           icon={BellRing}
           title="«¿Te avisamos?»"
-          description="Lo que se le ofrece a la gente dentro de la app instalada para activar las notificaciones."
+          description="La ventanita con el botón «Sí, avísame» que sale sola. El permiso del navegador solo se pide al tocar el botón."
           actions={
             <StudioSegmented<"on" | "off">
               size="xs"
@@ -227,11 +227,21 @@ export function AutoView({ data, onSaved }: { data: PushOverview | null; onSaved
           }
         />
         <StudioCardBody className={cn("flex flex-col gap-4", !p.enabled && "opacity-60")}>
-          <StudioField label="Sale después de usar la app" hint="Tiempo con la app a la vista (no cuenta si está en segundo plano).">
+          <StudioField label="Dónde sale" hint="En iPhone solo se puede dentro de la app instalada (Apple no deja en Safari).">
+            <StudioSegmented<"all" | "app">
+              value={p.where}
+              onChange={(v) => change("prompt", { where: v })}
+              options={[
+                { value: "all", label: "Al entrar a la página" },
+                { value: "app", label: "Solo en la app instalada" },
+              ]}
+            />
+          </StudioField>
+          <StudioField label="Cuándo sale" hint="Tiempo con la página a la vista (no cuenta si está en segundo plano).">
             <StudioSelect value={p.waitSec} onChange={(e) => change("prompt", { waitSec: Number(e.target.value) })} className="max-w-[220px]">
-              {[10, 15, 30, 60, 120, 300].map((s) => (
+              {[3, 10, 15, 30, 60, 120, 300].map((s) => (
                 <option key={s} value={s}>
-                  {s < 60 ? `${s} segundos` : `${s / 60} ${s === 60 ? "minuto" : "minutos"}`}
+                  {s === 3 ? "Al entrar (3 segundos)" : s < 60 ? `${s} segundos` : `${s / 60} ${s === 60 ? "minuto" : "minutos"}`}
                 </option>
               ))}
             </StudioSelect>

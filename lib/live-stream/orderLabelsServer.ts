@@ -17,12 +17,7 @@ export async function orderLabelsFor(orderIds: number[]): Promise<OrderLabel[]> 
       platform: true,
       username: true,
       userId: true,
-      productName: true,
-      quantity: true,
       createdAt: true,
-      orderNumber: true,
-      priceCents: true,
-      currency: true,
     },
   });
 
@@ -64,12 +59,7 @@ export async function orderLabelsFor(orderIds: number[]): Promise<OrderLabel[]> 
         username: order.username,
         // Palmstreet manda (como en las guías); si no, la que nos dejó.
         name: firstName(snapshots, order.platform, keys) ?? firstName(saved, order.platform, keys),
-        productName: order.productName,
-        quantity: order.quantity,
         createdAt: order.createdAt.toISOString(),
-        orderNumber: order.orderNumber,
-        priceCents: order.priceCents,
-        currency: order.currency,
       };
     });
 }

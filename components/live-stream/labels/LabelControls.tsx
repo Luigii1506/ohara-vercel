@@ -15,10 +15,10 @@ import { cn } from "@/lib/utils";
  */
 
 /** Vista previa a escala con el MISMO documento que se imprime (2 × 1 in = 192 × 96 px CSS). */
-function LabelPreview({ showPrice }: { showPrice: boolean }) {
+function LabelPreview() {
   const html = useMemo(
-    () => labelsHtml([labelContent({ ...SAMPLE_LABEL, createdAt: "2026-12-23T03:42:00.000Z" }, { showPrice }, SHOP_TZ)], { preview: true }),
-    [showPrice]
+    () => labelsHtml([labelContent({ ...SAMPLE_LABEL, createdAt: "2026-12-23T03:42:00.000Z" }, SHOP_TZ)], { preview: true }),
+    []
   );
   const scale = 1.5;
   return (
@@ -84,7 +84,7 @@ export function LabelMenu({ queueIds }: { queueIds: number[] }) {
           <span className="text-[11px] text-st-subtle">Zebra · 2 × 1 in</span>
         </div>
 
-        <LabelPreview showPrice={settings.showPrice} />
+        <LabelPreview />
 
         <div className="flex flex-col gap-1.5">
           <StudioButton
@@ -127,18 +127,6 @@ export function LabelMenu({ queueIds }: { queueIds: number[] }) {
                 { value: "off", label: "No" },
                 { value: "new", label: "Al comprar" },
                 { value: "dispatch", label: "Al despachar" },
-              ]}
-            />
-          </SettingRow>
-
-          <SettingRow label="Esquina de abajo">
-            <StudioSegmented<"order" | "price">
-              size="xs"
-              value={settings.showPrice ? "price" : "order"}
-              onChange={(value) => setSettings({ showPrice: value === "price" })}
-              options={[
-                { value: "order", label: "Nº de orden" },
-                { value: "price", label: "Precio" },
               ]}
             />
           </SettingRow>

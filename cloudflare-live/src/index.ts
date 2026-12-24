@@ -27,7 +27,7 @@
  *   GET  /tiktok/:token/status     → {connected, username, watch, roomId, lastCheckAt, checkMode}.
  *   POST /tiktok/:token/watch      → body {username, enabled}. Conexión SOLA (dueño 2026-12-24): revisa si la
  *                                    cuenta está en vivo (API de Eulerstream cada 2 min; si el plan no la deja,
- *                                    intenta el socket cada 15 min) y se conecta. enabled=false lo apaga.
+ *                                    intenta el socket cada 20 min) y se conecta. enabled=false lo apaga.
  *
  * Cada evento que se reenvía a Next.js lleva roomId, msgId, userId, nickname, at (createTime) y streamer: Next lo
  * guarda en LiveStreamEvent con platform "tiktok". También: "join" (entró), "session" (live empezó / terminó), "shop"
@@ -107,9 +107,9 @@ export class OverlayRoom {
   private static readonly TIKTOK_HEALTH_CHECK_MS = 20000; // chequeo de rutina cuando todo anda bien
   private static readonly TIKTOK_STALE_MS = 45000; // sin mensajes en esto = asumir socket zombie
   // Conexión sola: preguntar a la API cada 2 min; sin API (plan gratis) intentar el socket cada 15 min
-  // (cada intento puede contar como «live room» del día: el plan gratis da 100).
+  // (cada intento puede contar como «live room» del día: el plan gratis da 100; 20 min = 72 al día).
   private static readonly TIKTOK_WATCH_API_MS = 2 * 60_000;
-  private static readonly TIKTOK_WATCH_SOCKET_MS = 15 * 60_000;
+  private static readonly TIKTOK_WATCH_SOCKET_MS = 20 * 60_000;
   // Se cayó en pleno live (no fue fin): reconectar directo un rato, sin esperar la revisión.
   private static readonly TIKTOK_RECENT_LIVE_MS = 10 * 60_000;
 

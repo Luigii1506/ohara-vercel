@@ -158,7 +158,7 @@ export default function TikTokConnectionClient() {
             {watching && !status?.connected && status?.lastCheckAt ? (
               <span>
                 Revisó {ago(status.lastCheckAt)}
-                {status.checkMode === "socket" ? " · revisa cada 15 min (tu plan de Eulerstream no deja preguntar más seguido)" : " · revisa cada 2 min"}
+                {status.checkMode === "socket" ? " · revisa cada 20 min (plan gratis de Eulerstream). Al empezar tu live, toca «Revisar ahora»" : " · revisa cada 2 min"}
               </span>
             ) : null}
             {status?.roomId ? <span>Live {status.roomId}</span> : null}

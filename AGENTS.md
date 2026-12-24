@@ -713,8 +713,8 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
   (live nuevo → el ranking del overlay arranca en cero) / terminó (se limpia lo de TikTok del overlay).
 - **Conexión sola** (Studio → Ajustes → TikTok, `components/studio/tiktok/TikTokConnectionClient.tsx`, `GET/POST
   /api/admin/tiktok` `op: watch`): el worker guarda el @ y revisa si está en vivo con la API de Eulerstream
-  (`/webcast/anchors/<usuario>/room_id`, cada 2 min); si el plan no la incluye (401/402/403) intenta el socket cada 15 min
-  (el plan gratis da 100 «live rooms»/día). Se cayó en pleno live = reconecta directo. **Cambiar el worker = desplegarlo a
+  (`/webcast/anchors/<usuario>/room_id`, cada 2 min); si el plan no la incluye (401/402/403) intenta el socket cada 20 min
+  (el plan gratis —el que tenemos, 1,500 consultas/día— NO incluye esa API: 401 «requires a Business plan»; da 100 «live rooms»/día, por eso 20 min). Se cayó en pleno live = reconecta directo. **Cambiar el worker = desplegarlo a
   mano** (`cd cloudflare-live && npm run deploy`; Vercel no lo compila).
 - **Vistas**: Historial de lives junta los dos con su ícono y filtro Todas · Palmstreet · TikTok (`tiktokHistoryRows`,
   `lib/tiktok/liveHistory.ts`); «Revisar live» de TikTok = `/studio/historial/<roomId>?platform=tiktok` (chat + regalos,

@@ -106,7 +106,7 @@ const RAW_SAMPLES_PER_TYPE = 3;
 export class OverlayRoom {
   private static readonly TIKTOK_HEALTH_CHECK_MS = 20000; // chequeo de rutina cuando todo anda bien
   private static readonly TIKTOK_STALE_MS = 45000; // sin mensajes en esto = asumir socket zombie
-  // Conexión sola: preguntar a la API cada 2 min; sin API (plan gratis) intentar el socket cada 15 min
+  // Conexión sola: preguntar a la API cada 2 min; sin API (plan gratis) intentar el socket cada 20 min
   // (cada intento puede contar como «live room» del día: el plan gratis da 100; 20 min = 72 al día).
   private static readonly TIKTOK_WATCH_API_MS = 2 * 60_000;
   private static readonly TIKTOK_WATCH_SOCKET_MS = 20 * 60_000;

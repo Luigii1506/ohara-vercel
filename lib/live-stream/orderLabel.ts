@@ -1,13 +1,13 @@
 /**
  * Etiqueta de una orden del live (Zebra ZD421, papel 2 × 1 pulgadas; dueño 2026-12-23): SOLO quién la compró
- * (@usuario y su nombre si lo tenemos), fecha y hora. Sin lo que compró ni precio (dueño: «no quiero mostrar el contenido»). Puro: lo usan la vista previa, la impresión por la ventana del navegador (HTML a
+ * (@usuario y su nombre corto si lo tenemos: «Juan P.», dueño 2026-12-24), fecha y hora. Sin lo que compró ni precio (dueño: «no quiero mostrar el contenido»). Puro: lo usan la vista previa, la impresión por la ventana del navegador (HTML a
  * tamaño real) y la impresión directa a la Zebra (ZPL por Zebra Browser Print).
  */
 
 export type OrderLabel = {
   orderId: number;
   username: string;
-  /** Nombre real (el de su dirección de Palmstreet o la que nos dejó); null = no lo sabemos. */
+  /** Nombre corto («Juan P.», de su dirección de Palmstreet o la que nos dejó); null = no lo sabemos. */
   name: string | null;
   /** ISO de la compra. */
   createdAt: string;
@@ -70,7 +70,7 @@ export function labelDate(iso: string, timeZone: string): { date: string; time: 
 export type LabelContent = {
   /** «@usuario». */
   user: string;
-  /** Nombre real; vacío si no lo sabemos (o si es igual al usuario). */
+  /** Nombre corto («Juan P.»); vacío si no lo sabemos (o si es igual al usuario). */
   name: string;
   /** «23 dic 2026». */
   date: string;
@@ -78,9 +78,39 @@ export type LabelContent = {
   time: string;
 };
 
+const NAME_PARTICLES = new Set(["de", "del", "la", "las", "los", "y", "e", "da", "das", "do", "dos", "van", "von", "di", "le"]);
+
+/** Letras latinas con acentos y ñ (sin la bandera «u»: el tsconfig no la deja). */
+const LETTER = "A-Za-zÀ-ÖØ-öø-ÿĀ-ž";
+const LETTER_RE = new RegExp(`[${LETTER}]`);
+
+/** «JUAN» / «juan» → «Juan»; lo que ya trae mayúsculas y minúsculas se deja. */
+function tidyWord(word: string) {
+  const lower = word.toLocaleLowerCase("es-MX");
+  if (word !== lower && word !== word.toLocaleUpperCase("es-MX")) return word;
+  return lower.replace(new RegExp(`(^|[-'’])([${LETTER}])`, "g"), (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase("es-MX"));
+}
+
+/**
+ * Nombre corto para la etiqueta (dueño 2026-12-24: «un nombre y la primera letra de su apellido»):
+ * «Juan Pérez García» → «Juan P.» · «María de la Cruz» → «María C.» · «JUAN» → «Juan». Nunca el nombre completo.
+ */
+export function shortLabelName(name: string | null | undefined): string | null {
+  const words = String(name ?? "")
+    .replace(new RegExp(`[^${LETTER}\\s'’.-]`, "g"), " ")
+    .split(/\s+/)
+    .map((word) => word.replace(/^[.'’-]+|[.'’-]+$/g, ""))
+    .filter((word) => LETTER_RE.test(word));
+  if (!words.length) return null;
+  const first = tidyWord(words[0]);
+  const surname = words.slice(1).find((word) => !NAME_PARTICLES.has(word.toLocaleLowerCase("es-MX")));
+  const initial = surname?.match(LETTER_RE)?.[0]?.toLocaleUpperCase("es-MX");
+  return initial ? `${first} ${initial}.` : first;
+}
+
 export function labelContent(label: OrderLabel, timeZone: string): LabelContent {
   const username = printable(label.username).replace(/^@+/, "");
-  const name = printable(label.name);
+  const name = printable(shortLabelName(label.name));
   const { date, time } = labelDate(label.createdAt, timeZone);
   return {
     user: username ? `@${username}` : "@—",
@@ -95,7 +125,7 @@ export function labelContent(label: OrderLabel, timeZone: string): LabelContent 
 export const SAMPLE_LABEL: OrderLabel = {
   orderId: 0,
   username: "ohara_tcg",
-  name: "Juan Pérez García",
+  name: "Juan P.",
   createdAt: new Date().toISOString(),
 };
 

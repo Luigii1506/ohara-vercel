@@ -1,4 +1,6 @@
 import { unstable_cache } from "next/cache";
+import type { Prisma } from "@prisma/client";
+import prisma from "@/lib/prisma";
 import { shopWeekStart } from "@/lib/time/shopZone";
 import { loadSales } from "@/lib/sales/center";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
@@ -6,9 +8,10 @@ import { optOutKeys } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 
 /**
- * Ranking de la semana en /tienda (dueño 2026-12-19): los que más compraron de lunes a domingo (hora de México),
+ * Ranking de la semana en /tienda (dueño 2026-12-19): los que más compraron de lunes a domingo (hora de la tienda),
  * con títulos de One Piece. Se muestra la ÚLTIMA SEMANA COMPLETA (la que va a la mitad no cuenta): cada lunes sale
- * la que acaba de terminar. Cuenta TODO lo de la tienda por cliente (live, Mystery y
+ * la que acaba de terminar y **se congela** (dueño 2026-12-23, `RankingWeek`): el lunes a las 3 am se guarda y ya no
+ * cambia en toda la semana aunque después se cancele algo, se unan cuentas o cambie la hora. Cuenta TODO lo de la tienda por cliente (live, Mystery y
  * carpetas; las cuentas unidas en Clientes suman juntas) con `loadSales`.
  *
  * Público: SOLO el orden, el @ de Palmstreet y su foto. Nunca montos, órdenes ni nada que diga cuánto gastó.
@@ -21,7 +24,7 @@ export type RankTitle = "king" | "yonko";
 export type RankEntry = { title: RankTitle; username: string; avatarUrl: string | null };
 
 export type TiendaRanking = {
-  /** Lunes 00:00 de la semana que se muestra (la última completa, hora de México), ISO. */
+  /** Lunes 00:00 de la semana que se muestra (la última completa, hora de la tienda), ISO. */
   weekStart: string;
   /** Rey de los Piratas + los 4 Yonko, en orden. */
   entries: RankEntry[];
@@ -100,13 +103,68 @@ async function computeRankingRange(start: Date, end: Date, limit = RANK_SEATS.le
   return { weekStart: startIso, weekEnd: endIso, seats };
 }
 
-/** La última semana completa (la que se muestra en /tienda y la que manda en el stream). */
-const computeShownWeek = () => {
-  const end = weekStartMx();
-  return computeRankingRange(prevWeekStart(end), end);
+/** Desde cuándo se guarda la semana: lunes 3 am (hora de la tienda). Antes se sigue calculando, para que entren las
+ * órdenes del domingo en la noche que la extensión o Mercado Pago avisan un poco tarde. */
+const FREEZE_AFTER_MS = 3 * 60 * 60 * 1000;
+
+/** Semanas que ya se habían anunciado antes del congelado: se guardan con las horas con las que se vieron. La del 14 al
+ * 20 dic se vio lunes y martes con la hora del centro de México (Rey = RoyVerduras); el cambio a hora de Tijuana
+ * (2026-12-23) la recalculó a media semana y la cambió. Dueño: «regresa a Roy como estaba». */
+const ANNOUNCED_RANGES: Record<string, { start: string; end: string }> = {
+  "2026-12-14T08:00:00.000Z": { start: "2026-12-14T06:00:00.000Z", end: "2026-12-21T06:00:00.000Z" },
 };
 
-/** Ranking con las cuentas de cada lugar (servidor: stream y Studio). 5 min de caché; la llave lleva la semana. */
+const isSeat = (value: unknown): value is RankSeatInternal => {
+  const seat = value as RankSeatInternal | null;
+  return Boolean(
+    seat &&
+      (seat.title === "king" || seat.title === "yonko") &&
+      typeof seat.username === "string" &&
+      typeof seat.customerKey === "string" &&
+      Array.isArray(seat.viewerKeys),
+  );
+};
+
+async function readFrozenWeek(start: Date): Promise<RankingInternal | null> {
+  const row = await prisma.rankingWeek.findUnique({ where: { weekStart: start } });
+  if (!row || !Array.isArray(row.seats)) return null;
+  const seats = (row.seats as unknown[]).filter(isSeat);
+  return { weekStart: row.weekStart.toISOString(), weekEnd: row.weekEnd.toISOString(), seats };
+}
+
+/** La última semana completa (la que se muestra en /tienda y la que manda en el stream): la guardada o, si aún no se
+ * guarda, se calcula (y desde el lunes 3 am se guarda; si otro la guardó primero, manda la de él). */
+async function computeShownWeek(): Promise<RankingInternal> {
+  const end = weekStartMx();
+  const start = prevWeekStart(end);
+  try {
+    const frozen = await readFrozenWeek(start);
+    if (frozen) return frozen;
+  } catch (error) {
+    console.error("[ranking] no se pudo leer la semana guardada", error);
+  }
+
+  const announced = ANNOUNCED_RANGES[start.toISOString()];
+  const computed = await computeRankingRange(
+    announced ? new Date(announced.start) : start,
+    announced ? new Date(announced.end) : end,
+  );
+  const result: RankingInternal = { ...computed, weekStart: start.toISOString(), weekEnd: end.toISOString() };
+  if (Date.now() < end.getTime() + FREEZE_AFTER_MS) return result;
+
+  try {
+    await prisma.rankingWeek.create({
+      data: { weekStart: start, weekEnd: end, seats: result.seats as unknown as Prisma.InputJsonValue },
+    });
+    return result;
+  } catch {
+    // Otra petición la guardó al mismo tiempo: todos ven la misma.
+    return (await readFrozenWeek(start).catch(() => null)) ?? result;
+  }
+}
+
+/** Ranking con las cuentas de cada lugar (servidor: stream y Studio). 5 min de caché (ya guardada no cambia); la llave
+ * lleva la semana. */
 export const getRankingSeats = () =>
   unstable_cache(computeShownWeek, ["ranking-seats-v1", weekStartMx().toISOString()], { revalidate: 300 })();
 

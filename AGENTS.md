@@ -540,7 +540,12 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
 
 Los que más compraron de lunes a domingo (hora de México) con títulos de One Piece (dueño 2026-12-19): 1.º **Rey de los
 Piratas** (Kaizoku-Ō), 2.º–5.º **Yonko**. Muestra la ÚLTIMA semana completa (dueño: la que va a la mitad no cuenta):
-cada lunes sale la que acaba de terminar. `lib/tienda/ranking.ts` (`getTiendaRanking`,
+cada lunes sale la que acaba de terminar y **se congela** (dueño 2026-12-23: «cada lunes se guarda y ya no cambia en
+toda la semana»): el lunes a las 3 am (hora de la tienda; antes se sigue calculando para que entren las órdenes del domingo
+que llegan tarde) se guarda en `RankingWeek` (una fila por semana = historial) y eso ven /tienda, la fila del live, los
+momentos del stream y el perfil hasta el lunes siguiente, aunque luego se cancele algo, se unan cuentas o cambie la hora.
+La semana 14–20 dic se guarda con la hora del centro de México (`ANNOUNCED_RANGES`): así se anunció (Rey = RoyVerduras) y el
+cambio a hora de Tijuana la había recalculado a media semana. `lib/tienda/ranking.ts` (`getTiendaRanking`,
 `unstable_cache` 5 min con la semana en la llave) suma por cliente con `loadSales` (live, Mystery y carpetas; cuentas unidas
 juntas). **Público: solo orden, @ de Palmstreet y foto; NUNCA montos.** Fuera: la cuenta de la tienda, `!olvidame` y quien
 no tiene cuenta de Palmstreet (su nombre web puede ser real). UI: `Ranking` en `components/tienda/TiendaClient.tsx` + «?» en
@@ -586,8 +591,8 @@ y el que recibe **no confirma**. `lib/transfers/` (`index.ts` servidor, `command
 ## 👑 Ranking en el stream (Studio → Ranking, `/studio/ranking`)
 
 Rey de los Piratas (1.º) + 4 Yonko (2.º–5.º) = los que más compraron la ÚLTIMA semana completa (lunes a domingo, hora de
-México; live, Mystery y carpetas, cuentas unidas juntas): `lib/tienda/ranking.ts` (`getRankingSeats`, caché 5 min con la
-semana en la llave; las cuentas de cada lugar NUNCA salen al público). Cuando uno de ellos **compra** o **entra al live**,
+la tienda; live, Mystery y carpetas, cuentas unidas juntas): `lib/tienda/ranking.ts` (`getRankingSeats`, congelado el lunes
+en `RankingWeek`, ver Ranking de la semana; las cuentas de cada lugar NUNCA salen al público). Cuando uno de ellos **compra** o **entra al live**,
 el overlay lo celebra (dueño 2026-12-19). (Mostrarlo en /tienda va aparte, en el PR de la tienda.)
 
 - Reglas por LUGAR (Rey, Yonko 1–4: la persona cambia cada lunes, el lugar no) y por momento: prendido, animación (`look`:

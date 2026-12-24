@@ -151,7 +151,16 @@ const LOGGED_KINDS: Record<string, string> = {
  * Guarda el evento. `newLive` = es la primera vez que se ve ese live (el overlay arranca su ranking en cero).
  * Nunca debe tumbar el overlay: quien llama atrapa el error.
  */
-export async function recordTikTokEvent(event: TikTokLoggedEvent): Promise<{ roomId: string; newLive: boolean }> {
+export type RecordedTikTokEvent = {
+  roomId: string;
+  newLive: boolean;
+  /** Fila guardada (para votos); null si no se guardó o ya estaba. */
+  eventId?: number | null;
+  /** Ya estaba guardado (reintento del worker): no se vuelve a procesar. */
+  duplicate?: boolean;
+};
+
+export async function recordTikTokEvent(event: TikTokLoggedEvent): Promise<RecordedTikTokEvent> {
   const now = new Date();
   const roomId = await resolveRoomId(event);
   const newLive = await touchLive(roomId, event, now);
@@ -208,7 +217,8 @@ export async function recordTikTokEvent(event: TikTokLoggedEvent): Promise<{ roo
           : undefined;
 
   try {
-    await prisma.liveStreamEvent.create({
+    const row = await prisma.liveStreamEvent.create({
+      select: { id: true },
       data: {
         platform: TIKTOK,
         liveId: roomId,
@@ -223,9 +233,10 @@ export async function recordTikTokEvent(event: TikTokLoggedEvent): Promise<{ roo
         createdAt: eventDate(event.at),
       },
     });
+    return { roomId, newLive, eventId: row.id };
   } catch (error) {
     // Mismo mensaje dos veces (reintento del worker): ya está guardado.
     if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    return { roomId, newLive, eventId: null, duplicate: true };
   }
-  return { roomId, newLive };
 }

@@ -116,8 +116,9 @@ async function recipientByHandle(raw: string): Promise<number | null> {
   });
   if (identity) return liveCustomerId(identity.customerId);
   // Escribió en el chat pero aún no tiene ficha: se crea con su cuenta del chat.
+  // Solo Palmstreet: también hay espectadores de TikTok (con su propia llave) y esto crea una cuenta `ps:`.
   const viewer = await prisma.liveViewer.findFirst({
-    where: { username: { equals: name, mode: "insensitive" } },
+    where: { platform: "palmstreet", username: { equals: name, mode: "insensitive" } },
     orderBy: { lastSeenAt: "desc" },
     select: { viewerKey: true, username: true, avatarUrl: true },
   });

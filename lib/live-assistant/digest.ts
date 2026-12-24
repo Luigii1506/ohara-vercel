@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { ASSISTANT_EVENT_KINDS, EVENT_SELECT, lineForModel, optOutKeys, toLines, type ChatLine } from "./chat";
+import { EVENT_SELECT, lineForModel, liveEventsWhere, optOutKeys, toLines, type ChatLine } from "./chat";
 import { SAFETY_RULES, callJson, type JsonSchema } from "./llm";
 import { ASSISTANT_NAME, normalizeDigestData, type LiveDigestData } from "./types";
 
@@ -18,6 +18,7 @@ const MAX_MOMENTS = 25;
 
 const SYSTEM = [
   "Llevas el resumen en vivo del stream de Ohara TCG: lives en Palmstreet donde Ohara (México) abre y vende sobres y cartas de One Piece TCG, con juegos (duelo 1vs1, break de colores, encuestas). Ohara habla en voz; en el chat ves a la gente (y a veces a OHARA escribiendo).",
+  "Ohara transmite a la vez en TikTok: las líneas «🎵 TikTok @usuario» son comentarios del live de TikTok (otra audiencia, mismo video). Cuéntalos igual que los de Palmstreet y, si importa, di que fue en TikTok. Un @ de TikTok y uno de Palmstreet que se llaman igual NO son por fuerza la misma persona.",
   "Las líneas 🎙️ OHARA (en voz) son lo que Ohara DIJO en el stream (transcripción automática: puede traer errores; no la cites literal si suena rara). Úsalas para entender a qué le responde el chat y qué anunció, sorteó, prometió o contestó Ohara.",
   `Las líneas 🤖 ${ASSISTANT_NAME} son respuestas de la IA co-host que Ohara leyó en voz: cuentan como respuesta de ${ASSISTANT_NAME} (quita de openQuestions las "Para ${ASSISTANT_NAME}:" que contesten). No son opiniones ni promesas de Ohara.`,
   "Recibes el resumen hasta ahora y los mensajes nuevos (cada uno con #id y hora). Devuelve el estado actualizado:",
@@ -163,10 +164,11 @@ export async function refreshLiveDigest(
   if (!(await acquire(platform, liveId))) return { ...result, skipped: "locked" };
   try {
     const optOut = await optOutKeys(platform);
+    const events = await liveEventsWhere(platform, liveId);
     for (let round = 0; round < maxRounds && Date.now() < deadline; round += 1) {
       const digest = await prisma.liveStreamDigest.findUniqueOrThrow({ where: { platform_liveId: { platform, liveId } } });
       const rows = await prisma.liveStreamEvent.findMany({
-        where: { platform, liveId, kind: { in: ASSISTANT_EVENT_KINDS }, id: { gt: digest.throughEventId } },
+        where: { AND: [events, { id: { gt: digest.throughEventId } }] },
         orderBy: { id: "asc" },
         take: EVENTS_PER_ROUND,
         select: EVENT_SELECT,
@@ -214,6 +216,6 @@ export async function refreshLiveDigest(
 export async function digestBacklog(platform: string, liveId: string) {
   const digest = await prisma.liveStreamDigest.findUnique({ where: { platform_liveId: { platform, liveId } } });
   return prisma.liveStreamEvent.count({
-    where: { platform, liveId, kind: { in: ASSISTANT_EVENT_KINDS }, id: { gt: digest?.throughEventId ?? 0 } },
+    where: { AND: [await liveEventsWhere(platform, liveId), { id: { gt: digest?.throughEventId ?? 0 } }] },
   });
 }

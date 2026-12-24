@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { ChatPlatformBadge } from "@/components/live-overlay/scenes/UnifiedChat";
 import { WORD_GAME_ICON, type LiveOverlayWordGame, type WordEvent, type WordScore } from "@/lib/live-overlay/wordGame";
 import { PALM, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
@@ -364,6 +365,16 @@ export function WordLeaderboard({ game, height }: { game: LiveOverlayWordGame; h
   );
 }
 
+/** Notita de TikTok en la foto de quien juega desde TikTok (lib/tiktok/chatGames.ts: su llave empieza con «tt:»). */
+function TikTokMark({ scoreKey, size }: { scoreKey: string; size: number }) {
+  if (!scoreKey.startsWith("tt:")) return null;
+  return (
+    <span className="absolute" style={{ left: -size * 0.25, bottom: -size * 0.2 }} aria-label="TikTok">
+      <ChatPlatformBadge platform="tiktok" size={size} />
+    </span>
+  );
+}
+
 function ScoreRow({ score, index, fx }: { score: WordScore; index: number; fx: { id: string; points: number } | null }) {
   const ring = index < 3 ? RANK_COLORS[index] : PALM.white;
   const size = index === 0 ? 46 : 40;
@@ -374,6 +385,7 @@ function ScoreRow({ score, index, fx }: { score: WordScore; index: number; fx: {
     >
       <div className={`relative ${fx ? "[animation:word-score-bump_0.7s_cubic-bezier(0.34,1.56,0.64,1)]" : ""}`} style={{ marginTop: index === 0 ? 0 : 3 }}>
         <Avatar who={score} size={size} ring={ring} />
+        <TikTokMark scoreKey={score.key} size={Math.round(size * 0.5)} />
         {index === 0 ? (
           <span className="absolute -top-3 left-1/2 -translate-x-1/2 -rotate-12 text-[18px] leading-none [animation:word-pop_0.6s_ease-out]" aria-hidden>
             👑
@@ -646,6 +658,7 @@ function FinishSplash({ game }: { game: LiveOverlayWordGame }) {
                       </span>
                     ) : null}
                     <Avatar who={s} size={size} ring={RANK_COLORS[rank]} />
+                    <TikTokMark scoreKey={s.key} size={Math.round(size * 0.4)} />
                   </div>
                   <div
                     className="flex w-[124px] flex-col items-center justify-start rounded-t-xl border-[4px] pt-1.5 leading-none"

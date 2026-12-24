@@ -17,6 +17,7 @@ import { isLiveOverlayTokenValid } from "@/lib/live-overlay/token";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import { appendChatMessages } from "@/lib/live-overlay/unifiedChatServer";
 import { recordTikTokEvent, type TikTokEventMeta, type TikTokLoggedEvent } from "@/lib/tiktok/liveLog";
+import { applyTikTokChat } from "@/lib/tiktok/chatGames";
 
 export const dynamic = "force-dynamic";
 
@@ -124,10 +125,25 @@ export async function POST(request: NextRequest) {
           if (team) await joinLiveOverlayBattleTeam(overlayToken, user, avatar, team);
         }
       }
+      // Encuestas y «Adivina la palabra» desde TikTok (lib/tiktok/chatGames.ts). Un reintento del worker (ya guardado)
+      // no vuelve a votar.
+      const played = logged?.duplicate
+        ? false
+        : await applyTikTokChat(overlayToken, {
+            user,
+            userId: body.userId ?? null,
+            avatar,
+            text,
+            eventId: logged?.eventId ?? null,
+            streamer: body.streamer ?? null,
+          }).catch((error) => {
+            console.error("[tiktok-event] juegos fallaron", String(error));
+            return false;
+          });
       // Chat unificado en pantalla (lib/live-overlay/unifiedChat.ts): solo si está prendido; si no entró nada, no se
       // avisa al overlay (antes cada comentario reescribía la fila del overlay completa).
-      const shown = await appendChatMessages(overlayToken, "tiktok", [{ user, avatar, text }]);
-      if (!shown) return NextResponse.json({ ok: true, saved: !!logged });
+      const shown = logged?.duplicate ? 0 : await appendChatMessages(overlayToken, "tiktok", [{ user, avatar, text }]);
+      if (!shown && !played) return NextResponse.json({ ok: true, saved: !!logged });
       nextState = await getLiveOverlayState(overlayToken);
       break;
     }

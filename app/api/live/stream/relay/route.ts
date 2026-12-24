@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeLiveStreamIngest } from "@/lib/live-stream/auth";
 import { takeRelayMessage } from "@/lib/tiktok/relay";
+import { relayPushUrl } from "@/lib/tiktok/relayPush";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,10 @@ export async function POST(request: NextRequest) {
   const denied = authorizeLiveStreamIngest(request);
   if (denied) return denied;
   try {
-    return NextResponse.json(await takeRelayMessage());
+    // relayUrl: así la extensión se pasa al aviso instantáneo en cuanto puede (sin esperar su vuelta de 15 min).
+    const body = await request.json().catch(() => ({}));
+    const pushedUntil = typeof body?.pushedUntil === "number" ? body.pushedUntil : null;
+    return NextResponse.json({ ...(await takeRelayMessage({ pushedUntil })), relayUrl: relayPushUrl() });
   } catch (error) {
     console.error("[relay] falló", String(error));
     return NextResponse.json({ enabled: true, message: null, waitMs: 15_000, error: "relay" }, { status: 500 });

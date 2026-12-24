@@ -263,7 +263,7 @@ async function reinjectOpenTabs() {
   for (const tab of await broadcastTabs()) {
     try {
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["inject.js"], world: "MAIN" });
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js", "ps-relay.js"] });
     } catch (_) {
       // pestaña dormida o sin permiso: se engancha al recargarla
     }
@@ -309,6 +309,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "heartbeat") {
     heartbeat();
     ttLiveTick().catch(() => {});
+    relayEnsure().catch(() => {});
   }
 });
 ensureAlarm();
@@ -839,17 +840,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   // Comentarios de TikTok → chat de Palmstreet (ps-relay.js): qué escribir ahora. Solo desde la página del broadcast.
+  // Con el aviso instantáneo conectado (relayWs) no se pregunta: los comentarios llegan solos (relay_push).
   if (message.type === "relay_take" && sender.url && sender.url.startsWith("https://seller.palmstreet.com/seller/broadcast")) {
+    if (relayOpen()) {
+      sendResponse({ ok: true, json: { enabled: true, message: null, waitMs: 5000, push: true } });
+      return false;
+    }
     getConfig().then(async (cfg) => {
       if (!cfg.enabled || !cfg.baseUrl || !cfg.key) return sendResponse({ ok: false });
       try {
         const res = await fetch(`${String(cfg.baseUrl).replace(/\/+$/, "")}/api/live/stream/relay`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
-          body: JSON.stringify({ liveId: typeof message.liveId === "string" ? message.liveId.slice(0, 120) : null, extVersion: VERSION }),
+          body: JSON.stringify({
+            liveId: typeof message.liveId === "string" ? message.liveId.slice(0, 120) : null,
+            extVersion: VERSION,
+            pushedUntil: (await relayCovered()) || null,
+          }),
         });
         const json = await res.json().catch(() => ({}));
         sendResponse({ ok: res.ok, json });
+        // Prendido en Ohara: pasarse al aviso instantáneo del worker (si está configurado).
+        if (res.ok && json.enabled && json.relayUrl) {
+          await saveRelayUrl(json.relayUrl);
+          relayEnsure().catch(() => {});
+        }
       } catch (_) {
         sendResponse({ ok: false });
       }
@@ -885,3 +900,118 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   return false;
 });
+
+// ── Comentarios de TikTok → chat de Palmstreet: aviso al instante (0.14.0, dueño 2026-12-24) ─────────────────
+// El worker de Cloudflare recibe cada comentario de TikTok y, por su canal /relay, nos lo avisa al momento (con el
+// freno de 2/4/8 s ya aplicado y juntando los que lleguen en medio). Aquí se pasa a la pestaña del live, que lo
+// escribe (ps-relay.js). El socket vive en el service worker (los mensajes que llegan lo mantienen despierto; un ping
+// cada 20 s) y la alarma de 30 s lo reabre si se cae. Mientras no está abierto, ps-relay.js sigue preguntando.
+// La dirección (firmada por Ohara, vale 24 h) llega con cada respuesta de /api/live/stream/relay.
+let relayWs = null;
+let relayPing = null;
+let relayAttempt = 0;
+let relayRetryAt = 0;
+
+const relayOpen = () => Boolean(relayWs && relayWs.readyState === WebSocket.OPEN);
+
+/**
+ * Hora del último mensaje que llegó por el aviso del worker: todo comentario de TikTok anterior ya salió por ahí (o el
+ * worker lo descartó). Al volver a preguntarle a Ohara se le manda, para que no los repita; lo que el worker tenía
+ * esperando turno al cerrarse es posterior y lo recoge Ohara. En storage porque Chrome puede dormir este proceso.
+ */
+let relayCoveredUntil = 0;
+function markRelayCovered() {
+  relayCoveredUntil = Date.now();
+  chrome.storage.local.set({ relayCoveredUntil }).catch(() => {});
+}
+async function relayCovered() {
+  if (relayCoveredUntil) return relayCoveredUntil;
+  const { relayCoveredUntil: saved } = await chrome.storage.local.get("relayCoveredUntil");
+  return Number(saved) || 0;
+}
+
+async function saveRelayUrl(url) {
+  if (typeof url !== "string" || !/^wss?:\/\//.test(url)) return;
+  let expMs = 0;
+  try {
+    expMs = Number(new URL(url).searchParams.get("exp")) * 1000;
+  } catch (_) {
+    return;
+  }
+  await chrome.storage.local.set({ relayUrl: { url, expMs } });
+}
+
+async function relayUrlNow() {
+  const { relayUrl } = await chrome.storage.local.get("relayUrl");
+  return relayUrl && relayUrl.url && relayUrl.expMs - Date.now() > 10 * 60_000 ? relayUrl.url : null;
+}
+
+async function relayEnsure() {
+  // Uno que se quedó «cerrando» (la red se cayó sin aviso) no debe tapar al siguiente.
+  if (relayWs && relayWs.readyState >= WebSocket.CLOSING) {
+    clearInterval(relayPing);
+    relayPing = null;
+    relayWs = null;
+  }
+  if (relayWs || Date.now() < relayRetryAt) return;
+  const cfg = await getConfig();
+  if (!cfg.enabled) return;
+  if (!(await broadcastTabs()).some((tab) => liveIdFromUrl(tab.url))) return;
+  const url = await relayUrlNow();
+  if (!url) return;
+  let ws;
+  try {
+    ws = new WebSocket(url);
+  } catch (_) {
+    return;
+  }
+  relayWs = ws;
+  ws.onopen = () => {
+    relayAttempt = 0;
+    clearInterval(relayPing);
+    relayPing = setInterval(() => {
+      try {
+        ws.send("ping");
+      } catch (_) {}
+    }, 20_000);
+    setStatus({ relayPush: true, relayPushAt: Date.now() }).catch(() => {});
+  };
+  ws.onmessage = (event) => {
+    let msg = null;
+    try {
+      msg = JSON.parse(event.data);
+    } catch (_) {
+      return;
+    }
+    if (msg && msg.type === "relay" && typeof msg.message === "string") {
+      markRelayCovered();
+      relayDeliver(msg.message.slice(0, 400)).catch(() => {});
+    }
+  };
+  ws.onerror = () => {};
+  ws.onclose = () => {
+    clearInterval(relayPing);
+    relayPing = null;
+    if (relayWs === ws) relayWs = null;
+    relayAttempt += 1;
+    relayRetryAt = Date.now() + Math.min(30_000, 2000 * 2 ** Math.min(relayAttempt, 4));
+    // Varios rechazos seguidos (firma vencida o el worker sin el canal): olvidarla; la siguiente respuesta trae otra.
+    if (relayAttempt >= 3) chrome.storage.local.remove("relayUrl").catch(() => {});
+    setStatus({ relayPush: false }).catch(() => {});
+  };
+}
+
+/** Lo escribe la pestaña del live (la última que usaste, si hay varias). */
+async function relayDeliver(message) {
+  const tabs = (await broadcastTabs())
+    .filter((tab) => liveIdFromUrl(tab.url) && !tab.discarded)
+    .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  for (const tab of tabs) {
+    try {
+      const res = await chrome.tabs.sendMessage(tab.id, { type: "relay_push", message });
+      if (res && res.ok) return;
+    } catch (_) {
+      // pestaña sin ps-relay.js (recargar) o dormida: la siguiente
+    }
+  }
+}

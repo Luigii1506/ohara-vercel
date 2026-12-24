@@ -73,8 +73,11 @@ async function relaySettings(): Promise<{ on: boolean; gapMs: number }> {
   return { on: chat.relay, gapMs: chat.relayGapSec * 1000 };
 }
 
-/** Lo que la extensión debe escribir ahora en el chat de Palmstreet (o nada). */
-export async function takeRelayMessage(): Promise<RelayTake> {
+/**
+ * Lo que la extensión debe escribir ahora en el chat de Palmstreet (o nada). `pushedUntil` = hora del último mensaje que le
+ * llegó por el aviso instantáneo del worker (`/relay`): los comentarios de antes ya salieron por ahí y no se repiten.
+ */
+export async function takeRelayMessage(opts: { pushedUntil?: number | null } = {}): Promise<RelayTake> {
   const { on, gapMs } = await relaySettings();
   if (!on) return { enabled: false, message: null, waitMs: 30_000 };
 
@@ -86,7 +89,13 @@ export async function takeRelayMessage(): Promise<RelayTake> {
   const sinceLast = last ? Date.now() - last.createdAt.getTime() : Infinity;
   if (sinceLast < gapMs) return { enabled: true, message: null, waitMs: gapMs - sinceLast };
 
-  const since = new Date(Date.now() - RELAY_WINDOW_MS);
+  const pushed = Number(opts.pushedUntil);
+  const sinceMs = Math.max(
+    Date.now() - RELAY_WINDOW_MS,
+    Number.isFinite(pushed) ? Math.min(pushed, Date.now()) : 0
+  );
+  // Se compara con la hora de TikTok del comentario (antes de llegar al worker): lo que el aviso ya empujó queda antes.
+  const since = new Date(sinceMs);
   const pending = await prisma.$queryRaw<{ id: number; username: string | null; text: string | null }[]>`
     SELECT e.id, e.username, e.text
     FROM "LiveStreamEvent" e

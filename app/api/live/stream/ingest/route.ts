@@ -7,6 +7,7 @@ import { savePlatformAddresses } from "@/lib/shipping/platformImport";
 import { applyJtOrders } from "@/lib/shipping/board";
 import { importOrderExportFromUrl, OrderExportError } from "@/lib/palmstreet/orderExport";
 import { saveTikTokCaptures, tiktokLiveSeen, tiktokPluginConfig } from "@/lib/tiktok/sellerCapture";
+import { relayPushUrl } from "@/lib/tiktok/relayPush";
 import { saveBalanceEntries, saveShowStats } from "@/lib/palmstreet/liveStats";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
@@ -42,7 +43,8 @@ const MAX_BODY_BYTES = 4_000_000;
 export async function GET(request: NextRequest) {
   const denied = authorizeLiveStreamIngest(request);
   if (denied) return denied;
-  return NextResponse.json({ ok: true, tiktok: await tiktokPluginConfig() });
+  // relayUrl = canal del worker para que la extensión reciba al instante los comentarios de TikTok (lib/tiktok/relayPush.ts).
+  return NextResponse.json({ ok: true, tiktok: await tiktokPluginConfig(), relayUrl: relayPushUrl() });
 }
 
 export async function POST(request: NextRequest) {

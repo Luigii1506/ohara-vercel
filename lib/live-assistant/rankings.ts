@@ -5,7 +5,8 @@ import { liveStatsFor, type LiveStatsView } from "@/lib/palmstreet/liveStats";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { PLATFORM_VOID_RE, isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID, getVipMatcher } from "@/lib/live-stream/vips";
-import { at, dayLabel, optOutKeys, viewerKeyOf } from "./chat";
+import { at, dayLabel, liveEventsWhere, optOutKeys, viewerKeyOf } from "./chat";
+import { DEFAULT_TIKTOK_USERNAME } from "@/lib/tiktok/defaultAccount";
 import { currentLive } from "./run";
 import { ASSISTANT_PLATFORM } from "./types";
 
@@ -335,6 +336,7 @@ export async function liveNumbers(args: { cual?: string; minutos?: number; top?:
     .forEach((r, i) => out.push(`${i + 1}. ${at(r.username)} — ${plural(r.n, "mensaje", "mensajes")}${r.all > r.n ? ` (+${r.all - r.n} votos/números)` : ""}`));
   const second = chatters.filter((r) => r.n > 0);
   if (second.length >= 2 && second[0].n === second[1].n) out.push(`Ojo: empate en el primer lugar (${second[0].n}).`);
+  out.push(...(await tiktokNumbers(liveId, since, optOut, top)));
 
   // ── Propinas, suscripciones, likes ──
   const byEv = (ev: string) => customRows.filter((r) => r.ev === ev && !optOut.has(r.key));
@@ -374,4 +376,46 @@ export async function liveNumbers(args: { cual?: string; minutos?: number; top?:
     }
   }
   return out.join("\n");
+}
+
+/**
+ * Lo de TikTok durante el live de Palmstreet (dueño 2026-12-24: Muse lee el chat de TikTok): quién comentó más y quién
+ * regaló más. Aparte de Palmstreet (otra audiencia; un @ igual no es por fuerza la misma persona). Vacío si no hubo.
+ */
+async function tiktokNumbers(liveId: string, since: Date | null, optOut: Set<string>, top: number): Promise<string[]> {
+  const scope = await liveEventsWhere(P, liveId, ["chat"]);
+  const window = (scope.OR ?? []).find((w) => w.platform === "tiktok") as Prisma.LiveStreamEventWhereInput | undefined;
+  const range = window?.createdAt as { gte: Date; lte: Date } | undefined;
+  if (!range) return [];
+  const from = since && since > range.gte ? since : range.gte;
+  const streamer = DEFAULT_TIKTOK_USERNAME.toLowerCase();
+  const [chat, gifts] = await Promise.all([
+    prisma.$queryRaw<{ key: string; username: string; n: number }[]>`
+      SELECT 'tt:' || coalesce("userId", 'name:' || lower(username)) AS key, max(username) AS username,
+        count(*) FILTER (WHERE length(btrim(text)) >= 2 AND text !~ '^[0-9[:space:][:punct:]]+$')::int AS n
+      FROM "LiveStreamEvent"
+      WHERE platform = 'tiktok' AND kind = 'chat' AND username IS NOT NULL AND lower(username) <> ${streamer}
+        AND "createdAt" >= ${from} AND "createdAt" <= ${range.lte}
+      GROUP BY 1 ORDER BY 3 DESC LIMIT 200`,
+    prisma.$queryRaw<{ key: string; username: string; n: number; diamonds: number }[]>`
+      SELECT 'tt:' || coalesce("userId", 'name:' || lower(username)) AS key, max(username) AS username, count(*)::int AS n,
+        coalesce(sum(coalesce((payload->>'diamondCount')::int, 0) * coalesce((payload->>'repeatCount')::int, 1)), 0)::int AS diamonds
+      FROM "LiveStreamEvent"
+      WHERE platform = 'tiktok' AND kind = 'gift' AND username IS NOT NULL
+        AND "createdAt" >= ${from} AND "createdAt" <= ${range.lte}
+      GROUP BY 1 ORDER BY 4 DESC, 3 DESC LIMIT 50`,
+  ]);
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const chatters = chat.filter((r) => !optOut.has(r.key) && r.n > 0);
+  const givers = gifts.filter((r) => !optOut.has(r.key));
+  if (!chatters.length && !givers.length) return [];
+  const out = ["", "## En TikTok (mismo live, otra audiencia)"];
+  if (chatters.length) {
+    out.push(`Quién comentó más: ${chatters.reduce((sum, r) => sum + r.n, 0)} mensajes de ${chatters.length} personas.`);
+    chatters.slice(0, top).forEach((r, i) => out.push(`${i + 1}. 🎵 ${at(r.username)} — ${plural(r.n, "mensaje", "mensajes")}`));
+  }
+  if (givers.length) {
+    out.push(`Regalos: ${givers.map((r) => `🎵 ${at(r.username)} ${r.n}${r.diamonds ? ` (💎${r.diamonds})` : ""}`).slice(0, top).join(", ")}.`);
+  }
+  return out;
 }

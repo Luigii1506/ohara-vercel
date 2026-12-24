@@ -652,6 +652,7 @@ las 10 páginas sueltas en /admin eran confusas.
   - Secciones y pestañas en `lib/studio/nav.ts`. Una sección nueva se agrega ahí.
 - **Encabezado**: live al aire, extensión (versión más nueva de los últimos 10 min; avisa si otra pestaña o compu
   manda con una vieja), OBS (`mainSeenAt`) y micrófono. Lo da `GET /api/admin/studio/status` cada 20 s.
+- **TikTok**: Ajustes → TikTok = conexión sola a tu live de TikTok (ver la sección TikTok LIVE).
 - **Voz en 1 clic**: el botón «Voz» del encabezado (`StudioShell`) prende/apaga `LiveVoiceClient` directo sin ir a Ajustes; el ícono de ajustes junto a él abre `/studio/ajustes/voz`. Una vez prendida sigue transcribiendo aunque cambies de sección.
 - **Control único de OBS (`components/studio/ObsLayersPopover.tsx`)**: botón «En OBS» en `/studio/en-vivo` centraliza todas las capas que salen en OBS (carta en pantalla, vista de fila `Oculta/Mini/Lista/Avatares` + lado + tablero completo, contadores, encuesta activa y juegos).
   **Precio de la carta: Market | Median** (dueño 2026-12-22; `lib/live-overlay/price.ts`): vale para Live Desk → Cartas, el escáner (pedal, «Mostrar», ¡HIT!) y su etiqueta. Se guarda en el navegador (`localStorage["ohara-overlay-price"]`, Median por defecto; las pestañas se enteran al instante). La carta lleva `marketPrice` y `medianPrice` y `price` = el elegido (si falta, el otro); cambiarlo con una carta en pantalla la vuelve a mandar (las del pedal con `hideAt` no). Productos sellados: solo Market.
@@ -694,6 +695,34 @@ las 10 páginas sueltas en /admin eran confusas.
   `label` + `hint` de `lib/studio/nav.ts`); arriba solo números y botones. Las tarjetas de estado de Muse van solo en Muse.
 
 ---
+
+## 🎵 TikTok LIVE (comentarios guardados, conexión sola)
+
+Dueño 2026-12-24: «también hago stream en TikTok… guardar todos los comentarios» y **distinguir en la base y en las vistas
+qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes y clientes).
+
+- **Misma base, columna `platform`**: TikTok vive en `LiveStreamLive` (liveId = roomId de TikTok; `stats` = `{ streamer,
+  title, viewerPeak, likeTotal }`) y `LiveStreamEvent` (`platform: "tiktok"`, `source: "euler"`, `externalId` = msgId; kinds
+  `chat | gift | follow | share | join | shop | raw`; `payload` = nickname, regalo, o el mensaje crudo). Todo lo de
+  Palmstreet filtra `platform: "palmstreet"` (al agregar una consulta nueva sobre esas tablas, FILTRA la plataforma).
+  Tipo y nombres: `lib/live-stream/platform.ts`; ícono único `PlatformIcon` / `PlatformBadge`
+  (`components/live-stream/PlatformIcon.tsx`).
+- **No es la extensión de Chrome**: llega por el worker de Cloudflare (`cloudflare-live`, Durable Object `OverlayRoom`) que
+  se conecta a Eulerstream (`EULERSTREAM_API_KEY`) → `POST /api/live-overlay/tiktok-event` → `recordTikTokEvent`
+  (`lib/tiktok/liveLog.ts`) guarda ANTES de pintar el overlay (si la base falla, el overlay sigue). «session» = empezó
+  (live nuevo → el ranking del overlay arranca en cero) / terminó (se limpia lo de TikTok del overlay).
+- **Conexión sola** (Studio → Ajustes → TikTok, `components/studio/tiktok/TikTokConnectionClient.tsx`, `GET/POST
+  /api/admin/tiktok` `op: watch`): el worker guarda el @ y revisa si está en vivo con la API de Eulerstream
+  (`/webcast/anchors/<usuario>/room_id`, cada 2 min); si el plan no la incluye (401/402/403) intenta el socket cada 15 min
+  (el plan gratis da 100 «live rooms»/día). Se cayó en pleno live = reconecta directo. **Cambiar el worker = desplegarlo a
+  mano** (`cd cloudflare-live && npm run deploy`; Vercel no lo compila).
+- **Vistas**: Historial de lives junta los dos con su ícono y filtro Todas · Palmstreet · TikTok (`tiktokHistoryRows`,
+  `lib/tiktok/liveHistory.ts`); «Revisar live» de TikTok = `/studio/historial/<roomId>?platform=tiktok` (chat + regalos,
+  follows, compartidos y avisos de la tienda; sin video, órdenes ni resumen de Muse).
+- **Tienda (TikTok Shop)**: el worker guarda crudo todo mensaje cuyo tipo suena a tienda (`kind: "shop"`) y los 3 primeros
+  de cada tipo desconocido (`raw`): de ahí se arman las compras en la fila (fase 2, cuando veamos qué manda TikTok en un
+  live real; si no trae al comprador, la extensión leería el Seller Center). Muse, Berries, Clientes y la fila siguen
+  siendo solo Palmstreet por ahora.
 
 ## 📺 Live Stream (chat de Palmstreet)
 

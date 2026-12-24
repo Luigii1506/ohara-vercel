@@ -366,7 +366,8 @@ async function findChatter(username: string): Promise<Who> {
   const name = username.replace(/^@+/, "").trim();
   if (!name) throw new WordGameError("Falta el usuario");
   const row = await prisma.liveStreamEvent.findFirst({
-    where: { kind: "chat", username: { equals: name, mode: "insensitive" } },
+    // Solo Palmstreet: el juego lee el chat de Palmstreet (TikTok también vive en LiveStreamEvent, platform "tiktok").
+    where: { platform: "palmstreet", kind: "chat", username: { equals: name, mode: "insensitive" } },
     orderBy: { id: "desc" },
     select: { userId: true, username: true, avatarUrl: true },
   });

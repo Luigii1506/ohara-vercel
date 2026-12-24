@@ -13,6 +13,7 @@ import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { ASSISTANT_PLATFORM as P, ASSISTANT_VOICE_USERNAME, LORE_KINDS, normalizeDigestData, normalizeViewerProfile } from "@/lib/live-assistant/types";
 import { purchaseStats, syncViewerStats } from "@/lib/live-assistant/viewers";
+import { tiktokHistoryRows } from "@/lib/tiktok/liveHistory";
 
 /** Panel del asistente del live (/studio/muse). Solo ADMIN (middleware). */
 
@@ -264,7 +265,12 @@ export async function GET(request: NextRequest) {
       const lastAt = r.endedAt ?? new Date(firstAt.getTime() + (r.durationSec ?? 0) * 1000);
       spans.push({ liveId: r.liveId, firstAt, lastAt, chats: 0, chatters: 0 });
     }
-    if (!spans.length) return NextResponse.json({ lives: [] });
+    // Los de TikTok van en la misma lista con su ícono (dueño 2026-12-24).
+    const tiktokRows = await tiktokHistoryRows().catch((error) => {
+      console.error("[historial] lives de TikTok", String(error));
+      return [];
+    });
+    if (!spans.length) return NextResponse.json({ lives: tiktokRows });
 
     const liveIds = spans.map((s) => s.liveId);
     const liveIdsSql = Prisma.join(liveIds);
@@ -387,6 +393,8 @@ export async function GET(request: NextRequest) {
             : fromExport;
       const summary = (l?.platformSummary ?? null) as { buyerCount?: number; tipsAmount?: number } | null;
       return {
+        platform: "palmstreet" as const,
+        tiktok: null,
         title: rec?.title ?? null,
         buyers: summary?.buyerCount ?? stats?.buyers ?? buyerNamesOf.get(span.liveId)?.size ?? fromExport?.buyers ?? null,
         tipsMxn: summary?.tipsAmount ?? stats?.tipsAmount ?? null,
@@ -420,8 +428,9 @@ export async function GET(request: NextRequest) {
         backlog: d?.consolidatedAt ? 0 : backlogOf.get(span.liveId) ?? 0,
       };
     });
-    result.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
-    return NextResponse.json({ lives: result });
+    const all = [...result, ...tiktokRows];
+    all.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+    return NextResponse.json({ lives: all });
   }
 
   if (view === "preview") {

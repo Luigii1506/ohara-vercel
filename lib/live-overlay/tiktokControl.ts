@@ -4,7 +4,19 @@
  * Usa el MISMO secreto que ya protege /broadcast (LIVE_BROADCAST_SECRET).
  */
 
-type TikTokStatus = { ok: boolean; connected: boolean; username: string | null };
+export type TikTokStatus = {
+  ok: boolean;
+  connected: boolean;
+  username: string | null;
+  /** Conexión sola al entrar en vivo (worker nuevo; el viejo no lo manda). */
+  watch?: boolean;
+  roomId?: string | null;
+  connectedSince?: number | null;
+  lastMessageAt?: number | null;
+  lastCheckAt?: number | null;
+  /** api = pregunta a Eulerstream si estás en vivo (cada 2 min) · socket = intenta conectarse (cada 15 min, plan gratis). */
+  checkMode?: "api" | "socket" | null;
+};
 
 const workerFetch = async (path: string, init?: RequestInit) => {
   const baseUrl = process.env.LIVE_WORKER_BROADCAST_URL;
@@ -40,3 +52,11 @@ export const disconnectTikTok = (token: string) =>
 
 export const getTikTokStatus = (token: string): Promise<TikTokStatus> =>
   workerFetch(`/tiktok/${encodeURIComponent(token)}/status`, { method: "GET" });
+
+/** Conectarse SOLO cuando la cuenta entre en vivo (dueño 2026-12-24); enabled=false lo apaga. */
+export const watchTikTok = (token: string, username: string, enabled: boolean) =>
+  workerFetch(`/tiktok/${encodeURIComponent(token)}/watch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, enabled }),
+  });

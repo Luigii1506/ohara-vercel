@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Film, HelpCircle, Loader2, MessagesSquare, MoreHorizontal, Play, RefreshCw, ShieldCheck, Tv, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { StudioBanner, StudioChips, StudioIconButton, StudioStatStrip, StudioToolbar, studioButtonClass } from "@/components/studio/ui";
+import { StudioBanner, StudioChips, StudioDivider, StudioIconButton, StudioStatStrip, StudioToolbar, studioButtonClass } from "@/components/studio/ui";
+import { PlatformIcon } from "@/components/live-stream/PlatformIcon";
+import type { LivePlatform } from "@/lib/live-stream/platform";
 import ConversationDrawer from "./ConversationDrawer";
 import RecordingDrawer from "./RecordingDrawer";
 import {
@@ -80,10 +82,14 @@ const hoursOf = (sec: number) => {
   return h ? `${h} h ${m} min` : `${m} min`;
 };
 
-/** Live de prueba: casi sin video (o sin él) y casi sin chat. */
-const isTiny = (l: LiveItem) => !l.online && (l.recording?.durationSec ?? 0) < 5 * 60 && l.chats < 30;
 const videoSec = (l: LiveItem) =>
   l.recording?.durationSec ?? Math.max(0, (Date.parse(l.endedAt) - Date.parse(l.startedAt)) / 1000);
+/** Live de prueba: casi sin video (o sin él) y casi sin chat. TikTok no tiene video: cuenta lo que duró. */
+const isTiny = (l: LiveItem) =>
+  !l.online && (l.platform === "tiktok" ? videoSec(l) : l.recording?.durationSec ?? 0) < 5 * 60 && l.chats < 30;
+/** Link a «Revisar live» (los de TikTok llevan su plataforma). */
+export const reviewHref = (l: Pick<LiveItem, "liveId" | "platform">) =>
+  `/studio/historial/${encodeURIComponent(l.liveId)}${l.platform === "tiktok" ? "?platform=tiktok" : ""}`;
 
 export default function LivesTab({ onChanged }: { onChanged: () => void }) {
   const lives = useApi<{ lives: LiveItem[] }>("view=lives");
@@ -91,6 +97,7 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
   const [report, setReport] = useState<string[] | null>(null);
   const [hideTests, setHideTests] = useState(true);
   const [filter, setFilter] = useState<Filter>("all");
+  const [platform, setPlatform] = useState<LivePlatform | "all">("all");
   const [menuOpen, setMenuOpen] = useState(false);
 
   const runOp = (key: string, body: Record<string, unknown>) =>
@@ -105,7 +112,9 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
   const list = lives.data?.lives ?? [];
   const real = list.filter((l) => !isTiny(l));
   const testCount = list.length - real.length;
-  const base = hideTests && real.length ? real : list;
+  const tested = hideTests && real.length ? real : list;
+  const platformCounts = { all: tested.length, palmstreet: tested.filter((l) => l.platform !== "tiktok").length, tiktok: tested.filter((l) => l.platform === "tiktok").length };
+  const base = platform === "all" ? tested : tested.filter((l) => (platform === "tiktok" ? l.platform === "tiktok" : l.platform !== "tiktok"));
   const counts = { all: base.length, chat: base.filter((l) => l.chats > 0).length, video: base.filter((l) => l.chats === 0).length };
   const visible = base.filter((l) => (filter === "chat" ? l.chats > 0 : filter === "video" ? l.chats === 0 : true));
 
@@ -159,6 +168,37 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
       <StudioToolbar
         left={
           <div className="flex flex-wrap items-center gap-3">
+            {platformCounts.tiktok ? (
+              <>
+                <StudioChips
+                  label="Plataforma"
+                  value={platform}
+                  onChange={setPlatform}
+                  options={[
+                    { value: "all", label: "Todas", count: platformCounts.all },
+                    {
+                      value: "palmstreet",
+                      label: (
+                        <span className="inline-flex items-center gap-1">
+                          <PlatformIcon platform="palmstreet" className="h-3.5 w-3.5" /> Palmstreet
+                        </span>
+                      ),
+                      count: platformCounts.palmstreet,
+                    },
+                    {
+                      value: "tiktok",
+                      label: (
+                        <span className="inline-flex items-center gap-1">
+                          <PlatformIcon platform="tiktok" className="h-3.5 w-3.5" /> TikTok
+                        </span>
+                      ),
+                      count: platformCounts.tiktok,
+                    },
+                  ]}
+                />
+                <StudioDivider />
+              </>
+            ) : null}
             <StudioChips
               label="Filtrar lives"
               value={filter}
@@ -330,7 +370,9 @@ function LiveRow({
   const meta = [`${formatTime(live.startedAt)} – ${live.online ? "ahora" : formatTime(live.endedAt)}`, sec ? hoursOf(sec) : null]
     .filter(Boolean)
     .join(" · ");
-  const href = `/studio/historial/${encodeURIComponent(live.liveId)}`;
+  const href = reviewHref(live);
+  const tk = live.tiktok;
+  const isTikTok = live.platform === "tiktok";
   // Lo que más sirve para revisar un live de un vistazo (etiqueta arriba, número abajo).
   const metrics = [
     { label: "Vendido", value: live.sales?.mxn ? mxn(live.sales.mxn) : "—" },
@@ -342,7 +384,7 @@ function LiveRow({
     <Chip tone="border-st-live-line bg-st-live-soft text-st-live-ink">
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-live-dot" /> En vivo
     </Chip>
-  ) : !hasChat ? null : d?.consolidatedAt ? (
+  ) : !hasChat || isTikTok ? null : d?.consolidatedAt ? (
     <Chip tone="border-st-border bg-st-hover text-st-subtle">Resumido</Chip>
   ) : (
     <Chip tone="border-st-warn-line bg-st-warn-soft text-st-warn-ink">{live.backlog ? `${number(live.backlog)} por resumir` : "Por resumir"}</Chip>
@@ -358,6 +400,7 @@ function LiveRow({
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <PlatformIcon platform={live.platform ?? "palmstreet"} className="h-3.5 w-3.5" />
               <span className="truncate text-sm font-semibold text-st-ink">{formatLongDay(live.startedAt)}</span>
               {live.title && live.title !== commonTitle ? <span className="truncate text-xs text-st-subtle">«{live.title}»</span> : null}
               {status}
@@ -366,6 +409,13 @@ function LiveRow({
             <span className="truncate text-xs tabular-nums text-st-subtle">
               {meta}
               {live.tipsMxn ? ` · ${mxn(live.tipsMxn)} en propinas` : ""}
+              {tk
+                ? [
+                    tk.diamonds ? ` · ${number(tk.diamonds)} 💎` : tk.gifts ? ` · ${number(tk.gifts)} ${tk.gifts === 1 ? "regalo" : "regalos"}` : "",
+                    tk.follows ? ` · ${number(tk.follows)} ${tk.follows === 1 ? "follow" : "follows"}` : "",
+                    tk.viewerPeak ? ` · pico ${number(tk.viewerPeak)}` : "",
+                  ].join("")
+                : ""}
             </span>
             {!open && d?.summary ? <p className="line-clamp-1 text-xs text-st-subtle">{d.summary}</p> : null}
           </div>
@@ -382,20 +432,24 @@ function LiveRow({
           </div>
         </Link>
         <div className="hidden w-28 flex-col items-end gap-1 sm:flex">
-          {live.unshipped === null ? null : live.unshipped ? (
+          {isTikTok ? null : live.unshipped === null ? null : live.unshipped ? (
             <Chip tone="border-st-warn-line bg-st-warn-soft text-st-warn-ink">{live.unshipped} sin enviar</Chip>
           ) : (
             <Chip tone="border-st-ok-line bg-st-ok-soft text-st-ok-ink">Todo enviado</Chip>
           )}
-          <VideoChip live={live} />
+          {isTikTok ? null : <VideoChip live={live} />}
         </div>
         {/* En una fila el botón es discreto: el blanco/negro solo para LA acción de la pantalla (v2.1). */}
         <Link href={href} className={studioButtonClass("ghost", "sm", "sm:w-[5.75rem]")}>
           <Play className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Revisar</span>
         </Link>
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="grid w-6 place-items-center rounded-md p-1 text-st-subtle hover:bg-st-muted">
-          <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
-        </button>
+        {isTikTok ? (
+          <span className="w-6" />
+        ) : (
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="grid w-6 place-items-center rounded-md p-1 text-st-subtle hover:bg-st-muted">
+            <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+          </button>
+        )}
       </div>
       {video ? <RecordingDrawer live={live} isOpen={video} onClose={() => setVideo(false)} /> : null}
 

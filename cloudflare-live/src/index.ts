@@ -24,7 +24,14 @@
  *   POST /tiktok/:token/connect    → body {username}. Abre la conexión a Eulerstream
  *                                    para ese usuario. Mismo secreto que /broadcast.
  *   POST /tiktok/:token/disconnect → cierra la conexión a Eulerstream.
- *   GET  /tiktok/:token/status     → {connected, username}.
+ *   GET  /tiktok/:token/status     → {connected, username, watch, roomId, lastCheckAt, checkMode}.
+ *   POST /tiktok/:token/watch      → body {username, enabled}. Conexión SOLA (dueño 2026-12-24): revisa si la
+ *                                    cuenta está en vivo (API de Eulerstream cada 2 min; si el plan no la deja,
+ *                                    intenta el socket cada 15 min) y se conecta. enabled=false lo apaga.
+ *
+ * Cada evento que se reenvía a Next.js lleva roomId, msgId, userId, nickname, at (createTime) y streamer: Next lo
+ * guarda en LiveStreamEvent con platform "tiktok". También: "join" (entró), "session" (live empezó / terminó), "shop"
+ * (avisos de TikTok Shop) y "raw" (tipos que aún no conocemos, los 3 primeros de cada uno por conexión).
  *   GET  /health                  → healthcheck.
  */
 
@@ -76,6 +83,21 @@ export default {
 
 type TikTokWebcastMessage = { type?: string; data?: Record<string, unknown> };
 
+/** Tipos que ya se traducen (o que no sirven guardar crudos). */
+const KNOWN_TIKTOK_TYPES = new Set([
+  "roomInfo",
+  "WebcastChatMessage",
+  "WebcastLikeMessage",
+  "WebcastSocialMessage",
+  "WebcastGiftMessage",
+  "WebcastRoomUserSeqMessage",
+  "WebcastMemberMessage",
+  "WebcastControlMessage",
+]);
+/** Avisos de la tienda (producto anclado, compras, subastas…): siempre se guardan crudos. */
+const TIKTOK_SHOP_RE = /oec|shop|product|goods|ecom|commerce|order|cart|mall|auction|purchase/i;
+const RAW_SAMPLES_PER_TYPE = 3;
+
 /**
  * Una "sala" por token de overlay. Mantiene las conexiones WS y reenvía el
  * estado. Guarda el último estado para entregarlo al conectar (así un overlay
@@ -84,6 +106,12 @@ type TikTokWebcastMessage = { type?: string; data?: Record<string, unknown> };
 export class OverlayRoom {
   private static readonly TIKTOK_HEALTH_CHECK_MS = 20000; // chequeo de rutina cuando todo anda bien
   private static readonly TIKTOK_STALE_MS = 45000; // sin mensajes en esto = asumir socket zombie
+  // Conexión sola: preguntar a la API cada 2 min; sin API (plan gratis) intentar el socket cada 15 min
+  // (cada intento puede contar como «live room» del día: el plan gratis da 100).
+  private static readonly TIKTOK_WATCH_API_MS = 2 * 60_000;
+  private static readonly TIKTOK_WATCH_SOCKET_MS = 15 * 60_000;
+  // Se cayó en pleno live (no fue fin): reconectar directo un rato, sin esperar la revisión.
+  private static readonly TIKTOK_RECENT_LIVE_MS = 10 * 60_000;
 
   private state: DurableObjectState;
   private env: Env;
@@ -105,6 +133,17 @@ export class OverlayRoom {
   private tiktokConnectedAt: number | null = null;
   private tiktokLastMessageAt: number | null = null;
   private tiktokReconnectCount = 0;
+  // --- Conexión sola + datos del live ---
+  private tiktokWatch = false;
+  private tiktokRoomId: string | null = null;
+  private tiktokTitle: string | null = null;
+  private tiktokSessionAnnounced = false;
+  private tiktokEndedAnnounced = false;
+  private tiktokLiveSeenAt: number | null = null;
+  private tiktokLastCheckAt: number | null = null;
+  private tiktokLastSocketTryAt = 0;
+  private tiktokCheckMode: "api" | "socket" | null = null;
+  private tiktokRawSeen = new Map<string, number>();
 
   constructor(state: DurableObjectState, env: Env) {
     this.state = state;
@@ -116,15 +155,17 @@ export class OverlayRoom {
     // estar reconectándose. blockConcurrencyWhile pausa cualquier fetch()
     // entrante hasta que termine de restaurar el estado.
     this.state.blockConcurrencyWhile(async () => {
-      const [savedToken, savedUsername] = await Promise.all([
+      const [savedToken, savedUsername, savedWatch] = await Promise.all([
         this.state.storage.get<string>("tiktokToken"),
         this.state.storage.get<string>("tiktokUsername"),
+        this.state.storage.get<boolean>("tiktokWatch"),
       ]);
       if (savedToken) this.token = savedToken;
       if (savedUsername) {
         this.tiktokUsername = savedUsername;
         this.tiktokStopped = false;
       }
+      this.tiktokWatch = Boolean(savedWatch && savedUsername);
     });
   }
 
@@ -136,7 +177,13 @@ export class OverlayRoom {
    * sobrevive, así que TODA la lógica de reconexión pasa por acá.
    */
   async alarm() {
-    if (this.tiktokStopped || !this.tiktokUsername) return;
+    if (!this.tiktokUsername) return;
+    // Conexión sola sin socket abierto: revisar si ya está en vivo (o reconectar si se cayó en pleno live).
+    if (this.tiktokWatch && !this.tiktokWs) {
+      await this.watchTick();
+      return;
+    }
+    if (this.tiktokStopped) return;
 
     const isMissing = !this.tiktokWs;
     const isStale =
@@ -251,6 +298,29 @@ export class OverlayRoom {
         );
       }
 
+      if (subAction === "watch") {
+        const body = (await request.json().catch(() => ({}))) as { username?: string; enabled?: boolean };
+        const username = String(body?.username || "").trim().replace(/^@+/, "");
+        if (body?.enabled === false) {
+          await this.disconnectTikTok();
+        } else {
+          if (!username) return new Response("username required", { status: 400 });
+          if (username !== this.tiktokUsername && this.tiktokWs) await this.disconnectTikTok();
+          this.token = token;
+          this.tiktokUsername = username;
+          this.tiktokWatch = true;
+          this.tiktokStopped = false;
+          await this.state.storage.put({ tiktokToken: token, tiktokUsername: username, tiktokWatch: true });
+          // «Revisar ahora»: sin esperar el turno (lo pide el dueño a mano).
+          this.tiktokLastSocketTryAt = 0;
+          if (!this.tiktokWs) await this.watchTick();
+        }
+        return new Response(JSON.stringify(this.statusBody()), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
       if (subAction === "disconnect") {
         await this.disconnectTikTok();
         return new Response(JSON.stringify({ ok: true }), {
@@ -260,23 +330,31 @@ export class OverlayRoom {
       }
 
       if (subAction === "status") {
-        return new Response(
-          JSON.stringify({
-            ok: true,
-            connected: !!this.tiktokWs,
-            username: this.tiktokUsername,
-            connectedSince: this.tiktokConnectedAt,
-            lastMessageAt: this.tiktokLastMessageAt,
-            reconnectCount: this.tiktokReconnectCount,
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
+        return new Response(JSON.stringify(this.statusBody()), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }
 
       return new Response("Not found", { status: 404 });
     }
 
     return new Response("Not found", { status: 404 });
+  }
+
+  private statusBody() {
+    return {
+      ok: true,
+      connected: !!this.tiktokWs,
+      username: this.tiktokUsername,
+      watch: this.tiktokWatch,
+      roomId: this.tiktokRoomId,
+      connectedSince: this.tiktokConnectedAt,
+      lastMessageAt: this.tiktokLastMessageAt,
+      lastCheckAt: this.tiktokLastCheckAt,
+      checkMode: this.tiktokCheckMode,
+      reconnectCount: this.tiktokReconnectCount,
+    };
   }
 
   private isAuthorized(request: Request): boolean {
@@ -330,8 +408,10 @@ export class OverlayRoom {
 
   private async disconnectTikTok() {
     this.tiktokStopped = true;
+    this.tiktokWatch = false;
+    await this.announceEnded();
     await this.state.storage.deleteAlarm();
-    await this.state.storage.delete(["tiktokToken", "tiktokUsername"]);
+    await this.state.storage.delete(["tiktokToken", "tiktokUsername", "tiktokWatch"]);
     if (this.tiktokWs) {
       try {
         this.tiktokWs.close();
@@ -344,6 +424,79 @@ export class OverlayRoom {
     this.tiktokConnectedAt = null;
     this.tiktokLastMessageAt = null;
     this.tiktokReconnectCount = 0;
+  }
+
+  /** Próxima revisión de «¿ya está en vivo?» (conexión sola). */
+  private async scheduleWatch(ms: number) {
+    if (!this.tiktokWatch) return;
+    await this.state.storage.setAlarm(Date.now() + ms);
+  }
+
+  /**
+   * ¿La cuenta está en vivo? API de Eulerstream `/webcast/anchors/{usuario}/room_id`. "unavailable" = el plan no la
+   * incluye (401/402/403) → se revisa intentando el socket. "error" = falló esta vez.
+   */
+  private async checkIsLive(username: string): Promise<boolean | "unavailable" | "error"> {
+    const key = this.env.EULERSTREAM_API_KEY;
+    if (!key) return "error";
+    try {
+      const resp = await fetch(
+        `https://api.eulerstream.com/webcast/anchors/${encodeURIComponent(username)}/room_id?apiKey=${encodeURIComponent(key)}`,
+        { headers: { "x-api-key": key } }
+      );
+      const json = (await resp.json().catch(() => null)) as { code?: number; is_live?: boolean; room_id?: string | number } | null;
+      const code = Number(json?.code ?? resp.status);
+      if ([401, 402, 403].includes(resp.status) || [401, 402, 403].includes(code)) return "unavailable";
+      if (!resp.ok || !json) return "error";
+      if (json.room_id && String(json.room_id) !== "0") this.tiktokRoomId = String(json.room_id);
+      return json.is_live === true;
+    } catch (err) {
+      console.error("[tiktok] revisar si está en vivo falló:", String(err));
+      return "error";
+    }
+  }
+
+  /** Conexión sola: revisa y, si está en vivo, se conecta. Siempre deja programada la próxima revisión. */
+  private async watchTick() {
+    const username = this.tiktokUsername;
+    if (!this.tiktokWatch || !username || this.tiktokWs) return;
+    this.tiktokLastCheckAt = Date.now();
+    const recentLive = !!this.tiktokLiveSeenAt && Date.now() - this.tiktokLiveSeenAt < OverlayRoom.TIKTOK_RECENT_LIVE_MS;
+
+    if (!recentLive && this.tiktokCheckMode !== "socket") {
+      const live = await this.checkIsLive(username);
+      if (live === false || live === "error") {
+        this.tiktokCheckMode = live === false ? "api" : this.tiktokCheckMode;
+        await this.scheduleWatch(OverlayRoom.TIKTOK_WATCH_API_MS);
+        return;
+      }
+      if (live === "unavailable") this.tiktokCheckMode = "socket";
+      else this.tiktokCheckMode = "api";
+    }
+
+    if (!recentLive && this.tiktokCheckMode === "socket") {
+      const wait = OverlayRoom.TIKTOK_WATCH_SOCKET_MS - (Date.now() - this.tiktokLastSocketTryAt);
+      if (wait > 0) {
+        await this.scheduleWatch(wait);
+        return;
+      }
+      this.tiktokLastSocketTryAt = Date.now();
+    }
+
+    const result = await this.connectTikTok(username).catch((err) => ({ connected: false, error: String(err) }));
+    if (!result.connected) {
+      await this.scheduleWatch(
+        recentLive ? 15_000 : this.tiktokCheckMode === "socket" ? OverlayRoom.TIKTOK_WATCH_SOCKET_MS : OverlayRoom.TIKTOK_WATCH_API_MS
+      );
+    }
+  }
+
+  /** Avisa a Next.js que el live terminó (una vez por conexión). */
+  private async announceEnded() {
+    if (!this.tiktokSessionAnnounced || this.tiktokEndedAnnounced) return;
+    this.tiktokEndedAnnounced = true;
+    this.queueTikTokForward({ type: "session", state: "ended", roomId: this.tiktokRoomId, streamer: this.tiktokUsername });
+    await this.tiktokForwardQueue;
   }
 
   /** Programa el próximo intento de reconexión (backoff exponencial) vía Alarm. */
@@ -411,6 +564,10 @@ export class OverlayRoom {
     ws.accept();
     this.tiktokWs = ws;
     this.tiktokReconnectAttempts = 0;
+    // Datos por conexión: el live (roomId) llega con el primer mensaje (roomInfo).
+    this.tiktokSessionAnnounced = false;
+    this.tiktokEndedAnnounced = false;
+    this.tiktokRawSeen = new Map();
     this.tiktokConnectedAt = Date.now();
     // Sembramos lastMessageAt al conectar: si nunca llega ni un mensaje, el
     // próximo chequeo de rutina (alarm) lo detecta igual como silencio.
@@ -436,10 +593,29 @@ export class OverlayRoom {
       const streamEnded =
         evt.code === 4404 || /not currently live/i.test(evt.reason || "");
       if (streamEnded) {
+        // Conexión sola: avisar que terminó y volver a esperar el próximo live.
+        if (this.tiktokWatch) {
+          console.log("[tiktok] no está en vivo / el live terminó — esperando el próximo");
+          this.tiktokLiveSeenAt = null;
+          this.tiktokConnectedAt = null;
+          this.announceEnded()
+            .then(() =>
+              this.scheduleWatch(
+                this.tiktokCheckMode === "socket" ? OverlayRoom.TIKTOK_WATCH_SOCKET_MS : OverlayRoom.TIKTOK_WATCH_API_MS
+              )
+            )
+            .catch((err) => console.error("[tiktok] error tras fin de live:", String(err)));
+          return;
+        }
         console.log("[tiktok] el live terminó — no se reintenta más");
         this.disconnectTikTok().catch((err) => {
           console.error("[tiktok] error limpiando tras fin de live:", String(err));
         });
+        return;
+      }
+      // Demasiadas conexiones (4429): esperar más antes de reintentar.
+      if (evt.code === 4429 && this.tiktokWatch) {
+        this.scheduleWatch(OverlayRoom.TIKTOK_WATCH_SOCKET_MS).catch(() => {});
         return;
       }
 
@@ -532,9 +708,75 @@ export class OverlayRoom {
       messages.map((m) => m.type).join(",")
     );
     for (const m of messages) {
-      const event = this.mapTikTokEvent(m);
-      if (event) this.queueTikTokForward(event);
+      const meta = this.metaOf(m);
+      if (meta.roomId) this.tiktokRoomId = meta.roomId;
+      if (m.type === "roomInfo") {
+        const info = ((m.data as any)?.roomInfo ?? m.data ?? {}) as Record<string, any>;
+        const id = info.id ?? info.roomId ?? info.id_str;
+        if (id && String(id) !== "0") this.tiktokRoomId = String(id);
+        if (typeof info.title === "string" && info.title.trim()) this.tiktokTitle = info.title.trim();
+      }
+      this.tiktokLiveSeenAt = Date.now();
+      if (!this.tiktokSessionAnnounced) {
+        this.tiktokSessionAnnounced = true;
+        this.queueTikTokForward({
+          type: "session",
+          state: "live",
+          roomId: this.tiktokRoomId,
+          streamer: this.tiktokUsername,
+          title: this.tiktokTitle,
+        });
+      }
+      // Fin del live por aviso de TikTok (control action 3); el socket también se cierra después.
+      if (m.type === "WebcastControlMessage" && Number((m.data as any)?.action) === 3) {
+        this.announceEnded().catch(() => {});
+        continue;
+      }
+      const event = this.mapTikTokEvent(m) ?? this.mapExtraEvent(m);
+      if (event) {
+        this.queueTikTokForward({
+          ...event,
+          roomId: meta.roomId ?? this.tiktokRoomId,
+          msgId: meta.msgId,
+          userId: meta.userId,
+          nickname: meta.nickname,
+          at: meta.at,
+          streamer: this.tiktokUsername,
+        });
+      }
     }
+  }
+
+  /** Ids del mensaje (Eulerstream: data.common.{msgId,roomId,createTime}; usuario en data.user). */
+  private metaOf(m: TikTokWebcastMessage) {
+    const data = (m?.data ?? {}) as Record<string, any>;
+    const common = (data.common ?? {}) as Record<string, any>;
+    const str = (value: unknown) => (value === undefined || value === null || String(value) === "" || String(value) === "0" ? null : String(value));
+    return {
+      roomId: str(common.roomId ?? data.roomId),
+      msgId: str(common.msgId ?? data.msgId),
+      at: str(common.createTime ?? data.createTime),
+      userId: str(data.user?.userId ?? data.user?.id),
+      nickname: typeof data.user?.nickname === "string" ? data.user.nickname : null,
+    };
+  }
+
+  /** Entradas, avisos de la tienda y tipos desconocidos (estos solo los primeros de cada uno). */
+  private mapExtraEvent(m: TikTokWebcastMessage): Record<string, unknown> | null {
+    const type = String(m?.type ?? "");
+    const data = m?.data as Record<string, any> | undefined;
+    if (!type || !data) return null;
+    if (type === "WebcastMemberMessage") {
+      return { type: "join", user: data.user?.uniqueId || "", userAvatar: this.extractAvatar(data.user) };
+    }
+    if (TIKTOK_SHOP_RE.test(type)) {
+      return { type: "shop", webcastType: type, user: data.user?.uniqueId || "", userAvatar: this.extractAvatar(data.user), data };
+    }
+    if (KNOWN_TIKTOK_TYPES.has(type)) return null;
+    const seen = this.tiktokRawSeen.get(type) ?? 0;
+    if (seen >= RAW_SAMPLES_PER_TYPE) return null;
+    this.tiktokRawSeen.set(type, seen + 1);
+    return { type: "raw", webcastType: type, data };
   }
 
   /**

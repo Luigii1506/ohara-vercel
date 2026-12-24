@@ -4,6 +4,7 @@ import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, Copy, Loader2, type LucideIcon } from "lucide-react";
 import { STUDIO_FOCUS, studioControlClass } from "@/components/studio/ui";
+import type { LivePlatform } from "@/lib/live-stream/platform";
 
 /** Piezas compartidas del panel del asistente del live (/studio/muse y /studio/historial). */
 
@@ -54,6 +55,20 @@ export type Lore = {
 
 export type LiveItem = {
   liveId: string;
+  /** De qué plataforma es el live (dueño 2026-12-24: TikTok y Palmstreet en la misma lista, con su ícono). */
+  platform: LivePlatform;
+  /** Solo TikTok: regalos, follows, compartidos, entradas, avisos de la tienda, pico y likes. */
+  tiktok: {
+    streamer: string | null;
+    gifts: number;
+    diamonds: number;
+    follows: number;
+    shares: number;
+    joins: number;
+    shop: number;
+    viewerPeak: number | null;
+    likeTotal: number | null;
+  } | null;
   /** Título del live en Palmstreet (de la repetición). */
   title: string | null;
   /** Repetición: duración y respaldo en R2 (null = sin video). */

@@ -5,15 +5,18 @@ import {
   applyLiveOverlayBattleLikeHeal,
   bumpLiveOverlayTopGifters,
   bumpLiveOverlayTopLikers,
+  clearLiveOverlayTikTokInteraction,
   getLiveOverlayState,
   joinLiveOverlayBattleTeam,
   matchLiveOverlayBattleJoinKeyword,
+  resetLiveOverlayLeaderboards,
   setLiveOverlayLikeCount,
   setLiveOverlayViewerCount,
   triggerLiveOverlayAlert,
 } from "@/lib/live-overlay/store";
 import { isLiveOverlayTokenValid } from "@/lib/live-overlay/token";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
+import { recordTikTokEvent, type TikTokEventMeta, type TikTokLoggedEvent } from "@/lib/tiktok/liveLog";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +28,14 @@ export const dynamic = "force-dynamic";
  * mismas funciones de lib/live-overlay/store que usa Live Desk, así Postgres
  * sigue siendo la única fuente de verdad y el broadcast llega por el mismo
  * camino de siempre.
+ *
+ * Además (dueño 2026-12-24) TODO se guarda en TikTokLive / TikTokLiveEvent
+ * (`lib/tiktok/liveLog.ts`): comentarios, regalos, follows, compartidos,
+ * entradas y avisos de la tienda. «session» = el worker se conectó solo a un
+ * live (o terminó); «join», «shop» y «raw» solo se guardan.
  */
 
-type TikTokEventBody =
+type TikTokEventBody = TikTokEventMeta & (
   | { token: string; type: "chat"; user: string; userAvatar?: string; text: string }
   | {
       token: string;
@@ -49,7 +57,11 @@ type TikTokEventBody =
       userAvatar?: string;
       count?: number;
     }
-  | { token: string; type: "viewerCount"; count: number };
+  | { token: string; type: "viewerCount"; count: number }
+  | { token: string; type: "join"; user: string; userAvatar?: string }
+  | { token: string; type: "session"; state: "live" | "ended"; title?: string }
+  | { token: string; type: "shop" | "raw"; webcastType?: string; data?: unknown }
+);
 
 export async function POST(request: NextRequest) {
   const secret = process.env.TIKTOK_EVENT_SECRET;
@@ -67,6 +79,27 @@ export async function POST(request: NextRequest) {
 
   const overlayToken = token;
   let nextState;
+
+  // Primero se guarda (nunca tumba el overlay si la base falla).
+  const logged = await recordTikTokEvent(body as TikTokLoggedEvent).catch((error) => {
+    console.error("[tiktok-event] no se pudo guardar", body.type, String(error));
+    return null;
+  });
+
+  if (body.type === "join" || body.type === "shop" || body.type === "raw") {
+    return NextResponse.json({ ok: true, saved: !!logged });
+  }
+  if (body.type === "session") {
+    // Live nuevo: el ranking del overlay arranca en cero. Terminó: se limpia lo de TikTok del overlay.
+    const state =
+      body.state === "ended"
+        ? await clearLiveOverlayTikTokInteraction(overlayToken)
+        : logged?.newLive
+          ? await resetLiveOverlayLeaderboards(overlayToken)
+          : null;
+    if (state) await broadcastLiveOverlayState(overlayToken, state);
+    return NextResponse.json({ ok: true, saved: !!logged, roomId: logged?.roomId ?? null });
+  }
 
   switch (body.type) {
     case "chat": {

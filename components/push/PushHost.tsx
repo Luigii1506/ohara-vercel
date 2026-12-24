@@ -8,7 +8,7 @@ import { Button, ResponsiveModal } from "@/components/oh";
 import { AppIdentity } from "@/components/pwa/InstallSheet";
 import { PushBenefits, PushSettings } from "@/components/push/PushSettings";
 import { usePush } from "@/lib/push/pushStore";
-import { parsePromptMemory, shouldOfferPush, type PushPromptMemory } from "@/lib/push/rules";
+import { parsePromptMemory, shouldOfferPush, type PushPromptMemory, type PushSettings as PushSettingsConfig } from "@/lib/push/rules";
 import { isQuietPath } from "@/lib/pwa/install";
 
 const MEMORY_KEY = "ohara-push-prompt";
@@ -51,6 +51,8 @@ export default function PushHost() {
   const activeMs = useRef(0);
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
+  // Ajustes del aviso (Studio → Notificaciones → Automáticas). Solo se piden dentro de la app instalada.
+  const promptRef = useRef<PushSettingsConfig["prompt"] | null | "loading">(null);
 
   useEffect(() => {
     void init();
@@ -80,7 +82,23 @@ export default function PushHost() {
       } catch {
         shown = true;
       }
+      if (state.standalone && state.support === "ready" && Notification.permission === "default" && !state.subscribed) {
+        if (promptRef.current === null) {
+          promptRef.current = "loading";
+          fetch("/api/push/config")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              promptRef.current = data?.prompt ?? { enabled: true, waitSec: 15 };
+            })
+            .catch(() => {
+              promptRef.current = { enabled: true, waitSec: 15 };
+            });
+        }
+        if (promptRef.current === "loading" || promptRef.current === null) return;
+      }
+      const prompt = promptRef.current && promptRef.current !== "loading" ? promptRef.current : undefined;
       const decision = shouldOfferPush({
+        prompt,
         memory: readMemory(),
         standalone: state.standalone,
         permission: state.support === "ready" ? Notification.permission : state.support === "denied" ? "denied" : "unsupported",

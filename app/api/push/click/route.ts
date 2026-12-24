@@ -1,13 +1,11 @@
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
-import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
-import { countClick } from "@/lib/push/subscriptions";
+import { markDelivery } from "@/lib/push/subscriptions";
 
-/** POST { c } → alguien tocó la notificación de la campaña `c` (lo manda el service worker; solo cuenta, sin quién). */
+/** POST { c, s, k } → alguien tocó la notificación de la campaña `c` en el teléfono `s` (lo manda el service worker). */
 export async function POST(request: Request) {
-  if (rateLimited(`push-click:${clientIp(request.headers)}`, 20, 60_000)) return new NextResponse(null, { status: 204 });
-  const body = (await request.json().catch(() => null)) as { c?: unknown } | null;
-  await countClick(body?.c).catch((error) => console.error("[push/click]", error));
+  const body = (await request.json().catch(() => null)) as { c?: unknown; s?: unknown; k?: unknown } | null;
+  await markDelivery(body?.c, body?.s, body?.k, "clicked").catch((error) => console.error("[push/click]", error));
   return new NextResponse(null, { status: 204 });
 }

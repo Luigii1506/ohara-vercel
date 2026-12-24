@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { validDeliveryKey } from "@/lib/push/send";
 import { isTimeZone } from "@/lib/time/shopZone";
 import { cleanTopics, deviceOf, isPushEndpoint, isPushKey, PUSH_TOPICS, type PushTopic } from "@/lib/push/rules";
 
@@ -76,9 +77,27 @@ export async function removeSubscription(endpoint: unknown): Promise<boolean> {
   return res.count > 0;
 }
 
-/** «La abrió»: suma un clic a la campaña (sin saber quién). */
-export async function countClick(campaignId: unknown): Promise<void> {
-  const id = typeof campaignId === "number" ? campaignId : Number.parseInt(String(campaignId ?? ""), 10);
-  if (!Number.isInteger(id) || id <= 0) return;
-  await prisma.pushCampaign.updateMany({ where: { id }, data: { clicks: { increment: 1 } } });
+const posInt = (value: unknown) => {
+  const n = typeof value === "number" ? value : Number.parseInt(String(value ?? ""), 10);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * El service worker avisa: llegó (`received`) o la abrieron (`clicked`, que también cuenta como llegó). Solo toca la
+ * fila que el servidor creó al mandarla (campaña + teléfono) y con su firma (`k`, ver send.ts): nadie infla los números.
+ */
+export async function markDelivery(
+  campaignId: unknown,
+  subscriptionId: unknown,
+  key: unknown,
+  what: "received" | "clicked",
+): Promise<void> {
+  const c = posInt(campaignId);
+  const s = posInt(subscriptionId);
+  if (!c || !s || !validDeliveryKey(c, s, key)) return;
+  const now = new Date();
+  await prisma.pushDelivery.updateMany({ where: { campaignId: c, subscriptionId: s, receivedAt: null }, data: { receivedAt: now } });
+  if (what === "clicked") {
+    await prisma.pushDelivery.updateMany({ where: { campaignId: c, subscriptionId: s, clickedAt: null }, data: { clickedAt: now } });
+  }
 }

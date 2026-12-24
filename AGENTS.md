@@ -1645,31 +1645,49 @@ Cualquiera puede activarlas; las Berries solo llegan con cuenta. Web Push = grat
 - **Llaves**: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` en Vercel (`npm run pwa:vapid` UNA vez; cambiarlas deja
   sin notificaciones a todos los suscritos; opcional `VAPID_SUBJECT`). Sin llaves todo se esconde (menú, perfil, aviso).
 - **Tablas**: `PushSubscription` (una por teléfono: `endpoint` único, llaves, `userId` si tenía sesión, idioma, zona,
-  `device` ios/android/desktop, `standalone`, `topics` news/berries, `failCount`), `PushCampaign` (cada envío con
-  llegaron/fallaron/borrados/abiertas) y `PushNotice` (llave única para no repetir avisos automáticos).
+  `device` ios/android/desktop, `standalone`, `topics` news/berries, `failCount`), `PushCampaign` (cada envío;
+  `targetUserId` si fue a una persona), `PushDelivery` (una fila por teléfono por envío: `sending → sent | failed | gone`
+  + `receivedAt` / `clickedAt`), `PushNotice` (llave única para no repetir avisos automáticos) y `PushSettings` (id=1,
+  JSON de los ajustes de Automáticas, `normalizePushSettings`).
 - **Reglas puras** `lib/push/rules.ts`: solo endpoints de los servicios reales (`isPushEndpoint`; el servidor les manda un
   POST), links solo a páginas de Ohara (`cleanPushUrl`), texto en inglés si el teléfono está en inglés y el mensaje lo trae
   (`messageFor`), `berryReminder` y `shouldOfferPush`.
-- **Enviar** `lib/push/send.ts` (`deliver`, 25 a la vez): 404/410 = el teléfono ya no existe → se borra; 5 fallos
-  seguidos → se borra.
+- **Enviar** `lib/push/send.ts` (`deliver`, 25 a la vez): crea las `PushDelivery` ANTES de mandar (así un acuse rápido
+  no se pierde); 404/410 = el teléfono ya no existe → se borra; 5 fallos seguidos → se borra.
+- **¿Llegó?** (dueño 2026-12-24: «ver qué tan bien funciona»): cada notificación lleva `c` (envío), `s` (teléfono) y
+  `k` = HMAC de los dos (`deliveryKey`, NEXTAUTH_SECRET, 16 letras). El service worker avisa al pintarla
+  (`POST /api/push/ack` → `receivedAt`) y al tocarla (`/api/push/click` → `clickedAt`); sin `k` válida no cuenta.
+  Estados en Studio: Mandada → Llegó → La abrió · Sin confirmar (Google/Apple la aceptaron y el teléfono no avisó en
+  3 min: apagado, sin internet o iPhone con la app cerrada a veces) · Falló · Ya no existe.
 - **Service worker propio** `worker/index.ts` (next-pwa lo compila a `public/worker-<hash>.js`, ignorado en git, y `sw.js`
   lo importa): pinta la notificación (ícono maskable + badge `public/icons/badge-96x96.png`, silueta blanca del logo:
-  `npx tsx scripts/pwa-assets.ts --badge`), al tocarla abre/enfoca la página y cuenta el clic (`POST /api/push/click`), y
+  `npx tsx scripts/pwa-assets.ts --badge`) y manda el acuse, al tocarla abre/enfoca la página y avisa el clic, y
   `pushsubscriptionchange` la vuelve a guardar con la misma cuenta.
 - **Navegador** `lib/push/pushStore.ts` (zustand `usePush`): `unconfigured | unsupported | needs-install` (iPhone/iPad sin
   instalar: en iOS SOLO llegan a la app instalada, iOS 16.4+) `| denied | ready`. `enable()` pide el permiso PRIMERO, directo
   del toque (Safari lo exige). `PushHost` (ClientLayout) vuelve a guardar el teléfono al cambiar de cuenta (una vez al día)
-  y ofrece «¿Te avisamos?» SOLO dentro de la app instalada, tras 15 s a la vista, una vez por sesión, nunca en las rutas
+  y ofrece «¿Te avisamos?» SOLO dentro de la app instalada, tras N s a la vista (Automáticas; `GET /api/push/config`,
+  15 s por defecto, se puede apagar), una vez por sesión, nunca en las rutas
   silenciosas ni encima de otra ventana; «Ahora no» = 7 días, 30 días, al 3.º ya no sale solo. También: botón «Activar
   avisos» en el «¡Listo!» de instalar (Android/compu), «Notificaciones» en el menú (hoja «Más» y menú de tu foto) y tarjeta
   en /perfil (bloque «App»): Novedades · Berries por reclamar (sin sesión, «Inicia sesión») · «Apagar en este teléfono».
-- **Studio → Notificaciones** (`/studio/notificaciones`, `components/studio/push/PushStudioClient.tsx`,
-  `GET/POST /api/admin/push`): cifras (teléfonos, con cuenta, iPhone/Android/compu, en la app), mensaje (título 60, texto
-  180, versión en inglés opcional, página que abre, imagen solo Android/compu), vista previa iPhone/Android, a quién: Solo
-  mis teléfonos (para probar) · Todos · Con cuenta; mandar a todos pide confirmación. Borrador guardado solo. Historial.
+- **Studio → Notificaciones** (`components/studio/push/`, `GET/POST /api/admin/push`), 3 pestañas:
+  - **Mandar** (`/studio/notificaciones`): cifras (teléfonos, con cuenta, novedades, % que llega y % que abren en 30 días,
+    fallos), mensaje (título 60, texto 180, inglés opcional, página que abre, imagen solo Android/compu), vista previa
+    iPhone/Android, a quién: Solo mis teléfonos · **Una persona** (buscador; le llega aunque tenga apagadas las Novedades) ·
+    Todos · Con cuenta; mandar a todos pide confirmación. Borrador guardado solo. Historial: mandadas · llegaron · la
+    abrieron · fallaron.
+  - **Personas** (`/personas`, `pushPeople` / `pushPerson`): quién las tiene (cuenta + @ de Palmstreet, teléfonos, qué recibe,
+    cuántas le llegan y abre en 30 días). Tocar = ficha: sus teléfonos, «Mandarle una notificación» (prueba editable) y
+    «Probar su recordatorio de Berries» (`op: berry_test`, el real aunque sea fuera de horario) y «Lo que le ha llegado»
+    con el estado de cada una (se refresca cada 3 s el primer minuto). Los teléfonos sin cuenta no se pueden elegir.
+  - **Automáticas** (`/automaticas`, `lib/push/settings.ts`, `op: settings`, se guarda solo): recordatorio de Berries
+    (prendido, horario, mínimo de ฿, urgente con N h y desde qué hora, si el +5 diario cuenta solo; ejemplos y últimas
+    corridas) y «¿Te avisamos?» (prendido, tiempo de espera).
 - **Berries** (`lib/push/berriesReminder.ts`, cron `/api/cron/push-berries` a los :05 de cada hora): a quien tiene cuenta y
   Berries prendido, con lo de `pendingRewardsFor` (lo mismo que el punto dorado). UNA al día por persona (`berries:<userId>:<su
-  día>`), 18:00–20:59 de SU hora; si sus lives se pierden en ≤ 12 h, desde las 9:00. Nunca dice cuánto valen en pesos.
+  día>`), por defecto 18:00–20:59 de SU hora; si sus lives se pierden en ≤ 12 h, desde las 9:00 (todo eso se cambia en
+  Automáticas). Nunca dice cuánto valen en pesos.
 
 ### Service Worker Strategy / Estrategia del SW
 

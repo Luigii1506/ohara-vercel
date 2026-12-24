@@ -1,12 +1,11 @@
 "use client";
 
-import { SHOP_TZ } from "@/lib/time/shopZone";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Coins, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BODY_MAX, TITLE_MAX, cleanPushUrl, type PushAudience } from "@/lib/push/rules";
-import type { PushOverview } from "@/lib/push/campaigns";
+import type { PushOverview, PushPerson } from "@/lib/push/campaigns";
 import {
   StudioBadge,
   StudioBanner,
@@ -27,11 +26,16 @@ import {
   STUDIO_TH,
   STUDIO_TR,
 } from "@/components/studio/ui";
+import { pct, pushApi, pushPost, shortDate } from "@/components/studio/push/shared";
+import { PeopleView, PersonPicker } from "@/components/studio/push/PushPeople";
+import { AutoView } from "@/components/studio/push/PushAuto";
 
 /**
- * Studio → Notificaciones (dueño 2026-12-24): mandar un mensaje a los teléfonos con las notificaciones de Ohara
- * activadas (lib/push/campaigns.ts) e historial de lo mandado, también el recordatorio automático de Berries.
- * El borrador se guarda solo en el navegador.
+ * Studio → Notificaciones (dueño 2026-12-24), tres pestañas:
+ *   Mandar      = escribir un mensaje (todos, con cuenta, una persona o mis teléfonos) + historial con cuántas llegaron
+ *                 al teléfono y cuántas abrieron (lib/push/campaigns.ts). El borrador se guarda solo en el navegador.
+ *   Personas    = quién las tiene, sus teléfonos, qué le llegó y mandarle una prueba (PushPeople.tsx).
+ *   Automáticas = recordatorio de Berries y «¿Te avisamos?» (PushAuto.tsx).
  */
 
 type Draft = { title: string; body: string; titleEn: string; bodyEn: string; url: string; image: string; audience: PushAudience };
@@ -54,25 +58,58 @@ const AUDIENCE_LABEL: Record<string, string> = {
   all: "Todos",
   accounts: "Con cuenta",
   test: "Mis teléfonos",
+  user: "Una persona",
   berries: "Berries",
 };
 
-const shortDate = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: SHOP_TZ })
-    .format(new Date(iso))
-    .replace(".", "");
-const pct = (part: number, total: number) => (total ? `${Math.round((part / total) * 100)} %` : "—");
+type View = "send" | "people" | "auto";
 
-async function api<T>(init?: RequestInit): Promise<T> {
-  const res = await fetch("/api/admin/push", { cache: "no-store", ...init });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error || "Algo falló");
-  return json as T;
-}
-
-export default function PushStudioClient() {
+export default function PushStudioClient({ view }: { view: View }) {
   const [data, setData] = useState<PushOverview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await pushApi<PushOverview>());
+      setLoadError(null);
+    } catch (error) {
+      setLoadError((error as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (view !== "people") void load();
+  }, [load, view]);
+
+  return (
+    <StudioPage>
+      <div className="flex flex-col gap-5">
+        {loadError ? (
+          <StudioBanner tone="danger" action={<StudioButton size="sm" onClick={() => void load()}>Reintentar</StudioButton>}>
+            {loadError}
+          </StudioBanner>
+        ) : null}
+        {data && !data.configured ? (
+          <StudioBanner tone="warning">
+            Faltan las llaves de notificaciones en Vercel: crea un par con <code className="font-mono">npm run pwa:vapid</code> y agrega{" "}
+            <code className="font-mono">NEXT_PUBLIC_VAPID_PUBLIC_KEY</code> y <code className="font-mono">VAPID_PRIVATE_KEY</code>. Hasta entonces nadie
+            puede activarlas.
+          </StudioBanner>
+        ) : null}
+        {view === "people" ? (
+          <PeopleView />
+        ) : view === "auto" ? (
+          <AutoView data={data} onSaved={(settings) => setData((d) => (d ? { ...d, settings } : d))} />
+        ) : (
+          <SendView data={data} reload={load} />
+        )}
+      </div>
+    </StudioPage>
+  );
+}
+
+function SendView({ data, reload }: { data: PushOverview | null; reload: () => Promise<void> }) {
+  const [person, setPerson] = useState<PushPerson | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [hydrated, setHydrated] = useState(false);
   const [otherPage, setOtherPage] = useState(false);
@@ -82,19 +119,6 @@ export default function PushStudioClient() {
   const [result, setResult] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [preview, setPreview] = useState<"ios" | "android">("ios");
   const confirmTimer = useRef<number | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setData(await api<PushOverview>());
-      setLoadError(null);
-    } catch (error) {
-      setLoadError((error as Error).message);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   // Borrador: se guarda solo (sin botón «Guardar»).
   useEffect(() => {
@@ -129,24 +153,29 @@ export default function PushStudioClient() {
   const urlOk = cleanPushUrl(draft.url) != null;
   const imageOk = !draft.image.trim() || /^https:\/\//i.test(draft.image.trim());
   const enHalf = Boolean(draft.titleEn.trim()) !== Boolean(draft.bodyEn.trim());
-  const ready = Boolean(draft.title.trim() && draft.body.trim() && urlOk && imageOk && !enHalf);
-  const count = data ? data.audiences[draft.audience] : 0;
+  const baseReady = Boolean(draft.title.trim() && draft.body.trim() && urlOk && imageOk && !enHalf);
+  const personDevices = person ? person.devices.ios + person.devices.android + person.devices.desktop : 0;
+  const count = draft.audience === "user" ? personDevices : data ? data.audiences[draft.audience] : 0;
+  const ready = baseReady && (draft.audience !== "user" || Boolean(person));
 
   const doSend = async () => {
     setSending(true);
     setResult(null);
     try {
-      const res = await api<{ campaign: { sent: number; failed: number; removed: number } }>({
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ op: "send", ...draft }),
+      const res = await pushPost<{ campaign: { sent: number; failed: number; removed: number } }>({
+        op: "send",
+        ...draft,
+        userId: draft.audience === "user" ? person?.userId : undefined,
       });
       const { sent, failed, removed } = res.campaign;
       const extra = [failed ? `${failed} fallaron` : null, removed ? `${removed} ya no existían (se borraron)` : null].filter(Boolean).join(" · ");
-      setResult({ tone: "success", text: `Llegó a ${sent} ${sent === 1 ? "teléfono" : "teléfonos"}${extra ? ` · ${extra}` : ""}.` });
-      // Lo de prueba se queda para mandarlo de verdad; lo real se limpia.
-      if (draft.audience !== "test") setDraft({ ...EMPTY, audience: "test" });
-      void load();
+      setResult({
+        tone: "success",
+        text: `Google/Apple la aceptaron para ${sent} ${sent === 1 ? "teléfono" : "teléfonos"}${extra ? ` · ${extra}` : ""}. En el historial ves cuántas llegan y se abren.`,
+      });
+      // Lo de prueba (o a una persona) se queda para mandarlo otra vez; lo de todos se limpia.
+      if (draft.audience === "all" || draft.audience === "accounts") setDraft({ ...EMPTY, audience: "test" });
+      void reload();
     } catch (error) {
       setResult({ tone: "danger", text: (error as Error).message });
     } finally {
@@ -157,38 +186,35 @@ export default function PushStudioClient() {
 
   const onSend = () => {
     if (!ready || sending) return;
-    if (draft.audience === "test") return void doSend();
+    if (draft.audience === "test" || draft.audience === "user") return void doSend();
     setConfirming(true);
     if (confirmTimer.current) window.clearTimeout(confirmTimer.current);
     confirmTimer.current = window.setTimeout(() => setConfirming(false), 12_000);
   };
 
   const stats = data?.stats;
+  const health = data?.health;
 
   return (
-    <StudioPage>
       <div className="flex flex-col gap-5">
-        {loadError ? (
-          <StudioBanner tone="danger" action={<StudioButton size="sm" onClick={() => void load()}>Reintentar</StudioButton>}>
-            {loadError}
-          </StudioBanner>
-        ) : null}
-        {data && !data.configured ? (
-          <StudioBanner tone="warning">
-            Faltan las llaves de notificaciones en Vercel: crea un par con <code className="font-mono">npm run pwa:vapid</code> y agrega{" "}
-            <code className="font-mono">NEXT_PUBLIC_VAPID_PUBLIC_KEY</code> y <code className="font-mono">VAPID_PRIVATE_KEY</code>. Hasta entonces nadie
-            puede activarlas.
-          </StudioBanner>
-        ) : null}
-
         <StudioStatStrip
           items={[
             { label: "Teléfonos", value: stats?.total ?? "—", sub: stats ? `${stats.standalone} en la app instalada` : undefined, tone: "gold" },
             { label: "Con cuenta", value: stats?.accounts ?? "—", sub: stats ? `${stats.berries} con Berries` : undefined },
-            { label: "Novedades", value: stats?.news ?? "—", sub: "Les llegan tus mensajes" },
-            { label: "iPhone", value: stats?.ios ?? "—" },
-            { label: "Android", value: stats?.android ?? "—" },
-            { label: "Computadora", value: stats?.desktop ?? "—" },
+            { label: "Novedades", value: stats?.news ?? "—", sub: stats ? `iPhone ${stats.ios} · Android ${stats.android} · Compu ${stats.desktop}` : undefined },
+            {
+              label: "Llegan al teléfono",
+              value: health ? pct(health.received, health.sent) : "—",
+              sub: health ? `${health.received} de ${health.sent} · 30 días` : undefined,
+              tone: health && health.sent && health.received / health.sent < 0.7 ? "warn" : "ok",
+            },
+            { label: "Las abren", value: health ? pct(health.clicked, health.received) : "—", sub: health ? `${health.clicked} abiertas` : undefined },
+            {
+              label: "Fallaron",
+              value: health ? health.failed + health.gone : "—",
+              sub: health ? `${health.gone} teléfonos ya no existían` : undefined,
+              tone: health && health.failed ? "warn" : undefined,
+            },
           ]}
         />
 
@@ -263,11 +289,24 @@ export default function PushStudioClient() {
                   onChange={(value) => set("audience", value)}
                   options={[
                     { value: "test", label: "Solo mis teléfonos", count: data?.audiences.test ?? null },
+                    { value: "user", label: "Una persona" },
                     { value: "all", label: "Todos", count: data?.audiences.all ?? null },
                     { value: "accounts", label: "Con cuenta", count: data?.audiences.accounts ?? null },
                   ]}
                 />
               </StudioField>
+              {draft.audience === "user" ? (
+                <StudioField label="¿A quién?" hint="Le llega a todos sus teléfonos, aunque tenga apagadas las Novedades. En Personas ves si le llegó.">
+                  <PersonPicker
+                    value={person}
+                    onChange={(p) => {
+                      setPerson(p);
+                      setConfirming(false);
+                      setResult(null);
+                    }}
+                  />
+                </StudioField>
+              ) : null}
 
               {result ? <StudioBanner tone={result.tone}>{result.text}</StudioBanner> : null}
 
@@ -295,7 +334,11 @@ export default function PushStudioClient() {
                       ? "Mandando…"
                       : draft.audience === "test"
                         ? `Probar en mis teléfonos (${count})`
-                        : `Mandar a ${count} ${count === 1 ? "teléfono" : "teléfonos"}`}
+                        : draft.audience === "user"
+                          ? person
+                            ? `Mandar a ${person.palmstreet ? `@${person.palmstreet}` : person.name} (${count} ${count === 1 ? "teléfono" : "teléfonos"})`
+                            : "Elige a la persona"
+                          : `Mandar a ${count} ${count === 1 ? "teléfono" : "teléfonos"}`}
                   </StudioButton>
                   {draft.audience === "test" && data && !count ? (
                     <span className="text-xs text-st-subtle">Activa las notificaciones en tu perfil (en tu celular) para probar.</span>
@@ -331,7 +374,6 @@ export default function PushStudioClient() {
 
         <History data={data} />
       </div>
-    </StudioPage>
   );
 }
 
@@ -383,9 +425,10 @@ function History({ data }: { data: PushOverview | null }) {
           <th className={STUDIO_TH}>Cuándo</th>
           <th className={STUDIO_TH}>Mensaje</th>
           <th className={STUDIO_TH}>A quién</th>
-          <th className={cn(STUDIO_TH, "text-right")}>Llegaron</th>
-          <th className={cn(STUDIO_TH, "text-right")}>Fallaron</th>
+          <th className={cn(STUDIO_TH, "text-right")} title="Google/Apple la aceptaron">Mandadas</th>
+          <th className={cn(STUDIO_TH, "text-right")} title="El teléfono avisó que le llegó">Llegaron</th>
           <th className={cn(STUDIO_TH, "text-right")}>La abrieron</th>
+          <th className={cn(STUDIO_TH, "text-right")}>Fallaron</th>
         </tr>
       </thead>
       <tbody>
@@ -398,11 +441,13 @@ function History({ data }: { data: PushOverview | null }) {
                   {row.kind === "berries" ? <Coins className="h-3.5 w-3.5 shrink-0 text-st-gold-ink" /> : null}
                   <span className="truncate">{row.title}</span>
                 </span>
-                <span className="truncate text-st-subtle">{row.kind === "berries" ? "Automático · a cada quien su cuenta de Berries" : row.body}</span>
+                <span className="truncate text-st-subtle">{row.kind === "berries" && row.audience === "berries" ? "Automático · a cada quien su cuenta de Berries" : row.body}</span>
               </div>
             </td>
             <td className={STUDIO_TD}>
-              <StudioBadge tone={row.audience === "test" ? "neutral" : row.kind === "berries" ? "gold" : "info"}>{AUDIENCE_LABEL[row.audience] ?? row.audience}</StudioBadge>
+              <StudioBadge tone={row.audience === "test" ? "neutral" : row.kind === "berries" ? "gold" : "info"}>
+                {row.audience === "user" && row.targetName ? row.targetName : AUDIENCE_LABEL[row.audience] ?? row.audience}
+              </StudioBadge>
               {row.status === "failed" ? <StudioBadge tone="danger" className="ml-1.5">Falló</StudioBadge> : null}
               {row.status === "sending" ? <StudioBadge tone="warning" className="ml-1.5">Mandando</StudioBadge> : null}
             </td>
@@ -410,10 +455,16 @@ function History({ data }: { data: PushOverview | null }) {
               {row.sent}
               <span className="text-st-subtle"> / {row.targeted}</span>
             </td>
-            <td className={cn(STUDIO_TD, "text-right tabular-nums", row.failed ? "text-st-warn-ink" : "text-st-subtle")}>{row.failed || "—"}</td>
             <td className={cn(STUDIO_TD, "text-right tabular-nums")}>
-              {row.clicks}
-              <span className="text-st-subtle"> · {pct(row.clicks, row.sent)}</span>
+              {row.received}
+              <span className="text-st-subtle"> · {pct(row.received, row.sent)}</span>
+            </td>
+            <td className={cn(STUDIO_TD, "text-right tabular-nums")}>
+              {row.clicked}
+              <span className="text-st-subtle"> · {pct(row.clicked, row.received)}</span>
+            </td>
+            <td className={cn(STUDIO_TD, "text-right tabular-nums", row.failed ? "text-st-warn-ink" : "text-st-subtle")}>
+              {row.failed + row.removed || "—"}
             </td>
           </tr>
         ))}

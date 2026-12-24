@@ -6,12 +6,12 @@
  * Tipos propios mínimos: el proyecto compila con la librería "dom" y la de "webworker" choca con ella.
  */
 
-type Payload = { title?: string; body?: string; url?: string; image?: string | null; tag?: string; c?: number };
+type Payload = { title?: string; body?: string; url?: string; image?: string | null; tag?: string; c?: number; s?: number; k?: string };
 
 type WindowClientLike = { url: string; focus: () => Promise<unknown>; navigate?: (url: string) => Promise<unknown> };
 type PushEventLike = Event & { data: { json: () => unknown; text: () => string } | null; waitUntil: (p: Promise<unknown>) => void };
 type ClickEventLike = Event & {
-  notification: { close: () => void; data?: { url?: string; c?: number } };
+  notification: { close: () => void; data?: { url?: string; c?: number; s?: number; k?: string } };
   waitUntil: (p: Promise<unknown>) => void;
 };
 type SubscriptionLike = { endpoint: string; options?: { applicationServerKey?: ArrayBuffer | null }; toJSON: () => unknown };
@@ -35,6 +35,9 @@ type SwScope = {
 
 const sw = self as unknown as SwScope;
 
+const report = (path: string, body: Record<string, unknown>) =>
+  fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(() => undefined);
+
 sw.addEventListener("push", (event: PushEventLike) => {
   let data: Payload = {};
   try {
@@ -43,15 +46,20 @@ sw.addEventListener("push", (event: PushEventLike) => {
     data = { body: event.data?.text() ?? "" };
   }
   const title = data.title || "Ohara TCG";
+  const receipt = data.c && data.s && data.k ? { c: data.c, s: data.s, k: data.k } : null;
   event.waitUntil(
-    sw.registration.showNotification(title, {
-      body: data.body ?? "",
-      icon: "/icons/icon-192x192-maskable.png",
-      badge: "/icons/badge-96x96.png",
-      ...(data.image ? { image: data.image } : {}),
-      ...(data.tag ? { tag: data.tag } : {}),
-      data: { url: data.url || "/", c: data.c ?? null },
-    }),
+    Promise.all([
+      sw.registration.showNotification(title, {
+        body: data.body ?? "",
+        icon: "/icons/icon-192x192-maskable.png",
+        badge: "/icons/badge-96x96.png",
+        ...(data.image ? { image: data.image } : {}),
+        ...(data.tag ? { tag: data.tag } : {}),
+        data: { url: data.url || "/", ...(receipt ?? {}) },
+      }),
+      // «Llegó a este teléfono» (Studio → Notificaciones lo enseña por persona y por envío).
+      receipt ? report("/api/push/ack", receipt) : null,
+    ]),
   );
 });
 
@@ -68,11 +76,7 @@ sw.addEventListener("notificationclick", (event: ClickEventLike) => {
   }
   event.waitUntil(
     (async () => {
-      if (info.c) {
-        fetch("/api/push/click", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: info.c }) }).catch(
-          () => undefined,
-        );
-      }
+      if (info.c && info.s && info.k) void report("/api/push/click", { c: info.c, s: info.s, k: info.k });
       // Si Ohara ya está abierta (app o pestaña), se usa esa; si no, se abre.
       const windows = await sw.clients.matchAll({ type: "window", includeUncontrolled: true });
       const open = windows.find((client) => {

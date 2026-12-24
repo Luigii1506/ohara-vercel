@@ -2941,20 +2941,50 @@ model PushCampaign {
   bodyEn      String?
   url         String    @default("/")
   image       String?
-  /// all | accounts | test (solo los teléfonos de quien lo manda) | berries
-  audience    String
-  createdById Int?
+  /// all | accounts | test (solo los teléfonos de quien lo manda) | user (una persona: targetUserId) | berries
+  audience     String
+  targetUserId Int?
+  createdById  Int?
   /// sending | sent | failed
   status      String    @default("sending")
   targeted    Int       @default(0)
   sent        Int       @default(0)
   failed      Int       @default(0)
   removed     Int       @default(0)
-  clicks      Int       @default(0)
   createdAt   DateTime  @default(now())
   finishedAt  DateTime?
 
   @@index([createdAt])
+}
+
+/// Cada notificación a cada teléfono: si Google/Apple la aceptó, si llegó al teléfono (el service worker avisa) y si
+/// la abrieron. Así se ve qué tan bien funciona por persona y por envío.
+model PushDelivery {
+  id             Int       @id @default(autoincrement())
+  campaignId     Int
+  /// Sin relación: el teléfono se borra cuando ya no existe y el registro se queda.
+  subscriptionId Int?
+  userId         Int?
+  device         String?
+  /// sending (mandando) | sent (aceptada) | failed (falló) | gone (el teléfono ya no existe)
+  status         String
+  /// Código del servicio cuando falla (403, 413, timeout…).
+  error          String?
+  receivedAt     DateTime?
+  clickedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([campaignId])
+  @@index([subscriptionId, campaignId])
+  @@index([userId, createdAt])
+}
+
+/// Ajustes de las notificaciones (una fila, id = 1): recordatorio de Berries y el aviso «¿Te avisamos?».
+/// Forma y valores por defecto en lib/push/rules.ts (`normalizePushSettings`).
+model PushSettings {
+  id        Int      @id @default(1)
+  data      Json
+  updatedAt DateTime @updatedAt
 }
 
 /// Avisos automáticos ya mandados a una persona, para no repetir (llave única, p. ej. berries:<userId>:<día>).

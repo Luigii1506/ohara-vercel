@@ -86,7 +86,18 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     ],
   },
   // Notificaciones a los teléfonos con la app (dueño 2026-12-24).
-  { key: "notificaciones", group: "ventas", href: "/studio/notificaciones", label: "Notificaciones", hint: "Mensajes a los teléfonos con la app y recordatorio de Berries por reclamar" },
+  {
+    key: "notificaciones",
+    group: "ventas",
+    href: "/studio/notificaciones",
+    label: "Notificaciones",
+    hint: "Mensajes a los teléfonos con la app, a quién le llegan y las automáticas (Berries por reclamar)",
+    tabs: [
+      { href: "/studio/notificaciones", label: "Mandar" },
+      { href: "/studio/notificaciones/personas", label: "Personas" },
+      { href: "/studio/notificaciones/automaticas", label: "Automáticas" },
+    ],
+  },
   { key: "clientes", group: "ventas", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
   { key: "historial", group: "archivo", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
   // Lo que hay en R2: copiar el link sin buscarlo y ver qué subí dos veces (dueño 2026-12-19).

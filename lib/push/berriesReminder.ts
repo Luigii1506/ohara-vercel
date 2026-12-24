@@ -3,11 +3,13 @@ import { pendingRewardsFor } from "@/lib/berries/pending";
 import { dayIn, zoneOr } from "@/lib/time/shopZone";
 import { deliver, pushConfigured, PUSH_TARGET_SELECT, type PushTarget } from "@/lib/push/send";
 import { berryReminder, hourIn } from "@/lib/push/rules";
+import { getPushSettings } from "@/lib/push/settings";
 
 /**
  * «Tienes Berries por reclamar» (dueño 2026-12-24). Cron cada hora (`/api/cron/push-berries`): para cada persona con
  * cuenta y las notificaciones de Berries prendidas, mira lo que le falta reclamar (lo mismo que el punto dorado del
- * menú, `pendingRewardsFor`) y, si toca según SU hora (`berryReminder`), le manda UNA al día a todos sus teléfonos.
+ * menú, `pendingRewardsFor`) y, si toca según SU hora y los ajustes de Studio (`berryReminder`), le manda UNA al día a
+ * todos sus teléfonos.
  * La llave `berries:<userId>:<su día>` (PushNotice, única) evita repetir aunque corran dos a la vez.
  */
 
@@ -15,6 +17,8 @@ const MAX_PEOPLE = 400;
 
 export async function runBerryReminders(now = new Date()) {
   if (!pushConfigured()) return { skipped: "sin llaves VAPID" };
+  const settings = (await getPushSettings()).berries;
+  if (!settings.enabled) return { skipped: "apagado en Studio" };
   const subs = await prisma.pushSubscription.findMany({
     where: { userId: { not: null }, topics: { has: "berries" } },
     select: { ...PUSH_TARGET_SELECT, timeZone: true, updatedAt: true },
@@ -39,7 +43,7 @@ export async function runBerryReminders(now = new Date()) {
     checked += 1;
     const pending = await pendingRewardsFor(userId, now, timeZone).catch(() => null);
     if (!pending) continue;
-    const reminder = berryReminder(pending, hourIn(timeZone, now), now.getTime(), targets[0].lang);
+    const reminder = berryReminder(pending, hourIn(timeZone, now), now.getTime(), targets[0].lang, settings);
     if (!reminder) continue;
     due.push({ userId, key, targets, title: reminder.title, body: reminder.body });
   }
@@ -75,10 +79,11 @@ export async function runBerryReminders(now = new Date()) {
   }
   const result = targets.length
     ? await deliver(
+        campaign.id,
         targets,
         (target) => {
           const msg = messages.get(target.id);
-          return msg ? { ...msg, url: "/perfil#ganar", tag: "berries", c: campaign.id } : null;
+          return msg ? { ...msg, url: "/perfil#ganar", tag: "berries" } : null;
         },
         { ttlSec: 6 * 60 * 60, topic: "berries" },
       )

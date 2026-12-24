@@ -7,7 +7,7 @@
 export type PushTopic = "news" | "berries";
 export const PUSH_TOPICS: PushTopic[] = ["news", "berries"];
 export type PushDevice = "ios" | "android" | "desktop";
-export type PushAudience = "all" | "accounts" | "test";
+export type PushAudience = "all" | "accounts" | "test" | "user";
 
 export const TITLE_MAX = 60;
 export const BODY_MAX = 180;
@@ -21,9 +21,67 @@ export type PushPayload = {
   image?: string | null;
   /** Misma etiqueta = la nueva reemplaza a la anterior en el teléfono. */
   tag?: string;
-  /** Campaña (para contar quién la abrió). */
+  /** Campaña y teléfono: el service worker avisa con ellos que llegó y que la abrieron (PushDelivery). */
   c?: number;
+  s?: number;
+  k?: string;
 };
+
+// ─────────────── Ajustes (Studio → Notificaciones → Automáticas) ───────────────
+
+export type PushSettings = {
+  berries: {
+    enabled: boolean;
+    /** Ventana normal, hora de CADA quien (from ≤ hora ≤ to). */
+    from: number;
+    to: number;
+    /** Urgente si sus lives se pierden en ≤ N h (0 = sin urgentes). Sale desde `urgentFrom`. */
+    urgentHours: number;
+    urgentFrom: number;
+    /** El +5 diario solo, ¿cuenta para mandar? (si no, solo se menciona cuando hay algo más). */
+    countDaily: boolean;
+    /** Mínimo de ฿ por reclamar para avisar. */
+    minTotal: number;
+  };
+  prompt: {
+    /** Ofrecer «¿Te avisamos?» solo (dentro de la app instalada). */
+    enabled: boolean;
+    /** Segundos con la app a la vista antes de ofrecerlo. */
+    waitSec: number;
+  };
+};
+
+export const DEFAULT_PUSH_SETTINGS: PushSettings = {
+  berries: { enabled: true, from: 18, to: 20, urgentHours: 12, urgentFrom: 9, countDaily: true, minTotal: 1 },
+  prompt: { enabled: true, waitSec: 15 },
+};
+
+const int = (value: unknown, min: number, max: number, fallback: number) => {
+  const n = typeof value === "number" ? value : Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+};
+const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+
+/** Lo guardado (o lo que manda Studio) → ajustes válidos; lo que falte o esté mal = el valor por defecto. */
+export function normalizePushSettings(raw: unknown): PushSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as { berries?: Record<string, unknown>; prompt?: Record<string, unknown> };
+  const b = r.berries ?? {};
+  const p = r.prompt ?? {};
+  const d = DEFAULT_PUSH_SETTINGS;
+  const from = int(b.from, 0, 23, d.berries.from);
+  return {
+    berries: {
+      enabled: bool(b.enabled, d.berries.enabled),
+      from,
+      to: Math.max(from, int(b.to, 0, 23, d.berries.to)),
+      urgentHours: int(b.urgentHours, 0, 47, d.berries.urgentHours),
+      urgentFrom: int(b.urgentFrom, 0, 23, d.berries.urgentFrom),
+      countDaily: bool(b.countDaily, d.berries.countDaily),
+      minTotal: int(b.minTotal, 1, 10_000, d.berries.minTotal),
+    },
+    prompt: { enabled: bool(p.enabled, d.prompt.enabled), waitSec: int(p.waitSec, 5, 600, d.prompt.waitSec) },
+  };
+}
 
 /**
  * Solo los servicios de notificaciones de verdad: el servidor manda un POST a esta URL, así que nadie puede registrar
@@ -96,12 +154,6 @@ export function messageFor(
 
 // ─────────────── Recordatorio de Berries ───────────────
 
-/** A qué hora de CADA quien sale el recordatorio normal (18:00–20:59) y el urgente (9:00–21:59). */
-export const BERRY_HOURS = { from: 18, to: 20 } as const;
-export const BERRY_URGENT_HOURS = { from: 9, to: 21 } as const;
-/** Lives por perderse: urgente si les quedan ≤ 12 h. */
-export const BERRY_URGENT_MS = 12 * 60 * 60 * 1000;
-
 export type BerryPending = {
   linked: boolean;
   total: number;
@@ -111,18 +163,31 @@ export type BerryPending = {
 export type BerryReminder = { urgent: boolean; title: string; body: string };
 
 /**
- * Máximo UNA al día por persona (eso lo cuida la llave `berries:<userId>:<día>`). Sale en la tarde de su hora; si
- * sus lives se pierden en ≤ 12 h, sale desde la mañana. Nunca dice cuánto valen en pesos (regla de Berries).
+ * Máximo UNA al día por persona (eso lo cuida la llave `berries:<userId>:<día>`). Sale en la ventana de SU hora; si
+ * sus lives se pierden pronto, desde `urgentFrom`. `force` = prueba de Studio (sin ventana ni mínimos). Nunca dice
+ * cuánto valen en pesos (regla de Berries).
  */
-export function berryReminder(pending: BerryPending, localHour: number, now: number, lang: string): BerryReminder | null {
+export function berryReminder(
+  pending: BerryPending,
+  localHour: number,
+  now: number,
+  lang: string,
+  settings: PushSettings["berries"] = DEFAULT_PUSH_SETTINGS.berries,
+  force = false,
+): BerryReminder | null {
   if (!pending.linked || pending.total <= 0) return null;
   const en = lang === "en";
   const lives = pending.items.find((item) => item.kind === "lives" && item.amount > 0);
   const untilMs = lives?.until ? Date.parse(lives.until) : NaN;
   const leftMs = Number.isFinite(untilMs) ? untilMs - now : Infinity;
-  const urgent = Boolean(lives) && leftMs > 0 && leftMs <= BERRY_URGENT_MS;
-  const inWindow = (w: { from: number; to: number }) => localHour >= w.from && localHour <= w.to;
-  if (!(urgent ? inWindow(BERRY_URGENT_HOURS) : inWindow(BERRY_HOURS))) return null;
+  const urgent = Boolean(lives) && settings.urgentHours > 0 && leftMs > 0 && leftMs <= settings.urgentHours * 3_600_000;
+  if (!force) {
+    if (!settings.enabled) return null;
+    const countable = settings.countDaily ? pending.total : pending.items.filter((i) => i.kind !== "daily").reduce((sum, i) => sum + i.amount, 0);
+    if (countable < settings.minTotal || countable <= 0) return null;
+    const inWindow = urgent ? localHour >= settings.urgentFrom && localHour <= Math.max(settings.to, 21) : localHour >= settings.from && localHour <= settings.to;
+    if (!inWindow) return null;
+  }
 
   if (urgent && lives) {
     const hours = Math.max(1, Math.ceil(leftMs / 3_600_000));
@@ -178,8 +243,6 @@ const DAY = 24 * 60 * 60 * 1000;
 /** «Ahora no» = 7 días; el 2.º = 30 días; al 3.º ya no se ofrece solo (sigue en el menú y el perfil). */
 export const PUSH_COOLDOWN_DAYS = [7, 30] as const;
 export const PUSH_MAX_DISMISSALS = 3;
-/** Tiempo con la app a la vista antes de ofrecerlas. */
-export const PUSH_PROMPT_WAIT_MS = 15_000;
 
 export type PushPromptInput = {
   memory: PushPromptMemory;
@@ -192,6 +255,8 @@ export type PushPromptInput = {
   shownThisSession: boolean;
   activeMs: number;
   now: number;
+  /** Ajustes de Studio (prendido y espera). */
+  prompt?: PushSettings["prompt"];
 };
 
 export type PushPromptDecision = { show: true } | { show: false; retry: boolean };
@@ -199,6 +264,8 @@ export type PushPromptDecision = { show: true } | { show: false; retry: boolean 
 /** Solo dentro de la app instalada (el «momento justo»: ya decidió quedarse con Ohara). */
 export function shouldOfferPush(input: PushPromptInput): PushPromptDecision {
   const { memory, now } = input;
+  const prompt = input.prompt ?? DEFAULT_PUSH_SETTINGS.prompt;
+  if (!prompt.enabled) return { show: false, retry: false };
   if (input.permission !== "default" || input.subscribed || !input.standalone) return { show: false, retry: false };
   if (input.shownThisSession) return { show: false, retry: false };
   if (memory.dismissals >= PUSH_MAX_DISMISSALS) return { show: false, retry: false };
@@ -207,6 +274,6 @@ export function shouldOfferPush(input: PushPromptInput): PushPromptDecision {
     if (now - memory.lastDismissAt < days * DAY) return { show: false, retry: false };
   }
   if (input.quietPath) return { show: false, retry: true };
-  if (input.activeMs < PUSH_PROMPT_WAIT_MS) return { show: false, retry: true };
+  if (input.activeMs < prompt.waitSec * 1000) return { show: false, retry: true };
   return { show: true };
 }

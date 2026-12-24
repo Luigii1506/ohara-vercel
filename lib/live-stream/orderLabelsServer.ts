@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { siblingKeys, viewerKeyOfIdentity } from "@/lib/customers/index";
-import type { OrderLabel } from "@/lib/live-stream/orderLabel";
+import { shortLabelName, type OrderLabel } from "@/lib/live-stream/orderLabel";
 
 /**
  * Datos de la etiqueta de cada orden (lib/live-stream/orderLabel.ts). El nombre real sale, como en las guías, de su
@@ -57,8 +57,8 @@ export async function orderLabelsFor(orderIds: number[]): Promise<OrderLabel[]> 
       return {
         orderId: order.id,
         username: order.username,
-        // Palmstreet manda (como en las guías); si no, la que nos dejó.
-        name: firstName(snapshots, order.platform, keys) ?? firstName(saved, order.platform, keys),
+        // Palmstreet manda (como en las guías); si no, la que nos dejó. Solo «Juan P.»: el completo no sale del servidor.
+        name: shortLabelName(firstName(snapshots, order.platform, keys) ?? firstName(saved, order.platform, keys)),
         createdAt: order.createdAt.toISOString(),
       };
     });

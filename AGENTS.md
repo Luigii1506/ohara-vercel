@@ -749,8 +749,9 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (página "Ohara · Fila" del plugin).
 - **Etiquetas Zebra de la fila** (dueño 2026-12-23: Zebra ZD421, papel 2 × 1 in; `lib/live-stream/orderLabel.ts` puro +
   `orderLabelsServer.ts` + `POST /api/admin/live-stream/labels` + `components/live-stream/labels/`): @usuario grande, nombre
-  real en hasta 2 renglones (dirección de Palmstreet y si no la que nos dejó, también de sus cuentas unidas; ~97 % de los
-  compradores lo tienen) y abajo fecha (izq.) y hora (der., hora de la tienda). **Sin lo que compró, precio ni Nº de orden**
+  CORTO «Juan P.» (dueño 2026-12-24: nombre + inicial del apellido, nunca completo; `shortLabelName` salta «de/la/del» y
+  arregla MAYÚSCULAS; se recorta en el servidor) de su dirección de Palmstreet y si no la que nos dejó, también de sus cuentas
+  unidas (~97 % de los compradores lo tienen) y abajo fecha (izq.) y hora (der., hora de la tienda). **Sin lo que compró, precio ni Nº de orden**
   (dueño 2026-12-23: «no quiero mostrar el contenido»). Botón «Etiqueta» junto a
   Despachar, 🖨 en cada orden (verde = ya impresa en este navegador, `localStorage["ohara-label-printed"]`) y «Etiquetas ▾»
   (las que faltan / toda la fila / prueba, vista previa = el MISMO documento que se imprime). «Imprimir sola»: No · Al comprar ·

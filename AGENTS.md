@@ -1514,31 +1514,44 @@ Ubicación: `cloudflare/`
 
 ## 📱 PWA Configuration / Configuración PWA
 
+### Instalar la app (dueño 2026-12-23: «mejores prácticas… modal que aparezca y desaparezca bien… un lugar donde siempre se pueda descargar, iPhone y Android»)
+
+- **Reglas puras** `lib/pwa/install.ts`: `detectDevice` (cada navegador se instala distinto: `ios-safari` Compartir →
+  «Agregar a inicio» · `ios-browser` Chrome/Edge de iPhone, igual desde su Compartir · `in-app` Instagram/TikTok/Facebook
+  NO instalan → «Abrir en Safari/Chrome» + «Copiar link» · `android` botón «Instalar» si el navegador lo da, si no ⋮ /
+  Samsung ☰ · `desktop-chromium` · `desktop-safari` Archivo → Agregar al Dock · `desktop-other` Firefox no instala) y
+  `shouldAutoPrompt` (CUÁNDO sale solo).
+- **Cuándo sale solo el aviso**: SOLO en celular/tablet; nunca al entrar (1.ª visita: 60 s con la pestaña a la vista + 3
+  páginas; visitas que regresan: 20 s); una vez por sesión; nunca en `/pago`, `/envio`, `/login`, `/studio`, `/admin`,
+  `/overlay`, `/app`…; nunca encima de otra ventana (anuncio, login, «Más»: espera); en Android con Chrome/Edge/Samsung
+  solo si el navegador ofrece el botón (si no, casi siempre ya la tiene). «Ahora no»/cerrar el que salió solo = 7 días,
+  el 2.º = 30 días, al 3.º ya no sale solo. Abrirlo desde el menú y cerrarlo NO cuenta. Instalada (`appinstalled`,
+  abierta como app o `getInstalledRelatedApps`) = nunca más. Memoria en `localStorage["ohara-pwa-install"]`.
+- **Navegador**: `lib/pwa/installScript.ts` (script en `<head>`: guarda `beforeinstallprompt` aunque llegue antes que
+  React y evita la barrita automática de Chrome) + `lib/pwa/installStore.ts` (zustand `usePwaInstall`; analytics
+  `pwa_install_*` de Vercel). `components/pwa/PwaInstallHost.tsx` va una vez en ClientLayout (web pública) y pinta el aviso
+  (`InstallSheet`, hoja en celular / diálogo en computadora; pasos en `InstallGuide.tsx`) y el «¡Listo!» al instalar.
+- **Siempre a la mano** (no salen dentro de la app): «Instalar la app» en la hoja «Más» y en el menú de tu foto
+  (`InstallAppMenuRow`), tarjeta en /perfil (`InstallAppCard`, bloque «App») y **`/app`** = página para compartir (live,
+  redes: «oharatcg.com/app»): este teléfono (un toque o sus pasos), pestañas iPhone/Android/Computadora, QR en computadora,
+  preguntas. Nunca promete «sin internet» ni notificaciones (no hay).
+- **Íconos y arranque**: `npx tsx scripts/pwa-assets.ts` (del logo transparente sobre marino #102642): maskable 192/512
+  con zona segura, apple-touch-icon y una splash por pantalla de iPhone/iPad (`lib/pwa/splash.ts`; iPhone nuevo = una
+  fila + correr el script). Capturas del manifest en `public/screenshots/` (Android enseña una ficha tipo tienda).
+
 ### Service Worker Strategy / Estrategia del SW
 
-Ubicación: `next.config.mjs`
-
-```javascript
-workboxOptions: {
-  runtimeCaching: [
-    // Assets estáticos - CacheFirst
-    { urlPattern: /^\/_next\/static\/.*/i, handler: "CacheFirst" },
-    
-    // Imágenes de CDN - CacheFirst
-    { urlPattern: /^https:\/\/.*\.kxcdn\.com\/.*$/i, handler: "CacheFirst" },
-    { urlPattern: /^https:\/\/images\.oharatcg\.com\/.*$/i, handler: "CacheFirst" },
-    
-    // ❌ NO cachear API - TanStack Query maneja esto
-  ]
-}
-```
+Ubicación: `next.config.mjs`. **Sin precarga** (2026-12-23: antes cada visitante bajaba ~49 MB de `public/` + ~450 JS
+de todas las páginas): `additionalManifestEntries: []`, `exclude: [/.*/]`, `cleanupOutdatedCaches`. Todo se guarda al
+usarse (`runtimeCaching`). Workbox compara la URL COMPLETA: los patrones van con `^https?://[^/]+/_next/static/…`
+(con `^\/_next` nunca aplicaban). No cachea páginas ni API (TanStack Query maneja los datos).
 
 ### Manifest
 
-Ubicación: `public/manifest.json`
-- Theme color: `#1a1a1a`
-- Background color: `#000000`
-- Display: `standalone`
+`public/manifest.json`: «Ohara TCG», `start_url` `/card-list?source=pwa` (sin redirección), `id` "/" (no cambiarlo: sería
+otra app), marino `#102642` de fondo y tema, vertical (como `OrientationLock`), `launch_handler` navigate-existing,
+`related_applications` webapp (para saber si ya está instalada), atajos Cartas · Carpetas · Tienda · Mi perfil. Sin
+`share_target`.
 
 ---
 

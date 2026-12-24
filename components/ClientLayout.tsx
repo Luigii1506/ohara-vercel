@@ -7,6 +7,7 @@ import AnnouncementGate from "@/components/announcements/AnnouncementGate";
 import { RegionProvider } from "@/components/region/RegionProvider";
 import PrintQueueFab from "@/components/print-queue/PrintQueueFab";
 import ProxyPrintDialogHost from "@/components/proxies/print/ProxyPrintDialogHost";
+import PwaInstallHost from "@/components/pwa/PwaInstallHost";
 import { ThemeProvider } from "@/components/oh/theme";
 import { BottomTabs, TopBars, useShellState } from "@/components/oh/shell/AppShell";
 import type { Lang } from "@/lib/i18n/lang";
@@ -83,6 +84,8 @@ function ClientLayoutInner({
           </main>
           <PrintQueueFab />
           <ProxyPrintDialogHost />
+          {/* «Instalar la app»: el aviso (sale solo cuando toca) y el «¡Listo!» al instalar. */}
+          {isAdminPage ? null : <PwaInstallHost />}
         </>
       </RegionProvider>
     </ThemeProvider>

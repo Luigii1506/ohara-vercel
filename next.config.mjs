@@ -8,6 +8,7 @@ const bundleAnalyzer = withBundleAnalyzer({
 const withPWA = withPWAInit({
   dest: "public",
   cacheOnFrontEndNav: false, // ❌ No cachear navegación
+  cacheStartUrl: false, // ❌ Tampoco la página de inicio (no se cachean páginas)
   aggressiveFrontEndNavCaching: false, // ❌ No precachear páginas
   reloadOnOnline: false,
   swcMinify: true,
@@ -19,12 +20,21 @@ const withPWA = withPWAInit({
     disableDevLogs: true,
     // Limitar tamaño máximo de caché para evitar llenar disco
     maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB máximo por archivo
+    // NADA de precarga (2026-12-23): antes cada visitante bajaba al abrir la web ~49 MB de public/ (efectos del
+    // overlay de OBS, assets viejos) + los ~450 JS de TODAS las páginas (Studio y /admin incluidos). Ahora todo se
+    // guarda conforme se usa (runtimeCaching de abajo). `[]` = no armar la lista de public/; `/.*/` = ningún archivo
+    // del build.
+    additionalManifestEntries: [],
+    exclude: [/.*/],
+    // Borra de los teléfonos la precarga vieja (esos ~49 MB) al activarse el nuevo service worker.
+    cleanupOutdatedCaches: true,
     // ❌ NO precachear páginas - solo runtime caching de imágenes
     runtimeCaching: [
       // ❌ NO cachear navegación ni páginas - solo imágenes y assets
       // ✅ ASSETS ESTÁTICOS (_next/static) - CacheFirst (inmutable)
       {
-        urlPattern: /^\/_next\/static\/.*/i,
+        // Workbox compara la URL COMPLETA (https://…): con «^\/_next» esta regla nunca aplicaba.
+        urlPattern: /^https?:\/\/[^/]+\/_next\/static\/.*/i,
         handler: "CacheFirst",
         options: {
           cacheName: "next-static-assets",
@@ -36,7 +46,7 @@ const withPWA = withPWAInit({
       },
       // ✅ ASSETS DE BUILD (_next/data) - StaleWhileRevalidate
       {
-        urlPattern: /^\/_next\/data\/.*/i,
+        urlPattern: /^https?:\/\/[^/]+\/_next\/data\/.*/i,
         handler: "StaleWhileRevalidate",
         options: {
           cacheName: "next-data",

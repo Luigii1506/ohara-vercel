@@ -43,6 +43,7 @@ import {
 } from "@/lib/berries/rules";
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
 import { Badge, Button, DisplayTitle, PageSheet, ResponsiveModal, SheetCap, Skeleton } from "@/components/oh";
+import { InstallAppCard, useShowInstallEntry } from "@/components/pwa/InstallAppButton";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 import { PurchaseLog } from "@/components/profile/PurchaseLog";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -204,6 +205,7 @@ export default function ProfileClient() {
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const showInstall = useShowInstallEntry();
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [party, setParty] = useState<Celebration | null>(null);
   const wasPending = useRef(false);
@@ -400,6 +402,23 @@ export default function ProfileClient() {
                           subtitle={tx("Cada Berry que ganas, como tu estado de cuenta.", "Every Berry you earn, like a bank statement.")}
                         />
                         <Moves moves={profile.berries.moves} />
+                      </section>
+                    ),
+                  }
+                : null,
+              // Instalar la app siempre a la mano (dueño 2026-12-23); no sale si ya estás dentro de la app.
+              showInstall
+                ? {
+                    key: "app",
+                    label: "App",
+                    node: (
+                      <section id="app" className="scroll-mt-24 max-w-3xl" aria-labelledby="app-title">
+                        <SectionHead
+                          id="app-title"
+                          title={tx("Ohara en tu celular", "Ohara on your phone")}
+                          subtitle={tx("Instálala como app: un toque desde tu pantalla de inicio.", "Install it as an app: one tap from your home screen.")}
+                        />
+                        <InstallAppCard />
                       </section>
                     ),
                   }

@@ -1,14 +1,22 @@
 {
-  "name": "One Piece TCG - Ohara",
-  "short_name": "Ohara TCG",
-  "description": "THE ULTIMATE ONE PIECE TCG GUIDE - Fast, Offline-Ready Card Database",
-  "start_url": "/?source=pwa",
-  "scope": "/",
   "id": "/",
+  "name": "Ohara TCG",
+  "short_name": "Ohara",
+  "description": "Cartas de One Piece TCG, carpetas, tienda, proxies y los lives de Ohara · One Piece TCG cards, binders, shop and proxies.",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "/card-list?source=pwa",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#F4F6F9",
-  "theme_color": "#102642",
   "orientation": "portrait",
+  "background_color": "#102642",
+  "theme_color": "#102642",
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  },
   "icons": [
     {
       "src": "/icons/icon-72x72.png",
@@ -59,68 +67,105 @@
       "purpose": "any"
     },
     {
+      "src": "/icons/icon-192x192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/icons/icon-512x512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
   ],
-  "categories": ["games", "entertainment", "lifestyle"],
-
-  "related_applications": [],
+  "screenshots": [
+    {
+      "src": "/screenshots/cartas.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Todas las cartas de One Piece TCG con su precio"
+    },
+    {
+      "src": "/screenshots/proxies.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Arma e imprime tus proxies"
+    },
+    {
+      "src": "/screenshots/cartas-wide.webp",
+      "sizes": "1440x900",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Todas las cartas de One Piece TCG con su precio"
+    }
+  ],
+  "categories": [
+    "games",
+    "entertainment",
+    "shopping"
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://www.oharatcg.com/manifest.json"
+    }
+  ],
   "prefer_related_applications": false,
   "shortcuts": [
     {
-      "name": "Card List",
-      "short_name": "Cards",
-      "description": "Browse all One Piece TCG cards",
-      "url": "/card-list",
+      "name": "Cartas",
+      "short_name": "Cartas",
+      "description": "Todas las cartas de One Piece TCG",
+      "url": "/card-list?source=shortcut",
       "icons": [
         {
-          "src": "/favicon.png",
-          "sizes": "192x192"
+          "src": "/icons/shortcut-96x96.png",
+          "sizes": "96x96",
+          "type": "image/png"
         }
       ]
     },
     {
-      "name": "Deck Builder",
-      "short_name": "Deck",
-      "description": "Build your One Piece TCG deck",
-      "url": "/deckbuilder",
+      "name": "Mis carpetas",
+      "short_name": "Carpetas",
+      "description": "Tus carpetas y tu colección",
+      "url": "/lists?source=shortcut",
       "icons": [
         {
-          "src": "/favicon.png",
-          "sizes": "192x192"
+          "src": "/icons/shortcut-96x96.png",
+          "sizes": "96x96",
+          "type": "image/png"
         }
       ]
     },
     {
-      "name": "Collection",
-      "short_name": "Collection",
-      "description": "Manage your card collection",
-      "url": "/collection",
+      "name": "Tienda",
+      "short_name": "Tienda",
+      "description": "Sobres, cajas y Mystery",
+      "url": "/tienda?source=shortcut",
       "icons": [
         {
-          "src": "/favicon.png",
-          "sizes": "192x192"
+          "src": "/icons/shortcut-96x96.png",
+          "sizes": "96x96",
+          "type": "image/png"
         }
       ]
-    }
-  ],
-  "share_target": {
-    "action": "/share",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url",
-      "files": [
+    },
+    {
+      "name": "Mi perfil",
+      "short_name": "Perfil",
+      "description": "Tus Berries y tus compras",
+      "url": "/perfil?source=shortcut",
+      "icons": [
         {
-          "name": "images",
-          "accept": ["image/*"]
+          "src": "/icons/shortcut-96x96.png",
+          "sizes": "96x96",
+          "type": "image/png"
         }
       ]
     }
-  }
+  ]
 }

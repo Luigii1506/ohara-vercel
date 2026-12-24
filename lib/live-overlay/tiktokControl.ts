@@ -10,6 +10,8 @@ export type TikTokStatus = {
   username: string | null;
   /** Conexión sola al entrar en vivo (worker nuevo; el viejo no lo manda). */
   watch?: boolean;
+  /** El dueño la apagó a propósito (no se vuelve a prender sola con la cuenta por defecto). */
+  watchOff?: boolean;
   roomId?: string | null;
   connectedSince?: number | null;
   lastMessageAt?: number | null;

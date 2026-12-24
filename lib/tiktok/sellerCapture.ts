@@ -12,7 +12,8 @@ import { createHash } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
-import { confirmTikTokLive, getTikTokStatus } from "@/lib/live-overlay/tiktokControl";
+import { confirmTikTokLive } from "@/lib/live-overlay/tiktokControl";
+import { tiktokStatusWithDefault } from "./defaultAccount";
 import { TIKTOK, TIKTOK_LIVE_IDLE_MS } from "./liveLog";
 import { boundedCapture, capturePath } from "./sanitize";
 
@@ -34,10 +35,9 @@ export async function tiktokLiveSeen(input: unknown): Promise<{ ok: boolean }> {
 
 /** Para el plugin: tu @ de TikTok y si «Conectar sola» está prendido (lo guarda el worker). */
 export async function tiktokPluginConfig(): Promise<{ username: string | null; watch: boolean } | null> {
-  const token = getLiveOverlayToken();
-  if (!token) return null;
   try {
-    const status = await getTikTokStatus(token);
+    const status = await tiktokStatusWithDefault();
+    if (!status) return null;
     return { username: status.username ?? null, watch: Boolean(status.watch) };
   } catch {
     return null;

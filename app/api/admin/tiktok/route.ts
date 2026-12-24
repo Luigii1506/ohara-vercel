@@ -3,6 +3,7 @@ import { getToken } from "next-auth/jwt";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { getTikTokStatus, watchTikTok } from "@/lib/live-overlay/tiktokControl";
 import { tiktokCaptureSummary } from "@/lib/tiktok/sellerCapture";
+import { tiktokStatusWithDefault } from "@/lib/tiktok/defaultAccount";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,8 @@ async function connection() {
   const token = getLiveOverlayToken();
   if (!token) return { ok: false, connected: false, username: null, error: "Falta LIVE_OVERLAY_TOKEN" };
   try {
-    return await getTikTokStatus(token);
+    // Nunca configurada → se prende sola con @ohara.tcg (lib/tiktok/defaultAccount).
+    return (await tiktokStatusWithDefault()) ?? (await getTikTokStatus(token));
   } catch (error) {
     return { ok: false, connected: false, username: null, error: String(error) };
   }

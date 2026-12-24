@@ -719,6 +719,11 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
 - **Vistas**: Historial de lives junta los dos con su ícono y filtro Todas · Palmstreet · TikTok (`tiktokHistoryRows`,
   `lib/tiktok/liveHistory.ts`); «Revisar live» de TikTok = `/studio/historial/<roomId>?platform=tiktok` (chat + regalos,
   follows, compartidos y avisos de la tienda; sin video, órdenes ni resumen de Muse).
+- **Prendida por defecto con @ohara.tcg** (dueño 2026-12-24: «¿no la podemos tener siempre prendida?»;
+  `lib/tiktok/defaultAccount.ts`, `TIKTOK_USERNAME` en Vercel la cambia): si «Conectar sola» nunca se configuró, Ohara
+  la prende sola (al pedir el plugin su config o al abrir Ajustes → TikTok). Si el dueño la APAGA, el worker guarda
+  `tiktokWatchOff` y se respeta. Prendida sin live no cuesta: plugin gratis, ~72 intentos/día de Eulerstream (plan
+  gratis = 1,500).
 - **Automático con el plugin** (dueño 2026-12-24: «yo nomás quiero hacer live y que todo sea automático con el plugin,
   como Palmstreet»): la extensión 0.12.0 le pregunta a TikTok CADA MINUTO, desde el navegador del dueño, si su @ está
   en vivo (`www.tiktok.com/api-live/user/room`, `liveRoom.status === 2`; gratis, sin Eulerstream; el @ y «Conectar

@@ -24,7 +24,8 @@
  *   POST /tiktok/:token/connect    → body {username}. Abre la conexión a Eulerstream
  *                                    para ese usuario. Mismo secreto que /broadcast.
  *   POST /tiktok/:token/disconnect → cierra la conexión a Eulerstream.
- *   GET  /tiktok/:token/status     → {connected, username, watch, roomId, lastCheckAt, checkMode}.
+ *   GET  /tiktok/:token/status     → {connected, username, watch, watchOff, roomId, lastCheckAt, checkMode}.
+ *                                    watchOff = el dueño la apagó a propósito (Next.js no la vuelve a prender sola).
  *   POST /tiktok/:token/watch      → body {username, enabled}. Conexión SOLA (dueño 2026-12-24): revisa si la
  *                                    cuenta está en vivo (API de Eulerstream cada 2 min; si el plan no la deja,
  *                                    intenta el socket cada 20 min) y se conecta. enabled=false lo apaga.
@@ -146,6 +147,8 @@ export class OverlayRoom {
   private tiktokReconnectCount = 0;
   // --- Conexión sola + datos del live ---
   private tiktokWatch = false;
+  /** El dueño APAGÓ «Conectar sola» a propósito (Next.js no la vuelve a prender sola con la cuenta por defecto). */
+  private tiktokWatchOff = false;
   private tiktokRoomId: string | null = null;
   private tiktokTitle: string | null = null;
   private tiktokSessionAnnounced = false;
@@ -169,11 +172,13 @@ export class OverlayRoom {
     // estar reconectándose. blockConcurrencyWhile pausa cualquier fetch()
     // entrante hasta que termine de restaurar el estado.
     this.state.blockConcurrencyWhile(async () => {
-      const [savedToken, savedUsername, savedWatch] = await Promise.all([
+      const [savedToken, savedUsername, savedWatch, savedOff] = await Promise.all([
         this.state.storage.get<string>("tiktokToken"),
         this.state.storage.get<string>("tiktokUsername"),
         this.state.storage.get<boolean>("tiktokWatch"),
+        this.state.storage.get<boolean>("tiktokWatchOff"),
       ]);
+      this.tiktokWatchOff = Boolean(savedOff);
       if (savedToken) this.token = savedToken;
       if (savedUsername) {
         this.tiktokUsername = savedUsername;
@@ -317,6 +322,8 @@ export class OverlayRoom {
         const username = String(body?.username || "").trim().replace(/^@+/, "");
         if (body?.enabled === false) {
           await this.disconnectTikTok();
+          this.tiktokWatchOff = true;
+          await this.state.storage.put("tiktokWatchOff", true);
         } else {
           if (!username) return new Response("username required", { status: 400 });
           if (username !== this.tiktokUsername && this.tiktokWs) await this.disconnectTikTok();
@@ -324,7 +331,8 @@ export class OverlayRoom {
           this.tiktokUsername = username;
           this.tiktokWatch = true;
           this.tiktokStopped = false;
-          await this.state.storage.put({ tiktokToken: token, tiktokUsername: username, tiktokWatch: true });
+          this.tiktokWatchOff = false;
+          await this.state.storage.put({ tiktokToken: token, tiktokUsername: username, tiktokWatch: true, tiktokWatchOff: false });
           // «Revisar ahora»: sin esperar el turno (lo pide el dueño a mano).
           this.tiktokLastSocketTryAt = 0;
           if (!this.tiktokWs) await this.watchTick();
@@ -394,6 +402,7 @@ export class OverlayRoom {
       connected: !!this.tiktokWs,
       username: this.tiktokUsername,
       watch: this.tiktokWatch,
+      watchOff: this.tiktokWatchOff,
       roomId: this.tiktokRoomId,
       connectedSince: this.tiktokConnectedAt,
       lastMessageAt: this.tiktokLastMessageAt,

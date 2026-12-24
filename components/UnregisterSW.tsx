@@ -14,7 +14,8 @@ import { useEffect } from "react";
 export default function UnregisterSW() {
   useEffect(() => {
     if (typeof window !== "undefined" && "caches" in window) {
-      const CACHE_CLEANUP_KEY = "ohara_cache_cleaned_v2";
+      // v3 (2026-12-23): también la precarga vieja de Workbox (~49 MB de public/ + JS); el SW ya no precarga nada.
+      const CACHE_CLEANUP_KEY = "ohara_cache_cleaned_v3";
       const wasAlreadyCleaned = localStorage.getItem(CACHE_CLEANUP_KEY);
 
       // Solo limpiar una vez por versión
@@ -26,7 +27,8 @@ export default function UnregisterSW() {
               name.includes("pages-cache") || // Cache viejo de navegación
               name.includes("next-data") || // Cache viejo de data
               name.includes("document") || // Cache viejo de documentos
-              name.includes("start-url") // Cache viejo de start URL
+              name.includes("start-url") || // Cache viejo de start URL
+              name.startsWith("workbox-precache") // Precarga vieja (el SW ya no precarga)
           );
 
           if (cachesToDelete.length > 0) {

@@ -208,16 +208,32 @@ export function ChatBubble({
           <span style={{ fontSize: size.font, fontWeight: 700, overflowWrap: "anywhere", ...clamp3 }}>{item.text}</span>
         </span>
       ) : (
-        // Como cualquier chat en vivo: «@usuario  mensaje» en el mismo renglón (ocupa menos alto).
-        <span style={{ minWidth: 0, fontSize: size.font, fontWeight: 800, lineHeight: 1.2, overflowWrap: "anywhere", ...clamp3 }}>
+        // Como cualquier chat en vivo: «@usuario  mensaje» en el mismo renglón (ocupa menos alto). SIN overflow: hidden
+        // (recortaría el contorno de la letra): el texto se acorta antes, a lo que cabe en ~3 renglones.
+        <span style={{ minWidth: 0, fontSize: size.font, fontWeight: 800, lineHeight: 1.2, overflowWrap: "anywhere" }}>
           {item.user ? (
             <span style={{ color: NAME_ON_VIDEO[platform], fontWeight: 900, marginRight: Math.round(size.font * 0.35) }}>@{item.user}</span>
           ) : null}
-          {item.text}
+          {fitText(item.text, (item.user ? item.user.length + 2 : 0), settings.width, size.font, showIcon(settings, avatar, size.font))}
         </span>
       )}
     </div>
   );
+}
+
+/** Ancho que ocupa la foto o el ícono (más su separación), para saber cuánto texto cabe. */
+const showIcon = (settings: ChatSettings, avatar: number, font: number) =>
+  (settings.showAvatars ? avatar : Math.round(font * 1.25)) + Math.round(font * 0.5);
+
+/**
+ * Acorta el mensaje a lo que cabe en ~3 renglones (con «…»), sin recortar con CSS: el contorno de la letra se sale de
+ * su caja y `overflow: hidden` lo cortaba (orilla de la primera letra y abajo del último renglón).
+ */
+function fitText(text: string, used: number, width: number, font: number, icon: number) {
+  const perLine = Math.max(8, Math.floor((width - icon) / (font * 0.56)));
+  const max = Math.max(12, perLine * 3 - used);
+  const chars = Array.from(text); // no partir emojis a la mitad
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join("").trimEnd()}…`;
 }
 
 const clamp3: CSSProperties = { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" };

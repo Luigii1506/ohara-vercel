@@ -1,5 +1,5 @@
 /*
- * Ohara Live — comentarios de TikTok → chat de Palmstreet (0.13.0, dueño 2026-12-24).
+ * Ohara Live — comentarios de TikTok → chat de Palmstreet (0.13.0; aviso al instante 0.14.0; dueño 2026-12-24).
  *
  * En la página del broadcast del Seller Hub (/seller/broadcast…?live_id=…) pregunta a Ohara cada ~1.5 s qué comentario
  * de TikTok toca y lo ESCRIBE Y ENVÍA en el chat del live desde la cuenta de la tienda («🎵 @usuario: texto»). El dueño
@@ -11,6 +11,9 @@
  *  - Si no logra enviarlo, borra lo que escribió y avisa en la página (no deja basura en tu cuadro).
  *  - Dos pestañas o compus no repiten: el servidor aparta cada comentario una sola vez.
  *  - Aprende el cuadro del chat la primera vez que TÚ envías un mensaje con Enter en esta página.
+ *
+ * Al instante (0.14.0): si Ohara tiene el worker configurado, el background se conecta al canal /relay del worker y
+ * cada comentario llega aquí en cuanto TikTok lo manda (`relay_push`); preguntar queda de respaldo.
  *
  * Los timers de una pestaña en segundo plano van lentos: además del reloj, cada frame del chat (inject.js) le da un
  * empujón, y durante el live llegan varios por segundo.
@@ -191,6 +194,41 @@
     });
   }
 
+  /** Escribe un mensaje (uno a la vez). Si estás escribiendo tú, espera hasta 8 s. ok = se envió. */
+  let typing = Promise.resolve(true);
+  function deliver(message) {
+    typing = typing.then(async () => {
+      let target = findChatInput();
+      const until = Date.now() + 8000;
+      while (target && textOf(target).trim() && Date.now() < until) {
+        await sleep(300);
+        target = findChatInput();
+      }
+      if (target && textOf(target).trim()) return false; // sigues escribiendo: este se pierde (ya habrá más)
+      const sent = target ? await typeAndSend(target, String(message).slice(0, 400)) : false;
+      if (!sent) {
+        const reason = target
+          ? "Ohara: no pude enviar el comentario de TikTok en el chat. Envía tú un mensaje con Enter una vez para que aprenda el cuadro."
+          : "Ohara: no encontré el cuadro del chat del live para pasar los comentarios de TikTok.";
+        if (warned !== reason) banner(reason, "warn");
+        warned = reason;
+        return false;
+      }
+      if (warned) banner("Ohara: ya está pasando los comentarios de TikTok al chat.", "ok");
+      warned = "";
+      return true;
+    });
+    return typing;
+  }
+
+  // Aviso al instante (0.14.0): el worker manda el comentario → background → aquí.
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (!message || message.type !== "relay_push" || typeof message.message !== "string" || !liveIdNow()) return false;
+    deliver(message.message).then((ok) => sendResponse({ ok }));
+    return true; // respuesta asíncrona
+  });
+
+  // Respaldo: preguntar (si el aviso al instante está conectado, el background contesta sin red).
   async function tick() {
     if (busy || Date.now() < nextAt) return;
     const liveId = liveIdNow();
@@ -198,7 +236,7 @@
     busy = true;
     try {
       const input = findChatInput();
-      // Antes de pedir (pedir aparta los comentarios): sin cuadro o con tu texto, esperar.
+      // Antes de pedir (pedir aparta los comentarios): con tu texto en el cuadro, esperar.
       if (input && textOf(input).trim()) {
         nextAt = Date.now() + 2000;
         return;
@@ -213,20 +251,9 @@
         nextAt = Date.now() + (data.waitMs || 30000);
         return;
       }
-      if (data.message) {
-        const target = input || findChatInput();
-        const sent = target ? await typeAndSend(target, String(data.message).slice(0, 400)) : false;
-        if (!sent) {
-          const reason = target
-            ? "Ohara: no pude enviar el comentario de TikTok en el chat. Envía tú un mensaje con Enter una vez para que aprenda el cuadro."
-            : "Ohara: no encontré el cuadro del chat del live para pasar los comentarios de TikTok.";
-          if (warned !== reason) banner(reason, "warn");
-          warned = reason;
-          nextAt = Date.now() + 10000;
-          return;
-        }
-        if (warned) banner("Ohara: ya está pasando los comentarios de TikTok al chat.", "ok");
-        warned = "";
+      if (data.message && !(await deliver(data.message))) {
+        nextAt = Date.now() + 10000;
+        return;
       }
       nextAt = Date.now() + Math.max(TICK_MS, Number(data.waitMs) || 0);
     } finally {

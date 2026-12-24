@@ -909,6 +909,14 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   encuentra el cuadro por su placeholder o lo APRENDE la primera vez que el dueño envía con Enter. El eco (Palmstreet nos
   regresa el mensaje como chat de la tienda) lo quitan `isRelayEcho` en el chat en pantalla y en el chat de Studio; Muse,
   rankings, juegos y cumpleaños ya ignoran a la tienda (`PALMSTREET_SELLER_ID`).
+  **Al instante** (dueño 2026-12-24, extensión 0.14.0): el worker de TikTok (`cloudflare-live`, que ya recibe cada comentario)
+  se lo empuja a la extensión por un WebSocket `/relay/<token>?exp&sig` (firma HMAC con `LIVE_BROADCAST_SECRET`, la da
+  `relayPushUrl()` de `lib/tiktok/relayPush.ts` en el GET de ingest y en la respuesta de `/relay`). El worker repite el
+  filtro, el freno y el formato (`relayChat`/`relayFlush`; ajustes del último estado del overlay) y manda cada mensaje a UNA
+  sola extensión. Mientras ese socket está abierto, la pestaña NO pregunta a Ohara; si se cae, vuelve a preguntar (lo de
+  arriba) hasta reconectar, mandando `pushedUntil` = hora del último mensaje que le llegó por el worker: Ohara solo toma
+  comentarios posteriores (no repite lo empujado, que no deja fila `relay`) y el worker tira lo que tenía esperando turno
+  al irse la última extensión (eso lo recoge Ohara). Cambiar el filtro/formato = cambiarlo en los dos (`relay.ts` y el worker).
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

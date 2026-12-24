@@ -37,6 +37,12 @@
  * Cada evento que se reenvía a Next.js lleva roomId, msgId, userId, nickname, at (createTime) y streamer: Next lo
  * guarda en LiveStreamEvent con platform "tiktok". También: "join" (entró), "session" (live empezó / terminó), "shop"
  * (avisos de TikTok Shop) y "raw" (tipos que aún no conocemos, los 3 primeros de cada uno por conexión).
+ *   GET  /relay/:token?exp=&sig=  → WebSocket de la extensión de Chrome (comentarios de TikTok → chat de Palmstreet,
+ *                                    dueño 2026-12-24). sig = HMAC-SHA256(LIVE_BROADCAST_SECRET, "relay:<token>:<exp>")
+ *                                    en hex, lo firma Next.js (lib/tiktok/relayPush.ts). Cada comentario de TikTok se
+ *                                    le avisa AL MOMENTO como {type:"relay", id, message}, con el freno (2/4/8 s) y
+ *                                    juntando los que lleguen en medio. Solo a UNA conexión (dos pestañas no repiten).
+ *                                    Prendido y velocidad salen del estado del overlay (escena "chat": relay, relayGapSec).
  *   GET  /health                  → healthcheck.
  */
 
@@ -77,6 +83,11 @@ export default {
       return routeToRoom(request, env, parts[1]);
     }
 
+    // ["relay", token] → WebSocket de la extensión (comentarios de TikTok → chat de Palmstreet)
+    if (parts.length === 2 && parts[0] === "relay" && parts[1]) {
+      return routeToRoom(request, env, parts[1]);
+    }
+
     // ["tiktok", token, "connect"|"disconnect"|"status"]
     if (parts.length === 3 && parts[0] === "tiktok" && parts[1]) {
       return routeToRoom(request, env, parts[1]);
@@ -102,6 +113,56 @@ const KNOWN_TIKTOK_TYPES = new Set([
 /** Avisos de la tienda (producto anclado, compras, subastas…): siempre se guardan crudos. */
 const TIKTOK_SHOP_RE = /oec|shop|product|goods|ecom|commerce|order|cart|mall|auction|purchase/i;
 const RAW_SAMPLES_PER_TYPE = 3;
+
+// ── Comentarios de TikTok → chat de Palmstreet (mismas reglas que lib/tiktok/relay.ts de Next.js) ──
+const RELAY_TAG = "relay";
+const RELAY_PREFIX = "🎵";
+const RELAY_MAX_CHARS = 200;
+const RELAY_SEPARATOR = "  ·  ";
+const RELAY_MAX_AGE_MS = 45_000;
+const RELAY_SPEEDS_SEC = [2, 4, 8];
+const RELAY_SIG_MAX_MS = 48 * 3600_000;
+const PRIVATE_COMMAND_RE = /^\s*!\s*(cuenta|envio|envío|olvidame|olvídame|recuerdame|recuérdame)\b/i;
+const NUMBER_ONLY_RE = /^\s*[#x]?\s*(\d{1,4}|[a-dA-D])\s*[.)!]?\s*$|^\s*(\d\uFE0F?\u20E3\s*)+$/;
+
+/** ¿Este comentario se pasa a Palmstreet? Nunca votos ni comandos. */
+const relayPasses = (text: string) => {
+  const t = text.trim();
+  return Boolean(t) && !t.startsWith("!") && !PRIVATE_COMMAND_RE.test(t) && !NUMBER_ONLY_RE.test(t);
+};
+
+/** Junta los renglones (en orden) en UN mensaje que quepa; si no caben todos, se quedan los más nuevos. */
+const composeRelay = (lines: string[]): string | null => {
+  const prefix = `${RELAY_PREFIX} `;
+  const kept: string[] = [];
+  let used = prefix.length;
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const cost = lines[i].length + (kept.length ? RELAY_SEPARATOR.length : 0);
+    if (used + cost <= RELAY_MAX_CHARS) {
+      kept.unshift(lines[i]);
+      used += cost;
+    } else if (!kept.length) {
+      kept.unshift(`${lines[i].slice(0, RELAY_MAX_CHARS - prefix.length - 1).trimEnd()}…`);
+      break;
+    } else break;
+  }
+  return kept.length ? prefix + kept.join(RELAY_SEPARATOR) : null;
+};
+
+const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** Firma de la URL del socket de la extensión (la misma que arma Next.js). */
+async function relaySignature(secret: string, token: string, exp: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`relay:${token}:${exp}`)));
+}
+
+const safeEqual = (a: string, b: string) => {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
 
 /**
  * Una "sala" por token de overlay. Mantiene las conexiones WS y reenvía el
@@ -161,6 +222,11 @@ export class OverlayRoom {
   private tiktokHintStartedAt = 0;
   private tiktokCheckMode: "api" | "socket" | null = null;
   private tiktokRawSeen = new Map<string, number>();
+  // --- Comentarios de TikTok → chat de Palmstreet (extensión por /relay) ---
+  private relayPending: { line: string; at: number }[] = [];
+  private relayLastSentAt = 0;
+  private relayTimer: ReturnType<typeof setTimeout> | null = null;
+  private relaySeq = 0;
 
   constructor(state: DurableObjectState, env: Env) {
     this.state = state;
@@ -172,12 +238,15 @@ export class OverlayRoom {
     // estar reconectándose. blockConcurrencyWhile pausa cualquier fetch()
     // entrante hasta que termine de restaurar el estado.
     this.state.blockConcurrencyWhile(async () => {
-      const [savedToken, savedUsername, savedWatch, savedOff] = await Promise.all([
+      const [savedToken, savedUsername, savedWatch, savedOff, savedState] = await Promise.all([
         this.state.storage.get<string>("tiktokToken"),
         this.state.storage.get<string>("tiktokUsername"),
         this.state.storage.get<boolean>("tiktokWatch"),
         this.state.storage.get<boolean>("tiktokWatchOff"),
+        this.state.storage.get<string>("lastState"),
       ]);
+      // El último estado del overlay (también trae si «pasar TikTok a Palmstreet» está prendido).
+      if (savedState && this.lastState === null) this.lastState = savedState;
       this.tiktokWatchOff = Boolean(savedOff);
       if (savedToken) this.token = savedToken;
       if (savedUsername) {
@@ -260,6 +329,35 @@ export class OverlayRoom {
       return new Response(null, { status: 101, webSocket: client });
     }
 
+    // ---- Extensión de Chrome: comentarios de TikTok → chat de Palmstreet ----
+    if (action === "relay") {
+      if (request.headers.get("Upgrade") !== "websocket") {
+        return new Response("Expected websocket", { status: 426 });
+      }
+      const token = parts[1] || "";
+      const exp = url.searchParams.get("exp") || "";
+      const sig = url.searchParams.get("sig") || "";
+      const expMs = Number(exp) * 1000;
+      if (
+        !this.env.LIVE_BROADCAST_SECRET ||
+        !/^\d{9,11}$/.test(exp) ||
+        !Number.isFinite(expMs) ||
+        expMs < Date.now() ||
+        expMs > Date.now() + RELAY_SIG_MAX_MS ||
+        !safeEqual(sig, await relaySignature(this.env.LIVE_BROADCAST_SECRET, token, exp))
+      ) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      const pair = new WebSocketPair();
+      this.state.acceptWebSocket(pair[1], [RELAY_TAG]);
+      try {
+        pair[1].send(JSON.stringify({ type: "relay_hello", ...this.relaySettings() }));
+      } catch {
+        // ignore
+      }
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+
     // ---- Broadcast (server-to-server, autenticado) ----
     if (action === "broadcast") {
       if (!this.isAuthorized(request)) {
@@ -273,6 +371,7 @@ export class OverlayRoom {
       const sockets = this.state.getWebSockets();
       let delivered = 0;
       for (const ws of sockets) {
+        if (this.state.getTags(ws).includes(RELAY_TAG)) continue; // la extensión no necesita el estado completo
         try {
           ws.send(body);
           delivered += 1;
@@ -444,6 +543,13 @@ export class OverlayRoom {
       ws.close(code >= 1000 && code < 5000 ? code : 1000, "closing");
     } catch {
       // ignore
+    }
+    // Se fue la última extensión: lo que esperaba su turno lo recoge ella preguntándole a Ohara (es posterior al último
+    // mensaje que le llegó, su `pushedUntil`); guardarlo aquí lo mandaría dos veces al reconectar.
+    if (this.state.getTags(ws).includes(RELAY_TAG) && !this.relaySockets().some((other) => other !== ws)) {
+      if (this.relayTimer) clearTimeout(this.relayTimer);
+      this.relayTimer = null;
+      this.relayPending = [];
     }
   }
 
@@ -793,6 +899,7 @@ export class OverlayRoom {
         continue;
       }
       const event = this.mapTikTokEvent(m) ?? this.mapExtraEvent(m);
+      if (event && event.type === "chat") this.relayChat(String(event.user || ""), String(event.text || ""));
       if (event) {
         this.queueTikTokForward({
           ...event,
@@ -848,6 +955,64 @@ export class OverlayRoom {
     this.tiktokForwardQueue = this.tiktokForwardQueue.then(() =>
       this.forwardTikTokEvent(event)
     );
+  }
+
+  // ===========================================================================
+  // Comentarios de TikTok → chat de Palmstreet (extensión conectada por /relay)
+  // ---------------------------------------------------------------------------
+  // Prendido y velocidad salen del último estado del overlay que mandó Next.js (escena "chat"). Un comentario se
+  // avisa al momento si ya pasó el freno; si no, se junta con los que lleguen y sale al cumplirse (setTimeout: la sala
+  // sigue despierta mientras el socket de TikTok esté abierto). Solo a UNA conexión de la extensión.
+  // ===========================================================================
+
+  private relaySettings(): { enabled: boolean; gapMs: number } {
+    try {
+      const state = this.lastState ? (JSON.parse(this.lastState) as { scenes?: unknown }) : null;
+      const scenes = Array.isArray(state?.scenes) ? (state!.scenes as Record<string, any>[]) : [];
+      const chat = scenes.find((scene) => scene?.id === "chat" && scene?.type === "chat");
+      const props = (chat?.props ?? {}) as Record<string, unknown>;
+      const gap = Number(props.relayGapSec);
+      return { enabled: props.relay === true, gapMs: (RELAY_SPEEDS_SEC.includes(gap) ? gap : 2) * 1000 };
+    } catch {
+      return { enabled: false, gapMs: 2000 };
+    }
+  }
+
+  private relaySockets(): WebSocket[] {
+    return this.state.getWebSockets(RELAY_TAG);
+  }
+
+  private relayChat(user: string, text: string) {
+    if (!relayPasses(text) || !this.relaySockets().length) return;
+    const { enabled, gapMs } = this.relaySettings();
+    if (!enabled) return;
+    const name = user.replace(/^@+/, "").replace(/\s+/g, " ").trim().slice(0, 30) || "tiktok";
+    this.relayPending.push({ line: `@${name}: ${text.replace(/\s+/g, " ").trim()}`, at: Date.now() });
+    if (this.relayPending.length > 40) this.relayPending.splice(0, this.relayPending.length - 40);
+    const wait = this.relayLastSentAt + gapMs - Date.now();
+    if (wait <= 0) this.relayFlush();
+    else if (!this.relayTimer) this.relayTimer = setTimeout(() => this.relayFlush(), wait);
+  }
+
+  private relayFlush() {
+    if (this.relayTimer) clearTimeout(this.relayTimer);
+    this.relayTimer = null;
+    const now = Date.now();
+    const lines = this.relayPending.filter((p) => now - p.at <= RELAY_MAX_AGE_MS).map((p) => p.line);
+    this.relayPending = [];
+    const message = composeRelay(lines);
+    if (!message) return;
+    const payload = JSON.stringify({ type: "relay", id: `${now}-${(this.relaySeq += 1)}`, message });
+    // La conexión más nueva primero (la pestaña que se abrió al último suele ser la buena).
+    for (const ws of this.relaySockets().reverse()) {
+      try {
+        ws.send(payload);
+        this.relayLastSentAt = now;
+        return;
+      } catch {
+        // socket muerto: probar el siguiente
+      }
+    }
   }
 
   /** Traduce un mensaje crudo de Eulerstream a un evento normalizado, o null si se ignora. */

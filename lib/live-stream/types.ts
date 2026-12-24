@@ -128,7 +128,7 @@ export type IngestBody = {
 };
 
 /** Versión más reciente de la extensión (el panel avisa si hay una vieja). */
-export const LIVE_STREAM_EXT_LATEST = "0.13.0";
+export const LIVE_STREAM_EXT_LATEST = "0.14.0";
 
 /** Sin latido en este tiempo = la extensión dejó de leer ese live. */
 export const LIVE_STREAM_ONLINE_MS = 90_000;

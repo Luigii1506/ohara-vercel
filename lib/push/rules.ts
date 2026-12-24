@@ -44,16 +44,18 @@ export type PushSettings = {
     minTotal: number;
   };
   prompt: {
-    /** Ofrecer «¿Te avisamos?» solo (dentro de la app instalada). */
+    /** Ofrecer «¿Te avisamos?» solo. */
     enabled: boolean;
-    /** Segundos con la app a la vista antes de ofrecerlo. */
+    /** Segundos con la página a la vista antes de ofrecerlo (3 = «al entrar»). */
     waitSec: number;
+    /** «app» = solo dentro de la app instalada · «all» = también en el navegador (Android y compu; iPhone sin instalar no puede). */
+    where: "app" | "all";
   };
 };
 
 export const DEFAULT_PUSH_SETTINGS: PushSettings = {
   berries: { enabled: true, from: 18, to: 20, urgentHours: 12, urgentFrom: 9, countDaily: true, minTotal: 1 },
-  prompt: { enabled: true, waitSec: 15 },
+  prompt: { enabled: true, waitSec: 3, where: "all" },
 };
 
 const int = (value: unknown, min: number, max: number, fallback: number) => {
@@ -79,7 +81,11 @@ export function normalizePushSettings(raw: unknown): PushSettings {
       countDaily: bool(b.countDaily, d.berries.countDaily),
       minTotal: int(b.minTotal, 1, 10_000, d.berries.minTotal),
     },
-    prompt: { enabled: bool(p.enabled, d.prompt.enabled), waitSec: int(p.waitSec, 5, 600, d.prompt.waitSec) },
+    prompt: {
+      enabled: bool(p.enabled, d.prompt.enabled),
+      waitSec: int(p.waitSec, 1, 600, d.prompt.waitSec),
+      where: p.where === "app" || p.where === "all" ? p.where : d.prompt.where,
+    },
   };
 }
 
@@ -255,18 +261,24 @@ export type PushPromptInput = {
   shownThisSession: boolean;
   activeMs: number;
   now: number;
+  /** Ya vino antes (2.ª visita o más) o tiene sesión: en el navegador solo a ellos (quien llega por primera vez no conoce Ohara). */
+  returning?: boolean;
+  signedIn?: boolean;
   /** Ajustes de Studio (prendido y espera). */
   prompt?: PushSettings["prompt"];
 };
 
 export type PushPromptDecision = { show: true } | { show: false; retry: boolean };
 
-/** Solo dentro de la app instalada (el «momento justo»: ya decidió quedarse con Ohara). */
+/** «¿Te avisamos?» propio (nunca el permiso del navegador solo: ese se pide al tocar «Sí, avísame»). Dónde y cuándo = Studio → Automáticas. */
 export function shouldOfferPush(input: PushPromptInput): PushPromptDecision {
   const { memory, now } = input;
   const prompt = input.prompt ?? DEFAULT_PUSH_SETTINGS.prompt;
   if (!prompt.enabled) return { show: false, retry: false };
-  if (input.permission !== "default" || input.subscribed || !input.standalone) return { show: false, retry: false };
+  if (input.permission !== "default" || input.subscribed) return { show: false, retry: false };
+  if (prompt.where === "app" && !input.standalone) return { show: false, retry: false };
+  // En el navegador: solo a quien ya regresó o tiene cuenta (la sesión puede llegar después: se vuelve a revisar).
+  if (!input.standalone && !input.returning && !input.signedIn) return { show: false, retry: true };
   if (input.shownThisSession) return { show: false, retry: false };
   if (memory.dismissals >= PUSH_MAX_DISMISSALS) return { show: false, retry: false };
   if (memory.dismissals > 0 && memory.lastDismissAt) {

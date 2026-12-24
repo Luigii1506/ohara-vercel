@@ -2808,6 +2808,18 @@ model RankingMomentSettings {
   updatedAt DateTime @updatedAt
 }
 
+/// Ranking de la semana CONGELADO (dueño 2026-12-23: «cada lunes se guarda y ya no cambia en toda la semana»). El lunes
+/// a las 3 am (hora de la tienda) se guarda el Rey y los Yonko de la semana que terminó (lib/tienda/ranking.ts) y eso
+/// ven /tienda, el stream (fila, momentos) y el perfil hasta el lunes siguiente. Una fila por semana = historial.
+model RankingWeek {
+  /// Lunes 00:00 (hora de la tienda) de la semana que se premia.
+  weekStart DateTime @id
+  weekEnd   DateTime
+  /// RankSeatInternal[] (título, @, foto, cliente, cuentas de Palmstreet, cuánto gastó: solo servidor).
+  seats     Json
+  frozenAt  DateTime @default(now())
+}
+
 /// Perfil (/perfil): vincular la cuenta web con la de Palmstreet. La persona pide el vínculo con su sesión, le sale
 /// un código de un solo uso y lo escribe en el chat del live («!cuenta 123456») DESDE esa cuenta de Palmstreet.
 /// Solo así se vincula (lib/profile/link.ts): nadie toma el usuario de otro por buscarlo.

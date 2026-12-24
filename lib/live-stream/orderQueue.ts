@@ -806,6 +806,21 @@ export async function moveQueueOrder(orderId: number, afterOrderId: number | nul
 }
 
 /**
+ * «Mandar al final de la fila» (⋯ de la orden, dueño 2026-12-23): la persona de esa orden (con todas sus órdenes) queda
+ * detrás de la última persona de la fila. Las compras que lleguen después se siguen acomodando solas (una normal queda
+ * detrás; Rey, Yonko o VIP se adelantan como siempre).
+ */
+export async function moveQueueOrderToEnd(orderId: number) {
+  const { rows } = await loadOrderQueue();
+  const groups = queueGroups(rows);
+  const moved = groups.find((group) => group.rows.some((row) => row.id === orderId));
+  if (!moved) throw new OrderQueueError("Esa orden ya no está en la fila", 404);
+  const last = groups.filter((group) => group !== moved).at(-1);
+  if (!last) return { orderId, position: 1 };
+  return moveQueueOrder(orderId, last.rows[last.rows.length - 1].id);
+}
+
+/**
  * Quita todo lo acomodado a mano en el live actual: vuelve al orden automático. Menos a la persona que estás atendiendo
  * (dueño 2026-12-22): si ya le despachaste una orden y le quedan otras que compró antes, siguen en el lugar de su primera
  * orden (la automática de la despachada), así «Orden automático» no la separa.

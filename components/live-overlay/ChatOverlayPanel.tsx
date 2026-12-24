@@ -10,6 +10,7 @@ import {
   CHAT_FONT_MIN,
   CHAT_FONT_PRESETS,
   CHAT_LIFETIMES,
+  CHAT_LOOKS,
   CHAT_OFFSET_X_MAX,
   CHAT_OFFSET_Y_MAX,
   CHAT_PLATFORM_CHOICES,
@@ -23,6 +24,7 @@ import {
   unifiedChatFromScenes,
   visibleChatItems,
   type ChatCorner,
+  type ChatLook,
   type ChatPlatforms,
   type ChatSettings,
 } from "@/lib/live-overlay/unifiedChat";
@@ -188,14 +190,14 @@ export default function ChatOverlayPanel({
         {/* Vista previa: el lienzo completo, con la zona segura de Palmstreet marcada */}
         <div className="flex flex-col items-center gap-2 md:sticky md:top-4 md:self-start">
           <div
-            className="relative overflow-hidden rounded-lg border border-st-border bg-st-muted"
+            className="relative overflow-hidden rounded-lg border border-st-border bg-black/80"
             style={{ width: PREVIEW_W, height: OVERLAY_H * scale }}
             aria-label="Vista previa de la pantalla"
           >
             <UnifiedChatKeyframes />
             <div style={{ position: "absolute", left: 0, top: 0, width: OVERLAY_W, height: OVERLAY_H, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
               <div
-                className="border-[6px] border-dashed border-st-subtle/40"
+                className="border-[6px] border-dashed border-white/25"
                 style={{ position: "absolute", left: SAFE_ZONE.left, top: SAFE_ZONE.top, width: SAFE_ZONE.width, height: SAFE_ZONE.height, borderRadius: 18 }}
               />
               <div
@@ -247,6 +249,16 @@ export default function ChatOverlayPanel({
                   onChange={(platforms) => setting({ platforms })}
                   options={CHAT_PLATFORM_CHOICES.map((p) => ({ value: p.id, label: p.label }))}
                 />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-st-text">Estilo</span>
+                <StudioSegmented<ChatLook>
+                  value={view.look}
+                  onChange={(look) => setting({ look })}
+                  options={CHAT_LOOKS.map((l) => ({ value: l.id, label: l.label }))}
+                />
+                <span className="text-xs text-st-subtle">{CHAT_LOOKS.find((l) => l.id === view.look)?.hint}</span>
               </div>
 
               <div className="flex flex-col gap-1.5">

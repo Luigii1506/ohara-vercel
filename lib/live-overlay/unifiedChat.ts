@@ -15,6 +15,8 @@ export const CHAT_SCENE_ID = "chat";
 export type ChatPlatform = "palmstreet" | "tiktok";
 export type ChatCorner = "tl" | "tr" | "bl" | "br";
 export type ChatPlatforms = "both" | ChatPlatform;
+/** Cómo se ve cada comentario (dueño 2026-12-24: «transparentes como cualquier chat en vivo, que no tapen»). */
+export type ChatLook = "clear" | "shade" | "card";
 
 export const CHAT_CORNERS: { id: ChatCorner; label: string }[] = [
   { id: "tl", label: "Arriba a la izquierda" },
@@ -36,6 +38,11 @@ const LEGACY_SIZES: Record<string, number> = { s: 15, m: 18, l: 22 };
 
 /** Letra y foto a partir del tamaño de letra (la foto crece con ella: 18 px → 30 px). */
 export const chatSizing = (fontPx: number) => ({ font: fontPx, avatar: Math.round(fontPx * 1.65) });
+export const CHAT_LOOKS: { id: ChatLook; label: string; hint: string }[] = [
+  { id: "clear", label: "Transparente", hint: "Sin fondo: letra blanca con contorno, casi no tapa." },
+  { id: "shade", label: "Sombra", hint: "Franja oscura medio transparente: se lee sobre fondos claros." },
+  { id: "card", label: "Burbuja", hint: "Tarjeta blanca: se ve mucho, tapa más." },
+];
 export const CHAT_PLATFORM_CHOICES: { id: ChatPlatforms; label: string }[] = [
   { id: "both", label: "Las dos" },
   { id: "tiktok", label: "Solo TikTok" },
@@ -71,6 +78,7 @@ export type ChatSettings = {
   lifeSec: number;
   /** Tamaño de letra (px del lienzo, CHAT_FONT_MIN–MAX). */
   fontPx: number;
+  look: ChatLook;
   platforms: ChatPlatforms;
   /** Números sueltos («1», «2️⃣», «B»): votos de encuestas, picks del duelo. */
   hideNumbers: boolean;
@@ -96,6 +104,7 @@ export const createDefaultChatSettings = (): ChatSettings => ({
   maxVisible: 5,
   lifeSec: 30,
   fontPx: 18,
+  look: "clear",
   platforms: "both",
   hideNumbers: true,
   hideCommands: true,
@@ -131,6 +140,7 @@ export function normalizeChatSettings(raw: unknown, base: ChatSettings = createD
       CHAT_FONT_MAX,
       base.fontPx
     ),
+    look: CHAT_LOOKS.some((l) => l.id === r.look) ? (r.look as ChatLook) : base.look,
     platforms: CHAT_PLATFORM_CHOICES.some((p) => p.id === r.platforms) ? (r.platforms as ChatPlatforms) : base.platforms,
     hideNumbers: bool(r.hideNumbers, base.hideNumbers),
     hideCommands: bool(r.hideCommands, base.hideCommands),

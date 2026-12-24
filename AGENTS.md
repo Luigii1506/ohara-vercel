@@ -892,7 +892,9 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   separación (se ARRASTRA en la vista previa o con las flechas; al soltar queda en la esquina del cuadrante de su centro,
   `placeChatBox`; dueño 2026-12-24), ancho, cuántos (2–8), cuánto duran (15/30/60 s o siempre, con la hora del servidor),
   letra libre `fontPx` 12–36 px con atajos Chica/Mediana/Grande/Enorme (la foto crece con ella, `chatSizing`; el `size`
-  s/m/l viejo se sigue leyendo), «Las dos / Solo
+  s/m/l viejo se sigue leyendo), estilo `look` (dueño 2026-12-24: «transparentes como cualquier chat en vivo»): **Transparente**
+  (por defecto: sin fondo, letra blanca con contorno, «@usuario mensaje» en un renglón, @ cian TikTok / lima Palmstreet) ·
+  **Sombra** (franja oscura medio transparente) · **Burbuja** (la tarjeta blanca de antes), «Las dos / Solo
   TikTok / Solo Palmstreet», ocultar votos (números sueltos) y comandos («!…»; `!cuenta`, `!envio`, `!olvidame` NUNCA salen).
   Mensajes en `LiveOverlayState.chatFeed` (últimos 20, `platform` en cada uno) con UN `UPDATE` atómico que solo toca esa
   columna (`appendLiveOverlayChatItems`); por eso `updateState` ya NO reescribe `chatFeed` salvo que el cambio lo traiga.

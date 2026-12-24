@@ -7,6 +7,7 @@ import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import { OrdersTab, orderCounts, type Act, type Order, type QueueInfo, type Vip } from "@/components/live-stream/OrdersPanel";
 import { Avatar, EmptyState, timeOf } from "@/components/live-stream/ui";
+import { PlatformIcon, PLATFORM_LABEL } from "@/components/live-stream/PlatformIcon";
 import PollsPanel, { type Poll, type PollTemplate } from "@/components/live-stream/PollsPanel";
 import ShippingTab from "@/components/shipping/ShippingTab";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -39,6 +40,8 @@ type LiveEvent = {
   text: string | null;
   createdAt: string;
   payload?: unknown;
+  /** Chat unificado: en el live actual también llegan los comentarios de TikTok. */
+  platform?: "palmstreet" | "tiktok";
 };
 
 type LiveHealth = {
@@ -486,7 +489,9 @@ export function LiveQueueRail({
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Volver a la fila
             </button>
-            <span className="text-[11px] text-st-subtle">Solo lectura · Palmstreet</span>
+            <span className="text-[11px] text-st-subtle">
+              Solo lectura · {data.events.some((e) => e.platform === "tiktok") ? "Palmstreet + TikTok" : "Palmstreet"}
+            </span>
           </div>
           <ChatTab events={data.events} activePoll={activePoll} fill />
         </div>
@@ -755,7 +760,17 @@ function ChatLine({ event }: { event: LiveEvent }) {
   if (event.kind === "chat") {
     return (
       <div className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-st-hover">
-        <Avatar name={event.username} url={event.avatarUrl} size={26} />
+        <span className="relative shrink-0">
+          <Avatar name={event.username} url={event.avatarUrl} size={26} />
+          {event.platform ? (
+            <span
+              title={PLATFORM_LABEL[event.platform]}
+              className="absolute -bottom-1 -right-1 grid h-3.5 w-3.5 place-items-center rounded-full border border-st-border bg-st-surface"
+            >
+              <PlatformIcon platform={event.platform} className="h-2.5 w-2.5" />
+            </span>
+          ) : null}
+        </span>
         <div className="flex min-w-0 flex-col">
           <span className="flex items-baseline gap-2 text-xs">
             <b className="truncate font-semibold text-st-ink">{event.username ?? "—"}</b>

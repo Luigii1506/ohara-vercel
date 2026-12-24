@@ -141,6 +141,8 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "roulette",
   // Carrusel de fotos con @usuario en una esquina (Efectos; lib/live-overlay/gallery.ts).
   "gallery",
+  // Chat de Palmstreet + TikTok en pantalla (Efectos; lib/live-overlay/unifiedChat.ts): props = ajustes.
+  "chat",
 ] as const;
 
 export type LiveOverlaySceneType = (typeof LIVE_OVERLAY_SCENE_TYPES)[number];
@@ -213,9 +215,11 @@ export type LiveOverlayChatItem = {
   avatar: string;
   text: string;
   receivedAt: string;
+  /** De dónde vino (chat unificado, dueño 2026-12-24). Los viejos no traen: eran de TikTok. */
+  platform?: "palmstreet" | "tiktok";
 };
 
-export const LIVE_OVERLAY_CHAT_FEED_MAX = 12;
+export const LIVE_OVERLAY_CHAT_FEED_MAX = 20;
 
 /**
  * Ranking de la sesión: top likers (por cantidad de likes) / top regaladores

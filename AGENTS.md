@@ -884,6 +884,19 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   escena `gallery` de `scenes` (como la ruleta; `clear_scenes` solo la oculta). Qué foto toca = hora del servidor (`startedAt`
   + intervalo): pasar de foto no escribe nada; «Mostrar esta» mueve `startedAt`; reordenar/editar deja la que se ve. Tarjeta
   sticker con fundido + zoom lento, barrita de progreso y etiqueta «@usuario». Acciones `gallery_visible|settings|items|show`.
+- **Chat en pantalla (Palmstreet + TikTok)** (dueño 2026-12-24: transmite en las dos a la vez y quiere que las dos audiencias se
+  lean; eligió esto en vez de cuentas bot; `lib/live-overlay/unifiedChat.ts` puro + `unifiedChatServer.ts`; panel
+  `components/live-overlay/ChatOverlayPanel.tsx` en Live Desk → Efectos y fila «Chat en pantalla» de «En OBS»; overlay
+  `scenes/UnifiedChat.tsx`). Comentarios de las dos plataformas en una columna, cada uno con su foto + ícono (palmera lima /
+  nota de TikTok). Ajustes = escena `chat` de `scenes` (como ruleta/carrusel; `clear_scenes` solo la oculta): esquina,
+  separación, ancho, cuántos (2–8), cuánto duran (15/30/60 s o siempre, con la hora del servidor), letra, «Las dos / Solo
+  TikTok / Solo Palmstreet», ocultar votos (números sueltos) y comandos («!…»; `!cuenta`, `!envio`, `!olvidame` NUNCA salen).
+  Mensajes en `LiveOverlayState.chatFeed` (últimos 20, `platform` en cada uno) con UN `UPDATE` atómico que solo toca esa
+  columna (`appendLiveOverlayChatItems`); por eso `updateState` ya NO reescribe `chatFeed` salvo que el cambio lo traiga.
+  Entran solo con la escena prendida: Palmstreet desde `ingest.ts` (chat de < 2 min, sin sandbox) y TikTok desde
+  `/api/live-overlay/tiktok-event` (si no entró nada, no se avisa al overlay). Al terminar el live de TikTok solo se van los
+  de TikTok. El chat del dueño en Studio (botón «Chat» de la fila) trae también los comentarios de TikTok desde que empezó el
+  live actual de Palmstreet, con su ícono (`GET /api/admin/live-stream`).
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

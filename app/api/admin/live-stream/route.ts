@@ -24,6 +24,7 @@ import {
 } from "@/lib/live-stream/polls";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { TIKTOK } from "@/lib/tiktok/liveLog";
 import { getVipMatcher, isVipActive, listVips } from "@/lib/live-stream/vips";
 import { LIVE_OVERLAY_QUEUE_POSITIONS } from "@/lib/live-overlay/types";
 import {
@@ -161,7 +162,13 @@ export async function GET(request: NextRequest) {
   const reuseOrdersForQueue = Boolean(liveId && currentQueueLiveId && liveId === currentQueueLiveId);
 
   // Ronda 2 (en paralelo): órdenes (sin platformData/statusHistory), eventos, encuestas, conteo raw y cola si es otro live.
-  const [orders, events, polls, rawCount, templates, separateQueue] = await Promise.all([
+  // Chat unificado (dueño 2026-12-24, transmite en las dos a la vez): en el live ACTUAL de Palmstreet también salen los
+  // comentarios de TikTok desde que empezó, con su plataforma. Los ids son de la misma tabla: el cursor sirve igual.
+  const tiktokSince =
+    includeEvents && platform === "palmstreet" && selected && liveId === currentQueueLiveId && (!kinds.length || kinds.includes("chat"))
+      ? new Date(new Date(selected.firstSeenAt).getTime() - 10 * 60_000)
+      : null;
+  const [orders, events, polls, rawCount, templates, separateQueue, tiktokEvents] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, ...liveWhere },
       orderBy: [{ createdAt: "asc" }],
@@ -208,6 +215,19 @@ export async function GET(request: NextRequest) {
     !includeRaw ? Promise.resolve(0) : prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
     !includeTemplates ? Promise.resolve([]) : listTemplates(),
     reuseOrdersForQueue ? Promise.resolve(null) : loadOrderQueue(platform, currentQueueLiveId),
+    !tiktokSince
+      ? Promise.resolve([])
+      : prisma.liveStreamEvent.findMany({
+          where: {
+            platform: TIKTOK,
+            kind: "chat",
+            createdAt: { gte: tiktokSince },
+            ...(afterEventId ? { id: { gt: afterEventId } } : {}),
+          },
+          orderBy: { id: "desc" },
+          take: EVENT_PAGE,
+          select: { id: true, kind: true, source: true, username: true, userId: true, avatarUrl: true, text: true, createdAt: true },
+        }),
   ]);
 
   const queue = reuseOrdersForQueue
@@ -292,7 +312,13 @@ export async function GET(request: NextRequest) {
       manual: queue.rows.some((row) => row.queueKey !== null && !keepsPlace(row)),
     },
     vips: vips.map((vip) => ({ ...vip, active: isVipActive(vip) })),
-    events: events.reverse(),
+    events: [
+      ...events.map((event) => ({ ...event, platform })),
+      ...tiktokEvents.map((event) => ({ ...event, platform: TIKTOK })),
+    ]
+      .sort((a, b) => b.id - a.id)
+      .slice(0, EVENT_PAGE)
+      .reverse(),
     rawCount,
     templates,
     pollDurations: POLL_DURATIONS_SEC,

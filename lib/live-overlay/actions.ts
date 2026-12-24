@@ -91,6 +91,7 @@ import {
   spinRoulette,
 } from "@/lib/live-overlay/rouletteServer";
 import { GalleryError, setGalleryItems, setGallerySettings, setGalleryVisible, showGalleryItem } from "@/lib/live-overlay/galleryServer";
+import { setChatSettings, setChatVisible } from "@/lib/live-overlay/unifiedChatServer";
 import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
@@ -343,6 +344,9 @@ export type OverlayAction =
   | { action: "gallery_settings"; token: string; settings: Record<string, unknown> }
   | { action: "gallery_items"; token: string; items: unknown }
   | { action: "gallery_show"; token: string; itemId: string }
+  // Chat de Palmstreet + TikTok en pantalla (lib/live-overlay/unifiedChatServer.ts).
+  | { action: "chat_visible"; token: string; visible: boolean | "toggle" }
+  | { action: "chat_settings"; token: string; settings: Record<string, unknown> }
   // «Adivina la palabra» (lib/live-stream/wordGame.ts).
   | { action: "word_active"; token: string; active: boolean | "toggle" }
   | { action: "word_settings"; token: string; settings: Record<string, unknown> }
@@ -363,7 +367,7 @@ export type OverlayAction =
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
   // La ruleta tiene sus acciones (roulette_*): trigger_scene le borraría las opciones.
-  if (normalized === "roulette" || normalized === "gallery") return null;
+  if (normalized === "roulette" || normalized === "gallery" || normalized === "chat") return null;
   return LIVE_OVERLAY_SCENE_TYPES.includes(normalized) ? normalized : null;
 };
 
@@ -910,6 +914,12 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       break;
     case "gallery_show":
       nextState = await showGalleryItem(overlayToken, body.itemId);
+      break;
+    case "chat_visible":
+      nextState = await setChatVisible(overlayToken, body.visible === "toggle" ? "toggle" : body.visible === true);
+      break;
+    case "chat_settings":
+      nextState = await setChatSettings(overlayToken, body.settings ?? {});
       break;
     case "word_active":
     case "word_settings":

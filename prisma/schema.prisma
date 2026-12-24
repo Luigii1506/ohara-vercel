@@ -2905,3 +2905,65 @@ model BerryRedemption {
   @@index([status, createdAt])
   @@index([buyerKey])
 }
+
+/// Notificaciones push de la PWA (lib/push/, dueño 2026-12-24). Una fila por navegador/teléfono que las aceptó.
+model PushSubscription {
+  id         Int       @id @default(autoincrement())
+  /// URL del servicio de notificaciones (Google, Apple, Mozilla, Microsoft): identifica al teléfono.
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  /// Cuenta de la web (User.id) si tenía sesión; null = sin cuenta (solo le llegan los mensajes de Studio).
+  userId     Int?
+  lang       String    @default("es")
+  timeZone   String?
+  /// ios | android | desktop
+  device     String?
+  /// Se activó dentro de la app instalada.
+  standalone Boolean   @default(false)
+  /// Qué quiere recibir: "news" (mensajes de Studio) y/o "berries" (Berries por reclamar).
+  topics     String[]  @default(["news", "berries"])
+  failCount  Int       @default(0)
+  lastSentAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+/// Un envío: mensaje escrito en Studio (kind "manual") o una corrida del recordatorio de Berries (kind "berries").
+model PushCampaign {
+  id          Int       @id @default(autoincrement())
+  kind        String    @default("manual")
+  title       String
+  body        String
+  titleEn     String?
+  bodyEn      String?
+  url         String    @default("/")
+  image       String?
+  /// all | accounts | test (solo los teléfonos de quien lo manda) | berries
+  audience    String
+  createdById Int?
+  /// sending | sent | failed
+  status      String    @default("sending")
+  targeted    Int       @default(0)
+  sent        Int       @default(0)
+  failed      Int       @default(0)
+  removed     Int       @default(0)
+  clicks      Int       @default(0)
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([createdAt])
+}
+
+/// Avisos automáticos ya mandados a una persona, para no repetir (llave única, p. ej. berries:<userId>:<día>).
+model PushNotice {
+  id         Int      @id @default(autoincrement())
+  key        String   @unique
+  userId     Int
+  campaignId Int?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

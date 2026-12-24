@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
  * Cómo se instala Ohara en ESTE teléfono/navegador (lo usan el aviso y la página /app). Cada navegador lo hace distinto:
  * Android/Chrome tiene botón «Instalar» (un toque); iPhone solo se agrega desde Compartir → «Agregar a inicio»; dentro de
  * Instagram/TikTok no se puede (hay que abrirla en el navegador). Nunca promete lo que la app no hace (sin modo sin
- * internet ni notificaciones todavía).
+ * internet). Las notificaciones se ofrecen aparte, ya dentro de la app (components/push/PushHost.tsx).
  */
 
 export const APP_PATH = "/app";

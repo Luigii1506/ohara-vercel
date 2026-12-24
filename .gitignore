@@ -64,3 +64,4 @@ main.sql
 bot-test-*.png
 .claude/
 .cache/
+**/public/worker-*.js

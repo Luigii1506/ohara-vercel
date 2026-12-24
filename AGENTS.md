@@ -1632,10 +1632,44 @@ Ubicación: `cloudflare/`
 - **Siempre a la mano** (no salen dentro de la app): «Instalar la app» en la hoja «Más» y en el menú de tu foto
   (`InstallAppMenuRow`), tarjeta en /perfil (`InstallAppCard`, bloque «App») y **`/app`** = página para compartir (live,
   redes: «oharatcg.com/app»): este teléfono (un toque o sus pasos), pestañas iPhone/Android/Computadora, QR en computadora,
-  preguntas. Nunca promete «sin internet» ni notificaciones (no hay).
+  preguntas. Nunca promete «sin internet». Las notificaciones van aparte (ver «Notificaciones push»).
 - **Íconos y arranque**: `npx tsx scripts/pwa-assets.ts` (del logo transparente sobre marino #102642): maskable 192/512
   con zona segura, apple-touch-icon y una splash por pantalla de iPhone/iPad (`lib/pwa/splash.ts`; iPhone nuevo = una
   fila + correr el script). Capturas del manifest en `public/screenshots/` (Android enseña una ficha tipo tienda).
+
+### Notificaciones push (dueño 2026-12-24)
+
+v1 = **mensajes escritos en Studio** + **recordatorio de Berries por reclamar** (NO «empezó el live» ni compras todavía).
+Cualquiera puede activarlas; las Berries solo llegan con cuenta. Web Push = gratis (Google, Apple, Mozilla, Microsoft).
+
+- **Llaves**: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` en Vercel (`npm run pwa:vapid` UNA vez; cambiarlas deja
+  sin notificaciones a todos los suscritos; opcional `VAPID_SUBJECT`). Sin llaves todo se esconde (menú, perfil, aviso).
+- **Tablas**: `PushSubscription` (una por teléfono: `endpoint` único, llaves, `userId` si tenía sesión, idioma, zona,
+  `device` ios/android/desktop, `standalone`, `topics` news/berries, `failCount`), `PushCampaign` (cada envío con
+  llegaron/fallaron/borrados/abiertas) y `PushNotice` (llave única para no repetir avisos automáticos).
+- **Reglas puras** `lib/push/rules.ts`: solo endpoints de los servicios reales (`isPushEndpoint`; el servidor les manda un
+  POST), links solo a páginas de Ohara (`cleanPushUrl`), texto en inglés si el teléfono está en inglés y el mensaje lo trae
+  (`messageFor`), `berryReminder` y `shouldOfferPush`.
+- **Enviar** `lib/push/send.ts` (`deliver`, 25 a la vez): 404/410 = el teléfono ya no existe → se borra; 5 fallos
+  seguidos → se borra.
+- **Service worker propio** `worker/index.ts` (next-pwa lo compila a `public/worker-<hash>.js`, ignorado en git, y `sw.js`
+  lo importa): pinta la notificación (ícono maskable + badge `public/icons/badge-96x96.png`, silueta blanca del logo:
+  `npx tsx scripts/pwa-assets.ts --badge`), al tocarla abre/enfoca la página y cuenta el clic (`POST /api/push/click`), y
+  `pushsubscriptionchange` la vuelve a guardar con la misma cuenta.
+- **Navegador** `lib/push/pushStore.ts` (zustand `usePush`): `unconfigured | unsupported | needs-install` (iPhone/iPad sin
+  instalar: en iOS SOLO llegan a la app instalada, iOS 16.4+) `| denied | ready`. `enable()` pide el permiso PRIMERO, directo
+  del toque (Safari lo exige). `PushHost` (ClientLayout) vuelve a guardar el teléfono al cambiar de cuenta (una vez al día)
+  y ofrece «¿Te avisamos?» SOLO dentro de la app instalada, tras 15 s a la vista, una vez por sesión, nunca en las rutas
+  silenciosas ni encima de otra ventana; «Ahora no» = 7 días, 30 días, al 3.º ya no sale solo. También: botón «Activar
+  avisos» en el «¡Listo!» de instalar (Android/compu), «Notificaciones» en el menú (hoja «Más» y menú de tu foto) y tarjeta
+  en /perfil (bloque «App»): Novedades · Berries por reclamar (sin sesión, «Inicia sesión») · «Apagar en este teléfono».
+- **Studio → Notificaciones** (`/studio/notificaciones`, `components/studio/push/PushStudioClient.tsx`,
+  `GET/POST /api/admin/push`): cifras (teléfonos, con cuenta, iPhone/Android/compu, en la app), mensaje (título 60, texto
+  180, versión en inglés opcional, página que abre, imagen solo Android/compu), vista previa iPhone/Android, a quién: Solo
+  mis teléfonos (para probar) · Todos · Con cuenta; mandar a todos pide confirmación. Borrador guardado solo. Historial.
+- **Berries** (`lib/push/berriesReminder.ts`, cron `/api/cron/push-berries` a los :05 de cada hora): a quien tiene cuenta y
+  Berries prendido, con lo de `pendingRewardsFor` (lo mismo que el punto dorado). UNA al día por persona (`berries:<userId>:<su
+  día>`), 18:00–20:59 de SU hora; si sus lives se pierden en ≤ 12 h, desde las 9:00. Nunca dice cuánto valen en pesos.
 
 ### Service Worker Strategy / Estrategia del SW
 

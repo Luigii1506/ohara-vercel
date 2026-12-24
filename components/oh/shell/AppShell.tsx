@@ -33,6 +33,7 @@ import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/comp
 import { OharaLogo } from "@/components/oh/OharaLogo";
 import { RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
 import { InstallAppMenuRow } from "@/components/pwa/InstallAppButton";
+import { PushMenuRow } from "@/components/push/PushSettings";
 
 /**
  * Marco de la web pública (Tema Ohara, docs/diseno.md: barra azul marino = navegación e identidad). Dos versiones:
@@ -337,6 +338,9 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
                 <RP.Close asChild>
                   <InstallAppMenuRow variant="popover" />
                 </RP.Close>
+                <RP.Close asChild>
+                  <PushMenuRow variant="popover" />
+                </RP.Close>
                 <div className="my-1 h-px bg-oh-border" />
                 <button
                   type="button"
@@ -504,6 +508,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
             </Link>
           ))}
           <InstallAppMenuRow variant="sheet" onOpen={() => onOpenChange(false)} />
+          <PushMenuRow variant="sheet" onOpen={() => onOpenChange(false)} />
         </div>
 
         <Preferences />

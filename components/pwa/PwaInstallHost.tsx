@@ -7,6 +7,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { shouldAutoPrompt } from "@/lib/pwa/install";
 import { readInstallMemory, usePwaInstall, writeInstallMemory } from "@/lib/pwa/installStore";
 import InstallSheet from "@/components/pwa/InstallSheet";
+import { usePush } from "@/lib/push/pushStore";
 
 const SESSION_KEY = "ohara-pwa-session";
 const SHOWN_KEY = "ohara-pwa-shown";
@@ -26,6 +27,9 @@ export default function PwaInstallHost() {
   const open = usePwaInstall((s) => s.open);
   const justInstalled = usePwaInstall((s) => s.justInstalled);
   const clearJustInstalled = usePwaInstall((s) => s.clearJustInstalled);
+  // Acaba de instalarla (Android / computadora): el momento justo para ofrecer las notificaciones.
+  const pushReady = usePush((s) => s.support === "ready" && !s.subscribed);
+  const enablePush = usePush((s) => s.enable);
   const pages = useRef(0);
   const activeMs = useRef(0);
   const pathRef = useRef(pathname);
@@ -122,6 +126,19 @@ export default function PwaInstallHost() {
           <span className="min-w-0 flex-1 text-[15px] font-semibold">
             {tx("¡Listo! Ohara ya está en tu pantalla de inicio.", "Done! Ohara is on your home screen.")}
           </span>
+          {pushReady ? (
+            <button
+              type="button"
+              onClick={() => {
+                void enablePush().then((ok) => {
+                  if (ok) clearJustInstalled();
+                });
+              }}
+              className="oh-press shrink-0 rounded-oh-control bg-oh-primary px-3 py-1.5 text-sm font-semibold text-oh-on-primary"
+            >
+              {tx("Activar avisos", "Get alerts")}
+            </button>
+          ) : null}
           <button type="button" onClick={clearJustInstalled} aria-label={tx("Cerrar", "Close")} className="oh-press rounded-oh-control p-1.5 text-oh-subtle hover:bg-oh-muted">
             <X className="h-4 w-4" aria-hidden />
           </button>

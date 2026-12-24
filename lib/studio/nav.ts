@@ -6,7 +6,7 @@
 
 export const STUDIO_HOME = "/studio/en-vivo";
 
-export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "berries" | "archivos" | "historial" | "muse" | "ajustes";
+export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "berries" | "notificaciones" | "archivos" | "historial" | "muse" | "ajustes";
 
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
@@ -85,6 +85,8 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { href: "/studio/berries/vincular", label: "Vincular" },
     ],
   },
+  // Notificaciones a los teléfonos con la app (dueño 2026-12-24).
+  { key: "notificaciones", group: "ventas", href: "/studio/notificaciones", label: "Notificaciones", hint: "Mensajes a los teléfonos con la app y recordatorio de Berries por reclamar" },
   { key: "clientes", group: "ventas", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
   { key: "historial", group: "archivo", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
   // Lo que hay en R2: copiar el link sin buscarlo y ver qué subí dos veces (dueño 2026-12-19).

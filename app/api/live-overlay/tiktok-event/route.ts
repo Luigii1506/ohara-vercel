@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  appendLiveOverlayChatItem,
   applyLiveOverlayBattleGiftPower,
   applyLiveOverlayBattleLikeHeal,
   bumpLiveOverlayTopGifters,
@@ -16,6 +15,7 @@ import {
 } from "@/lib/live-overlay/store";
 import { isLiveOverlayTokenValid } from "@/lib/live-overlay/token";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
+import { appendChatMessages } from "@/lib/live-overlay/unifiedChatServer";
 import { recordTikTokEvent, type TikTokEventMeta, type TikTokLoggedEvent } from "@/lib/tiktok/liveLog";
 
 export const dynamic = "force-dynamic";
@@ -124,7 +124,11 @@ export async function POST(request: NextRequest) {
           if (team) await joinLiveOverlayBattleTeam(overlayToken, user, avatar, team);
         }
       }
-      nextState = await appendLiveOverlayChatItem(overlayToken, { user, avatar, text });
+      // Chat unificado en pantalla (lib/live-overlay/unifiedChat.ts): solo si está prendido; si no entró nada, no se
+      // avisa al overlay (antes cada comentario reescribía la fila del overlay completa).
+      const shown = await appendChatMessages(overlayToken, "tiktok", [{ user, avatar, text }]);
+      if (!shown) return NextResponse.json({ ok: true, saved: !!logged });
+      nextState = await getLiveOverlayState(overlayToken);
       break;
     }
     case "gift": {

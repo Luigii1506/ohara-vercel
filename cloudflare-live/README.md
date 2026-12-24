@@ -23,6 +23,11 @@ Live Desk / iPad / Móvil
   conectar recibe el último estado guardado.
 - `POST /broadcast/:token` — server-to-server desde Next.js. Header
   `Authorization: Bearer <LIVE_BROADCAST_SECRET>`. Body = JSON del estado.
+- `GET  /relay/:token?exp=&sig=` — WebSocket de la extensión de Chrome para pasar los comentarios de TikTok al chat
+  de Palmstreet AL INSTANTE. Firma = HMAC-SHA256(`LIVE_BROADCAST_SECRET`, `relay:<token>:<exp>`) que da Next
+  (`lib/tiktok/relayPush.ts`, 24 h). Cada comentario de TikTok que llega al worker se le manda a UNA extensión como
+  `{type:"relay", message}` (mismo filtro, freno 2/4/8 s y formato «🎵 @x: …» que `lib/tiktok/relay.ts`; los ajustes
+  salen del último estado del overlay, escena `chat`). No recibe el estado del overlay.
 - `GET  /health`           — healthcheck.
 
 ## Deploy (una vez)

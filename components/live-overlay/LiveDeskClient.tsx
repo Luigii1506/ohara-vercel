@@ -40,6 +40,7 @@ import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
 import DuelPanel from "@/components/live-overlay/DuelPanel";
 import WordGamePanel from "@/components/live-overlay/WordGamePanel";
 import RoulettePanel from "@/components/live-overlay/RoulettePanel";
+import ChatOverlayPanel from "@/components/live-overlay/ChatOverlayPanel";
 import GalleryPanel from "@/components/live-overlay/GalleryPanel";
 import SandboxPanel from "@/components/live-overlay/SandboxPanel";
 import LiveCountersManager, {
@@ -1449,6 +1450,10 @@ export default function LiveDeskClient({
           </div>
         ) : null}
       </section>
+      {/* Chat de Palmstreet + TikTok en pantalla (todo el ancho) */}
+      <div className="lg:col-span-2">
+        <ChatOverlayPanel scenes={state.scenes} feed={state.chatFeed} runAction={runAction} actionLoading={actionLoading} />
+      </div>
       {/* Carrusel de fotos con @usuario en una esquina (todo el ancho) */}
       <div className="lg:col-span-2">
         <GalleryPanel scenes={state.scenes} runAction={runAction} actionLoading={actionLoading} />
@@ -2635,6 +2640,7 @@ export default function LiveDeskClient({
     </div>
   ) : null;
 
+  const chatOnScreen = state.scenes.some((s) => s.id === "chat" && s.type === "chat" && s.visible);
   const obsLayersControl = (
     <ObsLayersPopover
       liveCard={liveCard}
@@ -2656,6 +2662,8 @@ export default function LiveDeskClient({
       }
       wordGameActive={Boolean(state.wordGame?.active)}
       onToggleWordGame={() => void runAction({ action: "word_active", active: !state.wordGame?.active }, "word-active")}
+      chatOnScreen={chatOnScreen}
+      onToggleChat={() => void runAction({ action: "chat_visible", visible: !chatOnScreen }, "chat-visible")}
       queue={streamQueue}
       streamAct={streamAct}
       streamBusy={streamBusy}

@@ -884,6 +884,39 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   escena `gallery` de `scenes` (como la ruleta; `clear_scenes` solo la oculta). Qué foto toca = hora del servidor (`startedAt`
   + intervalo): pasar de foto no escribe nada; «Mostrar esta» mueve `startedAt`; reordenar/editar deja la que se ve. Tarjeta
   sticker con fundido + zoom lento, barrita de progreso y etiqueta «@usuario». Acciones `gallery_visible|settings|items|show`.
+- **Chat en pantalla (Palmstreet + TikTok)** (dueño 2026-12-24: transmite en las dos a la vez y quiere que las dos audiencias se
+  lean; eligió esto en vez de cuentas bot; `lib/live-overlay/unifiedChat.ts` puro + `unifiedChatServer.ts`; panel
+  `components/live-overlay/ChatOverlayPanel.tsx` en Live Desk → Efectos y fila «Chat en pantalla» de «En OBS»; overlay
+  `scenes/UnifiedChat.tsx`). Comentarios de las dos plataformas en una columna, cada uno con su foto + ícono (palmera lima /
+  nota de TikTok). Ajustes = escena `chat` de `scenes` (como ruleta/carrusel; `clear_scenes` solo la oculta): esquina,
+  separación, ancho, cuántos (2–8), cuánto duran (15/30/60 s o siempre, con la hora del servidor), letra, «Las dos / Solo
+  TikTok / Solo Palmstreet», ocultar votos (números sueltos) y comandos («!…»; `!cuenta`, `!envio`, `!olvidame` NUNCA salen).
+  Mensajes en `LiveOverlayState.chatFeed` (últimos 20, `platform` en cada uno) con UN `UPDATE` atómico que solo toca esa
+  columna (`appendLiveOverlayChatItems`); por eso `updateState` ya NO reescribe `chatFeed` salvo que el cambio lo traiga.
+  Entran solo con la escena prendida: Palmstreet desde `ingest.ts` (chat de < 2 min, sin sandbox) y TikTok desde
+  `/api/live-overlay/tiktok-event` (si no entró nada, no se avisa al overlay). Al terminar el live de TikTok solo se van los
+  de TikTok. El chat del dueño en Studio (botón «Chat» de la fila) trae también los comentarios de TikTok desde que empezó el
+  live actual de Palmstreet, con su ícono (`GET /api/admin/live-stream`).
+- **TikTok → chat de Palmstreet** (dueño 2026-12-24: «que la tienda escriba los comentarios de TikTok», todos con freno;
+  `lib/tiktok/relay.ts` + `POST /api/live/stream/relay` + extensión 0.13.0 `ps-relay.js`): interruptor «Pasar los de TikTok a
+  Palmstreet» del mismo panel (`relay` en los ajustes de la escena `chat`, aparte de `visible`). En la página del broadcast del
+  Seller Hub la extensión pregunta cada ~1.5 s y ESCRIBE Y ENVÍA en el chat del live «🎵 @usuario: texto» desde la cuenta de la
+  tienda (varios = un mensaje con « · », máx. 200 letras, se quedan los más nuevos; uno cada 2/4/8 s = «Rápido/Normal/Tranquilo», `relayGapSec`, 2 por
+  defecto, para bajarlo si Palmstreet frena a la tienda; solo comentarios de los
+  últimos 45 s; nunca votos ni comandos). Cada comentario se aparta UNA vez con una fila `LiveStreamEvent` `platform: "tiktok"`,
+  `kind: "relay"`, `externalId: relay:<id>` (`INSERT … ON CONFLICT DO NOTHING RETURNING`; dos pestañas/compus no repiten; se
+  borran a los 3 días). Si estás escribiendo en el cuadro no toca nada; si no logra enviar, borra su texto y avisa en la página;
+  encuentra el cuadro por su placeholder o lo APRENDE la primera vez que el dueño envía con Enter. El eco (Palmstreet nos
+  regresa el mensaje como chat de la tienda) lo quitan `isRelayEcho` en el chat en pantalla y en el chat de Studio; Muse,
+  rankings, juegos y cumpleaños ya ignoran a la tienda (`PALMSTREET_SELLER_ID`).
+  **Al instante** (dueño 2026-12-24, extensión 0.14.0): el worker de TikTok (`cloudflare-live`, que ya recibe cada comentario)
+  se lo empuja a la extensión por un WebSocket `/relay/<token>?exp&sig` (firma HMAC con `LIVE_BROADCAST_SECRET`, la da
+  `relayPushUrl()` de `lib/tiktok/relayPush.ts` en el GET de ingest y en la respuesta de `/relay`). El worker repite el
+  filtro, el freno y el formato (`relayChat`/`relayFlush`; ajustes del último estado del overlay) y manda cada mensaje a UNA
+  sola extensión. Mientras ese socket está abierto, la pestaña NO pregunta a Ohara; si se cae, vuelve a preguntar (lo de
+  arriba) hasta reconectar, mandando `pushedUntil` = hora del último mensaje que le llegó por el worker: Ohara solo toma
+  comentarios posteriores (no repite lo empujado, que no deja fila `relay`) y el worker tira lo que tenía esperando turno
+  al irse la última extensión (eso lo recoge Ohara). Cambiar el filtro/formato = cambiarlo en los dos (`relay.ts` y el worker).
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

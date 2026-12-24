@@ -24,6 +24,8 @@ import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { hintTikTokLive } from "@/lib/live-overlay/tiktokControl";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
+import { appendChatMessages, type IncomingChat } from "@/lib/live-overlay/unifiedChatServer";
+import { isRelayEcho } from "@/lib/tiktok/relay";
 import {
   matchPollOption,
   normalizeVoter,
@@ -224,6 +226,9 @@ async function recordVote(
   }
 }
 
+/** Un comentario más viejo que esto (reconexión, reintento) ya no sale en el chat de pantalla. */
+const SCREEN_CHAT_MAX_AGE_MS = 2 * 60_000;
+
 export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestResult> {
   const platform = body.platform;
   const liveId = body.liveId ? String(body.liveId).slice(0, 120) : null;
@@ -245,6 +250,9 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   const duelNumbers: DuelChatMessage[] = [];
   const wordGuesses: WordGuessMessage[] = [];
   const birthdays: BirthdayMessage[] = [];
+  // Chat unificado en pantalla (lib/live-overlay/unifiedChat.ts): los comentarios nuevos de Palmstreet también salen
+  // en el overlay, junto a los de TikTok.
+  const screenChat: IncomingChat[] = [];
   let newVips = 0;
   let overlayTrades = false;
   const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
@@ -449,6 +457,18 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       duelNumbers.push({ userId: event.userId ?? null, username: event.username, text: event.text ?? "" });
     }
 
+    // ── Procesador: chat unificado en pantalla (solo lo reciente: una reconexión no repite lo viejo) ──
+    if (
+      event.kind === "chat" &&
+      event.username &&
+      event.text &&
+      liveId !== LIVE_SANDBOX_LIVE_ID &&
+      !isRelayEcho(event.userId, event.text) && // nuestro mensaje de TikTok de regreso: el original ya salió
+      (!event.at || Date.now() - event.at < SCREEN_CHAT_MAX_AGE_MS)
+    ) {
+      screenChat.push({ user: event.username, avatar: event.avatarUrl ?? null, text: event.text });
+    }
+
     // ── Procesador: «Adivina la palabra» (el primero que la escribe gana) ───
     if (event.kind === "chat" && event.username && event.text) {
       wordGuesses.push({ userId: event.userId ?? null, username: event.username, avatarUrl: event.avatarUrl ?? null, text: event.text });
@@ -605,6 +625,11 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     } catch (error) {
       console.error("[live-stream] mystery draw failed:", error);
     }
+  }
+
+  if (screenChat.length) {
+    const token = getLiveOverlayToken();
+    if (token && (await appendChatMessages(token, "palmstreet", screenChat))) overlayDirty = true;
   }
 
   if (overlayDirty) await pushOverlayState();

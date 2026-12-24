@@ -171,6 +171,23 @@ hace dos cosas:
   dice cuántas hay.
 - En el popup: «TikTok @x: EN VIVO / no estás en vivo» (última revisión) y «TikTok Shop (aprender): N respuestas».
 
+## TikTok → chat de Palmstreet (v0.13.0, al instante desde 0.14.0)
+
+`ps-relay.js` (en la página del broadcast del Seller Hub): si en Studio → Live Desk → Efectos → Chat en pantalla está
+prendido «Pasar los de TikTok a Palmstreet», pregunta a Ohara cada ~1.5 s (`POST /api/live/stream/relay`, misma llave)
+qué comentario de TikTok toca y lo **escribe y envía** en el chat del live desde la cuenta de la tienda:
+«🎵 @usuario: texto» (si llegaron varios, juntos en un mensaje; uno cada 2, 4 u 8 s como máximo, según el panel; nunca votos ni comandos).
+
+- Si estás escribiendo tú en el cuadro del chat, espera. Si no logra enviarlo, borra lo que escribió y avisa arriba a la
+  derecha de la página.
+- Encuentra el cuadro solo (placeholder tipo «chat / comentario / say something»); si no, **envía tú un mensaje con
+  Enter una vez** en esa página y aprende cuál es (se guarda en la extensión).
+- Dos pestañas o compus abiertas no repiten: el servidor aparta cada comentario una vez (`lib/tiktok/relay.ts`).
+- **0.14.0 = al instante**: la respuesta de Ohara trae `relayUrl` (link firmado del worker `/relay/<token>`, 24 h) y el
+  proceso de fondo abre ese WebSocket mientras hay una pestaña del broadcast abierta. El worker le avisa en cuanto llega
+  el comentario (~1 s) y la pestaña lo escribe aunque esté en segundo plano. Con el aviso conectado la pestaña ya no le
+  pregunta a Ohara; si se cae, vuelve sola a preguntar cada ~1.5 s y reconecta (espera hasta 30 s entre intentos).
+
 ## Servidor
 
 | Pieza | Archivo |

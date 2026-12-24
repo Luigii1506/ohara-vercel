@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ohara Live — Palmstreet",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Lee el chat y las órdenes del broadcast de Palmstreet y los manda a Ohara (cola de compras, encuestas…), llena las guías de J&T, deja escrito el link de envío en el chat del comprador (no lo envía) y avisa a Ohara cuando abres TikTok Shop / TikTok Studio.",
   "permissions": [
     "storage",
@@ -43,7 +43,8 @@
         "https://seller.palmstreet.com/*"
       ],
       "js": [
-        "content.js"
+        "content.js",
+        "ps-relay.js"
       ],
       "run_at": "document_start"
     },

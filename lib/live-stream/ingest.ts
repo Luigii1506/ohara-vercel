@@ -25,6 +25,7 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { hintTikTokLive } from "@/lib/live-overlay/tiktokControl";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { appendChatMessages, type IncomingChat } from "@/lib/live-overlay/unifiedChatServer";
+import { isRelayEcho } from "@/lib/tiktok/relay";
 import {
   matchPollOption,
   normalizeVoter,
@@ -462,6 +463,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       event.username &&
       event.text &&
       liveId !== LIVE_SANDBOX_LIVE_ID &&
+      !isRelayEcho(event.userId, event.text) && // nuestro mensaje de TikTok de regreso: el original ya salió
       (!event.at || Date.now() - event.at < SCREEN_CHAT_MAX_AGE_MS)
     ) {
       screenChat.push({ user: event.username, avatar: event.avatarUrl ?? null, text: event.text });

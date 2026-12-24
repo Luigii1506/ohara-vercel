@@ -25,6 +25,7 @@ import {
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { TIKTOK } from "@/lib/tiktok/liveLog";
+import { isRelayEcho } from "@/lib/tiktok/relay";
 import { getVipMatcher, isVipActive, listVips } from "@/lib/live-stream/vips";
 import { LIVE_OVERLAY_QUEUE_POSITIONS } from "@/lib/live-overlay/types";
 import {
@@ -313,7 +314,10 @@ export async function GET(request: NextRequest) {
     },
     vips: vips.map((vip) => ({ ...vip, active: isVipActive(vip) })),
     events: [
-      ...events.map((event) => ({ ...event, platform })),
+      // Con TikTok junto, el eco de lo que la tienda pasó de TikTok saldría dos veces.
+      ...events
+        .filter((event) => !(tiktokEvents.length && event.kind === "chat" && isRelayEcho(event.userId, event.text)))
+        .map((event) => ({ ...event, platform })),
       ...tiktokEvents.map((event) => ({ ...event, platform: TIKTOK })),
     ]
       .sort((a, b) => b.id - a.id)

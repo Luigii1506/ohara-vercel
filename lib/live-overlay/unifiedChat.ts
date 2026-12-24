@@ -62,6 +62,11 @@ export type ChatSettings = {
   /** Mensajes que empiezan con «!» (!voto, !cambio…). */
   hideCommands: boolean;
   showAvatars: boolean;
+  /**
+   * Pasar los comentarios de TikTok al chat de Palmstreet desde la cuenta de la tienda (lib/tiktok/relay.ts; la
+   * extensión los escribe en el Seller Hub). Va aparte de `visible`: puede estar prendido sin el chat en pantalla.
+   */
+  relay: boolean;
 };
 
 export type LiveOverlayUnifiedChat = ChatSettings & { visible: boolean };
@@ -78,6 +83,7 @@ export const createDefaultChatSettings = (): ChatSettings => ({
   hideNumbers: true,
   hideCommands: true,
   showAvatars: true,
+  relay: false,
 });
 
 const intIn = (v: unknown, min: number, max: number, fallback: number) => {
@@ -106,6 +112,7 @@ export function normalizeChatSettings(raw: unknown, base: ChatSettings = createD
     hideNumbers: bool(r.hideNumbers, base.hideNumbers),
     hideCommands: bool(r.hideCommands, base.hideCommands),
     showAvatars: bool(r.showAvatars, base.showAvatars),
+    relay: bool(r.relay, base.relay),
   };
 }
 

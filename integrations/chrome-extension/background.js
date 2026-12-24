@@ -838,6 +838,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     syncJtNow().then(sendResponse);
     return true;
   }
+  // Comentarios de TikTok → chat de Palmstreet (ps-relay.js): qué escribir ahora. Solo desde la página del broadcast.
+  if (message.type === "relay_take" && sender.url && sender.url.startsWith("https://seller.palmstreet.com/seller/broadcast")) {
+    getConfig().then(async (cfg) => {
+      if (!cfg.enabled || !cfg.baseUrl || !cfg.key) return sendResponse({ ok: false });
+      try {
+        const res = await fetch(`${String(cfg.baseUrl).replace(/\/+$/, "")}/api/live/stream/relay`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
+          body: JSON.stringify({ liveId: typeof message.liveId === "string" ? message.liveId.slice(0, 120) : null, extVersion: VERSION }),
+        });
+        const json = await res.json().catch(() => ({}));
+        sendResponse({ ok: res.ok, json });
+      } catch (_) {
+        sendResponse({ ok: false });
+      }
+    });
+    return true; // respuesta asíncrona
+  }
   if (message.type === "tt_capture" && message.item && typeof message.item === "object" && isTikTokPage(sender)) {
     ttQueueCapture(message.item);
     return false;

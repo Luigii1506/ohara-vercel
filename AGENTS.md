@@ -897,6 +897,17 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   `/api/live-overlay/tiktok-event` (si no entró nada, no se avisa al overlay). Al terminar el live de TikTok solo se van los
   de TikTok. El chat del dueño en Studio (botón «Chat» de la fila) trae también los comentarios de TikTok desde que empezó el
   live actual de Palmstreet, con su ícono (`GET /api/admin/live-stream`).
+- **TikTok → chat de Palmstreet** (dueño 2026-12-24: «que la tienda escriba los comentarios de TikTok», todos con freno;
+  `lib/tiktok/relay.ts` + `POST /api/live/stream/relay` + extensión 0.13.0 `ps-relay.js`): interruptor «Pasar los de TikTok a
+  Palmstreet» del mismo panel (`relay` en los ajustes de la escena `chat`, aparte de `visible`). En la página del broadcast del
+  Seller Hub la extensión pregunta cada ~3.5 s y ESCRIBE Y ENVÍA en el chat del live «🎵 @usuario: texto» desde la cuenta de la
+  tienda (varios = un mensaje con « · », máx. 200 letras, se quedan los más nuevos; uno cada 4 s; solo comentarios de los
+  últimos 45 s; nunca votos ni comandos). Cada comentario se aparta UNA vez con una fila `LiveStreamEvent` `platform: "tiktok"`,
+  `kind: "relay"`, `externalId: relay:<id>` (`INSERT … ON CONFLICT DO NOTHING RETURNING`; dos pestañas/compus no repiten; se
+  borran a los 3 días). Si estás escribiendo en el cuadro no toca nada; si no logra enviar, borra su texto y avisa en la página;
+  encuentra el cuadro por su placeholder o lo APRENDE la primera vez que el dueño envía con Enter. El eco (Palmstreet nos
+  regresa el mensaje como chat de la tienda) lo quitan `isRelayEcho` en el chat en pantalla y en el chat de Studio; Muse,
+  rankings, juegos y cumpleaños ya ignoran a la tienda (`PALMSTREET_SELLER_ID`).
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

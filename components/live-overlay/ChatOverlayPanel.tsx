@@ -103,6 +103,7 @@ export default function ChatOverlayPanel({
             <StudioBadge tone={chat.visible ? "success" : "neutral"} dot>
               {chat.visible ? "En pantalla" : "Oculto"}
             </StudioBadge>
+            {chat.relay ? <StudioBadge tone="info">Pasando TikTok a Palmstreet</StudioBadge> : null}
           </div>
           <span className="truncate text-xs text-st-subtle">
             Los comentarios de Palmstreet y TikTok juntos, con su ícono: las dos audiencias se leen
@@ -214,6 +215,15 @@ export default function ChatOverlayPanel({
                 />
               </div>
             </div>
+          </section>
+
+          <section className="flex flex-col gap-1.5">
+            <Toggle
+              label="Pasar los de TikTok a Palmstreet"
+              hint="La tienda escribe «🎵 @usuario: comentario» en el chat de tu live de Palmstreet (uno cada 4 s; si llegan varios van juntos; nunca votos ni comandos). Funciona aunque el chat en pantalla esté oculto. Necesita la extensión 0.13 con la página del live abierta en el Seller Hub."
+              on={view.relay}
+              onChange={() => setting({ relay: !view.relay })}
+            />
           </section>
 
           <section className="grid gap-2 sm:grid-cols-3">

@@ -15,7 +15,7 @@ import type { CustomerListItem } from "@/lib/customers/profile";
 
 export type MergeFrom = { id: number; name: string; names: string[] };
 
-const KIND_LABEL = { ps: "Palmstreet", u: "Cuenta web", g: "Invitado carpeta" } as const;
+const KIND_LABEL = { ps: "Palmstreet", u: "Cuenta web", g: "Invitado carpeta", tt: "TikTok" } as const;
 
 const norm = (text: string) =>
   text
@@ -107,7 +107,7 @@ export default function MergeDrawer({
                     {same(c) && <StudioBadge tone="info">mismo nombre</StudioBadge>}
                   </span>
                   <span className="truncate text-xs text-st-subtle">
-                    {c.identities.map((i) => `${KIND_LABEL[i.kind]}${i.kind === "ps" ? ` @${i.label}` : ""}`).join(" · ")}
+                    {c.identities.map((i) => `${KIND_LABEL[i.kind]}${i.kind === "ps" || i.kind === "tt" ? ` @${i.label}` : ""}`).join(" · ")}
                     {c.stats.salesCount ? ` · ${c.stats.salesCount} compras` : ""}
                     {c.messages ? ` · ${c.messages.toLocaleString("es-MX")} msgs` : ""}
                   </span>

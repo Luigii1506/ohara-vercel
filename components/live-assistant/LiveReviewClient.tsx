@@ -34,6 +34,8 @@ import {
   StudioTabs,
 } from "@/components/studio/ui";
 import type { LiveReview, ReviewFeedItem, ReviewOrder } from "@/lib/live-stream/liveReview";
+import type { LivePlatform } from "@/lib/live-stream/platform";
+import { PlatformBadge } from "@/components/live-stream/PlatformIcon";
 import { Chip, formatLongDay, formatTime, number, post } from "./shared";
 
 /**
@@ -43,7 +45,7 @@ import { Chip, formatLongDay, formatTime, number, post } from "./shared";
  */
 
 type Tab = "chat" | "orders" | "summary";
-type FeedFilter = "all" | "chat" | "voice" | "buys";
+type FeedFilter = "all" | "chat" | "voice" | "buys" | "gifts" | "social";
 type OrderFilter = "all" | "unshipped" | "mystery" | "voided";
 
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
@@ -62,7 +64,7 @@ const hoursOf = (sec: number) => {
 const norm = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const SALE_TYPE: Record<string, string> = { auction: "Subasta", giveaway: "Regalo", normal: "Precio fijo", fixed: "Precio fijo" };
 
-export default function LiveReviewClient({ liveId }: { liveId: string }) {
+export default function LiveReviewClient({ liveId, platform = "palmstreet" }: { liveId: string; platform?: LivePlatform }) {
   const [data, setData] = useState<LiveReview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("chat");
@@ -72,15 +74,18 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const res = await fetch(`/api/admin/live-review?liveId=${encodeURIComponent(liveId)}`, { cache: "no-store" });
+      const res = await fetch(
+        `/api/admin/live-review?liveId=${encodeURIComponent(liveId)}${platform === "tiktok" ? "&platform=tiktok" : ""}`,
+        { cache: "no-store" }
+      );
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `Error ${res.status}`);
       setData(json as LiveReview);
-      if (!(json as LiveReview).kpis.chats) setTab("orders");
+      if (!(json as LiveReview).kpis.chats && platform !== "tiktok") setTab("orders");
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [liveId]);
+  }, [liveId, platform]);
   useEffect(() => {
     load();
   }, [load]);
@@ -111,11 +116,13 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
   const duration = rec?.durationSec ?? (Date.parse(data.endedAt) - Date.parse(data.startedAt)) / 1000;
   const k = data.kpis;
   const day = new Date(data.startedAt).toISOString().slice(0, 10);
+  const tk = data.tiktok;
 
   return (
     <StudioPage size="default">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <BackLink />
+        <PlatformBadge platform={data.platform} />
         <h2 className="text-base font-semibold text-st-ink">{formatLongDay(data.startedAt)}</h2>
         <span className="text-sm tabular-nums text-st-subtle">
           {formatTime(data.startedAt)} – {formatTime(data.endedAt)} · {hoursOf(duration)}
@@ -123,6 +130,16 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
         {rec?.archived ? <Chip tone="border-st-ok-line bg-st-ok-soft text-st-ok-ink">Respaldado en Ohara</Chip> : null}
       </div>
 
+      {tk ? (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+          <StudioStat label="Comentarios" value={k.chats ? number(k.chats) : "—"} sub={k.chats ? `${number(k.chatters)} personas` : undefined} />
+          <StudioStat label="Regalos" value={tk.diamonds ? `${number(tk.diamonds)} 💎` : number(tk.gifts)} sub={tk.gifts ? `${number(tk.gifts)} ${tk.gifts === 1 ? "regalo" : "regalos"}` : undefined} />
+          <StudioStat label="Follows" value={number(tk.follows)} sub={tk.shares ? `${number(tk.shares)} ${tk.shares === 1 ? "compartido" : "compartidos"}` : undefined} />
+          <StudioStat label="Entraron" value={number(tk.joins)} sub={tk.viewerPeak ? `pico ${number(tk.viewerPeak)} viendo` : undefined} />
+          <StudioStat label="Likes" value={tk.likeTotal ? number(tk.likeTotal) : "—"} />
+          <StudioStat label="Tienda" value={number(tk.shop)} sub={tk.shop ? "avisos de TikTok Shop" : "sin avisos"} />
+        </div>
+      ) : (
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         <StudioStat label="Vendido" value={k.salesMxn ? mxn(k.salesMxn) : "—"} sub={k.orders ? `ticket prom. ${mxn((k.salesMxn ?? 0) / Math.max(1, k.orders))}` : undefined} />
         <StudioStat label="Órdenes" value={number(k.orders)} sub={[k.giveaways ? `${k.giveaways} regalos` : null, k.voided ? `${k.voided} canceladas` : null].filter(Boolean).join(" · ") || undefined} />
@@ -135,6 +152,7 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
         <StudioStat label="Chat" value={k.chats ? number(k.chats) : "—"} sub={k.chats ? `${number(k.chatters)} personas` : "antes de conectar el chat"} />
         <StudioStat label="Propinas" value={k.tipsMxn ? mxn(k.tipsMxn) : "—"} sub={k.voiceLines ? `${number(k.voiceLines)} frases tuyas` : undefined} />
       </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
         <div className="flex flex-col gap-3 lg:sticky lg:top-16 lg:self-start">
@@ -149,7 +167,9 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
               compact
             />
           ) : (
-            <StudioCard className="p-6 text-center text-sm text-st-subtle">{rec ? "La repetición ya no existe en Palmstreet." : "Este live no tiene video."}</StudioCard>
+            <StudioCard className="p-6 text-center text-sm text-st-subtle">
+              {rec ? "La repetición ya no existe en Palmstreet." : tk ? "De TikTok solo guardamos el chat, regalos y follows (sin video)." : "Este live no tiene video."}
+            </StudioCard>
           )}
           {rec && playable ? <ActivityMap data={data} duration={duration} now={now} onJump={jump} /> : null}
           {rec && playable ? <Downloads liveId={liveId} durationSec={rec.durationSec} now={now} day={day} /> : null}
@@ -160,13 +180,17 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
             value={tab}
             onChange={setTab}
             className="px-2"
-            items={[
-              { key: "chat", label: "Chat en vivo", icon: MessagesSquare, badge: k.chats || null },
-              { key: "orders", label: "Órdenes", icon: ShoppingBag, badge: data.orders.length || null },
-              { key: "summary", label: "Resumen", icon: FileText },
-            ]}
+            items={
+              tk
+                ? [{ key: "chat", label: "Chat", icon: MessagesSquare, badge: k.chats || null }]
+                : [
+                    { key: "chat", label: "Chat en vivo", icon: MessagesSquare, badge: k.chats || null },
+                    { key: "orders", label: "Órdenes", icon: ShoppingBag, badge: data.orders.length || null },
+                    { key: "summary", label: "Resumen", icon: FileText },
+                  ]
+            }
           />
-          {tab === "chat" ? <FeedPanel feed={data.feed} synced={playable} now={now} onJump={jump} /> : null}
+          {tab === "chat" ? <FeedPanel feed={data.feed} synced={playable} now={now} onJump={jump} tiktok={Boolean(tk)} /> : null}
           {tab === "orders" ? <OrdersPanel orders={data.orders} synced={playable} now={now} onJump={jump} liveId={liveId} day={day} /> : null}
           {tab === "summary" ? <SummaryPanel data={data} onReload={load} /> : null}
         </StudioCard>
@@ -265,8 +289,22 @@ function Downloads({ liveId, durationSec, now, day }: { liveId: string; duration
 
 const FEED_WINDOW = 200;
 
-function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; synced: boolean; now: number; onJump: (sec: number) => void }) {
+function FeedPanel({
+  feed,
+  synced,
+  now,
+  onJump,
+  tiktok = false,
+}: {
+  feed: ReviewFeedItem[];
+  synced: boolean;
+  now: number;
+  onJump: (sec: number) => void;
+  tiktok?: boolean;
+}) {
   const [filter, setFilter] = useState<FeedFilter>("all");
+  // Sin video: se ve lo último y «Ver anteriores» trae más (buscar busca en todo).
+  const [windowSize, setWindowSize] = useState(FEED_WINDOW * 3);
   const [query, setQuery] = useState("");
   const [follow, setFollow] = useState(true);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -274,7 +312,17 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
   const filtered = useMemo(
     () =>
       feed.filter((item) =>
-        filter === "chat" ? item.kind === "chat" : filter === "voice" ? item.kind === "voice" || item.kind === "assistant" : filter === "buys" ? item.kind === "purchase" : true
+        filter === "chat"
+          ? item.kind === "chat"
+          : filter === "voice"
+            ? item.kind === "voice" || item.kind === "assistant"
+            : filter === "buys"
+              ? item.kind === "purchase" || item.kind === "shop"
+              : filter === "gifts"
+                ? item.kind === "gift"
+                : filter === "social"
+                  ? item.kind === "follow" || item.kind === "share"
+                  : true
       ),
     [feed, filter]
   );
@@ -283,11 +331,12 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
   // Con video: lo que ya pasó hasta el segundo actual (como si lo vieras en vivo). Buscando: todo lo que coincide.
   const shown = useMemo(() => {
     if (searching) return filtered.filter((item) => norm(`${item.username ?? ""} ${item.text}`).includes(needle)).slice(0, 300);
-    if (!synced) return filtered.slice(-FEED_WINDOW * 3);
+    if (!synced) return filtered.slice(-windowSize);
     let end = 0;
     while (end < filtered.length && (filtered[end].sec ?? Infinity) <= now + 0.5) end += 1;
     return filtered.slice(Math.max(0, end - FEED_WINDOW), end);
-  }, [filtered, synced, now, searching, needle]);
+  }, [filtered, synced, now, searching, needle, windowSize]);
+  const older = !synced && !searching ? Math.max(0, filtered.length - windowSize) : 0;
 
   const last = shown[shown.length - 1]?.id;
   useEffect(() => {
@@ -302,12 +351,22 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
           size="xs"
           value={filter}
           onChange={setFilter}
-          options={[
-            { value: "all", label: "Todo" },
-            { value: "chat", label: "Chat" },
-            { value: "voice", label: "Tu voz" },
-            { value: "buys", label: "Compras" },
-          ]}
+          options={
+            tiktok
+              ? [
+                  { value: "all", label: "Todo" },
+                  { value: "chat", label: "Chat" },
+                  { value: "gifts", label: "Regalos" },
+                  { value: "social", label: "Follows" },
+                  { value: "buys", label: "Tienda" },
+                ]
+              : [
+                  { value: "all", label: "Todo" },
+                  { value: "chat", label: "Chat" },
+                  { value: "voice", label: "Tu voz" },
+                  { value: "buys", label: "Compras" },
+                ]
+          }
         />
         <StudioSearchInput
           controlSize="sm"
@@ -335,6 +394,17 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
           <p className="py-10 text-center text-sm text-st-subtle">{searching ? "Nada coincide." : "Dale play: el chat aparece al ritmo del video."}</p>
         ) : (
           <ul className="flex flex-col gap-1">
+            {older ? (
+              <li className="flex justify-center pb-1">
+                <button
+                  type="button"
+                  onClick={() => setWindowSize((n) => n + FEED_WINDOW * 5)}
+                  className="rounded-st-sm px-2 py-1 text-xs font-medium text-st-subtle hover:bg-st-muted hover:text-st-ink"
+                >
+                  Ver anteriores ({number(older)} más)
+                </button>
+              </li>
+            ) : null}
             {shown.map((item) => (
               <FeedRow key={`${item.kind}-${item.id}`} item={item} onJump={onJump} />
             ))}
@@ -372,6 +442,19 @@ function FeedRow({ item, onJump }: { item: ReviewFeedItem; onJump: (sec: number)
           {bot ? <Bot className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />} {bot ? "Ohara chan" : "Tú"}
         </span>
         <span className="min-w-0 text-sm text-st-text">{item.text}</span>
+      </li>
+    );
+  }
+  if (item.kind === "gift" || item.kind === "follow" || item.kind === "share" || item.kind === "shop") {
+    const tone =
+      item.kind === "gift" ? "bg-st-gold-soft text-st-gold-ink" : item.kind === "shop" ? "bg-st-ok-soft text-st-ok-ink" : "bg-st-info-soft text-st-info-ink";
+    return (
+      <li className={cn("flex gap-2 rounded-lg px-2 py-1.5", tone)}>
+        {time}
+        <span className="min-w-0 text-sm">
+          {item.username ? <span className="mr-1.5 font-semibold">{item.username}</span> : null}
+          {item.text}
+        </span>
       </li>
     );
   }

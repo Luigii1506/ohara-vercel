@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Crown, ExternalLink, FolderOpen, Link2, Loader2, MapPin, Radio, User, X } from "lucide-react";
+import { Check, Crown, ExternalLink, FolderOpen, Link2, Loader2, MapPin, User, X } from "lucide-react";
+import { PalmstreetIcon, TikTokIcon } from "@/components/live-stream/PlatformIcon";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBadge, StudioButton, StudioIconButton } from "@/components/studio/ui";
@@ -14,7 +15,8 @@ import type { CustomerListItem } from "@/lib/customers/profile";
  */
 
 const KIND = {
-  ps: { label: "Palmstreet", icon: Radio, tone: "text-st-live-ink" },
+  ps: { label: "Palmstreet", icon: PalmstreetIcon, tone: "" },
+  tt: { label: "TikTok", icon: TikTokIcon, tone: "" },
   u: { label: "Cuenta web", icon: FolderOpen, tone: "text-st-info-ink" },
   g: { label: "Invitado de carpeta", icon: User, tone: "text-st-subtle" },
 } as const;
@@ -144,7 +146,7 @@ export default function MergeCompareDrawer({
                         <Icon className={`h-3.5 w-3.5 shrink-0 ${kind.tone}`} />
                         <span className="shrink-0 text-st-subtle">{kind.label}</span>
                         <b className="truncate font-medium text-st-ink">
-                          {identity.kind === "ps" ? `@${identity.label.replace(/^@+/, "")}` : identity.label}
+                          {identity.kind === "ps" || identity.kind === "tt" ? `@${identity.label.replace(/^@+/, "")}` : identity.label}
                         </b>
                       </li>
                     );

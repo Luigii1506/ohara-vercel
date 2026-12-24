@@ -1075,13 +1075,13 @@ function DateList({
 
 // ─── Unir compradores ──────────────────────────────────────────────────────
 
-const IDENTITY_LABEL = { ps: "Palmstreet", u: "cuenta web", g: "invitado" } as const;
+const IDENTITY_LABEL = { ps: "Palmstreet", u: "cuenta web", g: "invitado", tt: "TikTok" } as const;
 const SIDE_LABEL = { ps: "Palmstreet", web: "Carpeta", both: "Palmstreet + carpeta" } as const;
 
 /** De qué lado compra: Palmstreet, la carpeta (cuenta o invitado) o los dos. */
 const sideOf = (buyer: SaleBuyer): keyof typeof SIDE_LABEL => {
   const ps = buyer.identities.some((i) => i.kind === "ps");
-  const web = buyer.identities.some((i) => i.kind !== "ps");
+  const web = buyer.identities.some((i) => i.kind === "u" || i.kind === "g");
   return ps && web ? "both" : ps ? "ps" : "web";
 };
 

@@ -652,6 +652,7 @@ las 10 páginas sueltas en /admin eran confusas.
   - Secciones y pestañas en `lib/studio/nav.ts`. Una sección nueva se agrega ahí.
 - **Encabezado**: live al aire, extensión (versión más nueva de los últimos 10 min; avisa si otra pestaña o compu
   manda con una vieja), OBS (`mainSeenAt`) y micrófono. Lo da `GET /api/admin/studio/status` cada 20 s.
+- **TikTok**: Ajustes → TikTok = conexión sola a tu live de TikTok (ver la sección TikTok LIVE).
 - **Voz en 1 clic**: el botón «Voz» del encabezado (`StudioShell`) prende/apaga `LiveVoiceClient` directo sin ir a Ajustes; el ícono de ajustes junto a él abre `/studio/ajustes/voz`. Una vez prendida sigue transcribiendo aunque cambies de sección.
 - **Control único de OBS (`components/studio/ObsLayersPopover.tsx`)**: botón «En OBS» en `/studio/en-vivo` centraliza todas las capas que salen en OBS (carta en pantalla, vista de fila `Oculta/Mini/Lista/Avatares` + lado + tablero completo, contadores, encuesta activa y juegos).
   **Precio de la carta: Market | Median** (dueño 2026-12-22; `lib/live-overlay/price.ts`): vale para Live Desk → Cartas, el escáner (pedal, «Mostrar», ¡HIT!) y su etiqueta. Se guarda en el navegador (`localStorage["ohara-overlay-price"]`, Median por defecto; las pestañas se enteran al instante). La carta lleva `marketPrice` y `medianPrice` y `price` = el elegido (si falta, el otro); cambiarlo con una carta en pantalla la vuelve a mandar (las del pedal con `hideAt` no). Productos sellados: solo Market.
@@ -694,6 +695,56 @@ las 10 páginas sueltas en /admin eran confusas.
   `label` + `hint` de `lib/studio/nav.ts`); arriba solo números y botones. Las tarjetas de estado de Muse van solo en Muse.
 
 ---
+
+## 🎵 TikTok LIVE (comentarios guardados, conexión sola)
+
+Dueño 2026-12-24: «también hago stream en TikTok… guardar todos los comentarios» y **distinguir en la base y en las vistas
+qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes y clientes).
+
+- **Misma base, columna `platform`**: TikTok vive en `LiveStreamLive` (liveId = roomId de TikTok; `stats` = `{ streamer,
+  title, viewerPeak, likeTotal }`) y `LiveStreamEvent` (`platform: "tiktok"`, `source: "euler"`, `externalId` = msgId; kinds
+  `chat | gift | follow | share | join | shop | raw`; `payload` = nickname, regalo, o el mensaje crudo). Todo lo de
+  Palmstreet filtra `platform: "palmstreet"` (al agregar una consulta nueva sobre esas tablas, FILTRA la plataforma).
+  Tipo y nombres: `lib/live-stream/platform.ts`; ícono único `PlatformIcon` / `PlatformBadge` / `PalmstreetIcon` / `TikTokIcon`
+  (`components/live-stream/PlatformIcon.tsx`).
+- **No es la extensión de Chrome**: llega por el worker de Cloudflare (`cloudflare-live`, Durable Object `OverlayRoom`) que
+  se conecta a Eulerstream (`EULERSTREAM_API_KEY`) → `POST /api/live-overlay/tiktok-event` → `recordTikTokEvent`
+  (`lib/tiktok/liveLog.ts`) guarda ANTES de pintar el overlay (si la base falla, el overlay sigue). «session» = empezó
+  (live nuevo → el ranking del overlay arranca en cero) / terminó (se limpia lo de TikTok del overlay).
+- **Conexión sola** (Studio → Ajustes → TikTok, `components/studio/tiktok/TikTokConnectionClient.tsx`, `GET/POST
+  /api/admin/tiktok` `op: watch`): el worker guarda el @ y revisa si está en vivo con la API de Eulerstream
+  (`/webcast/anchors/<usuario>/room_id`, cada 2 min); si el plan no la incluye (401/402/403) intenta el socket cada 20 min
+  (el plan gratis —el que tenemos, 1,500 consultas/día— NO incluye esa API: 401 «requires a Business plan»; da 100 «live rooms»/día, por eso 20 min). Se cayó en pleno live = reconecta directo. **Cambiar el worker = desplegarlo a
+  mano** (`cd cloudflare-live && npm run deploy`; Vercel no lo compila).
+- **Vistas**: Historial de lives junta los dos con su ícono y filtro Todas · Palmstreet · TikTok (`tiktokHistoryRows`,
+  `lib/tiktok/liveHistory.ts`); «Revisar live» de TikTok = `/studio/historial/<roomId>?platform=tiktok` (chat + regalos,
+  follows, compartidos y avisos de la tienda; sin video, órdenes ni resumen de Muse).
+- **Prendida por defecto con @ohara.tcg** (dueño 2026-12-24: «¿no la podemos tener siempre prendida?»;
+  `lib/tiktok/defaultAccount.ts`, `TIKTOK_USERNAME` en Vercel la cambia): si «Conectar sola» nunca se configuró, Ohara
+  la prende sola (al pedir el plugin su config o al abrir Ajustes → TikTok). Si el dueño la APAGA, el worker guarda
+  `tiktokWatchOff` y se respeta. Prendida sin live no cuesta: plugin gratis, ~72 intentos/día de Eulerstream (plan
+  gratis = 1,500).
+- **Automático con el plugin** (dueño 2026-12-24: «yo nomás quiero hacer live y que todo sea automático con el plugin,
+  como Palmstreet»): la extensión 0.12.0 le pregunta a TikTok CADA MINUTO, desde el navegador del dueño, si su @ está
+  en vivo (`www.tiktok.com/api-live/user/room`, `liveRoom.status === 2`; gratis, sin Eulerstream; el @ y «Conectar
+  sola» los da el GET de la ingesta, `tiktokPluginConfig`). Al empezar manda `{ tiktokLive }` (repite cada 2 min en
+  vivo) → `confirmTikTokLive` → worker `POST /tiktok/:token/check {live:true}` = conectarse YA (misma cuenta, máx. un
+  intento por minuto). El chat lo sigue leyendo el worker (Eulerstream): el plugin solo DETECTA. Respaldo si Chrome
+  está cerrado o TikTok no contesta: revisión del worker cada 20 min + aviso sin body al empezar el live de Palmstreet
+  (`hintTikTokLive`, revisa cada 3 min por 15 min, una ventana por hora).
+- **Clientes**: identidad `tt:<userId de TikTok>` (`lib/tiktok/people.ts`): tiene ficha quien comentó o regaló (entrar o
+  dar like no). `listCustomers` la crea y suma mensajes/lives/visto; la ficha junta el chat de las dos plataformas (cada
+  mensaje con `platform`, agrupado por live con su ícono) y trae `tiktok` (cuenta principal). Filtro «TikTok» (sale si hay),
+  ícono por plataforma en la lista, ficha y «unir» (`PalmstreetIcon` / `TikTokIcon`). Unir con su Palmstreet = a mano
+  («¿Misma persona?» ya los sugiere por el @). Muse, VIP, Berries y envíos siguen siendo solo Palmstreet.
+- **Tienda (TikTok Shop)**: el worker guarda crudo todo mensaje cuyo tipo suena a tienda (`kind: "shop"`) y los 3 primeros
+  de cada tipo desconocido (`raw`). Además la extensión 0.12.0 tiene **«modo aprender»** en el Seller Center / LIVE
+  Manager (`tiktok-hook.js`, mundo MAIN): copia las respuestas JSON de órdenes y del live que la página ya pidió, LIMPIAS
+  (`lib/tiktok/sanitize.ts`, mismas reglas en la extensión: sin dirección, teléfono, correo, pagos ni tokens; solo la ruta
+  sin `?query`; nunca rutas de login/pagos/finanzas) → `{ tiktokCapture }` → `LiveStreamEvent` `source: "seller"`,
+  `kind: "capture"` (sin repetir, 30 días; `lib/tiktok/sellerCapture.ts`). Ajustes → TikTok enseña cuántas y qué rutas
+  (y ya no tiene «Revisar ahora»: el dueño no revisa nada).
+  Con eso se arma la fase 2 (compras de TikTok en la fila y Pedidos con su ícono) después del primer live real.
 
 ## 📺 Live Stream (chat de Palmstreet)
 
@@ -833,6 +884,39 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   escena `gallery` de `scenes` (como la ruleta; `clear_scenes` solo la oculta). Qué foto toca = hora del servidor (`startedAt`
   + intervalo): pasar de foto no escribe nada; «Mostrar esta» mueve `startedAt`; reordenar/editar deja la que se ve. Tarjeta
   sticker con fundido + zoom lento, barrita de progreso y etiqueta «@usuario». Acciones `gallery_visible|settings|items|show`.
+- **Chat en pantalla (Palmstreet + TikTok)** (dueño 2026-12-24: transmite en las dos a la vez y quiere que las dos audiencias se
+  lean; eligió esto en vez de cuentas bot; `lib/live-overlay/unifiedChat.ts` puro + `unifiedChatServer.ts`; panel
+  `components/live-overlay/ChatOverlayPanel.tsx` en Live Desk → Efectos y fila «Chat en pantalla» de «En OBS»; overlay
+  `scenes/UnifiedChat.tsx`). Comentarios de las dos plataformas en una columna, cada uno con su foto + ícono (palmera lima /
+  nota de TikTok). Ajustes = escena `chat` de `scenes` (como ruleta/carrusel; `clear_scenes` solo la oculta): esquina,
+  separación, ancho, cuántos (2–8), cuánto duran (15/30/60 s o siempre, con la hora del servidor), letra, «Las dos / Solo
+  TikTok / Solo Palmstreet», ocultar votos (números sueltos) y comandos («!…»; `!cuenta`, `!envio`, `!olvidame` NUNCA salen).
+  Mensajes en `LiveOverlayState.chatFeed` (últimos 20, `platform` en cada uno) con UN `UPDATE` atómico que solo toca esa
+  columna (`appendLiveOverlayChatItems`); por eso `updateState` ya NO reescribe `chatFeed` salvo que el cambio lo traiga.
+  Entran solo con la escena prendida: Palmstreet desde `ingest.ts` (chat de < 2 min, sin sandbox) y TikTok desde
+  `/api/live-overlay/tiktok-event` (si no entró nada, no se avisa al overlay). Al terminar el live de TikTok solo se van los
+  de TikTok. El chat del dueño en Studio (botón «Chat» de la fila) trae también los comentarios de TikTok desde que empezó el
+  live actual de Palmstreet, con su ícono (`GET /api/admin/live-stream`).
+- **TikTok → chat de Palmstreet** (dueño 2026-12-24: «que la tienda escriba los comentarios de TikTok», todos con freno;
+  `lib/tiktok/relay.ts` + `POST /api/live/stream/relay` + extensión 0.13.0 `ps-relay.js`): interruptor «Pasar los de TikTok a
+  Palmstreet» del mismo panel (`relay` en los ajustes de la escena `chat`, aparte de `visible`). En la página del broadcast del
+  Seller Hub la extensión pregunta cada ~1.5 s y ESCRIBE Y ENVÍA en el chat del live «🎵 @usuario: texto» desde la cuenta de la
+  tienda (varios = un mensaje con « · », máx. 200 letras, se quedan los más nuevos; uno cada 2/4/8 s = «Rápido/Normal/Tranquilo», `relayGapSec`, 2 por
+  defecto, para bajarlo si Palmstreet frena a la tienda; solo comentarios de los
+  últimos 45 s; nunca votos ni comandos). Cada comentario se aparta UNA vez con una fila `LiveStreamEvent` `platform: "tiktok"`,
+  `kind: "relay"`, `externalId: relay:<id>` (`INSERT … ON CONFLICT DO NOTHING RETURNING`; dos pestañas/compus no repiten; se
+  borran a los 3 días). Si estás escribiendo en el cuadro no toca nada; si no logra enviar, borra su texto y avisa en la página;
+  encuentra el cuadro por su placeholder o lo APRENDE la primera vez que el dueño envía con Enter. El eco (Palmstreet nos
+  regresa el mensaje como chat de la tienda) lo quitan `isRelayEcho` en el chat en pantalla y en el chat de Studio; Muse,
+  rankings, juegos y cumpleaños ya ignoran a la tienda (`PALMSTREET_SELLER_ID`).
+  **Al instante** (dueño 2026-12-24, extensión 0.14.0): el worker de TikTok (`cloudflare-live`, que ya recibe cada comentario)
+  se lo empuja a la extensión por un WebSocket `/relay/<token>?exp&sig` (firma HMAC con `LIVE_BROADCAST_SECRET`, la da
+  `relayPushUrl()` de `lib/tiktok/relayPush.ts` en el GET de ingest y en la respuesta de `/relay`). El worker repite el
+  filtro, el freno y el formato (`relayChat`/`relayFlush`; ajustes del último estado del overlay) y manda cada mensaje a UNA
+  sola extensión. Mientras ese socket está abierto, la pestaña NO pregunta a Ohara; si se cae, vuelve a preguntar (lo de
+  arriba) hasta reconectar, mandando `pushedUntil` = hora del último mensaje que le llegó por el worker: Ohara solo toma
+  comentarios posteriores (no repite lo empujado, que no deja fila `relay`) y el worker tira lo que tenía esperando turno
+  al irse la última extensión (eso lo recoge Ohara). Cambiar el filtro/formato = cambiarlo en los dos (`relay.ts` y el worker).
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para
@@ -1055,7 +1139,7 @@ números rellenos) y los premios que no son carta (`SaleItem.product` = sorteo c
 ## 👥 Clientes (`/studio/clientes`)
 
 Una persona = un `Customer` con varias `CustomerIdentity` (`key` única): `ps:<viewerKeyOf>` (Palmstreet: userId o
-`name:<usuario>`), `u:<User.id>` (carpeta con cuenta), `g:<guestKey sha256>` (invitado de carpeta). Todo lo que lee
+`name:<usuario>`), `u:<User.id>` (carpeta con cuenta), `g:<guestKey sha256>` (invitado de carpeta), `tt:<userId>` (TikTok LIVE: comentó o regaló). Todo lo que lee
 de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
 
 - `lib/customers/index.ts`: `ensureCustomers` (crea al cliente la primera vez que ve la cuenta; Ventas lo llama en

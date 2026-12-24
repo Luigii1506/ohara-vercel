@@ -263,7 +263,7 @@ async function reinjectOpenTabs() {
   for (const tab of await broadcastTabs()) {
     try {
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["inject.js"], world: "MAIN" });
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js", "ps-relay.js"] });
     } catch (_) {
       // pestaña dormida o sin permiso: se engancha al recargarla
     }
@@ -279,15 +279,38 @@ async function injectJtScript(tabId) {
   }
 }
 
+// Pestañas de TikTok ya abiertas al instalar/actualizar: aviso y «modo aprender» sin recargar (el hook solo ve lo
+// que la página pida de aquí en adelante).
+async function reinjectTikTokTabs() {
+  const manifest = chrome.runtime.getManifest();
+  const hook = manifest.content_scripts.find((c) => c.js.includes("tiktok-hook.js"));
+  const relay = manifest.content_scripts.find((c) => c.js.includes("tiktok-content.js"));
+  if (!hook || !relay) return;
+  const hookTabs = new Set((await chrome.tabs.query({ url: hook.matches })).map((tab) => tab.id));
+  for (const tab of await chrome.tabs.query({ url: relay.matches })) {
+    try {
+      if (hookTabs.has(tab.id)) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["tiktok-hook.js"], world: "MAIN" });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["tiktok-content.js"] });
+    } catch (_) {
+      // pestaña dormida o sin permiso: se engancha al recargarla
+    }
+  }
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureAlarm();
   await reinjectOpenTabs();
   for (const tab of await chrome.tabs.query({ url: "https://vip.jtjms-mx.com/*" })) await injectJtScript(tab.id);
+  await reinjectTikTokTabs();
   heartbeat();
 });
 chrome.runtime.onStartup.addListener(ensureAlarm);
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "heartbeat") heartbeat();
+  if (alarm.name === "heartbeat") {
+    heartbeat();
+    ttLiveTick().catch(() => {});
+    relayEnsure().catch(() => {});
+  }
 });
 ensureAlarm();
 
@@ -536,6 +559,147 @@ async function sendOrderExport(url) {
   );
 }
 
+// ── TikTok (0.12.0, dueño 2026-12-24) ────────────────────────────────────────
+// «Que todo sea automático, como Palmstreet»: el plugin le pregunta a TikTok cada minuto si tu cuenta está en vivo (la
+// misma consulta que hace la página de TikTok, desde tu navegador: gratis, sin gastar Eulerstream). En cuanto empiezas
+// avisa a Ohara (`{ tiktokLive }`) y el worker se conecta y guarda el chat. Tu @ lo da Ohara (Studio → Ajustes →
+// TikTok, «Conectar sola»). Además manda lo que tiktok-hook.js copió y limpió en TikTok Shop («modo aprender»).
+const TT_HOST_RE = /^(seller(-[a-z]{2})?\.tiktok\.com|seller\.tiktokglobalshop\.com|seller\.tiktokshop\.com|shop\.tiktok\.com|livecenter\.tiktok\.com|www\.tiktok\.com)$/;
+const TT_CHECK_EVERY_MS = 60_000;
+const TT_CONFIG_EVERY_MS = 15 * 60_000;
+// Mientras está en vivo se repite el aviso (el worker no hace nada si ya está conectado; si se cayó, se reconecta).
+const TT_LIVE_REPEAT_MS = 2 * 60_000;
+const TT_FLUSH_MS = 5_000;
+const TT_MAX_QUEUE = 60;
+let ttQueue = [];
+let ttTimer = null;
+const ttSent = new Set();
+let ttChecking = false;
+
+function isTikTokPage(sender) {
+  try {
+    return TT_HOST_RE.test(new URL(sender.url).hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Tu @ de TikTok y si «Conectar sola» está prendido (lo dice Ohara; se pide cada 15 min). */
+async function ttConfig() {
+  const { ttCfg } = await chrome.storage.local.get("ttCfg");
+  if (ttCfg && Date.now() - ttCfg.at < TT_CONFIG_EVERY_MS) return ttCfg;
+  const cfg = await getConfig();
+  if (!cfg.enabled || !cfg.baseUrl || !cfg.key) return ttCfg || null;
+  try {
+    const res = await fetch(endpoint(cfg.baseUrl), { headers: { Authorization: `Bearer ${cfg.key}` } });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return ttCfg || null;
+    const next = { at: Date.now(), username: (json.tiktok && json.tiktok.username) || null, watch: Boolean(json.tiktok && json.tiktok.watch) };
+    await chrome.storage.local.set({ ttCfg: next });
+    return next;
+  } catch (_) {
+    return ttCfg || null;
+  }
+}
+
+/**
+ * ¿Está en vivo? `www.tiktok.com/api-live/user/room` (la que usa la página del perfil). liveRoom.status 2 = en vivo.
+ * Regresa { live, roomId } o { error }.
+ */
+async function ttIsLive(username) {
+  const params = new URLSearchParams({ aid: "1988", app_name: "tiktok_web", device_platform: "web_pc", sourceType: "54", uniqueId: username });
+  try {
+    const res = await fetch(`https://www.tiktok.com/api-live/user/room/?${params}`, { credentials: "include" });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch (_) {}
+    if (!res.ok || !json) return { error: `TikTok respondió ${res.status}${json ? "" : " sin datos"}` };
+    const data = json.data || {};
+    const status = Number((data.liveRoom && data.liveRoom.status) ?? (data.user && data.user.status));
+    const roomId = String((data.user && data.user.roomId) || (data.liveRoom && data.liveRoom.roomId) || "") || null;
+    if (!Number.isFinite(status)) {
+      // Cuenta sin live o no encontrada: TikTok manda statusCode ≠ 0 sin datos del cuarto.
+      if (json.statusCode !== undefined && json.statusCode !== 0) return { live: false, roomId: null };
+      return { error: "TikTok no dijo si estás en vivo" };
+    }
+    return { live: status === 2, roomId: roomId && roomId !== "0" ? roomId : null };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Cada minuto (desde el latido): si empezaste tu live de TikTok, avisar a Ohara. */
+async function ttLiveTick() {
+  if (ttChecking) return;
+  const { ttLive = {} } = await chrome.storage.session.get("ttLive");
+  if (Date.now() - (ttLive.checkedAt || 0) < TT_CHECK_EVERY_MS) return;
+  ttChecking = true;
+  try {
+    const cfg = await ttConfig();
+    if (!cfg || !cfg.watch || !cfg.username) return;
+    const result = await ttIsLive(cfg.username);
+    const next = { ...ttLive, checkedAt: Date.now() };
+    if (result.error) {
+      next.error = result.error;
+      await chrome.storage.session.set({ ttLive: next });
+      await setStatus({ tiktokCheckAt: Date.now(), tiktokLive: null, tiktokError: result.error, tiktokErrorAt: Date.now() });
+      return;
+    }
+    next.error = null;
+    const started = result.live && !ttLive.live;
+    if (result.live && (started || Date.now() - (ttLive.notifiedAt || 0) >= TT_LIVE_REPEAT_MS)) {
+      const sent = await post({ tiktokLive: { username: cfg.username, roomId: result.roomId } });
+      if (sent.ok) next.notifiedAt = Date.now();
+    }
+    next.live = result.live;
+    await chrome.storage.session.set({ ttLive: next });
+    await setStatus({ tiktokCheckAt: Date.now(), tiktokLive: result.live, tiktokUser: cfg.username, tiktokError: null });
+  } finally {
+    ttChecking = false;
+  }
+}
+
+function ttHash(text) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (Math.imul(31, h) + text.charCodeAt(i)) | 0;
+  return `${text.length}:${h}`;
+}
+
+function ttQueueCapture(item) {
+  let text;
+  try {
+    text = JSON.stringify(item);
+  } catch (_) {
+    return;
+  }
+  if (!text || text.length > 60_000) return;
+  const key = ttHash(String(item.url) + JSON.stringify(item.data));
+  if (ttSent.has(key)) return;
+  ttSent.add(key);
+  if (ttSent.size > 2000) ttSent.clear();
+  ttQueue.push(item);
+  if (ttQueue.length > TT_MAX_QUEUE) ttQueue = ttQueue.slice(-TT_MAX_QUEUE);
+  if (!ttTimer) ttTimer = setTimeout(ttFlush, TT_FLUSH_MS);
+}
+
+async function ttFlush() {
+  ttTimer = null;
+  if (!ttQueue.length) return;
+  const items = ttQueue.splice(0, 30);
+  const result = await post({ tiktokCapture: items });
+  if (result.ok) {
+    const { status = {} } = await chrome.storage.local.get("status");
+    const saved = (result.json && result.json.tiktokCapture && result.json.tiktokCapture.saved) || 0;
+    await setStatus({ tiktokCaptureAt: Date.now(), tiktokCaptured: (status.tiktokCaptured || 0) + saved, tiktokError: null });
+  } else if (!result.paused) {
+    // No se reintenta: es solo para aprender y la página lo vuelve a pedir sola.
+    await setStatus({ tiktokError: result.error || "No se pudo mandar", tiktokErrorAt: Date.now() });
+  }
+  if (ttQueue.length && !ttTimer) ttTimer = setTimeout(ttFlush, TT_FLUSH_MS);
+}
+
 // ── Mensaje con el link de envío (panel «Por confirmar» → chat de Palmstreet) ──
 // Abre el chat del comprador y ps-message.js DEJA ESCRITO el mensaje. Nunca lo
 // envía: el dueño lo revisa y presiona Enter.
@@ -675,6 +839,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     syncJtNow().then(sendResponse);
     return true;
   }
+  // Comentarios de TikTok → chat de Palmstreet (ps-relay.js): qué escribir ahora. Solo desde la página del broadcast.
+  // Con el aviso instantáneo conectado (relayWs) no se pregunta: los comentarios llegan solos (relay_push).
+  if (message.type === "relay_take" && sender.url && sender.url.startsWith("https://seller.palmstreet.com/seller/broadcast")) {
+    if (relayOpen()) {
+      sendResponse({ ok: true, json: { enabled: true, message: null, waitMs: 5000, push: true } });
+      return false;
+    }
+    getConfig().then(async (cfg) => {
+      if (!cfg.enabled || !cfg.baseUrl || !cfg.key) return sendResponse({ ok: false });
+      try {
+        const res = await fetch(`${String(cfg.baseUrl).replace(/\/+$/, "")}/api/live/stream/relay`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
+          body: JSON.stringify({
+            liveId: typeof message.liveId === "string" ? message.liveId.slice(0, 120) : null,
+            extVersion: VERSION,
+            pushedUntil: (await relayCovered()) || null,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        sendResponse({ ok: res.ok, json });
+        // Prendido en Ohara: pasarse al aviso instantáneo del worker (si está configurado).
+        if (res.ok && json.enabled && json.relayUrl) {
+          await saveRelayUrl(json.relayUrl);
+          relayEnsure().catch(() => {});
+        }
+      } catch (_) {
+        sendResponse({ ok: false });
+      }
+    });
+    return true; // respuesta asíncrona
+  }
+  if (message.type === "tt_capture" && message.item && typeof message.item === "object" && isTikTokPage(sender)) {
+    ttQueueCapture(message.item);
+    return false;
+  }
   if (message.type === "hello") {
     if (sender.tab?.id) chrome.tabs.update(sender.tab.id, { autoDiscardable: false }).catch(() => {});
     clearTimeout(helloTimer);
@@ -700,3 +900,118 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   return false;
 });
+
+// ── Comentarios de TikTok → chat de Palmstreet: aviso al instante (0.14.0, dueño 2026-12-24) ─────────────────
+// El worker de Cloudflare recibe cada comentario de TikTok y, por su canal /relay, nos lo avisa al momento (con el
+// freno de 2/4/8 s ya aplicado y juntando los que lleguen en medio). Aquí se pasa a la pestaña del live, que lo
+// escribe (ps-relay.js). El socket vive en el service worker (los mensajes que llegan lo mantienen despierto; un ping
+// cada 20 s) y la alarma de 30 s lo reabre si se cae. Mientras no está abierto, ps-relay.js sigue preguntando.
+// La dirección (firmada por Ohara, vale 24 h) llega con cada respuesta de /api/live/stream/relay.
+let relayWs = null;
+let relayPing = null;
+let relayAttempt = 0;
+let relayRetryAt = 0;
+
+const relayOpen = () => Boolean(relayWs && relayWs.readyState === WebSocket.OPEN);
+
+/**
+ * Hora del último mensaje que llegó por el aviso del worker: todo comentario de TikTok anterior ya salió por ahí (o el
+ * worker lo descartó). Al volver a preguntarle a Ohara se le manda, para que no los repita; lo que el worker tenía
+ * esperando turno al cerrarse es posterior y lo recoge Ohara. En storage porque Chrome puede dormir este proceso.
+ */
+let relayCoveredUntil = 0;
+function markRelayCovered() {
+  relayCoveredUntil = Date.now();
+  chrome.storage.local.set({ relayCoveredUntil }).catch(() => {});
+}
+async function relayCovered() {
+  if (relayCoveredUntil) return relayCoveredUntil;
+  const { relayCoveredUntil: saved } = await chrome.storage.local.get("relayCoveredUntil");
+  return Number(saved) || 0;
+}
+
+async function saveRelayUrl(url) {
+  if (typeof url !== "string" || !/^wss?:\/\//.test(url)) return;
+  let expMs = 0;
+  try {
+    expMs = Number(new URL(url).searchParams.get("exp")) * 1000;
+  } catch (_) {
+    return;
+  }
+  await chrome.storage.local.set({ relayUrl: { url, expMs } });
+}
+
+async function relayUrlNow() {
+  const { relayUrl } = await chrome.storage.local.get("relayUrl");
+  return relayUrl && relayUrl.url && relayUrl.expMs - Date.now() > 10 * 60_000 ? relayUrl.url : null;
+}
+
+async function relayEnsure() {
+  // Uno que se quedó «cerrando» (la red se cayó sin aviso) no debe tapar al siguiente.
+  if (relayWs && relayWs.readyState >= WebSocket.CLOSING) {
+    clearInterval(relayPing);
+    relayPing = null;
+    relayWs = null;
+  }
+  if (relayWs || Date.now() < relayRetryAt) return;
+  const cfg = await getConfig();
+  if (!cfg.enabled) return;
+  if (!(await broadcastTabs()).some((tab) => liveIdFromUrl(tab.url))) return;
+  const url = await relayUrlNow();
+  if (!url) return;
+  let ws;
+  try {
+    ws = new WebSocket(url);
+  } catch (_) {
+    return;
+  }
+  relayWs = ws;
+  ws.onopen = () => {
+    relayAttempt = 0;
+    clearInterval(relayPing);
+    relayPing = setInterval(() => {
+      try {
+        ws.send("ping");
+      } catch (_) {}
+    }, 20_000);
+    setStatus({ relayPush: true, relayPushAt: Date.now() }).catch(() => {});
+  };
+  ws.onmessage = (event) => {
+    let msg = null;
+    try {
+      msg = JSON.parse(event.data);
+    } catch (_) {
+      return;
+    }
+    if (msg && msg.type === "relay" && typeof msg.message === "string") {
+      markRelayCovered();
+      relayDeliver(msg.message.slice(0, 400)).catch(() => {});
+    }
+  };
+  ws.onerror = () => {};
+  ws.onclose = () => {
+    clearInterval(relayPing);
+    relayPing = null;
+    if (relayWs === ws) relayWs = null;
+    relayAttempt += 1;
+    relayRetryAt = Date.now() + Math.min(30_000, 2000 * 2 ** Math.min(relayAttempt, 4));
+    // Varios rechazos seguidos (firma vencida o el worker sin el canal): olvidarla; la siguiente respuesta trae otra.
+    if (relayAttempt >= 3) chrome.storage.local.remove("relayUrl").catch(() => {});
+    setStatus({ relayPush: false }).catch(() => {});
+  };
+}
+
+/** Lo escribe la pestaña del live (la última que usaste, si hay varias). */
+async function relayDeliver(message) {
+  const tabs = (await broadcastTabs())
+    .filter((tab) => liveIdFromUrl(tab.url) && !tab.discarded)
+    .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  for (const tab of tabs) {
+    try {
+      const res = await chrome.tabs.sendMessage(tab.id, { type: "relay_push", message });
+      if (res && res.ok) return;
+    } catch (_) {
+      // pestaña sin ps-relay.js (recargar) o dormida: la siguiente
+    }
+  }
+}

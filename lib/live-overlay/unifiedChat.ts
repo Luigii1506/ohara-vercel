@@ -1,0 +1,192 @@
+/**
+ * Chat unificado en pantalla (Live Desk → Efectos; dueño 2026-12-24: «transmito en Palmstreet y TikTok a la vez y
+ * quiero que las dos plataformas se lean»). El MISMO video va a las dos, así que los comentarios de Palmstreet y de
+ * TikTok salen juntos en el overlay, cada uno con el ícono de su plataforma: la gente de TikTok lee a la de Palmstreet
+ * y al revés. Sin cuentas bot.
+ *
+ * Los mensajes viven en `LiveOverlayState.chatFeed` (se agregan atómicos: appendLiveOverlayChatItems) y los ajustes en
+ * la escena "chat" de `scenes` (`props` = ajustes, `visible` = en pantalla; como la ruleta y el carrusel). Con la escena
+ * apagada no se guarda nada. Puro: lo usan el servidor, el panel y el overlay.
+ */
+import type { LiveOverlayChatItem, LiveOverlayScene } from "./types";
+
+export const CHAT_SCENE_ID = "chat";
+
+export type ChatPlatform = "palmstreet" | "tiktok";
+export type ChatCorner = "tl" | "tr" | "bl" | "br";
+export type ChatSize = "s" | "m" | "l";
+export type ChatPlatforms = "both" | ChatPlatform;
+
+export const CHAT_CORNERS: { id: ChatCorner; label: string }[] = [
+  { id: "tl", label: "Arriba a la izquierda" },
+  { id: "tr", label: "Arriba a la derecha" },
+  { id: "bl", label: "Abajo a la izquierda" },
+  { id: "br", label: "Abajo a la derecha" },
+];
+export const CHAT_SIZES: { id: ChatSize; label: string; font: number; avatar: number }[] = [
+  { id: "s", label: "Chica", font: 15, avatar: 24 },
+  { id: "m", label: "Mediana", font: 18, avatar: 30 },
+  { id: "l", label: "Grande", font: 22, avatar: 36 },
+];
+export const CHAT_PLATFORM_CHOICES: { id: ChatPlatforms; label: string }[] = [
+  { id: "both", label: "Las dos" },
+  { id: "tiktok", label: "Solo TikTok" },
+  { id: "palmstreet", label: "Solo Palmstreet" },
+];
+/** Cada cuánto como máximo la tienda escribe en Palmstreet (dueño 2026-12-24: «¿no puede ser instantáneo?»). */
+export const RELAY_SPEEDS: { sec: number; label: string }[] = [
+  { sec: 2, label: "Rápido · 2 s" },
+  { sec: 4, label: "Normal · 4 s" },
+  { sec: 8, label: "Tranquilo · 8 s" },
+];
+/** 0 = se quedan hasta que los empuje uno nuevo. */
+export const CHAT_LIFETIMES = [15, 30, 60, 0] as const;
+
+export const CHAT_WIDTH_MIN = 220;
+export const CHAT_WIDTH_MAX = 560;
+export const CHAT_OFFSET_X_MAX = 400;
+export const CHAT_OFFSET_Y_MAX = 900;
+export const CHAT_VISIBLE_MIN = 2;
+export const CHAT_VISIBLE_MAX = 8;
+export const CHAT_LIFE_MAX = 120;
+
+export type ChatSettings = {
+  corner: ChatCorner;
+  /** Separación de la orilla en px del lienzo (710 × 1265): de lado y de arriba/abajo. */
+  offsetX: number;
+  offsetY: number;
+  /** Ancho de la columna (px del lienzo). */
+  width: number;
+  /** Cuántos mensajes a la vez. */
+  maxVisible: number;
+  /** Segundos que dura cada mensaje (0 = no se va solo). */
+  lifeSec: number;
+  size: ChatSize;
+  platforms: ChatPlatforms;
+  /** Números sueltos («1», «2️⃣», «B»): votos de encuestas, picks del duelo. */
+  hideNumbers: boolean;
+  /** Mensajes que empiezan con «!» (!voto, !cambio…). */
+  hideCommands: boolean;
+  showAvatars: boolean;
+  /**
+   * Pasar los comentarios de TikTok al chat de Palmstreet desde la cuenta de la tienda (lib/tiktok/relay.ts; la
+   * extensión los escribe en el Seller Hub). Va aparte de `visible`: puede estar prendido sin el chat en pantalla.
+   */
+  relay: boolean;
+  /** Segundos mínimos entre mensajes de la tienda (uno de RELAY_SPEEDS). */
+  relayGapSec: number;
+};
+
+export type LiveOverlayUnifiedChat = ChatSettings & { visible: boolean };
+
+export const createDefaultChatSettings = (): ChatSettings => ({
+  corner: "tl",
+  offsetX: 24,
+  offsetY: 250,
+  width: 340,
+  maxVisible: 5,
+  lifeSec: 30,
+  size: "m",
+  platforms: "both",
+  hideNumbers: true,
+  hideCommands: true,
+  showAvatars: true,
+  relay: false,
+  relayGapSec: 2,
+});
+
+const intIn = (v: unknown, min: number, max: number, fallback: number) => {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+};
+
+const lifeIn = (v: unknown, fallback: number) => {
+  const n = intIn(v, 0, CHAT_LIFE_MAX, fallback);
+  return n === 0 ? 0 : Math.max(5, n);
+};
+
+/** Ajustes válidos desde lo guardado (o de un parche del panel, encima de `base`). */
+export function normalizeChatSettings(raw: unknown, base: ChatSettings = createDefaultChatSettings()): ChatSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+  return {
+    corner: CHAT_CORNERS.some((c) => c.id === r.corner) ? (r.corner as ChatCorner) : base.corner,
+    offsetX: intIn(r.offsetX, 0, CHAT_OFFSET_X_MAX, base.offsetX),
+    offsetY: intIn(r.offsetY, 0, CHAT_OFFSET_Y_MAX, base.offsetY),
+    width: intIn(r.width, CHAT_WIDTH_MIN, CHAT_WIDTH_MAX, base.width),
+    maxVisible: intIn(r.maxVisible, CHAT_VISIBLE_MIN, CHAT_VISIBLE_MAX, base.maxVisible),
+    lifeSec: lifeIn(r.lifeSec, base.lifeSec),
+    size: CHAT_SIZES.some((s) => s.id === r.size) ? (r.size as ChatSize) : base.size,
+    platforms: CHAT_PLATFORM_CHOICES.some((p) => p.id === r.platforms) ? (r.platforms as ChatPlatforms) : base.platforms,
+    hideNumbers: bool(r.hideNumbers, base.hideNumbers),
+    hideCommands: bool(r.hideCommands, base.hideCommands),
+    showAvatars: bool(r.showAvatars, base.showAvatars),
+    relay: bool(r.relay, base.relay),
+    relayGapSec: RELAY_SPEEDS.some((s) => s.sec === Number(r.relayGapSec)) ? Number(r.relayGapSec) : base.relayGapSec,
+  };
+}
+
+/** La escena "chat" del overlay → ajustes + si está en pantalla. */
+export function unifiedChatFromScenes(scenes: LiveOverlayScene[] | null | undefined): LiveOverlayUnifiedChat {
+  const scene = (scenes ?? []).find((s) => s.id === CHAT_SCENE_ID && s.type === "chat");
+  return { ...normalizeChatSettings(scene?.props), visible: scene?.visible === true };
+}
+
+/** Comandos que NUNCA salen (traen códigos o datos personales), aunque «Ocultar comandos» esté apagado. */
+const PRIVATE_COMMAND_RE = /^\s*!\s*(cuenta|envio|envío|olvidame|olvídame|recuerdame|recuérdame)\b/i;
+/** Solo un número, una letra de opción o emojis-número: «1», «B», «2️⃣», «#3», «x2». */
+const NUMBER_ONLY_RE = /^\s*[#x]?\s*(\d{1,4}|[a-dA-D])\s*[.)!]?\s*$|^\s*(\d\uFE0F?\u20E3\s*)+$/;
+
+/** ¿Este mensaje sale en el chat de pantalla? */
+export function passesChatFilter(
+  item: { text: string; platform?: ChatPlatform },
+  settings: Pick<ChatSettings, "platforms" | "hideNumbers" | "hideCommands">
+): boolean {
+  const text = item.text.trim();
+  if (!text) return false;
+  if (settings.platforms !== "both" && item.platform && item.platform !== settings.platforms) return false;
+  if (PRIVATE_COMMAND_RE.test(text)) return false;
+  if (settings.hideCommands && text.startsWith("!")) return false;
+  if (settings.hideNumbers && NUMBER_ONLY_RE.test(text)) return false;
+  return true;
+}
+
+/** Los mensajes que se ven AHORA (los más nuevos abajo), según los ajustes y la hora del servidor. */
+export function visibleChatItems(
+  feed: LiveOverlayChatItem[],
+  settings: ChatSettings,
+  nowMs: number
+): LiveOverlayChatItem[] {
+  const out: LiveOverlayChatItem[] = [];
+  for (let i = feed.length - 1; i >= 0 && out.length < settings.maxVisible; i -= 1) {
+    const item = feed[i];
+    if (settings.lifeSec > 0) {
+      const at = Date.parse(item.receivedAt);
+      if (Number.isFinite(at) && nowMs - at > settings.lifeSec * 1000) break; // de aquí para atrás ya se fueron
+    }
+    if (passesChatFilter({ text: item.text, platform: item.platform ?? "tiktok" }, settings)) out.push(item);
+  }
+  return out.reverse();
+}
+
+/** Caja de la columna en px del lienzo (left/top/right/bottom según la esquina). */
+export function chatBox(settings: Pick<ChatSettings, "corner" | "offsetX" | "offsetY" | "width">): {
+  width: number;
+  left?: number;
+  right?: number;
+  top?: number;
+  bottom?: number;
+  /** Arriba: el más nuevo entra abajo de la lista; abajo: la lista crece hacia arriba. */
+  anchor: "top" | "bottom";
+} {
+  const left = settings.corner === "tl" || settings.corner === "bl";
+  const top = settings.corner === "tl" || settings.corner === "tr";
+  return {
+    width: settings.width,
+    left: left ? settings.offsetX : undefined,
+    right: left ? undefined : settings.offsetX,
+    top: top ? settings.offsetY : undefined,
+    bottom: top ? undefined : settings.offsetY,
+    anchor: top ? "top" : "bottom",
+  };
+}

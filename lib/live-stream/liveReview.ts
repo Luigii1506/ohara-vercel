@@ -6,6 +6,8 @@ import { getRecording, orderWindow } from "@/lib/live-stream/recordings";
 import { videoSecondAt, type RecordingView } from "@/lib/live-stream/recordingTime";
 import { isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
+import type { LivePlatform } from "@/lib/live-stream/platform";
+import type { TikTokLiveStats } from "@/lib/tiktok/liveLog";
 
 /**
  * «Revisar live» (/studio/historial/<liveId>): todo lo de un live para el dueño, alineado al video.
@@ -16,14 +18,15 @@ import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
  *    envío + guía y las cartas de Mystery. Lives sin órdenes nuestras (antes del 5 dic): las del export de Palmstreet
  *    en el horario del live.
  *  - kpis y el resumen de Muse (digest).
+ *  - TikTok (dueño 2026-12-24, `?platform=tiktok`): chat + regalos, follows, compartidos y avisos de la tienda; sin video,
+ *    órdenes ni resumen de Muse (eso es solo Palmstreet por ahora).
  */
 
-const P = "palmstreet";
 const MAX_EVENTS = 15_000;
 
 export type ReviewFeedItem = {
   id: number;
-  kind: "chat" | "voice" | "assistant" | "purchase";
+  kind: "chat" | "voice" | "assistant" | "purchase" | "gift" | "follow" | "share" | "shop";
   sec: number | null;
   at: string;
   username: string | null;
@@ -59,6 +62,7 @@ export type ReviewOrder = {
 
 export type LiveReview = {
   liveId: string;
+  platform: LivePlatform;
   title: string | null;
   startedAt: string;
   endedAt: string;
@@ -76,6 +80,18 @@ export type LiveReview = {
     chatters: number;
     voiceLines: number;
   };
+  /** Solo TikTok. */
+  tiktok: {
+    streamer: string | null;
+    gifts: number;
+    diamonds: number;
+    follows: number;
+    shares: number;
+    joins: number;
+    shop: number;
+    viewerPeak: number | null;
+    likeTotal: number | null;
+  } | null;
   feed: ReviewFeedItem[];
   orders: ReviewOrder[];
   topChatters: { username: string; n: number }[];
@@ -97,30 +113,47 @@ const voidLabel = (status: string | null | undefined, payment?: string | null) =
 
 type Summary = { totalSales?: number; buyerCount?: number; orderCount?: number; tipsAmount?: number };
 
-export async function loadLiveReview(liveId: string): Promise<LiveReview | null> {
+/** Renglón del feed para un evento de TikTok que no es chat. */
+function tiktokLine(kind: string, payload: unknown): string {
+  const p = (payload ?? {}) as { giftName?: string; diamondCount?: number; repeatCount?: number; webcastType?: string };
+  if (kind === "gift") {
+    const n = Number(p.repeatCount) || 1;
+    const diamonds = (Number(p.diamondCount) || 0) * n;
+    return `regaló ${p.giftName || "un regalo"}${n > 1 ? ` ×${n}` : ""}${diamonds ? ` · ${diamonds} 💎` : ""}`;
+  }
+  if (kind === "follow") return "te siguió";
+  if (kind === "share") return "compartió el live";
+  return `Tienda: ${p.webcastType ?? "aviso"}`;
+}
+
+export async function loadLiveReview(liveId: string, platform: LivePlatform = "palmstreet"): Promise<LiveReview | null> {
+  const P = platform;
+  const tiktok = P === "tiktok";
   const [recording, live, digest] = await Promise.all([
-    getRecording(P, liveId),
+    tiktok ? Promise.resolve(null) : getRecording(P, liveId),
     prisma.liveStreamLive.findUnique({
       where: { platform_liveId: { platform: P, liveId } },
-      select: { firstSeenAt: true, lastSeenAt: true, endedAt: true, platformSummary: true },
+      select: { firstSeenAt: true, lastSeenAt: true, endedAt: true, platformSummary: true, viewerCount: true, stats: true },
     }),
-    prisma.liveStreamDigest.findUnique({ where: { platform_liveId: { platform: P, liveId } } }),
+    tiktok ? Promise.resolve(null) : prisma.liveStreamDigest.findUnique({ where: { platform_liveId: { platform: P, liveId } } }),
   ]);
 
   const [events, voice, optOut] = await Promise.all([
     prisma.liveStreamEvent.findMany({
-      where: { platform: P, liveId, kind: { in: ["chat", "purchase"] } },
+      where: { platform: P, liveId, kind: { in: tiktok ? ["chat", "gift", "follow", "share", "shop"] : ["chat", "purchase"] } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: MAX_EVENTS,
-      select: { id: true, kind: true, text: true, username: true, userId: true, avatarUrl: true, createdAt: true },
+      select: { id: true, kind: true, text: true, username: true, userId: true, avatarUrl: true, createdAt: true, payload: true },
     }),
-    prisma.liveStreamEvent.findMany({
-      where: { platform: P, liveId, kind: "speech" },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: 3000,
-      select: { id: true, text: true, username: true, createdAt: true, payload: true },
-    }),
-    optOutKeys(P),
+    tiktok
+      ? Promise.resolve([])
+      : prisma.liveStreamEvent.findMany({
+          where: { platform: P, liveId, kind: "speech" },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: 3000,
+          select: { id: true, text: true, username: true, createdAt: true, payload: true },
+        }),
+    tiktok ? Promise.resolve(new Set<string>()) : optOutKeys(P),
   ]);
   if (!recording && !live && !events.length) return null;
 
@@ -140,13 +173,34 @@ export async function loadLiveReview(liveId: string): Promise<LiveReview | null>
   const talk = new Map<string, { username: string; n: number }>();
   const chatters = new Set<string>();
   let chats = 0;
+  const tk = { gifts: 0, diamonds: 0, follows: 0, shares: 0, shop: 0 };
   for (const row of events) {
+    if (tiktok && row.kind !== "chat") {
+      const p = (row.payload ?? {}) as { diamondCount?: number; repeatCount?: number };
+      if (row.kind === "gift") {
+        tk.gifts += 1;
+        tk.diamonds += (Number(p.diamondCount) || 0) * (Number(p.repeatCount) || 1);
+      } else if (row.kind === "follow") tk.follows += 1;
+      else if (row.kind === "share") tk.shares += 1;
+      else if (row.kind === "shop") tk.shop += 1;
+      feed.push({
+        id: row.id,
+        kind: row.kind as ReviewFeedItem["kind"],
+        sec: null,
+        at: row.createdAt.toISOString(),
+        username: row.username,
+        avatarUrl: row.avatarUrl,
+        text: tiktokLine(row.kind, row.payload),
+        mine: false,
+      });
+      continue;
+    }
     const text = (row.text ?? "").trim();
     if (!text) continue;
     if (row.kind === "chat") {
       const key = viewerKeyOf({ userId: row.userId, username: row.username });
       if (optOut.has(key) || SHIPPING_CODE_RE.test(text)) continue;
-      const mine = row.userId === PALMSTREET_SELLER_ID;
+      const mine = !tiktok && row.userId === PALMSTREET_SELLER_ID;
       chats += 1;
       if (!mine) {
         chatters.add(key);
@@ -165,7 +219,7 @@ export async function loadLiveReview(liveId: string): Promise<LiveReview | null>
       username: row.username,
       avatarUrl: row.avatarUrl,
       text,
-      mine: row.userId === PALMSTREET_SELLER_ID,
+      mine: !tiktok && row.userId === PALMSTREET_SELLER_ID,
     });
   }
   for (const row of voice) {
@@ -191,12 +245,14 @@ export async function loadLiveReview(liveId: string): Promise<LiveReview | null>
   // un corte) dejaba toda la voz sin salir (2026-12-18). Sin segundo = el del renglón
   // anterior (antes del video = 0:00).
   let carry = 0;
-  for (const item of feed) {
+  // Sin video (TikTok): cada renglón con su hora, sin segundo.
+  if (!tiktok) for (const item of feed) {
     if (item.sec === null) item.sec = carry;
     else carry = item.sec;
   }
 
   // ── Órdenes ──────────────────────────────────────────────────────────
+  // TikTok: sin órdenes por ahora (y nunca el export de Palmstreet de ese horario).
   const liveOrders = await prisma.liveStreamOrder.findMany({
     where: { platform: P, liveId, status: { not: "REJECTED" } },
     orderBy: { createdAt: "asc" },
@@ -273,6 +329,8 @@ export async function loadLiveReview(liveId: string): Promise<LiveReview | null>
         fromExport: false,
       };
     });
+  } else if (tiktok) {
+    orders = [];
   } else {
     // Antes de conectar la extensión: el export de Palmstreet en el horario del live.
     const rows = await prisma.platformOrderRecord.findMany({
@@ -326,9 +384,11 @@ export async function loadLiveReview(liveId: string): Promise<LiveReview | null>
   }
   const sum = valid.reduce((s, o) => s + (o.priceMxn ?? 0), 0);
 
+  const tiktokStats = (tiktok ? live?.stats ?? {} : {}) as TikTokLiveStats;
   return {
     liveId,
-    title: recording?.title ?? null,
+    platform: P,
+    title: recording?.title ?? (tiktok ? tiktokStats.title ?? null : null),
     startedAt: startedAt.toISOString(),
     endedAt: endedAt.toISOString(),
     recording,
@@ -345,6 +405,15 @@ export async function loadLiveReview(liveId: string): Promise<LiveReview | null>
       chatters: chatters.size,
       voiceLines: voice.length,
     },
+    tiktok: tiktok
+      ? {
+          streamer: tiktokStats.streamer ?? null,
+          ...tk,
+          joins: await prisma.liveStreamEvent.count({ where: { platform: P, liveId, kind: "join" } }),
+          viewerPeak: tiktokStats.viewerPeak ?? live?.viewerCount ?? null,
+          likeTotal: tiktokStats.likeTotal ?? null,
+        }
+      : null,
     feed,
     orders,
     topChatters: Array.from(talk.values()).sort((a, b) => b.n - a.n).slice(0, 8),

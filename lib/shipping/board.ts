@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { kindOf } from "@/lib/customers";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
 import { tracksPacking, unpackedOf } from "@/lib/sales/packing";
 import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
@@ -380,7 +381,7 @@ async function buyersOf(customerIds: number[]): Promise<SaleBuyer[]> {
     avatarUrl: c.avatarUrl,
     contact: null,
     address: null,
-    identities: c.identities.map((i) => ({ ...i, kind: i.key.startsWith("ps:") ? "ps" : i.key.startsWith("u:") ? "u" : "g" }) as SaleBuyer["identities"][number]),
+    identities: c.identities.map((i) => ({ ...i, kind: kindOf(i.key) }) as SaleBuyer["identities"][number]),
     shipping: shipping.get(c.id) ?? null,
   }));
 }

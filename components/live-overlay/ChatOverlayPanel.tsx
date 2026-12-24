@@ -1,0 +1,321 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import type { CounterActionResult } from "@/components/live-overlay/LiveCountersManager";
+import type { LiveOverlayChatItem, LiveOverlayScene } from "@/lib/live-overlay/types";
+import { OVERLAY_H, OVERLAY_W } from "@/lib/live-overlay/gallery";
+import {
+  CHAT_CORNERS,
+  CHAT_LIFETIMES,
+  CHAT_OFFSET_X_MAX,
+  CHAT_OFFSET_Y_MAX,
+  CHAT_PLATFORM_CHOICES,
+  CHAT_SIZES,
+  CHAT_VISIBLE_MAX,
+  CHAT_VISIBLE_MIN,
+  CHAT_WIDTH_MAX,
+  CHAT_WIDTH_MIN,
+  RELAY_SPEEDS,
+  chatBox,
+  unifiedChatFromScenes,
+  visibleChatItems,
+  type ChatCorner,
+  type ChatPlatforms,
+  type ChatSettings,
+  type ChatSize,
+} from "@/lib/live-overlay/unifiedChat";
+import { ChatColumn, UnifiedChatKeyframes } from "@/components/live-overlay/scenes/UnifiedChat";
+import { SAFE_ZONE } from "@/components/live-overlay/overlayTheme";
+import { PlatformIcon } from "@/components/live-stream/PlatformIcon";
+import { StudioBadge, StudioBanner, StudioButton, StudioCard, StudioSegmented } from "@/components/studio/ui";
+import { cn } from "@/lib/utils";
+
+/**
+ * Chat en pantalla (Live Desk → Efectos; dueño 2026-12-24): los comentarios de Palmstreet y TikTok juntos en el overlay,
+ * cada uno con su ícono, para que las dos audiencias se lean. Esquina, tamaño, cuántos y cuánto duran; ocultar votos y
+ * comandos. Todo se guarda solo.
+ */
+
+type RunAction = (payload: Record<string, unknown>, loadingKey: string) => Promise<CounterActionResult>;
+
+const PREVIEW_W = 190;
+
+/** Ejemplos para la vista previa cuando todavía no hay comentarios. */
+const SAMPLE: LiveOverlayChatItem[] = [
+  { id: "s1", user: "luffy_fan", avatar: "", text: "¿Cuánto la Nami alterna? 🔥", receivedAt: new Date(0).toISOString(), platform: "tiktok" },
+  { id: "s2", user: "cheques", avatar: "", text: "Yo la quiero!!", receivedAt: new Date(0).toISOString(), platform: "palmstreet" },
+  { id: "s3", user: "zoro.mx", avatar: "", text: "Saludos desde TikTok 👋", receivedAt: new Date(0).toISOString(), platform: "tiktok" },
+];
+
+export default function ChatOverlayPanel({
+  scenes,
+  feed,
+  runAction,
+  actionLoading,
+}: {
+  scenes: LiveOverlayScene[];
+  feed: LiveOverlayChatItem[];
+  runAction: RunAction;
+  actionLoading: string | null;
+}) {
+  const chat = useMemo(() => unifiedChatFromScenes(scenes), [scenes]);
+  const [error, setError] = useState<string | null>(null);
+  const act = async (payload: Record<string, unknown>, key: string) => {
+    setError(null);
+    const result = await runAction(payload, key);
+    if (!result.ok) setError(result.error ?? "No se pudo guardar el cambio");
+    return result.ok;
+  };
+
+  // Ajustes: se ven al instante y se guardan solos (los deslizadores esperan a que sueltes).
+  const [draft, setDraft] = useState<Partial<ChatSettings>>({});
+  const timer = useRef<number | null>(null);
+  const pending = useRef<Partial<ChatSettings>>({});
+  const setting = (patch: Partial<ChatSettings>, delay = 0) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    pending.current = { ...pending.current, ...patch };
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(async () => {
+      timer.current = null;
+      const toSend = pending.current;
+      pending.current = {};
+      await act({ action: "chat_settings", settings: toSend }, "chat-settings");
+      if (!Object.keys(pending.current).length) setDraft({});
+    }, delay);
+  };
+  const view: ChatSettings = { ...chat, ...draft };
+
+  // Vista previa: los últimos comentarios de verdad (o ejemplos), sin que se vayan.
+  const live = visibleChatItems(feed, { ...view, lifeSec: 0 }, Date.now());
+  const previewItems = live.length ? live : SAMPLE.slice(0, Math.min(SAMPLE.length, view.maxVisible));
+  const scale = PREVIEW_W / OVERLAY_W;
+  const box = chatBox(view);
+
+  return (
+    <StudioCard className="w-full">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-st-border-soft px-4 py-3.5">
+        <div className="flex min-w-0 flex-col">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-st-ink">Chat en pantalla</h2>
+            <span className="flex items-center gap-1">
+              <PlatformIcon platform="palmstreet" className="h-3.5 w-3.5" />
+              <PlatformIcon platform="tiktok" className="h-3.5 w-3.5" />
+            </span>
+            <StudioBadge tone={chat.visible ? "success" : "neutral"} dot>
+              {chat.visible ? "En pantalla" : "Oculto"}
+            </StudioBadge>
+            {chat.relay ? <StudioBadge tone="info">Pasando TikTok a Palmstreet</StudioBadge> : null}
+          </div>
+          <span className="truncate text-xs text-st-subtle">
+            Los comentarios de Palmstreet y TikTok juntos, con su ícono: las dos audiencias se leen
+          </span>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={chat.visible}
+          disabled={actionLoading === "chat-visible"}
+          onClick={() => act({ action: "chat_visible", visible: !chat.visible }, "chat-visible")}
+          className={`flex items-center gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:opacity-50 ${
+            chat.visible ? "border-st-ok-line bg-st-ok-soft/70" : "border-st-border bg-st-hover hover:border-st-subtle/40"
+          }`}
+        >
+          <span className="text-xs font-medium text-st-text">{chat.visible ? "Visible en OBS" : "Mostrar en OBS"}</span>
+          <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${chat.visible ? "bg-st-ok-strong" : "bg-st-faint/50"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${chat.visible ? "left-[18px]" : "left-0.5"}`} />
+          </span>
+        </button>
+      </div>
+
+      {error ? (
+        <div className="px-4 pt-3">
+          <StudioBanner tone="danger">{error}</StudioBanner>
+        </div>
+      ) : null}
+
+      <div className="grid gap-5 p-4 md:grid-cols-[auto_minmax(0,1fr)]">
+        {/* Vista previa: el lienzo completo, con la zona segura de Palmstreet marcada */}
+        <div className="flex flex-col items-center gap-2 md:sticky md:top-4 md:self-start">
+          <div
+            className="relative overflow-hidden rounded-lg border border-st-border bg-st-muted"
+            style={{ width: PREVIEW_W, height: OVERLAY_H * scale }}
+            aria-label="Vista previa de la pantalla"
+          >
+            <UnifiedChatKeyframes />
+            <div style={{ position: "absolute", left: 0, top: 0, width: OVERLAY_W, height: OVERLAY_H, transform: `scale(${scale})`, transformOrigin: "0 0" }}>
+              <div
+                className="border-[6px] border-dashed border-st-subtle/40"
+                style={{ position: "absolute", left: SAFE_ZONE.left, top: SAFE_ZONE.top, width: SAFE_ZONE.width, height: SAFE_ZONE.height, borderRadius: 18 }}
+              />
+              <div style={{ position: "absolute", left: box.left, right: box.right, top: box.top, bottom: box.bottom }}>
+                <ChatColumn items={previewItems} settings={{ ...view, lifeSec: 0 }} now={Date.now()} />
+              </div>
+            </div>
+          </div>
+          <span className="max-w-[190px] text-center text-[11px] text-st-subtle">
+            {live.length ? "Los últimos comentarios" : "Ejemplo"} · la raya punteada es la zona segura de Palmstreet
+          </span>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-5">
+          <section className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-st-text">Esquina</span>
+              <CornerPicker value={view.corner} onChange={(corner) => setting({ corner })} />
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-st-text">Qué comentarios</span>
+                <StudioSegmented<ChatPlatforms>
+                  value={view.platforms}
+                  onChange={(platforms) => setting({ platforms })}
+                  options={CHAT_PLATFORM_CHOICES.map((p) => ({ value: p.id, label: p.label }))}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-st-text">Tamaño de letra</span>
+                <StudioSegmented<ChatSize>
+                  value={view.size}
+                  onChange={(size) => setting({ size })}
+                  options={CHAT_SIZES.map((s) => ({ value: s.id, label: s.label }))}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-st-text">Cada comentario dura</span>
+                <StudioSegmented<number>
+                  value={CHAT_LIFETIMES.includes(view.lifeSec as (typeof CHAT_LIFETIMES)[number]) ? view.lifeSec : 30}
+                  onChange={(lifeSec) => setting({ lifeSec })}
+                  options={CHAT_LIFETIMES.map((s) => ({ value: s, label: s === 0 ? "Siempre" : `${s} s` }))}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="flex items-center justify-between text-xs font-medium text-st-text">
+                  Cuántos a la vez <span className="font-mono text-st-subtle">{view.maxVisible}</span>
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from({ length: CHAT_VISIBLE_MAX - CHAT_VISIBLE_MIN + 1 }, (_, i) => i + CHAT_VISIBLE_MIN).map((n) => (
+                    <StudioButton key={n} size="xs" variant={view.maxVisible === n ? "gold" : "secondary"} onClick={() => setting({ maxVisible: n })}>
+                      {n}
+                    </StudioButton>
+                  ))}
+                </div>
+              </div>
+
+              <Slider label="Ancho" min={CHAT_WIDTH_MIN} max={CHAT_WIDTH_MAX} value={view.width} onChange={(width) => setting({ width }, 350)} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Slider label="Separación de lado" max={CHAT_OFFSET_X_MAX} value={view.offsetX} onChange={(offsetX) => setting({ offsetX }, 350)} />
+                <Slider
+                  label={view.corner === "tl" || view.corner === "tr" ? "Separación de arriba" : "Separación de abajo"}
+                  max={CHAT_OFFSET_Y_MAX}
+                  value={view.offsetY}
+                  onChange={(offsetY) => setting({ offsetY }, 350)}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-1.5">
+            <Toggle
+              label="Pasar los de TikTok a Palmstreet"
+              hint="La tienda escribe «🎵 @usuario: comentario» en el chat de tu live de Palmstreet (si llegan varios van juntos; nunca votos ni comandos). Funciona aunque el chat en pantalla esté oculto. Necesita la extensión 0.13 con la página del live abierta en el Seller Hub."
+              on={view.relay}
+              onChange={() => setting({ relay: !view.relay })}
+            />
+            {view.relay ? (
+              <div className="flex flex-col gap-1.5 px-1 pt-1">
+                <span className="text-xs font-medium text-st-text">Un mensaje como máximo cada</span>
+                <StudioSegmented<number>
+                  value={view.relayGapSec}
+                  onChange={(relayGapSec) => setting({ relayGapSec })}
+                  options={RELAY_SPEEDS.map((s) => ({ value: s.sec, label: s.label }))}
+                />
+                <span className="text-xs text-st-subtle">
+                  Si Palmstreet empieza a frenar o perder mensajes de la tienda, bájalo a Normal o Tranquilo.
+                </span>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="grid gap-2 sm:grid-cols-3">
+            <Toggle
+              label="Ocultar votos"
+              hint="Números sueltos (1, 2️⃣, B): encuestas y duelo."
+              on={view.hideNumbers}
+              onChange={() => setting({ hideNumbers: !view.hideNumbers })}
+            />
+            <Toggle
+              label="Ocultar comandos"
+              hint="Lo que empieza con «!». «!cuenta» y «!envio» nunca salen."
+              on={view.hideCommands}
+              onChange={() => setting({ hideCommands: !view.hideCommands })}
+            />
+            <Toggle label="Fotos" hint="La foto de cada quien con el ícono encima." on={view.showAvatars} onChange={() => setting({ showAvatars: !view.showAvatars })} />
+          </section>
+
+          <p className="text-xs text-st-subtle">
+            Entran los comentarios que llegan con el chat prendido: Palmstreet con la extensión abierta en el live y TikTok
+            cuando su conexión está al aire.
+          </p>
+        </div>
+      </div>
+    </StudioCard>
+  );
+}
+
+function CornerPicker({ value, onChange }: { value: ChatCorner; onChange: (c: ChatCorner) => void }) {
+  const pos: Record<ChatCorner, string> = { tl: "left-1.5 top-1.5", tr: "right-1.5 top-1.5", bl: "bottom-1.5 left-1.5", br: "bottom-1.5 right-1.5" };
+  return (
+    <div className="relative h-[148px] w-[84px] rounded-lg border-2 border-st-border bg-st-hover">
+      {CHAT_CORNERS.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          aria-label={c.label}
+          aria-pressed={value === c.id}
+          title={c.label}
+          onClick={() => onChange(c.id)}
+          className={cn(
+            "absolute h-9 w-7 rounded-md border-2 transition-colors",
+            pos[c.id],
+            value === c.id ? "border-st-gold bg-st-gold-soft shadow-st-xs" : "border-st-border bg-st-surface hover:border-st-subtle/50"
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Slider({ label, value, onChange, min = 0, max }: { label: string; value: number; onChange: (v: number) => void; min?: number; max: number }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="flex items-center justify-between text-xs font-medium text-st-text">
+        {label} <span className="font-mono text-st-subtle">{value} px</span>
+      </span>
+      <input type="range" min={min} max={max} step={2} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-st-gold" />
+    </label>
+  );
+}
+
+function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onChange}
+      className="flex items-start justify-between gap-3 rounded-lg border border-st-border-soft px-3 py-2 text-left hover:bg-st-hover"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium text-st-text">{label}</span>
+        <span className="text-xs text-st-subtle">{hint}</span>
+      </span>
+      <span aria-hidden className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-st-ok-strong" : "bg-st-faint/50"}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+      </span>
+    </button>
+  );
+}

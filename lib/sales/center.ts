@@ -99,7 +99,7 @@ export type SaleBuyer = {
   /** Ciudad, estado de su dirección de envío (si la dejó en /envio). */
   address: string | null;
   /** Sus cuentas (Palmstreet, web, invitado); con 2+ se puede «Separar». */
-  identities: { key: string; label: string; kind: "ps" | "u" | "g" }[];
+  identities: { key: string; label: string; kind: "ps" | "u" | "g" | "tt" }[];
   /** Dirección y guía abierta (lib/shipping/salesShipping): Pedidos manda link, arma la guía y la marca enviada. */
   shipping: BuyerShipping | null;
 };

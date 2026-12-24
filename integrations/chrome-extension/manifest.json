@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Ohara Live — Palmstreet",
-  "version": "0.11.0",
-  "description": "Lee el chat y las órdenes del broadcast de Palmstreet y los manda a Ohara (cola de compras, encuestas…), llena las guías de J&T y deja escrito el link de envío en el chat del comprador (no lo envía).",
+  "version": "0.14.0",
+  "description": "Lee el chat y las órdenes del broadcast de Palmstreet y los manda a Ohara (cola de compras, encuestas…), llena las guías de J&T, deja escrito el link de envío en el chat del comprador (no lo envía) y avisa a Ohara cuando abres TikTok Shop / TikTok Studio.",
   "permissions": [
     "storage",
     "alarms",
@@ -15,7 +15,14 @@
     "https://*.vercel.app/*",
     "http://localhost/*",
     "http://127.0.0.1/*",
-    "https://vip.jtjms-mx.com/*"
+    "https://vip.jtjms-mx.com/*",
+    "https://seller-mx.tiktok.com/*",
+    "https://seller-us.tiktok.com/*",
+    "https://seller.tiktokglobalshop.com/*",
+    "https://seller.tiktokshop.com/*",
+    "https://shop.tiktok.com/*",
+    "https://livecenter.tiktok.com/*",
+    "https://www.tiktok.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -36,7 +43,8 @@
         "https://seller.palmstreet.com/*"
       ],
       "js": [
-        "content.js"
+        "content.js",
+        "ps-relay.js"
       ],
       "run_at": "document_start"
     },
@@ -73,6 +81,36 @@
       ],
       "js": [
         "jt-fill.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://seller-mx.tiktok.com/*",
+        "https://seller-us.tiktok.com/*",
+        "https://seller.tiktokglobalshop.com/*",
+        "https://seller.tiktokshop.com/*",
+        "https://shop.tiktok.com/streamer/*",
+        "https://livecenter.tiktok.com/*"
+      ],
+      "js": [
+        "tiktok-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://seller-mx.tiktok.com/*",
+        "https://seller-us.tiktok.com/*",
+        "https://seller.tiktokglobalshop.com/*",
+        "https://seller.tiktokshop.com/*",
+        "https://shop.tiktok.com/streamer/*",
+        "https://livecenter.tiktok.com/*",
+        "https://www.tiktok.com/tiktokstudio*"
+      ],
+      "js": [
+        "tiktok-content.js"
       ],
       "run_at": "document_idle"
     }

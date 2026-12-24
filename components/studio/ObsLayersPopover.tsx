@@ -15,6 +15,7 @@ import {
   Tag,
   Vote,
   X,
+  MessagesSquare,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioButton, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
@@ -100,6 +101,8 @@ export default function ObsLayersPopover({
   onToggleColorBreak,
   wordGameActive = false,
   onToggleWordGame,
+  chatOnScreen = false,
+  onToggleChat,
   queue,
   streamAct,
   streamBusy,
@@ -120,6 +123,9 @@ export default function ObsLayersPopover({
   onToggleColorBreak: () => void;
   wordGameActive?: boolean;
   onToggleWordGame?: () => void;
+  /** Chat de Palmstreet + TikTok en pantalla (Efectos → Chat en pantalla). */
+  chatOnScreen?: boolean;
+  onToggleChat?: () => void;
   queue: QueueInfo | null;
   streamAct?: Act;
   streamBusy?: string | null;
@@ -138,7 +144,8 @@ export default function ObsLayersPopover({
     (pollOnScreen ? 1 : 0) +
     (duelActive ? 1 : 0) +
     (colorBreakActive ? 1 : 0) +
-    (wordGameActive ? 1 : 0);
+    (wordGameActive ? 1 : 0) +
+    (chatOnScreen ? 1 : 0);
 
   const position =
     queueView === "mini"
@@ -292,6 +299,18 @@ export default function ObsLayersPopover({
             disabled={actionLoading === "counters-enabled"}
             onToggle={onToggleCounters}
           />
+
+          {/* Chat de las dos plataformas */}
+          {onToggleChat ? (
+            <SwitchRow
+              icon={MessagesSquare}
+              label="Chat en pantalla"
+              sub={chatOnScreen ? "Palmstreet + TikTok en OBS" : "Oculto · ajustes en Efectos"}
+              checked={chatOnScreen}
+              disabled={actionLoading === "chat-visible"}
+              onToggle={onToggleChat}
+            />
+          ) : null}
 
           {/* 4. Encuesta (si hay alguna activa o en pantalla) */}
           {focusPoll && streamAct ? (

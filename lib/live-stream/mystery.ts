@@ -1682,7 +1682,8 @@ export async function getMysteryHealth(overlayToken: string | null, preloaded?: 
     sandbox
       ? Promise.resolve(null)
       : prisma.liveStreamLive.findFirst({
-          where: { liveId: { not: LIVE_SANDBOX_LIVE_ID } },
+          // La extensión de Chrome = Palmstreet (los lives de TikTok llegan por el worker).
+          where: { platform: "palmstreet", liveId: { not: LIVE_SANDBOX_LIVE_ID } },
           orderBy: { lastSeenAt: "desc" },
           select: { liveId: true, lastSeenAt: true, endedAt: true },
         }),

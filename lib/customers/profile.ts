@@ -9,6 +9,8 @@ import { berryStatement } from "@/lib/berries";
 import { platformHistoryOf } from "@/lib/palmstreet/orderExport";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
+import { TIKTOK } from "@/lib/tiktok/liveLog";
+import { tiktokIdentityKey, tiktokPeople, tiktokUserIdsOf } from "@/lib/tiktok/people";
 import type { AddressInput } from "@/lib/shipping/address";
 import { pickAddress } from "@/lib/shipping/links";
 import { chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "@/lib/shipping/merge";
@@ -16,7 +18,7 @@ import { lookupPostalCode, matchColonia } from "@/lib/shipping/postal";
 
 /**
  * Lo que la app sabe de cada cliente, de todas sus cuentas juntas: compras
- * (lib/sales/center), chat, perfil de Muse (LiveViewer), VIP, dirección y guías.
+ * (lib/sales/center), chat (Palmstreet y TikTok), perfil de Muse (LiveViewer), VIP, dirección y guías.
  * Solo ADMIN. La dirección y el contacto nunca salen hacia Muse.
  */
 
@@ -157,7 +159,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
  * en Clientes), así que una persona que solo platica también tiene ficha.
  */
 export async function listCustomers(): Promise<{ customers: CustomerListItem[]; vips: CustomerVip[] }> {
-  const [{ sales }, vips, addresses, viewers] = await Promise.all([
+  const [{ sales }, vips, addresses, viewers, tiktok] = await Promise.all([
     loadSales(null, { includeShipping: false }),
     listVips(),
     prisma.shippingAddress.findMany({ where: { platform: PALMSTREET }, select: { buyerKey: true } }),
@@ -176,8 +178,13 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
         ownerNotes: true,
       },
     }),
+    tiktokPeople(),
   ]);
-  await ensureCustomers(viewers.map((row) => ({ key: `ps:${row.viewerKey}`, label: row.username, avatarUrl: row.avatarUrl })));
+  await ensureCustomers([
+    ...viewers.map((row) => ({ key: `ps:${row.viewerKey}`, label: row.username, avatarUrl: row.avatarUrl })),
+    // La gente de TikTok LIVE (comentó o regaló): su propia identidad, con su ícono.
+    ...tiktok.map((row) => ({ key: tiktokIdentityKey(row.userId), label: row.username, avatarUrl: row.avatarUrl })),
+  ]);
   const customers = await prisma.customer.findMany({
     where: { mergedIntoId: null },
     select: { id: true, name: true, avatarUrl: true, ownerNotes: true, identities: { select: { key: true, label: true } } },
@@ -190,6 +197,7 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
   }
   const withAddress = new Set(addresses.map((row) => row.buyerKey));
   const viewerBy = new Map(viewers.map((row) => [row.viewerKey, row]));
+  const tiktokBy = new Map(tiktok.map((row) => [row.userId, row]));
 
   // Índices O(1) para cruzar VIPs contra clientes sin bucles cuadráticos.
   const vipsByUserId = new Map<string, LiveStreamVipRow[]>();
@@ -232,25 +240,30 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
         .map((key) => viewerBy.get(key))
         .filter((row): row is NonNullable<typeof row> => Boolean(row))
         .sort((a, b) => b.messageCount - a.messageCount);
-      const lastSeen = seen.map((row) => row.lastSeenAt.getTime()).sort((a, b) => b - a)[0];
-      const firstSeen = seen.map((row) => row.firstSeenAt.getTime()).sort((a, b) => a - b)[0];
+      const onTiktok = tiktokUserIdsOf(customer.identities)
+        .map((userId) => tiktokBy.get(userId))
+        .filter((row): row is NonNullable<typeof row> => Boolean(row));
+      const seenAt = [...seen, ...onTiktok];
+      const lastSeen = seenAt.map((row) => row.lastSeenAt.getTime()).sort((a, b) => b - a)[0];
+      const firstSeen = seenAt.map((row) => row.firstSeenAt.getTime()).sort((a, b) => a - b)[0];
       const optOut = seen.some((row) => row.optOut);
       const summary = optOut ? null : seen.map((row) => normalizeViewerProfile(row.profile)?.summary).find(Boolean) ?? null;
       return {
         id: customer.id,
         name: customer.name,
-        avatarUrl: customer.avatarUrl ?? seen.find((row) => row.avatarUrl)?.avatarUrl ?? null,
+        avatarUrl: customer.avatarUrl ?? seenAt.find((row) => row.avatarUrl)?.avatarUrl ?? null,
         identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
         stats: statsOf(salesBy.get(`c:${customer.id}`) ?? []),
         vip: isVip,
         hasAddress: ps.viewerKeys.some((key) => withAddress.has(key)),
         hasMuse: Boolean(summary),
-        messages: seen.reduce((sum, row) => sum + row.messageCount, 0),
+        messages: seen.reduce((sum, row) => sum + row.messageCount, 0) + onTiktok.reduce((sum, row) => sum + row.messages, 0),
         lastSeenAt: lastSeen ? new Date(lastSeen).toISOString() : null,
         hasNotes: Boolean(customer.ownerNotes),
         museSummary: summary,
         museNotes: seen.some((row) => row.ownerNotes),
-        lives: seen.reduce((max, row) => Math.max(max, row.livesCount), 0),
+        // Lives de Palmstreet y de TikTok son distintos: se suman.
+        lives: seen.reduce((max, row) => Math.max(max, row.livesCount), 0) + onTiktok.reduce((max, row) => Math.max(max, row.lives), 0),
         firstSeenAt: firstSeen ? new Date(firstSeen).toISOString() : null,
         optOut,
       };
@@ -315,8 +328,10 @@ export async function customerProfile(id: number) {
     ],
   };
   const hasPs = ps.userIds.length > 0 || ps.names.length > 0;
+  const tiktokIds = tiktokUserIdsOf(customer.identities);
+  const tiktokChatWhere = { platform: TIKTOK, kind: "chat", userId: { in: tiktokIds } };
 
-  const [{ sales: mine }, vips, viewers, addresses, shipments, chat, chatCount, users] = await Promise.all([
+  const [{ sales: mine }, vips, viewers, addresses, shipments, psChat, chatCount, users, ttChat, ttChatCount, ttPeople] = await Promise.all([
     loadSales(null, { customerId: customer.id, includeShipping: false }),
     listVips(),
     ps.viewerKeys.length
@@ -345,18 +360,40 @@ export async function customerProfile(id: number) {
     webUserIds.length
       ? prisma.user.findMany({ where: { id: { in: webUserIds } }, select: { id: true, name: true, image: true } })
       : Promise.resolve([]),
+    tiktokIds.length
+      ? prisma.liveStreamEvent.findMany({
+          where: tiktokChatWhere,
+          orderBy: { id: "desc" },
+          take: 300,
+          select: { id: true, liveId: true, username: true, text: true, createdAt: true },
+        })
+      : Promise.resolve([]),
+    tiktokIds.length ? prisma.liveStreamEvent.count({ where: tiktokChatWhere }) : Promise.resolve(0),
+    tiktokPeople(tiktokIds),
   ]);
+  // Chat de las dos plataformas en una sola lista (lo más nuevo primero), cada mensaje con la suya.
+  const chat = [
+    ...psChat.map((row) => ({ ...row, platform: PALMSTREET as "palmstreet" | "tiktok" })),
+    ...ttChat.map((row) => ({ ...row, platform: TIKTOK as "palmstreet" | "tiktok" })),
+  ]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 300);
 
   const myVips = vipsOf(vips, ps);
   // Sus Berries (/perfil): solo para ver; dar o quitar va en Studio → Berries → Saldos.
   const berries = await berryStatement(customer.id, new Date(), 6).catch(() => null);
   // Historial completo de Palmstreet (export de órdenes): desde antes de que Ohara leyera el live.
   const platformHistory = await platformHistoryOf(ps);
-  const liveIds = Array.from(new Set(chat.map((row) => row.liveId).filter((v): v is string => Boolean(v))));
-  const lives = liveIds.length
-    ? await prisma.liveStreamLive.findMany({ where: { platform: PALMSTREET, liveId: { in: liveIds } }, select: { liveId: true, firstSeenAt: true } })
+  const liveIdsOf = (platform: string) =>
+    Array.from(new Set(chat.filter((row) => row.platform === platform).map((row) => row.liveId).filter((v): v is string => Boolean(v))));
+  const livePairs = [
+    { platform: PALMSTREET, liveId: { in: liveIdsOf(PALMSTREET) } },
+    { platform: TIKTOK, liveId: { in: liveIdsOf(TIKTOK) } },
+  ].filter((pair) => pair.liveId.in.length);
+  const lives = livePairs.length
+    ? await prisma.liveStreamLive.findMany({ where: { OR: livePairs }, select: { platform: true, liveId: true, firstSeenAt: true } })
     : [];
-  const liveStart = new Map(lives.map((row) => [row.liveId, row.firstSeenAt.toISOString()]));
+  const liveStart = new Map(lives.map((row) => [`${row.platform}:${row.liveId}`, row.firstSeenAt.toISOString()]));
 
   const viewer = viewers.sort((a, b) => b.messageCount - a.messageCount)[0] ?? null;
   const address = addresses[0] ?? null;
@@ -409,7 +446,20 @@ export async function customerProfile(id: number) {
       const viewerKey = identity.key.slice(3);
       return { userId: viewerKey.startsWith("name:") ? null : viewerKey, username: identity.label };
     })(),
-    stats: { ...statsOf(mine), messages: chatCount, lives: viewers.reduce((max, row) => Math.max(max, row.livesCount), 0) },
+    /** Cuenta de TikTok principal (la de más mensajes). */
+    tiktok: (() => {
+      const best = [...ttPeople].sort((a, b) => b.messages - a.messages)[0];
+      const identity = best
+        ? customer.identities.find((i) => i.key === tiktokIdentityKey(best.userId))
+        : customer.identities.find((i) => i.key.startsWith("tt:"));
+      if (!identity) return null;
+      return { userId: identity.key.slice(3), username: identity.label };
+    })(),
+    stats: {
+      ...statsOf(mine),
+      messages: chatCount + ttChatCount,
+      lives: viewers.reduce((max, row) => Math.max(max, row.livesCount), 0) + ttPeople.reduce((max, row) => Math.max(max, row.lives), 0),
+    },
     vip: myVips.length
       ? {
           active: myVips.some((vip) => isVipActive(vip)),
@@ -465,8 +515,9 @@ export async function customerProfile(id: number) {
     platformHistory,
     chat: chat.map((row) => ({
       id: row.id,
+      platform: row.platform,
       liveId: row.liveId,
-      liveStartedAt: row.liveId ? liveStart.get(row.liveId) ?? null : null,
+      liveStartedAt: row.liveId ? liveStart.get(`${row.platform}:${row.liveId}`) ?? null : null,
       username: row.username,
       text: row.text,
       at: row.createdAt.toISOString(),

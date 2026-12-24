@@ -167,6 +167,7 @@ const normalizeChatFeed = (raw: unknown): LiveOverlayChatItem[] => {
       text,
       receivedAt:
         typeof r.receivedAt === "string" ? r.receivedAt : new Date(0).toISOString(),
+      ...(r.platform === "palmstreet" || r.platform === "tiktok" ? { platform: r.platform } : {}),
     });
   }
   return items.slice(-LIVE_OVERLAY_CHAT_FEED_MAX);
@@ -522,7 +523,8 @@ type PersistPayload = {
   scenes: LiveOverlayScene[];
   bracket: LiveOverlayBracket | null;
   videoClips: LiveOverlayVideoClip[];
-  chatFeed: LiveOverlayChatItem[];
+  /** undefined = no se toca la columna (el chat se agrega aparte, atómico: appendLiveOverlayChatItems). */
+  chatFeed?: LiveOverlayChatItem[];
   likeCount: number;
   viewerCount: number;
   battle: LiveOverlayBattleConfig;
@@ -543,7 +545,7 @@ const persist = async (
       ? Prisma.JsonNull
       : (next.bracket as unknown as Prisma.InputJsonValue);
   const videoClipsJson = next.videoClips as unknown as Prisma.InputJsonValue;
-  const chatFeedJson = next.chatFeed as unknown as Prisma.InputJsonValue;
+  const chatFeedJson = (next.chatFeed ?? []) as unknown as Prisma.InputJsonValue;
   const battleJson = next.battle as unknown as Prisma.InputJsonValue;
   const likeCount = Math.max(0, Math.trunc(next.likeCount));
   const viewerCount = Math.max(0, Math.trunc(next.viewerCount));
@@ -570,7 +572,7 @@ const persist = async (
       scenes: scenesJson,
       bracket: bracketJson,
       videoClips: videoClipsJson,
-      chatFeed: chatFeedJson,
+      ...(next.chatFeed !== undefined ? { chatFeed: chatFeedJson } : {}),
       likeCount,
       viewerCount,
       battle: battleJson,
@@ -631,7 +633,8 @@ const updateState = async (
     scenes: patch.scenes ?? current.scenes,
     bracket: patch.bracket !== undefined ? patch.bracket : current.bracket,
     videoClips: patch.videoClips ?? current.videoClips,
-    chatFeed: patch.chatFeed ?? current.chatFeed,
+    // Solo si el cambio lo toca: reescribirlo con lo leído borraría un mensaje que llegó en medio.
+    chatFeed: patch.chatFeed,
     likeCount: patch.likeCount ?? current.likeCount,
     viewerCount: patch.viewerCount ?? current.viewerCount,
     battle: patch.battle ?? current.battle,
@@ -880,7 +883,7 @@ export const clearLiveOverlayScenes = (token: string) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
     counters: state.counters,
-    scenes: state.scenes.filter((s) => s.type === "roulette" || s.type === "gallery").map((s) => ({ ...s, visible: false })),
+    scenes: state.scenes.filter((s) => s.type === "roulette" || s.type === "gallery" || s.type === "chat").map((s) => ({ ...s, visible: false })),
   }));
 
 /**
@@ -1024,23 +1027,44 @@ export const triggerLiveOverlayAlert = (
     };
   });
 
-/** Agrega un mensaje al feed de chat (recorta al máximo definido). */
-export const appendLiveOverlayChatItem = (
+/**
+ * Agrega mensajes al feed de chat del overlay (chat unificado: lib/live-overlay/unifiedChatServer.ts). ATÓMICO: un
+ * solo UPDATE que toca SOLO la columna chatFeed y se queda con los últimos LIVE_OVERLAY_CHAT_FEED_MAX; así llegan
+ * Palmstreet y TikTok a la vez sin pisarse ni pisar escenas/contadores (updateState reescribe la fila completa).
+ */
+export const appendLiveOverlayChatItems = async (
   token: string,
-  item: { user: string; avatar?: string; text: string }
-) =>
-  updateState(token, (state) => ({
-    chatFeed: [
-      ...state.chatFeed,
-      {
-        id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        user: item.user,
-        avatar: item.avatar ?? "",
-        text: item.text.slice(0, 300),
-        receivedAt: new Date().toISOString(),
-      },
-    ].slice(-LIVE_OVERLAY_CHAT_FEED_MAX),
+  items: Omit<LiveOverlayChatItem, "id" | "receivedAt">[]
+): Promise<number> => {
+  if (!items.length) return 0;
+  const now = Date.now();
+  const rows: LiveOverlayChatItem[] = items.map((item, i) => ({
+    id: `chat-${now}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+    user: item.user.slice(0, 60),
+    avatar: item.avatar ?? "",
+    text: item.text.slice(0, 300),
+    receivedAt: new Date(now).toISOString(),
+    ...(item.platform ? { platform: item.platform } : {}),
   }));
+  const json = JSON.stringify(rows);
+  const updated = await prisma.$executeRaw`
+    UPDATE "LiveOverlayState"
+    SET "chatFeed" = (
+      SELECT COALESCE(jsonb_agg(elem ORDER BY ord), '[]'::jsonb)
+      FROM (
+        SELECT elem, ord
+        FROM jsonb_array_elements(
+          (CASE WHEN jsonb_typeof("chatFeed"::jsonb) = 'array' THEN "chatFeed"::jsonb ELSE '[]'::jsonb END)
+            || ${json}::jsonb
+        ) WITH ORDINALITY AS t(elem, ord)
+        ORDER BY ord DESC
+        LIMIT ${LIVE_OVERLAY_CHAT_FEED_MAX}
+      ) last
+    ),
+    "updatedAt" = NOW()
+    WHERE token = ${token}`;
+  return updated ? rows.length : 0;
+};
 
 /** Fija el contador de likes al total acumulado que reporta TikTok. */
 export const setLiveOverlayLikeCount = (token: string, total: number) =>
@@ -1143,7 +1167,8 @@ export const clearLiveOverlayTikTokInteraction = async (
   token: string
 ): Promise<LiveOverlayState> => {
   await updateState(token, (state) => ({
-    chatFeed: [],
+    // Solo se van los de TikTok: los de Palmstreet siguen en el chat unificado.
+    chatFeed: state.chatFeed.filter((item) => item.platform && item.platform !== "tiktok"),
     likeCount: 0,
     viewerCount: 0,
     scenes: state.scenes.filter((s) => s.type !== "alert"),

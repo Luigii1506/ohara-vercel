@@ -6,6 +6,8 @@ import { saveRecordings } from "@/lib/live-stream/recordings";
 import { savePlatformAddresses } from "@/lib/shipping/platformImport";
 import { applyJtOrders } from "@/lib/shipping/board";
 import { importOrderExportFromUrl, OrderExportError } from "@/lib/palmstreet/orderExport";
+import { saveTikTokCaptures, tiktokLiveSeen, tiktokPluginConfig } from "@/lib/tiktok/sellerCapture";
+import { relayPushUrl } from "@/lib/tiktok/relayPush";
 import { saveBalanceEntries, saveShowStats } from "@/lib/palmstreet/liveStats";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
@@ -24,6 +26,10 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
  *                                  o { platform, showStats: [{ liveId, stats, money, … }] } (números de cada live,
  *                                    lib/palmstreet/liveStats)
  *                                  o { platform, balance: { rows } } (movimientos del saldo de Payout, lib/palmstreet/liveStats)
+ *                                  o { platform, tiktokLive: { username, roomId } } (el plugin vio que estás en vivo en
+ *                                    TikTok → el worker se conecta ya) y/o { tiktokCapture: [...] } («modo aprender»:
+ *                                    respuestas de órdenes/live LIMPIAS, lib/tiktok/sellerCapture)
+ *   GET  → { ok, tiktok: { username, watch } } (para que el plugin sepa qué cuenta de TikTok vigilar)
  *
  * Auth: `Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`.
  */
@@ -37,7 +43,8 @@ const MAX_BODY_BYTES = 4_000_000;
 export async function GET(request: NextRequest) {
   const denied = authorizeLiveStreamIngest(request);
   if (denied) return denied;
-  return NextResponse.json({ ok: true });
+  // relayUrl = canal del worker para que la extensión reciba al instante los comentarios de TikTok (lib/tiktok/relayPush.ts).
+  return NextResponse.json({ ok: true, tiktok: await tiktokPluginConfig(), relayUrl: relayPushUrl() });
 }
 
 export async function POST(request: NextRequest) {
@@ -65,6 +72,19 @@ export async function POST(request: NextRequest) {
   }
   if (body.liveId !== undefined && body.liveId !== null && !/^[A-Za-z0-9_-]{1,120}$/.test(String(body.liveId))) {
     return NextResponse.json({ error: "liveId inválido" }, { status: 400 });
+  }
+
+  // TikTok (extensión 0.12.0): «estás en vivo» y «modo aprender» de TikTok Shop.
+  const tiktok = body as { tiktokLive?: unknown; tiktokCapture?: unknown };
+  if (tiktok.tiktokLive || Array.isArray(tiktok.tiktokCapture)) {
+    try {
+      const capture = Array.isArray(tiktok.tiktokCapture) ? await saveTikTokCaptures(tiktok.tiktokCapture) : null;
+      if (tiktok.tiktokLive) await tiktokLiveSeen(tiktok.tiktokLive);
+      return NextResponse.json({ ok: true, ...(capture ? { tiktokCapture: capture } : {}) });
+    } catch (error) {
+      console.error("[live-stream] tiktok failed:", error);
+      return NextResponse.json({ error: "No se pudo guardar lo de TikTok" }, { status: 500 });
+    }
   }
 
   // Repeticiones (portal del vendedor): no tocan el live ni su latido.

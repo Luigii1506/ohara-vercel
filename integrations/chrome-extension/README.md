@@ -151,6 +151,43 @@ En el popup: «Export de órdenes (teléfonos)» con la última vez. Para forzar
 - En el popup: «Números de los lives» y «Saldo (Payout)». Forzar ya: en la consola del Seller Hub
   `localStorage.removeItem("oharaLiveScanAt"); localStorage.removeItem("oharaBalance")` y espera ~30 s.
 
+## TikTok: detectar tu live y «modo aprender» (v0.12.0)
+
+Los comentarios de TikTok LIVE NO pasan por la extensión: los lee el worker de Cloudflare (Eulerstream). La extensión
+hace dos cosas:
+
+- **Detecta tu live (automático, gratis)**: con el latido (cada minuto) le pregunta a TikTok si tu cuenta está en vivo
+  (`www.tiktok.com/api-live/user/room/?uniqueId=<tu @>`, la misma consulta que hace la página del perfil, desde tu
+  navegador: no gasta Eulerstream). Tu @ y si «Conectar sola» está prendido los da Ohara (`GET` de la ingesta, cada
+  15 min). En cuanto empiezas manda `{ tiktokLive: { username, roomId } }` (y lo repite cada 2 min mientras sigues en
+  vivo) → el worker se conecta en menos de un minuto y guarda el chat. No necesitas ninguna pestaña de TikTok abierta.
+  Si TikTok no contesta, el popup lo dice y queda de respaldo la revisión del worker (cada 20 min, y al momento cuando
+  empieza tu live de Palmstreet).
+- **Modo aprender** (`tiktok-hook.js`, mundo MAIN, solo Seller Center y LIVE Manager): copia las respuestas JSON de
+  órdenes y del live que la página YA pidió (no hace pedidos ni usa la sesión), las LIMPIA antes de salir (sin
+  dirección, teléfono, correo, pagos, tokens; solo la ruta, sin `?query`; nunca rutas de login, pagos o finanzas) y
+  las manda como `{ tiktokCapture: [...] }` → `LiveStreamEvent` `platform: "tiktok"`, `kind: "capture"` (30 días).
+  Sirven para construir el lector de compras de TikTok después del primer live real. Studio → Ajustes → TikTok
+  dice cuántas hay.
+- En el popup: «TikTok @x: EN VIVO / no estás en vivo» (última revisión) y «TikTok Shop (aprender): N respuestas».
+
+## TikTok → chat de Palmstreet (v0.13.0, al instante desde 0.14.0)
+
+`ps-relay.js` (en la página del broadcast del Seller Hub): si en Studio → Live Desk → Efectos → Chat en pantalla está
+prendido «Pasar los de TikTok a Palmstreet», pregunta a Ohara cada ~1.5 s (`POST /api/live/stream/relay`, misma llave)
+qué comentario de TikTok toca y lo **escribe y envía** en el chat del live desde la cuenta de la tienda:
+«🎵 @usuario: texto» (si llegaron varios, juntos en un mensaje; uno cada 2, 4 u 8 s como máximo, según el panel; nunca votos ni comandos).
+
+- Si estás escribiendo tú en el cuadro del chat, espera. Si no logra enviarlo, borra lo que escribió y avisa arriba a la
+  derecha de la página.
+- Encuentra el cuadro solo (placeholder tipo «chat / comentario / say something»); si no, **envía tú un mensaje con
+  Enter una vez** en esa página y aprende cuál es (se guarda en la extensión).
+- Dos pestañas o compus abiertas no repiten: el servidor aparta cada comentario una vez (`lib/tiktok/relay.ts`).
+- **0.14.0 = al instante**: la respuesta de Ohara trae `relayUrl` (link firmado del worker `/relay/<token>`, 24 h) y el
+  proceso de fondo abre ese WebSocket mientras hay una pestaña del broadcast abierta. El worker le avisa en cuanto llega
+  el comentario (~1 s) y la pestaña lo escribe aunque esté en segundo plano. Con el aviso conectado la pestaña ya no le
+  pregunta a Ohara; si se cae, vuelve sola a preguntar cada ~1.5 s y reconecta (espera hasta 30 s entre intentos).
+
 ## Servidor
 
 | Pieza | Archivo |

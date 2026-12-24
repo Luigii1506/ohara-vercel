@@ -94,10 +94,11 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     group: "archivo",
     href: "/studio/ajustes",
     label: "Ajustes",
-    hint: "Voz, overlay, extensión, modo claro u oscuro y herramientas",
+    hint: "Voz, TikTok, overlay, extensión, modo claro u oscuro y herramientas",
     tabs: [
       { href: "/studio/ajustes", label: "General" },
       { href: "/studio/ajustes/voz", label: "Voz del live" },
+      { href: "/studio/ajustes/tiktok", label: "TikTok" },
     ],
   },
 ];

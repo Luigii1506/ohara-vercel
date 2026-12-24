@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Sparkles, StickyNote, Users } from "lucide-react";
+import { Ban, ChevronRight, Crown, Link2, FolderOpen, MapPin, RefreshCw, Sparkles, StickyNote, Users } from "lucide-react";
+import { PlatformIcon } from "@/components/live-stream/PlatformIcon";
 import { Avatar } from "@/components/live-stream/ui";
 import VipDrawer from "@/components/customers/VipDrawer";
 import MergeCompareDrawer, { type MergeCandidates } from "@/components/customers/MergeCompareDrawer";
@@ -31,7 +32,7 @@ import { useIsDesktopNow } from "@/components/oh/useMedia";
  * Tocar = su ficha. Aquí viven los VIPs y desde la ficha se une a la gente.
  */
 
-type Filter = "all" | "buyers" | "toShip" | "vip" | "chat" | "notes" | "optout";
+type Filter = "all" | "buyers" | "toShip" | "vip" | "chat" | "tiktok" | "notes" | "optout";
 type Sort = "recent" | "spent" | "chat" | "lives" | "new";
 
 const FILTERS: { key: Filter; label: string }[] = [
@@ -40,6 +41,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "toShip", label: "Por enviar" },
   { key: "vip", label: "VIP" },
   { key: "chat", label: "En el chat" },
+  { key: "tiktok", label: "TikTok" },
   { key: "notes", label: "Con notas" },
   { key: "optout", label: "!olvidame" },
 ];
@@ -60,7 +62,9 @@ const matches = (c: CustomerListItem, filter: Filter) =>
         ? c.vip
         : filter === "chat"
           ? c.messages > 0
-          : filter === "notes"
+          : filter === "tiktok"
+            ? c.identities.some((i) => i.kind === "tt")
+            : filter === "notes"
             ? c.hasNotes || c.museNotes
             : filter === "optout"
               ? c.optOut
@@ -277,7 +281,7 @@ export default function CustomersClient() {
             label="Filtrar clientes"
             value={filter}
             onChange={setFilter}
-            options={FILTERS.filter((f) => f.key !== "optout" || counts.optout > 0 || filter === "optout").map((f) => ({
+            options={FILTERS.filter((f) => (f.key !== "optout" && f.key !== "tiktok") || counts[f.key] > 0 || filter === f.key).map((f) => ({
               value: f.key,
               label: f.label,
               count: counts[f.key],
@@ -375,7 +379,7 @@ export default function CustomersClient() {
   );
 }
 
-const KIND_LABEL = { ps: "Palmstreet", u: "cuenta web", g: "invitado" } as const;
+const KIND_LABEL = { ps: "Palmstreet", u: "cuenta web", g: "invitado", tt: "TikTok" } as const;
 
 function DuplicatesCard({
   groups,
@@ -435,7 +439,8 @@ function DuplicatesCard({
 
 function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
   const onPalmstreet = c.identities.some((i) => i.kind === "ps");
-  const onFolder = c.identities.some((i) => i.kind !== "ps");
+  const onTiktok = c.identities.some((i) => i.kind === "tt");
+  const onFolder = c.identities.some((i) => i.kind === "u" || i.kind === "g");
   const seen = ago(c.stats.lastSaleAt ?? c.lastSeenAt);
   return (
     <Link
@@ -453,11 +458,8 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <b className="truncate text-sm font-semibold text-st-ink">{c.name}</b>
-          {onPalmstreet && (
-            <span title="Palmstreet" className="shrink-0">
-              <Radio className="h-3 w-3 text-st-live-ink" aria-label="Palmstreet" />
-            </span>
-          )}
+          {onPalmstreet && <PlatformIcon platform="palmstreet" className="h-3 w-3" />}
+          {onTiktok && <PlatformIcon platform="tiktok" className="h-3 w-3" />}
           {onFolder && (
             <span title="Carpeta" className="shrink-0">
               <FolderOpen className="h-3 w-3 text-st-info-ink" aria-label="Carpeta" />
@@ -531,7 +533,8 @@ function CustomersTable({ customers }: { customers: CustomerListItem[] }) {
         {customers.map((c) => {
           const href = `/studio/clientes/${c.id}`;
           const onPalmstreet = c.identities.some((i) => i.kind === "ps");
-          const onFolder = c.identities.some((i) => i.kind !== "ps");
+          const onTiktok = c.identities.some((i) => i.kind === "tt");
+          const onFolder = c.identities.some((i) => i.kind === "u" || i.kind === "g");
           return (
             <tr key={c.id} className={`${STUDIO_TR} cursor-pointer`} onClick={() => router.push(href)}>
               <td className={STUDIO_TD}>
@@ -549,7 +552,8 @@ function CustomersTable({ customers }: { customers: CustomerListItem[] }) {
                       <Link href={href} onClick={(e) => e.stopPropagation()} className="truncate font-semibold text-st-ink hover:underline">
                         {c.name}
                       </Link>
-                      {onPalmstreet ? <Radio className="h-3 w-3 shrink-0 text-st-live-ink" aria-label="Palmstreet" /> : null}
+                      {onPalmstreet ? <PlatformIcon platform="palmstreet" className="h-3 w-3" /> : null}
+                      {onTiktok ? <PlatformIcon platform="tiktok" className="h-3 w-3" /> : null}
                       {onFolder ? <FolderOpen className="h-3 w-3 shrink-0 text-st-info-ink" aria-label="Carpeta" /> : null}
                       {c.hasMuse ? <Sparkles className="h-3 w-3 shrink-0 text-st-subtle" aria-label="Perfil de Muse" /> : null}
                       {c.hasAddress ? <MapPin className="h-3 w-3 shrink-0 text-st-ok-ink" aria-label="Tiene dirección" /> : null}

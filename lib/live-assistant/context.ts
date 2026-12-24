@@ -8,7 +8,23 @@ import { loadOrderQueue } from "@/lib/live-stream/orderQueue";
 import { getOverlayPoll } from "@/lib/live-stream/polls";
 import { getVipMatcher } from "@/lib/live-stream/vips";
 import { isPlatformVoided } from "@/lib/live-stream/types";
-import { ASSISTANT_EVENT_KINDS, EVENT_SELECT, ago, at, clock, dayLabel, lineForMuse, mentionsAssistant, optOutKeys, toLines, viewerKeyOf } from "./chat";
+import { findTikTokPerson, tiktokPersonLines, tiktokPersonWhere } from "./tiktokPeople";
+import {
+  EVENT_SELECT,
+  TIKTOK_PLATFORM,
+  ago,
+  at,
+  chatBetweenWhere,
+  clock,
+  dayLabel,
+  lineForMuse,
+  liveEventsWhere,
+  mentionsAssistant,
+  optOutKeys,
+  shortWho,
+  toLines,
+  viewerKeyOf,
+} from "./chat";
 import { getAssistantConfig, isAssistantReadOnly, personaOf } from "./config";
 import { currentLive, refreshCurrentDigestIfStale } from "./run";
 import { liveNumbers } from "./rankings";
@@ -27,6 +43,7 @@ const P = ASSISTANT_PLATFORM;
 const GUIDE = [
   `Cómo usar esto: tú eres ${ASSISTANT_NAME}, el compa de Ohara en su live (así te dice el chat); Ohara te habla por voz mientras transmite. Contesta corto (1–3 frases), natural y con humor; no leas esto en voz alta completo.`,
   `Solo Ohara te escucha: él lee en voz alta tus respuestas al chat. Las líneas 🤖 son respuestas TUYAS que él ya leyó en el stream: no repitas chistes, datos ni saludos que ya diste, y fíjate cómo reaccionó el chat para saber qué funcionó. Las líneas 🎙️ son lo que dijo Ohara (no tú).`,
+  "Ohara transmite a la vez en Palmstreet y TikTok (mismo video). Las líneas «🎵 TikTok @x» son de TikTok: salúdalos como «la banda de TikTok» si quieres, pero un @ de TikTok y uno de Palmstreet que se llaman igual no son por fuerza la misma persona. La gente de TikTok no tiene perfil ni compras todavía (quien_es te dice lo que escribió).",
   "Las bromas de alguien: con cariño, usando su perfil y el lore; nunca de salud, cuerpo, religión, política, sexualidad, dinero o familia. Si algo no viene aquí, dilo en vez de inventar.",
 ].join("\n");
 
@@ -159,7 +176,7 @@ export async function liveNow(): Promise<string> {
   // Últimos mensajes + gente activa (últimos 15 min) con mini perfil.
   const optOut = await optOutKeys(P);
   const recentRows = await prisma.liveStreamEvent.findMany({
-    where: { platform: P, liveId: live.liveId, kind: { in: ASSISTANT_EVENT_KINDS } },
+    where: await liveEventsWhere(P, live.liveId),
     orderBy: { id: "desc" },
     take: 400,
     select: EVENT_SELECT,
@@ -181,7 +198,7 @@ export async function liveNow(): Promise<string> {
   }
 
   if (recent.length) {
-    out.push("", `## Últimos mensajes (con lo que dijo Ohara en voz)`);
+    out.push("", `## Últimos mensajes (con lo que dijo Ohara en voz; «🎵 TikTok» = del live de TikTok)`);
     for (const line of recent.slice(-30)) out.push(lineForMuse(line, now));
   }
 
@@ -195,11 +212,17 @@ export async function liveNow(): Promise<string> {
   if (live.online) {
     const since = now.getTime() - 15 * 60 * 1000;
     const counts = new Map<string, number>();
+    const tiktokCounts = new Map<string, number>();
     for (const line of recent) {
       if (line.at.getTime() < since || line.kind !== "chat") continue;
+      if (line.platform === TIKTOK_PLATFORM) {
+        tiktokCounts.set(line.username, (tiktokCounts.get(line.username) ?? 0) + 1);
+        continue;
+      }
       const key = viewerKeyOf(line);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
+    const tiktokActive = Array.from(tiktokCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const activeKeys = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => k);
     const viewers = await findViewersByKeys(activeKeys);
     if (viewers.size) {
@@ -209,6 +232,10 @@ export async function liveNow(): Promise<string> {
         const v = viewers.get(key);
         if (v) out.push(miniProfile(v, isVip({ userId: v.userId, username: v.username }), `${counts.get(key)} msgs en los últimos 15 min (para rankings usa numeros_live)`));
       }
+    }
+    if (tiktokActive.length) {
+      out.push("", "## Activos en TikTok ahorita (últimos 15 min; sin perfil todavía)");
+      out.push(tiktokActive.map(([name, n]) => `${at(name)} (${n})`).join(" · "));
     }
   }
 
@@ -246,13 +273,13 @@ async function assistantSaid(liveId: string, optOut: Set<string>, now: Date, tak
   for (const row of rows.reverse()) {
     out.push(`- [${ago(row.createdAt, now)}] "${(row.text ?? "").replace(/\s+/g, " ").slice(0, 300)}"`);
     const replies = await prisma.liveStreamEvent.findMany({
-      where: { platform: P, liveId, kind: "chat", createdAt: { gte: row.createdAt, lte: new Date(row.createdAt.getTime() + 60_000) } },
+      where: chatBetweenWhere(liveId, row.createdAt, new Date(row.createdAt.getTime() + 60_000)),
       orderBy: { createdAt: "asc" },
       take: 10,
       select: EVENT_SELECT,
     });
     const lines = toLines(replies, optOut).slice(0, 4);
-    out.push(lines.length ? `  El chat: ${lines.map((l) => `${at(l.username)}: ${l.text.replace(/\s+/g, " ").slice(0, 100)}`).join(" | ")}` : "  El chat: (nadie reaccionó en el minuto siguiente)");
+    out.push(lines.length ? `  El chat: ${lines.map((l) => `${shortWho(l)}: ${l.text.replace(/\s+/g, " ").slice(0, 100)}`).join(" | ")}` : "  El chat: (nadie reaccionó en el minuto siguiente)");
   }
   return out;
 }
@@ -261,7 +288,11 @@ async function assistantSaid(liveId: string, optOut: Set<string>, now: Date, tak
 
 export async function whoIs(name: string): Promise<string> {
   const matches = await matchViewers(name);
-  if (!matches.length) return `No encontré a nadie parecido a "${name}" en el chat.`;
+  if (!matches.length) {
+    // Quizá es de TikTok (no tiene ficha de Palmstreet).
+    const tiktok = await tiktokPersonLines(name).catch(() => null);
+    return tiktok ? tiktok.join("\n") : `No encontré a nadie parecido a "${name}" en el chat (ni en Palmstreet ni en TikTok).`;
+  }
   const [{ viewer }] = matches;
   const others = matches.slice(1).map((m) => at(m.viewer.username));
   if (viewer.optOut) return `${at(viewer.username)} pidió que no lo recuerdes (!olvidame). No tengo nada de esa persona.`;
@@ -310,6 +341,8 @@ export async function whoIs(name: string): Promise<string> {
   const lines = toLines(rows.reverse(), new Set()).slice(-10);
   if (lines.length) out.push("", "Lo último que escribió:", ...lines.map((l) => lineForMuse(l, now)));
   if (others.length) out.push("", `(Si no era esa persona, también se parece: ${others.join(", ")})`);
+  const tiktok = await tiktokPersonLines(name, { alsoPalmstreet: true }).catch(() => null);
+  if (tiktok) out.push("", ...tiktok);
   return out.join("\n");
 }
 
@@ -318,23 +351,33 @@ export async function whoIs(name: string): Promise<string> {
 export async function searchChat(args: { texto?: string; usuario?: string; todo?: boolean; limite?: number }): Promise<string> {
   const limit = Math.min(Math.max(Number(args.limite) || 20, 1), 40);
   const live = await currentLive(P);
-  const where: Prisma.LiveStreamEventWhereInput = { platform: P, kind: "chat" };
-  if (!args.todo && live) where.liveId = live.liveId;
+  // Las dos plataformas: «este live» = el de Palmstreet + los comentarios de TikTok de mientras.
+  const scope: Prisma.LiveStreamEventWhereInput =
+    !args.todo && live ? await liveEventsWhere(P, live.liveId, ["chat"]) : { platform: { in: [P, TIKTOK_PLATFORM] }, kind: "chat" };
+  const where: Prisma.LiveStreamEventWhereInput = {};
   const label: string[] = [args.todo || !live ? "todos los lives" : "este live"];
   if (args.usuario) {
     const [match] = await matchViewers(args.usuario, 1);
-    if (!match) return `No encontré a "${args.usuario}" en el chat.`;
-    if (match.viewer.optOut) return `${at(match.viewer.username)} pidió que no lo recuerdes.`;
-    Object.assign(where, match.viewer.userId ? { userId: match.viewer.userId } : { username: { equals: match.viewer.username, mode: "insensitive" } });
-    label.push(at(match.viewer.username));
+    const tiktok = match ? null : await findTikTokPerson(args.usuario);
+    if (match) {
+      if (match.viewer.optOut) return `${at(match.viewer.username)} pidió que no lo recuerdes.`;
+      Object.assign(where, { platform: P }, match.viewer.userId ? { userId: match.viewer.userId } : { username: { equals: match.viewer.username, mode: "insensitive" } });
+      label.push(at(match.viewer.username));
+    } else if (tiktok) {
+      if (tiktok.optOut) return `${at(tiktok.username)} pidió que no lo recuerdes.`;
+      Object.assign(where, tiktokPersonWhere(tiktok));
+      label.push(`🎵 TikTok ${at(tiktok.username)}`);
+    } else return `No encontré a "${args.usuario}" en el chat (ni en Palmstreet ni en TikTok).`;
   }
   const words = (args.texto ?? "").trim().split(/\s+/).filter((w) => w.length >= 2).slice(0, 4);
-  if (words.length) {
-    where.AND = words.map((w) => ({ text: { contains: w, mode: "insensitive" as const } }));
-    label.push(`"${words.join(" ")}"`);
-  }
+  if (words.length) label.push(`"${words.join(" ")}"`);
   if (!args.usuario && !words.length) return "Dime qué buscar (texto) o de quién (usuario).";
-  const rows = await prisma.liveStreamEvent.findMany({ where, orderBy: { id: "desc" }, take: limit * 2, select: EVENT_SELECT });
+  const rows = await prisma.liveStreamEvent.findMany({
+    where: { AND: [scope, where, ...words.map((w) => ({ text: { contains: w, mode: "insensitive" as const } }))] },
+    orderBy: { id: "desc" },
+    take: limit * 2,
+    select: EVENT_SELECT,
+  });
   const lines = toLines(rows.reverse(), await optOutKeys(P)).slice(-limit);
   if (!lines.length) return `Nada en ${label.join(" · ")}.`;
   const now = new Date();
@@ -526,13 +569,13 @@ export async function whatISaid(args: { texto?: string; todo?: boolean; limite?:
     out.push(`- [${dayLabel(row.createdAt)} ${clock(row.createdAt)}, ${ago(row.createdAt, now)}] ${reading}"${(row.text ?? "").replace(/\s+/g, " ").slice(0, 400)}"`);
     if (!withReplies) continue;
     const replies = await prisma.liveStreamEvent.findMany({
-      where: { platform: P, liveId: row.liveId, kind: "chat", createdAt: { gte: row.createdAt, lte: new Date(row.createdAt.getTime() + 60_000) } },
+      where: chatBetweenWhere(row.liveId, row.createdAt, new Date(row.createdAt.getTime() + 60_000)),
       orderBy: { createdAt: "asc" },
       take: 12,
       select: EVENT_SELECT,
     });
     const lines = toLines(replies, optOut).slice(0, 5);
-    if (lines.length) out.push(`  El chat: ${lines.map((l) => `${at(l.username)}: ${l.text.replace(/\s+/g, " ").slice(0, 120)}`).join(" | ")}`);
+    if (lines.length) out.push(`  El chat: ${lines.map((l) => `${shortWho(l)}: ${l.text.replace(/\s+/g, " ").slice(0, 120)}`).join(" | ")}`);
   }
   return out.join("\n");
 }

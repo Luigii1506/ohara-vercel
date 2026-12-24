@@ -736,7 +736,21 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
   dar like no). `listCustomers` la crea y suma mensajes/lives/visto; la ficha junta el chat de las dos plataformas (cada
   mensaje con `platform`, agrupado por live con su ícono) y trae `tiktok` (cuenta principal). Filtro «TikTok» (sale si hay),
   ícono por plataforma en la lista, ficha y «unir» (`PalmstreetIcon` / `TikTokIcon`). Unir con su Palmstreet = a mano
-  («¿Misma persona?» ya los sugiere por el @). Muse, VIP, Berries y envíos siguen siendo solo Palmstreet.
+  («¿Misma persona?» ya los sugiere por el @). VIP, Berries, envíos y ranking Rey/Yonko son SOLO de Palmstreet (dueño
+  2026-12-24: «el punto 4 es solo para palmstreet»).
+- **Encuestas y juegos desde TikTok** (dueño 2026-12-24; `lib/tiktok/chatGames.ts` `applyTikTokChat`, desde
+  `/api/live-overlay/tiktok-event` con cada comentario nuevo, nunca con uno repetido): el comentario vota en la encuesta
+  activa (la MISMA de Palmstreet; `activePolls`/`recordVote` viven en `lib/live-stream/pollVotes.ts`, votante
+  `tt:<usuario>`) y, si no votó, juega «Adivina la palabra» (jugador `tt:<userId>`, con la nota de TikTok en la tabla y el
+  podio). La tienda (@ del live) no juega. `!olvidame` / `!recuerdame` en TikTok = `LiveViewer` `platform: "tiktok"`. El
+  Duelo 1vs1 y el Break de colores NO: sus jugadores son órdenes de la fila (llegan con las compras de TikTok, fase 2).
+- **Muse lee TikTok** (dueño 2026-12-24): durante el live de Palmstreet los comentarios de TikTok (ventana del live ±10 min,
+  `liveEventsWhere` en `lib/live-assistant/chat.ts`) entran al resumen, `live_ahora` («Activos en TikTok ahorita»),
+  reacciones a la voz, `buscar_chat`, `numeros_live` (quién comentó más y regalos en TikTok, `tiktokNumbers`) y `quien_es`
+  (si no está en Palmstreet busca en TikTok: `lib/live-assistant/tiktokPeople.ts`). Cada línea dice «🎵 TikTok @x» y su
+  llave es `tt:` (nunca se confunde con el mismo @ de Palmstreet); el eco del relay se quita. Perfiles de Muse, lore y
+  dossier siguen siendo de Palmstreet. Las consultas de `LiveViewer` para Palmstreet filtran `platform: "palmstreet"`
+  (`!cambio` buscaba el @ en cualquier plataforma).
 - **Tienda (TikTok Shop)**: el worker guarda crudo todo mensaje cuyo tipo suena a tienda (`kind: "shop"`) y los 3 primeros
   de cada tipo desconocido (`raw`). Además la extensión 0.12.0 tiene **«modo aprender»** en el Seller Center / LIVE
   Manager (`tiktok-hook.js`, mundo MAIN): copia las respuestas JSON de órdenes y del live que la página ya pidió, LIMPIAS
@@ -888,8 +902,13 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   lean; eligió esto en vez de cuentas bot; `lib/live-overlay/unifiedChat.ts` puro + `unifiedChatServer.ts`; panel
   `components/live-overlay/ChatOverlayPanel.tsx` en Live Desk → Efectos y fila «Chat en pantalla» de «En OBS»; overlay
   `scenes/UnifiedChat.tsx`). Comentarios de las dos plataformas en una columna, cada uno con su foto + ícono (palmera lima /
-  nota de TikTok). Ajustes = escena `chat` de `scenes` (como ruleta/carrusel; `clear_scenes` solo la oculta): esquina,
-  separación, ancho, cuántos (2–8), cuánto duran (15/30/60 s o siempre, con la hora del servidor), letra, «Las dos / Solo
+  nota de TikTok). Ajustes = escena `chat` de `scenes` (como ruleta/carrusel; `clear_scenes` solo la oculta): esquina +
+  separación (se ARRASTRA en la vista previa o con las flechas; al soltar queda en la esquina del cuadrante de su centro,
+  `placeChatBox`; dueño 2026-12-24), ancho, cuántos (2–8), cuánto duran (15/30/60 s o siempre, con la hora del servidor),
+  letra libre `fontPx` 12–36 px con atajos Chica/Mediana/Grande/Enorme (la foto crece con ella, `chatSizing`; el `size`
+  s/m/l viejo se sigue leyendo), estilo `look` (dueño 2026-12-24: «transparentes como cualquier chat en vivo»): **Transparente**
+  (por defecto: sin fondo, letra blanca con contorno, «@usuario mensaje» en un renglón, @ cian TikTok / lima Palmstreet) ·
+  **Sombra** (franja oscura medio transparente) · **Burbuja** (la tarjeta blanca de antes), «Las dos / Solo
   TikTok / Solo Palmstreet», ocultar votos (números sueltos) y comandos («!…»; `!cuenta`, `!envio`, `!olvidame` NUNCA salen).
   Mensajes en `LiveOverlayState.chatFeed` (últimos 20, `platform` en cada uno) con UN `UPDATE` atómico que solo toca esa
   columna (`appendLiveOverlayChatItems`); por eso `updateState` ya NO reescribe `chatFeed` salvo que el cambio lo traiga.

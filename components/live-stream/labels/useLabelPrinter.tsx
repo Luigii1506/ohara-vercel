@@ -90,7 +90,7 @@ export function useLabelPrinterState() {
   /** Manda etiquetas ya armadas a la impresora (según el modo elegido). */
   const send = useCallback(async (labels: OrderLabel[]) => {
     const current = settingsRef.current;
-    const contents = labels.map((label) => labelContent(label, current, SHOP_TZ));
+    const contents = labels.map((label) => labelContent(label, SHOP_TZ));
     if (current.mode === "zebra") return printZplDirect(labelsZpl(contents, current.dpi));
     await printHtmlInBrowser(labelsHtml(contents));
     return null;

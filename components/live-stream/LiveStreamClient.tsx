@@ -501,6 +501,7 @@ export function LiveQueueRail({
             busy={busy}
             liveId={data.liveId}
             onOpen={setDetailOrderId}
+            compact
           />
           {ordersExtra}
         </div>

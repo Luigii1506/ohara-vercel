@@ -33,6 +33,8 @@ import {
   PanelRight,
   PanelTop,
   Plus,
+  Printer,
+  PrinterCheck,
   ReceiptText,
   RotateCcw,
   ShoppingBag,
@@ -40,6 +42,13 @@ import {
   X,
   UserRound,
 } from "lucide-react";
+import { LabelMenu, LabelNoticeLine, OrderPrintButton } from "@/components/live-stream/labels/LabelControls";
+import {
+  LabelPrinterProvider,
+  useAutoLabels,
+  useLabelPrinter,
+  useLabelPrinterState,
+} from "@/components/live-stream/labels/useLabelPrinter";
 import Link from "next/link";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import VipDrawer from "@/components/customers/VipDrawer";
@@ -157,6 +166,7 @@ export function OrdersTab({
   busy,
   liveId,
   onOpen,
+  compact = false,
 }: {
   orders: Order[];
   queue: QueueInfo;
@@ -166,6 +176,8 @@ export function OrdersTab({
   busy: string | null;
   liveId: string | null;
   onOpen: (orderId: number) => void;
+  /** Panel angosto (riel de /studio/en-vivo): renglones más compactos y los botones debajo de los filtros. */
+  compact?: boolean;
 }) {
   const [filter, setFilter] = useState<(typeof ORDER_FILTERS)[number][0]>("active");
   const [showAdd, setShowAdd] = useState(false);
@@ -190,7 +202,16 @@ export function OrdersTab({
     setFilter(isCurrentLive ? "active" : "all");
   }, [isCurrentLive]);
 
+  // Etiquetas (Zebra 2 × 1 in): la fila en su orden y la impresión sola, solo en el live actual.
+  const printer = useLabelPrinterState();
+  const queueIds = useMemo(
+    () => orders.filter((order) => order.queuePosition !== null).sort(byQueue).map((order) => order.id),
+    [orders]
+  );
+  useAutoLabels(printer, orders, queue.liveId, isCurrentLive);
+
   return (
+    <LabelPrinterProvider value={printer}>
     <section className="flex flex-col gap-3">
       {isCurrentLive ? (
         <NowCard
@@ -211,7 +232,8 @@ export function OrdersTab({
         </p>
       )}
 
-      <div className="flex items-center gap-2">
+      {/* Filtros y, con nombre, lo que se puede hacer (en el riel angosto, debajo de los filtros). */}
+      <div className={compact ? "flex flex-col gap-2" : "flex flex-wrap items-center gap-2"}>
         <StudioChips
           label="Filtrar órdenes"
           value={filter}
@@ -222,38 +244,36 @@ export function OrdersTab({
             count: key === "all" ? orders.length : counts[key] ?? 0,
           }))}
         />
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className={`flex flex-wrap items-center gap-1.5 ${compact ? "" : "ml-auto"}`}>
+          {isCurrentLive ? <LabelMenu queueIds={queueIds} /> : null}
+          <StudioButton variant="secondary" size="sm" onClick={() => setShowVips(true)} title="VIPs: sus compras se saltan la fila">
+            <Crown className="h-3.5 w-3.5 text-st-warn-ink" />
+            VIPs
+            <span className="font-st-mono text-[11px] tabular-nums text-st-subtle">{activeVips}</span>
+          </StudioButton>
+          <StudioButton
+            variant={showAdd ? "gold" : "secondary"}
+            size="sm"
+            onClick={() => setShowAdd((on) => !on)}
+            title="Agregar una orden a mano (alguien que pagó por fuera)"
+          >
+            <Plus className="h-3.5 w-3.5" /> Orden
+          </StudioButton>
           {filter === "active" && queue.manual ? (
             <StudioButton
               variant="ghost"
               size="sm"
               disabled={busy === "queue-reset-order"}
               onClick={() => act({ action: "queue_reset_order" }, "queue-reset-order")}
-              title="La acomodaste a mano: regresar al orden automático (VIP → el que compró primero)"
+              title="La acomodaste a mano: regresar al orden automático (Rey → Yonko → VIP → el que compró primero)"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Auto</span>
+              <RotateCcw className="h-3.5 w-3.5" /> Orden automático
             </StudioButton>
           ) : null}
-          <StudioButton
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowVips(true)}
-            title="VIPs: sus compras se saltan la fila"
-          >
-            <Crown className="h-3.5 w-3.5 text-st-warn-ink" />
-            <span className="tabular-nums">{activeVips}</span>
-          </StudioButton>
-          <StudioIconButton
-            label="Agregar una orden a mano"
-            variant="ghost"
-            size="icon-sm"
-            active={showAdd}
-            onClick={() => setShowAdd((on) => !on)}
-          >
-            <Plus className="h-4 w-4" />
-          </StudioIconButton>
         </div>
       </div>
+
+      <LabelNoticeLine printer={printer} />
 
       {showAdd && <AddOrderForm act={act} busy={busy} liveId={liveId} onDone={() => setShowAdd(false)} />}
 
@@ -262,7 +282,11 @@ export function OrdersTab({
           <EmptyState
             icon={ShoppingBag}
             title={filter === "active" ? "Nadie en fila" : "Nada por aquí"}
-            text="Las compras del live entran solas."
+            text={
+              filter === "active"
+                ? "Las compras del live entran solas. Aquí las despachas (✓), las acomodas arrastrando ⠿ e imprimes su etiqueta (🖨)."
+                : "Las compras del live entran solas."
+            }
           />
         </div>
       ) : filter === "active" ? (
@@ -272,6 +296,7 @@ export function OrdersTab({
             act={act}
             busy={busy}
             onOpen={onOpen}
+            compact={compact}
           />
           {/* En PENDING pero fuera de la fila (ej. cancelada en Palmstreet): no se arrastran. */}
           {visible.some((order) => order.queuePosition === null) ? (
@@ -280,7 +305,7 @@ export function OrdersTab({
                 .filter((order) => order.queuePosition === null)
                 .map((order) => (
                   <li key={order.id}>
-                    <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} />
+                    <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} compact={compact} />
                   </li>
                 ))}
             </ol>
@@ -290,7 +315,7 @@ export function OrdersTab({
         <ol className={`${card} divide-y divide-st-border-soft`}>
           {visible.map((order) => (
             <li key={order.id}>
-              <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} showStatus={filter === "all"} />
+              <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} showStatus={filter === "all"} compact={compact} />
             </li>
           ))}
         </ol>
@@ -325,6 +350,7 @@ export function OrdersTab({
         }
       />
     </section>
+    </LabelPrinterProvider>
   );
 }
 
@@ -355,6 +381,7 @@ function NowCard({
   stats: { orders: number; total: string | null };
 }) {
   const loading = busy?.startsWith("queue") ?? false;
+  const printer = useLabelPrinter();
   const view = queue.view ?? "off";
   const boardOn = Boolean(queue.boardUntil && Date.parse(queue.boardUntil) > Date.now());
   const obsLabel = boardOn ? "Tablero completo" : QUEUE_VIEW_LABELS[view] ?? "Oculta";
@@ -383,17 +410,31 @@ function NowCard({
         )}
         <div className="flex items-center gap-2">
           {head ? (
-            <StudioButton
-              variant="primary"
-              size="lg"
-              disabled={loading}
-              onClick={() => act({ action: "queue_dispatch", orderId: head.id, opened: head.openedCount }, "queue-dispatch")}
-              className="h-11 flex-1 text-[15px]"
-            >
-              <PackageOpen className="h-4 w-4" /> Despachar
-            </StudioButton>
+            <>
+              <StudioButton
+                variant="primary"
+                size="lg"
+                disabled={loading}
+                onClick={() => act({ action: "queue_dispatch", orderId: head.id, opened: head.openedCount }, "queue-dispatch")}
+                className="h-11 min-w-0 flex-1 text-[15px]"
+              >
+                <PackageOpen className="h-4 w-4" /> Despachar
+              </StudioButton>
+              {printer ? (
+                <StudioButton
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => printer.printOrders([head.id])}
+                  title={printer.printed[head.id] ? "Ya la imprimiste · imprimir otra vez" : "Imprimir la etiqueta de esta orden"}
+                  className="h-11 px-3"
+                >
+                  {printer.printed[head.id] ? <PrinterCheck className="h-4 w-4 text-st-ok-ink" /> : <Printer className="h-4 w-4" />}
+                  Etiqueta
+                </StudioButton>
+              ) : null}
+            </>
           ) : (
-            <span className="flex-1 text-xs text-st-subtle">Las compras del live entran solas.</span>
+            <span className="flex-1 text-xs text-st-subtle">Cuando alguien compre, sale aquí.</span>
           )}
           <StudioIconButton
             label="Deshacer el último despacho"
@@ -446,6 +487,7 @@ function OrderRow({
   onOpen,
   dragHandle,
   showStatus,
+  compact = false,
 }: {
   order: Order;
   act: Act;
@@ -455,6 +497,8 @@ function OrderRow({
   /** Agarradera para arrastrar (solo en la fila). */
   dragHandle?: React.ReactNode;
   showStatus?: boolean;
+  /** Riel angosto: hora y precio dentro del renglón (sin columna aparte) y botones más chicos. */
+  compact?: boolean;
 }) {
   const [editingNote, setEditingNote] = useState(false);
   const [note, setNote] = useState(order.note ?? "");
@@ -466,7 +510,7 @@ function OrderRow({
 
   return (
     <div className={`flex flex-col ${order.status === "REJECTED" ? "opacity-50" : ""}`}>
-      <div className="flex items-center gap-1.5 py-2.5 pl-1.5 pr-2.5 sm:gap-2 sm:pl-2 sm:pr-3">
+      <div className={compact ? "flex items-center gap-1 py-2 pl-1 pr-2" : "flex items-center gap-1.5 py-2.5 pl-1.5 pr-2.5 sm:gap-2 sm:pl-2 sm:pr-3"}>
         {dragHandle ?? <span className="w-1" />}
         {position !== undefined && (
           <span
@@ -479,9 +523,12 @@ function OrderRow({
           type="button"
           onClick={() => onOpen(order.id)}
           title="Ver la orden"
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-0.5 text-left"
+          className={`flex min-w-0 flex-1 items-center rounded-xl py-0.5 text-left ${compact ? "gap-2" : "gap-3"}`}
         >
-          <Avatar name={order.username} url={order.avatarUrl} size={36} />
+          <Avatar name={order.username} url={order.avatarUrl} size={compact ? 30 : 36} />
+          {compact ? (
+            <CompactOrderText order={order} price={price} voided={voided} showStatus={showStatus} hideNote={editingNote} />
+          ) : (
           <span className="flex min-w-0 flex-col">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={`truncate font-semibold text-st-ink ${order.status === "REJECTED" ? "line-through" : ""}`}>
@@ -509,11 +556,15 @@ function OrderRow({
             </span>
             {order.note && !editingNote && <span className="truncate text-xs italic text-st-subtle">“{order.note}”</span>}
           </span>
+          )}
         </button>
-        <span className="hidden shrink-0 flex-col items-end sm:flex">
-          {price && <span className="text-sm font-semibold tabular-nums text-st-text">{price}</span>}
-          <span className="text-xs tabular-nums text-st-subtle">{timeOf(order.createdAt).slice(0, 5)}</span>
-        </span>
+        {!compact && (
+          <span className="hidden shrink-0 flex-col items-end sm:flex">
+            {price && <span className="text-sm font-semibold tabular-nums text-st-text">{price}</span>}
+            <span className="text-xs tabular-nums text-st-subtle">{timeOf(order.createdAt).slice(0, 5)}</span>
+          </span>
+        )}
+        <OrderPrintButton orderId={order.id} username={order.username} className={compact ? "h-8 w-8" : undefined} />
         {order.status === "PENDING" && (
           <button
             type="button"
@@ -521,7 +572,7 @@ function OrderRow({
             onClick={() => setStatus("OPENED")}
             title="Despachar esta orden"
             aria-label={`Despachar la orden de ${order.username}`}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-st-subtle ring-1 ring-st-border hover:bg-st-ok-soft hover:text-st-ok-ink hover:ring-st-ok-line disabled:opacity-40"
+            className={`grid shrink-0 place-items-center rounded-full text-st-subtle ring-1 ring-st-border hover:bg-st-ok-soft hover:text-st-ok-ink hover:ring-st-ok-line disabled:opacity-40 ${compact ? "h-8 w-8" : "h-9 w-9"}`}
           >
             <Check className="h-4 w-4" />
           </button>
@@ -572,6 +623,50 @@ function OrderRow({
   );
 }
 
+/**
+ * Texto del renglón en el riel angosto: arriba usuario (+ marca) y la hora a la derecha; abajo qué compró y el precio a
+ * la derecha. Así no hay columna aparte y el nombre tiene todo el ancho que queda.
+ */
+function CompactOrderText({
+  order,
+  price,
+  voided,
+  showStatus,
+  hideNote,
+}: {
+  order: Order;
+  price: string | null;
+  voided: boolean;
+  showStatus?: boolean;
+  hideNote: boolean;
+}) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className={`truncate text-[13px] font-semibold text-st-ink ${order.status === "REJECTED" ? "line-through" : ""}`}>
+          {order.username}
+        </span>
+        <RankMark order={order} />
+        {voided && <span className="shrink-0 text-[11px] font-semibold text-st-live-ink">cancelada</span>}
+        {showStatus && (
+          <span className={`shrink-0 text-[11px] font-semibold ${STATUS_TEXT[order.status]}`}>
+            {LIVE_STREAM_ORDER_STATUS_LABEL[order.status].toLowerCase()}
+          </span>
+        )}
+        <span className="ml-auto shrink-0 pl-1 font-st-mono text-[11px] tabular-nums text-st-subtle">{timeOf(order.createdAt).slice(0, 5)}</span>
+      </span>
+      <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-st-subtle">
+        <span className="truncate">
+          {order.quantity > 1 && <b className="font-semibold text-st-text">{order.quantity}× </b>}
+          {order.productName}
+        </span>
+        {price && <span className="ml-auto shrink-0 pl-1 font-semibold tabular-nums text-st-text">{price.replace(/\s?MXN$/, "")}</span>}
+      </span>
+      {order.note && !hideNote && <span className="truncate text-[11px] italic text-st-subtle">“{order.note}”</span>}
+    </span>
+  );
+}
+
 /** ⋯ de cada orden: lo que se usa poco. */
 function RowMenu({
   order,
@@ -591,6 +686,7 @@ function RowMenu({
   onVip: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const printer = useLabelPrinter();
   const run = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -603,7 +699,7 @@ function RowMenu({
         <button
           type="button"
           aria-label={`Más opciones de la orden de ${order.username}`}
-          className="grid h-9 w-8 shrink-0 place-items-center rounded-full text-st-subtle hover:bg-st-muted hover:text-st-text"
+          className="grid h-9 w-7 shrink-0 place-items-center rounded-full text-st-subtle hover:bg-st-muted hover:text-st-text"
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>
@@ -628,6 +724,11 @@ function RowMenu({
         <button type="button" onClick={run(onOpen)} className={item}>
           <ReceiptText className="h-4 w-4 text-st-subtle" /> Ver la orden
         </button>
+        {printer ? (
+          <button type="button" onClick={run(() => printer.printOrders([order.id]))} className={item}>
+            <Printer className="h-4 w-4 text-st-subtle" /> {printer.printed[order.id] ? "Imprimir etiqueta otra vez" : "Imprimir etiqueta"}
+          </button>
+        ) : null}
         <Link href={customerHrefForViewer(order)} className={item}>
           <UserRound className="h-4 w-4 text-st-subtle" /> Ver cliente
         </Link>
@@ -646,11 +747,13 @@ function SortableQueue({
   act,
   busy,
   onOpen,
+  compact = false,
 }: {
   orders: Order[];
   act: Act;
   busy: string | null;
   onOpen: (orderId: number) => void;
+  compact?: boolean;
 }) {
   const [pendingIds, setPendingIds] = useState<number[] | null>(null);
   const sensors = useSensors(
@@ -706,6 +809,7 @@ function SortableQueue({
               busy={busy}
               onOpen={onOpen}
               draggable={ids.length > 1}
+              compact={compact}
             />
           ))}
         </ol>
@@ -721,6 +825,7 @@ function SortableOrderRow({
   busy,
   onOpen,
   draggable,
+  compact = false,
 }: {
   order: Order;
   position: number;
@@ -728,6 +833,7 @@ function SortableOrderRow({
   busy: string | null;
   onOpen: (orderId: number) => void;
   draggable: boolean;
+  compact?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: order.id,
@@ -744,6 +850,7 @@ function SortableOrderRow({
         busy={busy}
         onOpen={onOpen}
         position={position}
+        compact={compact}
         dragHandle={
           draggable ? (
             <button
@@ -753,7 +860,7 @@ function SortableOrderRow({
               {...listeners}
               aria-label={`Mover la orden de ${order.username}`}
               title="Arrastra para mover"
-              className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-st-faint hover:bg-st-muted hover:text-st-subtle active:cursor-grabbing"
+              className={`grid h-9 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-st-faint hover:bg-st-muted hover:text-st-subtle active:cursor-grabbing ${compact ? "w-5" : "w-6"}`}
             >
               <GripVertical className="h-4 w-4" />
             </button>

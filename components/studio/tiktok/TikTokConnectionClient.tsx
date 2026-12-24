@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { History, Loader2, RefreshCw } from "lucide-react";
+import { History, Loader2 } from "lucide-react";
 import {
   StudioBadge,
   StudioBanner,
-  StudioButton,
   StudioCard,
   StudioCardBody,
   StudioCardHeader,
@@ -14,7 +13,6 @@ import {
   StudioInput,
   StudioPage,
   StudioSegmented,
-  studioButtonClass,
 } from "@/components/studio/ui";
 import { PlatformIcon } from "@/components/live-stream/PlatformIcon";
 
@@ -111,7 +109,7 @@ export default function TikTokConnectionClient() {
               <PlatformIcon platform="tiktok" className="h-4 w-4" /> Conexión con TikTok LIVE
             </span>
           }
-          description="Se conecta sola al entrar en vivo y guarda todo el chat."
+          description="Se conecta sola cuando empiezas tu live y guarda todo el chat."
           actions={
             state ? (
               <StudioBadge tone={state.tone} dot>
@@ -158,32 +156,16 @@ export default function TikTokConnectionClient() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-st-subtle">
-            {status?.connected && status.lastMessageAt ? <span>Último mensaje {ago(status.lastMessageAt)}</span> : null}
-            {watching && !status?.connected && status?.lastCheckAt ? (
-              <span>
-                Revisó {ago(status.lastCheckAt)}
-                {status.checkMode !== "socket"
-                  ? " · revisa cada 2 min"
-                  : status.hintUntil
-                    ? ` · revisando cada 3 min hasta las ${new Date(status.hintUntil).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}`
-                    : " · revisa cada 20 min (plan gratis de Eulerstream)"}
-              </span>
-            ) : null}
-            {status?.roomId ? <span>Live {status.roomId}</span> : null}
-          </div>
-          {watching && status?.checkMode === "socket" ? (
+          {watching ? (
             <p className="text-xs text-st-subtle">
-              Revisa al momento cuando empieza tu live de Palmstreet o cuando abres TikTok Shop / TikTok Studio con la
-              extensión (0.12.0). Si no, toca «Revisar ahora».
+              No tienes que hacer nada: el plugin de Chrome (0.12.0) ve cuando empiezas tu live en TikTok y Ohara se conecta
+              solo en menos de un minuto.
             </p>
           ) : null}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StudioButton variant="secondary" size="sm" disabled={busy || !watching} onClick={() => save(true)}>
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Revisar ahora
-            </StudioButton>
-            <Link href="/studio/historial" className={studioButtonClass("ghost", "sm")}>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-st-subtle">
+            {status?.connected && status.lastMessageAt ? <span>Último mensaje {ago(status.lastMessageAt)}</span> : null}
+            {status?.roomId ? <span>Live {status.roomId}</span> : null}
+            <Link href="/studio/historial" className="inline-flex items-center gap-1 font-medium text-st-text hover:underline">
               <History className="h-3.5 w-3.5" /> Ver lives guardados
             </Link>
           </div>

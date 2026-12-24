@@ -306,7 +306,10 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 chrome.runtime.onStartup.addListener(ensureAlarm);
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "heartbeat") heartbeat();
+  if (alarm.name === "heartbeat") {
+    heartbeat();
+    ttLiveTick().catch(() => {});
+  }
 });
 ensureAlarm();
 
@@ -556,15 +559,21 @@ async function sendOrderExport(url) {
 }
 
 // ── TikTok (0.12.0, dueño 2026-12-24) ────────────────────────────────────────
-// Páginas de TikTok del dueño abiertas (Seller Center, LIVE Manager, TikTok Studio): avisar a Ohara para que el worker
-// revise si ya empezó el live (máx. cada 10 min) y mandar lo que tiktok-hook.js copió y limpió («modo aprender»).
+// «Que todo sea automático, como Palmstreet»: el plugin le pregunta a TikTok cada minuto si tu cuenta está en vivo (la
+// misma consulta que hace la página de TikTok, desde tu navegador: gratis, sin gastar Eulerstream). En cuanto empiezas
+// avisa a Ohara (`{ tiktokLive }`) y el worker se conecta y guarda el chat. Tu @ lo da Ohara (Studio → Ajustes →
+// TikTok, «Conectar sola»). Además manda lo que tiktok-hook.js copió y limpió en TikTok Shop («modo aprender»).
 const TT_HOST_RE = /^(seller(-[a-z]{2})?\.tiktok\.com|seller\.tiktokglobalshop\.com|seller\.tiktokshop\.com|shop\.tiktok\.com|livecenter\.tiktok\.com|www\.tiktok\.com)$/;
-const TT_HINT_EVERY_MS = 10 * 60_000;
+const TT_CHECK_EVERY_MS = 60_000;
+const TT_CONFIG_EVERY_MS = 15 * 60_000;
+// Mientras está en vivo se repite el aviso (el worker no hace nada si ya está conectado; si se cayó, se reconecta).
+const TT_LIVE_REPEAT_MS = 2 * 60_000;
 const TT_FLUSH_MS = 5_000;
 const TT_MAX_QUEUE = 60;
 let ttQueue = [];
 let ttTimer = null;
 const ttSent = new Set();
+let ttChecking = false;
 
 function isTikTokPage(sender) {
   try {
@@ -574,13 +583,81 @@ function isTikTokPage(sender) {
   }
 }
 
-async function ttHint(host) {
-  const { ttHintAt = 0 } = await chrome.storage.session.get("ttHintAt");
-  if (Date.now() - ttHintAt < TT_HINT_EVERY_MS) return;
-  await chrome.storage.session.set({ ttHintAt: Date.now() });
-  const result = await post({ tiktokHint: { host: String(host || "").slice(0, 80) } });
-  if (result.paused) return;
-  await setStatus(result.ok ? { tiktokHintAt: Date.now(), tiktokError: null } : { tiktokError: result.error || "No se pudo avisar", tiktokErrorAt: Date.now() });
+/** Tu @ de TikTok y si «Conectar sola» está prendido (lo dice Ohara; se pide cada 15 min). */
+async function ttConfig() {
+  const { ttCfg } = await chrome.storage.local.get("ttCfg");
+  if (ttCfg && Date.now() - ttCfg.at < TT_CONFIG_EVERY_MS) return ttCfg;
+  const cfg = await getConfig();
+  if (!cfg.enabled || !cfg.baseUrl || !cfg.key) return ttCfg || null;
+  try {
+    const res = await fetch(endpoint(cfg.baseUrl), { headers: { Authorization: `Bearer ${cfg.key}` } });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return ttCfg || null;
+    const next = { at: Date.now(), username: (json.tiktok && json.tiktok.username) || null, watch: Boolean(json.tiktok && json.tiktok.watch) };
+    await chrome.storage.local.set({ ttCfg: next });
+    return next;
+  } catch (_) {
+    return ttCfg || null;
+  }
+}
+
+/**
+ * ¿Está en vivo? `www.tiktok.com/api-live/user/room` (la que usa la página del perfil). liveRoom.status 2 = en vivo.
+ * Regresa { live, roomId } o { error }.
+ */
+async function ttIsLive(username) {
+  const params = new URLSearchParams({ aid: "1988", app_name: "tiktok_web", device_platform: "web_pc", sourceType: "54", uniqueId: username });
+  try {
+    const res = await fetch(`https://www.tiktok.com/api-live/user/room/?${params}`, { credentials: "include" });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch (_) {}
+    if (!res.ok || !json) return { error: `TikTok respondió ${res.status}${json ? "" : " sin datos"}` };
+    const data = json.data || {};
+    const status = Number((data.liveRoom && data.liveRoom.status) ?? (data.user && data.user.status));
+    const roomId = String((data.user && data.user.roomId) || (data.liveRoom && data.liveRoom.roomId) || "") || null;
+    if (!Number.isFinite(status)) {
+      // Cuenta sin live o no encontrada: TikTok manda statusCode ≠ 0 sin datos del cuarto.
+      if (json.statusCode !== undefined && json.statusCode !== 0) return { live: false, roomId: null };
+      return { error: "TikTok no dijo si estás en vivo" };
+    }
+    return { live: status === 2, roomId: roomId && roomId !== "0" ? roomId : null };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Cada minuto (desde el latido): si empezaste tu live de TikTok, avisar a Ohara. */
+async function ttLiveTick() {
+  if (ttChecking) return;
+  const { ttLive = {} } = await chrome.storage.session.get("ttLive");
+  if (Date.now() - (ttLive.checkedAt || 0) < TT_CHECK_EVERY_MS) return;
+  ttChecking = true;
+  try {
+    const cfg = await ttConfig();
+    if (!cfg || !cfg.watch || !cfg.username) return;
+    const result = await ttIsLive(cfg.username);
+    const next = { ...ttLive, checkedAt: Date.now() };
+    if (result.error) {
+      next.error = result.error;
+      await chrome.storage.session.set({ ttLive: next });
+      await setStatus({ tiktokCheckAt: Date.now(), tiktokLive: null, tiktokError: result.error, tiktokErrorAt: Date.now() });
+      return;
+    }
+    next.error = null;
+    const started = result.live && !ttLive.live;
+    if (result.live && (started || Date.now() - (ttLive.notifiedAt || 0) >= TT_LIVE_REPEAT_MS)) {
+      const sent = await post({ tiktokLive: { username: cfg.username, roomId: result.roomId } });
+      if (sent.ok) next.notifiedAt = Date.now();
+    }
+    next.live = result.live;
+    await chrome.storage.session.set({ ttLive: next });
+    await setStatus({ tiktokCheckAt: Date.now(), tiktokLive: result.live, tiktokUser: cfg.username, tiktokError: null });
+  } finally {
+    ttChecking = false;
+  }
 }
 
 function ttHash(text) {
@@ -760,10 +837,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "jt_sync" && isOharaAdmin(sender)) {
     syncJtNow().then(sendResponse);
     return true;
-  }
-  if (message.type === "tt_seen" && isTikTokPage(sender)) {
-    ttHint(message.host).catch(() => {});
-    return false;
   }
   if (message.type === "tt_capture" && message.item && typeof message.item === "object" && isTikTokPage(sender)) {
     ttQueueCapture(message.item);

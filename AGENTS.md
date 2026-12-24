@@ -719,11 +719,14 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
 - **Vistas**: Historial de lives junta los dos con su ícono y filtro Todas · Palmstreet · TikTok (`tiktokHistoryRows`,
   `lib/tiktok/liveHistory.ts`); «Revisar live» de TikTok = `/studio/historial/<roomId>?platform=tiktok` (chat + regalos,
   follows, compartidos y avisos de la tienda; sin video, órdenes ni resumen de Muse).
-- **Conectarse al instante y gratis** (avisos a `POST /tiktok/:token/check` del worker, `hintTikTokLive` en
-  `lib/live-overlay/tiktokControl.ts`, máx. cada 2 min por instancia): el inicio del live de Palmstreet (primeros 10 min,
-  `ingest.ts`) y la extensión 0.12.0 al abrir TikTok Shop / LIVE Manager / TikTok Studio (`{ tiktokHint }`, máx. cada
-  10 min). El worker revisa YA y cada 3 min por 15 min, como mucho UNA ventana por hora (una página abierta todo el día
-  no gasta el plan). Solo con «Conectar sola» prendido; `hintUntil` sale en el estado.
+- **Automático con el plugin** (dueño 2026-12-24: «yo nomás quiero hacer live y que todo sea automático con el plugin,
+  como Palmstreet»): la extensión 0.12.0 le pregunta a TikTok CADA MINUTO, desde el navegador del dueño, si su @ está
+  en vivo (`www.tiktok.com/api-live/user/room`, `liveRoom.status === 2`; gratis, sin Eulerstream; el @ y «Conectar
+  sola» los da el GET de la ingesta, `tiktokPluginConfig`). Al empezar manda `{ tiktokLive }` (repite cada 2 min en
+  vivo) → `confirmTikTokLive` → worker `POST /tiktok/:token/check {live:true}` = conectarse YA (misma cuenta, máx. un
+  intento por minuto). El chat lo sigue leyendo el worker (Eulerstream): el plugin solo DETECTA. Respaldo si Chrome
+  está cerrado o TikTok no contesta: revisión del worker cada 20 min + aviso sin body al empezar el live de Palmstreet
+  (`hintTikTokLive`, revisa cada 3 min por 15 min, una ventana por hora).
 - **Clientes**: identidad `tt:<userId de TikTok>` (`lib/tiktok/people.ts`): tiene ficha quien comentó o regaló (entrar o
   dar like no). `listCustomers` la crea y suma mensajes/lives/visto; la ficha junta el chat de las dos plataformas (cada
   mensaje con `platform`, agrupado por live con su ícono) y trae `tiktok` (cuenta principal). Filtro «TikTok» (sale si hay),
@@ -734,7 +737,8 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
   Manager (`tiktok-hook.js`, mundo MAIN): copia las respuestas JSON de órdenes y del live que la página ya pidió, LIMPIAS
   (`lib/tiktok/sanitize.ts`, mismas reglas en la extensión: sin dirección, teléfono, correo, pagos ni tokens; solo la ruta
   sin `?query`; nunca rutas de login/pagos/finanzas) → `{ tiktokCapture }` → `LiveStreamEvent` `source: "seller"`,
-  `kind: "capture"` (sin repetir, 30 días; `lib/tiktok/sellerCapture.ts`). Ajustes → TikTok enseña cuántas y qué rutas.
+  `kind: "capture"` (sin repetir, 30 días; `lib/tiktok/sellerCapture.ts`). Ajustes → TikTok enseña cuántas y qué rutas
+  (y ya no tiene «Revisar ahora»: el dueño no revisa nada).
   Con eso se arma la fase 2 (compras de TikTok en la fila y Pedidos con su ícono) después del primer live real.
 
 ## 📺 Live Stream (chat de Palmstreet)

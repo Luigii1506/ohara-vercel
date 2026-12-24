@@ -1,8 +1,8 @@
 /**
  * Lo que la extensión ve en TikTok Shop / TikTok Studio (dueño 2026-12-24: «obtener los productos» y compras a la fila).
  *
- * - **Aviso** (`tiktokHint`): una página del dueño de TikTok está abierta → el worker revisa si ya empezó el live
- *   (lib/live-overlay/tiktokControl `hintTikTokLive`), sin esperar su vuelta de 20 min del plan gratis.
+ * - **En vivo** (`tiktokLive`): el plugin le preguntó a TikTok y la cuenta está en vivo → el worker se conecta ya
+ *   (lib/live-overlay/tiktokControl `confirmTikTokLive`), sin esperar su vuelta de 20 min del plan gratis.
  * - **Modo aprender** (`tiktokCapture`): respuestas JSON de órdenes y del live, LIMPIAS (lib/tiktok/sanitize), para
  *   construir el lector de compras de TikTok con datos reales después del primer live. Se guardan en LiveStreamEvent
  *   (`platform: "tiktok"`, `source: "seller"`, `kind: "capture"`), sin repetir (externalId = huella del contenido),
@@ -12,7 +12,7 @@ import { createHash } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
-import { hintTikTokLive } from "@/lib/live-overlay/tiktokControl";
+import { confirmTikTokLive, getTikTokStatus } from "@/lib/live-overlay/tiktokControl";
 import { TIKTOK, TIKTOK_LIVE_IDLE_MS } from "./liveLog";
 import { boundedCapture, capturePath } from "./sanitize";
 
@@ -22,10 +22,26 @@ const KEEP_DAYS = 30;
 const MAX_PER_BATCH = 30;
 const ALLOWED_HOST_RE = /^(seller(-[a-z]{2})?\.tiktok\.com|seller\.tiktokglobalshop\.com|seller\.tiktokshop\.com|shop\.tiktok\.com|livecenter\.tiktok\.com|www\.tiktok\.com)$/;
 
-/** La extensión vio una página de TikTok del dueño abierta. */
-export async function tiktokPageSeen(): Promise<{ ok: true }> {
-  await hintTikTokLive(getLiveOverlayToken());
+/** El plugin vio que la cuenta está en vivo. */
+export async function tiktokLiveSeen(input: unknown): Promise<{ ok: boolean }> {
+  const value = (input && typeof input === "object" ? input : {}) as { username?: unknown; roomId?: unknown };
+  const username = typeof value.username === "string" ? value.username.trim().replace(/^@+/, "") : "";
+  if (!/^[A-Za-z0-9._]{2,24}$/.test(username)) return { ok: false };
+  const roomId = typeof value.roomId === "string" && /^\d{1,30}$/.test(value.roomId) ? value.roomId : null;
+  await confirmTikTokLive(getLiveOverlayToken(), username, roomId);
   return { ok: true };
+}
+
+/** Para el plugin: tu @ de TikTok y si «Conectar sola» está prendido (lo guarda el worker). */
+export async function tiktokPluginConfig(): Promise<{ username: string | null; watch: boolean } | null> {
+  const token = getLiveOverlayToken();
+  if (!token) return null;
+  try {
+    const status = await getTikTokStatus(token);
+    return { username: status.username ?? null, watch: Boolean(status.watch) };
+  } catch {
+    return null;
+  }
 }
 
 type CaptureInput = { host?: unknown; url?: unknown; at?: unknown; data?: unknown };

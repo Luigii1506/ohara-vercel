@@ -6,7 +6,7 @@ import { saveRecordings } from "@/lib/live-stream/recordings";
 import { savePlatformAddresses } from "@/lib/shipping/platformImport";
 import { applyJtOrders } from "@/lib/shipping/board";
 import { importOrderExportFromUrl, OrderExportError } from "@/lib/palmstreet/orderExport";
-import { saveTikTokCaptures, tiktokPageSeen } from "@/lib/tiktok/sellerCapture";
+import { saveTikTokCaptures, tiktokLiveSeen, tiktokPluginConfig } from "@/lib/tiktok/sellerCapture";
 import { saveBalanceEntries, saveShowStats } from "@/lib/palmstreet/liveStats";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
@@ -25,9 +25,10 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
  *                                  o { platform, showStats: [{ liveId, stats, money, … }] } (números de cada live,
  *                                    lib/palmstreet/liveStats)
  *                                  o { platform, balance: { rows } } (movimientos del saldo de Payout, lib/palmstreet/liveStats)
- *                                  o { platform, tiktokHint: { host } } (TikTok Studio / Seller Center abierto → el
- *                                    worker revisa si ya empezó el live de TikTok) y/o { tiktokCapture: [...] }
- *                                    («modo aprender»: respuestas de órdenes/live LIMPIAS, lib/tiktok/sellerCapture)
+ *                                  o { platform, tiktokLive: { username, roomId } } (el plugin vio que estás en vivo en
+ *                                    TikTok → el worker se conecta ya) y/o { tiktokCapture: [...] } («modo aprender»:
+ *                                    respuestas de órdenes/live LIMPIAS, lib/tiktok/sellerCapture)
+ *   GET  → { ok, tiktok: { username, watch } } (para que el plugin sepa qué cuenta de TikTok vigilar)
  *
  * Auth: `Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`.
  */
@@ -41,7 +42,7 @@ const MAX_BODY_BYTES = 4_000_000;
 export async function GET(request: NextRequest) {
   const denied = authorizeLiveStreamIngest(request);
   if (denied) return denied;
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, tiktok: await tiktokPluginConfig() });
 }
 
 export async function POST(request: NextRequest) {
@@ -71,12 +72,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "liveId inválido" }, { status: 400 });
   }
 
-  // TikTok (extensión 0.12.0): aviso de «página de TikTok abierta» y «modo aprender» de TikTok Shop.
-  const tiktok = body as { tiktokHint?: unknown; tiktokCapture?: unknown };
-  if (tiktok.tiktokHint || Array.isArray(tiktok.tiktokCapture)) {
+  // TikTok (extensión 0.12.0): «estás en vivo» y «modo aprender» de TikTok Shop.
+  const tiktok = body as { tiktokLive?: unknown; tiktokCapture?: unknown };
+  if (tiktok.tiktokLive || Array.isArray(tiktok.tiktokCapture)) {
     try {
       const capture = Array.isArray(tiktok.tiktokCapture) ? await saveTikTokCaptures(tiktok.tiktokCapture) : null;
-      if (tiktok.tiktokHint) await tiktokPageSeen();
+      if (tiktok.tiktokLive) await tiktokLiveSeen(tiktok.tiktokLive);
       return NextResponse.json({ ok: true, ...(capture ? { tiktokCapture: capture } : {}) });
     } catch (error) {
       console.error("[live-stream] tiktok failed:", error);

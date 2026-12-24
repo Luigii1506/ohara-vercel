@@ -1,10 +1,7 @@
 /*
- * Ohara Live — en las páginas de TikTok del dueño (Seller Center de TikTok Shop, LIVE Manager, TikTok Studio), mundo
- * aislado (0.12.0, dueño 2026-12-24).
- *
- * 1. Aviso: «esta página está abierta» → Ohara le dice al worker que revise si ya empezó el live de TikTok (así se
- *    conecta al instante, sin esperar su vuelta de 20 min del plan gratis). background lo manda como mucho cada 10 min.
- * 2. Pasa a background lo que tiktok-hook.js (mundo MAIN) copió y limpió en «modo aprender».
+ * Ohara Live — en el Seller Center de TikTok Shop / LIVE Manager / TikTok Studio, mundo aislado (0.12.0, dueño
+ * 2026-12-24). Pasa a background lo que tiktok-hook.js (mundo MAIN) copió y limpió en «modo aprender».
+ * (Saber si estás en vivo NO depende de esta página: background le pregunta a TikTok cada minuto.)
  */
 (() => {
   const TAG = "__ohara_tiktok__";
@@ -25,12 +22,6 @@
       if (result && typeof result.catch === "function") result.catch(() => {});
     } catch (_) {}
   };
-
-  const ping = () => {
-    if (document.visibilityState === "visible") send({ type: "tt_seen", host: location.hostname });
-  };
-  ping();
-  document.addEventListener("visibilitychange", ping);
 
   window.addEventListener("message", (event) => {
     if (event.source !== window || !event.data || event.data[TAG] !== "capture") return;

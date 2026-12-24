@@ -28,10 +28,10 @@
  *   POST /tiktok/:token/watch      → body {username, enabled}. Conexión SOLA (dueño 2026-12-24): revisa si la
  *                                    cuenta está en vivo (API de Eulerstream cada 2 min; si el plan no la deja,
  *                                    intenta el socket cada 20 min) y se conecta. enabled=false lo apaga.
- *   POST /tiktok/:token/check      → «a lo mejor ya empezó» (lo manda Next.js cuando empieza el live de Palmstreet o
- *                                    la extensión ve TikTok Studio / Seller Center abierto). Revisa YA y luego cada
- *                                    3 min por 15 min; nunca más seguido que cada 3 min ni más de una ventana por
- *                                    hora (cuida el plan gratis).
+ *   POST /tiktok/:token/check      → body {live:true, username, roomId}: el plugin de Chrome VIO que la cuenta está
+ *                                    en vivo (le pregunta a TikTok cada minuto) → conectarse YA (máx. un intento por
+ *                                    minuto). Sin body = «a lo mejor ya empezó» (inicio del live de Palmstreet, de
+ *                                    respaldo): revisa ya y cada 3 min por 15 min, una ventana por hora como mucho.
  *
  * Cada evento que se reenvía a Next.js lleva roomId, msgId, userId, nickname, at (createTime) y streamer: Next lo
  * guarda en LiveStreamEvent con platform "tiktok". También: "join" (entró), "session" (live empezó / terminó), "shop"
@@ -121,6 +121,8 @@ export class OverlayRoom {
   private static readonly TIKTOK_HINT_WINDOW_MS = 15 * 60_000;
   // Una ventana por hora como mucho (una página de TikTok abierta todo el día no gasta el plan gratis).
   private static readonly TIKTOK_HINT_COOLDOWN_MS = 60 * 60_000;
+  // El plugin confirmó que está en vivo: un intento por minuto como mucho.
+  private static readonly TIKTOK_LIVE_RETRY_MS = 60_000;
 
   private state: DurableObjectState;
   private env: Env;
@@ -335,8 +337,20 @@ export class OverlayRoom {
 
       if (subAction === "check") {
         // Sin conexión sola prendida no hace nada (el dueño no la pidió).
+        const body = (await request.json().catch(() => ({}))) as { live?: boolean; username?: string; roomId?: string };
         const now = Date.now();
-        if (this.tiktokWatch && !this.tiktokWs && now - this.tiktokHintStartedAt >= OverlayRoom.TIKTOK_HINT_COOLDOWN_MS) {
+        const sameUser =
+          !!this.tiktokUsername &&
+          String(body?.username || "").replace(/^@+/, "").toLowerCase() === this.tiktokUsername.toLowerCase();
+        if (body?.live === true) {
+          if (this.tiktokWatch && sameUser && !this.tiktokWs && now - this.tiktokLastSocketTryAt >= OverlayRoom.TIKTOK_LIVE_RETRY_MS) {
+            if (body.roomId && /^\d{1,30}$/.test(String(body.roomId))) this.tiktokRoomId = String(body.roomId);
+            // Sabemos que está en vivo: watchTick se conecta directo (sin preguntar ni esperar turno).
+            this.tiktokLiveSeenAt = now;
+            this.tiktokLastSocketTryAt = now;
+            await this.watchTick();
+          }
+        } else if (this.tiktokWatch && !this.tiktokWs && now - this.tiktokHintStartedAt >= OverlayRoom.TIKTOK_HINT_COOLDOWN_MS) {
           this.tiktokHintStartedAt = now;
           this.tiktokHintUntil = now + OverlayRoom.TIKTOK_HINT_WINDOW_MS;
           const since = Date.now() - this.tiktokLastSocketTryAt;

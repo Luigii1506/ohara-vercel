@@ -151,23 +151,25 @@ En el popup: «Export de órdenes (teléfonos)» con la última vez. Para forzar
 - En el popup: «Números de los lives» y «Saldo (Payout)». Forzar ya: en la consola del Seller Hub
   `localStorage.removeItem("oharaLiveScanAt"); localStorage.removeItem("oharaBalance")` y espera ~30 s.
 
-## TikTok: aviso de live y «modo aprender» (v0.12.0)
+## TikTok: detectar tu live y «modo aprender» (v0.12.0)
 
 Los comentarios de TikTok LIVE NO pasan por la extensión: los lee el worker de Cloudflare (Eulerstream). La extensión
-solo ayuda en dos cosas:
+hace dos cosas:
 
-- **Aviso de live**: al abrir (o volver a) el Seller Center de TikTok Shop (`seller-mx.tiktok.com`…), el LIVE Manager
-  (`shop.tiktok.com/streamer`, `livecenter.tiktok.com`) o TikTok Studio (`www.tiktok.com/tiktokstudio`), manda
-  `{ tiktokHint }` (máx. cada 10 min) → Ohara le pide al worker que revise YA si empezó el live (y cada 3 min por
-  15 min, una vez por hora como mucho) en vez de esperar su vuelta de 20 min del plan gratis. Solo si «Conectar sola»
-  está prendido en Studio → Ajustes → TikTok.
+- **Detecta tu live (automático, gratis)**: con el latido (cada minuto) le pregunta a TikTok si tu cuenta está en vivo
+  (`www.tiktok.com/api-live/user/room/?uniqueId=<tu @>`, la misma consulta que hace la página del perfil, desde tu
+  navegador: no gasta Eulerstream). Tu @ y si «Conectar sola» está prendido los da Ohara (`GET` de la ingesta, cada
+  15 min). En cuanto empiezas manda `{ tiktokLive: { username, roomId } }` (y lo repite cada 2 min mientras sigues en
+  vivo) → el worker se conecta en menos de un minuto y guarda el chat. No necesitas ninguna pestaña de TikTok abierta.
+  Si TikTok no contesta, el popup lo dice y queda de respaldo la revisión del worker (cada 20 min, y al momento cuando
+  empieza tu live de Palmstreet).
 - **Modo aprender** (`tiktok-hook.js`, mundo MAIN, solo Seller Center y LIVE Manager): copia las respuestas JSON de
   órdenes y del live que la página YA pidió (no hace pedidos ni usa la sesión), las LIMPIA antes de salir (sin
   dirección, teléfono, correo, pagos, tokens; solo la ruta, sin `?query`; nunca rutas de login, pagos o finanzas) y
   las manda como `{ tiktokCapture: [...] }` → `LiveStreamEvent` `platform: "tiktok"`, `kind: "capture"` (30 días).
   Sirven para construir el lector de compras de TikTok después del primer live real. Studio → Ajustes → TikTok
   dice cuántas hay.
-- En el popup: «TikTok: página abierta…» y «TikTok Shop (aprender): N respuestas».
+- En el popup: «TikTok @x: EN VIVO / no estás en vivo» (última revisión) y «TikTok Shop (aprender): N respuestas».
 
 ## Servidor
 

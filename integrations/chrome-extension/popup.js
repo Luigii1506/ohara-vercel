@@ -46,9 +46,9 @@ function renderStatus(status = {}, note) {
   if (status.lastShippingAt) line("", `Direcciones (Ready to ship): ${status.shippingCount ?? 0} · enviadas ${fmt(status.lastShippingAt)}`);
   if (status.lastOrderExportAt) line("", `Export de órdenes (teléfonos): ${status.orderExportRows ?? 0} filas, ${status.orderExportNew ?? 0} nuevas · ${fmt(status.lastOrderExportAt)}`);
   if (status.orderExportError && (status.orderExportErrorAt || 0) > (status.lastOrderExportAt || 0)) line("warn", `Export de órdenes: ${status.orderExportError}`);
-  if (status.tiktokHintAt) line("", `TikTok: página abierta, aviso a Ohara · ${fmt(status.tiktokHintAt)}`);
+  if (status.tiktokCheckAt && status.tiktokLive !== null && status.tiktokLive !== undefined) line("", `TikTok @${status.tiktokUser || "?"}: ${status.tiktokLive ? "EN VIVO · Ohara guardando el chat" : "no estás en vivo"} · ${fmt(status.tiktokCheckAt)}`);
   if (status.tiktokCaptureAt) line("", `TikTok Shop (aprender): ${status.tiktokCaptured ?? 0} respuestas guardadas · ${fmt(status.tiktokCaptureAt)}`);
-  if (status.tiktokError && (status.tiktokErrorAt || 0) > Math.max(status.tiktokHintAt || 0, status.tiktokCaptureAt || 0)) line("warn", `TikTok: ${status.tiktokError}`);
+  if (status.tiktokError && (status.tiktokErrorAt || 0) > Math.max(status.tiktokCheckAt && status.tiktokLive != null ? status.tiktokCheckAt : 0, status.tiktokCaptureAt || 0)) line("warn", `TikTok: ${status.tiktokError}`);
   if (status.lastStatsAt) line("", `Números de los lives: ${status.statsSent ?? 0} enviados · ${fmt(status.lastStatsAt)}`);
   if (status.lastBalanceAt) line("", `Saldo (Payout): ${status.balanceRows ?? 0} movimientos, ${status.balanceNew ?? 0} nuevos · ${fmt(status.lastBalanceAt)}`);
   if (status.lastJtSyncAt) line("", `Guías de J&T (OHARA-…): ${status.jtSyncCount ?? 0} · leídas ${fmt(status.lastJtSyncAt)}`);

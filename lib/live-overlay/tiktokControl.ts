@@ -64,9 +64,9 @@ export const watchTikTok = (token: string, username: string, enabled: boolean) =
   });
 
 /**
- * «A lo mejor ya empezó el live de TikTok» (dueño 2026-12-24: conectarse al instante y gratis). Lo mandan el inicio del
- * live de Palmstreet (multistream) y la extensión al ver TikTok Studio / Seller Center abierto. El worker revisa ya y
- * luego cada 3 min por 15 min, y solo si «Conectar sola» está prendido. Nunca truena: es solo una pista.
+ * «A lo mejor ya empezó el live de TikTok»: lo manda el inicio del live de Palmstreet (multistream), de respaldo por si
+ * el plugin no pudo preguntarle a TikTok. El worker revisa ya y luego cada 3 min por 15 min (una vez por hora como
+ * mucho), y solo si «Conectar sola» está prendido. Nunca truena: es solo una pista.
  */
 const HINT_EVERY_MS = 2 * 60_000;
 let lastHintAt = 0;
@@ -79,5 +79,27 @@ export async function hintTikTokLive(token: string | null | undefined): Promise<
   } catch (error) {
     // Worker viejo (404) o sin configurar: la revisión de cada 20 min sigue.
     console.warn("[tiktok] aviso de live al worker falló:", String(error));
+  }
+}
+
+/**
+ * El plugin de Chrome VIO que la cuenta está en vivo (le pregunta a TikTok cada minuto desde el navegador del dueño;
+ * dueño 2026-12-24: «que todo sea automático con el plugin»). El worker se conecta ya, sin esperar ni límites (solo
+ * si «Conectar sola» está prendido y es la misma cuenta). Nunca truena.
+ */
+const LIVE_EVERY_MS = 30_000;
+let lastLiveAt = 0;
+
+export async function confirmTikTokLive(token: string | null | undefined, username: string, roomId: string | null): Promise<void> {
+  if (!token || Date.now() - lastLiveAt < LIVE_EVERY_MS) return;
+  lastLiveAt = Date.now();
+  try {
+    await workerFetch(`/tiktok/${encodeURIComponent(token)}/check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ live: true, username, roomId }),
+    });
+  } catch (error) {
+    console.warn("[tiktok] aviso de «en vivo» al worker falló:", String(error));
   }
 }

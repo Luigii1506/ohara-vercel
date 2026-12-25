@@ -9,13 +9,14 @@ import { syncViewerStats } from "./viewers";
 
 /**
  * Lo que corre el cron cada minuto (/api/cron/live-assistant):
- *  - en vivo: resumen al día (cada ~1 min si hay chat nuevo) + perfiles de
+ *  - en vivo: resumen al día (cada ~3 min si hay chat nuevo) + perfiles de
  *    quien lleva varios mensajes nuevos;
  *  - lives terminados: termina su resumen, todos sus perfiles y el lore.
  * Sin live y sin pendientes casi no hace nada (un par de consultas).
  */
 
-const DIGEST_EVERY_MS = 60 * 1000;
+/** Cada 3 min (el conector también lo refresca a los 3 min si Muse pregunta): cada minuto costaba el triple. */
+const DIGEST_EVERY_MS = 3 * 60 * 1000;
 /** Un live se da por terminado tras este tiempo sin latido de la extensión… */
 const ENDED_AFTER_MS = 20 * 60 * 1000;
 /** …o este tiempo después del aviso "live_end" de Palmstreet (aunque la pestaña siga abierta). */
@@ -68,6 +69,8 @@ export async function runLiveAssistant({ budgetMs = 240_000, platform = ASSISTAN
   const report: AssistantRunReport = { liveId: live?.liveId ?? null, online: Boolean(live?.online) };
 
   if (live?.online) {
+    // Un live que se abre horas antes «termina» vacío; al empezar de verdad vuelve a estar pendiente su pasada final.
+    await prisma.liveStreamDigest.updateMany({ where: { platform, liveId: live.liveId, consolidatedAt: { not: null } }, data: { consolidatedAt: null } });
     report.digest = (await refreshCurrentDigestIfStale(platform, live.liveId, { deadline })) ?? undefined;
     await syncViewerStats(platform);
     report.profiles = await refreshViewerProfiles(platform, { minNew: 8, maxViewers: 10, liveId: live.liveId, deadline });
@@ -83,15 +86,19 @@ export async function runLiveAssistant({ budgetMs = 240_000, platform = ASSISTAN
       OR: [{ lastSeenAt: { lt: new Date(now - ENDED_AFTER_MS) } }, { endedAt: { lt: new Date(now - ENDED_SIGNAL_GRACE_MS) } }],
     },
     orderBy: { lastSeenAt: "asc" },
-    select: { liveId: true },
+    select: { liveId: true, endedAt: true },
   });
   if (!ended.length) return report;
   const done = await prisma.liveStreamDigest.findMany({
     where: { platform, liveId: { in: ended.map((l) => l.liveId) }, consolidatedAt: { not: null } },
-    select: { liveId: true },
+    select: { liveId: true, consolidatedAt: true },
   });
-  const doneIds = new Set(done.map((d) => d.liveId));
-  const next = ended.find((l) => !doneIds.has(l.liveId));
+  const doneAt = new Map(done.map((d) => [d.liveId, d.consolidatedAt!]));
+  // Hecha ANTES de que terminara de verdad (caso 2026-12-25: se quedó sin resumir desde las 2:28 am) = falta.
+  const next = ended.find((l) => {
+    const at = doneAt.get(l.liveId);
+    return !at || (l.endedAt !== null && at < l.endedAt);
+  });
   if (next) report.ended = await finishLive(platform, next.liveId, deadline);
   return report;
 }

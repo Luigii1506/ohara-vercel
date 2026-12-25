@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
+import { callJson, type JsonSchema } from "@/lib/ai/json";
 import prisma from "@/lib/prisma";
 import { EVENT_SELECT, MEANINGFUL_SQL, NOT_SANDBOX_SQL, at, dayLabel, evenSample, lineForModel, toLines } from "./chat";
-import { SAFETY_RULES, callJson, type JsonSchema } from "./llm";
+import { SAFETY_RULES } from "./llm";
 import { normalizeViewerProfile, type LiveViewerProfile } from "./types";
 import { pendingProfileViewers, purchaseStats } from "./viewers";
 

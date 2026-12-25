@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { liveStatsFor } from "@/lib/palmstreet/liveStats";
 import { DEFAULT_PERSONA, getAssistantConfig, revokeConnectorKey, rotateConnectorKey } from "@/lib/live-assistant/config";
 import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs } from "@/lib/live-assistant/context";
-import { LIVE_ASSISTANT_MODEL } from "@/lib/live-assistant/llm";
+import { jsonProviders } from "@/lib/ai/json";
 import { countPendingProfiles, refreshViewerProfiles } from "@/lib/live-assistant/profiles";
 import { currentLive, finishLive, runLiveAssistant } from "@/lib/live-assistant/run";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
@@ -99,11 +99,7 @@ export async function GET(request: NextRequest) {
         lastRejectAt: config.lastRejectAt,
         lastReject: config.lastReject,
       },
-      ai: {
-        model: LIVE_ASSISTANT_MODEL,
-        claude: Boolean(process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY),
-        deepseek: Boolean(process.env.DEEPSEEK_API_KEY),
-      },
+      ai: jsonProviders().map((p) => p.label),
       stats: { viewers: vs.viewers, profiled: vs.profiled, optOut: vs.optOut, lore, digests: ds.digests, pendingProfiles: pending },
       live: live
         ? { liveId: live.liveId, online: live.online, startedAt: live.firstSeenAt, lastSeenAt: live.lastSeenAt, viewerCount: live.viewerCount }

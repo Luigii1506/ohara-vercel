@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
+import { callJson, type JsonSchema } from "@/lib/ai/json";
 import prisma from "@/lib/prisma";
 import { EVENT_SELECT, lineForModel, liveEventsWhere, optOutKeys, toLines, type ChatLine } from "./chat";
-import { SAFETY_RULES, callJson, type JsonSchema } from "./llm";
+import { SAFETY_RULES } from "./llm";
 import { ASSISTANT_NAME, normalizeDigestData, type LiveDigestData } from "./types";
 
 /**
@@ -22,7 +23,7 @@ const SYSTEM = [
   "Las líneas 🎙️ OHARA (en voz) son lo que Ohara DIJO en el stream (transcripción automática: puede traer errores; no la cites literal si suena rara). Úsalas para entender a qué le responde el chat y qué anunció, sorteó, prometió o contestó Ohara.",
   `Las líneas 🤖 ${ASSISTANT_NAME} son respuestas de la IA co-host que Ohara leyó en voz: cuentan como respuesta de ${ASSISTANT_NAME} (quita de openQuestions las "Para ${ASSISTANT_NAME}:" que contesten). No son opiniones ni promesas de Ohara.`,
   "Recibes el resumen hasta ahora y los mensajes nuevos (cada uno con #id y hora). Devuelve el estado actualizado:",
-  "- summary: el resumen acumulado de TODO el live hasta ahora (máx. ~2000 caracteres: si te pasas se pierde el final, que es lo más nuevo), en orden y con nombres: qué dijo o anunció Ohara, qué se abrió, quién sacó buenas cartas, de qué se habló, chistes del momento, quién compró mucho. Comprime lo viejo, no lo pierdas.",
+  "- summary: el resumen acumulado de TODO el live hasta ahora (máx. ~2000 caracteres: si te pasas se pierde el final, que es lo más nuevo), en orden y con nombres: qué dijo o anunció Ohara, qué se abrió, quién sacó buenas cartas, de qué se habló, chistes del momento, quién compró mucho. Comprime lo viejo, no lo pierdas. Parte del resumen que recibes: conserva todo lo que ya cuenta (con sus nombres) y AGRÉGALE lo nuevo al final; nunca lo reescribas solo con lo último. En un live de horas debe medir entre 1200 y 2000 caracteres.",
   "- now: qué está pasando AHORITA en el chat, una frase.",
   "- mood: el ánimo del chat en pocas palabras.",
   "- topics: temas de los que se está hablando.",
@@ -79,7 +80,6 @@ type DigestReply = {
   newMoments: { eventId: number; usernames: string[]; text: string }[];
 };
 
-/** Una ronda: resumen anterior + mensajes nuevos → resumen nuevo (no guarda nada). */
 /**
  * Tope del resumen. Con la voz entra mucho más texto y el modelo a veces se
  * pasa: se corta en el último punto antes del tope (nunca a media palabra).
@@ -92,6 +92,7 @@ function capSummary(text: string) {
   return end > SUMMARY_MAX * 0.6 ? cut.slice(0, end + 1) : cut;
 }
 
+/** Una ronda: resumen anterior + mensajes nuevos → resumen nuevo (no guarda nada). */
 export async function digestRound(summary: string, previous: LiveDigestData, lines: ChatLine[]) {
   const prompt = [
     `Resumen hasta ahora: ${summary || "(el live apenas empieza)"}`,

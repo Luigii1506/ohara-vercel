@@ -1,5 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
+import { callJson, type JsonPart, type JsonSchema } from "@/lib/ai/json";
 import prisma from "@/lib/prisma";
 
 /**
@@ -7,15 +7,15 @@ import prisma from "@/lib/prisma";
  * cuadro de la cámara del stream). Lo usan `/api/scan/identify` y el escáner
  * en vivo (`/api/admin/live-card-scan`).
  *
- * 1. Claude lee la carta (código impreso, nombre, idioma…) → `recognizeCard`.
+ * 1. La IA (lib/ai/json.ts: Gemini) lee la carta (código impreso, nombre, idioma…) → `recognizeCard`.
  * 2. Se buscan candidatas en la base y se ordenan → `findCandidates`.
  * 3. Si varias versiones comparten código (normal, alterna, manga, SP…),
- *    Claude compara la imagen contra las fotos de cada una → `pickVariant`.
+ *    la IA compara la imagen contra las fotos de cada una → `pickVariant`.
  */
 
 const MAX_IMAGE_DIMENSION = 1400;
-/** Rápido y barato: el reconocimiento es solo leer la carta. */
-export const CARD_SCAN_MODEL = process.env.CARD_SCAN_MODEL || "claude-haiku-5-5";
+/** Es en vivo: pasado esto prueba con la otra IA. */
+const SCAN_TIMEOUT_MS = 15_000;
 
 export type VisionRecognition = {
   hasCard: boolean;
@@ -58,16 +58,6 @@ export type VariantPick = {
   confidence: number;
   compared: number;
 };
-
-let client: Anthropic | null = null;
-function getClient() {
-  const apiKey = process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
-  if (!apiKey) {
-    throw new Error("ANTHROPIC_API_KEY is not configured. Add it before using the scanner.");
-  }
-  client ??= new Anthropic({ apiKey });
-  return client;
-}
 
 export function normalizeCode(value: string | null | undefined) {
   if (!value) return null;
@@ -131,65 +121,59 @@ export async function preprocessImage(buffer: Buffer, { enhance = true } = {}) {
   };
 }
 
-const RECOGNITION_TOOL = "report_card_identification";
-
-const recognitionTool: Anthropic.Tool = {
-  name: RECOGNITION_TOOL,
-  description: "Report the identified One Piece Card Game card fields.",
-  input_schema: {
-    type: "object",
-    properties: {
-      hasCard: {
-        type: "boolean",
-        description:
-          "True only if a One Piece Card Game card face is clearly visible. False for an empty scene, a card back, a pack, or a hand with no card.",
-      },
-      code: {
-        type: ["string", "null"],
-        description: "Card code like OP01-001, ST10-003, EB02-045, P-001. Null if not legible.",
-      },
-      name: { type: ["string", "null"], description: "Printed card name." },
-      setCode: {
-        type: ["string", "null"],
-        description: "Set code like OP01, ST10, EB02, PRB01, P.",
-      },
-      rarity: { type: ["string", "null"] },
-      category: {
-        type: ["string", "null"],
-        enum: ["Leader", "Character", "Event", "Stage", "DON", null],
-      },
-      cost: {
-        type: ["integer", "null"],
-        description: "Number in the top-left circle (cost). Null for leaders or if not legible.",
-      },
-      power: {
-        type: ["integer", "null"],
-        description: "Power printed at the top right, e.g. 5000. Null if none or not legible.",
-      },
-      colors: {
-        type: "array",
-        items: { type: "string", enum: ["Red", "Green", "Blue", "Purple", "Black", "Yellow"] },
-        description: "Card color(s) from the frame.",
-      },
-      region: {
-        type: ["string", "null"],
-        description: "One of US, JP, CN, KR, TH, FR when inferable from language or print style.",
-      },
-      language: {
-        type: ["string", "null"],
-        description: "ISO-like lowercase code such as en, ja, zh-Hans, ko, th, fr.",
-      },
-      confidence: {
-        type: "number",
-        description: "Overall confidence between 0 and 1 that this identification is correct.",
-      },
-      notes: {
-        type: ["string", "null"],
-        description: "Brief note about uncertainty, glare, blur, or partial occlusion. Null if none.",
-      },
+const RECOGNITION_SCHEMA: JsonSchema = {
+  type: "object",
+  properties: {
+    hasCard: {
+      type: "boolean",
+      description:
+        "True only if a One Piece Card Game card face is clearly visible. False for an empty scene, a card back, a pack, or a hand with no card.",
     },
-    required: ["hasCard", "confidence"],
+    code: {
+      type: ["string", "null"],
+      description: "Card code like OP01-001, ST10-003, EB02-045, P-001. Null if not legible.",
+    },
+    name: { type: ["string", "null"], description: "Printed card name." },
+    setCode: {
+      type: ["string", "null"],
+      description: "Set code like OP01, ST10, EB02, PRB01, P.",
+    },
+    rarity: { type: ["string", "null"] },
+    category: {
+      type: ["string", "null"],
+      enum: ["Leader", "Character", "Event", "Stage", "DON", null],
+    },
+    cost: {
+      type: ["integer", "null"],
+      description: "Number in the top-left circle (cost). Null for leaders or if not legible.",
+    },
+    power: {
+      type: ["integer", "null"],
+      description: "Power printed at the top right, e.g. 5000. Null if none or not legible.",
+    },
+    colors: {
+      type: "array",
+      items: { type: "string", enum: ["Red", "Green", "Blue", "Purple", "Black", "Yellow"] },
+      description: "Card color(s) from the frame.",
+    },
+    region: {
+      type: ["string", "null"],
+      description: "One of US, JP, CN, KR, TH, FR when inferable from language or print style.",
+    },
+    language: {
+      type: ["string", "null"],
+      description: "ISO-like lowercase code such as en, ja, zh-Hans, ko, th, fr.",
+    },
+    confidence: {
+      type: "number",
+      description: "Overall confidence between 0 and 1 that this identification is correct.",
+    },
+    notes: {
+      type: ["string", "null"],
+      description: "Brief note about uncertainty, glare, blur, or partial occlusion. Null if none.",
+    },
   },
+  required: ["hasCard", "confidence"],
 };
 
 const RECOGNITION_PROMPT = [
@@ -200,16 +184,7 @@ const RECOGNITION_PROMPT = [
   "Foil/holo glare, blur, or occlusion are common. Use whatever text and art is legible instead of guessing, and lower confidence rather than inventing a plausible-looking value.",
   "If a field is not legible, return null for it.",
   "confidence reflects how sure you are of the overall identification, from 0 (no idea) to 1 (fully legible and certain) — use notes to briefly explain what made the read difficult, if anything.",
-  "Call the report_card_identification tool with your findings — that is the only way to respond.",
 ].join("\n");
-
-function toolInput<T>(response: Anthropic.Message, name: string): Partial<T> {
-  const block = response.content.find(
-    (b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === name
-  );
-  if (!block) throw new Error("Claude no devolvió una identificación estructurada.");
-  return block.input as Partial<T>;
-}
 
 /** Sets que se están abriendo (p. ej. OP18, EB05): la búsqueda se queda ahí. */
 export type ScanScope = { sets?: string[] };
@@ -229,27 +204,15 @@ export async function recognizeCard(imageJpeg: Buffer, scope: ScanScope = {}): P
   const prompt = sets.length
     ? `${RECOGNITION_PROMPT}\nThe card almost certainly comes from one of these sets: ${sets.join(", ")}. Alternate-art / SP reprints in them can carry an older code; still report only what you can read.`
     : RECOGNITION_PROMPT;
-  const response = await getClient().messages.create({
-    model: CARD_SCAN_MODEL,
-    max_tokens: 1024,
-    thinking: { type: "disabled" },
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: prompt },
-          {
-            type: "image",
-            source: { type: "base64", media_type: "image/jpeg", data: imageJpeg.toString("base64") },
-          },
-        ],
-      },
-    ],
-    tools: [recognitionTool],
-    tool_choice: { type: "tool", name: RECOGNITION_TOOL },
+  const { data: parsed } = await callJson<Partial<VisionRecognition>>({
+    name: "report_card_identification",
+    description: "Report the identified One Piece Card Game card fields.",
+    schema: RECOGNITION_SCHEMA,
+    parts: [{ text: prompt }, { jpeg: imageJpeg }],
+    maxTokens: 1024,
+    fast: true,
+    timeoutMs: SCAN_TIMEOUT_MS,
   });
-
-  const parsed = toolInput<VisionRecognition>(response, RECOGNITION_TOOL);
   const rawCode = normalizeCode(parsed.code);
   const code = rawCode && /^[A-Z]+\d*-\d{3}$/.test(rawCode) ? rawCode : null;
   const setFromCode = rawCode?.match(/^([A-Z]+\d{2})/)?.[1] ?? null;
@@ -443,8 +406,6 @@ async function thumbnail(src: string): Promise<Buffer | null> {
   }
 }
 
-const VARIANT_TOOL = "pick_matching_version";
-
 /**
  * Compara la foto contra las imágenes oficiales de cada versión (normal,
  * alterna, manga, SP…) y elige la que es. Solo se llama si hay más de una.
@@ -462,55 +423,34 @@ export async function pickVariant(
     return { cardId: usable[0]?.card.id ?? null, confidence: 0, compared: usable.length };
   }
 
-  const content: Anthropic.ContentBlockParam[] = [
+  const parts: JsonPart[] = [
     {
-      type: "text",
       text: [
         "The first image is a webcam photo of one One Piece Card Game card (it may be tilted, blurred, held in a hand, or have glare).",
         `Then come ${usable.length} official images of different printed versions that share the same card code (regular art, alternate/parallel art, manga art, SP, etc.).`,
         "Decide which official version is the card in the photo. Compare the artwork, frame, borders and finish — not the text, which is the same in all of them.",
-        "Call the pick_matching_version tool with the option number, or null if none matches.",
+        "Answer with the option number, or null if none matches.",
       ].join("\n"),
     },
-    {
-      type: "image",
-      source: { type: "base64", media_type: "image/jpeg", data: imageJpeg.toString("base64") },
-    },
+    { jpeg: imageJpeg },
+    ...usable.flatMap(({ thumb }, i): JsonPart[] => [{ text: `Option ${i + 1}:` }, { jpeg: thumb }]),
   ];
-  usable.forEach(({ thumb }, i) => {
-    content.push({ type: "text", text: `Option ${i + 1}:` });
-    content.push({
-      type: "image",
-      source: { type: "base64", media_type: "image/jpeg", data: thumb.toString("base64") },
-    });
-  });
-
-  const response = await getClient().messages.create({
-    model: CARD_SCAN_MODEL,
-    max_tokens: 512,
-    thinking: { type: "disabled" },
-    messages: [{ role: "user", content }],
-    tools: [
-      {
-        name: VARIANT_TOOL,
-        description: "Report which official version matches the photographed card.",
-        input_schema: {
-          type: "object",
-          properties: {
-            option: {
-              type: ["integer", "null"],
-              description: `Matching option number from 1 to ${usable.length}, or null if none matches.`,
-            },
-            confidence: { type: "number", description: "Confidence between 0 and 1." },
-          },
-          required: ["option", "confidence"],
-        },
+  const { data: parsed } = await callJson<{ option: number | null; confidence: number }>({
+    name: "pick_matching_version",
+    description: "Report which official version matches the photographed card.",
+    schema: {
+      type: "object",
+      properties: {
+        option: { type: ["integer", "null"], description: `Matching option number from 1 to ${usable.length}, or null if none matches.` },
+        confidence: { type: "number", description: "Confidence between 0 and 1." },
       },
-    ],
-    tool_choice: { type: "tool", name: VARIANT_TOOL },
+      required: ["option", "confidence"],
+    },
+    parts,
+    maxTokens: 512,
+    fast: true,
+    timeoutMs: SCAN_TIMEOUT_MS,
   });
-
-  const parsed = toolInput<{ option: number | null; confidence: number }>(response, VARIANT_TOOL);
   const index = typeof parsed.option === "number" ? parsed.option - 1 : -1;
   const chosen = usable[index]?.card ?? null;
   return { cardId: chosen?.id ?? null, confidence: clamp01(parsed.confidence), compared: usable.length };

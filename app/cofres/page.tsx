@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ChestsClient from "@/components/cofres/ChestsClient";
+import { getChestSettings } from "@/lib/chests";
 import { getRequestLang } from "@/lib/i18n/server";
 import { tx } from "@/lib/i18n/lang";
 
@@ -11,6 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function ChestsPage() {
-  return <ChestsClient />;
+export default async function ChestsPage() {
+  // Sin la base se ve como prendido: la página sigue sirviendo para jugar.
+  const active = await getChestSettings().then((s) => s.enabled, () => true);
+  return <ChestsClient active={active} />;
 }

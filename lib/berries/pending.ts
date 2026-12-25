@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { addressCheck, dailyState, liveStreakOf, palmstreetAccounts } from "@/lib/berries";
+import { pendingPlaysOf } from "@/lib/chests";
 import { ADDRESS_BONUS, DAILY_BERRIES, LINK_BONUS } from "@/lib/berries/rules";
 
 /**
@@ -17,19 +18,23 @@ import { ADDRESS_BONUS, DAILY_BERRIES, LINK_BONUS } from "@/lib/berries/rules";
 
 export type PendingRewardKind = "daily" | "lives" | "link" | "address";
 export type PendingReward = { kind: PendingRewardKind; amount: number; count?: number; until?: string | null };
-export type PendingRewards = { linked: boolean; items: PendingReward[]; total: number; linkBonus: number };
+/** `chests` = partidas de «Los dos cofres» sin jugar o a medias (dueño 2026-12-25: avisar en el menú que tiene juego). */
+export type PendingRewards = { linked: boolean; items: PendingReward[]; total: number; linkBonus: number; chests: number };
 
-const NONE: PendingRewards = { linked: false, items: [], total: 0, linkBonus: LINK_BONUS };
+const NONE: PendingRewards = { linked: false, items: [], total: 0, linkBonus: LINK_BONUS, chests: 0 };
 
 export async function pendingRewardsFor(userId: number, now = new Date(), timeZone?: string | null): Promise<PendingRewards> {
   const own = await prisma.customerIdentity.findUnique({ where: { key: `u:${userId}` }, select: { customerId: true } });
   if (!own) return NONE;
   const customerId = own.customerId;
-  const identities = await prisma.customerIdentity.findMany({
-    where: { customerId, key: { startsWith: "ps:" } },
-    select: { key: true, label: true },
-  });
-  if (!identities.length) return NONE;
+  const [identities, chests] = await Promise.all([
+    prisma.customerIdentity.findMany({
+      where: { customerId, key: { startsWith: "ps:" } },
+      select: { key: true, label: true },
+    }),
+    pendingPlaysOf(customerId).catch(() => 0),
+  ]);
+  if (!identities.length) return { ...NONE, chests };
   const ps = palmstreetAccounts(identities);
 
   const [daily, claimed, address, lives] = await Promise.all([
@@ -48,5 +53,5 @@ export async function pendingRewardsFor(userId: number, now = new Date(), timeZo
   if (!has("link")) items.push({ kind: "link", amount: LINK_BONUS });
   if (!has("address") && address.complete) items.push({ kind: "address", amount: ADDRESS_BONUS });
 
-  return { linked: true, items, total: items.reduce((sum, item) => sum + item.amount, 0), linkBonus: LINK_BONUS };
+  return { linked: true, items, total: items.reduce((sum, item) => sum + item.amount, 0), linkBonus: LINK_BONUS, chests };
 }

@@ -31,7 +31,7 @@ import { IconButton, Segmented } from "@/components/oh/primitives";
 import { Sheet } from "@/components/oh/overlays";
 import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/components/oh/shell/nav";
 import { OharaLogo } from "@/components/oh/OharaLogo";
-import { RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
+import { ChestPill, ChestsCallout, RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
 import { InstallAppMenuRow } from "@/components/pwa/InstallAppButton";
 import { PushMenuRow } from "@/components/push/PushSettings";
 
@@ -318,7 +318,12 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
               </button>
             </RP.Trigger>
             <RP.Portal>
-              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[320px] rounded-oh-modal border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 max-h-[calc(100dvh-80px)] w-[320px] overflow-y-auto rounded-oh-modal border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+                {pending?.chests ? (
+                  <RP.Close asChild>
+                    <ChestsCallout count={pending.chests} className="mb-1.5" />
+                  </RP.Close>
+                ) : null}
                 {hasRewardsCallout(pending) ? (
                   <RP.Close asChild>
                     <RewardsCallout pending={pending} className="mb-1.5" />
@@ -332,6 +337,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
                         <span className="text-xs text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
                       </span>
                       {item.href === "/perfil" ? <RewardPill /> : null}
+                      {item.href === "/cofres" ? <ChestPill /> : null}
                     </Link>
                   </RP.Close>
                 ))}
@@ -488,8 +494,11 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
           </button>
         )}
 
-        {userId && hasRewardsCallout(pending) ? (
-          <RewardsCallout pending={pending} onClick={() => onOpenChange(false)} className="-mt-3 p-3.5" />
+        {userId && (pending?.chests || hasRewardsCallout(pending)) ? (
+          <div className="-mt-3 flex flex-col gap-2">
+            {pending?.chests ? <ChestsCallout count={pending.chests} onClick={() => onOpenChange(false)} className="p-3.5" /> : null}
+            {hasRewardsCallout(pending) ? <RewardsCallout pending={pending} onClick={() => onOpenChange(false)} className="p-3.5" /> : null}
+          </div>
         ) : null}
 
         <div className="flex flex-col">
@@ -505,6 +514,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
                 <span className="text-[13px] text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
               </span>
               {item.href === "/perfil" ? <RewardPill /> : null}
+              {item.href === "/cofres" ? <ChestPill /> : null}
             </Link>
           ))}
           <InstallAppMenuRow variant="sheet" onOpen={() => onOpenChange(false)} />

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Los dos cofres · Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1424">
+<link rel="icon" href="/favicon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<style>
+:root{--ink:#14110f;--night:#0b1424;--gold:#f7b733;--deep:#a8650c;--cream:#fff6e4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);overscroll-behavior:none}
+body{font:700 16px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#0b1424b0,#0b142400 13%),linear-gradient(0deg,#0b1424 2%,#0b1424e6 17%,#0b142400 37%)}
+#top{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
+#top>*{pointer-events:auto}
+#purse{display:flex;align-items:center;gap:9px;padding:5px 14px 5px 6px;border-radius:14px;background:#0b1424d9;border:2px solid var(--gold);line-height:1.05}
+#purse b{display:block;font:400 23px/1 "Lilita One","Arial Black",sans-serif;font-variant-numeric:tabular-nums}
+#purse small{font-size:12px;font-weight:700;color:#d9c9a5}
+.coin{flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffe9a6,#f7b733 45%,#b9720f);border:2px solid #7a4708;display:grid;place-items:center;color:#6b3c05}.coin svg{width:19px}
+#purse.bump .coin{animation:bump .25s}@keyframes bump{50%{transform:scale(1.25)}}
+#tools{display:flex;gap:8px}#out{height:46px;padding:0 15px;display:grid;place-items:center;color:inherit;text-decoration:none;border-radius:14px;background:#0b1424d9;border:2px solid #ffffff40;font-size:14px}#mute{width:46px;height:46px;border-radius:14px;background:#0b1424d9;border:2px solid #ffffff40;display:grid;place-items:center;padding:0}#mute svg{width:22px}
+.off .on,#mute:not(.off) .no{display:none}
+#panel{position:fixed;inset:auto 0 0;margin:auto;width:min(460px,100%);padding:0 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:11px;pointer-events:none}
+#panel>*{pointer-events:auto}
+#say{position:relative;align-self:center;max-width:100%;padding:10px 18px;border-radius:18px;background:#fff;color:var(--ink);font-size:17px;font-weight:800;text-align:center;text-wrap:balance;border:3px solid var(--ink)}
+#say::before{content:"";position:absolute;left:50%;top:-13px;width:20px;height:20px;background:#fff;border:solid var(--ink);border-width:3px 0 0 3px;transform:translateX(-50%) rotate(45deg) skew(8deg,8deg);border-radius:4px 0 0}
+#say.pop{animation:pop .28s cubic-bezier(.2,1.7,.4,1)}@keyframes pop{0%{transform:scale(.8);opacity:.2}}
+#res{text-align:center}#pts{display:block;font:400 84px/.9 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}#det{display:block;margin-top:6px;font-size:17px;font-weight:800}
+#rep{position:fixed;top:calc(68px + env(safe-area-inset-top));left:12px;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:12px;background:#d3202c;font-size:15px}
+#tap{position:fixed;width:74px;height:74px;margin:-37px;border-radius:50%;border:5px solid #fff;background:#ffffff40;pointer-events:none;animation:tap .7s both}@keyframes tap{0%{transform:scale(1.7);opacity:0}70%{transform:none;opacity:1}100%{transform:scale(.8)}}
+.main{width:100%;min-height:60px;padding:10px 18px;border-radius:16px;background:linear-gradient(#ffd466,#f7b02a);color:var(--ink);font:400 25px/1.1 "Lilita One","Arial Black",sans-serif;box-shadow:inset 0 2px 0 #fff3c4,0 5px 0 var(--deep);transition:transform .08s,box-shadow .08s}
+.main:active{transform:translateY(4px);box-shadow:inset 0 2px 0 #fff3c4,0 1px 0 var(--deep)}
+.main.soft{background:#0b1424e6;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold);min-height:54px;font-size:21px}
+#act{min-height:60px;display:grid;align-items:end;gap:10px}
+.busy #act,.busy #how{display:none}
+#more{position:fixed;inset:0;background:#0b1424d9;display:grid;place-items:center;padding:20px;overflow:auto}
+#more>div{width:min(430px,100%);background:#fff;color:var(--ink);border-radius:20px;padding:22px 20px;font-weight:600;font-size:16px}
+#more h2{margin:0 0 10px;font:400 27px/1 "Lilita One","Arial Black",sans-serif}#more p{margin:0 0 12px}
+#how{align-self:center;padding:8px 14px;margin:-3px 0 -8px;color:#fff;text-decoration:underline;text-underline-offset:4px;font-size:15px}
+.pick{position:fixed;padding:0;border-radius:22px}
+#big{position:fixed;inset:45% 8px auto;text-align:center;pointer-events:none;font:400 clamp(46px,14vw,92px)/.95 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill}
+#big.show{animation:big 2.6s both}@keyframes big{0%{transform:scale(.3);opacity:0}12%{transform:scale(1.1);opacity:1}20%,82%{transform:none;opacity:1}100%{opacity:0}}
+#load{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:16px;background:var(--night);transition:opacity .6s;font:400 clamp(38px,11vw,62px)/1 "Lilita One","Arial Black",sans-serif;text-align:center}
+#load.bye{opacity:0;pointer-events:none}#bar{width:200px;height:10px;border-radius:9px;background:#ffffff26;overflow:hidden}#bar i{display:block;height:100%;width:8%;background:var(--gold);transition:width .3s}
+#load a{font:700 16px/1.4 "Plus Jakarta Sans",sans-serif;color:var(--gold);padding:12px}#rep.on{background:#d3202c}#rep.on::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff}#rep:disabled{cursor:default;color:#fff}.ver #tools a{display:none}
+#load p{margin:0;font:700 16px/1.4 "Plus Jakarta Sans",sans-serif}
+@media(max-height:640px){#say{font-size:15px;padding:7px 14px}#panel{gap:8px}.main{min-height:50px;font-size:21px}#pts{font-size:58px}#act{min-height:50px}}
+@media(prefers-reduced-motion:reduce){#say.pop,#purse.bump .coin{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="shade"></div>
+<button class="pick" id="p0" aria-label="Abrir el cofre izquierdo" hidden></button>
+<button class="pick" id="p1" aria-label="Abrir el cofre derecho" hidden></button>
+<div id="big" hidden></div><div id="tap" hidden></div>
+<button id="rep" hidden>Repetición · Salir</button>
+<div id="top">
+  <div id="purse"><span class="coin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4.500"/><path d="m11.500 11.500 9 9m-4-4 2.500-2.500"/></svg></span><span><b><span id="num">0</span> <span id="unit">cofres</span></b><small id="rec">Récord: 0</small></span></div>
+  <div id="tools"><a id="out" href="/cofres" data-en="Exit">Salir</a><button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
+</div>
+<section id="panel">
+  <div id="say" aria-live="polite"></div>
+  <div id="res" hidden><b id="pts"></b><span id="det"></span></div>
+  <div id="act"><button class="main" id="go"></button><button class="main soft" id="again" hidden>Ver repetición</button></div>
+  <button id="how" data-en="How to play">Cómo se juega</button>
+</section>
+<div id="more" hidden><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" data-en="How to play">Cómo se juega</h2><p data-en="Ohara chan puts out two chests. One has the key, the other is empty. Tap the one you want to open.">Ohara chan pone dos cofres. Uno trae la llave y el otro está vacío. Toca el que quieras abrir.</p><p data-en="If you find the key, you get two more chests. If it’s empty, the game is over.">Si sale la llave, sigues con otros dos cofres. Si sale vacío, se acabó la partida.</p><p data-en="There’s no end: whoever opens the most chests in the live wins.">No tiene fin: gana quien abra más cofres en el live.</p><p data-en="Your code works for one game. If your internet drops, come back with the same link and you’ll pick up right where you left off.">Tu código sirve para una partida. Si se te va el internet, entra otra vez con el mismo link y sigues donde te quedaste.</p><button class="main" id="ok" data-en="Got it">Entendido</button></div></div>
+<div id="load"><span data-en="Two Chests">Los dos cofres</span><div id="bar"><i></i></div><p id="lt" data-en="Opening the shop…">Abriendo la tienda…</p><a id="back" href="/cofres" data-en="Back" hidden>Volver</a></div>
+<script type="module" src="juego.js"></script>
+</body>
+</html>

@@ -625,6 +625,34 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ---
 
+## 🗝️ Los dos cofres (`/cofres` + `/studio/cofres`)
+
+Juego 3D de Ohara chan para el live (dueño 2026-12-25): dos cofres, uno trae la llave. **Infinito y a la primera**: cada cofre con
+llave cuenta 1 y el primero vacío termina la partida. Sin puntos, sin vidas y sin Berries. **Gana quien abra más cofres en ESE
+live**; empate en primer lugar = partida de desempate.
+
+- **Partidas** (`ChestPlay`, `ChestGameSettings` id=1; `lib/chests/rules.ts` puro, `lib/chests/index.ts` servidor): cada unidad
+  comprada en Palmstreet del producto cuyo nombre contiene `productMatch` = una partida con código de un solo uso (`ABCD-EFGH`),
+  desde `ingest.ts` (`issuePlaysForOrders`, `sourceKey` único = nunca dos veces). Orden cancelada/reembolsada = el código deja de
+  servir si no la había jugado (`voidCancelledPlays`). Prenderlo a medio live cuenta las compras de ese live. El dueño regala
+  partidas a quien elija (`extra` cuenta como cualquier otra: vale la mejor; `tiebreak` solo compara a los empatados).
+- **Dónde juega el cliente**: /perfil → «Los dos cofres» y /cofres (con sesión salen solas) o con su código sin cuenta
+  (`/cofres#ABCD-EFGH`: va tras el # para que no quede en registros). Al unir cuentas, `mergeCustomers` mueve sus partidas.
+- **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
+  ronda pedida dos veces regresa lo mismo (sin internet se reintenta sin perder la partida); recargar = «Seguir jugando».
+- **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego
+  (`#ver=<id>`, solo ADMIN); en vivo se lee cada segundo. Nada de video. El cliente repite las suyas desde su perfil.
+- **Studio → Los dos cofres**: tabla por live (lugar, cofres, partidas), «Mandar código» (abre su chat de Palmstreet con el mensaje
+  escrito, nunca lo envía; sin extensión lo copia), «Dar partidas», «Dar desempate» y Ajustes (producto, prendido, qué Ohara chan
+  atiende —nueva u original— y «Probar el juego», que no guarda nada).
+- **El juego** (`public/juegos/cofres/`: three.js 0.170 por importmap de jsdelivr, sin build): `juego.js` (escena y reglas de pantalla),
+  `chan.js` (cuerpo, caras y movimientos), `audio.js`; `chan2.glb` = nueva, `chan.glb` = original, `tienda.glb` + luces horneadas en
+  `.webp`. Los modelos se hacen en Blender en la carpeta aparte `ohara-juego-prototipo/blender/*.py`. Cuidar: la tapa abre `OPEN` = 1.5
+  y ella se hace atrás `BACK` mientras hay un cofre abierto (si no, la tapa le atraviesa la cara); el giro de cabeza se suma sobre
+  `rest`, que se regresa en cada cuadro (si no, se acumula y brinca); cambiar el tamaño del canvas solo justo antes de dibujar.
+
+---
+
 ## 🎬 Ohara Studio (`/studio`, panel del stream)
 
 Todas las herramientas del stream viven en un panel aparte de la web de cartas. Tiene la misma sesión y solo

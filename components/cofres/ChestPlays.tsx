@@ -1,0 +1,78 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowRight, Play, RotateCcw } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { btnGhost, btnInk } from "@/components/shop/kit";
+import { Badge, Button } from "@/components/oh";
+import type { MyChestPlay } from "@/lib/chests";
+import { playHref } from "@/lib/chests/rules";
+import { browserTimeZone } from "@/lib/time/localZone";
+import { cn } from "@/lib/utils";
+
+/** Mis partidas de «Los dos cofres» (en /perfil y /cofres): jugar, seguir o ver la repetición. */
+export function ChestPlays({ plays, limit = 60 }: { plays: MyChestPlay[]; limit?: number }) {
+  const { tx, locale } = useI18n();
+  const [all, setAll] = useState(false);
+  const shown = all ? plays : plays.slice(0, limit);
+  const day = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: browserTimeZone() }).format(new Date(iso)).replace(".", "");
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-card">
+        {shown.map((play) => {
+          const done = play.status === "DONE";
+          return (
+            <li key={play.code} className="flex items-center justify-between gap-3 px-4 py-3.5 md:px-5">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="flex items-center gap-2 text-[15px] font-semibold text-oh-heading">
+                  {done || play.status === "PLAYING"
+                    ? play.keys === 1
+                      ? tx("1 cofre", "1 chest")
+                      : tx(`${play.keys} cofres`, `${play.keys} chests`)
+                    : tx("Partida lista", "Game ready")}
+                  {play.source === "tiebreak" ? <Badge tone="gold">{tx("Desempate", "Tiebreaker")}</Badge> : null}
+                </span>
+                <span className="text-[13px] text-oh-subtle">
+                  {day(play.createdAt)}
+                  {" · "}
+                  {done ? tx("Terminada", "Finished") : play.status === "PLAYING" ? tx("Se quedó a medias", "Left halfway") : tx("Sirve una vez", "Works once")}
+                </span>
+              </div>
+              {/* <a>, no <Link>: el juego es una página aparte (public/juegos/cofres). */}
+              <a href={playHref(play.code)} className={cn(done ? btnGhost : btnInk, "h-11 shrink-0")}>
+                {done ? <RotateCcw className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />}
+                {done ? tx("Repetición", "Replay") : play.status === "PLAYING" ? tx("Seguir", "Resume") : tx("Jugar", "Play")}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      {plays.length > shown.length ? (
+        <Button variant="secondary" className="self-start" onClick={() => setAll(true)}>
+          {tx(`Ver las ${plays.length}`, `See all ${plays.length}`)}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Todavía no vincula su Palmstreet: las partidas que compre no le pueden salir solas. */
+export function LinkHint() {
+  const { tx } = useI18n();
+  return (
+    <Link
+      href="/perfil#vincular"
+      className="flex items-center justify-between gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-4 py-3.5 text-[15px] text-oh-ink shadow-oh-card hover:bg-oh-muted md:px-5"
+    >
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-semibold text-oh-heading">{tx("Vincula tu Palmstreet", "Link your Palmstreet")}</span>
+        <span className="text-[13px] text-oh-subtle">
+          {tx("Así las partidas que compres en el live te salen aquí solas.", "Then the games you buy in the live show up here on their own.")}
+        </span>
+      </span>
+      <ArrowRight className="h-5 w-5 shrink-0 text-oh-subtle" aria-hidden />
+    </Link>
+  );
+}

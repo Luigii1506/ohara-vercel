@@ -47,6 +47,7 @@ import { InstallAppCard, useShowInstallEntry } from "@/components/pwa/InstallApp
 import { PushSettingsCard, usePushAvailable } from "@/components/push/PushSettings";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 import { PurchaseLog } from "@/components/profile/PurchaseLog";
+import { ChestPlays } from "@/components/cofres/ChestPlays";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { useQueryClient } from "@tanstack/react-query";
 import { PENDING_REWARDS_KEY } from "@/components/oh/shell/PendingRewards";
@@ -341,6 +342,23 @@ export default function ProfileClient() {
                   </section>
                 ),
               },
+              // Partidas de «Los dos cofres» que compró o le regalaron (dueño 2026-12-25).
+              profile.chests.length
+                ? {
+                    key: "juegos",
+                    label: tx("Juegos", "Games"),
+                    node: (
+                      <section id="juegos" className="scroll-mt-24 max-w-3xl" aria-labelledby="juegos-title">
+                        <SectionHead
+                          id="juegos-title"
+                          title={tx("Los dos cofres", "Two Chests")}
+                          subtitle={tx("Uno trae la llave. Gana quien abra más cofres en el live.", "One has the key. Whoever opens the most chests in the live wins.")}
+                        />
+                        <ChestPlays plays={profile.chests} limit={5} />
+                      </section>
+                    ),
+                  }
+                : null,
               profile.stats.orders || profile.stats.messages
                 ? {
                     key: "numeros",

@@ -1,3 +1,4 @@
+import { playsOfCustomer, type MyChestPlay } from "@/lib/chests";
 import prisma from "@/lib/prisma";
 import { isUploadedAvatar } from "./avatar";
 import { ensureCustomers } from "@/lib/customers";
@@ -73,6 +74,8 @@ export type MyProfile = {
   /** Todo lo que se llevó, por día y sin dinero (lib/profile/purchases.ts). */
   purchases: PurchaseHistory;
   redemptions: MyRedemption[];
+  /** Mis partidas de «Los dos cofres» (lib/chests). */
+  chests: MyChestPlay[];
 };
 
 const weekOf = (today: string, days: Set<string>) => {
@@ -140,11 +143,12 @@ export async function getMyProfile(user: WebUser, timeZone?: string | null): Pro
     if (live) lives = live;
   }
   if (customer) await expireIfInactive(customer.id).catch(() => 0);
-  const [statement, daily, addressInfo, redemptions] = await Promise.all([
+  const [statement, daily, addressInfo, redemptions, chests] = await Promise.all([
     customer ? berryStatement(customer.id) : Promise.resolve(null),
     customer ? dailyState(customer.id, new Date(), timeZone) : Promise.resolve(null),
     linkedIdentity ? addressCheck(ps) : Promise.resolve({ complete: false, missing: [] as LinkMissing[] }),
     customer ? redemptionsOf(customer.id) : Promise.resolve([] as MyRedemption[]),
+    customer ? playsOfCustomer(customer.id).catch(() => [] as MyChestPlay[]) : Promise.resolve([] as MyChestPlay[]),
   ]);
 
   const purchases = await purchaseHistoryOf(sales, ps, timeZone).catch((error) => {
@@ -229,6 +233,7 @@ export async function getMyProfile(user: WebUser, timeZone?: string | null): Pro
     },
     best,
     redemptions,
+    chests,
     purchases,
   };
 }

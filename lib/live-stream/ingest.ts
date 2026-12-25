@@ -15,6 +15,7 @@ import { fireRankMoments, type RankCandidate } from "@/lib/ranking/momentsServer
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
+import { issuePlaysForOrders, voidCancelledPlays } from "@/lib/chests";
 import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
 import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
 import { parseTransferCommand } from "@/lib/transfers/command";
@@ -580,6 +581,16 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       }
     } catch (error) {
       console.error("[live-stream] mystery draw failed:", error);
+    }
+  }
+
+  // «Los dos cofres»: cada unidad del producto del juego = una partida con código (lib/chests).
+  if (newOrderIds.length || result.platformOrders?.backfilled || parsed.orders) {
+    try {
+      await issuePlaysForOrders();
+      if (parsed.orders) await voidCancelledPlays();
+    } catch (error) {
+      console.error("[live-stream] chest plays failed:", error);
     }
   }
 

@@ -145,6 +145,8 @@ export async function mergeCustomers(fromRaw: number, intoRaw: number) {
     // Sus Berries (lib/berries) se van con la persona.
     prisma.berryEntry.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.berryRedemption.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
+    // Y sus partidas de «Los dos cofres» (lib/chests).
+    prisma.chestPlay.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.customer.update({
       where: { id: intoId },
       data: {

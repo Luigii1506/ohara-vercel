@@ -2997,3 +2997,52 @@ model PushNotice {
 
   @@index([userId, createdAt])
 }
+
+/// «Los dos cofres» (dueño 2026-12-25): ajustes (id=1). Ver lib/chests/.
+model ChestGameSettings {
+  id           Int       @id @default(1)
+  /// Prendido = cada compra del producto da una partida.
+  enabled      Boolean   @default(false)
+  /// Desde cuándo cuentan las compras (inicio del live en que se prendió).
+  enabledAt    DateTime?
+  /// Texto que trae el nombre del producto en Palmstreet.
+  productMatch String    @default("")
+  /// Qué Ohara chan atiende: "nueva" | "primera".
+  model        String    @default("nueva")
+  updatedAt    DateTime  @updatedAt
+}
+
+/// Una partida de «Los dos cofres»: un código de un solo uso con todo lo que pasó (se repite igual).
+model ChestPlay {
+  id         Int       @id @default(autoincrement())
+  /// 8 letras/números sin guion (se enseña ABCD-EFGH).
+  code       String    @unique
+  /// Cliente (lib/customers); se mueve al unir.
+  customerId Int
+  name       String
+  /// "purchase" (compra de Palmstreet) | "extra" (regalada) | "tiebreak" (desempate).
+  source     String
+  /// "order:<id>:<n>" o "gift:<uuid>": nunca dos partidas por lo mismo.
+  sourceKey  String    @unique
+  orderId    Int?
+  /// Live en el que cuenta (ganador por live).
+  liveId     String?
+  /// "READY" | "PLAYING" | "DONE"
+  status     String    @default("READY")
+  /// Cofres elegidos y cuántos traían la llave (el marcador).
+  picks      Int       @default(0)
+  keys       Int       @default(0)
+  /// [{ i, side, wait }] por ronda: qué cofre tocó, dónde estaba la llave y cuánto lo pensó.
+  log        Json      @default("[]")
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  /// Último latido o jugada (para «Jugando ahora»).
+  seenAt     DateTime?
+  endedAt    DateTime?
+  /// Compra cancelada o partida quitada por el dueño: ya no se juega ni cuenta.
+  voidedAt   DateTime?
+
+  @@index([liveId, createdAt])
+  @@index([customerId])
+  @@index([orderId])
+}

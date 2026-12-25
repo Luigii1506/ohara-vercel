@@ -1,6 +1,8 @@
 import { randomInt, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { ChestError } from "@/lib/chests/errors";
+import { chestsOnAir, chestsStarted } from "@/lib/chests/obs";
 import { ensureCustomers, liveCustomerId } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { matchesMysteryProduct } from "@/lib/live-overlay/mystery";
@@ -12,6 +14,7 @@ import {
   CODE_LENGTH,
   isChestModel,
   isGiftSource,
+  isPlayingNow,
   normalizeCode,
   rankPlays,
   readLog,
@@ -37,7 +40,7 @@ const LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PER_ORDER = 20;
 const MAX_WAIT_S = 999;
 
-export class ChestError extends Error {}
+export { ChestError };
 
 export const getChestSettings = async () => {
   const row = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
@@ -191,7 +194,8 @@ export async function startPlay(rawCode: unknown) {
   const play = await playByCode(rawCode);
   if (!play) return false;
   const now = new Date();
-  await prisma.chestPlay.updateMany({ where: { id: play.id, status: "READY" }, data: { status: "PLAYING", startedAt: now, seenAt: now } });
+  const started = await prisma.chestPlay.updateMany({ where: { id: play.id, status: "READY" }, data: { status: "PLAYING", startedAt: now, seenAt: now } });
+  if (started.count) await chestsStarted().catch((error) => console.error("[cofres] OBS", error));
   return true;
 }
 
@@ -236,7 +240,7 @@ export async function pickChest(rawCode: unknown, round: number, chest: 0 | 1, w
 /** Una partida para verla (en vivo o repetida). */
 export async function watchPlay(id: number) {
   const [play, settings] = await Promise.all([prisma.chestPlay.findUnique({ where: { id } }), getChestSettings()]);
-  return play ? { name: play.name, status: play.status, log: readLog(play.log), model: settings.model } : null;
+  return play ? { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, here: isPlayingNow(play) } : null;
 }
 
 export type OwnerChestPlay = {
@@ -323,7 +327,7 @@ export async function chestBoard(requested: string | null) {
       palmstreet: ps ? { userId: ps.key.slice(3), username: ps.label.replace(/^@+/, "") } : null,
     };
   });
-  return { settings, lives, liveId, people, ...rankPlays(plays), serverNow: Date.now() };
+  return { settings, lives, liveId, people, onAir: await chestsOnAir(), ...rankPlays(plays), serverNow: Date.now() };
 }
 export type ChestBoard = Awaited<ReturnType<typeof chestBoard>>;
 

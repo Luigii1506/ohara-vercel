@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Eye, Gift, KeyRound, RotateCcw, Send, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Copy, Eye, Gift, KeyRound, MonitorPlay, RotateCcw, Send, SlidersHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { GiftDrawer } from "@/components/cofres/studio/GiftDrawer";
 import { SettingsDrawer } from "@/components/cofres/studio/SettingsDrawer";
 import { chestApi, chests, codeMessage, errorText, handle, liveLabel } from "@/components/cofres/studio/shared";
@@ -18,6 +18,7 @@ import {
   StudioEmpty,
   StudioIconButton,
   StudioPage,
+  StudioSegmented,
   StudioSelect,
   StudioStatStrip,
   StudioTable,
@@ -100,6 +101,13 @@ export default function ChestsStudioClient() {
   // Con un desempate ya dado y sin jugar no se ofrece otro.
   const tieOpen = tied.length > 0 && tied.every((row) => !row.pending);
 
+  const onAir = board.onAir;
+  const obs = (change: { playId?: number | null; auto?: boolean; sound?: boolean }, done: string | null = null) =>
+    void act(async () => {
+      await chestApi("", { op: "obs", ...change });
+      return done;
+    });
+
   const send = async (play: OwnerChestPlay, person: ChestPerson | undefined, name: string) => {
     const text = codeMessage(play, name);
     if (person?.palmstreet && extensionCanMessage(extensionVersion()) && (await sendPalmstreetMessage({ ...person.palmstreet, text }))) {
@@ -141,6 +149,8 @@ export default function ChestsStudioClient() {
             live={isPlayingNow(play, board.serverNow)}
             watching={screen?.src === watchHref(play.id)}
             busy={busy}
+            inObs={onAir ? onAir.playId === play.id : null}
+            onObs={() => (onAir?.playId === play.id ? obs({ playId: null }) : obs({ playId: play.id }))}
             onWatch={() => setScreen({ title: name, src: watchHref(play.id) })}
             onSend={() => void act(() => send(play, person, name))}
             onCopy={() =>
@@ -232,6 +242,37 @@ export default function ChestsStudioClient() {
             : []),
         ]}
       />
+      {onAir ? (
+        <StudioCard className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+          <div className="flex min-w-[200px] flex-1 items-center gap-3">
+            <MonitorPlay className={cn("h-5 w-5 shrink-0", onAir.playId ? "text-st-live-ink" : "text-st-subtle")} />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-semibold text-st-ink">{onAir.playId ? `En OBS: partida de @${onAir.name}` : "En OBS: nada"}</span>
+              <span className="text-xs text-st-subtle">
+                {onAir.auto ? "Cada partida sale sola al empezar; si juegan varios, una tras otra." : "Ponla tú con el botón de pantalla de cada partida."}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {onAir.playId ? (
+              <StudioButton size="sm" onClick={() => obs({ playId: null })} disabled={busy}>
+                <X className="h-3.5 w-3.5" /> Quitar
+              </StudioButton>
+            ) : null}
+            <StudioIconButton label={onAir.sound ? "Quitar sonido en OBS" : "Poner sonido en OBS"} onClick={() => obs({ sound: !onAir.sound })} disabled={busy}>
+              {onAir.sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </StudioIconButton>
+            <StudioSegmented
+              value={onAir.auto ? "auto" : "manual"}
+              onChange={(v) => obs({ auto: v === "auto" })}
+              options={[
+                { value: "manual", label: "A mano" },
+                { value: "auto", label: "Sale sola" },
+              ]}
+            />
+          </div>
+        </StudioCard>
+      ) : null}
       {notice ? (
         <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
           {notice}
@@ -338,6 +379,8 @@ function PlayLine({
   live,
   watching,
   busy,
+  inObs,
+  onObs,
   onWatch,
   onSend,
   onCopy,
@@ -347,6 +390,9 @@ function PlayLine({
   live: boolean;
   watching: boolean;
   busy: boolean;
+  /** Se ve en OBS ahora; null = no hay overlay configurado. */
+  inObs: boolean | null;
+  onObs: () => void;
   onWatch: () => void;
   onSend: () => void;
   onCopy: () => void;
@@ -389,6 +435,11 @@ function PlayLine({
             {play.status === "DONE" ? "Repetición" : "Ver en vivo"}
           </StudioButton>
         )}
+        {inObs !== null ? (
+          <StudioIconButton label={inObs ? "Quitar de OBS" : "Poner en OBS"} variant={inObs ? "gold" : "ghost"} onClick={onObs} disabled={busy}>
+            <MonitorPlay className="h-4 w-4" />
+          </StudioIconButton>
+        ) : null}
       </div>
     </div>
   );

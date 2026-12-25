@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
+import { setChestsOnAir } from "@/lib/chests/obs";
 import { ChestError, chestBoard, giftPlays, previewProduct, removePlay, saveChestSettings, watchPlay } from "@/lib/chests";
 
 /**
@@ -9,6 +10,7 @@ import { ChestError, chestBoard, giftPlays, previewProduct, removePlay, saveChes
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
  *   GET ?product=<texto> → qué productos recientes atrapa ese texto
  *   POST op: settings | gift { customerIds, source, liveId } | remove { id }
+ *           | obs { playId | null, auto, sound } → qué sale en OBS (lib/chests/obs.ts)
  */
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -43,6 +45,8 @@ export async function POST(request: NextRequest) {
       case "remove":
         await removePlay(Math.floor(Number(body.id)));
         return json({ ok: true });
+      case "obs":
+        return json({ onAir: await setChestsOnAir({ playId: body.playId, auto: body.auto, sound: body.sound }) });
       default:
         return json({ error: "Operación desconocida" }, 400);
     }

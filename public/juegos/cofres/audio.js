@@ -13,6 +13,7 @@ export function unlock() {
   nextAt = ctx.currentTime + 0.1; timer = setInterval(schedule, 60);
 }
 export const setMuted = (m) => { if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); };
+export const setMusic = (vol) => { if (music) music.gain.value = vol; };
 export const setRain = (r) => { rainy = r; };
 export const suspend = () => ctx?.suspend();
 export const resume = () => ctx?.resume();

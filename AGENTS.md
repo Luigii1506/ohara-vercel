@@ -645,6 +645,13 @@ live**; empate en primer lugar = partida de desempate.
 - **Studio → Los dos cofres**: tabla por live (lugar, cofres, partidas), «Mandar código» (abre su chat de Palmstreet con el mensaje
   escrito, nunca lo envía; sin extensión lo copia), «Dar partidas», «Dar desempate» y Ajustes (producto, prendido, qué Ohara chan
   atiende —nueva u original— y «Probar el juego», que no guarda nada).
+- **En OBS** (dueño 2026-12-25; `lib/chests/obs.ts`, `scenes/Chests.tsx`): la partida se ve en el overlay, en una ventana dentro de la zona
+  segura (mientras, el HUD se oculta; Mystery, ¡HIT!, Ranking y Ruleta pasan por encima). Es el mismo juego en un iframe
+  (`#ver=<id>&obs=<token>`, lee `GET /api/live-overlay/chests`, sin el código). **Sale sola** (apagado por defecto): cada partida que empieza se
+  forma por hora de inicio; si juegan varios salen una tras otra (repetida si ya acabó) y quien se va a media partida (40 s) deja su
+  lugar. **A mano**: botón de pantalla en cada partida. Al terminar, la página de OBS avisa (`POST`, `chestsDone`) y entra la que sigue.
+  «Quitar» o prender «Sale sola» = de ahí en adelante. Solo efectos de sonido, sin música (se puede callar). Guardado en la escena `chests` de
+  `scenes`; también en el menú «En OBS» de En vivo (apagarlo quita la que está).
 - **El juego** (`public/juegos/cofres/`: three.js 0.170 por importmap de jsdelivr, sin build): `juego.js` (escena y reglas de pantalla),
   `chan.js` (cuerpo, caras y movimientos), `audio.js`; `chan2.glb` = nueva, `chan.glb` = original, `tienda.glb` + luces horneadas en
   `.webp`. Los modelos se hacen en Blender en la carpeta aparte `ohara-juego-prototipo/blender/*.py`. Cuidar: la tapa abre `OPEN` = 1.5

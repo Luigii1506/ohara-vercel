@@ -40,6 +40,7 @@ import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/s
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
 import { WORD_BAR_H, WORD_BOARD_W, WordGameBar, WordGameSplash, WordLeaderboard } from "@/components/live-overlay/scenes/WordGame";
 import RouletteScene from "@/components/live-overlay/scenes/Roulette";
+import ChestsScene from "@/components/live-overlay/scenes/Chests";
 import GalleryScene from "@/components/live-overlay/scenes/Gallery";
 import UnifiedChatScene from "@/components/live-overlay/scenes/UnifiedChat";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
@@ -1035,6 +1036,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
   const [wordSplash, setWordSplash] = useState(false);
   // Ruleta en pantalla: el resto del HUD de la zona segura se oculta (scenes/Roulette.tsx).
   const [rouletteShowing, setRouletteShowing] = useState(false);
+  const [chestsShowing, setChestsShowing] = useState(false);
   const stageH =
     SAFE_ZONE.height -
     (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
@@ -1413,7 +1415,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
             // Mientras se revela un mystery pack, la escena usa toda la zona segura.
             // (y mientras sale un ¡HIT! del escáner).
             // (y mientras sale una escena de «Adivina la palabra»).
-            opacity: mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
+            opacity: mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || chestsShowing || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
             transition: "opacity 250ms ease",
           }}
         >
@@ -1709,6 +1711,14 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
 
         {/* Carrusel de fotos con @usuario en la esquina que diga el dueño (Efectos → Carrusel de fotos) */}
         <GalleryScene scenes={state.scenes} className={hudFont.className} />
+
+        {/* «Los dos cofres»: la partida que se está jugando (Studio → Los dos cofres → En OBS) */}
+        <ChestsScene
+          scenes={state.scenes}
+          token={token}
+          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing}
+          onShowing={setChestsShowing}
+        />
 
         {/* Ruleta (Juegos → Ruleta): gira con la hora del servidor; Mystery, ¡HIT! y Ranking pasan por encima */}
         <RouletteScene

@@ -108,3 +108,34 @@ export function rankPlays<P extends RankablePlay>(plays: P[]) {
     winner: top.length === 1 && !pending ? top[0] : null,
   };
 }
+
+// ─── En OBS ───────────────────────────────────────────────────────────────
+
+export const CHESTS_SCENE_ID = "chests";
+/** Lo que guarda la escena "chests" del overlay (`visible` = hay una partida en pantalla). */
+export type ChestsOnAir = {
+  /** Cada partida que empieza sale sola, una tras otra. */
+  auto: boolean;
+  sound: boolean;
+  playId: number | null;
+  name: string;
+  /** Salió sola: si la persona se va a media partida, deja su lugar a la que sigue. */
+  queued: boolean;
+  /** Hasta qué inicio de partida ya salieron: la siguiente es la primera que empezó después. */
+  cursor: string | null;
+};
+export function readOnAir(raw: unknown): ChestsOnAir {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const playId = Number(r.playId);
+  return {
+    auto: r.auto === true,
+    sound: r.sound !== false,
+    playId: Number.isInteger(playId) && playId > 0 ? playId : null,
+    name: typeof r.name === "string" ? r.name : "",
+    queued: r.queued === true,
+    cursor: typeof r.cursor === "string" ? r.cursor : null,
+  };
+}
+/** El juego dentro del overlay: sin botones, avisa cuando está listo y cuando terminó. */
+export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "sound" | "queued">) =>
+  `${GAME}#ver=${onAir.playId}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}${onAir.queued ? "&q=1" : ""}`;

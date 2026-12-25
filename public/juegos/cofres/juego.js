@@ -2,6 +2,7 @@
 // Fuentes de los modelos: carpeta aparte «ohara-juego-prototipo» (blender/*.py). Reglas y servidor: lib/chests/ (AGENTS.md).
 //   index.html#c=CÓDIGO  jugar una partida: el servidor decide dónde está la llave DESPUÉS de elegir
 //   index.html#ver=ID    Studio: verla en vivo o repetida (solo ADMIN: lee /api/admin/cofres)
+//     …&obs=TOKEN[&s=1][&q=1]  dentro del overlay de OBS: sin botones, con sonido (s), y si la persona se va deja su lugar (q)
 //   index.html#prueba=1&m=nueva|primera  sin guardar nada (para que el dueño la vea)
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -12,11 +13,13 @@ import { loadChan } from "./chan.js";
 // ---------- Reglas ----------
 // Infinito y a la primera: cada cofre con llave cuenta 1; el primero vacío termina la partida. Gana quien abra más cofres.
 const dice = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
-const Q = new URLSearchParams(location.hash.slice(1)), CODE = Q.get("c"), WATCH = Q.get("ver"), DEMO = !CODE && !WATCH;
+const Q = new URLSearchParams(location.hash.slice(1)), CODE = Q.get("c"), WATCH = Q.get("ver"), DEMO = !CODE && !WATCH, OBS = WATCH && Q.get("obs");
+/** Al overlay (components/live-overlay/scenes/Chests.tsx): "ready" = ya se ve; "done" = terminó. */
+const tell = (cofres) => { if (OBS) parent.postMessage({ cofres }, location.origin); };
 if (DEMO && !Q.has("prueba")) location.replace("/cofres");
 const chosen = /(?:^|; )ohara-lang=(es|en)/.exec(document.cookie)?.[1] ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en"), EN = CODE && chosen === "en", T = (es, en) => (EN ? en : es);
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; }
-if (WATCH || DEMO) document.documentElement.classList.add("ver");
+if (WATCH || DEMO) document.documentElement.classList.add("ver"); if (OBS) document.documentElement.classList.add("obs");
 const ask = async (url, body) => { const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true } : { cache: "no-store" }), j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || T("Algo falló", "Something went wrong")), { status: r.status }); return j; };
 const server = (op, more) => ask("/api/cofres", { op, code: CODE, ...more }), sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 /** Quién decide: el servidor, DESPUÉS de elegir (el teléfono nunca sabe antes dónde está la llave). Sin internet, insiste con la MISMA ronda: si ya se había guardado, contesta lo que salió. */
@@ -32,8 +35,8 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 const TOP = 1.115, CX = 0.74, CZ = 0.02, HINGE = [0.5, -0.39], HOOK = (i) => V((i - 2) * 0.54, 4.04, -0.88), FLOORDARK = 0.34, OPEN = 1.5, BACK = 0.55; // la tapa abre casi derecha y ella da un paso atrás: así nunca se atraviesan (medido con los dos modelos)
 
 const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true, powerPreference: "high-performance" }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
-let dpr = clamp(devicePixelRatio || 1, 1, 2.5), tall = true;
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; tall = camera.aspect < 0.8; const half = Math.tan((25 * Math.PI) / 180); camera.fov = (2 * Math.atan(Math.max(half, 0.226 / camera.aspect)) * 180) / Math.PI; camera.setViewOffset(w, h, 0, h * (tall ? 0.052 : 0.09), w, h); camera.updateProjectionMatrix(); }
+let dpr = OBS ? 2 : clamp(devicePixelRatio || 1, 1, 2.5), tall = true;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; tall = camera.aspect < 0.8; const half = Math.tan(((OBS ? 17.5 : 25) * Math.PI) / 180); camera.fov = (2 * Math.atan(Math.max(half, 0.226 / camera.aspect)) * 180) / Math.PI; camera.setViewOffset(w, h, 0, h * (OBS ? 0.03 : tall ? 0.052 : 0.09), w, h); camera.updateProjectionMatrix(); }
 let sized = false; addEventListener("resize", () => (sized = true)); resize(); // cambiar el tamaño borra el lienzo: se hace justo antes de dibujar (si no, parpadea)
 
 // ---------- Brillos y humo ----------
@@ -49,7 +52,7 @@ const gold = new THREE.MeshMatcapMaterial({ matcap: goldMap }), put = (g, x = 0,
 const keyGeo = mergeGeometries([put(new THREE.TorusGeometry(0.15, 0.034, 12, 32), 0, 0.2), ...[-1, 1].map((s) => put(new THREE.CylinderGeometry(0.02, 0.02, 0.27, 10), 0, 0.2, 0, 0, 0, (s * Math.PI) / 4)), put(new THREE.TorusGeometry(0.045, 0.02, 8, 20), 0, 0.035, 0, Math.PI / 2), put(new THREE.CylinderGeometry(0.03, 0.03, 0.44, 14), 0, -0.2), put(new THREE.SphereGeometry(0.042, 14, 10), 0, -0.42), put(bar(0.15, 0.05, 0.045), 0.085, -0.37), put(bar(0.11, 0.05, 0.045), 0.07, -0.27), put(bar(0.04, 0.09, 0.045), 0.145, -0.38)]);
 
 // ---------- Estado ----------
-let chan, room = [], chests = [], hooks = [], key, rays, blobs = [], sky, dust, lamps = [], hemi, sun, mode = "load", time = 0, round = 0, keys = 0, side = 0, thought = 0, log = [], replay = null, live = false, owner = "", rest = 0, pick = -1, t = 0, was = 0, beat = 0, dim = 0, back = 0, over = -1, mood = "open", act = "idle", actLeft = 0, muted = store.get("ohara-mar-mute") === "1";
+let chan, room = [], chests = [], hooks = [], key, rays, blobs = [], sky, dust, lamps = [], hemi, sun, mode = "load", time = 0, round = 0, keys = 0, side = 0, thought = 0, log = [], replay = null, live = false, owner = "", rest = 0, pick = -1, t = 0, was = 0, beat = 0, dim = 0, back = 0, over = -1, mood = "open", act = "idle", actLeft = 0, muted = OBS ? !Q.has("s") : store.get("ohara-mar-mute") === "1";
 let best = Math.max(0, parseInt(store.get("ohara-cofres-mejor") ?? 0, 10) || 0); const noun = (n) => (n === 1 ? T("cofre", "chest") : T("cofres", "chests")), many = (n) => `${n} ${noun(n)}`, won = (list) => list.filter((m) => m.i === m.side).length; const eye = V(0, 2.95, 7.5), look = V(0, 2.35, -0.3), goEye = eye.clone(), goLook = look.clone(), gaze = { x: 0, y: 0, tx: 0, ty: 0 };
 const wait = []; const later = (s, f) => wait.push([s, f]);
 const say = (text) => { if ($("say").textContent === text) return; $("say").textContent = text; $("say").classList.remove("pop"); void $("say").offsetWidth; $("say").classList.add("pop"); };
@@ -93,7 +96,7 @@ function finish(quiet = false) {
   if (DEMO) button("Jugar otra vez", () => play(), ...(log.length ? see : [])); else if (WATCH) button(...see); else button(T("Mis partidas", "My games"), () => (location.href = "/cofres"), ...see);
   if (record || (!DEMO && !replay && !quiet && keys >= 5)) { say(record ? "¡Tu mejor partida!" : T(`¡${many(keys)}! Tu marcador ya quedó guardado.`, `${many(keys)}! Your score is saved.`)); does("dance", "stars", 5); audio.sfx("win"); party(6); }
   else { say(DEMO ? (keys ? "¡Bien jugado! ¿Otra?" : "Hoy no quiso salir. ¿Otra?") : WATCH ? `@${owner} abrió ${many(keys)}.` : keys ? T("¡Bien jugado! Tu marcador ya quedó guardado.", "Well played! Your score is saved.") : T("Hoy no quiso salir la llave.", "The key didn’t show up today.")); does(keys ? "wave" : "idle", keys ? "happy" : "cry", 3); }
-  replay = null; live = false;
+  replay = null; live = false; if (OBS) later(6, () => tell("done"));
 }
 const party = (n) => { for (let i = 0; i < n; i++) later(i * 0.28, () => burst(V((Math.random() - 0.5) * 3, 3 + Math.random() * 1.4, 0.3), 18, ["#ffd36b", "#ff6b6b", "#7fd0ff", "#ffffff"][i % 4], { up: 1.5, spread: 2.6, size: 0.26, grav: 3 })); };
 const at1 = (x) => t >= x && was < x, REVEAL = 1.75;
@@ -158,7 +161,7 @@ let last = 0, slow = 0, count = 0; function loop(ms) { requestAnimationFrame(loo
 const MODELS = { nueva: { url: "chan2.glb", y: 1.18, size: 1.12 }, primera: { url: "chan.glb", y: 1.05, size: 1 } }; // las dos Ohara chan: el dueño elige en Studio → Cofres
 const add = "varying vec2 u;uniform float k,t;void main(){", vtx = "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 try {
-  const source = WATCH ? `/api/admin/cofres?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; owner = game.name; log = game.log;
+  const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/cofres?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; owner = game.name; log = game.log;
   let done = 0; const step = (p) => p.then((r) => { $("bar").firstElementChild.style.width = `${8 + (++done / 6) * 92}%`; return r; }), tex = (f) => step(new THREE.TextureLoader().loadAsync(f)).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; return x; });
   const steps = new THREE.DataTexture(new Uint8Array([140, 205, 255]), 3, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
   const [shop, near, far, box, girl] = await Promise.all([step(new GLTFLoader().loadAsync("tienda.glb")), tex("cerca.webp"), tex("fondo.webp"), tex("cofre.webp"), step(loadChan(model.url, steps)), document.fonts.load('30px "Lilita One"').catch(() => null)]);
@@ -188,10 +191,11 @@ try {
   const begin = () => { if (game.status === "DONE" && CODE) { keys = won(log); hang(); finish(true); } else if (!WATCH) idle(); else if (game.status === "DONE") play(log); else follow(); };
   /** En vivo: pregunta cada segundo y el registro va creciendo; las manos las pone `ghost`. */
   const follow = async () => {
-    idle(); button(null); let started = false; const start = () => { started = true; play(log, true); jump(log, log.length); };
+    idle(); button(null); let started = false; const start = () => { started = true; play(log, true); if (!OBS) jump(log, log.length); };
     if (game.status === "PLAYING") start(); else say(`@${owner} todavía no empieza.`);
-    for (;;) { await sleep(1000); const now = await ask(source).catch(() => null); if (!now) continue; for (const m of now.play.log.slice(log.length)) log.push(m); if (!started && now.play.status !== "READY") start(); if (now.play.status === "DONE") { live = false; return; } }
+    for (;;) { await sleep(1000); const now = await ask(source).catch(() => null); if (!now) continue; for (const m of now.play.log.slice(log.length)) log.push(m); if (!started && now.play.status !== "READY") start(); if (now.play.status === "DONE") { live = false; return; } if (Q.has("q") && now.play.status === "PLAYING" && !now.play.here) return tell("done"); }
   };
   if (CODE) setInterval(() => { if (!document.hidden && !replay && ["deal", "pick", "open", "won"].includes(mode)) server("here").catch(() => null); }, 15000);
-  begin(); frame(0.016); requestAnimationFrame((x) => { last = x; loop(x); $("load").classList.add("bye"); });
-} catch (err) { console.error(err); $("lt").textContent = err.status === 404 ? err.message : T("No se pudo cargar. Recarga la página.", "It didn’t load. Reload the page."); $("bar").hidden = true; $("back").hidden = !CODE; }
+  if (OBS && !muted) { audio.unlock(); audio.setMusic(0); } // en el live solo los efectos: la música taparía la voz
+  begin(); frame(0.016); requestAnimationFrame((x) => { last = x; loop(x); $("load").classList.add("bye"); tell("ready"); });
+} catch (err) { console.error(err); tell("done"); $("lt").textContent = err.status === 404 ? err.message : T("No se pudo cargar. Recarga la página.", "It didn’t load. Reload the page."); $("bar").hidden = true; $("back").hidden = !CODE; }

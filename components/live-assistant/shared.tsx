@@ -31,7 +31,8 @@ export type Overview = {
       keyEnd?: string | null;
     } | null;
   };
-  ai: { model: string; claude: boolean; deepseek: boolean };
+  /** Las IA con llave, en el orden en que se intentan. */
+  ai: string[];
   stats: { viewers: number; profiled: number; optOut: number; lore: number; digests: number; pendingProfiles: number };
   live: { liveId: string; online: boolean; startedAt: string; lastSeenAt: string; viewerCount: number | null } | null;
   memoryUpdatedAt: string | null;

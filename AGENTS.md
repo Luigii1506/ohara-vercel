@@ -1463,8 +1463,12 @@ historial completo (la tienda abrió el 18 nov 2026; Ohara lee el live desde el 
 El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream el chat le dice
 "Ohara chan". Muse no escucha el chat solo: lee lo que Ohara le arma, por un **conector MCP**.
 
-- Memoria (Claude Haiku 5.5, `LIVE_ASSISTANT_MODEL`; DeepSeek de respaldo si Claude falla —
-  `lib/live-assistant/llm.ts`, herramienta forzada → JSON):
+- **Qué IA usa cada cosa** (`lib/ai/json.ts`, `callJson`; dueño 2026-12-25: sin crédito de Claude, todo a Gemini con `GEMINI_API_KEY`):
+  resumen, perfiles y lore = `gemini-3.8-flash` (`GEMINI_JSON_MODEL`; el lite olvidaba el inicio del live y guardó un dato delicado);
+  leer cartas (escáner y /scan) = `gemini-3.5-flash-lite` (`fast`, `GEMINI_FAST_MODEL`); voz = `LIVE_VOICE_MODEL` (también Gemini).
+  Si Gemini falla intenta Claude y luego DeepSeek (las que tengan llave); `AI_PROVIDER=claude` regresa Claude al frente.
+- Un live que se abre horas antes «termina» vacío: su pasada final se repite si `endedAt` es posterior a `consolidatedAt` (`run.ts`).
+- Memoria:
   - `LiveStreamDigest`: resumen vivo de cada live (`digest.ts`): resumen acumulado, "ahorita",
     ánimo, preguntas sin responder (también las de "Ohara chan", caducan a 30 min) y momentos.
   - `LiveViewer`: un perfil por espectador (`viewers.ts` números por SQL, `profiles.ts` la IA):
@@ -1558,8 +1562,8 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
 
 La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta muestra su precio.
 
-- `lib/cards/scanIdentify.ts` — reconocimiento compartido con `/scan`. Claude (Haiku 5.5,
-  `CARD_SCAN_MODEL`; llave `ANTHROPIC_API_KEY` o `CLAUDE_API_KEY`) lee nombre, costo, poder, color
+- `lib/cards/scanIdentify.ts` — reconocimiento compartido con `/scan`. La IA (Gemini,
+  `lib/ai/json.ts`; donde abajo dice «Claude» = la IA) lee nombre, costo, poder, color
   y, si se alcanza, el código impreso (por webcam casi nunca: no debe inventar dígitos). Se buscan
   candidatas por código + nombre y se ordenan por esos datos; `pickVariant` compara el arte contra
   todas las versiones (normal, alterna, manga, SP…) porque el precio cambia mucho entre ellas.

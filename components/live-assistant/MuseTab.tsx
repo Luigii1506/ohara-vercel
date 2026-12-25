@@ -249,8 +249,8 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-st-subtle">
                 <span>Última herramienta: {config.lastTool ?? "—"}</span>
                 <span>
-                  IA memoria: {overview.ai.claude ? overview.ai.model : overview.ai.deepseek ? "DeepSeek" : "Sin llave"}
-                  {overview.ai.claude && overview.ai.deepseek ? " · respaldo DeepSeek" : ""}
+                  IA memoria: {overview.ai[0] ?? "Sin llave"}
+                  {overview.ai.length > 1 ? ` · respaldo ${overview.ai.slice(1).join(", ")}` : ""}
                 </span>
               </div>
             </details>

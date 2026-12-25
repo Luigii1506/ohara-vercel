@@ -14,7 +14,7 @@ import { OVERLAY_PRICE_LABEL, useOverlayPriceSource, withOverlayPrice, type Over
 
 /**
  * Escáner en vivo: la cámara se ve todo el tiempo y, cuando una carta nueva se
- * queda quieta dentro de la zona, se manda a reconocer (Claude) y aparece una
+ * queda quieta dentro de la zona, se manda a reconocer (IA) y aparece una
  * etiqueta flotando con su precio.
  *
  * "Ver" (local, gratis, ~8 veces por segundo): se compara la zona con el cuadro
@@ -54,7 +54,7 @@ type Tag =
   | { state: "error"; message: string };
 type HistoryItem = { card: LiveScanCard; at: number };
 type HitNotice = { ok: boolean; text: string; at: number };
-/** Huella de imagen: corre junto a Claude; con «Huella primero» manda cuando está segura. */
+/** Huella de imagen: corre junto a la IA; con «Huella primero» manda cuando está segura. */
 type EmbedStatus =
   | { phase: "loading"; pct: number | null }
   | { phase: "building"; done: number; total: number }
@@ -126,7 +126,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   // stream (eso es «Mandar al overlay», apagado); el pedal la muestra al instante porque ya está leída.
   const [auto, setAuto] = useState(true);
   const [variants, setVariants] = useState(true);
-  // Huella primero: si la huella está SEGURA la carta sale al instante; Claude solo para «por confirmar».
+  // Huella primero: si la huella está SEGURA la carta sale al instante; la IA solo para «por confirmar».
   const [huellaFirst, setHuellaFirst] = useState(true);
   const [toOverlay, setToOverlay] = useState(false);
   const [mirror, setMirror] = useState(false);
@@ -459,7 +459,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     [zoneRect]
   );
 
-  /** Claude ya decidió: se guarda junto con la huella para comparar. */
+  /** La IA ya decidió: se guarda junto con la huella para comparar. */
   const recordShadow = useCallback(
     async (
       card: LiveScanCard,
@@ -501,7 +501,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     []
   );
 
-  /** El dueño dice cuál era: ✓ (la de Claude), otra versión o una de la huella. */
+  /** El dueño dice cuál era: ✓ (la de la IA), otra versión o una de la huella. */
   const markSample = useCallback(
     (finalCardId: number | null, verdict: "ok" | "wrong") => {
       setShadow((s) => {
@@ -514,9 +514,9 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   );
 
   // ---- Reconocer ----
-  // Huella y Claude arrancan juntos con el MISMO cuadro. «Huella primero»: si la huella está segura (carta enderezada,
-  // código y versión claros) la carta sale en cuanto la huella termina; Claude sigue por detrás solo para comparar
-  // (muestra del panel) y avisar si no coincide. Si la huella duda, se espera a Claude como antes.
+  // Huella y la IA arrancan juntos con el MISMO cuadro. «Huella primero»: si la huella está segura (carta enderezada,
+  // código y versión claros) la carta sale en cuanto la huella termina; la IA sigue por detrás solo para comparar
+  // (muestra del panel) y avisar si no coincide. Si la huella duda, se espera a la IA como antes.
   const scan = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || busy.current) return;
@@ -530,7 +530,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     canvas.width = Math.round(r.w);
     canvas.height = Math.round(r.h);
     canvas.getContext("2d")!.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, canvas.width, canvas.height);
-    // Huella del MISMO cuadro (en el Worker, en paralelo con Claude).
+    // Huella del MISMO cuadro (en el Worker, en paralelo con la IA).
     const shadowP = shadowEmbed(video).catch(() => null);
     const source = scanSource.current;
     scanSource.current = "manual";
@@ -547,13 +547,13 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     form.append("sets", settings.current.sets.join(","));
     form.append("source", source);
     const readP = fetch("/api/admin/live-card-scan", { method: "POST", body: form });
-    readP.catch(() => null); // si la huella ya respondió, un error de Claude no debe quedar sin atender
+    readP.catch(() => null); // si la huella ya respondió, un error de la IA no debe quedar sin atender
 
     // Huella primero.
     let huellaCard: LiveScanCard | null = null;
     if (settings.current.huellaFirst) {
       const sh = await shadowP;
-      // Segura + enderezada + parecida de verdad a la oficial (SCAN_SURE_MIN_SCORE); si no, decide Claude.
+      // Segura + enderezada + parecida de verdad a la oficial (SCAN_SURE_MIN_SCORE); si no, decide la IA.
       if (sh?.pick?.sure && sh.rectified && (sh.top[0]?.raw ?? 0) >= SCAN_SURE_MIN_SCORE) {
         const ids = [sh.pick.card.id, ...sh.pick.alternatives.map((c) => c.id)].slice(0, 12);
         try {
@@ -566,19 +566,19 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
             }
             huellaCard = data.cards[0];
             showFinal(data.cards[0], data.cards, performance.now() - started, "huella");
-            busy.current = false; // la siguiente lectura ya puede empezar; Claude termina por detrás
+            busy.current = false; // la siguiente lectura ya puede empezar; la IA termina por detrás
           }
         } catch {}
       }
     }
     const quiet = Boolean(huellaCard);
-    // Claude por detrás: solo guarda la comparación y avisa si leyó otra carta.
+    // La IA por detrás: solo guarda la comparación y avisa si leyó otra carta.
     const compare = (card: LiveScanCard, versions: LiveScanCard[], pending: Parameters<typeof recordShadow>[3]) => {
       void recordShadow(card, versions, performance.now() - started, pending);
       if (quiet && huellaCard && card.id !== huellaCard.id) {
         setHitNotice({
           ok: false,
-          text: `Ojo: Claude leyó ${card.name} ${card.code}${card.alternateArt ? ` (${card.alternateArt})` : ""}; salió ${huellaCard.code}${huellaCard.alternateArt ? ` (${huellaCard.alternateArt})` : ""}`,
+          text: `Ojo: la IA leyó ${card.name} ${card.code}${card.alternateArt ? ` (${card.alternateArt})` : ""}; salió ${huellaCard.code}${huellaCard.alternateArt ? ` (${huellaCard.alternateArt})` : ""}`,
           at: Date.now(),
         });
       }
@@ -1033,7 +1033,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
               </div>
               <div className="flex flex-col gap-1 p-4 text-sm">
                 <Toggle label="Leer antes (al quedarse quieta, sin mandarla)" on={auto} set={setAuto} />
-                <Toggle label="Huella primero (al instante si está segura; Claude si duda)" on={huellaFirst} set={saveHuellaFirst} />
+                <Toggle label="Huella primero (al instante si está segura; la IA si duda)" on={huellaFirst} set={saveHuellaFirst} />
                 <Toggle label="Distinguir versión (alterna, manga, SP…)" on={variants} set={setVariants} />
                 <Toggle label="Video en espejo" on={mirror} set={setMirror} />
                 <Toggle
@@ -1175,7 +1175,7 @@ function PriceTag({
           <span className="text-xs text-white/60">{card.alternateArt ?? "Normal"}</span>
           {ms > 0 ? (
             <span className="text-[10px] tabular-nums text-white/40">
-              {by === "huella" ? "Huella" : "Claude"} · {(ms / 1000).toFixed(1)} s
+              {by === "huella" ? "Huella" : "IA"} · {(ms / 1000).toFixed(1)} s
             </span>
           ) : null}
         </div>
@@ -1276,7 +1276,7 @@ function Meter({ label, value, threshold, hint }: { label: string; value: number
   );
 }
 
-/** Huella de imagen (prueba): estado del modelo, qué dijo contra Claude y ✓/✗ del dueño para medir. */
+/** Huella de imagen (prueba): estado del modelo, qué dijo contra la IA y ✓/✗ del dueño para medir. */
 const VERSION_METHOD: Record<VersionPick<ScanIndexCard>["method"], string> = {
   unica: "única",
   gemela: "misma imagen que otra",
@@ -1369,7 +1369,7 @@ function ShadowPanel({
                 ) : null}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-0.5">
-                <span className="text-[11px] text-st-subtle">Claude</span>
+                <span className="text-[11px] text-st-subtle">IA</span>
                 <span className="font-medium text-st-ink">{shadow.llmCode}</span>
                 {best ? (
                   <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${agree ? "bg-st-ok-soft text-st-ok-ink" : "bg-st-warn-soft text-st-warn-ink"}`}>
@@ -1380,7 +1380,7 @@ function ShadowPanel({
             </div>
             {shadow.verdict ? (
               <span className="inline-flex items-center gap-1 text-[11px] text-st-ok-ink">
-                <Check className="h-3 w-3" /> Guardado {shadow.verdict === "ok" ? "(era la de Claude)" : "(era otra)"}
+                <Check className="h-3 w-3" /> Guardado {shadow.verdict === "ok" ? "(era la de la IA)" : "(era otra)"}
               </span>
             ) : shadow.choosing ? (
               <div className="flex flex-col gap-1.5">
@@ -1413,7 +1413,7 @@ function ShadowPanel({
                   onClick={() => onMark(shadow.llmCardId, "ok")}
                   className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-st-primary text-[11px] font-medium text-st-on-primary hover:bg-st-primary-hover"
                 >
-                  <Check className="h-3 w-3" /> Claude acertó
+                  <Check className="h-3 w-3" /> La IA acertó
                 </button>
                 <button
                   type="button"
@@ -1429,11 +1429,11 @@ function ShadowPanel({
 
         {stats && stats.total > 0 ? (
           <span className="tabular-nums text-[11px] text-st-subtle">
-            Revisadas {stats.total}: huella acertó {stats.embedOk}/{stats.withEmbed} · Claude {stats.llmOk}/{stats.total}
+            Revisadas {stats.total}: huella acertó {stats.embedOk}/{stats.withEmbed} · IA {stats.llmOk}/{stats.total}
           </span>
         ) : null}
         <p className="text-[11px] leading-snug text-st-subtle">
-          Con «Huella primero» la carta sale al instante si la huella está segura; si duda, sale lo de Claude. Marca
+          Con «Huella primero» la carta sale al instante si la huella está segura; si duda, sale lo de la IA. Marca
           ✓/✗ para medir cuál acierta más con tu cámara.
         </p>
       </div>

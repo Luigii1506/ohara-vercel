@@ -1,6 +1,7 @@
+import { callJson, type JsonSchema } from "@/lib/ai/json";
 import prisma from "@/lib/prisma";
 import { at, dayLabel } from "./chat";
-import { SAFETY_RULES, callJson, type JsonSchema } from "./llm";
+import { SAFETY_RULES } from "./llm";
 import { LORE_KINDS, normalizeDigestData, type LoreKind } from "./types";
 
 /**

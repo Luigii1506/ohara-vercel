@@ -3003,7 +3003,7 @@ model ChestGameSettings {
   id           Int       @id @default(1)
   /// Prendido = cada compra del producto da una partida.
   enabled      Boolean   @default(false)
-  /// Desde cuándo cuentan las compras (inicio del live en que se prendió).
+  /// Desde cuándo cuentan las compras: el momento en que se prendió (o se cambió el producto).
   enabledAt    DateTime?
   /// Texto que trae el nombre del producto en Palmstreet.
   productMatch String    @default("")

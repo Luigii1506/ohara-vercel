@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Play, X } from "lucide-react";
 import { chestApi, errorText } from "@/components/cofres/studio/shared";
-import { StudioBanner, StudioButton, StudioField, StudioIconButton, StudioInput, StudioSegmented } from "@/components/studio/ui";
+import { StudioBanner, StudioButton, StudioField, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ChestSettings } from "@/lib/chests";
 import { CHEST_MODELS, type ChestModel } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
-/** Producto de Palmstreet que da partida, qué Ohara chan atiende y prendido/apagado. Todo se guarda solo. */
+/** Producto de Palmstreet que da partida, qué Ohara chan atiende. Todo se guarda solo. (Prender y apagar: en la página.) */
 export function SettingsDrawer({
   open,
   settings,
@@ -74,7 +74,7 @@ export function SettingsDrawer({
         </div>
 
         <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre. Cada sobre comprado da una partida («3 Sobres» = 3).">
-          <StudioInput value={draft.productMatch} maxLength={80} placeholder="Los dos cofres" onChange={(e) => setDraft((prev) => ({ ...prev, productMatch: e.target.value }))} />
+          <StudioInput value={draft.productMatch} maxLength={80} placeholder="Ej. Sobre de One Piece TCG" onChange={(e) => setDraft((prev) => ({ ...prev, productMatch: e.target.value }))} />
         </StudioField>
         {found ? (
           <div className="-mt-3 text-xs text-st-subtle">
@@ -95,19 +95,7 @@ export function SettingsDrawer({
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-st-text">Las compras dan partida</span>
-          <StudioSegmented
-            fullWidth
-            value={draft.enabled ? "on" : "off"}
-            onChange={(value) => void save({ enabled: value === "on", productMatch: product })}
-            options={[
-              { value: "off", label: "Apagado" },
-              { value: "on", label: "Prendido" },
-            ]}
-          />
-          <span className="text-xs text-st-subtle">Si lo prendes durante un live, también cuentan las compras de ese live que ya se hicieron.</span>
-        </div>
+        {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-st-text">¿Quién atiende?</span>
@@ -141,7 +129,6 @@ export function SettingsDrawer({
           </div>
         </div>
 
-        {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
         <StudioButton size="lg" onClick={() => onTry(draft.model)}>
           <Play className="h-4 w-4" /> Probar el juego
         </StudioButton>

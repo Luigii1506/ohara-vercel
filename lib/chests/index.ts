@@ -43,12 +43,15 @@ const MAX_WAIT_S = 999;
 
 export { ChestError };
 
+/** El producto normal del dueño: «(1 Sobre) Sobre de One Piece TCG», «(3 Sobres) …». Se cambia en Ajustes. */
+const DEFAULT_PRODUCT = "Sobre de One Piece TCG";
+
 export const getChestSettings = async () => {
   const row = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
   return {
     enabled: row?.enabled ?? false,
     enabledAt: row?.enabledAt?.toISOString() ?? null,
-    productMatch: row?.productMatch ?? "",
+    productMatch: row?.productMatch || DEFAULT_PRODUCT,
     model: (isChestModel(row?.model) ? row!.model : "nueva") as ChestModel,
   };
 };
@@ -59,22 +62,18 @@ export async function saveChestSettings(input: Record<string, unknown>) {
   const productMatch = typeof input.productMatch === "string" ? input.productMatch.trim().slice(0, 80) : current.productMatch;
   const enabled = typeof input.enabled === "boolean" ? input.enabled : current.enabled;
   if (enabled && productMatch.length < 3) throw new ChestError("Escribe primero el nombre del producto (3 letras o más).");
+  const productChanged = productMatch !== current.productMatch;
+  // Al apagar o cambiar de producto, lo que se compró mientras estaba prendido todavía recibe su partida.
+  if (current.enabled && (!enabled || productChanged)) await issuePlaysForOrders();
   const data = {
     productMatch,
     enabled,
     model: isChestModel(input.model) ? input.model : current.model,
-    ...(enabled && !current.enabled ? { enabledAt: await countFrom() } : {}),
+    // Solo cuentan las compras de aquí en adelante (dueño 2026-12-25): nunca las que ya se habían hecho.
+    ...(enabled && (!current.enabled || productChanged) ? { enabledAt: new Date() } : {}),
   };
   await prisma.chestGameSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
-  if (enabled) await issuePlaysForOrders();
   return getChestSettings();
-}
-
-/** Prenderlo a medio live también cuenta lo que ya se vendió en ESE live; fuera de un live, desde ahora. */
-async function countFrom() {
-  const liveId = await getCurrentLiveId();
-  const live = liveId ? await prisma.liveStreamLive.findUnique({ where: { platform_liveId: { platform: PALMSTREET, liveId } } }) : null;
-  return live && isLiveOnline(live) ? live.firstSeenAt : new Date();
 }
 
 /** Qué productos de los últimos 30 días atrapa ese texto (para no escribir uno que atrape de más). */

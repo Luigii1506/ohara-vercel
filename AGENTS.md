@@ -634,7 +634,8 @@ live**; empate en primer lugar = partida de desempate.
 - **Partidas** (`ChestPlay`, `ChestGameSettings` id=1; `lib/chests/rules.ts` puro, `lib/chests/index.ts` servidor): cada sobre
   («(3 Sobres) …» = 3, `playsPerUnit`) comprado en Palmstreet del producto cuyo nombre contiene `productMatch` = una partida con código de un solo uso (`ABCD-EFGH`),
   desde `ingest.ts` (`issuePlaysForOrders`, `sourceKey` único = nunca dos veces). Orden cancelada/reembolsada = el código deja de
-  servir si no la había jugado (`voidCancelledPlays`). Prenderlo a medio live cuenta las compras de ese live. El dueño regala
+  servir si no la había jugado (`voidCancelledPlays`). **Solo cuentan las compras hechas DESPUÉS de prenderlo**
+  (`enabledAt` = ese momento; cambiar el producto también empieza de nuevo), nunca las de antes. El dueño regala
   partidas a quien elija (`extra` cuenta como cualquier otra: vale la mejor; `tiebreak` solo compara a los empatados).
 - **Dónde juega el cliente**: /perfil → «Los dos cofres» y /cofres (con sesión salen solas) o con su código sin cuenta
   (`/cofres#ABCD-EFGH`: va tras el # para que no quede en registros). Al unir cuentas, `mergeCustomers` mueve sus partidas.
@@ -643,7 +644,7 @@ live**; empate en primer lugar = partida de desempate.
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego
   (`#ver=<id>`, solo ADMIN); en vivo se lee cada segundo. Nada de video. El cliente repite las suyas desde su perfil.
 - **Studio → Los dos cofres**: tabla por live (lugar, cofres, partidas), «Mandar código» (abre su chat de Palmstreet con el mensaje
-  escrito, nunca lo envía; sin extensión lo copia), «Dar partidas», «Dar desempate» y Ajustes (producto, prendido, qué Ohara chan
+  escrito, nunca lo envía; sin extensión lo copia), «Dar partidas», «Dar desempate», **Prender / Apagar** en la tarjeta de arriba (siempre a la vista) y Ajustes (producto, qué Ohara chan
   atiende —nueva u original— y «Probar el juego», que no guarda nada).
 - **En OBS** (dueño 2026-12-25; `lib/chests/obs.ts`, `scenes/Chests.tsx`): la partida se ve en el overlay, en una ventana dentro de la zona
   segura (mientras, el HUD se oculta; Mystery, ¡HIT!, Ranking y Ruleta pasan por encima). Es el mismo juego en un iframe

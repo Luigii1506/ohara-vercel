@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Eye, Gift, KeyRound, MonitorPlay, RotateCcw, Send, SlidersHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Copy, Eye, Gift, KeyRound, MonitorPlay, Power, RotateCcw, Send, SlidersHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { GiftDrawer } from "@/components/cofres/studio/GiftDrawer";
 import { SettingsDrawer } from "@/components/cofres/studio/SettingsDrawer";
-import { chestApi, chests, codeMessage, errorText, handle, liveLabel } from "@/components/cofres/studio/shared";
+import { chestApi, chests, codeMessage, errorText, handle, liveLabel, sinceLabel } from "@/components/cofres/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
 import { extensionCanMessage, extensionVersion, sendPalmstreetMessage } from "@/components/shipping/extensionBridge";
@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Studio → Los dos cofres (dueño 2026-12-25): la tabla de UN live (gana quien abra más cofres), ver cada partida en vivo o
- * repetida (el mismo juego, al lado), dar partidas extra o de desempate, y ajustes (producto, Ohara chan, prendido).
+ * repetida (el mismo juego, al lado), dar partidas extra o de desempate, prender/apagar y ajustes (producto, Ohara chan).
  */
 
 const POLL_MS = 4000;
@@ -192,7 +192,7 @@ export default function ChestsStudioClient() {
             <StudioButton onClick={() => setDrawer("settings")}>
               <SlidersHorizontal className="h-4 w-4" /> Ajustes
             </StudioButton>
-            <StudioButton variant="primary" onClick={() => setDrawer("gift")}>
+            <StudioButton variant={settings.enabled ? "primary" : "secondary"} onClick={() => setDrawer("gift")}>
               <Gift className="h-4 w-4" /> Dar partidas
             </StudioButton>
           </>
@@ -226,22 +226,36 @@ export default function ChestsStudioClient() {
                 },
               ]
             : []),
-          ...(!settings.enabled
-            ? [
-                {
-                  key: "off",
-                  tone: "info" as const,
-                  content: "Apagado: las compras en Palmstreet no dan partida.",
-                  action: (
-                    <StudioButton size="sm" onClick={() => setDrawer("settings")}>
-                      Prender
-                    </StudioButton>
-                  ),
-                },
-              ]
-            : []),
         ]}
       />
+      <StudioCard className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+        <div className="flex min-w-[200px] flex-1 items-center gap-3">
+          <Power className={cn("h-5 w-5 shrink-0", settings.enabled ? "text-st-ok-ink" : "text-st-subtle")} />
+          <div className="flex min-w-0 flex-col">
+            <span className="flex items-center gap-2 text-sm font-semibold text-st-ink">
+              Las compras dan partida
+              <StudioBadge tone={settings.enabled ? "success" : "neutral"}>{settings.enabled ? "Prendido" : "Apagado"}</StudioBadge>
+            </span>
+            <span className="text-xs text-st-subtle">
+              {settings.enabled && settings.enabledAt
+                ? `Cuentan las compras de «${settings.productMatch}» desde ${sinceLabel(settings.enabledAt)}`
+                : `Al prenderlo, solo cuentan las compras nuevas de «${settings.productMatch}».`}
+            </span>
+          </div>
+        </div>
+        <StudioButton
+          variant={settings.enabled ? "secondary" : "primary"}
+          disabled={busy}
+          onClick={() =>
+            void act(async () => {
+              await chestApi("", { op: "settings", enabled: !settings.enabled });
+              return settings.enabled ? "Apagado: las compras ya no dan partida. Los códigos que ya diste siguen sirviendo." : null;
+            })
+          }
+        >
+          {settings.enabled ? "Apagar" : "Prender"}
+        </StudioButton>
+      </StudioCard>
       {onAir ? (
         <StudioCard className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
           <div className="flex min-w-[200px] flex-1 items-center gap-3">
@@ -339,7 +353,7 @@ export default function ChestsStudioClient() {
               <StudioEmpty
                 icon={KeyRound}
                 title="Nadie tiene partida en este live"
-                description={settings.enabled ? "Cuando alguien compre el producto del juego, sale aquí solo." : "Préndelo en Ajustes o dale una partida a quien quieras."}
+                description={settings.enabled ? "Cuando alguien compre el producto del juego, sale aquí solo." : "Préndelo arriba o dale una partida a quien quieras."}
               />
             </StudioCard>
           )}

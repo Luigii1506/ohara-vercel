@@ -22,6 +22,14 @@ export const handle = (person: ChestPerson | undefined, plays: OwnerChestPlay[])
 export const liveLabel = (live: ChestBoard["lives"][number]) =>
   `${new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: SHOP_TZ }).format(new Date(live.at)).replace(/\./g, "")}${live.online ? " · al aire" : ""}`;
 
+/** «las 10:32 a.m.» o, si no fue hoy, «el 24 dic, 10:32 a.m.» (hora de la tienda). */
+export function sinceLabel(iso: string) {
+  const at = new Date(iso);
+  const day = (d: Date) => new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: SHOP_TZ }).format(d);
+  const time = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: SHOP_TZ }).format(at);
+  return day(at) === day(new Date()) ? `las ${time}` : `el ${day(at)}, ${time}`;
+}
+
 /** Lo que recibe la persona. El link va solo en su renglón (como los de dirección). */
 export function codeMessage(play: OwnerChestPlay, name: string) {
   const link = `${window.location.origin}/cofres#${formatCode(play.code)}`;

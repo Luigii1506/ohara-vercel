@@ -90,6 +90,7 @@ import {
   shuffleRouletteOptions,
   spinRoulette,
 } from "@/lib/live-overlay/rouletteServer";
+import { setChestsOnAir } from "@/lib/chests/obs";
 import { GalleryError, setGalleryItems, setGallerySettings, setGalleryVisible, showGalleryItem } from "@/lib/live-overlay/galleryServer";
 import { setChatSettings, setChatVisible } from "@/lib/live-overlay/unifiedChatServer";
 import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
@@ -344,6 +345,8 @@ export type OverlayAction =
   | { action: "gallery_settings"; token: string; settings: Record<string, unknown> }
   | { action: "gallery_items"; token: string; items: unknown }
   | { action: "gallery_show"; token: string; itemId: string }
+  // «Los dos cofres» en OBS (lib/chests/obs.ts): prende «Sale sola»; apagarlo también quita la que está.
+  | { action: "chests_auto"; token: string; auto: boolean }
   // Chat de Palmstreet + TikTok en pantalla (lib/live-overlay/unifiedChatServer.ts).
   | { action: "chat_visible"; token: string; visible: boolean | "toggle" }
   | { action: "chat_settings"; token: string; settings: Record<string, unknown> }
@@ -367,7 +370,7 @@ export type OverlayAction =
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
   // La ruleta tiene sus acciones (roulette_*): trigger_scene le borraría las opciones.
-  if (normalized === "roulette" || normalized === "gallery" || normalized === "chat") return null;
+  if (normalized === "roulette" || normalized === "gallery" || normalized === "chat" || normalized === "chests") return null;
   return LIVE_OVERLAY_SCENE_TYPES.includes(normalized) ? normalized : null;
 };
 
@@ -914,6 +917,10 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       break;
     case "gallery_show":
       nextState = await showGalleryItem(overlayToken, body.itemId);
+      break;
+    case "chests_auto":
+      await setChestsOnAir(body.auto === true ? { auto: true } : { auto: false, playId: null });
+      nextState = await getLiveOverlayState(overlayToken);
       break;
     case "chat_visible":
       nextState = await setChatVisible(overlayToken, body.visible === "toggle" ? "toggle" : body.visible === true);

@@ -31,6 +31,7 @@ import {
   StudioSelect,
   studioControlClass,
 } from "@/components/studio/ui";
+import { CHESTS_SCENE_ID, readOnAir } from "@/lib/chests/rules";
 import ObsLayersPopover from "@/components/studio/ObsLayersPopover";
 import { useOverlayPriceSource, withOverlayPrice, type OverlayPriceSource } from "@/lib/live-overlay/price";
 import LiveOrdersPanel, { type Act as StreamAct, type QueueInfo } from "@/components/live-stream/OrdersPanel";
@@ -2641,6 +2642,9 @@ export default function LiveDeskClient({
   ) : null;
 
   const chatOnScreen = state.scenes.some((s) => s.id === "chat" && s.type === "chat" && s.visible);
+  const chestsScene = state.scenes.find((s) => s.id === CHESTS_SCENE_ID);
+  const chestsOnAir = readOnAir(chestsScene?.props);
+  const chestsLayer = { auto: chestsOnAir.auto, name: chestsScene?.visible ? chestsOnAir.name : "" };
   const obsLayersControl = (
     <ObsLayersPopover
       liveCard={liveCard}
@@ -2664,6 +2668,8 @@ export default function LiveDeskClient({
       onToggleWordGame={() => void runAction({ action: "word_active", active: !state.wordGame?.active }, "word-active")}
       chatOnScreen={chatOnScreen}
       onToggleChat={() => void runAction({ action: "chat_visible", visible: !chatOnScreen }, "chat-visible")}
+      chests={chestsLayer}
+      onToggleChests={() => void runAction({ action: "chests_auto", auto: !(chestsLayer.auto || chestsLayer.name) }, "chests-auto")}
       queue={streamQueue}
       streamAct={streamAct}
       streamBusy={streamBusy}

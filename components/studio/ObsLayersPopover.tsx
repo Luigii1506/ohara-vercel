@@ -3,6 +3,7 @@
 import {
   ExternalLink,
   Hash,
+  KeyRound,
   Layers,
   ListOrdered,
   MonitorPlay,
@@ -103,6 +104,8 @@ export default function ObsLayersPopover({
   onToggleWordGame,
   chatOnScreen = false,
   onToggleChat,
+  chests,
+  onToggleChests,
   queue,
   streamAct,
   streamBusy,
@@ -126,6 +129,9 @@ export default function ObsLayersPopover({
   /** Chat de Palmstreet + TikTok en pantalla (Efectos → Chat en pantalla). */
   chatOnScreen?: boolean;
   onToggleChat?: () => void;
+  /** «Los dos cofres»: salen solas al jugar, y de quién es la que se ve ahora. */
+  chests?: { auto: boolean; name: string };
+  onToggleChests?: () => void;
   queue: QueueInfo | null;
   streamAct?: Act;
   streamBusy?: string | null;
@@ -145,7 +151,8 @@ export default function ObsLayersPopover({
     (duelActive ? 1 : 0) +
     (colorBreakActive ? 1 : 0) +
     (wordGameActive ? 1 : 0) +
-    (chatOnScreen ? 1 : 0);
+    (chatOnScreen ? 1 : 0) +
+    (chests?.name ? 1 : 0);
 
   const position =
     queueView === "mini"
@@ -392,6 +399,16 @@ export default function ObsLayersPopover({
               checked={wordGameActive}
               disabled={actionLoading === "word-active"}
               onToggle={onToggleWordGame}
+            />
+          ) : null}
+          {chests && onToggleChests ? (
+            <SwitchRow
+              icon={KeyRound}
+              label="Los dos cofres"
+              sub={chests.name ? `Se ve la partida de @${chests.name}` : chests.auto ? "Sale sola cuando alguien juegue" : "Oculto"}
+              checked={chests.auto || Boolean(chests.name)}
+              disabled={actionLoading === "chests-auto"}
+              onToggle={onToggleChests}
             />
           ) : null}
         </div>

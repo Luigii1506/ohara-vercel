@@ -18,7 +18,8 @@
 # /scripts
 /prisma/migrations
 
-*.html  
+*.html
+!/public/juegos/**/*.html
 #*.md
 
 # production

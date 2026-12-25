@@ -178,6 +178,10 @@ export async function playsOfCustomer(customerId: number): Promise<MyChestPlay[]
     .sort((a, b) => Number(a.status === "DONE") - Number(b.status === "DONE"));
 }
 
+/** Cuántas le faltan (sin jugar o a medias): el aviso del menú. */
+export const pendingPlaysOf = (customerId: number) =>
+  prisma.chestPlay.count({ where: { customerId, voidedAt: null, status: { not: "DONE" } } });
+
 async function playByCode(raw: unknown) {
   const code = normalizeCode(raw);
   return code ? prisma.chestPlay.findFirst({ where: { code, voidedAt: null } }) : null;

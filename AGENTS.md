@@ -639,6 +639,10 @@ live**; empate en primer lugar = partida de desempate.
   partidas a quien elija (`extra` cuenta como cualquier otra: vale la mejor; `tiebreak` solo compara a los empatados).
 - **Dónde juega el cliente**: /perfil → «Los dos cofres» y /cofres (con sesión salen solas) o con su código sin cuenta
   (`/cofres#ABCD-EFGH`: va tras el # para que no quede en registros). Al unir cuentas, `mergeCustomers` mueve sus partidas.
+- **En el menú** (dueño 2026-12-25): «Los dos cofres» SIEMPRE en «Más» / menú de la foto (`MORE_NAV`). Con partidas por jugar: punto dorado,
+  tarjeta «Tienes 1 partida por jugar» arriba del menú y «1 partida» en su renglón (`pending.chests` de `/api/perfil/pendientes`; vale
+  aunque no haya vinculado). /cofres cambia según la persona: con partida = «Jugar» en grande sin pedir código; sin partida = cómo se
+  consigue (o «no hay ninguno con el juego prendido»); sin cuenta = Entrar o escribir el código.
 - **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
   ronda pedida dos veces regresa lo mismo (sin internet se reintenta sin perder la partida); recargar = «Seguir jugando».
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego

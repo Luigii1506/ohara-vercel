@@ -16,6 +16,7 @@ import {
   isGiftSource,
   isPlayingNow,
   normalizeCode,
+  playsPerUnit,
   rankPlays,
   readLog,
   type ChestModel,
@@ -37,7 +38,7 @@ import {
 
 const PALMSTREET = "palmstreet";
 const LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_PER_ORDER = 20;
+const MAX_PER_ORDER = 60;
 const MAX_WAIT_S = 999;
 
 export { ChestError };
@@ -92,7 +93,7 @@ export async function previewProduct(text: string) {
     orderBy: { _count: { productName: "desc" } },
     take: 5,
   });
-  return rows.map((row) => ({ name: row.productName, orders: row._count._all }));
+  return rows.map((row) => ({ name: row.productName, orders: row._count._all, plays: playsPerUnit(row.productName) }));
 }
 
 const newCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
@@ -113,7 +114,7 @@ async function createPlay(input: NewPlay) {
   throw new ChestError("No se pudo crear el código. Intenta otra vez.");
 }
 
-/** Una partida por cada unidad comprada del producto del juego. Se puede repetir: nunca crea dos por lo mismo. */
+/** Una partida por cada sobre comprado del producto del juego (`playsPerUnit`). Se puede repetir: nunca crea dos por lo mismo. */
 export async function issuePlaysForOrders() {
   const settings = await getChestSettings();
   if (!settings.enabled || !settings.enabledAt || settings.productMatch.length < 3) return 0;
@@ -130,7 +131,7 @@ export async function issuePlaysForOrders() {
   });
   const units = orders
     .filter((o) => !isPlatformVoided(o) && matchesMysteryProduct(o.productName, settings.productMatch))
-    .flatMap((order) => Array.from({ length: Math.min(MAX_PER_ORDER, Math.max(1, order.quantity)) }, (_, n) => ({ order, sourceKey: `order:${order.id}:${n}` })));
+    .flatMap((order) => Array.from({ length: Math.min(MAX_PER_ORDER, Math.max(1, order.quantity) * playsPerUnit(order.productName)) }, (_, n) => ({ order, sourceKey: `order:${order.id}:${n}` })));
   if (!units.length) return 0;
   const done = new Set(
     (await prisma.chestPlay.findMany({ where: { orderId: { in: Array.from(new Set(units.map((u) => u.order.id))) } }, select: { sourceKey: true } })).map((p) => p.sourceKey),

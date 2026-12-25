@@ -631,8 +631,8 @@ Juego 3D de Ohara chan para el live (dueño 2026-12-25): dos cofres, uno trae la
 llave cuenta 1 y el primero vacío termina la partida. Sin puntos, sin vidas y sin Berries. **Gana quien abra más cofres en ESE
 live**; empate en primer lugar = partida de desempate.
 
-- **Partidas** (`ChestPlay`, `ChestGameSettings` id=1; `lib/chests/rules.ts` puro, `lib/chests/index.ts` servidor): cada unidad
-  comprada en Palmstreet del producto cuyo nombre contiene `productMatch` = una partida con código de un solo uso (`ABCD-EFGH`),
+- **Partidas** (`ChestPlay`, `ChestGameSettings` id=1; `lib/chests/rules.ts` puro, `lib/chests/index.ts` servidor): cada sobre
+  («(3 Sobres) …» = 3, `playsPerUnit`) comprado en Palmstreet del producto cuyo nombre contiene `productMatch` = una partida con código de un solo uso (`ABCD-EFGH`),
   desde `ingest.ts` (`issuePlaysForOrders`, `sourceKey` único = nunca dos veces). Orden cancelada/reembolsada = el código deja de
   servir si no la había jugado (`voidCancelledPlays`). Prenderlo a medio live cuenta las compras de ese live. El dueño regala
   partidas a quien elija (`extra` cuenta como cualquier otra: vale la mejor; `tiebreak` solo compara a los empatados).

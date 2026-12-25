@@ -43,6 +43,12 @@ export const playHref = (code: string) => `${GAME}#c=${code}`;
 export const watchHref = (playId: number) => `${GAME}#ver=${playId}`;
 export const demoHref = (model: ChestModel) => `${GAME}#prueba=1&m=${model}`;
 
+/** Partidas por unidad: el paquete da una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
+export function playsPerUnit(productName: string) {
+  const packs = Number(/(?:^|\()\s*(\d{1,2})\s*sobres?\b/i.exec(productName)?.[1] ?? 1);
+  return Math.min(10, Math.max(1, packs));
+}
+
 /** Sigue con la página abierta (late cada 15 s). */
 export const PLAYING_NOW_MS = 40_000;
 export const isPlayingNow = (play: { status: string; seenAt: string | Date | null }, now = Date.now()) =>

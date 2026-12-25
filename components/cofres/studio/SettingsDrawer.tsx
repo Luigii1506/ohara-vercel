@@ -24,7 +24,7 @@ export function SettingsDrawer({
   onTry: (model: ChestModel) => void;
 }) {
   const [draft, setDraft] = useState(settings);
-  const [found, setFound] = useState<{ name: string; orders: number }[] | null>(null);
+  const [found, setFound] = useState<{ name: string; orders: number; plays: number }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const saved = useRef(settings);
   const product = draft.productMatch.trim();
@@ -55,7 +55,7 @@ export function SettingsDrawer({
     const timer = window.setTimeout(() => {
       if (product !== saved.current.productMatch) void save({ productMatch: product });
       if (product.length < 3) return setFound(null);
-      chestApi<{ products: { name: string; orders: number }[] }>(`?product=${encodeURIComponent(product)}`)
+      chestApi<{ products: { name: string; orders: number; plays: number }[] }>(`?product=${encodeURIComponent(product)}`)
         .then((r) => setFound(r.products))
         .catch(() => setFound(null));
     }, 700);
@@ -73,7 +73,7 @@ export function SettingsDrawer({
           </StudioIconButton>
         </div>
 
-        <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre. Cada compra de ese producto da una partida.">
+        <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre. Cada sobre comprado da una partida («3 Sobres» = 3).">
           <StudioInput value={draft.productMatch} maxLength={80} placeholder="Los dos cofres" onChange={(e) => setDraft((prev) => ({ ...prev, productMatch: e.target.value }))} />
         </StudioField>
         {found ? (
@@ -84,7 +84,7 @@ export function SettingsDrawer({
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {found.map((p) => (
                     <li key={p.name} className="text-st-text">
-                      {p.name} <span className="text-st-subtle">· {p.orders === 1 ? "1 compra" : `${p.orders} compras`}</span>
+                      {p.name} <span className="text-st-subtle">· {p.orders === 1 ? "1 compra" : `${p.orders} compras`} · da {p.plays === 1 ? "1 partida" : `${p.plays} partidas`}</span>
                     </li>
                   ))}
                 </ul>

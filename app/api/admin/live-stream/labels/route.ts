@@ -1,17 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { orderLabelsFor } from "@/lib/live-stream/orderLabelsServer";
+import { customerLabelsFor, orderLabelsFor } from "@/lib/live-stream/orderLabelsServer";
 
 /**
- * Etiquetas de órdenes del live para la Zebra (el middleware exige ADMIN en /api/admin/*).
- *   POST { orderIds: number[] } → { labels: OrderLabel[] } (en el mismo orden; máx. 200).
+ * Etiquetas para la Zebra (el middleware exige ADMIN en /api/admin/*).
+ *   POST { orderIds: number[] }    → { labels } de órdenes del live (en el mismo orden; máx. 200).
+ *   POST { customerIds: number[] } → { labels } de clientes sin compra (Studio → Clientes): fecha y hora de ahora.
  */
 
 export const dynamic = "force-dynamic";
 
+const idsOf = (value: unknown) => (Array.isArray(value) ? value.map(Number).filter((id) => Number.isInteger(id) && id > 0) : []);
+
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { orderIds?: unknown } | null;
-  const orderIds = Array.isArray(body?.orderIds) ? body!.orderIds.map(Number).filter((id) => Number.isInteger(id) && id > 0) : [];
+  const body = (await request.json().catch(() => null)) as { orderIds?: unknown; customerIds?: unknown } | null;
+  const customerIds = idsOf(body?.customerIds);
+  if (customerIds.length) return NextResponse.json({ labels: await customerLabelsFor(customerIds) });
+  const orderIds = idsOf(body?.orderIds);
   if (!orderIds.length) return NextResponse.json({ error: "Sin órdenes" }, { status: 400 });
-  const labels = await orderLabelsFor(orderIds);
-  return NextResponse.json({ labels });
+  return NextResponse.json({ labels: await orderLabelsFor(orderIds) });
 }

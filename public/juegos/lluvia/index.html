@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Lluvia de tesoros · Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d2340">
+<link rel="icon" href="/favicon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<style>
+:root{--ink:#14110f;--night:#0d2340;--gold:#f7b733;--deep:#a8650c;--cream:#fff6e4;--red:#d3202c;--cell:min(40vw,15vh,150px);--fat:"Lilita One","Arial Black",sans-serif;--c0:#f7b733;--c1:#2f8df0;--c2:#e8413a;--c3:#22a862}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fd3ee;overscroll-behavior:none}
+body{font:700 16px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#top{position:fixed;z-index:3;inset:0 0 auto;display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
+#say{min-height:50px;display:flex;align-items:center;gap:11px;padding:6px 14px;border-radius:14px;background:#0d2340e8;border:2px solid var(--gold);font:400 24px/1.05 var(--fat);position:relative;overflow:hidden}
+#say small{margin-left:auto;font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:pre;text-align:right}
+#say.tu{background:var(--gold);color:var(--ink);border-color:#fff}#say.tu small{color:var(--ink)}
+#say i{position:absolute;left:0;bottom:0;height:6px;width:100%;background:var(--red);transform-origin:left;transform:scaleX(var(--p,0))}
+#mute{grid-column:2;pointer-events:auto;width:50px;height:50px;border-radius:14px;background:#0d2340e8;border:2px solid #ffffff50;display:grid;place-items:center}#mute svg{width:23px}#mute.off .on,#mute:not(.off) .no{display:none}
+.tag{position:fixed;z-index:1;left:0;top:0;width:var(--w,88px);display:grid;justify-items:center;gap:3px;padding:5px 4px 6px;border-radius:12px;background:#0d2340e0;border:2px solid var(--c);pointer-events:none;text-align:center;transform:var(--at)}
+.tag b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.2}
+.tag.me{border-width:3px;border-color:#fff;background:var(--c)}
+#big{position:fixed;z-index:3;inset:21% 8px auto;text-align:center;pointer-events:none;font:400 clamp(38px,min(14vw,15vh),96px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.15em var(--ink);paint-order:stroke fill;text-wrap:balance}
+#big.mal{color:#ff6a66}#big.show{animation:big var(--t,1.300s) both}@keyframes big{0%{transform:scale(.3);opacity:0}14%{transform:scale(1.1);opacity:1}24%,78%{transform:none;opacity:1}100%{opacity:0}}
+#panel{position:fixed;z-index:2;left:50%;bottom:0;transform:translateX(-50%);width:min(480px,100%);display:grid;gap:9px;padding:14px 16px calc(16px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#0d2340f2;border-top:3px solid var(--gold)}
+#panel h2{margin:0;font:400 27px/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance}#panel p{margin:0;text-align:center;font-size:15px;text-wrap:balance}
+#lista{display:grid;gap:6px}.row{display:grid;grid-template-columns:34px 34px 1fr auto;align-items:center;gap:9px;padding:6px 12px 6px 6px;border-radius:12px;background:#ffffff14;border:2px solid #0000}.row.me{border-color:var(--gold)}
+.row em{font:400 23px/1 var(--fat);text-align:center;color:var(--gold)}.row img,.row span.a{width:34px;height:34px;border-radius:50%;border:3px solid var(--c);background:var(--c);object-fit:cover;display:grid;place-items:center;font:400 16px/1 var(--fat)}.row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row small{font-size:14px;font-weight:800;color:var(--gold)}
+.premio{display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 12px;border-radius:12px;background:#f7b7332b;border:2px solid var(--gold);font-size:15px}.premio img{height:58px;border-radius:5px}
+.main{display:block;width:100%;min-height:56px;padding:13px 18px;border-radius:15px;background:linear-gradient(#ffd466,#f7b02a);color:var(--ink);font:400 24px/1.2 var(--fat);box-shadow:inset 0 2px 0 #fff3c4,0 5px 0 var(--deep);text-align:center;text-decoration:none}
+#espera{position:fixed;z-index:1;left:12px;right:12px;top:calc(70px + env(safe-area-inset-top));display:grid;gap:8px;justify-items:center;pointer-events:none}#espera .premio{background:#0d2340e8;padding:5px 12px;font-size:14px;line-height:1.3;text-align:center}#espera img{height:40px}
+#net{position:fixed;z-index:5;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--red);white-space:nowrap}
+#load{position:fixed;z-index:6;inset:0;display:grid;place-items:center;align-content:center;gap:18px;background:var(--night);transition:opacity .5s;padding:24px;text-align:center}
+#load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 var(--fat);color:var(--gold);text-wrap:balance}#load p{margin:0;font-size:18px;max-width:30ch;text-wrap:balance}#bar{width:210px;height:12px;border-radius:9px;background:#ffffff26;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
+#pausa{position:fixed;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0d2340b8;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
+.ver #mute{display:none}
+@media(min-aspect-ratio:1/1){#panel{left:auto;right:0;bottom:0;transform:none;width:min(400px,44vw);max-height:calc(100% - 70px);border-radius:22px 0 0 0;border-left:3px solid var(--gold)}#big{right:36vw}.tag b{font-size:15px}#say{max-width:560px}#espera{right:38vw}.ver #big{right:8px}}
+@media(max-height:480px){#say{min-height:44px;font-size:20px}#mute{width:44px;height:44px}.row{padding:3px 10px 3px 4px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:46px;padding:8px;font-size:20px}.premio img{height:40px}#espera{top:62px}}
+@media(min-aspect-ratio:1/1){.ver #say{min-height:42px;font-size:21px;max-width:none}.ver #espera{right:12px;top:60px;display:flex;justify-content:space-between;align-items:flex-start}.ver #espera .premio{max-width:27%;padding:6px 9px;overflow-wrap:anywhere}}
+.tag em{font:400 26px/1 var(--fat);font-style:normal;font-variant-numeric:tabular-nums;color:var(--gold);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}.tag.me em{color:#fff}
+.tag em.bump{animation:bump .35s cubic-bezier(.2,1.8,.4,1)}@keyframes bump{0%{transform:scale(1.6)}}
+.tag.mareo{animation:wob .4s infinite}@keyframes wob{0%,100%{transform:var(--at) rotate(-4deg)}50%{transform:var(--at) rotate(4deg)}}
+.tag.out{opacity:.5;filter:grayscale(.8)}
+#pad{position:fixed;z-index:2;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}
+#pad button{pointer-events:auto;width:var(--cell);height:calc(var(--cell)*.82);border-radius:24px;display:grid;place-items:center;background:var(--me,#2f8df0);border:4px solid #fff;box-shadow:inset 0 3px 0 #ffffff66,0 7px 0 #0d234099;transition:transform .06s,filter .15s,opacity .15s}
+#pad button svg{width:50%;fill:#fff;stroke:#0003;stroke-width:.6}#pad .izq svg{transform:rotate(-90deg)}#pad .der svg{transform:rotate(90deg)}
+#pad button.on{transform:translateY(6px) scale(.95);filter:brightness(1.25)}#pad.no button{opacity:.42;filter:saturate(.4)}
+#pad .mid{align-self:center;display:grid;justify-items:center;gap:2px;padding:6px 12px;border-radius:14px;background:#0d2340d8;border:2px solid #ffffff55;font:400 15px/1.1 var(--fat);text-align:center}#pad .mid b{font:400 34px/1 var(--fat);color:var(--gold);font-variant-numeric:tabular-nums}
+.pop{position:fixed;z-index:2;left:0;top:0;pointer-events:none;font:400 30px/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;animation:pop .9s ease-out forwards}.pop.k1{color:#ff7ab8}.pop.k2{color:var(--gold);font-size:40px}.pop.k3{color:#ff5a52}
+@keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-80%) scale(1.15);opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-260%) scale(1);opacity:0}}
+@media(min-aspect-ratio:1/1){#pad{bottom:calc(20px + env(safe-area-inset-bottom));padding:0 calc(22px + env(safe-area-inset-right)) 0 calc(22px + env(safe-area-inset-left))}:root{--cell:min(13vw,24vh,140px)}}
+@media(prefers-reduced-motion:reduce){.tag.mareo,.pop{animation:none}}
+
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="top"><div id="say" aria-live="polite" hidden><span></span><small></small><i></i></div><button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
+<div id="espera" hidden></div>
+<div id="tags"></div>
+<div id="pops"></div>
+<div id="big" hidden></div>
+<div id="pad" hidden><button class="izq" type="button" aria-label="Izquierda" data-en-label="Left"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 12.500H8V21h8v-8.500h5.500z"/></svg></button><div class="mid"><span data-en="Points">Puntos</span><b>0</b></div><button class="der" type="button" aria-label="Derecha" data-en-label="Right"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 12.500H8V21h8v-8.500h5.500z"/></svg></button></div>
+<section id="panel" hidden></section>
+<div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
+<div id="net" hidden></div>
+<div id="load"><h1 data-en="Treasure Rain">Lluvia de tesoros</h1><div id="bar"><i></i></div><p id="lt" data-en="Getting the deck ready…">Preparando la cubierta…</p><a class="main" id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>
+<script type="module" src="lluvia.js"></script>
+</body>
+</html>

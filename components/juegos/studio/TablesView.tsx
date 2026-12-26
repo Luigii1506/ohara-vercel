@@ -14,7 +14,7 @@ import { PalmstreetIcon } from "@/components/live-stream/PlatformIcon";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBadge, StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioEmpty, StudioIconButton } from "@/components/studio/ui";
 import type { ChestBoard } from "@/lib/chests";
-import { GAMES, levelName, SEAT_COLORS, testName } from "@/lib/chests/rules";
+import { GAMES, isTableGame, levelName, SEAT_COLORS, testName } from "@/lib/chests/rules";
 import type { TablesBoard, Turn } from "@/lib/chests/tables";
 import { cn } from "@/lib/utils";
 
@@ -421,11 +421,12 @@ function Steps({ now, title, children }: { now: 1 | 2 | 3; title: string; childr
 
 /** Con qué reglas va a empezar; se cambian en su pestaña. */
 function Rules({ board }: { board: ChestBoard }) {
-  if (board.game !== "dice") return null;
+  if (!isTableGame(board.game)) return null;
   const { lives, auto } = board.settings.options.dice;
   return (
     <p className="text-[13px] text-st-text">
-      <b className="font-semibold text-st-ink">{levelName(board.settings.options.levels.dice)}</b> · {lives === 1 ? "1 corazón" : `${lives} corazones`} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
+      <b className="font-semibold text-st-ink">{levelName(board.settings.options.levels[board.game])}</b>
+      {board.game === "dice" ? ` · ${lives === 1 ? "1 corazón" : `${lives} corazones`}` : ""} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
       <Link href="/studio/juegos/reglas" className="font-semibold text-st-ink underline underline-offset-2">
         Cambiar reglas
       </Link>

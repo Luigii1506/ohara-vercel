@@ -193,7 +193,7 @@ export default function PrizesClient() {
                   <PrizeThumb src={row.card.image} />
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium text-st-ink">{row.card.name}</span>
-                    <span className="text-xs text-st-subtle">{[row.card.code, row.table ? GAMES.dice.name.es : row.playId ? GAMES[row.game].name.es : ""].filter(Boolean).join(" · ")}</span>
+                    <span className="text-xs text-st-subtle">{[row.card.code, row.table || row.playId ? GAMES[row.game].name.es : ""].filter(Boolean).join(" · ")}</span>
                   </div>
                 </div>
                 <div className="flex min-w-[180px] flex-1 items-center gap-2.5">

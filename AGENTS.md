@@ -628,7 +628,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
 Juegos 3D para el live (dueño 2026-12-25). Cada sobre da **1 ficha** (`ChestPlay` `READY`) del juego que el dueño tiene abierto
-(`ChestGameSettings.game`: `dice` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
+(`ChestGameSettings.game`: `dice` | `lluvia` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
 durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para otro. Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos. `/cofres` y `/studio/cofres` redirigen.
@@ -720,6 +720,25 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
 - **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
   pone el nombre y la foto de un cliente, o un nombre escrito: solo es lo que se ve; el link no cambia. «Link nuevo»
   (`table_link` → `newSeatLink`) le cambia la llave a UN lugar: sale quien lo tenía, el link viejo dice «ya no sirve» y los demás siguen adentro. En OBS la mesa sale sola al dar acceso y se quita después del podio.
+
+### 🌧️ Lluvia de tesoros (`lluvia`)
+
+Mesa de 4 en vivo (dueño 2026-12-26: «un juego de atrapar de 4, multijugador»; juego PROPIO, sin personajes ni nada de otros juegos).
+Cada Ohara chan, con su color, está en su tambor de la cubierta con una canasta en la cabeza (en lugar del sombrero); del cielo caen
+monedas (1), gemas (3) y estrellas (5) y bombas (−2 y se marea 1.6 s: ni se mueve ni atrapa). Un minuto; gana quien junte más.
+
+- **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato que dice; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`):
+  3 lugares por carril; **a todos les cae LO MISMO** a la misma hora (nadie tiene un carril con más suerte). El teléfono manda
+  `{ s: lugar, t: hora de la sala }`; la sala acepta hasta 360 ms atrás (internet) pero nunca antes de lo ya contado, y decide cada
+  cosa 320 ms después de caer con dónde estaba cada quien a esa hora (`hist`, nunca sale en `view`). La pantalla adivina al instante
+  y la sala corrige. Niveles 1–4 (`ChestGameSettings.options.levels.lluvia`, la sala recibe `{ level }`): qué tan seguido y rápido
+  cae, cuántas bombas y cuántas veces caen dos (una casi siempre bomba); dentro del minuto todo sube.
+- **Empate en primer lugar** = desempate de 20 s solo ellos (máx. 3; si nadie juega ya no se repite); después decide quien llegó
+  más lejos en los desempates, lo atrapado y menos bombas. **Pausa**: todo sigue donde iba con 3, 2, 1 (`wait`).
+- «Empezar sola» es el mismo interruptor para las dos mesas (se guarda en `options.dice.auto`). Berries por lugar como dice.
+- Pantalla `lluvia.js` (usa la cubierta de `../dice/` y el motor; lo que cae y la canasta son de código, sin descargas). Probar:
+  `/juegos/lluvia/index.html#prueba=1&d=2` (tú contra 3 bots; `&ver=1` = los 4 solos).
+- Para subirlo: el worker `ohara-juegos` se vuelve a desplegar (sin una partida en curso), ver `cloudflare-juegos/README.md`.
 
 ### 🚂 El expreso del tesoro (`tren`)
 

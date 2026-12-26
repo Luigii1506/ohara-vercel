@@ -79,7 +79,7 @@ export async function prizeStock(): Promise<PrizeGroup[]> {
 /** Studio → Juegos → Premios: lo que se puede ganar y lo que ya se ganó. */
 export async function prizeBoard() {
   const won = await prisma.gamePrize.findMany({ where: { status: "WON" }, orderBy: [{ wonAt: "desc" }, { id: "asc" }], take: 2000 });
-  const [stock, customers, handled, plays] = await Promise.all([
+  const [stock, customers, handled, plays, tables] = await Promise.all([
     prizeStock(),
     prisma.customer.findMany({
       where: { id: { in: Array.from(new Set(won.map((r) => r.customerId).filter((id): id is number => Boolean(id)))) } },
@@ -87,6 +87,7 @@ export async function prizeBoard() {
     }),
     handledKeys(won.map((r) => r.id)),
     prisma.chestPlay.findMany({ where: { id: { in: won.map((r) => r.playId).filter((id): id is number => id !== null) } }, select: { id: true, game: true } }),
+    prisma.gameTable.findMany({ where: { id: { in: won.map((r) => r.tableId).filter((id): id is number => id !== null) } }, select: { id: true, game: true } }),
   ]);
   const personOf = new Map(customers.map((c) => [c.id, c]));
   return {
@@ -98,7 +99,7 @@ export async function prizeBoard() {
         id: row.id,
         card: cardOf(row),
         playId: row.playId,
-        game: gameOf(plays.find((p) => p.id === row.playId)?.game),
+        game: gameOf(row.tableId !== null ? tables.find((t) => t.id === row.tableId)?.game : plays.find((p) => p.id === row.playId)?.game),
         table: row.tableId !== null,
         customerId: row.customerId,
         name: (person?.identities[0]?.label ?? person?.name ?? "?").replace(/^@+/, ""),

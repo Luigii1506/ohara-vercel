@@ -20,6 +20,7 @@ import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import {
   MAX_CHANCES,
   chestCount,
+  CHEST_VERSION,
   chestKeyAt,
   chestShuffle,
   gameOf,
@@ -292,11 +293,11 @@ async function playByCode(raw: unknown) {
  * Dificultad de los cofres (dueño 2026-12-26): nivel 0 = el clásico 50/50 (la llave se sortea DESPUÉS de elegir); 1–4 = 3 o 4 cofres que
  * se revuelven y hay que seguir la llave. Cada partida guarda su nivel y una semilla secreta al empezar.
  */
-type ChestSetup = { level: GameLevel; seed: number };
+type ChestSetup = { level: GameLevel; seed: number; v?: number };
 const chestSetupOf = (play: { setup: unknown }): ChestSetup => {
   const s = (play.setup ?? {}) as Partial<ChestSetup>;
   const level = [0, 1, 2, 3, 4].includes(s.level as number) ? (s.level as GameLevel) : 0;
-  return { level, seed: Number(s.seed) || 0 };
+  return { level, seed: Number(s.seed) || 0, v: Number(s.v) || 1 };
 };
 /** Mismo número de la misma semilla y ronda: la ronda que se pide dos veces sale igual. */
 function seeded(seed: number, round: number) {
@@ -309,7 +310,7 @@ function seeded(seed: number, round: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const dealOf = (setup: ChestSetup, round: number) => chestShuffle(setup.level, round, seeded(setup.seed, round));
+const dealOf = (setup: ChestSetup, round: number) => chestShuffle(setup.level, round, seeded(setup.seed, round), setup.v);
 
 /** Lo que el juego necesita para arrancar, seguir o repetir. Solo lee. */
 export async function openPlay(rawCode: unknown) {
@@ -328,7 +329,7 @@ export async function startPlay(rawCode: unknown): Promise<{ level: GameLevel } 
   // Las de compra solo en el live; regaladas y links, a cualquier hora (dueño 2026-12-26).
   if (!playsAnytime(play.source) && !(await gamesOnline())) throw new ChestError("offline");
   const now = new Date();
-  const setup: ChestSetup = { level: (await getChestSettings()).options.levels.cofres, seed: randomInt(2 ** 32) };
+  const setup: ChestSetup = { level: (await getChestSettings()).options.levels.cofres, seed: randomInt(2 ** 32), v: CHEST_VERSION };
   const started = await prisma.chestPlay.updateMany({
     where: { id: play.id, status: "READY" },
     data: { status: "PLAYING", startedAt: now, seenAt: now, liveId: (await getCurrentLiveId()) ?? play.liveId, setup },

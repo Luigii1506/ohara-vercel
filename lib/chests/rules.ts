@@ -92,10 +92,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
   ],
   cofres: [
     { value: 0, label: "Clásico", hint: "Dos cofres y uno trae la llave: 50/50, pura suerte." },
-    { value: 1, label: "Fácil", hint: "3 cofres. Ves dónde queda la llave y se revuelven pocas veces, despacio." },
-    { value: 2, label: "Normal", hint: "3 cofres que se revuelven más veces y más rápido cada ronda." },
-    { value: 3, label: "Difícil", hint: "4 cofres, muchos cambios y rápidos. Hay que no perderla de vista." },
-    { value: 4, label: "Extremo", hint: "4 cofres revolviéndose a toda velocidad, más en cada ronda." },
+    { value: 1, label: "Fácil", hint: "3 cofres que se revuelven despacio. Cada llave = un nivel: un poco más rápido." },
+    { value: 2, label: "Normal", hint: "3 cofres. Cada llave sube el nivel: más cambios, más rápido y, desde el nivel 4, los tres rotan a la vez." },
+    { value: 3, label: "Difícil", hint: "4 cofres. Cada llave sube el nivel; desde el 2 se mueven dos parejas a la vez o rotan tres." },
+    { value: 4, label: "Extremo", hint: "4 cofres rápidos y con movimientos dobles desde el principio. Cada llave: más cambios, más rápido y más dobles." },
   ],
 };
 const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, lluvia: 2, cofres: 0 };
@@ -103,28 +103,72 @@ const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LE
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
 export const chestCount = (level: GameLevel) => (level === 0 ? 2 : level <= 2 ? 3 : 4);
-const SHUFFLE: Record<1 | 2 | 3 | 4, { swaps: number; per: number; ms: number; step: number; min: number }> = {
+/**
+ * Versión 1 (las partidas de antes del 2026-12-26 se repiten igual): sube poquito por llave y siempre se cambian solo dos.
+ * Versión 2 (dueño 2026-12-26: «en extremo se me hizo muy fácil… que cada llave suba el nivel, más rápido y se revuelva más»): cada
+ * llave = nivel nuevo; los cambios se acortan un % por llave (`f`) y entran «combos» (`combo`): con 4 cofres, dos parejas a la vez o
+ * tres que rotan; con 3, los tres rotan. Cambiar una versión que ya se jugó cambia lo que pasa a media partida: hacer una nueva.
+ */
+export const CHEST_VERSION = 2;
+const SHUFFLE_V1: Record<1 | 2 | 3 | 4, { swaps: number; per: number; ms: number; step: number; min: number }> = {
   1: { swaps: 3, per: 1 / 3, ms: 650, step: 15, min: 420 },
   2: { swaps: 5, per: 1 / 2, ms: 520, step: 15, min: 300 },
   3: { swaps: 6, per: 1 / 2, ms: 420, step: 14, min: 230 },
   4: { swaps: 8, per: 1, ms: 340, step: 14, min: 170 },
 };
-export type ChestShuffle = { start: number; swaps: [number, number][]; dur: number };
+const SHUFFLE_V2: Record<1 | 2 | 3 | 4, { swaps: number; per: number; ms: number; f: number; min: number; combo: (round: number) => number }> = {
+  1: { swaps: 3, per: 1 / 2, ms: 620, f: 0.95, min: 320, combo: () => 0 },
+  2: { swaps: 4, per: 1, ms: 520, f: 0.93, min: 220, combo: (r) => (r < 4 ? 0 : Math.min(0.35, 0.07 * (r - 3))) },
+  3: { swaps: 6, per: 1, ms: 420, f: 0.92, min: 160, combo: (r) => (r < 2 ? 0 : Math.min(0.5, 0.1 * (r - 1))) },
+  4: { swaps: 8, per: 3 / 2, ms: 330, f: 0.9, min: 110, combo: (r) => Math.min(0.75, 0.25 + 0.07 * (r - 1)) },
+};
+/**
+ * Un movimiento: [a, b] = esos dos se cambian · [a, b, c, d] = dos parejas a la vez · [a, b, c] = rotan (el de a va a b, el de b a c y
+ * el de c a a). Los lugares son posiciones (0 = izquierda).
+ */
+export type ChestSwap = number[];
+export type ChestShuffle = { start: number; swaps: ChestSwap[]; dur: number };
+/** Cada movimiento como [de dónde, a dónde] de cada cofre que se mueve. */
+export const chestMoves = (step: ChestSwap): [number, number][] =>
+  step.length === 3
+    ? [[step[0], step[1]], [step[1], step[2]], [step[2], step[0]]]
+    : step.length === 4
+      ? [[step[0], step[1]], [step[1], step[0]], [step[2], step[3]], [step[3], step[2]]]
+      : [[step[0], step[1]], [step[1], step[0]]];
 /** `rand` da números en [0, 1). Lo usa el servidor con su semilla secreta. */
-export function chestShuffle(level: GameLevel, round: number, rand: () => number): ChestShuffle | null {
+export function chestShuffle(level: GameLevel, round: number, rand: () => number, version = 1): ChestShuffle | null {
   if (level === 0) return null;
-  const cfg = SHUFFLE[level], n = chestCount(level), many = Math.min(30, cfg.swaps + Math.floor((round - 1) * cfg.per));
-  const swaps: [number, number][] = [];
-  for (let k = 0; k < many; k += 1) {
+  const n = chestCount(level);
+  const pair = () => {
     const a = Math.floor(rand() * n);
     let b = Math.floor(rand() * (n - 1));
     if (b >= a) b += 1;
-    swaps.push([a, b]);
+    return [a, b];
+  };
+  if (version < 2) {
+    const cfg = SHUFFLE_V1[level], many = Math.min(30, cfg.swaps + Math.floor((round - 1) * cfg.per));
+    const swaps: ChestSwap[] = [];
+    for (let k = 0; k < many; k += 1) swaps.push(pair());
+    return { start: Math.floor(rand() * n), swaps, dur: Math.max(cfg.min, cfg.ms - cfg.step * (round - 1)) };
   }
-  return { start: Math.floor(rand() * n), swaps, dur: Math.max(cfg.min, cfg.ms - cfg.step * (round - 1)) };
+  const cfg = SHUFFLE_V2[level], many = Math.min(30, cfg.swaps + Math.floor((round - 1) * cfg.per)), combo = cfg.combo(round);
+  const swaps: ChestSwap[] = [];
+  for (let k = 0; k < many; k += 1) {
+    const [a, b] = pair();
+    if (rand() >= combo) swaps.push([a, b]);
+    else {
+      const rest = Array.from({ length: n }, (_, i) => i).filter((i) => i !== a && i !== b);
+      const c = rest[Math.floor(rand() * rest.length)];
+      // Con 4: casi siempre dos parejas a la vez; a veces tres que rotan. Con 3: rotan los tres.
+      if (n === 4 && rand() < 0.7) swaps.push([a, b, c, rest.find((i) => i !== c) as number]);
+      else swaps.push([a, b, c]);
+    }
+  }
+  return { start: Math.floor(rand() * n), swaps, dur: Math.round(Math.max(cfg.min, cfg.ms * cfg.f ** (round - 1))) };
 }
 /** Dónde termina la llave después de revolver. */
-export const chestKeyAt = (shuffle: ChestShuffle) => shuffle.swaps.reduce((at, [a, b]) => (at === a ? b : at === b ? a : at), shuffle.start);
+export const chestKeyAt = (shuffle: ChestShuffle) =>
+  shuffle.swaps.reduce((at, step) => chestMoves(step).find(([from]) => from === at)?.[1] ?? at, shuffle.start);
 
 /** Cómo se juega «Ohara chan dice» (dueño 2026-12-25). El juego lo entiende en public/juegos/dice/dice-reglas.js. */
 export type DiceMode = "facil" | "normal" | "dificil" | "extremo";

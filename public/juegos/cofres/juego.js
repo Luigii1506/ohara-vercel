@@ -27,10 +27,16 @@ const server = (op, more) => ask("/api/cofres", { op, code: CODE, ...more }), sl
 /** Quién decide: el servidor, DESPUÉS de elegir (el teléfono nunca sabe antes dónde está la llave). Sin internet, insiste con la MISMA ronda: si ya se había guardado, contesta lo que salió. */
 let forced = null;
 /** Lo mismo que `chestShuffle` de lib/chests/rules.ts, solo para la prueba (en una partida de verdad los cambios los da el servidor). */
-const SHUFFLE = { 1: [3, 1 / 3, 650, 15, 420], 2: [5, 1 / 2, 520, 15, 300], 3: [6, 1 / 2, 420, 14, 230], 4: [8, 1, 340, 14, 170] };
+const SHUFFLE = { 1: [3, 1 / 2, 620, 0.95, 320, () => 0], 2: [4, 1, 520, 0.93, 220, (r) => (r < 4 ? 0 : Math.min(0.35, 0.07 * (r - 3)))], 3: [6, 1, 420, 0.92, 160, (r) => (r < 2 ? 0 : Math.min(0.5, 0.1 * (r - 1)))], 4: [8, 3 / 2, 330, 0.9, 110, (r) => Math.min(0.75, 0.25 + 0.07 * (r - 1))] };
 const countOf = (lv) => (lv ? (lv <= 2 ? 3 : 4) : 2);
-function demoDeal(lv, n) { const [sw, per, ms, step, min] = SHUFFLE[lv], c = countOf(lv), many = Math.min(30, sw + Math.floor((n - 1) * per)), swaps = []; for (let k = 0; k < many; k++) { const a = dice(c); let b = dice(c - 1); if (b >= a) b++; swaps.push([a, b]); } return { start: dice(c), swaps, dur: Math.max(min, ms - step * (n - 1)) }; }
-const keyAt = (d) => d.swaps.reduce((at, [a, b]) => (at === a ? b : at === b ? a : at), d.start);
+function demoDeal(lv, n) {
+  const [sw, per, ms, f, min, combo] = SHUFFLE[lv], c = countOf(lv), many = Math.min(30, sw + Math.floor((n - 1) * per)), p = combo(n), swaps = [];
+  for (let k = 0; k < many; k++) { const a = dice(c); let b = dice(c - 1); if (b >= a) b++; if (Math.random() >= p) { swaps.push([a, b]); continue; } const rest = [...Array(c).keys()].filter((i) => i !== a && i !== b), x = rest[dice(rest.length)]; swaps.push(c === 4 && Math.random() < 0.7 ? [a, b, x, rest.find((i) => i !== x)] : [a, b, x]); }
+  return { start: dice(c), swaps, dur: Math.round(Math.max(min, ms * f ** (n - 1))) };
+}
+/** Igual que `chestMoves` de lib/chests/rules.ts: [a,b] se cambian · [a,b,c,d] dos parejas a la vez · [a,b,c] rotan. */
+const movesOf = (s) => (s.length === 3 ? [[s[0], s[1]], [s[1], s[2]], [s[2], s[0]]] : s.length === 4 ? [[s[0], s[1]], [s[1], s[0]], [s[2], s[3]], [s[3], s[2]]] : [[s[0], s[1]], [s[1], s[0]]]);
+const keyAt = (d) => d.swaps.reduce((at, s) => movesOf(s).find(([from]) => from === at)?.[1] ?? at, d.start);
 async function judge(i, n, thinking) {
   if (DEMO) return { i, side: deal ? keyAt(deal) : forced ?? dice(2), wait: thinking, ...(deal ?? {}) };
   for (;;) { try { return (await server("pick", { round: n, i, wait: thinking })).pick; } catch (e) { if (e.status && e.status < 500 && e.status !== 429) throw e; say(T("Se fue el internet. Espérame…", "No internet. Hold on…")); await sleep(e.status === 429 ? 6000 : 1500); } }
@@ -112,15 +118,17 @@ function mixing(dt) {
   if (mode === "show") {
     const up = soft(t / 0.45), down = soft((t - 1.05) / 0.4); key.position.set(c0.x, TOP + (lerp(0.15, 0.95, up) - down * 0.85) * K, CZ + 0.1); key.rotation.y = t * 2.4; key.scale.setScalar(Math.max(0.001, 1.1 * K * up * (1 - down * 0.7)));
     if (t > 1.45 && c0.want) { c0.want = 0; c0.light = 0; audio.sfx("thud"); }
-    if (t > 1.5) { key.visible = false; mode = "mix"; t = 0; mixAt = 0; say(T("¡Ahí van!", "Here they go!")); }
+    if (t > 1.5) { key.visible = false; mode = "mix"; t = 0; mixAt = 0; say(round > 1 ? T(`¡Nivel ${round}! Más rápido`, `Level ${round}! Faster`) : T("¡Ahí van!", "Here they go!")); }
     return;
   }
-  const dur = deal.dur / 1000, [a, b] = deal.swaps[mixAt] ?? [];
-  if (a === undefined) { mode = "pickwait"; t = 0; return; }
-  const ca = chests[a], cb = chests[b], q = soft(Math.min(1, t / dur)), arc = Math.sin(q * Math.PI);
-  ca.x = lerp(HOME[a], HOME[b], q); cb.x = lerp(HOME[b], HOME[a], q); ca.dz = arc * 0.55 * K; cb.dz = -arc * 0.4 * K;
-  if (t === dt) audio.sfx("step", 0.6);
-  if (t >= dur) { ca.x = HOME[b]; cb.x = HOME[a]; ca.dz = cb.dz = 0; chests[a] = cb; chests[b] = ca; t = 0; mixAt++; }
+  const dur = deal.dur / 1000, step = deal.swaps[mixAt];
+  if (!step) { mode = "pickwait"; t = 0; return; }
+  // Cada cofre que se mueve va de su lugar al nuevo; el que va a la derecha pasa por delante y el que va a la izquierda por detrás, más
+  // lejos mientras más recorre: así dos que se cruzan (dos parejas o tres que rotan) nunca se atraviesan.
+  const moves = movesOf(step).map(([from, to]) => [chests[from], from, to]), q = soft(Math.min(1, t / dur)), arc = Math.sin(q * Math.PI);
+  for (const [c, from, to] of moves) { c.x = lerp(HOME[from], HOME[to], q); c.dz = Math.sign(to - from) * arc * (0.15 + 0.4 * Math.abs(to - from)) * (to > from ? 1 : 0.85) * K; }
+  if (t === dt) audio.sfx("step", moves.length > 2 ? 0.85 : 0.6);
+  if (t >= dur) { for (const [c, , to] of moves) { c.x = HOME[to]; c.dz = 0; chests[to] = c; } t = 0; mixAt++; }
 }
 function ask2pick() {
   { mode = "pick"; thought = rest = 0; if (!replay) say(level ? T("¿Dónde quedó la llave?", "Where did the key end up?") : [T("Toca un cofre. Uno trae la llave.", "Tap a chest. One has the key."), T("Otros dos. ¿Cuál abres?", "Two more. Which one?"), T("¿Izquierda o derecha?", "Left or right?"), T("Piénsale bien. ¿Cuál abres?", "Think it over. Which one?")][round < 2 ? 0 : 1 + (round % 3)]); else if (live && !replay[round - 1]) say(`@${owner} está pensando…`); does("chin", "cat", 1.8); }

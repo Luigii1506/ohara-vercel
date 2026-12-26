@@ -1,41 +1,90 @@
 // Reglas de «Lluvia de tesoros» (dueño 2026-12-26), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
 // Cuatro Ohara chan en la cubierta, cada una en su carril con una canasta en la cabeza. Del cielo caen monedas (1), gemas (3),
-// estrellas (5) y bombas: la bomba quita 2 y marea un rato (no se puede mover ni atrapar). En un minuto gana quien junte más.
+// estrellas (5) y bombas: la bomba quita 4 y marea un momento (no se puede mover ni atrapar).
+//   · Copiado del original en ritmo y forma (dueño 2026-12-26, medido de un video en «muy difícil»): caen `TOTAL` tesoros y se acaba
+//     cuando cae el último (el teléfono enseña cuántos quedan). Gana quien junte más.
 //   · A TODOS les cae lo mismo, a la misma hora y en el mismo lugar de su carril: nadie tiene un carril con más suerte.
+//   · NUNCA caen dos tesoros a la vez: siempre se puede atrapar TODO (como el 100 % del original). Lo difícil son los PATRONES:
+//     chorros que brincan de lado a lado, muros bomba-tesoro-bomba, una bomba justo donde estás, respiros, y al final una ráfaga.
 //   · Cada carril tiene 3 lugares (izquierda, en medio, derecha). El teléfono manda a cuál se movió y a qué hora (la de la sala).
-//   · Los niveles (1 Fácil … 4 Extremo) cambian qué tan seguido y qué tan rápido caen, cuántas bombas y cuántas caen juntas; dentro
-//     del minuto todo va subiendo.
-//   · Empate en primer lugar = desempate de 20 s SOLO para ellos, las veces que haga falta (máx. 3; si nadie juega, ya no se repite).
+//   · Los niveles (1 Fácil … 4 Extremo = el «muy difícil» del original) cambian el compás, qué tan rápido caen y qué tanto brincan.
+//   · Empate en primer lugar = desempate de `DESEMPATE` tesoros SOLO para ellos, las veces que haga falta (máx. 3; si nadie juega,
+//     ya no se repite).
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "lluvia", MIN = 2, MAX = 4;
 export const LUGARES = 3; // 0 izquierda · 1 en medio · 2 derecha
 export const MONEDA = 0, GEMA = 1, ESTRELLA = 2, BOMBA = 3;
 export const VALOR = [1, 3, 5, 0];
-export const CASTIGO = 2, MAREO = 1600, DURA = 60000, DESEMPATE = 20000, SIGUE = 2600;
-const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3;
+export const CASTIGO = 4, MAREO = 1000, DESEMPATE = 25, SIGUE = 2600;
+/** Tesoros por partida según el nivel (las bombas aparte). */
+export const TOTAL = { 1: 55, 2: 70, 3: 85, 4: 100 };
+const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3, CAP = 240000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-/** Cada nivel: [al empezar, al final del minuto]. gap = cada cuánto cae algo (ms) · fall = cuánto tarda en caer · bomb = qué parte son
- *  bombas · two = qué tan seguido caen dos a la vez (una casi siempre es bomba: hay que escoger). */
+/** Cada nivel: [al empezar, al final]. beat = el compás de los patrones (ms) · fall = cuánto tarda en caer · zig = qué tanto brinca
+ *  de un lado al otro en los chorros. Extremo = lo medido en el original («muy difícil»): cae en 0.95 → 0.62 s y la ráfaga final va a
+ *  ~5 por segundo. El avance es por tesoros (no por tiempo): empieza tranquilo, se pone denso y al final viene la ráfaga (`RAFAGA`). */
 const NIVEL = {
-  1: { gap: [950, 640], fall: [2100, 1550], bomb: [0.1, 0.2], two: [0, 0.12] },
-  2: { gap: [820, 520], fall: [1850, 1300], bomb: [0.14, 0.25], two: [0.06, 0.24] },
-  3: { gap: [700, 420], fall: [1600, 1080], bomb: [0.18, 0.3], two: [0.14, 0.34] },
-  4: { gap: [590, 340], fall: [1400, 920], bomb: [0.22, 0.34], two: [0.22, 0.44] },
+  1: { beat: [1000, 560], fall: [1750, 1250], zig: 0.12 },
+  2: { beat: [760, 400], fall: [1450, 1000], zig: 0.25 },
+  3: { beat: [680, 340], fall: [1200, 800], zig: 0.38 },
+  4: { beat: [560, 250], fall: [950, 620], zig: 0.5 },
 };
+const RAFAGA = 0.82, CALIENTA = 0.06;
 const mix = ([a, b], f) => a + (b - a) * f;
 export function ritmo(level, f) {
   const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f));
-  return { gap: Math.round(mix(c.gap, k)), fall: Math.round(mix(c.fall, k)), bomb: mix(c.bomb, k), two: mix(c.two, k) };
+  return { beat: Math.round(mix(c.beat, k) * (k >= RAFAGA ? 0.8 : 1)), fall: Math.round(mix(c.fall, k)), zig: c.zig };
 }
-/** Qué tanto va del minuto (el desempate empieza ya rápido). */
-const avance = (s, t) => (s.heat ? 0.6 + (0.4 * (t - s.at)) / DESEMPATE : (t - s.at) / DURA);
+/** Qué tanto va (por tesoros; el desempate empieza ya rápido). */
+const avance = (s) => (s.heat ? 0.6 + (0.4 * s.made) / s.total : s.made / s.total);
 const tesoro = (s) => { const x = next(s); return x < 0.05 ? ESTRELLA : x < 0.23 ? GEMA : MONEDA; };
+const any3 = (s) => Math.floor(next(s) * LUGARES);
+const other = (s, a) => { const b = Math.floor(next(s) * (LUGARES - 1)); return b >= a ? b + 1 : b; };
+
+/** Un patrón: lista de [en qué compás, lugar, 0 tesoro | 1 bomba] y cuántos compases dura. Nunca dos tesoros al mismo tiempo. */
+function patron(s, f) {
+  const out = [], c = ritmo(s.level, f), rush = f >= RAFAGA; let spot = s.spot ?? 1;
+  if (!s.heat && f < CALIENTA) { spot = any3(s); s.spot = spot; return { out: [[0, spot, 0]], len: 2.2 }; } // para calentar: de uno en uno
+  const x = next(s);
+  if (x < (rush ? 0.55 : 0.4)) { // chorro: uno tras otro, brincando
+    const n = 3 + Math.floor(next(s) * (rush ? 6 : 4)); let dir = next(s) < 0.5 ? 1 : -1;
+    for (let i = 0; i < n; i++) {
+      if (i) { const y = next(s); if (y < c.zig) spot = spot === 1 ? (next(s) < 0.5 ? 0 : 2) : 2 - spot; else if (y < c.zig + 0.35) { spot += dir; if (spot < 0 || spot >= LUGARES) { dir = -dir; spot += 2 * dir; } } else if (y < 0.88) spot = other(s, spot); }
+      out.push([i, spot, 0]);
+    }
+    s.spot = spot; return { out, len: n };
+  }
+  if (x < (rush ? 0.85 : 0.65)) { // muro: bomba-tesoro-bomba (o bomba-bomba-tesoro), una o varias filas
+    const n = 1 + Math.floor(next(s) * (s.level >= 3 ? 3 : 2)); spot = other(s, spot);
+    for (let i = 0; i < n; i++) { if (i && next(s) < 0.6) spot = other(s, spot); for (let k = 0; k < LUGARES; k++) out.push([i * 1.4, k, k === spot ? 0 : 1]); }
+    s.spot = spot; return { out, len: (n - 1) * 1.4 + 1 };
+  }
+  if (x < (rush ? 1 : 0.86)) { // te sacan de donde estás: bomba en tu lugar y el tesoro en otro, a la vez
+    const n = 1 + Math.floor(next(s) * 2);
+    for (let i = 0; i < n; i++) { const t = other(s, spot); out.push([i * 1.2, spot, 1], [i * 1.2, t, 0]); spot = t; }
+    s.spot = spot; return { out, len: (n - 1) * 1.2 + 1 };
+  }
+  spot = any3(s); s.spot = spot; return { out: [[0, spot, 0]], len: 2.2 }; // respiro
+}
+function spawn(s, now) {
+  while (s.made < s.total && s.next <= now + VISTA) {
+    const f = avance(s), c = ritmo(s.level, f), { out, len } = patron(s, f); let last = s.next;
+    out.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+    for (const [b, spot, bomb] of out) {
+      const at = Math.round(s.next + b * c.beat);
+      if (!bomb) { if (s.made >= s.total) continue; s.made += 1; last = at; } else if (s.made >= s.total && at > last) continue;
+      s.drops.push({ id: ++s.id, at, f: c.fall, s: spot, k: bomb ? BOMBA : tesoro(s) });
+    }
+    s.next = Math.round(s.next + (len + 0.45) * c.beat + (!s.heat && f > CALIENTA && f < RAFAGA && next(s) < 0.1 ? 1.4 * c.beat : 0));
+    if (s.made >= s.total) s.until = last + 120; // se acaba cuando cae el último tesoro
+  }
+}
 
 export function create(count, seed, now, options) {
   const level = [1, 2, 3, 4].includes(options?.level) ? options.level : 2;
-  return { phase: "intro", at: now, until: now + INTRO, level, heat: 0, round: 0, played: false, over: false, rng: seed >>> 0, id: 0, next: 0, done: now, wait: 0, drops: [],
+  return { phase: "intro", at: now, until: now + INTRO, level, heat: 0, round: 0, played: false, over: false, rng: seed >>> 0, id: 0, next: 0, done: now, wait: 0, drops: [], total: TOTAL[level], made: 0, spot: 1,
     players: Array.from({ length: count }, () => ({ slot: 1, score: 0, hs: 0, caught: 0, bombs: 0, lvl: 0, in: true, dizzy: 0, last: 0, hist: [[now, 1]] })) };
 }
 /** Dónde estaba a esa hora. */
@@ -46,7 +95,7 @@ export function wakeAt(s) {
   if (s.phase !== "play") return s.until;
   let w = s.until + GRACIA;
   const open = s.drops.find((d) => !d.r); if (open) w = Math.min(w, open.at + GRACIA);
-  if (s.next <= s.until - 250) w = Math.min(w, s.next - VISTA + 400); // pide más antes de que se vean
+  if (s.made < s.total) w = Math.min(w, s.next - VISTA + 400); // pide más antes de que se vean
   return w;
 }
 
@@ -61,14 +110,6 @@ export function move(s, seat, data, now) {
   return true;
 }
 
-function spawn(s, now) {
-  while (s.next <= now + VISTA && s.next <= s.until - 250) {
-    const c = ritmo(s.level, avance(s, s.next)), a = Math.floor(next(s) * LUGARES), bomb = next(s) < c.bomb;
-    s.drops.push({ id: ++s.id, at: s.next, f: c.fall, s: a, k: bomb ? BOMBA : tesoro(s) });
-    if (next(s) < c.two) { let b = Math.floor(next(s) * (LUGARES - 1)); if (b >= a) b += 1; s.drops.push({ id: ++s.id, at: s.next, f: c.fall, s: b, k: bomb || next(s) >= 0.6 ? tesoro(s) : BOMBA }); }
-    s.next += c.gap;
-  }
-}
 /** Lo que cayó: 1 = la atrapó · 2 = le cayó la bomba · 0 = no. */
 function land(s, d) {
   d.r = s.players.map((p) => {
@@ -80,8 +121,9 @@ function land(s, d) {
   s.done = d.at;
 }
 function play(s, now) {
-  s.phase = "play"; s.round += 1; s.at = now; s.until = now + (s.heat ? DESEMPATE : DURA); s.drops = []; s.done = now; s.wait = 0;
-  s.next = now + ritmo(s.level, avance(s, now)).fall + 600;
+  s.phase = "play"; s.round += 1; s.at = now; s.until = now + CAP; s.drops = []; s.done = now; s.wait = 0;
+  s.total = s.heat ? DESEMPATE : TOTAL[s.level] ?? TOTAL[2]; s.made = 0; s.spot = 1;
+  s.next = now + ritmo(s.level, avance(s)).fall + 600;
   for (const p of s.players) { p.dizzy = 0; p.last = now; p.hist = [[now, p.slot]]; if (p.in && s.heat) p.hs = 0; }
 }
 export function advance(s, now) {
@@ -95,7 +137,7 @@ export function advance(s, now) {
     if (now >= s.until + GRACIA && s.drops.every((d) => d.r)) { s.phase = "fin"; s.at = now; s.until = now + FIN; }
     return;
   }
-  // Se acabó el tiempo: ¿hay un primer lugar?
+  // Cayó el último tesoro: ¿hay un primer lugar?
   const pts = (p) => (s.heat ? p.hs : p.score), live = s.players.filter((p) => p.in), top = Math.max(...live.map(pts)), tied = live.filter((p) => pts(p) === top);
   if (tied.length > 1 && s.heat < HEATS && (s.heat === 0 || s.played)) {
     for (const p of s.players) { p.in = tied.includes(p); if (p.in) p.lvl += 1; }

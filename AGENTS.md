@@ -733,7 +733,12 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 
 Mesa de 4 en vivo (dueño 2026-12-26: «un juego de atrapar de 4, multijugador»; juego PROPIO, sin personajes ni nada de otros juegos).
 Cada Ohara chan, con su color, está en su tambor de la cubierta con una canasta en la cabeza (en lugar del sombrero); del cielo caen
-monedas (1), gemas (3) y estrellas (5) y bombas (−2 y se marea 1.6 s: ni se mueve ni atrapa). Un minuto; gana quien junte más.
+monedas (1), gemas (3) y estrellas (5) y bombas (−4 y se marea 1 s: ni se mueve ni atrapa). Caen `TOTAL` tesoros (Fácil 55 · Normal
+70 · Difícil 85 · Extremo 100) y se acaba con el último (~1 min; el teléfono dice «Quedan N»); gana quien junte más.
+**Como el original** (dueño 2026-12-26, medido cuadro por cuadro de un video en «muy difícil»): nunca caen dos tesoros a la vez (se puede
+atrapar TODO); lo difícil son los PATRONES (`patron` en las reglas): chorros que brincan de lado a lado o en escalera, muros
+bomba-tesoro-bomba (1–3 filas), bomba en tu lugar con el tesoro en otro, respiros; empieza tranquilo (de uno en uno), se pone denso y el
+último 18 % es una ráfaga (compás × 0.8). Extremo = lo medido: cae en 0.95 → 0.62 s y al final ~5 tesoros por segundo.
 **Controles = mantener** (dueño 2026-12-26): mantener ← = izquierda, mantener → = derecha, soltar = regresa al centro (las dos = la
 última que presionó; mareada se queda y al pasar se acomoda según lo presionado; cambiar de app suelta todo). `held`/`steer` en
 `lluvia.js`; las reglas ya aceptaban brincar de un lado al otro. Los bots de la prueba hacen lo mismo. **Se inclina, no camina** (dueño 2026-12-26, como el original): los pies se quedan en medio del tambor y el cuerpo
@@ -744,9 +749,9 @@ y la sala cuenta el lugar de ESE instante, así que nunca se atrapan las dos.
   3 lugares por carril; **a todos les cae LO MISMO** a la misma hora (nadie tiene un carril con más suerte). El teléfono manda
   `{ s: lugar, t: hora de la sala }`; la sala acepta hasta 360 ms atrás (internet) pero nunca antes de lo ya contado, y decide cada
   cosa 320 ms después de caer con dónde estaba cada quien a esa hora (`hist`, nunca sale en `view`). La pantalla adivina al instante
-  y la sala corrige. Niveles 1–4 (`ChestGameSettings.options.levels.lluvia`, la sala recibe `{ level }`): qué tan seguido y rápido
-  cae, cuántas bombas y cuántas veces caen dos (una casi siempre bomba); dentro del minuto todo sube.
-- **Empate en primer lugar** = desempate de 20 s solo ellos (máx. 3; si nadie juega ya no se repite); después decide quien llegó
+  y la sala corrige. Niveles 1–4 (`ChestGameSettings.options.levels.lluvia`, la sala recibe `{ level }`): cuántos tesoros,
+  el compás, qué tan rápido cae y qué tanto brinca (`NIVEL`); el avance es por tesoros, no por tiempo.
+- **Empate en primer lugar** = desempate de 25 tesoros solo ellos (máx. 3; si nadie juega ya no se repite); después decide quien llegó
   más lejos en los desempates, lo atrapado y menos bombas. **Pausa**: todo sigue donde iba con 3, 2, 1 (`wait`).
 - «Empezar sola» es el mismo interruptor para las dos mesas (se guarda en `options.dice.auto`). Berries por lugar como dice.
 - Pantalla `lluvia.js` (usa la cubierta de `../dice/` y el motor; lo que cae y la canasta son de código, sin descargas). Probar:

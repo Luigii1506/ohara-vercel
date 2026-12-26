@@ -101,7 +101,7 @@ function waiting() {
   const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: T("Entra a oharatcg.com\u200b/juegos", "Go to oharatcg.com\u200b/juegos") })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Muévete con las flechas: atrapa lo que cae, esquiva las bombas", "Move with the arrows: catch what falls, dodge the bombs") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén una flecha para irte a ese lado; al soltar regresas al centro", "Hold an arrow to lean that way; let go to come back to the middle") })] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
@@ -141,18 +141,32 @@ function phase(v) {
 // ---------- Botones ----------
 const slotAt = (t) => { for (let i = myHist.length - 1; i >= 0; i--) if (myHist[i][0] <= t) return myHist[i][1]; return myHist[0][1]; };
 const canMove = (v) => v && v.phase === "play" && !paused() && v.players[me()]?.in && now() < v.until && now() >= myDizzy;
-function press(dir) {
-  audio.abrir(); if (me() < 0 || !guys[me()] || ended) return; const v = playing() ? room.view : null, b = $("pad").querySelector(dir < 0 ? ".izq" : ".der");
-  b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 110);
-  if (v && !canMove(v)) return; const to = Math.min(R.LUGARES - 1, Math.max(0, mySlot + dir)); if (to === mySlot) return;
+/** Se MANTIENE presionado (dueño 2026-12-26): con la izquierda se queda a la izquierda, con la derecha a la derecha y al soltar regresa
+ *  al centro. Las dos a la vez = la última que se presionó. `held` = lo que está presionado ahorita (teclas y dedos), en orden. */
+const held = [];
+const wanted = () => { const d = held.length ? held[held.length - 1].d : 0; return d < 0 ? 0 : d > 0 ? R.LUGARES - 1 : 1; };
+function steer() {
+  if (me() < 0 || !guys[me()] || ended) return; const v = playing() ? room.view : null;
+  if (v && !canMove(v)) return; // mareada (o en pausa): al pasar, se acomoda donde diga lo presionado
+  const to = wanted(); if (to === mySlot) return;
   mySlot = to; navigator.vibrate?.(8); audio.efecto("mueve"); if (!v || v.phase !== "play") return; // esperando: se vale practicar
   const t = now(); myHist.push([t, to]); if (myHist.length > 40) myHist.shift(); lastSend = Date.now(); sala.jugada({ s: to, t });
 }
-$("pad").querySelector(".izq").addEventListener("pointerdown", (e) => { e.preventDefault(); press(-1); });
-$("pad").querySelector(".der").addEventListener("pointerdown", (e) => { e.preventDefault(); press(1); });
-for (const [cls, d] of [[".izq", -1], [".der", 1]]) $("pad").querySelector(cls).addEventListener("click", (e) => e.detail === 0 && press(d));
+function hold(id, d) { audio.abrir(); release(id, false); held.push({ id, d }); lit(); steer(); }
+function release(id, go = true) { const i = held.findIndex((h) => h.id === id); if (i >= 0) held.splice(i, 1); if (go) { lit(); steer(); } }
+const lit = () => { for (const [cls, d] of [[".izq", -1], [".der", 1]]) $("pad").querySelector(cls).classList.toggle("on", held.some((h) => h.d === d)); };
+for (const [cls, d] of [[".izq", -1], [".der", 1]]) {
+  const b = $("pad").querySelector(cls);
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); hold(`p${e.pointerId}`, d); });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(type, (e) => release(`p${e.pointerId}`));
+  b.addEventListener("contextmenu", (e) => e.preventDefault()); // dejar el dedo encima no abre el menú del teléfono
+}
 const KEYS = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
-addEventListener("keydown", (e) => { const d = KEYS[e.code]; if (d === undefined || e.repeat) return; e.preventDefault(); press(d); });
+addEventListener("keydown", (e) => { const d = KEYS[e.code]; if (d === undefined) return; e.preventDefault(); if (!e.repeat) hold(e.code, d); });
+addEventListener("keyup", (e) => { if (KEYS[e.code] !== undefined) release(e.code); });
+// Cambió de app o de pestaña con algo presionado: nunca se queda «pegada» de un lado.
+const letGo = () => { held.length = 0; lit(); steer(); };
+addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 
 // ---------- Lo que cae ----------
 const fallY = (p) => SKY - (SKY - catchY) * (0.35 * p + 0.65 * p * p);
@@ -236,7 +250,7 @@ function move(dt, t) {
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now();
-  script(); frameCamera(dt); move(dt, t); for (const g of guys) { g.update(dt); g.bones.hat?.scale.setScalar(0.001); } captain.update(dt);
+  script(); frameCamera(dt); steer(); move(dt, t); for (const g of guys) { g.update(dt); g.bones.hat?.scale.setScalar(0.001); } captain.update(dt);
   if (guys[0]) catchY = guys[0].basket.getWorldPosition(V()).y + 0.12; rain(t); stage.pintar(dt);
 }
 
@@ -260,10 +274,11 @@ function demo() {
       // Va por lo que le cae más pronto y vale más; si ahí cae una bomba, se quita.
       const soon = s.drops.filter((d) => !d.r && d.at > t && d.at - t < 1100);
       const want = soon.filter((d) => d.k !== R.BOMBA).sort((a, b) => a.at - b.at || R.VALOR[b.k] - R.VALOR[a.k])[0], bomb = soon.find((d) => d.k === R.BOMBA && d.s === p.slot && d.at - t < 500);
-      let to = want && Math.random() < skill[i] ? want.s : bomb ? (p.slot === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1) : p.slot;
+      // Igual que una persona: mantiene un lado o, sin nada que perseguir, suelta y regresa al centro.
+      let to = want && Math.random() < skill[i] ? want.s : bomb ? (p.slot === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1) : bomb === undefined && !want ? 1 : p.slot;
       if (Math.random() > skill[i] * 1.05) to = p.slot + (Math.random() < 0.5 ? -1 : 1);
       to = Math.min(2, Math.max(0, to)); next[i] = t + 120 + Math.random() * 180 / skill[i];
-      if (to !== p.slot) any = R.move(s, i, { s: p.slot + Math.sign(to - p.slot), t }, t) || any;
+      if (to !== p.slot) any = R.move(s, i, { s: to, t }, t) || any;
     });
     if (any) send();
   }, 40);

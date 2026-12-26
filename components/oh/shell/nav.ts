@@ -36,7 +36,7 @@ export const PRIMARY_NAV: NavItem[] = [
 export const MORE_NAV: { href: string; label: string; labelEn: string; hint: string; hintEn: string }[] = [
   { href: "/perfil", label: "Mi perfil", labelEn: "My profile", hint: "Tus Berries, compras y números", hintEn: "Your Berries, purchases and stats" },
   { href: "/canje", label: "Canje de Berries", labelEn: "Redeem Berries", hint: "Cambia tus Berries por premios", hintEn: "Trade your Berries for rewards" },
-  { href: "/cofres", label: "Los dos cofres", labelEn: "Two Chests", hint: "Juega con Ohara chan", hintEn: "Play with Ohara chan" },
+  { href: "/juegos", label: "Juegos", labelEn: "Games", hint: "Juega con Ohara chan", hintEn: "Play with Ohara chan" },
   { href: "/compras", label: "Mis compras", labelEn: "My purchases", hint: "Lo que compraste en nuestras carpetas", hintEn: "What you bought from our folders" },
   { href: "/intercambios", label: "Intercambios", labelEn: "Trades", hint: "Dale cartas a alguien del live", hintEn: "Give cards to someone from the live" },
   { href: "/envio", label: "Mi dirección", labelEn: "My address", hint: "Para enviarte por J&T", hintEn: "So we can ship to you with J&T" },

@@ -345,7 +345,7 @@ export type OverlayAction =
   | { action: "gallery_settings"; token: string; settings: Record<string, unknown> }
   | { action: "gallery_items"; token: string; items: unknown }
   | { action: "gallery_show"; token: string; itemId: string }
-  // «Los dos cofres» en OBS (lib/chests/obs.ts): prende «Sale sola»; apagarlo también quita la que está.
+  // Juegos de Ohara chan en OBS (lib/chests/obs.ts): prende «Sale sola»; apagarlo también quita la que está.
   | { action: "chests_auto"; token: string; auto: boolean }
   // Chat de Palmstreet + TikTok en pantalla (lib/live-overlay/unifiedChatServer.ts).
   | { action: "chat_visible"; token: string; visible: boolean | "toggle" }

@@ -1,9 +1,9 @@
 import type { ChestBoard, ChestPerson, OwnerChestPlay } from "@/lib/chests";
-import { formatCode } from "@/lib/chests/rules";
+import { GAMES, formatCode, type GameKey } from "@/lib/chests/rules";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 
 export async function chestApi<T>(query = "", body?: Record<string, unknown>): Promise<T> {
-  const res = await fetch(`/api/admin/cofres${query}`, {
+  const res = await fetch(`/api/admin/juegos${query}`, {
     cache: "no-store",
     ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
@@ -13,7 +13,7 @@ export async function chestApi<T>(query = "", body?: Record<string, unknown>): P
 }
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Algo falló");
-export const chests = (n: number) => `${n} ${n === 1 ? "cofre" : "cofres"}`;
+export const score = (game: GameKey, n: number) => GAMES[game].score(n).es;
 export const handle = (person: ChestPerson | undefined, plays: OwnerChestPlay[]) => {
   const name = person?.palmstreet?.username ?? plays[0]?.name ?? person?.name ?? "?";
   return `@${name.replace(/^@+/, "")}`;
@@ -32,12 +32,13 @@ export function sinceLabel(iso: string) {
 
 /** Lo que recibe la persona. El link va solo en su renglón (como los de dirección). */
 export function codeMessage(play: OwnerChestPlay, name: string) {
-  const link = `${window.location.origin}/cofres#${formatCode(play.code)}`;
+  const link = `${window.location.origin}/juegos#${formatCode(play.code)}`;
+  const game = GAMES[play.game].name.es;
   const intro =
     play.source === "tiebreak"
-      ? "Quedaste en empate en «Los dos cofres». Esta es tu partida de desempate:"
+      ? `Quedaste en empate en «${game}». Esta es tu partida de desempate:`
       : play.source === "extra"
-        ? "Te regalamos una partida de «Los dos cofres»:"
-        : "Aquí está tu partida de «Los dos cofres»:";
+        ? `Te regalamos una partida de «${game}»:`
+        : `Aquí está tu partida de «${game}»:`;
   return `Hola ${name} 👋\n\n${intro}\n\nLINK:\n${link}\n\nSirve una sola vez.`;
 }

@@ -337,7 +337,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
                         <span className="text-xs text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
                       </span>
                       {item.href === "/perfil" ? <RewardPill /> : null}
-                      {item.href === "/cofres" ? <ChestPill /> : null}
+                      {item.href === "/juegos" ? <ChestPill /> : null}
                     </Link>
                   </RP.Close>
                 ))}
@@ -514,7 +514,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
                 <span className="text-[13px] text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
               </span>
               {item.href === "/perfil" ? <RewardPill /> : null}
-              {item.href === "/cofres" ? <ChestPill /> : null}
+              {item.href === "/juegos" ? <ChestPill /> : null}
             </Link>
           ))}
           <InstallAppMenuRow variant="sheet" onOpen={() => onOpenChange(false)} />

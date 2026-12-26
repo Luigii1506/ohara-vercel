@@ -1,3 +1,4 @@
+import { isPurchase } from "@/lib/sales/packing";
 import prisma from "@/lib/prisma";
 import { loadSales } from "@/lib/sales/center";
 import { getVipMatcher } from "@/lib/live-stream/vips";
@@ -21,7 +22,7 @@ export async function syncRecentPurchaseBerries(options: { dryRun?: boolean } = 
   // Compras que cuentan, por cliente (la llave de su Berry es `sale:<key>`).
   const recentKeys = new Map<number, string[]>();
   for (const sale of sales) {
-    if (sale.channel === "reward" || !sale.buyerKey.startsWith("c:")) continue;
+    if (!isPurchase(sale) || !sale.buyerKey.startsWith("c:")) continue;
     if (new Date(sale.at) < PURCHASES_SINCE || sale.flag === "no_card") continue;
     // Regalos del live ($0) nunca llevan Berry: no hacen falta revisarlos cada vez.
     if (!(sale.amountMxn || sale.amountUsd)) continue;
@@ -58,7 +59,7 @@ export async function syncRecentPurchaseBerries(options: { dryRun?: boolean } = 
       const ps = palmstreetAccounts(customer.identities);
       const vip = ps.userIds.some((userId) => vipMatcher({ userId })) || ps.names.some((username) => vipMatcher({ username }));
       const mine = await loadSales(null, { customerId: customer.id, includeShipping: false }).then((r) =>
-        r.sales.filter((sale) => sale.channel !== "reward")
+        r.sales.filter(isPurchase)
       );
       const result = await syncPurchaseBerries(customer.id, mine, vip, options);
       if (result.added || result.berries) people.push({ customerId: customer.id, ...result });

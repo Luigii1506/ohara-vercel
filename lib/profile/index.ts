@@ -1,3 +1,4 @@
+import { isPurchase } from "@/lib/sales/packing";
 import { playsOfCustomer, type MyChestPlay } from "@/lib/chests";
 import prisma from "@/lib/prisma";
 import { isUploadedAvatar } from "./avatar";
@@ -74,7 +75,7 @@ export type MyProfile = {
   /** Todo lo que se llevó, por día y sin dinero (lib/profile/purchases.ts). */
   purchases: PurchaseHistory;
   redemptions: MyRedemption[];
-  /** Mis partidas de «Los dos cofres» (lib/chests). */
+  /** Mis partidas de los juegos (lib/chests). */
   chests: MyChestPlay[];
 };
 
@@ -121,9 +122,9 @@ export async function getMyProfile(user: WebUser, timeZone?: string | null): Pro
       : Promise.resolve([]),
     linkedIdentity ? Promise.resolve(null) : pendingLinkOf(user.id),
     linkedIdentity ? Promise.resolve(null) : takenLinkOf(user.id),
-    // Los canjes de Berries no son compras: van aparte («Tus canjes»).
+    // Los canjes de Berries y las cartas ganadas jugando no son compras: van aparte («Tus canjes»).
     customer
-      ? loadSales(null, { customerId: customer.id, includeShipping: false }).then((r) => r.sales.filter((sale) => sale.channel !== "reward"))
+      ? loadSales(null, { customerId: customer.id, includeShipping: false }).then((r) => r.sales.filter(isPurchase))
       : Promise.resolve([] as Sale[]),
     getVipMatcher(),
     listVips(),

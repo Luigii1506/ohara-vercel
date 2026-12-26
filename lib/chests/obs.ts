@@ -1,18 +1,18 @@
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { CHESTS_SCENE_ID, isPlayingNow, readOnAir, type ChestsOnAir } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, gameOf, isPlayingNow, readOnAir, type ChestsOnAir } from "@/lib/chests/rules";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 
 /**
- * «Los dos cofres» en OBS (dueño 2026-12-25). Es el mismo juego en un iframe del overlay (components/live-overlay/scenes/
+ * Los juegos de Ohara chan en OBS (dueño 2026-12-25). Es el mismo juego en un iframe del overlay (components/live-overlay/scenes/
  * Chests.tsx) leyendo la partida guardada: en vivo si la persona va jugando, repetida si ya terminó.
  *
  *   · Sola (`auto`): cada partida que empieza se forma por hora de inicio. Si dos juegan a la vez, la segunda sale al
  *     terminar la primera (repetida si ya acabó): todas salen, ninguna se encima.
- *   · A mano: «Poner en OBS» en Studio → Los dos cofres.
+ *   · A mano: «Poner en OBS» en Studio → Juegos.
  *   · Termina: el overlay de OBS avisa (`chestsDone`) y entra la siguiente o se quita.
  */
 
@@ -65,17 +65,18 @@ async function nextInLine(cursor: string | null) {
   const plays = await prisma.chestPlay.findMany({
     where: { startedAt: { gt: after }, voidedAt: null },
     orderBy: [{ startedAt: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, status: true, startedAt: true, seenAt: true },
+    select: { id: true, game: true, name: true, status: true, startedAt: true, seenAt: true },
     take: 50,
   });
   return plays.find((p) => p.status === "DONE" || isPlayingNow(p)) ?? null;
 }
 
-const showing = (play: { id: number; name: string; startedAt: Date | null }): Partial<ChestsOnAir> & { visible: boolean; again: boolean } => ({
+const showing = (play: { id: number; game: string; name: string; startedAt: Date | null }): Partial<ChestsOnAir> & { visible: boolean; again: boolean } => ({
   visible: true,
   again: true,
   queued: true,
   playId: play.id,
+  game: gameOf(play.game),
   name: play.name,
   cursor: play.startedAt?.toISOString() ?? null,
 });
@@ -113,9 +114,9 @@ export async function setChestsOnAir(input: { playId?: unknown; auto?: unknown; 
   const fresh = { cursor: new Date().toISOString() };
   if (input.playId === null) await save(overlay, () => ({ visible: false, playId: null, name: "", ...fresh }));
   else if (input.playId !== undefined) {
-    const play = await prisma.chestPlay.findFirst({ where: { id: Math.floor(Number(input.playId)) || 0, voidedAt: null }, select: { id: true, name: true } });
+    const play = await prisma.chestPlay.findFirst({ where: { id: Math.floor(Number(input.playId)) || 0, voidedAt: null }, select: { id: true, game: true, name: true } });
     if (!play) throw new ChestError("Esa partida ya no existe.");
-    await save(overlay, () => ({ visible: true, again: true, queued: false, playId: play.id, name: play.name }));
+    await save(overlay, () => ({ visible: true, again: true, queued: false, playId: play.id, game: gameOf(play.game), name: play.name }));
   }
   if (typeof input.sound === "boolean") await save(overlay, () => ({ sound: input.sound as boolean }));
   if (typeof input.auto === "boolean") await save(overlay, () => ({ auto: input.auto as boolean, ...fresh }));

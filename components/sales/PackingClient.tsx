@@ -3,7 +3,7 @@
 import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Coins, FolderOpen, Gift, Loader2, Package, PackageCheck, RefreshCw, Truck, Undo2 } from "lucide-react";
+import { Check, Coins, FolderOpen, Gift, Loader2, Package, PackageCheck, RefreshCw, Truck, Undo2, TrainFront } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBanner,
@@ -30,14 +30,15 @@ import { getPrefixIndex } from "@/lib/cards/sort";
 const API = "/api/admin/sales";
 /** Solo empacar (dueño 2026-12-17: «no quiero marcar todo dos veces»): lo enviado lo marca J&T y sale de aquí. */
 type Stage = "todo" | "packed";
-type Channel = "all" | "mystery" | "folder" | "reward";
+type Channel = "all" | "mystery" | "folder" | "reward" | "game";
 type PackChannel = Exclude<Channel, "all">;
 
-/** Cómo se ve cada grupo: Mystery, Carpeta y Canje de Berries (lib/berries/rewards.ts). */
+/** Cómo se ve cada grupo: Mystery, Carpeta, Canje de Berries (lib/berries/rewards.ts) y cartas ganadas en los juegos. */
 const GROUP_UI: Record<PackChannel, { label: string; icon: typeof Gift; tone: string; ink: string }> = {
   mystery: { label: "Mystery", icon: Gift, tone: "bg-st-gold-soft text-st-gold-ink", ink: "text-st-gold" },
   folder: { label: "Carpeta", icon: FolderOpen, tone: "bg-st-info-soft text-st-info-ink", ink: "text-st-info-ink" },
   reward: { label: "Canje", icon: Coins, tone: "bg-st-ok-soft text-st-ok-ink", ink: "text-st-ok-ink" },
+  game: { label: "Juego", icon: TrainFront, tone: "bg-st-warn-soft text-st-warn-ink", ink: "text-st-warn-ink" },
 };
 /** Por comprador (para armar cada paquete) o por carta (dueño 2026-12-18: «todas las cartas a empacar, ordenadas»). */
 type View = "buyer" | "card";
@@ -123,7 +124,7 @@ export default function PackingClient() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const ch = params.get("channel");
-    if (ch === "mystery" || ch === "folder" || ch === "reward") setChannel(ch);
+    if (ch === "mystery" || ch === "folder" || ch === "reward" || ch === "game") setChannel(ch);
     const q = params.get("q");
     if (q) setQuery(q);
     if (params.get("view") === "cartas") setView("card");
@@ -201,7 +202,7 @@ export default function PackingClient() {
     return result;
   }, [base]);
   const channelCounts = useMemo(() => {
-    const result = { mystery: 0, folder: 0, reward: 0 };
+    const result = { mystery: 0, folder: 0, reward: 0, game: 0 };
     for (const sale of data?.sales ?? []) if (packable(sale) && !sale.shippedAt && stageOf(sale) === "todo" && sale.channel !== "stream") result[sale.channel] += 1;
     return result;
   }, [data?.sales]);
@@ -265,6 +266,7 @@ export default function PackingClient() {
             { value: "mystery", label: "Mystery", dot: "bg-st-gold", count: channelCounts.mystery },
             { value: "folder", label: "Carpeta", dot: "bg-st-info-dot", count: channelCounts.folder },
             ...(channelCounts.reward ? [{ value: "reward" as const, label: "Canje", dot: "bg-st-ok-dot", count: channelCounts.reward }] : []),
+            ...(channelCounts.game ? [{ value: "game" as const, label: "Juego", dot: "bg-st-warn-dot", count: channelCounts.game }] : []),
           ]}
         />
         <div className="ml-auto flex items-center gap-2">
@@ -393,7 +395,7 @@ function BuyerRow({
   const total = sales.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0);
   const ps = buyer?.identities.find((m) => m.kind === "ps")?.label.replace(/^@+/, "");
   // Por comprador, separado en Mystery y Carpeta (dueño 2026-12-17): un botón para cada grupo.
-  const groups = (["mystery", "folder", "reward"] as const)
+  const groups = (["mystery", "folder", "reward", "game"] as const)
     .map((channel) => ({ channel, sales: sales.filter((sale) => sale.channel === channel) }))
     .filter((group) => group.sales.length);
 

@@ -22,6 +22,7 @@ import {
   X,
   UserRound,
   Coins,
+  TrainFront,
 } from "lucide-react";
 import Link from "next/link";
 import BaseDrawer from "@/components/ui/BaseDrawer";
@@ -74,6 +75,7 @@ const CHANNEL: Record<SaleChannel, { label: string; icon: typeof Radio; tone: st
   mystery: { label: "Mystery", icon: Gift, tone: "bg-st-gold-soft text-st-gold-ink", dot: "bg-st-gold" },
   folder: { label: "Carpeta", icon: FolderOpen, tone: "bg-st-warn-soft text-st-warn-ink", dot: "bg-st-warn-dot" },
   reward: { label: "Canje", icon: Coins, tone: "bg-st-ok-soft text-st-ok-ink", dot: "bg-st-ok-dot" },
+  game: { label: "Juego", icon: TrainFront, tone: "bg-st-warn-soft text-st-warn-ink", dot: "bg-st-warn-dot" },
 };
 
 const STAGES: [StageFilter, string][] = [

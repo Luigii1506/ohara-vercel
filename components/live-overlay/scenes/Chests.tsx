@@ -6,7 +6,7 @@ import { CHESTS_SCENE_ID, obsHref, readOnAir } from "@/lib/chests/rules";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 
 /**
- * «Los dos cofres» en OBS (Studio → Los dos cofres → En OBS): el mismo juego (public/juegos/cofres) en una ventana dentro de
+ * Los juegos de Ohara chan en OBS (Studio → Juegos → En OBS): el mismo juego (public/juegos/) en una ventana dentro de
  * la zona segura, en vivo o repetido. El juego avisa cuando ya cargó (hasta entonces no se ve nada) y cuando terminó; solo la
  * página de OBS se lo dice al servidor, que mete la partida que sigue (lib/chests/obs.ts).
  */
@@ -69,7 +69,7 @@ function GameWindow({ src, hidden, onShowing, onDone }: { src: string; hidden: b
     const limit = window.setTimeout(() => done.current(), LOAD_LIMIT_MS);
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
-      const state = (event.data as { cofres?: unknown } | null)?.cofres;
+      const state = (event.data as { cofres?: unknown; juego?: unknown } | null)?.juego ?? (event.data as { cofres?: unknown } | null)?.cofres;
       if (state === "ready") {
         window.clearTimeout(limit);
         setReady(true);
@@ -110,7 +110,7 @@ function GameWindow({ src, hidden, onShowing, onDone }: { src: string; hidden: b
       }}
     >
       <style>{`@keyframes ${ENTER} { from { transform: scale(0.6) translateY(40px); } to { transform: none; } }`}</style>
-      <iframe ref={frame} src={href} title="Los dos cofres" allow="autoplay" style={{ display: "block", width: "100%", height: "100%", border: 0 }} />
+      <iframe ref={frame} src={href} title="Juego de Ohara chan" allow="autoplay" style={{ display: "block", width: "100%", height: "100%", border: 0 }} />
     </div>
   );
 }

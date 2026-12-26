@@ -1,10 +1,48 @@
 /**
- * «Los dos cofres» — reglas puras (dueño 2026-12-25). Las usan el servidor, la web pública y Studio.
+ * Juegos de Ohara chan — lo que comparten el servidor, la web pública y Studio (puro). Cada partida (`ChestPlay`) es de un
+ * juego: «Los dos cofres» o «El expreso del tesoro» (reglas de ese: public/juegos/tren/tren-reglas.js). El código, la
+ * compra que lo da, el ganador por live y OBS son iguales para los dos.
+ *
+ * «Los dos cofres» (dueño 2026-12-25)
  *
  * Cada ronda hay dos cofres y uno trae la llave. Cofre con llave = +1; el primero vacío termina la partida. Sin puntos
  * ni vidas: el marcador es cuántos cofres abrió. Gana quien abra más EN ESE LIVE; un empate se resuelve con una partida
  * de desempate, que no cambia el marcador: solo decide entre los que quedaron iguales.
  */
+
+export type GameKey = "cofres" | "tren";
+export const isGameKey = (value: unknown): value is GameKey => value === "cofres" || value === "tren";
+export const gameOf = (value: unknown): GameKey => (value === "tren" ? "tren" : "cofres");
+type Text = { es: string; en: string };
+export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text }> = {
+  tren: {
+    name: { es: "El expreso del tesoro", en: "Treasure Express" },
+    hint: { es: "Maneja el tren y junta berries. La vía dorada lleva a una carta de verdad.", en: "Drive the train and grab berries. The golden track leads to a real card." },
+    goal: { es: "Gana quien junte más berries en ese live. Y si terminas la ruta dorada sin chocar, la carta es tuya.", en: "Whoever grabs the most berries in that live wins. And if you finish the golden track without crashing, the card is yours." },
+    cover: "/juegos/tren/portada.webp",
+    score: (n) => ({ es: `${n.toLocaleString("es-MX")} ${n === 1 ? "berry" : "berries"}`, en: `${n.toLocaleString("en-US")} ${n === 1 ? "berry" : "berries"}` }),
+  },
+  cofres: {
+    name: { es: "Los dos cofres", en: "Two Chests" },
+    hint: { es: "Uno trae la llave. ¿Cuántos abres seguidos?", en: "One has the key. How many can you open in a row?" },
+    goal: { es: "Gana quien abra más cofres en ese live.", en: "Whoever opens the most chests in that live wins." },
+    cover: "/juegos/cofres/portada.webp",
+    score: (n) => ({ es: `${n} ${n === 1 ? "cofre" : "cofres"}`, en: `${n} ${n === 1 ? "chest" : "chests"}` }),
+  },
+};
+export const GAME_KEYS = Object.keys(GAMES) as GameKey[];
+
+/** La ruta de la carta en el tren: qué tan difícil (lo que cambia está en RUTA de tren-reglas.js). */
+export type PrizeLevel = 1 | 2 | 3;
+export const PRIZE_LEVELS: { value: PrizeLevel; label: string; hint: string }[] = [
+  { value: 1, label: "Fácil", hint: "7 tramos sin chocar. La gana casi cualquiera que ya le agarró la onda." },
+  { value: 2, label: "Normal", hint: "9 tramos, más rápido y con menos vista. Hay que ser bueno." },
+  { value: 3, label: "Difícil", hint: "12 tramos al doble de velocidad. Solo los más rápidos." },
+];
+export const isPrizeLevel = (value: unknown): value is PrizeLevel => value === 1 || value === 2 || value === 3;
+export const MAX_CHANCES = 3;
+/** La carta que se ganó o por la que se jugó. */
+export type PrizeCard = { name: string; code: string; image: string | null };
 
 export type ChestModel = "nueva" | "primera";
 export const CHEST_MODELS: { value: ChestModel; label: string }[] = [
@@ -37,11 +75,11 @@ export const normalizeCode = (raw: unknown) => {
 };
 export const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
-/** La página del juego (public/juegos/cofres): jugar con un código, ver una partida (Studio) o probar sin guardar. */
-const GAME = "/juegos/cofres/index.html";
-export const playHref = (code: string) => `${GAME}#c=${code}`;
-export const watchHref = (playId: number) => `${GAME}#ver=${playId}`;
-export const demoHref = (model: ChestModel) => `${GAME}#prueba=1&m=${model}`;
+/** La página de cada juego (public/juegos/): jugar con un código, ver una partida (Studio) o probar sin guardar. */
+const page = (game: GameKey) => `/juegos/${game}/index.html`;
+export const playHref = (play: { game: GameKey; code: string }) => `${page(play.game)}#c=${play.code}`;
+export const watchHref = (play: { game: GameKey; id: number }) => `${page(play.game)}#ver=${play.id}`;
+export const demoHref = (game: GameKey, model: ChestModel, level: PrizeLevel) => `${page(game)}#prueba=1${game === "tren" ? `&n=${level}` : `&m=${model}`}`;
 
 /** Partidas por unidad: el paquete da una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
 export function playsPerUnit(productName: string) {
@@ -49,7 +87,7 @@ export function playsPerUnit(productName: string) {
   return Math.min(10, Math.max(1, packs));
 }
 
-/** Sigue con la página abierta (late cada 15 s). */
+/** Sigue con la página abierta (los cofres laten cada 15 s; el tren, cada segundo). */
 export const PLAYING_NOW_MS = 40_000;
 export const isPlayingNow = (play: { status: string; seenAt: string | Date | null }, now = Date.now()) =>
   play.status === "PLAYING" && Boolean(play.seenAt) && now - new Date(play.seenAt!).getTime() < PLAYING_NOW_MS;
@@ -79,7 +117,7 @@ function compare(a: { best: number | null; tiebreaks: (number | null)[] }, b: { 
   return 0;
 }
 
-/** Tabla de un live: una fila por persona con su mejor partida. */
+/** Tabla de un live (partidas de UN juego): una fila por persona con su mejor partida. */
 export function rankPlays<P extends RankablePlay>(plays: P[]) {
   const byCustomer = new Map<number, P[]>();
   for (const play of [...plays].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))) {
@@ -124,6 +162,7 @@ export type ChestsOnAir = {
   auto: boolean;
   sound: boolean;
   playId: number | null;
+  game: GameKey;
   name: string;
   /** Salió sola: si la persona se va a media partida, deja su lugar a la que sigue. */
   queued: boolean;
@@ -137,11 +176,12 @@ export function readOnAir(raw: unknown): ChestsOnAir {
     auto: r.auto === true,
     sound: r.sound !== false,
     playId: Number.isInteger(playId) && playId > 0 ? playId : null,
+    game: gameOf(r.game),
     name: typeof r.name === "string" ? r.name : "",
     queued: r.queued === true,
     cursor: typeof r.cursor === "string" ? r.cursor : null,
   };
 }
 /** El juego dentro del overlay: sin botones, avisa cuando está listo y cuando terminó. */
-export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "sound" | "queued">) =>
-  `${GAME}#ver=${onAir.playId}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}${onAir.queued ? "&q=1" : ""}`;
+export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "game" | "sound" | "queued">) =>
+  `${page(onAir.game)}#ver=${onAir.playId}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}${onAir.queued ? "&q=1" : ""}`;

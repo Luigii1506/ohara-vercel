@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
-import { chestApi, errorText, liveLabel } from "@/components/cofres/studio/shared";
+import { chestApi, errorText, liveLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBanner, StudioButton, StudioField, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ChestBoard } from "@/lib/chests";
+import { GAMES, type GameKey } from "@/lib/chests/rules";
 
 type Person = { id: number; name: string; avatarUrl: string | null; identities: { key: string; label: string }[]; messages: number };
 
@@ -16,12 +17,14 @@ const nameOf = (p: Person) => p.identities.find((i) => i.key.startsWith("ps:"))?
 /** Dar partidas a quien yo elija: extra (cuenta como cualquiera) o desempate (solo decide entre empatados). */
 export function GiftDrawer({
   open,
+  game,
   liveId,
   liveName,
   onClose,
   onDone,
 }: {
   open: boolean;
+  game: GameKey;
   liveId: string | null;
   liveName: ChestBoard["lives"][number] | null;
   onClose: () => void;
@@ -60,7 +63,7 @@ export function GiftDrawer({
     setBusy(true);
     setError(null);
     try {
-      const { made } = await chestApi<{ made: { name: string }[] }>("", { op: "gift", source, liveId, customerIds: chosen.map((p) => p.id) });
+      const { made } = await chestApi<{ made: { name: string }[] }>("", { op: "gift", game, source, liveId, customerIds: chosen.map((p) => p.id) });
       onDone(`Listo: ${made.map((m) => `@${m.name}`).join(", ")} ya ${made.length === 1 ? "tiene su partida" : "tienen su partida"}. Mándales su código desde la tabla.`);
     } catch (e) {
       setError(errorText(e));
@@ -74,7 +77,7 @@ export function GiftDrawer({
       <div className="flex max-h-[80vh] flex-col gap-4 overflow-y-auto p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-lg font-semibold text-st-ink">Dar partidas</h2>
+            <h2 className="text-lg font-semibold text-st-ink">Dar partidas de «{GAMES[game].name.es}»</h2>
             {liveName ? <span className="text-[13px] text-st-subtle">Cuentan para el live del {liveLabel(liveName)}</span> : null}
           </div>
           <StudioIconButton label="Cerrar" onClick={onClose}>

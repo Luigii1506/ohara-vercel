@@ -625,9 +625,38 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ---
 
-## 🗝️ Los dos cofres (`/cofres` + `/studio/cofres`)
+## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juego 3D de Ohara chan para el live (dueño 2026-12-25): dos cofres, uno trae la llave. **Infinito y a la primera**: cada cofre con
+Juegos 3D para el live (dueño 2026-12-25). Las compras dan partida de UNO a la vez (`ChestGameSettings.game`: `tren` | `cofres`; cada
+partida guarda el suyo en `ChestPlay.game`). Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
+juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
+Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos. `/cofres` y `/studio/cofres` redirigen.
+
+### 🚂 El expreso del tesoro (`tren`)
+
+Una ballena-tren por tres vías: junta **berries** (son solo los puntos de la partida, NO los Berries de /perfil), 3 faroles = 3 vidas,
+zonas puerto → selva → cueva, sin final. Gana el live quien junte más berries. Y la **vía dorada** lleva a una **carta FÍSICA**.
+
+- **Cartas de premio** (`/studio/juegos/cartas`, `lib/chests/prizes.ts`, modelo `GamePrize` = una copia en la mano del dueño): el dueño
+  las elige del catálogo; `AVAILABLE` → empieza una partida y se aparta una al azar (`HELD`; nadie más juega por esa copia) → la gana
+  (`WON`, a su nombre) o regresa. Sin cartas libres la vía dorada no sale (`level` 0). «Cartas ganadas» = el registro (quién, cuándo,
+  «Ver cómo la ganó»); el dueño puede anular el premio antes de empacarlo. Avisa si esa carta está a la venta en una carpeta.
+- **La ruta es más difícil** (`RUTA` en `tren-reglas.js`): 7 / 9 / 12 tramos seguidos SIN chocar, más rápido y con menos vista; un choque
+  la pierde. El dueño elige Fácil · Normal · Difícil e intentos por partida (1–3).
+- **La ganada va a Pedidos → Empaque** como venta `game:<GamePrize.id>` (canal «Juego», sin monto). NO es compra (`isPurchase` en
+  `lib/sales/packing.ts`): no da Berries, no cuenta en números ni en «Tus compras». Orden cancelada = la carta regresa si no se empacó.
+- **El servidor decide** (`lib/chests/tren.ts`, `POST /api/juegos/tren`): da la semilla, el teléfono solo manda QUÉ movió y CUÁNDO, y aquí
+  se repite la partida entera con el MISMO `public/juegos/tren/tren-reglas.js`. **Ese archivo es de los dos**: solo sumas, restas,
+  multiplicar, dividir, `floor/abs/min/max/imul` (nada de `sin`/`pow`: cambian entre navegadores); cambiar las reglas cambia las
+  repeticiones viejas. No se puede ir más rápido que el reloj; una partida abierta en otro lado pierde su lugar (`seat`); recargar cuesta
+  un farol; 15 min sin volver = se cierra. Límite: el teléfono conoce la semilla, así que alguien técnico podría hacer un bot; por eso
+  está «Ver cómo la ganó» antes de mandar la carta.
+- Escenarios y piezas: Blender en `ohara-juego-prototipo/blender/tren.py` (`.glb` + luz horneada en `.webp`). Usa `chan.js` y `chan2.glb` de
+  `public/juegos/cofres/`.
+
+### 🗝️ Los dos cofres (`cofres`)
+
+Dos cofres, uno trae la llave. **Infinito y a la primera**: cada cofre con
 llave cuenta 1 y el primero vacío termina la partida. Sin puntos, sin vidas y sin Berries. **Gana quien abra más cofres en ESE
 live**; empate en primer lugar = partida de desempate.
 
@@ -637,17 +666,17 @@ live**; empate en primer lugar = partida de desempate.
   servir si no la había jugado (`voidCancelledPlays`). **Solo cuentan las compras hechas DESPUÉS de prenderlo**
   (`enabledAt` = ese momento; cambiar el producto también empieza de nuevo), nunca las de antes. El dueño regala
   partidas a quien elija (`extra` cuenta como cualquier otra: vale la mejor; `tiebreak` solo compara a los empatados).
-- **Dónde juega el cliente**: /perfil → «Los dos cofres» y /cofres (con sesión salen solas) o con su código sin cuenta
-  (`/cofres#ABCD-EFGH`: va tras el # para que no quede en registros). Al unir cuentas, `mergeCustomers` mueve sus partidas.
-- **En el menú** (dueño 2026-12-25): «Los dos cofres» SIEMPRE en «Más» / menú de la foto (`MORE_NAV`). Con partidas por jugar: punto dorado,
+- **Dónde juega el cliente**: /perfil → «Tus partidas» y /juegos (con sesión salen solas) o con su código sin cuenta
+  (`/juegos#ABCD-EFGH`: va tras el # para que no quede en registros). Al unir cuentas, `mergeCustomers` mueve sus partidas.
+- **En el menú** (dueño 2026-12-25): «Juegos» SIEMPRE en «Más» / menú de la foto (`MORE_NAV`). Con partidas por jugar: punto dorado,
   tarjeta «Tienes 1 partida por jugar» arriba del menú y «1 partida» en su renglón (`pending.chests` de `/api/perfil/pendientes`; vale
-  aunque no haya vinculado). /cofres cambia según la persona: con partida = «Jugar» en grande sin pedir código; sin partida = cómo se
+  aunque no haya vinculado). /juegos cambia según la persona: con partida = «Jugar» en grande sin pedir código; sin partida = cómo se
   consigue (o «no hay ninguno con el juego prendido»); sin cuenta = Entrar o escribir el código.
 - **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
   ronda pedida dos veces regresa lo mismo (sin internet se reintenta sin perder la partida); recargar = «Seguir jugando».
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego
   (`#ver=<id>`, solo ADMIN); en vivo se lee cada segundo. Nada de video. El cliente repite las suyas desde su perfil.
-- **Studio → Los dos cofres**: tabla por live (lugar, cofres, partidas), «Mandar código» (abre su chat de Palmstreet con el mensaje
+- **Studio → Juegos → Partidas**: selector de juego, tabla por live (lugar, puntos, partidas), «Mandar código» (abre su chat de Palmstreet con el mensaje
   escrito, nunca lo envía; sin extensión lo copia), «Dar partidas», «Dar desempate», **Prender / Apagar** en la tarjeta de arriba (siempre a la vista) y Ajustes (producto, qué Ohara chan
   atiende —nueva u original— y «Probar el juego», que no guarda nada).
 - **En OBS** (dueño 2026-12-25; `lib/chests/obs.ts`, `scenes/Chests.tsx`): la partida se ve en el overlay, en una ventana dentro de la zona

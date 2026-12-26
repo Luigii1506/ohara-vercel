@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { chestsOnAir, chestsStarted } from "@/lib/chests/obs";
+import { cardOf, takeBackPrizes } from "@/lib/chests/prizes";
+import { closeAbandoned, watchTren } from "@/lib/chests/tren";
 import { ensureCustomers, liveCustomerId } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { matchesMysteryProduct } from "@/lib/live-overlay/mystery";
@@ -12,9 +14,13 @@ import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import {
   CODE_ALPHABET,
   CODE_LENGTH,
+  MAX_CHANCES,
+  gameOf,
   isChestModel,
+  isGameKey,
   isGiftSource,
   isPlayingNow,
+  isPrizeLevel,
   normalizeCode,
   playsPerUnit,
   rankPlays,
@@ -23,14 +29,18 @@ import {
   type ChestPick,
   type ChestSource,
   type ChestStatus,
+  type GameKey,
+  type PrizeCard,
+  type PrizeLevel,
 } from "@/lib/chests/rules";
 
 /**
- * «Los dos cofres» en la web (dueño 2026-12-25).
+ * Juegos de Ohara chan en la web (dueño 2026-12-25): las partidas y sus códigos, para los dos juegos, y «Los dos cofres».
+ * «El expreso del tesoro» se juega en lib/chests/tren.ts y sus cartas de premio están en lib/chests/prizes.ts.
  *
  *   1. Compra en Palmstreet el producto del juego → `issuePlaysForOrders` (lib/live-stream/ingest.ts) crea UNA partida por
- *      unidad, con un código de un solo uso, a nombre de su cliente. Sale en /perfil y /cofres si vinculó su Palmstreet; si
- *      no, el dueño le manda el link desde Studio → Cofres.
+ *      unidad, con un código de un solo uso, a nombre de su cliente. Sale en /perfil y /juegos si vinculó su Palmstreet; si
+ *      no, el dueño le manda el link desde Studio → Juegos.
  *   2. Juega en public/juegos/cofres. El teléfono NUNCA sabe dónde está la llave: `pickChest` lo sortea DESPUÉS de elegir y
  *      lo guarda. Si se le va el internet, vuelve a entrar y sigue en la misma ronda.
  *   3. Studio ve la partida en vivo o repetida: es el mismo juego leyendo `ChestPlay.log`.
@@ -53,6 +63,10 @@ export const getChestSettings = async () => {
     enabledAt: row?.enabledAt?.toISOString() ?? null,
     productMatch: row?.productMatch || DEFAULT_PRODUCT,
     model: (isChestModel(row?.model) ? row!.model : "nueva") as ChestModel,
+    /** El juego que dan las compras. */
+    game: gameOf(row?.game),
+    prizeLevel: (isPrizeLevel(row?.prizeLevel) ? row!.prizeLevel : 2) as PrizeLevel,
+    prizeChances: row?.prizeChances ?? 1,
   };
 };
 export type ChestSettings = Awaited<ReturnType<typeof getChestSettings>>;
@@ -62,15 +76,19 @@ export async function saveChestSettings(input: Record<string, unknown>) {
   const productMatch = typeof input.productMatch === "string" ? input.productMatch.trim().slice(0, 80) : current.productMatch;
   const enabled = typeof input.enabled === "boolean" ? input.enabled : current.enabled;
   if (enabled && productMatch.length < 3) throw new ChestError("Escribe primero el nombre del producto (3 letras o más).");
-  const productChanged = productMatch !== current.productMatch;
-  // Al apagar o cambiar de producto, lo que se compró mientras estaba prendido todavía recibe su partida.
-  if (current.enabled && (!enabled || productChanged)) await issuePlaysForOrders();
+  const game = isGameKey(input.game) ? input.game : current.game;
+  const changed = productMatch !== current.productMatch || game !== current.game;
+  // Al apagar o cambiar de producto o de juego, lo que se compró antes todavía recibe la partida que le tocaba.
+  if (current.enabled && (!enabled || changed)) await issuePlaysForOrders();
   const data = {
     productMatch,
     enabled,
     model: isChestModel(input.model) ? input.model : current.model,
+    game,
+    prizeLevel: isPrizeLevel(input.prizeLevel) ? input.prizeLevel : current.prizeLevel,
+    prizeChances: Number.isInteger(input.prizeChances) ? Math.min(MAX_CHANCES, Math.max(1, input.prizeChances as number)) : current.prizeChances,
     // Solo cuentan las compras de aquí en adelante (dueño 2026-12-25): nunca las que ya se habían hecho.
-    ...(enabled && (!current.enabled || productChanged) ? { enabledAt: new Date() } : {}),
+    ...(enabled && (!current.enabled || changed) ? { enabledAt: new Date() } : {}),
   };
   await prisma.chestGameSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
   return getChestSettings();
@@ -97,7 +115,7 @@ export async function previewProduct(text: string) {
 
 const newCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 
-type NewPlay = { customerId: number; name: string; source: ChestSource; sourceKey: string; orderId?: number; liveId: string | null };
+type NewPlay = { game: GameKey; customerId: number; name: string; source: ChestSource; sourceKey: string; orderId?: number; liveId: string | null };
 
 /** Crea la partida; null = esa compra ya tenía la suya (dos lotes a la vez). */
 async function createPlay(input: NewPlay) {
@@ -144,7 +162,7 @@ export async function issuePlaysForOrders() {
     const customerId = customers.get(`ps:${viewerKeyOf(order)}`);
     if (!customerId) continue;
     const name = order.username.replace(/^@+/, "");
-    if (await createPlay({ customerId, name, source: "purchase", sourceKey, orderId: order.id, liveId: order.liveId })) made += 1;
+    if (await createPlay({ game: settings.game, customerId, name, source: "purchase", sourceKey, orderId: order.id, liveId: order.liveId })) made += 1;
   }
   return made;
 }
@@ -163,18 +181,28 @@ export async function voidCancelledPlays() {
   const voided = new Set(orders.filter(isPlatformVoided).map((o) => o.id));
   const ids = plays.filter((p) => voided.has(p.orderId!)).map((p) => p.id);
   if (!ids.length) return 0;
-  return (await prisma.chestPlay.updateMany({ where: { id: { in: ids } }, data: { voidedAt: new Date() } })).count;
+  const { count } = await prisma.chestPlay.updateMany({ where: { id: { in: ids } }, data: { voidedAt: new Date() } });
+  await takeBackPrizes(ids);
+  return count;
 }
 
 // ─── La persona ───────────────────────────────────────────────────────────
 
-export type MyChestPlay = { code: string; source: ChestSource; status: ChestStatus; keys: number; createdAt: string };
+/** La carta que se ganó cada partida. */
+async function prizesOf(playIds: number[]) {
+  const rows = playIds.length ? await prisma.gamePrize.findMany({ where: { playId: { in: playIds }, status: "WON" } }) : [];
+  return new Map<number, PrizeCard>(rows.map((row) => [row.playId!, cardOf(row)]));
+}
+
+export type MyChestPlay = { game: GameKey; prize: PrizeCard | null; code: string; source: ChestSource; status: ChestStatus; keys: number; createdAt: string };
 
 /** Mis partidas: las que faltan primero y luego las más nuevas. */
 export async function playsOfCustomer(customerId: number): Promise<MyChestPlay[]> {
+  await closeAbandoned();
   const plays = await prisma.chestPlay.findMany({ where: { customerId, voidedAt: null }, orderBy: { id: "desc" }, take: 60 });
+  const prizes = await prizesOf(plays.map((p) => p.id));
   return plays
-    .map((p) => ({ code: p.code, source: p.source as ChestSource, status: p.status as ChestStatus, keys: p.keys, createdAt: p.createdAt.toISOString() }))
+    .map((p) => ({ game: gameOf(p.game), prize: prizes.get(p.id) ?? null, code: p.code, source: p.source as ChestSource, status: p.status as ChestStatus, keys: p.keys, createdAt: p.createdAt.toISOString() }))
     .sort((a, b) => Number(a.status === "DONE") - Number(b.status === "DONE"));
 }
 
@@ -182,9 +210,18 @@ export async function playsOfCustomer(customerId: number): Promise<MyChestPlay[]
 export const pendingPlaysOf = (customerId: number) =>
   prisma.chestPlay.count({ where: { customerId, voidedAt: null, status: { not: "DONE" } } });
 
+/** ¿De qué juego es este código? null = no existe o ya no sirve. */
+export async function gameOfCode(raw: unknown) {
+  const code = normalizeCode(raw);
+  const play = code ? await prisma.chestPlay.findFirst({ where: { code, voidedAt: null }, select: { game: true } }) : null;
+  return play ? gameOf(play.game) : null;
+}
+
+// ─── Los dos cofres ───────────────────────────────────────────────────────
+
 async function playByCode(raw: unknown) {
   const code = normalizeCode(raw);
-  return code ? prisma.chestPlay.findFirst({ where: { code, voidedAt: null } }) : null;
+  return code ? prisma.chestPlay.findFirst({ where: { code, game: "cofres", voidedAt: null } }) : null;
 }
 
 /** Lo que el juego necesita para arrancar, seguir o repetir. Solo lee. */
@@ -199,14 +236,14 @@ export async function startPlay(rawCode: unknown) {
   if (!play) return false;
   const now = new Date();
   const started = await prisma.chestPlay.updateMany({ where: { id: play.id, status: "READY" }, data: { status: "PLAYING", startedAt: now, seenAt: now } });
-  if (started.count) await chestsStarted().catch((error) => console.error("[cofres] OBS", error));
+  if (started.count) await chestsStarted().catch((error) => console.error("[juegos] OBS", error));
   return true;
 }
 
 /** Sigue con el juego abierto («Jugando ahora» en Studio). */
 export async function touchPlay(rawCode: unknown) {
   const code = normalizeCode(rawCode);
-  if (code) await prisma.chestPlay.updateMany({ where: { code, status: "PLAYING", voidedAt: null }, data: { seenAt: new Date() } });
+  if (code) await prisma.chestPlay.updateMany({ where: { code, game: "cofres", status: "PLAYING", voidedAt: null }, data: { seenAt: new Date() } });
 }
 
 /**
@@ -244,11 +281,15 @@ export async function pickChest(rawCode: unknown, round: number, chest: 0 | 1, w
 /** Una partida para verla (en vivo o repetida). */
 export async function watchPlay(id: number) {
   const [play, settings] = await Promise.all([prisma.chestPlay.findUnique({ where: { id } }), getChestSettings()]);
+  if (play?.game === "tren") return watchTren(play);
   return play ? { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, here: isPlayingNow(play) } : null;
 }
 
 export type OwnerChestPlay = {
   id: number;
+  game: GameKey;
+  /** La carta que se ganó. */
+  prize: PrizeCard | null;
   code: string;
   customerId: number;
   name: string;
@@ -270,13 +311,17 @@ export type ChestPerson = {
   palmstreet: { userId: string; username: string } | null;
 };
 
-export async function chestBoard(requested: string | null) {
-  await issuePlaysForOrders().catch((error) => console.error("[cofres] compras", error));
-  await voidCancelledPlays().catch((error) => console.error("[cofres] canceladas", error));
-  const [settings, currentLiveId, grouped] = await Promise.all([
-    getChestSettings(),
+/** La tabla de un juego en un live. Sin elegir: el juego que dan las compras. */
+export async function chestBoard(requested: string | null, requestedGame: string | null = null) {
+  await closeAbandoned().catch((error) => console.error("[juegos] abandonadas", error));
+  await issuePlaysForOrders().catch((error) => console.error("[juegos] compras", error));
+  await voidCancelledPlays().catch((error) => console.error("[juegos] canceladas", error));
+  const settings = await getChestSettings();
+  const game = isGameKey(requestedGame) ? requestedGame : settings.game;
+  const [currentLiveId, grouped, freePrizes] = await Promise.all([
     getCurrentLiveId(),
-    prisma.chestPlay.groupBy({ by: ["liveId"], where: { voidedAt: null }, _count: { _all: true }, _max: { createdAt: true } }),
+    prisma.chestPlay.groupBy({ by: ["liveId"], where: { game, voidedAt: null }, _count: { _all: true }, _max: { createdAt: true } }),
+    prisma.gamePrize.count({ where: { status: { not: "WON" } } }),
   ]);
   const ids = Array.from(new Set([currentLiveId, ...grouped.map((g) => g.liveId)].filter((id): id is string => Boolean(id))));
   const liveRows = await prisma.liveStreamLive.findMany({
@@ -300,11 +345,14 @@ export async function chestBoard(requested: string | null) {
 
   // El live elegido; si no, el que está al aire o el último con partidas.
   const liveId = lives.find((l) => l.id === requested)?.id ?? lives.find((l) => l.online)?.id ?? lives.find((l) => l.plays)?.id ?? lives[0]?.id ?? null;
-  const plays = (
-    await prisma.chestPlay.findMany({ where: { liveId, voidedAt: null }, orderBy: { id: "asc" }, take: 2000 })
-  ).map(
+  // Sin `log` ni `setup`: son largos y aquí no se usan.
+  const saved = await prisma.chestPlay.findMany({ where: { game, liveId, voidedAt: null }, orderBy: { id: "asc" }, take: 2000, omit: { log: true, setup: true } });
+  const prizes = await prizesOf(saved.map((p) => p.id));
+  const plays = saved.map(
     (p): OwnerChestPlay => ({
       id: p.id,
+      game,
+      prize: prizes.get(p.id) ?? null,
       code: p.code,
       customerId: p.customerId,
       name: p.name,
@@ -331,12 +379,13 @@ export async function chestBoard(requested: string | null) {
       palmstreet: ps ? { userId: ps.key.slice(3), username: ps.label.replace(/^@+/, "") } : null,
     };
   });
-  return { settings, lives, liveId, people, onAir: await chestsOnAir(), ...rankPlays(plays), serverNow: Date.now() };
+  return { settings, game, prizesLeft: freePrizes, lives, liveId, people, onAir: await chestsOnAir(), ...rankPlays(plays), serverNow: Date.now() };
 }
 export type ChestBoard = Awaited<ReturnType<typeof chestBoard>>;
 
 /** Partidas regaladas a quien el dueño elija: extra (cuenta como cualquiera) o desempate. */
-export async function giftPlays(input: { customerIds: unknown; source: unknown; liveId: unknown }) {
+export async function giftPlays(input: { game: unknown; customerIds: unknown; source: unknown; liveId: unknown }) {
+  if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   if (!isGiftSource(input.source)) throw new ChestError("Elige si es partida extra o desempate.");
   const asked = Array.isArray(input.customerIds) ? input.customerIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
   const ids = Array.from(new Set((await Promise.all(asked.slice(0, 50).map((id) => liveCustomerId(id)))).filter((id): id is number => Boolean(id))));
@@ -349,7 +398,7 @@ export async function giftPlays(input: { customerIds: unknown; source: unknown; 
   const made: { customerId: number; name: string; code: string }[] = [];
   for (const c of customers) {
     const name = (c.identities[0]?.label ?? c.name).replace(/^@+/, "");
-    const play = await createPlay({ customerId: c.id, name, source: input.source, sourceKey: `gift:${randomUUID()}`, liveId });
+    const play = await createPlay({ game: input.game, customerId: c.id, name, source: input.source, sourceKey: `gift:${randomUUID()}`, liveId });
     if (play) made.push({ customerId: c.id, name, code: play.code });
   }
   return made;

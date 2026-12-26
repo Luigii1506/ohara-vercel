@@ -18,7 +18,7 @@ import { ADDRESS_BONUS, DAILY_BERRIES, LINK_BONUS } from "@/lib/berries/rules";
 
 export type PendingRewardKind = "daily" | "lives" | "link" | "address";
 export type PendingReward = { kind: PendingRewardKind; amount: number; count?: number; until?: string | null };
-/** `chests` = partidas de «Los dos cofres» sin jugar o a medias (dueño 2026-12-25: avisar en el menú que tiene juego). */
+/** `chests` = partidas de los juegos sin jugar o a medias (dueño 2026-12-25: avisar en el menú que tiene juego). */
 export type PendingRewards = { linked: boolean; items: PendingReward[]; total: number; linkBonus: number; chests: number };
 
 const NONE: PendingRewards = { linked: false, items: [], total: 0, linkBonus: LINK_BONUS, chests: 0 };

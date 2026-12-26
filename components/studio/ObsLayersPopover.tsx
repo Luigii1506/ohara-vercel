@@ -3,7 +3,7 @@
 import {
   ExternalLink,
   Hash,
-  KeyRound,
+  Gamepad2,
   Layers,
   ListOrdered,
   MonitorPlay,
@@ -129,7 +129,7 @@ export default function ObsLayersPopover({
   /** Chat de Palmstreet + TikTok en pantalla (Efectos → Chat en pantalla). */
   chatOnScreen?: boolean;
   onToggleChat?: () => void;
-  /** «Los dos cofres»: salen solas al jugar, y de quién es la que se ve ahora. */
+  /** Juegos de Ohara chan: salen solas al jugar, y de quién es la que se ve ahora. */
   chests?: { auto: boolean; name: string };
   onToggleChests?: () => void;
   queue: QueueInfo | null;
@@ -403,8 +403,8 @@ export default function ObsLayersPopover({
           ) : null}
           {chests && onToggleChests ? (
             <SwitchRow
-              icon={KeyRound}
-              label="Los dos cofres"
+              icon={Gamepad2}
+              label="Juego de Ohara chan"
               sub={chests.name ? `Se ve la partida de @${chests.name}` : chests.auto ? "Sale sola cuando alguien juegue" : "Oculto"}
               checked={chests.auto || Boolean(chests.name)}
               disabled={actionLoading === "chests-auto"}

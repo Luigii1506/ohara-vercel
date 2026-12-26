@@ -1,0 +1,23 @@
+// Lo básico para hacer música y efectos con código. Cada juego pone su melodía y sus efectos encima.
+export function crearSonido() {
+  let ctx, master, music, noise, muted = false, nextAt = 0, player = null;
+  const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+  const me = {
+    hz, get listo() { return ctx?.state === "running"; }, get hora() { return ctx?.currentTime ?? 0; }, get musica() { return music; },
+    /** Los navegadores solo dejan sonar después de tocar la pantalla. */
+    abrir() {
+      if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+      music = ctx.createGain(); music.gain.value = 0.36; music.connect(master); noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      nextAt = ctx.currentTime + 0.1; setInterval(() => { if (ctx.state !== "running" || !player) return; if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05; while (nextAt < ctx.currentTime + 0.2) nextAt += player(nextAt); }, 60);
+      document.addEventListener("visibilitychange", () => (document.hidden ? ctx.suspend() : ctx.resume()));
+    },
+    callar(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); },
+    volumen(v) { music?.gain.setTargetAtTime(v, ctx.currentTime, 0.12); },
+    /** `fn(hora)` toca un pedacito y regresa cuánto dura. */
+    melodia(fn) { player = fn; },
+    nota(f, at, len, vol, type = "sine", out = master, slide = 0) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (slide) o.frequency.exponentialRampToValueAtTime(slide, at + len); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g).connect(out); o.start(at); o.stop(at + len + 0.03); },
+    soplo(at, len, vol, from, to, out = master) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = "bandpass"; f.Q.value = 0.8; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.4, len); },
+  };
+  return me;
+}

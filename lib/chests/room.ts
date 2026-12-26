@@ -1,0 +1,87 @@
+import { createHmac } from "node:crypto";
+import { ChestError } from "@/lib/chests/errors";
+import { siteUrl } from "@/lib/lists/checkout";
+
+/**
+ * Hablar con las salas de los juegos de mesa (cloudflare-juegos/, dueño 2026-12-25). `JUEGOS_URL` = la dirección de ese worker;
+ * comparten LIVE_BROADCAST_SECRET. Sin eso configurado no hay mesas y lo demás sigue igual.
+ */
+
+const config = () => {
+  const base = (process.env.JUEGOS_URL || "").replace(/\/+$/, "");
+  const secret = process.env.LIVE_BROADCAST_SECRET;
+  return /^https?:\/\//.test(base) && secret ? { base, secret } : null;
+};
+export const roomsReady = () => config() !== null;
+/** Para el navegador: ws(s)://… (la dirección no es secreta). */
+export const roomsSocketUrl = () => config()?.base.replace(/^http/, "ws") ?? null;
+/** ¿Esta petición viene de la sala? */
+export const isFromRoom = (authorization: string | null) => {
+  const c = config();
+  return Boolean(c) && authorization === `Bearer ${c!.secret}`;
+};
+
+const TOKEN_MS = 12 * 60 * 60_000;
+/** La llave de un jugador (`k` = su lugar) o de quien solo mira (`k` vacío). */
+export function roomToken(key: string, k = "", now = Date.now()) {
+  const c = config();
+  if (!c) return "";
+  const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS })).toString("base64url");
+  return `${body}.${createHmac("sha256", c.secret).update(`mesa:${body}`).digest("hex")}`;
+}
+
+export type RoomSeat = { k: string; name: string; avatar: string | null; color: number };
+export type RoomPlace = { seat: number; place: number; score: number };
+export type RoomState = {
+  status: "waiting" | "starting" | "playing" | "done" | "cancelled";
+  error: string | null;
+  seats: { name: string; here: boolean }[];
+  places: RoomPlace[] | null;
+};
+
+async function call(path: string, init: { method: string; body?: unknown }, timeout = 6000) {
+  const c = config();
+  if (!c) throw new ChestError("Faltan conectar las mesas (JUEGOS_URL).");
+  const res = await fetch(`${c.base}${path}`, {
+    method: init.method,
+    headers: { Authorization: `Bearer ${c.secret}`, "Content-Type": "application/json" },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(timeout),
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  return { ok: res.ok, status: res.status, json };
+}
+
+async function must(path: string, init: { method: string; body?: unknown }, timeout?: number) {
+  const res = await call(path, init, timeout).catch((error) => {
+    if (error instanceof ChestError) throw error;
+    console.error("[juegos] sala", error);
+    throw new ChestError("Las mesas no contestan. Intenta otra vez.");
+  });
+  if (!res.ok) throw new ChestError(res.json.error || "Las mesas no contestan. Intenta otra vez.");
+}
+
+/** Lo que se gana en la mesa, para enseñarlo en el juego. */
+export type RoomStakes = { berries: number[]; prizes: { name: string; image: string | null }[] };
+export const setupRoom = (table: { id: number; key: string; game: string }, seats: RoomSeat[], seed: number, stakes: RoomStakes | null) =>
+  must(`/mesa/${table.key}`, { method: "PUT", body: { id: table.id, game: table.game, seats, seed, stakes, hook: `${siteUrl()}/api/juegos/sala` } });
+export const showStakes = (key: string, stakes: RoomStakes) => must(`/mesa/${key}/stakes`, { method: "POST", body: stakes });
+export const startRoom = (key: string) => must(`/mesa/${key}/start`, { method: "POST" }, 15_000);
+export const cancelRoom = (key: string) => must(`/mesa/${key}/cancel`, { method: "POST" });
+
+/** Cómo va la sala; null = ya no existe. "down" = no contestó. */
+export async function readRoom(key: string): Promise<RoomState | null | "down"> {
+  try {
+    const res = await call(`/mesa/${key}`, { method: "GET" }, 4000);
+    return res.ok ? (res.json as unknown as RoomState) : res.status === 404 ? null : "down";
+  } catch {
+    return "down";
+  }
+}
+
+/** «Algo cambió»: los teléfonos en /juegos vuelven a preguntar. Si no sale, preguntan solos cada rato. */
+export async function pingLobby() {
+  if (!roomsReady()) return;
+  await call("/lobby", { method: "POST" }, 1500).catch(() => null);
+}

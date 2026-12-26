@@ -627,10 +627,30 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25). Las compras dan partida de UNO a la vez (`ChestGameSettings.game`: `tren` | `cofres`; cada
-partida guarda el suyo en `ChestPlay.game`). Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
+Juegos 3D para el live (dueño 2026-12-25). Cada sobre da **1 ficha** (`ChestPlay` `READY`) del juego que el dueño tiene abierto
+(`ChestGameSettings.game`: `dice` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
+durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para otro. Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos. `/cofres` y `/studio/cofres` redirigen.
+
+### 🥁 Mesas de 4 en vivo · «Ohara chan dice» (`dice`)
+
+4 personas reales a la vez, cada quien en su teléfono: Ohara chan baila y los cuatro repiten; 3 corazones, gana la última en pie. Sin bots ni
+ropa por ahora (dueño 2026-12-25: «lo dejamos para después», pero el diseño los contempla): todas son Ohara chan con su color (`SEAT_COLORS`).
+
+- **La fila = la de las compras** (`turnQueue` en `lib/chests/tables.ts`: Rey → Yonko → VIP → quien compró primero, o donde lo acomodaste a
+  mano). Un lugar por persona; quien ya jugó una mesa en este live (o está en una) va detrás de los que no.
+- **«Llamar mesa»** (Studio → Juegos) sienta a los 4 primeros (mínimo 2) → `GameTable` `WAITING`: les sale «¡Te toca!» en /juegos (con cuenta
+  solo, sin cuenta con su código) → empieza sola con los 4 o «Empezar con N» → `PLAYING` (ahí se usan las fichas) → `DONE`. Quien no llegó
+  conserva su ficha («Que pase el siguiente»); cancelar no le cuesta nada a nadie; un lugar libre lo llena la siguiente compra.
+- **Qué se gana**: Berries por lugar (Ajustes, por juego; llegan solos, sin reclamar) y premios que el dueño le pone al 1.º (cartas o
+  productos de Studio → Juegos → Premios), antes o después de jugar. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
+- **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `LIVE_BROADCAST_SECRET`; se despliega A
+  MANO, ver su README). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que contestemos. Las reglas
+  (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
+- **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
+  `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
+- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. En OBS la mesa sale sola al llamarla y se quita después del podio.
 
 ### 🚂 El expreso del tesoro (`tren`)
 
@@ -1892,6 +1912,7 @@ MERCADOPAGO_LABEL           # opcional: nombre de la cuenta principal en el pane
 MERCADOPAGO_ACCOUNT_N_TOKEN   # APP_USR-… de esa cuenta
 MERCADOPAGO_ACCOUNT_N_SECRET  # clave del webhook de esa app; URL: /api/payments/mercadopago/webhook?cuenta=N
 MERCADOPAGO_ACCOUNT_N_LABEL   # nombre que se ve (ej. «Cuenta de Ana»)
+JUEGOS_URL                  # dirección del worker ohara-juegos (mesas de 4; ver cloudflare-juegos/README.md)
 BANXICO_TOKEN               # opcional: FIX oficial de Banxico; sin él se usa open.er-api.com (gratis, diario)
 ```
 

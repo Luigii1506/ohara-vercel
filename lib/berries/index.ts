@@ -508,6 +508,7 @@ export const BERRY_KIND_LABEL: Record<string, string> = {
   daily_streak: "Racha de días",
   live: "Lives",
   live_streak: "Racha de lives",
+  game: "Juegos",
   adjust: "Ajuste tuyo",
   redeem: "Canjes",
   refund: "Canje cancelado",

@@ -1,0 +1,34 @@
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+import { NextRequest, NextResponse } from "next/server";
+import { ChestError } from "@/lib/chests/errors";
+import { isFromRoom, roomsSocketUrl, type RoomPlace } from "@/lib/chests/room";
+import { beginTable, finishTable } from "@/lib/chests/tables";
+
+/**
+ * Las salas de los juegos de mesa (cloudflare-juegos/).
+ *   GET  → { url } a dónde se conecta el teléfono
+ *   POST → SOLO la sala (Bearer LIVE_BROADCAST_SECRET): { op: "begin" | "finish", id, seats, places }. 409 = no insistas.
+ */
+
+const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+export const GET = () => json({ url: roomsSocketUrl() });
+
+export async function POST(request: NextRequest) {
+  if (!isFromRoom(request.headers.get("authorization"))) return json({ error: "No autorizado" }, 401);
+  try {
+    const body = (await request.json()) as { op?: string; id?: number; seats?: string[]; places?: RoomPlace[] };
+    const id = Number(body.id);
+    const seats = Array.isArray(body.seats) ? body.seats.map(String) : [];
+    if (body.op === "begin") await beginTable(id, seats);
+    else if (body.op === "finish") await finishTable(id, seats, body.places ?? []);
+    else return json({ error: "Operación desconocida" }, 400);
+    return json({ ok: true });
+  } catch (error) {
+    if (error instanceof ChestError) return json({ error: error.message }, 409);
+    console.error("[juegos/sala]", error);
+    return json({ error: "Algo falló" }, 500);
+  }
+}

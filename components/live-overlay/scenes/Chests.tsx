@@ -30,7 +30,7 @@ export default function ChestsScene({
 }) {
   const scene = scenes.find((s) => s.id === CHESTS_SCENE_ID);
   const onAir = readOnAir(scene?.props);
-  const shownAt = scene?.visible && onAir.playId ? (scene.triggeredAt ?? null) : null;
+  const shownAt = scene?.visible && (onAir.playId || onAir.tableId) ? (scene.triggeredAt ?? null) : null;
   const [over, setOver] = useState<string | null>(null);
   if (!shownAt || over === shownAt) return null;
   return (

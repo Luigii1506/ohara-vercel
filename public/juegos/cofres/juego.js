@@ -67,15 +67,19 @@ const hang = () => hooks.forEach((h, i) => { h.visible = keys > 0 && i <= (keys 
 function jump(list, n) { round = n; keys = won(list.slice(0, n)); hang(); tally(false); }
 function idle() {
   mode = "idle"; replay = null; round = keys = 0; pick = -1; dealt(); hang(); tally(false); $("res").hidden = $("rep").hidden = true; $("how").hidden = !!WATCH;
-  if (log.length && !DEMO) { jump(log, log.length); button(T("Seguir jugando", "Keep playing"), () => play()); say(T(`Llevas ${many(keys)}. ¿Seguimos?`, `You’re at ${many(keys)}. Shall we go on?`)); return; }
-  button(T("Jugar", "Play"), () => play()); say(T("Uno de los dos cofres trae la llave. ¿Cuántos cofres aguantas?", "One of the two chests has the key. How many can you open?"));
+  if (log.length && !DEMO) { jump(log, log.length); button(T("Seguir jugando", "Keep playing"), begin); say(T(`Llevas ${many(keys)}. ¿Seguimos?`, `You’re at ${many(keys)}. Shall we go on?`)); return; }
+  button(T("Jugar", "Play"), begin); say(T("Uno de los dos cofres trae la llave. ¿Cuántos cofres aguantas?", "One of the two chests has the key. How many can you open?"));
+}
+/** El servidor dice si se puede: los juegos solo se juegan durante el live. */
+async function begin() {
+  const label = $("go").textContent; if (CODE) { button(null); try { await server("start"); } catch (e) { button(label, begin); return say(e.status ? e.message : T("Sin internet. Intenta otra vez.", "No internet. Try again.")); } }
+  play();
 }
 /** Empieza (o sigue) una partida. Con `list` (lo que se guardó) la repite igual; `now` = la persona la está jugando. */
 function play(list = null, now = false) {
   wait.length = 0; const resume = !list && !DEMO ? log.length : 0; idle(); replay = list; live = now; if (!list && DEMO) log = []; jump(log, resume);
   $("rep").hidden = !list; $("rep").textContent = now ? "En vivo" : WATCH ? "Repetición" : T("Repetición · Salir", "Replay · Exit"); $("rep").disabled = !!WATCH; $("rep").classList.toggle("on", now); button(null); $("how").hidden = true;
   say(now ? `Partida de @${owner}` : list ? (WATCH ? `Así jugó @${owner}` : T("Así fue tu partida.", "This was your game.")) : T("¡Va! Mucha suerte.", "Here we go! Good luck.")); does("cheer", "happy", 1.6); audio.sfx("rare"); mode = "deal"; later(0.7, next);
-  if (CODE && !list) server("start").catch(() => null);
 }
 function next() {
   if (live && replay.length > round + 1) jump(replay, replay.length - 1); // va atrasado: alcanza a quien juega

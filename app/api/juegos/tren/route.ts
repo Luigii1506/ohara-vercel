@@ -21,6 +21,7 @@ const ERRORS: Record<string, (lang: Lang) => [string, number]> = {
   not_found: (lang) => [tx(lang, "Ese código no existe o ya no sirve.", "That code doesn’t exist or no longer works."), 404],
   started: (lang) => [tx(lang, "Esta partida ya empezó en otro lado. Recarga la página.", "This game already started somewhere else. Reload the page."), 409],
   moved: (lang) => [tx(lang, "Seguiste esta partida en otro lado.", "You kept playing this game somewhere else."), 410],
+  offline: (lang) => [tx(lang, "Los juegos se juegan durante el live. Tu ficha te espera para el próximo.", "Games are played during the live. Your ticket is saved for the next one."), 409],
   closed: (lang) => [tx(lang, "Esta partida ya se cerró. Recarga para ver tu marcador.", "This game is closed. Reload to see your score."), 410],
 };
 

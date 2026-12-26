@@ -58,10 +58,10 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     group: "live",
     href: "/studio/juegos",
     label: "Juegos",
-    hint: "Quién va ganando, ver las partidas en vivo o repetidas, dar códigos y elegir las cartas de premio",
+    hint: "Qué juego está abierto, la fila, las mesas y las partidas en vivo o repetidas, y los premios",
     tabs: [
-      { href: "/studio/juegos", label: "Partidas" },
-      { href: "/studio/juegos/cartas", label: "Cartas de premio", short: "Cartas" },
+      { href: "/studio/juegos", label: "Jugar" },
+      { href: "/studio/juegos/cartas", label: "Premios" },
     ],
   },
   { key: "muse", group: "live", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },

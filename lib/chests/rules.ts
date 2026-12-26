@@ -1,20 +1,27 @@
 /**
- * Juegos de Ohara chan — lo que comparten el servidor, la web pública y Studio (puro). Cada partida (`ChestPlay`) es de un
- * juego: «Los dos cofres» o «El expreso del tesoro» (reglas de ese: public/juegos/tren/tren-reglas.js). El código, la
- * compra que lo da, el ganador por live y OBS son iguales para los dos.
+ * Juegos de Ohara chan — lo que comparten el servidor, la web pública y Studio (puro).
  *
- * «Los dos cofres» (dueño 2026-12-25)
+ * Una partida (`ChestPlay`) sin jugar es una FICHA: sirve para el juego que el dueño tenga abierto, solo durante el live. Hay
+ * juegos de una persona («Los dos cofres», «El expreso del tesoro») y de mesa, para varios a la vez (`table`: «Ohara chan
+ * dice»; lib/chests/tables.ts). La compra que da la ficha, OBS y los premios son iguales para todos.
  *
- * Cada ronda hay dos cofres y uno trae la llave. Cofre con llave = +1; el primero vacío termina la partida. Sin puntos
- * ni vidas: el marcador es cuántos cofres abrió. Gana quien abra más EN ESE LIVE; un empate se resuelve con una partida
- * de desempate, que no cambia el marcador: solo decide entre los que quedaron iguales.
+ * «Los dos cofres»: cada ronda hay dos y uno trae la llave; el primero vacío termina la partida. Un juego de una persona lo gana
+ * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "cofres" | "tren";
-export const isGameKey = (value: unknown): value is GameKey => value === "cofres" || value === "tren";
-export const gameOf = (value: unknown): GameKey => (value === "tren" ? "tren" : "cofres");
+export type GameKey = "dice" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "tren" || value === "cofres";
+export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
-export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text }> = {
+export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number } }> = {
+  dice: {
+    name: { es: "Ohara chan dice", en: "Ohara chan Says" },
+    hint: { es: "Ohara chan baila y los cuatro repiten sus pasos. Se queda el último que no se equivoque.", en: "Ohara chan dances and all four copy her moves. The last one standing wins." },
+    goal: { es: "Se juega entre 4 personas del live. Gana la última que quede en pie.", en: "Four people from the live play together. The last one standing wins." },
+    cover: "/juegos/dice/portada.webp",
+    score: (n) => ({ es: `${n} ${n === 1 ? "paso" : "pasos"}`, en: `${n} ${n === 1 ? "move" : "moves"}` }),
+    table: { min: 2, max: 4 },
+  },
   tren: {
     name: { es: "El expreso del tesoro", en: "Treasure Express" },
     hint: { es: "Maneja el tren y junta berries. La vía dorada lleva a una carta de verdad.", en: "Drive the train and grab berries. The golden track leads to a real card." },
@@ -31,6 +38,23 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
 };
 export const GAME_KEYS = Object.keys(GAMES) as GameKey[];
+export const isTableGame = (game: GameKey) => Boolean(GAMES[game].table);
+
+/** Berries por jugar (dueño 2026-12-25: «en cada juego yo puedo configurar»): de mesa = uno por lugar; los demás = por partida. */
+export type GameBerries = Record<GameKey, number[]>;
+export const MAX_BERRIES = 1000;
+const DEFAULT_BERRIES: GameBerries = { dice: [30, 15, 10, 5], tren: [0], cofres: [0] };
+export function readBerries(raw: unknown): GameBerries {
+  const saved = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const read = (game: GameKey) =>
+    DEFAULT_BERRIES[game].map((base, i) => {
+      const n = Array.isArray(saved[game]) ? (saved[game] as unknown[])[i] : undefined;
+      return typeof n === "number" && Number.isFinite(n) ? Math.min(MAX_BERRIES, Math.max(0, Math.trunc(n))) : base;
+    });
+  return { dice: read("dice"), tren: read("tren"), cofres: read("cofres") };
+}
+/** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
+export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"] as const;
 
 /** La ruta de la carta en el tren: qué tan difícil (lo que cambia está en RUTA de tren-reglas.js). */
 export type PrizeLevel = 1 | 2 | 3;
@@ -77,9 +101,11 @@ export const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)
 
 /** La página de cada juego (public/juegos/): jugar con un código, ver una partida (Studio) o probar sin guardar. */
 const page = (game: GameKey) => `/juegos/${game}/index.html`;
+/** Una mesa: `token` dice quién juega o que solo mira (lib/chests/room.ts). */
+export const tableHref = (game: GameKey, token: string) => `${page(game)}#m=${token}`;
 export const playHref = (play: { game: GameKey; code: string }) => `${page(play.game)}#c=${play.code}`;
 export const watchHref = (play: { game: GameKey; id: number }) => `${page(play.game)}#ver=${play.id}`;
-export const demoHref = (game: GameKey, model: ChestModel, level: PrizeLevel) => `${page(game)}#prueba=1${game === "tren" ? `&n=${level}` : `&m=${model}`}`;
+export const demoHref = (game: GameKey, model: ChestModel, level: PrizeLevel) => `${page(game)}#prueba=1${game === "tren" ? `&n=${level}` : game === "cofres" ? `&m=${model}` : ""}`;
 
 /** Partidas por unidad: el paquete da una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
 export function playsPerUnit(productName: string) {
@@ -162,6 +188,9 @@ export type ChestsOnAir = {
   auto: boolean;
   sound: boolean;
   playId: number | null;
+  /** Una mesa: su id y la llave para mirarla. */
+  tableId: number | null;
+  watch: string | null;
   game: GameKey;
   name: string;
   /** Salió sola: si la persona se va a media partida, deja su lugar a la que sigue. */
@@ -171,11 +200,13 @@ export type ChestsOnAir = {
 };
 export function readOnAir(raw: unknown): ChestsOnAir {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const playId = Number(r.playId);
+  const id = (value: unknown) => (Number.isInteger(value) && (value as number) > 0 ? (value as number) : null);
   return {
     auto: r.auto === true,
     sound: r.sound !== false,
-    playId: Number.isInteger(playId) && playId > 0 ? playId : null,
+    playId: id(r.playId),
+    tableId: id(r.tableId),
+    watch: typeof r.watch === "string" ? r.watch : null,
     game: gameOf(r.game),
     name: typeof r.name === "string" ? r.name : "",
     queued: r.queued === true,
@@ -183,5 +214,5 @@ export function readOnAir(raw: unknown): ChestsOnAir {
   };
 }
 /** El juego dentro del overlay: sin botones, avisa cuando está listo y cuando terminó. */
-export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "game" | "sound" | "queued">) =>
-  `${page(onAir.game)}#ver=${onAir.playId}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}${onAir.queued ? "&q=1" : ""}`;
+export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "tableId" | "watch" | "game" | "sound" | "queued">) =>
+  `${onAir.tableId ? tableHref(onAir.game, onAir.watch ?? "") : `${page(onAir.game)}#ver=${onAir.playId}`}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}${onAir.queued ? "&q=1" : ""}`;

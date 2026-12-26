@@ -16,7 +16,7 @@ import type { PendingReward, PendingRewards } from "@/lib/berries/pending";
  *   · Tarjeta arriba del menú: «+55 ฿ por reclamar», qué es y si algo se pierde pronto (los lives a las 48 h).
  *   · «+55 ฿» junto a «Mi perfil».
  * Sin Palmstreet vinculado: sin punto (no puede reclamar nada); la tarjeta le invita a vincular.
- * También avisa si tiene partidas de los juegos (dueño 2026-12-25): el mismo punto, su tarjeta y «1 partida» en el menú.
+ * También avisa si tiene partidas de los juegos (dueño 2026-12-25): el mismo punto, su tarjeta y «1 ficha» en el menú.
  * Una sola consulta para todos (TanStack Query): /perfil la refresca al reclamar.
  */
 
@@ -58,7 +58,7 @@ export function RewardDot({ tone = "bar", className }: { tone?: "bar" | "surface
     >
       <span className="sr-only">
         {pending.total ? tx(`Tienes ${pending.total} Berries por reclamar. `, `You have ${pending.total} Berries to claim. `) : null}
-        {pending.chests ? tx("Tienes partidas por jugar.", "You have games to play.") : null}
+        {pending.chests ? tx("Tienes fichas por usar.", "You have tokens to use.") : null}
       </span>
     </span>
   );
@@ -81,9 +81,9 @@ export function RewardPill({ className }: { className?: string }) {
 }
 
 const gamesLabel = (n: number, tx: (es: string, en: string) => string) =>
-  n === 1 ? tx("1 partida", "1 game") : tx(`${n} partidas`, `${n} games`);
+  n === 1 ? tx("1 ficha", "1 token") : tx(`${n} fichas`, `${n} tokens`);
 
-/** «1 partida» junto a «Juegos». */
+/** «1 ficha» junto a «Juegos». */
 export function ChestPill({ className }: { className?: string }) {
   const pending = usePendingRewards();
   const { tx } = useI18n();

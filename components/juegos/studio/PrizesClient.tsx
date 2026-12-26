@@ -173,7 +173,7 @@ export default function PrizesClient() {
             faroles. Una partida gana como máximo una carta.
           </p>
           <a
-            href={demoHref("tren", settings.model, settings.prizeLevel)}
+            href={demoHref("tren", settings.model, settings.prizeLevel, settings.options.levels.tren)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-st border border-st-border bg-st-surface text-sm font-medium text-st-ink hover:bg-st-hover"

@@ -7,7 +7,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { btnGhost, btnInk } from "@/components/shop/kit";
 import { Badge, Button } from "@/components/oh";
 import type { MyChestPlay } from "@/lib/chests";
-import { GAMES, isTableGame, playHref } from "@/lib/chests/rules";
+import { GAMES, isTableGame, playHref, playsAnytime } from "@/lib/chests/rules";
 import { browserTimeZone } from "@/lib/time/localZone";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +50,7 @@ export function ChestPlays({ plays, limit = 60, locked = false }: { plays: MyChe
                 ) : null}
               </div>
               {/* <a>, no <Link>: el juego es una página aparte (public/juegos/). */}
-              {table || (locked && !done) ? null : (
+              {table || (locked && !done && !playsAnytime(play.source)) ? null : (
               <a href={playHref(play)} className={cn(done ? btnGhost : btnInk, "h-11 shrink-0")}>
                 {done ? <RotateCcw className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />}
                 {done ? tx("Repetición", "Replay") : play.status === "PLAYING" ? tx("Seguir", "Resume") : tx("Jugar", "Play")}

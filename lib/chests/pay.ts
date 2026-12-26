@@ -4,11 +4,11 @@ import { GAMES, gameOf, isTableGame, readBerries } from "@/lib/chests/rules";
 
 /**
  * Berries por jugar (dueño 2026-12-25). Se pagan solas al terminar y una sola vez por partida: `ChestPlay.berries` guarda
- * cuánto dio (0 = nada que dar). El desempate no paga: solo decide.
+ * cuánto dio (0 = nada que dar). El desempate no paga: solo decide. Los links sin usuario tampoco (cualquiera puede tener uno).
  */
 export async function payPlays(ids?: number[]) {
   const plays = await prisma.chestPlay.findMany({
-    where: { ...(ids ? { id: { in: ids } } : { endedAt: { gte: new Date(Date.now() - 24 * 3600_000) } }), status: "DONE", berries: null, voidedAt: null, source: { not: "tiebreak" } },
+    where: { ...(ids ? { id: { in: ids } } : { endedAt: { gte: new Date(Date.now() - 24 * 3600_000) } }), status: "DONE", berries: null, voidedAt: null, source: { notIn: ["tiebreak", "link"] } },
     select: { id: true, game: true, customerId: true, tableId: true, place: true },
     take: 500,
   });

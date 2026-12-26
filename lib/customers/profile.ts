@@ -107,7 +107,8 @@ export type CustomerVip = {
 export async function searchCustomersList(): Promise<{ customers: CustomerListItem[] }> {
   const [customers, viewers] = await Promise.all([
     prisma.customer.findMany({
-      where: { mergedIntoId: null },
+      // Sin cuentas = un link de juego sin usuario (lib/chests): no es un cliente.
+      where: { mergedIntoId: null, identities: { some: {} } },
       select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } },
     }),
     prisma.liveViewer.findMany({
@@ -186,7 +187,7 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
     ...tiktok.map((row) => ({ key: tiktokIdentityKey(row.userId), label: row.username, avatarUrl: row.avatarUrl })),
   ]);
   const customers = await prisma.customer.findMany({
-    where: { mergedIntoId: null },
+    where: { mergedIntoId: null, identities: { some: {} } },
     select: { id: true, name: true, avatarUrl: true, ownerNotes: true, identities: { select: { key: true, label: true } } },
   });
   const salesBy = new Map<string, Sale[]>();

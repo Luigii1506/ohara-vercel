@@ -7,10 +7,13 @@ import { chestApi } from "@/components/juegos/studio/shared";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput, StudioPage, StudioSegmented } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, DICE_MODES, GAMES, GAME_KEYS, MAX_BERRIES, demoHref, diceDemoHref, type DiceOptions, type GameKey } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, GAME_LEVELS, MAX_BERRIES, demoHref, diceDemoHref, diceModeOf, type DiceOptions, type GameKey, type GameLevel } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
-/** Studio → Juegos → Reglas (dueño 2026-12-25): cómo se juega cada uno, qué dan y qué compra da ficha. Todo se guarda solo. */
+/**
+ * Studio → Juegos → Reglas (dueño 2026-12-25; misma forma para todos desde 2026-12-26): Dificultad → Cómo se juega (lo propio del juego) →
+ * Berries → Qué compra da ficha. Todo se guarda solo.
+ */
 export default function RulesClient() {
   const { setup, error, save } = useSetup();
   const [chosen, setChosen] = useState<GameKey | null>(null);
@@ -21,6 +24,16 @@ export default function RulesClient() {
   const game = chosen ?? settings.game;
   const dice = settings.options.dice;
   const setDice = (patch: Partial<DiceOptions>) => void save({ options: { ...settings.options, dice: { ...dice, ...patch } } });
+  const level = settings.options.levels[game];
+  const setLevel = (next: GameLevel) =>
+    void save({
+      options: {
+        ...settings.options,
+        levels: { ...settings.options.levels, [game]: next },
+        ...(game === "dice" ? { dice: { ...dice, mode: diceModeOf(next) } } : {}),
+      },
+    });
+  const levels = GAME_LEVELS[game];
 
   return (
     <StudioPage>
@@ -37,15 +50,20 @@ export default function RulesClient() {
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[18px]">
           <StudioCard>
-            <StudioCardHeader title="Cómo se juega" description={game === "dice" ? "Vale desde la siguiente tanda." : undefined} />
+            <StudioCardHeader title="Dificultad" description={game === "dice" ? "Vale desde la siguiente tanda." : "Vale para las partidas que empiecen después."} />
+            <div className="p-4">
+              <Choice label="Qué tan difícil" columns={levels.length > 4 ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"}>
+                {levels.map((option) => (
+                  <Option key={option.value} active={level === option.value} title={option.label} hint={option.hint} onClick={() => setLevel(option.value)} />
+                ))}
+              </Choice>
+            </div>
+          </StudioCard>
+          <StudioCard>
+            <StudioCardHeader title="Cómo se juega" />
             <div className="flex flex-col gap-5 p-4">
               {game === "dice" ? (
                 <>
-                  <Choice label="Dificultad" columns="grid-cols-1 sm:grid-cols-2">
-                    {DICE_MODES.map((mode) => (
-                      <Option key={mode.value} active={dice.mode === mode.value} title={mode.label} hint={mode.hint} onClick={() => setDice({ mode: mode.value })} />
-                    ))}
-                  </Choice>
                   <Choice label="Corazones de cada quien" columns="grid-cols-3">
                     {([1, 2, 3] as const).map((lives) => (
                       <Option
@@ -104,7 +122,7 @@ export default function RulesClient() {
             <img src={GAMES[game].cover} alt="" className="block aspect-[4/3] w-full bg-st-muted object-cover" />
           )}
           <div className="flex flex-col gap-2 p-4">
-            <StudioButton size="lg" onClick={() => setDemo(`${game === "dice" ? diceDemoHref(dice) : demoHref(game, settings.model, settings.prizeLevel)}&t=${Date.now()}`)}>
+            <StudioButton size="lg" onClick={() => setDemo(`${game === "dice" ? diceDemoHref(dice) : demoHref(game, settings.model, settings.prizeLevel, level)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
             <p className="text-xs text-st-subtle">{game === "dice" ? "Juegas tú contra tres que juegan solos. No guarda nada." : "No guarda nada."}</p>
@@ -209,7 +227,7 @@ function Product({ settings, save }: { settings: ChestSettings; save: Save }) {
   }, [product]);
   return (
     <StudioCard>
-      <StudioCardHeader title="Qué compra da ficha" description="Cada sobre da 1 ficha («3 Sobres» = 3)." />
+      <StudioCardHeader title="Qué compra da ficha" description="Con el juego prendido, cada sobre da 1 ficha («3 Sobres» = 3). Las fichas que regalas y los links no lo necesitan." />
       <div className="flex flex-col gap-3 p-4">
         <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre. Vale para todos los juegos.">
           <StudioInput value={draft} maxLength={80} placeholder="Ej. Sobre de One Piece TCG" onChange={(e) => setDraft(e.target.value)} />

@@ -59,8 +59,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
 <div id="shade"></div>
-<button class="pick" id="p0" aria-label="Abrir el cofre izquierdo" hidden></button>
-<button class="pick" id="p1" aria-label="Abrir el cofre derecho" hidden></button>
+<button class="pick" id="p0" aria-label="Abrir el cofre 1 (izquierda)" hidden></button>
+<button class="pick" id="p1" aria-label="Abrir el cofre 2" hidden></button>
+<button class="pick" id="p2" aria-label="Abrir el cofre 3" hidden></button>
+<button class="pick" id="p3" aria-label="Abrir el cofre 4" hidden></button>
 <div id="big" hidden></div><div id="tap" hidden></div>
 <button id="rep" hidden>Repetición · Salir</button>
 <div id="top">
@@ -73,7 +75,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div id="act"><button class="main" id="go"></button><button class="main soft" id="again" hidden>Ver repetición</button></div>
   <button id="how" data-en="How to play">Cómo se juega</button>
 </section>
-<div id="more" hidden><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" data-en="How to play">Cómo se juega</h2><p data-en="Ohara chan puts out two chests. One has the key, the other is empty. Tap the one you want to open.">Ohara chan pone dos cofres. Uno trae la llave y el otro está vacío. Toca el que quieras abrir.</p><p data-en="If you find the key, you get two more chests. If it’s empty, the game is over.">Si sale la llave, sigues con otros dos cofres. Si sale vacío, se acabó la partida.</p><p data-en="There’s no end: whoever opens the most chests in the live wins.">No tiene fin: gana quien abra más cofres en el live.</p><p data-en="Your code works for one game. If your internet drops, come back with the same link and you’ll pick up right where you left off.">Tu código sirve para una partida. Si se te va el internet, entra otra vez con el mismo link y sigues donde te quedaste.</p><button class="main" id="ok" data-en="Got it">Entendido</button></div></div>
+<div id="more" hidden><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" data-en="How to play">Cómo se juega</h2><p data-en="Ohara chan puts out the chests. One has the key, the others are empty. Tap the one you want to open. In some games the key goes into a chest and they get shuffled: follow it!">Ohara chan pone los cofres. Uno trae la llave y los demás están vacíos. Toca el que quieras abrir. En algunas partidas la llave entra en un cofre y se revuelven: ¡síguela!</p><p data-en="If you find the key, you get another round. If it’s empty, the game is over.">Si sale la llave, sigues con otra ronda. Si sale vacío, se acabó la partida.</p><p data-en="There’s no end: whoever opens the most chests in the live wins.">No tiene fin: gana quien abra más cofres en el live.</p><p data-en="Your code works for one game. If your internet drops, come back with the same link and you’ll pick up right where you left off.">Tu código sirve para una partida. Si se te va el internet, entra otra vez con el mismo link y sigues donde te quedaste.</p><button class="main" id="ok" data-en="Got it">Entendido</button></div></div>
 <div id="load"><span data-en="Two Chests">Los dos cofres</span><div id="bar"><i></i></div><p id="lt" data-en="Opening the shop…">Abriendo la tienda…</p><a id="back" href="/cofres" data-en="Back" hidden>Volver</a></div>
 <script type="module" src="juego.js"></script>
 </body>

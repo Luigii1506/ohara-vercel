@@ -3,7 +3,9 @@
 //   index.html#c=CÓDIGO  jugar una partida: el servidor decide dónde está la llave DESPUÉS de elegir
 //   index.html#ver=ID    Studio: verla en vivo o repetida (solo ADMIN: lee /api/admin/juegos)
 //     …&obs=TOKEN[&s=1][&q=1]  dentro del overlay de OBS: sin botones, con sonido (s), y si la persona se va deja su lugar (q)
-//   index.html#prueba=1&m=nueva|primera  sin guardar nada (para que el dueño la vea)
+//   index.html#prueba=1&m=nueva|primera[&d=0–4]  sin guardar nada (para que el dueño la vea; d = dificultad)
+// Dificultad (dueño 2026-12-26, lib/chests/rules.ts `chestShuffle`): 0 = clásico, 2 cofres 50/50 (la llave se sortea DESPUÉS de elegir).
+// 1–4 = 3 o 4 cofres: la llave entra en uno, se revuelven y hay que seguirla. El servidor da los cambios de cada ronda (op deal).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -24,8 +26,13 @@ const ask = async (url, body) => { const r = await fetch(url, body ? { method: "
 const server = (op, more) => ask("/api/cofres", { op, code: CODE, ...more }), sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 /** Quién decide: el servidor, DESPUÉS de elegir (el teléfono nunca sabe antes dónde está la llave). Sin internet, insiste con la MISMA ronda: si ya se había guardado, contesta lo que salió. */
 let forced = null;
+/** Lo mismo que `chestShuffle` de lib/chests/rules.ts, solo para la prueba (en una partida de verdad los cambios los da el servidor). */
+const SHUFFLE = { 1: [3, 1 / 3, 650, 15, 420], 2: [5, 1 / 2, 520, 15, 300], 3: [6, 1 / 2, 420, 14, 230], 4: [8, 1, 340, 14, 170] };
+const countOf = (lv) => (lv ? (lv <= 2 ? 3 : 4) : 2);
+function demoDeal(lv, n) { const [sw, per, ms, step, min] = SHUFFLE[lv], c = countOf(lv), many = Math.min(30, sw + Math.floor((n - 1) * per)), swaps = []; for (let k = 0; k < many; k++) { const a = dice(c); let b = dice(c - 1); if (b >= a) b++; swaps.push([a, b]); } return { start: dice(c), swaps, dur: Math.max(min, ms - step * (n - 1)) }; }
+const keyAt = (d) => d.swaps.reduce((at, [a, b]) => (at === a ? b : at === b ? a : at), d.start);
 async function judge(i, n, thinking) {
-  if (DEMO) return { i, side: forced ?? dice(2), wait: thinking };
+  if (DEMO) return { i, side: deal ? keyAt(deal) : forced ?? dice(2), wait: thinking, ...(deal ?? {}) };
   for (;;) { try { return (await server("pick", { round: n, i, wait: thinking })).pick; } catch (e) { if (e.status && e.status < 500 && e.status !== 429) throw e; say(T("Se fue el internet. Espérame…", "No internet. Hold on…")); await sleep(e.status === 429 ? 6000 : 1500); } }
 }
 
@@ -52,6 +59,7 @@ const gold = new THREE.MeshMatcapMaterial({ matcap: goldMap }), put = (g, x = 0,
 const keyGeo = mergeGeometries([put(new THREE.TorusGeometry(0.15, 0.034, 12, 32), 0, 0.2), ...[-1, 1].map((s) => put(new THREE.CylinderGeometry(0.02, 0.02, 0.27, 10), 0, 0.2, 0, 0, 0, (s * Math.PI) / 4)), put(new THREE.TorusGeometry(0.045, 0.02, 8, 20), 0, 0.035, 0, Math.PI / 2), put(new THREE.CylinderGeometry(0.03, 0.03, 0.44, 14), 0, -0.2), put(new THREE.SphereGeometry(0.042, 14, 10), 0, -0.42), put(bar(0.15, 0.05, 0.045), 0.085, -0.37), put(bar(0.11, 0.05, 0.045), 0.07, -0.27), put(bar(0.04, 0.09, 0.045), 0.145, -0.38)]);
 
 // ---------- Estado ----------
+let level = 0, deal = null, mixAt = 0, K = 1, HOME = [-CX, CX];
 let chan, room = [], chests = [], hooks = [], key, rays, blobs = [], sky, dust, lamps = [], hemi, sun, mode = "load", time = 0, round = 0, keys = 0, side = 0, thought = 0, log = [], replay = null, live = false, owner = "", rest = 0, pick = -1, t = 0, was = 0, beat = 0, dim = 0, back = 0, over = -1, mood = "open", act = "idle", actLeft = 0, muted = OBS ? !Q.has("s") : store.get("ohara-mar-mute") === "1";
 let best = Math.max(0, parseInt(store.get("ohara-cofres-mejor") ?? 0, 10) || 0); const noun = (n) => (n === 1 ? T("cofre", "chest") : T("cofres", "chests")), many = (n) => `${n} ${noun(n)}`, won = (list) => list.filter((m) => m.i === m.side).length; const eye = V(0, 2.95, 7.5), look = V(0, 2.35, -0.3), goEye = eye.clone(), goLook = look.clone(), gaze = { x: 0, y: 0, tx: 0, ty: 0 };
 const wait = []; const later = (s, f) => wait.push([s, f]);
@@ -68,11 +76,11 @@ function jump(list, n) { round = n; keys = won(list.slice(0, n)); hang(); tally(
 function idle() {
   mode = "idle"; replay = null; round = keys = 0; pick = -1; dealt(); hang(); tally(false); $("res").hidden = $("rep").hidden = true; $("how").hidden = !!WATCH;
   if (log.length && !DEMO) { jump(log, log.length); button(T("Seguir jugando", "Keep playing"), begin); say(T(`Llevas ${many(keys)}. ¿Seguimos?`, `You’re at ${many(keys)}. Shall we go on?`)); return; }
-  button(T("Jugar", "Play"), begin); say(T("Uno de los dos cofres trae la llave. ¿Cuántos cofres aguantas?", "One of the two chests has the key. How many can you open?"));
+  button(T("Jugar", "Play"), begin); say(level ? T(`La llave entra en un cofre y los ${chests.length} se revuelven. ¿La sigues?`, `The key goes into a chest and all ${chests.length} get shuffled. Can you follow it?`) : T("Uno de los dos cofres trae la llave. ¿Cuántos cofres aguantas?", "One of the two chests has the key. How many can you open?"));
 }
 /** El servidor dice si se puede: los juegos solo se juegan durante el live. */
 async function begin() {
-  const label = $("go").textContent; if (CODE) { button(null); try { await server("start"); } catch (e) { button(label, begin); return say(e.status ? e.message : T("Sin internet. Intenta otra vez.", "No internet. Try again.")); } }
+  const label = $("go").textContent; if (CODE) { button(null); try { const r = await server("start"); if (Number.isInteger(r.level) && r.level !== level) return location.reload(); } catch (e) { button(label, begin); return say(e.status ? e.message : T("Sin internet. Intenta otra vez.", "No internet. Try again.")); } }
   play();
 }
 /** Empieza (o sigue) una partida. Con `list` (lo que se guardó) la repite igual; `now` = la persona la está jugando. */
@@ -83,9 +91,39 @@ function play(list = null, now = false) {
 }
 function next() {
   if (live && replay.length > round + 1) jump(replay, replay.length - 1); // va atrasado: alcanza a quien juega
-  round++; mode = "deal"; pick = over = -1; t = 0; dealt(); const hue = HUES[(round - 1) % HUES.length], used = chests.some((c) => c.want || c.hue !== hue || c.open > 0.05); if (keys && keys % 5 === 0) hooks.forEach((h) => { if (h.visible) { h.visible = false; burst(h.position, 5, "#ffe9a6", { up: 1.4, spread: 1, size: 0.16 }); } });
-  chests.forEach((c, i) => { c.want = 0; later(i * 0.1, () => { if (used) { burst(V(c.x, TOP + 0.4, CZ), 12, "#cbb79a", { star: 0, up: 1, spread: 1.5, size: 0.7, grav: -0.4 }); if (!i) audio.sfx("poof"); } c.gone = true; }); later(0.42 + i * 0.16, () => { c.hue = hue; c.u.uHue.value = c.hue; c.gone = false; c.drop = 0; c.open = c.v = 0; }); });
-  later(1.15, () => { mode = "pick"; thought = rest = 0; if (!replay) say([T("Toca un cofre. Uno trae la llave.", "Tap a chest. One has the key."), T("Otros dos. ¿Cuál abres?", "Two more. Which one?"), T("¿Izquierda o derecha?", "Left or right?"), T("Piénsale bien. ¿Cuál abres?", "Think it over. Which one?")][round < 2 ? 0 : 1 + (round % 3)]); else if (live && !replay[round - 1]) say(`@${owner} está pensando…`); does("chin", "cat", 1.8); });
+  round++; mode = "deal"; pick = over = -1; t = 0; deal = null; dealt(); const hue = HUES[(round - 1) % HUES.length], used = chests.some((c) => c.want || c.hue !== hue || c.open > 0.05); if (keys && keys % 5 === 0) hooks.forEach((h) => { if (h.visible) { h.visible = false; burst(h.position, 5, "#ffe9a6", { up: 1.4, spread: 1, size: 0.16 }); } });
+  chests.forEach((c, i) => { c.want = 0; later(i * 0.1, () => { if (used) { burst(V(c.x, TOP + 0.4, CZ), 12, "#cbb79a", { star: 0, up: 1, spread: 1.5, size: 0.7, grav: -0.4 }); if (!i) audio.sfx("poof"); } c.gone = true; }); later(0.42 + i * 0.16, () => { c.hue = hue; c.u.uHue.value = c.hue; c.gone = false; c.drop = 0; c.open = c.v = 0; c.x = HOME[i]; c.dz = 0; }); });
+  later(0.83 + chests.length * 0.16, () => (level ? shuffle() : ask2pick()));
+}
+/** Cofres revueltos: los cambios de esta ronda. Repetición = los del registro; en vivo espera a que la persona juegue la ronda. */
+async function shuffle() {
+  const n = round;
+  if (replay) { const m = replay[n - 1]; if (!m) { mode = "await"; if (live) say(`@${owner} está viendo dónde queda la llave…`); else finish(); return; } return show(m); }
+  if (DEMO) return show(demoDeal(level, n));
+  for (;;) { try { const r = await server("deal", { round: n }); if (round === n) show(r.deal); return; } catch (e) { if (e.status && e.status < 500 && e.status !== 429) { mode = "stop"; say(e.message); return button(T("Recargar", "Reload"), () => location.reload()); } say(T("Se fue el internet. Espérame…", "No internet. Hold on…")); await sleep(e.status === 429 ? 6000 : 1500); } }
+}
+/** Enseña en qué cofre entra la llave y luego los revuelve (mode "show" → "mix" → pick). */
+function show(d) {
+  deal = { start: d.start, swaps: d.swaps.map((x) => [...x]), dur: d.dur }; mode = "show"; mixAt = 0; t = 0;
+  const c = chests[deal.start]; c.want = 1; c.light = 0.6; key.visible = true; key.scale.setScalar(0.001); say(T("¡Mira bien dónde queda la llave!", "Watch where the key goes!")); does("cheer", "happy", 1.4); audio.sfx("creak");
+}
+function mixing(dt) {
+  t += dt; const c0 = chests[deal.start];
+  if (mode === "show") {
+    const up = soft(t / 0.45), down = soft((t - 1.05) / 0.4); key.position.set(c0.x, TOP + (lerp(0.15, 0.95, up) - down * 0.85) * K, CZ + 0.1); key.rotation.y = t * 2.4; key.scale.setScalar(Math.max(0.001, 1.1 * K * up * (1 - down * 0.7)));
+    if (t > 1.45 && c0.want) { c0.want = 0; c0.light = 0; audio.sfx("thud"); }
+    if (t > 1.5) { key.visible = false; mode = "mix"; t = 0; mixAt = 0; say(T("¡Ahí van!", "Here they go!")); }
+    return;
+  }
+  const dur = deal.dur / 1000, [a, b] = deal.swaps[mixAt] ?? [];
+  if (a === undefined) { mode = "pickwait"; t = 0; return; }
+  const ca = chests[a], cb = chests[b], q = soft(Math.min(1, t / dur)), arc = Math.sin(q * Math.PI);
+  ca.x = lerp(HOME[a], HOME[b], q); cb.x = lerp(HOME[b], HOME[a], q); ca.dz = arc * 0.55 * K; cb.dz = -arc * 0.4 * K;
+  if (t === dt) audio.sfx("step", 0.6);
+  if (t >= dur) { ca.x = HOME[b]; cb.x = HOME[a]; ca.dz = cb.dz = 0; chests[a] = cb; chests[b] = ca; t = 0; mixAt++; }
+}
+function ask2pick() {
+  { mode = "pick"; thought = rest = 0; if (!replay) say(level ? T("¿Dónde quedó la llave?", "Where did the key end up?") : [T("Toca un cofre. Uno trae la llave.", "Tap a chest. One has the key."), T("Otros dos. ¿Cuál abres?", "Two more. Which one?"), T("¿Izquierda o derecha?", "Left or right?"), T("Piénsale bien. ¿Cuál abres?", "Think it over. Which one?")][round < 2 ? 0 : 1 + (round % 3)]); else if (live && !replay[round - 1]) say(`@${owner} está pensando…`); does("chin", "cat", 1.8); }
 }
 function open(i) {
   if (mode !== "pick") return; const old = replay?.[round - 1], thinking = Math.round(thought * 10) / 10, n = round;
@@ -106,7 +144,7 @@ const party = (n) => { for (let i = 0; i < n; i++) later(i * 0.28, () => burst(V
 const at1 = (x) => t >= x && was < x, REVEAL = 1.75;
 function opening(dt) {
   was = t; t += dt; if (side === null && t > REVEAL - 0.02) t = REVEAL - 0.02; // el servidor todavía no contesta: sigue el suspenso
-  const c = chests[pick], ok = side === pick, spot = V(c.x, TOP + 0.5, CZ);
+  const c = chests[pick], ok = side === pick, spot = V(c.x, TOP + 0.5 * K, CZ);
   if (t < REVEAL) { const q = clamp((t - 0.25) / (REVEAL - 0.25)); c.shake = t > 0.25 ? 0.25 + q : 0; if (t > 0.25 && (beat -= dt) < 0) { beat = lerp(0.27, 0.075, q); audio.sfx("tick", q); } } else c.shake = 0;
   if (at1(REVEAL)) { c.want = 1; audio.sfx("creak"); }
   if (ok) {
@@ -115,7 +153,7 @@ function opening(dt) {
     if (u > 0 && key.visible) { const up = soft(u / 0.55); key.position.set(lerp(c.x, to.x, fly), lerp(TOP + lerp(0.25, 1.35, up), to.y, fly) + Math.sin(fly * Math.PI) * 0.25, lerp(CZ + up * 0.25, to.z, fly)); key.rotation.y = fly > 0 ? lerp(key.userData.r ?? 0, Math.round((key.userData.r ?? 0) / 6.2832) * 6.2832, fly) : (key.userData.r = u * 5); key.scale.setScalar(lerp(1.75 * up, 0.72, fly)); rays.visible = fly < 0.4; rays.position.copy(key.position); rays.position.z -= 0.12; rays.material.uniforms.k.value = up * (1 - fly * 2.5); if (fly >= 1) { key.visible = false; hooks[h].visible = true; hooks[h].userData.t = 0; audio.sfx("coin", 3); burst(to, 14, "#ffe9a6", { up: 1.6, spread: 1.4, size: 0.18 }); mode = "won"; rays.visible = false; c.light = 0; later(h === 4 ? 1.8 : 0.35, next); } }
   } else {
     if (at1(REVEAL + 0.16)) { burst(spot, 26, "#cfc6d6", { star: 0, up: 2.6, spread: 2.4, size: 0.34, life: 1, grav: -0.4 }); audio.sfx("poof"); does("panic", "ouch", 1.6); say(T("¡Está vacío! Hasta aquí llegaste.", "It’s empty! That’s as far as you go.")); }
-    if (at1(REVEAL + 1.15)) { const o = chests[1 - pick]; o.want = 1; o.light = 0.5; key.visible = true; audio.sfx("creak"); } const u = t - REVEAL - 1.3; if (u > 0) { key.position.set(chests[1 - pick].x, TOP + lerp(0.2, 1.05, soft(u / 0.6)), CZ + 0.15); key.rotation.y = u * 2.2; key.scale.setScalar(1.3 * soft(u / 0.4)); } else if (key.visible) key.scale.setScalar(0.001);
+    if (at1(REVEAL + 1.15)) { const o = chests[side]; o.want = 1; o.light = 0.5; key.visible = true; audio.sfx("creak"); } const u = t - REVEAL - 1.3; if (u > 0) { key.position.set(chests[side].x, TOP + lerp(0.2, 1.05, soft(u / 0.6)), CZ + 0.15); key.rotation.y = u * 2.2; key.scale.setScalar(1.3 * soft(u / 0.4)); } else if (key.visible) key.scale.setScalar(0.001);
     if (at1(REVEAL + 2.5)) { burst(key.position, 12, "#ffe9a6", { up: 1.2, spread: 1.4, size: 0.2 }); key.visible = false; mode = "lost"; audio.sfx("over"); later(0.4, finish); }
   }
 }
@@ -123,8 +161,8 @@ function opening(dt) {
 // ---------- Botones ----------
 const tapped = (id, run) => ($(id).onclick = () => { audio.unlock(); audio.setMuted(muted); $(id).blur(); run(); });
 tapped("go", () => goDo?.()); tapped("again", () => againDo?.()); tapped("rep", () => { wait.length = 0; keys = won(log); hang(); finish(true); });
-[0, 1].forEach((i) => { const b = $("p" + i); b.onclick = () => { b.blur(); if (!replay) open(i); }; b.onpointerenter = b.onfocus = () => (over = i); b.onpointerleave = b.onblur = () => (over = -1); });
-$("how").onclick = () => { $("more").hidden = false; $("ok").focus(); }; $("ok").onclick = () => ($("more").hidden = true); addEventListener("keydown", (e) => { if (e.key === "Escape") $("more").hidden = true; if (mode === "pick" && $("more").hidden && (e.key === "ArrowLeft" || e.key === "ArrowRight")) $("p" + (e.key === "ArrowLeft" ? 0 : 1)).focus(); });
+[0, 1, 2, 3].forEach((i) => { const b = $("p" + i); b.onclick = () => { b.blur(); if (!replay) open(i); }; b.onpointerenter = b.onfocus = () => (over = i); b.onpointerleave = b.onblur = () => (over = -1); });
+$("how").onclick = () => { $("more").hidden = false; $("ok").focus(); }; $("ok").onclick = () => ($("more").hidden = true); addEventListener("keydown", (e) => { if (e.key === "Escape") $("more").hidden = true; if (mode === "pick" && $("more").hidden && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { const n = chests.length, at = Math.max(0, [0, 1, 2, 3].findIndex((i) => document.activeElement === $("p" + i))); $("p" + (e.key === "ArrowLeft" ? (at + n - 1) % n : document.activeElement?.classList.contains("pick") ? (at + 1) % n : n - 1)).focus(); } });
 const paintMute = () => { $("mute").classList.toggle("off", muted); $("mute").setAttribute("aria-pressed", String(muted)); }; $("mute").onclick = () => { muted = !muted; store.set("ohara-mar-mute", muted ? "1" : "0"); audio.unlock(); audio.setMuted(muted); paintMute(); }; paintMute();
 document.addEventListener("visibilitychange", () => (document.hidden ? audio.suspend() : audio.resume()));
 addEventListener("pointermove", (e) => { gaze.tx = (e.clientX / innerWidth) * 2 - 1; gaze.ty = (e.clientY / innerHeight) * 2 - 1; });
@@ -134,6 +172,7 @@ const HUES = [null, 0x18a558, 0x8a3fd6, 0xe0232f, 0x3a3f4d, 0x12a3a8, 0xe0559b, 
 const tmp = V(0, 0, 0), black = new THREE.Color(1, 1, 1);
 function frame(dt) {
   time += dt; for (let i = wait.length - 1; i >= 0; i--) if ((wait[i][0] -= dt) <= 0) { const f = wait.splice(i, 1)[0][1]; f(); }
+  if (mode === "show" || mode === "mix") mixing(dt); if (mode === "pickwait") ask2pick(); if (mode === "await" && replay?.[round - 1]) show(replay[round - 1]);
   if (mode === "pick") { thought += dt; if (replay) ghost(); } if (mode === "open") opening(dt);
   const suspense = mode === "open" && t < REVEAL + 0.1; dim = lerp(dim, suspense ? 1 : 0, ease(suspense ? 3.5 : 7, dt)); const flick = 1 + (Math.sin(time * 7.3) + Math.sin(time * 11.9 + 1)) * 0.006, lit = lerp(1, FLOORDARK, dim) * flick;
   for (const m of room) m.color.copy(black).multiplyScalar(lit); hemi.intensity = 1.8 * lerp(1, 0.55, dim); sun.intensity = 1.75 * lerp(1, 0.5, dim); for (const l of lamps) l.material.opacity = 0.5 * lerp(1, 0.35, dim) * flick; dust.material.opacity = 0.55 * lerp(1, 0.4, dim);
@@ -142,10 +181,10 @@ function frame(dt) {
     if (c.drop < 1) { c.drop = Math.min(1, c.drop + dt * 2.6); if (c.drop > 0.5 && !c.hit) { c.hit = true; audio.sfx("thud"); burst(V(c.x, TOP + 0.05, CZ + 0.3), 8, "#d9c3a0", { star: 0, up: 0.5, spread: 2, size: 0.4, life: 0.5, grav: 0 }); } } else c.hit = false;
     const q = c.drop < 0.5 ? c.drop * 2 : 1, fall = (1 - q * q) * 2.6, sq = c.drop > 0.5 && c.drop < 1 ? Math.sin((c.drop - 0.5) * 2 * Math.PI * 2) * (1 - c.drop) * 0.34 : 0; c.show = c.gone ? Math.max(0, c.show - dt * 9) : 1; c.g.visible = c.show > 0.01;
     c.lift = lerp(c.lift, mode === "pick" && over === i ? 1 : 0, ease(12, dt)); const breathe = mode === "pick" && !calm ? Math.max(0, Math.sin(time * 2.6 - i * 1.57)) ** 8 * 0.05 : 0, sh = c.shake || 0;
-    c.g.position.set(c.x + Math.sin(time * 71) * 0.011 * sh, TOP + fall + c.lift * 0.07 + breathe + Math.abs(Math.sin(time * 33)) * 0.03 * sh, CZ + c.lift * 0.05); c.g.rotation.set(0, c.yaw - c.lift * c.yaw * 0.7, Math.sin(time * 52) * 0.032 * sh); c.g.scale.set(c.show * (1 + sq), c.show * (1 - sq), c.show * (1 + sq));
+    c.g.position.set(c.x + Math.sin(time * 71) * 0.011 * sh, TOP + fall + c.lift * 0.07 + breathe + Math.abs(Math.sin(time * 33)) * 0.03 * sh, CZ + c.lift * 0.05 + c.dz); c.g.rotation.set(0, c.yaw - c.lift * c.yaw * 0.7, Math.sin(time * 52) * 0.032 * sh); c.g.scale.set(K * c.show * (1 + sq), K * c.show * (1 - sq), K * c.show * (1 + sq));
     c.v += ((c.want ? OPEN : 0) - c.open) * 190 * dt; c.v *= Math.exp(-15 * dt); c.open = Math.max(0, c.open + c.v * dt); c.lid.rotation.x = -c.open + (sh ? -Math.max(0, Math.sin(time * 40)) * 0.05 * sh : 0);
     c.glow = lerp(c.glow, c.light, ease(8, dt)); c.beam.visible = c.glow > 0.01; c.beam.material.uniforms.k.value = c.glow; c.u.uAdd.value = c.lift * 0.05 + c.glow * 0.05; c.mat.color.setScalar(lerp(1, pick === i || mode !== "open" ? 1.02 : 0.4, dim));
-    const b = blobs[i]; b.visible = c.g.visible; b.position.set(c.x, TOP + 0.004, CZ + 0.02); b.scale.setScalar(c.show * (1 - fall * 0.2)); b.material.opacity = clamp(1 - fall * 0.5) * 0.8;
+    const b = blobs[i]; b.visible = c.g.visible; b.position.set(c.x, TOP + 0.004, CZ + 0.02 + c.dz); b.scale.setScalar(K * c.show * (1 - fall * 0.2)); b.material.opacity = clamp(1 - fall * 0.5) * 0.8;
   });
   hooks.forEach((h, i) => { if (h.visible) { h.userData.t += dt; h.rotation.z = Math.sin(h.userData.t * 6) * 0.35 * Math.exp(-h.userData.t * 1.3) + Math.sin(time * 1.3 + i) * 0.02; } });
   // Ohara chan
@@ -156,9 +195,9 @@ function frame(dt) {
   const f = mode === "open" ? soft((t - 0.1) / 1.4) : 0, c = chests[Math.max(0, pick)], close = f * (calm ? 0.3 : 1) * (t > REVEAL + 1.1 ? 0.35 : 1); goEye.set(c.x * 0.42 * close + (calm ? 0 : Math.sin(time * 0.35) * 0.05 + gaze.tx * 0.1), 2.95 - close * 0.25, 7.5 - close * 1.35); goLook.set(c.x * 0.5 * close, 2.35 - close * 0.3, -0.3); eye.lerp(goEye, ease(4, dt)); look.lerp(goLook, ease(4, dt)); camera.position.copy(eye); camera.lookAt(look); if (rays.visible) { rays.quaternion.copy(camera.quaternion); rays.material.uniforms.t.value = time; }
   sky.uniforms.t.value = time; dust.position.y = (time * 0.05) % 1; dust.position.x = Math.sin(time * 0.2) * 0.1; moveBits(dt);
   renderer.render(scene, camera);
-  if ((mode === "pick") === $("p0").hidden) $("p0").hidden = $("p1").hidden = mode !== "pick";
+  if ((mode === "pick") === $("p0").hidden) for (let i = 0; i < 4; i++) $("p" + i).hidden = mode !== "pick" || i >= chests.length;
 }
-const placeButtons = () => { if (mode !== "pick") return; chests.forEach((c, i) => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, y, z] of [[-0.62, 0, 0.45], [0.62, 0, 0.45], [-0.62, 1.05, 0], [0.62, 1.05, 0]]) { tmp.set(c.x + x, TOP + y, CZ + z).project(camera); x0 = Math.min(x0, tmp.x); x1 = Math.max(x1, tmp.x); y0 = Math.min(y0, tmp.y); y1 = Math.max(y1, tmp.y); } $("p" + i).style.cssText = `left:${(x0 + 1) * 50}%;top:${(1 - y1) * 50}%;width:${(x1 - x0) * 50}%;height:${(y1 - y0) * 50}%`; }); };
+const placeButtons = () => { if (mode !== "pick") return; chests.forEach((c, i) => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, y, z] of [[-0.62, 0, 0.45], [0.62, 0, 0.45], [-0.62, 1.05, 0], [0.62, 1.05, 0]]) { tmp.set(c.x + x * K, TOP + y * K, CZ + z * K).project(camera); x0 = Math.min(x0, tmp.x); x1 = Math.max(x1, tmp.x); y0 = Math.min(y0, tmp.y); y1 = Math.max(y1, tmp.y); } $("p" + i).style.cssText = `left:${(x0 + 1) * 50}%;top:${(1 - y1) * 50}%;width:${(x1 - x0) * 50}%;height:${(y1 - y0) * 50}%`; }); };
 let last = 0, slow = 0, count = 0; function loop(ms) { requestAnimationFrame(loop); const d = Math.min(100, ms - last); last = ms; if (sized) { sized = false; resize(); } frame(Math.min(0.05, d / 1000)); if (++count % 6 === 0) placeButtons(); slow += d; if (count >= 90) { if (slow / 90 > 22 && dpr > 1 && !document.hidden) { dpr = Math.max(1, dpr - 0.4); sized = true; } slow = count = 0; } }
 
 // ---------- Cargar ----------
@@ -166,6 +205,7 @@ const MODELS = { nueva: { url: "chan2.glb", y: 1.18, size: 1.12 }, primera: { ur
 const add = "varying vec2 u;uniform float k,t;void main(){", vtx = "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 try {
   const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/juegos?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; owner = game.name; log = game.log;
+  level = DEMO ? clamp(Math.floor(Number(Q.get("d")) || 0), 0, 4) : game.level ?? 0; { const n = countOf(level); K = n === 2 ? 1 : n === 3 ? 0.72 : 0.6; HOME = n === 2 ? [-CX, CX] : n === 3 ? [-1, 0, 1] : [-1.23, -0.41, 0.41, 1.23]; }
   let done = 0; const step = (p) => p.then((r) => { $("bar").firstElementChild.style.width = `${8 + (++done / 6) * 92}%`; return r; }), tex = (f) => step(new THREE.TextureLoader().loadAsync(f)).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; return x; });
   const steps = new THREE.DataTexture(new Uint8Array([140, 205, 255]), 3, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
   const [shop, near, far, box, girl] = await Promise.all([step(new GLTFLoader().loadAsync("tienda.glb")), tex("cerca.webp"), tex("fondo.webp"), tex("cofre.webp"), step(loadChan(model.url, steps)), document.fonts.load('30px "Lilita One"').catch(() => null)]);
@@ -182,8 +222,8 @@ try {
   hemi = new THREE.HemisphereLight(0xffe6c9, 0x8a6f9c, 1.55); sun = new THREE.DirectionalLight(0xffdca8, 1.75); sun.position.set(-2.5, 5, 6); scene.add(hemi, sun);
   // Cofres: misma malla, cada uno con su color y su tapa
   const ray = (w, h) => new THREE.Mesh(new THREE.CylinderGeometry(w * 1.7, w * 0.62, h, 28, 1, true).translate(0, h / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, t: { value: 0 } }, vertexShader: vtx, fragmentShader: `${add}float s=.75+.25*sin(u.x*44.);gl_FragColor=vec4(vec3(1.,.72,.25)*pow(1.-u.y,1.7)*k*.62*s,1.);}` }));
-  chests = [-1, 1].map((s, i) => { const u = { uHue: { value: HUES[0] }, uAdd: { value: 0 } }, m = mat(box); m.side = THREE.DoubleSide; m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uAdd;uniform vec3 uHue;").replace("#include <map_fragment>", "#include <map_fragment>\nfloat blue=uHue.x<0.?0.:smoothstep(.0,.03,diffuseColor.b-diffuseColor.r);float lo=min(diffuseColor.r,diffuseColor.b);diffuseColor.rgb=mix(diffuseColor.rgb,uHue*(diffuseColor.b-lo)*2.1+lo*mix(vec3(.6),uHue+.35,.6),blue)+uAdd*vec3(1.,.8,.45);"); };
-    const g = new THREE.Group(), lid = new THREE.Group(), a = part.cofre.clone(), b = part.tapa.clone(), beam = ray(0.5, 2.5); a.material = b.material = m; lid.position.set(0, ...HINGE); lid.add(b); beam.position.y = 0.42; beam.scale.z = 0.62; beam.renderOrder = 6; g.add(a, lid, beam); scene.add(g); return { g, lid, beam, mat: m, u, x: s * CX, yaw: -s * 0.07, open: 0, v: 0, want: 0, shake: 0, light: 0, glow: 0, lift: 0, drop: 1, show: 1, gone: false, hue: HUES[0] }; });
+  chests = HOME.map((s, i) => { const u = { uHue: { value: HUES[0] }, uAdd: { value: 0 } }, m = mat(box); m.side = THREE.DoubleSide; m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uAdd;uniform vec3 uHue;").replace("#include <map_fragment>", "#include <map_fragment>\nfloat blue=uHue.x<0.?0.:smoothstep(.0,.03,diffuseColor.b-diffuseColor.r);float lo=min(diffuseColor.r,diffuseColor.b);diffuseColor.rgb=mix(diffuseColor.rgb,uHue*(diffuseColor.b-lo)*2.1+lo*mix(vec3(.6),uHue+.35,.6),blue)+uAdd*vec3(1.,.8,.45);"); };
+    const g = new THREE.Group(), lid = new THREE.Group(), a = part.cofre.clone(), b = part.tapa.clone(), beam = ray(0.5, 2.5); a.material = b.material = m; lid.position.set(0, ...HINGE); lid.add(b); beam.position.y = 0.42; beam.scale.z = 0.62; beam.renderOrder = 6; g.add(a, lid, beam); scene.add(g); return { g, lid, beam, mat: m, u, x: s, dz: 0, yaw: -(s / CX) * 0.07, open: 0, v: 0, want: 0, shake: 0, light: 0, glow: 0, lift: 0, drop: 1, show: 1, gone: false, hue: HUES[0] }; });
   const dot = (a, b) => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, a); r.addColorStop(0.55, b); r.addColorStop(1, b.slice(0, 7) + "00"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
   const shade = dot("#120405ff", "#12040590"); blobs = chests.map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false })); m.renderOrder = 1; scene.add(m); return m; });
   key = new THREE.Mesh(keyGeo, gold); key.visible = false; scene.add(key); hooks = [0, 1, 2, 3, 4].map((i) => { const m = new THREE.Mesh(keyGeo.clone().translate(0, -0.34, 0), gold); m.scale.setScalar(0.72); m.position.copy(HOOK(i)); m.position.y += 0.02; m.visible = false; m.userData.t = 9; scene.add(m); return m; });

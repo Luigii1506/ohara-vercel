@@ -6,7 +6,7 @@ import { ChestError } from "@/lib/chests/errors";
 import { chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
-import { isPlayingNow, normalizeCode, type PrizeCard } from "@/lib/chests/rules";
+import { isPlayingNow, normalizeCode, playsAnytime, readOptions, type PrizeCard } from "@/lib/chests/rules";
 
 /**
  * «El expreso del tesoro» (dueño 2026-12-25): el tren por tres vías que junta berries, con una ruta difícil hacia una carta
@@ -22,7 +22,8 @@ import { isPlayingNow, normalizeCode, type PrizeCard } from "@/lib/chests/rules"
 type Move = [tick: number, dir: number];
 type Seat = { id: string; at: number; tick: number };
 /** `v`: versión de las reglas (sin `v` = 1, las partidas de antes del 2026-12-26). */
-type Setup = { seed: number; level: number; chances: number; v?: number; prize: PrizeCard | null; seat: Seat };
+/** `dif`: dificultad que eligió el dueño (v4 en adelante, 1–4). */
+type Setup = { seed: number; level: number; chances: number; v?: number; dif?: number; prize: PrizeCard | null; seat: Seat };
 
 const FPS = 60;
 /** Tolerancia de reloj: lo que tarda en llegar la respuesta de «Jugar» más un tirón del teléfono. */
@@ -62,7 +63,7 @@ async function view(play: ChestPlay, seat?: string) {
   return {
     name: play.name,
     status: play.status,
-    setup: setup && { seed: setup.seed, level: setup.level, chances: setup.chances, v: setup.v ?? 1 },
+    setup: setup && { seed: setup.seed, level: setup.level, chances: setup.chances, v: setup.v ?? 1, dif: setup.dif ?? 3 },
     prize: setup?.prize ?? null,
     log: readMoves(play.log),
     ticks: play.ticks,
@@ -80,20 +81,24 @@ export async function startTren(code: unknown) {
   await closeAbandoned();
   const play = await byCode(code);
   if (play.status !== "READY") throw new ChestError("started");
-  if (!(await gamesOnline())) throw new ChestError("offline");
-  const liveId = await liveNow();
+  // Las de compra solo en el live; regaladas y links, a cualquier hora (dueño 2026-12-26).
+  if (!playsAnytime(play.source) && !(await gamesOnline())) throw new ChestError("offline");
+  const liveId = (await liveNow()) ?? play.liveId;
   const settings = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
+  const dif = readOptions(settings?.options).levels.tren;
   const started = await prisma.$transaction(async (tx) => {
     const now = new Date();
     // Primero la partida: si dos pestañas tocan «Jugar», solo una aparta carta.
     const mine = await tx.chestPlay.updateMany({ where: { id: play.id, status: "READY", voidedAt: null }, data: { status: "PLAYING", startedAt: now, seenAt: now, liveId } });
     if (!mine.count) throw new ChestError("started");
-    const prize = await holdPrize(tx, play.id);
+    // Un link sin usuario nunca juega por una carta física: cualquiera puede tenerlo.
+    const prize = play.source === "link" ? null : await holdPrize(tx, play.id);
     const setup: Setup = {
       seed: randomInt(2 ** 32),
       level: prize ? (settings?.prizeLevel ?? 2) : 0,
       chances: settings?.prizeChances ?? 1,
       v: VERSION,
+      dif,
       prize: prize && cardOf(prize),
       seat: { id: randomUUID(), at: now.getTime(), tick: 0 },
     };

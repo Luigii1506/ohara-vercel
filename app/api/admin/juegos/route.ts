@@ -6,7 +6,7 @@ import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { callTable, cancelTable, freeSeat, moveSeat, nameSeat, newSeatLink, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
-import { ChestError, chestBoard, expelPerson, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
+import { ChestError, chestBoard, createGameLinks, expelPerson, gameLinks, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
 
 /**
  * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
@@ -17,7 +17,9 @@ import { ChestError, chestBoard, expelPerson, getChestSettings, giftPlays, previ
  *   GET ?person=<cliente>&game= → una persona: sus fichas una por una
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
  *   GET ?product=<texto> → qué productos recientes atrapa ese texto
- *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id }
+ *   GET ?links=1         → los links sin usuario que se generaron (pestaña «Links»)
+ *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id } (también cancela un link)
+ *           | link_create { game, count, name } → links para jugar sin cuenta (lib/chests `createGameLinks`)
  *           | take { customerId, game } (quitarle una ficha) | expel { customerId, game } (sacarla de la fila: todas) | restore { ids } (deshacer)
  *           | notice { show, auto } → el aviso «¡Les toca!» del stream (lib/chests/notice.ts)
  *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
@@ -49,6 +51,7 @@ export async function GET(request: NextRequest) {
     if (params.has("people")) return json(await peopleBoard(params.get("live"), params.get("game")));
     if (params.has("person")) return json(await personBoard(Math.floor(Number(params.get("person"))) || 0, params.get("game")));
     if (params.has("prizes")) return json(await prizes());
+    if (params.has("links")) return json({ links: await gameLinks() });
     if (params.has("setup")) return json({ settings: await getChestSettings(), onAir: await chestsOnAir() });
     return json(await chestBoard(params.get("live"), params.get("game")));
   } catch (error) {
@@ -64,6 +67,8 @@ export async function POST(request: NextRequest) {
         return json({ settings: await saveChestSettings(body) });
       case "gift":
         return json({ made: await giftPlays({ game: body.game, customerIds: body.customerIds, source: body.source, liveId: body.liveId }) });
+      case "link_create":
+        return json({ made: await createGameLinks({ game: body.game, count: body.count, name: body.name }) });
       case "remove":
         await removePlay(Math.floor(Number(body.id)));
         return json({ ok: true });

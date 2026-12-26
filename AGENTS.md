@@ -744,6 +744,26 @@ monedas (1), gemas (3) y estrellas (5) y bombas (−2 y se marea 1.6 s: ni se mu
   `/juegos/lluvia/index.html#prueba=1&d=2` (tú contra 3 bots; `&ver=1` = los 4 solos).
 - Para subirlo: el worker `ohara-juegos` se vuelve a desplegar (sin una partida en curso), ver `cloudflare-juegos/README.md`.
 
+### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
+
+Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
+Sirve para el malo de los juegos (Ohara chan disfrazada de un personaje de One Piece), los jugadores y después el avatar del
+perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=buggy`).
+
+- **Modelo**: `public/juegos/motor/ohara-avatar.glb` = cuerpo + TODAS las prendas pegadas al MISMO esqueleto y con las mismas
+  animaciones de chan2. Lo hace `ohara-juego-prototipo/blender/avatar.py` (fotos de prueba: `avatar_fotos.py`). Las prendas salen
+  de funciones que se reusan (`coat`, `sleeve`, `shell`, `sash`, `pants`, `shoes`, `epaulettes`, `scarf`, `belt`): un traje nuevo
+  casi siempre es combinarlas con otros colores. Nombres de malla: `<pieza>` (con contorno) · `<pieza>_det` (líneas y botones,
+  sin contorno) · `<pieza>_paja` (textura de paja). El rojo puro (`RED`) se vuelve el color del jugador; los demás rojos no.
+- **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
+  piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
+  un hueso, `public/juegos/piezas/*.glb` · `dibujo` = se pinta sobre la cara: cicatrices, maquillaje) y `TRAJES` (Luffy, Buggy,
+  Zoro, Garp). Los ids son los que guardará el perfil.
+- **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
+  `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
+  con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).
+- Pendiente: pasar el malo del tren a este avatar, guardar el avatar en el perfil y vender piezas en el canje de Berries.
+
 ### 🚂 El expreso del tesoro (`tren`)
 
 El **Puffing Tom** (el tren marino de Water 7; antes una ballena-tren) por tres vías: junta **berries** (son solo los puntos de la partida, NO los Berries de /perfil), 3 faroles = 3 vidas,

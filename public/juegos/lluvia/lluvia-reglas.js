@@ -23,15 +23,17 @@ const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA 
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Cada nivel: [al empezar, al final]. beat = el compás de los patrones (ms) · fall = cuánto tarda en caer · zig = qué tanto brinca
- *  de un lado al otro en los chorros. Extremo = lo medido en el original («muy difícil»): cae en 0.95 → 0.62 s y la ráfaga final va a
- *  ~5 por segundo. El avance es por tesoros (no por tiempo): empieza tranquilo, se pone denso y al final viene la ráfaga (`RAFAGA`). */
+ *  de un lado al otro en los chorros. El avance es por tesoros (no por tiempo): empieza tranquilo, se pone denso y al final viene la
+ *  ráfaga (`RAFAGA`). Extremo (dueño 2026-12-26: «se siente fácil, debe ser MUY difícil»): cae en 0.6 → 0.32 s, ráfaga de ~7 por
+ *  segundo y trampas (`TRAMPA`). Medido con bots que deciden una cosa a la vez como una persona: quien reacciona en 0.3 s atrapa
+ *  ~97 % en Fácil, ~83 % en Difícil y ~48 % en Extremo (con ~10 bombas); en Extremo uno muy rápido (0.18 s) ~76 %. */
 const NIVEL = {
   1: { beat: [1000, 560], fall: [1750, 1250], zig: 0.12 },
   2: { beat: [760, 400], fall: [1450, 1000], zig: 0.25 },
-  3: { beat: [680, 340], fall: [1200, 800], zig: 0.38 },
-  4: { beat: [560, 250], fall: [950, 620], zig: 0.5 },
+  3: { beat: [520, 250], fall: [820, 460], zig: 0.5 },
+  4: { beat: [380, 170], fall: [600, 320], zig: 0.75 },
 };
-const RAFAGA = 0.82, CALIENTA = 0.06;
+const RAFAGA = 0.82, CALIENTA = 0.06, TRAMPA = { 1: 0, 2: 0, 3: 0.3, 4: 0.55 };
 const mix = ([a, b], f) => a + (b - a) * f;
 export function ritmo(level, f) {
   const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f));
@@ -54,6 +56,9 @@ function patron(s, f) {
       if (i) { const y = next(s); if (y < c.zig) spot = spot === 1 ? (next(s) < 0.5 ? 0 : 2) : 2 - spot; else if (y < c.zig + 0.35) { spot += dir; if (spot < 0 || spot >= LUGARES) { dir = -dir; spot += 2 * dir; } } else if (y < 0.88) spot = other(s, spot); }
       out.push([i, spot, 0]);
     }
+    // Trampa (Difícil y Extremo): medio compás después, una bomba donde acabas de atrapar si el siguiente va en otro lado. Quien se tarda
+    // en irse ya no solo pierde el tesoro: le cae la bomba.
+    if (TRAMPA[s.level]) for (let i = 0; i + 1 < n; i++) if (out[i][1] !== out[i + 1][1] && next(s) < TRAMPA[s.level]) out.push([i + 0.5, out[i][1], 1]);
     s.spot = spot; return { out, len: n };
   }
   if (x < (rush ? 0.85 : 0.65)) { // muro: bomba-tesoro-bomba (o bomba-bomba-tesoro), una o varias filas

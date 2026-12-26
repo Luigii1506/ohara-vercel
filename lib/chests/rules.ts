@@ -95,8 +95,8 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
   lluvia: [
     { value: 1, label: "Fácil", hint: "55 tesoros. Caen despacio y casi no brincan de lado a lado." },
     { value: 2, label: "Normal", hint: "70 tesoros. Cada vez más rápido, con muros de bombas y una ráfaga al final." },
-    { value: 3, label: "Difícil", hint: "85 tesoros. Rápido, brincan mucho de lado a lado y los muros de bombas vienen seguidos." },
-    { value: 4, label: "Extremo", hint: "100 tesoros, como el «muy difícil» del original: la ráfaga final va a 5 por segundo." },
+    { value: 3, label: "Difícil", hint: "85 tesoros. Rápido, brincan mucho de lado a lado, muros seguidos y bombas que caen donde acabas de atrapar." },
+    { value: 4, label: "Extremo", hint: "100 tesoros, muy difícil: caen rapidísimo, la ráfaga final va a 7 por segundo y te persiguen las bombas." },
   ],
   haki: [
     { value: 1, label: "Fácil", hint: "Las piedras tardan en caer y hay respiro entre una y otra. Casi nunca caen dos seguidas." },

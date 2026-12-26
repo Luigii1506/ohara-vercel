@@ -27,7 +27,7 @@ const server = (op, more) => ask("/api/cofres", { op, code: CODE, ...more }), sl
 /** Quién decide: el servidor, DESPUÉS de elegir (el teléfono nunca sabe antes dónde está la llave). Sin internet, insiste con la MISMA ronda: si ya se había guardado, contesta lo que salió. */
 let forced = null;
 /** Lo mismo que `chestShuffle` de lib/chests/rules.ts, solo para la prueba (en una partida de verdad los cambios los da el servidor). */
-const SHUFFLE = { 1: [3, 1 / 2, 620, 0.95, 320, () => 0], 2: [4, 1, 520, 0.93, 220, (r) => (r < 4 ? 0 : Math.min(0.35, 0.07 * (r - 3)))], 3: [6, 1, 420, 0.92, 160, (r) => (r < 2 ? 0 : Math.min(0.5, 0.1 * (r - 1)))], 4: [8, 3 / 2, 330, 0.9, 110, (r) => Math.min(0.75, 0.25 + 0.07 * (r - 1))] };
+const SHUFFLE = { 1: [3, 1 / 2, 620, 0.95, 320, () => 0], 2: [4, 1, 520, 0.93, 220, (r) => (r < 4 ? 0 : Math.min(0.35, 0.07 * (r - 3)))], 3: [7, 5 / 4, 380, 0.91, 140, (r) => Math.min(0.6, 0.15 + 0.08 * (r - 1))], 4: [8, 3 / 2, 330, 0.9, 110, (r) => Math.min(0.75, 0.25 + 0.07 * (r - 1))] };
 const countOf = (lv) => (lv ? (lv <= 2 ? 3 : 4) : 2);
 function demoDeal(lv, n) {
   const [sw, per, ms, f, min, combo] = SHUFFLE[lv], c = countOf(lv), many = Math.min(30, sw + Math.floor((n - 1) * per)), p = combo(n), swaps = [];

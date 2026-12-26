@@ -654,8 +654,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     `chestShuffle(nivel, ronda, semilla secreta de la partida, versión)` (mismo resultado si se pide dos veces), `pickChest` toma la llave
     de `chestKeyAt` y guarda los cambios en el registro (la repetición los vuelve a mostrar). **Versión 2** (dueño 2026-12-26: «en extremo se
     me hizo muy fácil»; `setup.v`, sin `v` = la 1): cada llave = un nivel («¡Nivel N! Más rápido»), cada cambio un % más corto (Extremo
-    330 ms → 110 ms) y movimientos dobles (`[a,b,c,d]` = dos parejas a la vez, `[a,b,c]` = tres que rotan; `chestMoves`). La copia de
-    la prueba está en `juego.js` (`SHUFFLE`, `movesOf`): cambiar las dos.
+    330 ms → 110 ms) y movimientos dobles (`[a,b,c,d]` = dos parejas a la vez, `[a,b,c]` = tres que rotan; `chestMoves`). **Versión 3** (dueño 2026-12-26): solo Difícil, un escalón
+    más (entre el de antes y Extremo; quien llega al nivel 5 gana premio). La copia de la prueba está en `juego.js` (`SHUFFLE`, `movesOf`):
+    cambiar las dos.
 - **Links sin usuario** (Studio → Juegos → **Links**, `createGameLinks` / `gameLinks`): solo juegos de una persona (cofres, tren). Cada link
   = una ficha `source: "link"` a nombre de un cliente SIN cuentas (nombre escrito o «Invitado»; no sale en Clientes: `identities: { some: {} }`)
   y lleva directo al juego (`playHref`). Sirve una vez, cuenta en la tabla del live, **no da Berries ni juega por carta física** (cualquiera

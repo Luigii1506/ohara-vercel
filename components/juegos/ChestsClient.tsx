@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Play, Radio, Users } from "lucide-react";
+import { Play, Radio, Settings2, ShieldCheck, Users } from "lucide-react";
 import { ChestPlays, LinkHint } from "@/components/juegos/ChestPlays";
 import { ChatDoor, forgetDoor } from "@/components/juegos/ChatDoor";
 import { CodeForm } from "@/components/juegos/CodeForm";
+import { GameShowcase, type AdminDemo } from "@/components/juegos/GameShowcase";
 import { forgetCode, rememberCode, savedCode } from "@/components/juegos/code";
 import { TurnAlert, followTurnHere } from "@/components/juegos/TurnAlert";
 import { useLobby } from "@/components/juegos/useLobby";
@@ -27,15 +28,19 @@ import { cn } from "@/lib/utils";
  * lo recuerda (`code.ts`): si cierra la página, aquí y en el ícono de arriba (`GameButton`) sigue su turno.
  *   · De una persona: «Jugar» en grande.
  *   · De mesa: su lugar en la fila y, cuando el dueño lo llama, «¡Te toca!» (la página se entera sola).
+ * Abajo (a la izquierda en computadora) TODOS los juegos con su portada (`GameShowcase`, dueño 2026-12-26). Un ADMIN los juega todos cuando
+ * quiera, sin ficha ni live (las pruebas; los de mesa contra la computadora).
  */
 type Mine = { plays: MyChestPlay[]; linked: boolean; turn: MyTurn | null };
 
 export default function ChestsClient({ initial }: { initial: OpenGame }) {
-  const { tx, lang } = useI18n();
+  const { tx } = useI18n();
   const { status } = useSession();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(initial);
   const [mine, setMine] = useState<Mine | null>(null);
+  /** Solo si el servidor dice que es ADMIN. */
+  const [admin, setAdmin] = useState<AdminDemo | null>(null);
   /** Entró con código a un juego de mesa: se sigue su turno sin cuenta. */
   const [guest, setGuest] = useState<{ code: string; name: string; turn: MyTurn | null } | null>(null);
   /** El código que traía el link, si no se pudo entrar solo con él. */
@@ -107,9 +112,10 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
       }
       const res = await fetch("/api/juegos", { cache: "no-store" });
       if (!res.ok) throw new Error();
-      const next = (await res.json()) as { open: OpenGame; mine: Mine | null };
+      const next = (await res.json()) as { open: OpenGame; mine: Mine | null; admin?: AdminDemo | null };
       setOpen(next.open);
       setMine((prev) => next.mine ?? prev);
+      setAdmin(next.admin ?? null);
     } catch {
       // Sin internet un momento: se queda lo que ya se veía.
       setMine((prev) => prev ?? { plays: [], linked: true, turn: null });
@@ -160,32 +166,37 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   );
 
   const plays = mine?.plays ?? [];
-  const { game } = open;
   // Lo que puede jugar solo: su ficha del juego abierto o un desempate.
   const pending = plays.filter((play) => play.status !== "DONE" && !isTableGame(play.game));
   // Sin live, primero la que sí se puede jugar (regalada o link).
   const playable = (play: MyChestPlay) => play.status === "PLAYING" || playsAnytime(play.source);
   if (!open.online) pending.sort((a, b) => Number(!playable(a)) - Number(!playable(b)));
   const rest = plays.filter((play) => play !== pending[0] && !(isTableGame(play.game) && play.status === "READY"));
-  const shown = GAMES[pending[0]?.game ?? game];
   const loading = status === "loading" || (signedIn && !mine);
   const has = Boolean(turn || pending.length);
   // Todavía no sabemos quién es en Palmstreet: entra escribiendo en el chat.
-  const door = open.online && !fromLink && !has && !guest && !mine?.linked;
+  const door = open.online && !fromLink && !has && !guest && !mine?.linked && !admin;
+  // En celular, lo que hay que hacer va antes que los juegos; si no hay nada, primero los juegos.
+  const urgent = !loading && (has || door || fromLink || Boolean(guest));
   return (
     <ShopShell>
-      <PageBand title={tx("Juegos", "Games")} description={tx("Gana una ficha en el live y juega con Ohara chan.", "Get a token in the live and play with Ohara chan.")} />
-      <main className="mx-auto grid w-full max-w-7xl gap-6 px-4 pb-16 pt-2 md:grid-cols-[minmax(0,440px)_minmax(0,560px)] md:gap-10 md:px-8 md:pt-4">
-        {/* En celular, jugar o entrar va antes que el dibujo. */}
-        <div className={cn("flex flex-col gap-3", (has || door || fromLink) && !loading && "max-md:order-2")}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={shown.cover} alt="" width={960} height={960} className="aspect-[16/9] w-full rounded-oh-card object-cover md:aspect-square" />
-          <div className="flex flex-col gap-1">
-            <h2 className="font-oh-display text-2xl text-oh-heading">{shown.name[lang]}</h2>
-            <p className="text-[15px] leading-relaxed text-oh-subtle">{shown.hint[lang]}</p>
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
+      <PageBand
+        title={tx("Juegos", "Games")}
+        meta={
+          open.online ? (
+            <>
+              <span className="oh-live-dot h-2 w-2 rounded-full bg-oh-live" aria-hidden />
+              {tx("En vivo", "Live")}
+            </>
+          ) : (
+            tx("Fuera del live", "Off air")
+          )
+        }
+        description={tx("Juegos de Ohara chan para la gente del live. Consigue una ficha comprando en el live y juega.", "Ohara chan’s games for everyone in the live. Get a token by buying in the live, then play.")}
+      />
+      <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start lg:gap-10">
+        <div id="tu-ficha" className={cn("flex min-w-0 scroll-mt-24 flex-col gap-6 lg:sticky lg:top-24 lg:order-2", !urgent && "max-lg:order-2")}>
+          {admin ? <AdminNote /> : null}
           {fromLink ? codeForm(false) : null}
           {loading ? (
             <Skeleton className="h-36 w-full rounded-oh-card" />
@@ -219,9 +230,9 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                   </Link>
                 </section>
               ) : null}
-              {fromLink || has || guest ? null : codeForm(door)}
-              {has ? null : <HowToGet open={open} />}
-              {mine && !mine.linked ? <LinkHint /> : null}
+              {fromLink || has || guest || admin ? null : codeForm(door)}
+              {has || admin ? null : <HowToGet open={open} />}
+              {mine && !mine.linked && !admin ? <LinkHint /> : null}
               {rest.length ? (
                 <section className="flex flex-col gap-3" aria-labelledby="mias">
                   <h2 id="mias" className="font-oh-display text-xl text-oh-heading">
@@ -234,8 +245,38 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
             </>
           )}
         </div>
+        <div className="min-w-0 lg:order-1">
+          <GameShowcase open={open} plays={plays} turn={turn} admin={admin} />
+        </div>
       </main>
     </ShopShell>
+  );
+}
+
+/** Solo un ADMIN: juega todo, cuando quiera. */
+function AdminNote() {
+  const { tx } = useI18n();
+  return (
+    <section className="flex flex-col gap-3 rounded-oh-card border border-oh-gold/45 bg-oh-gold-soft p-4 shadow-oh-card md:p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-oh-control bg-oh-surface text-oh-heading">
+          <ShieldCheck className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="font-oh-display text-lg text-oh-heading">{tx("Modo admin", "Admin mode")}</h2>
+          <p className="text-[15px] leading-relaxed text-oh-subtle">
+            {tx(
+              "Juegas todos los juegos las veces que quieras, sin ficha y sin live. Los de 4 jugadores, contra la computadora. Son pruebas: no se guardan ni cuentan en la tabla.",
+              "Play every game as often as you like, no token and no live needed. Four-player games are against the computer. They’re test runs: nothing is saved or counted on the leaderboard.",
+            )}
+          </p>
+        </div>
+      </div>
+      <Link href="/studio/juegos" className={cn(btnGhost, "h-10 self-start")}>
+        <Settings2 className="h-4 w-4" aria-hidden />
+        {tx("Configurar en Studio", "Set up in Studio")}
+      </Link>
+    </section>
   );
 }
 
@@ -295,6 +336,7 @@ function NextPlay({ play, count, online }: { play: MyChestPlay; count: number; o
   return (
     <section className="flex flex-col gap-4 rounded-oh-card border border-oh-gold/45 bg-oh-gold-soft p-4 shadow-oh-card md:p-5">
       <div className="flex flex-col gap-1">
+        <span className="text-[13px] font-semibold text-oh-gold-ink">{GAMES[play.game].name[lang]}</span>
         <h2 className="font-oh-display text-2xl text-oh-heading">
           {halfway
             ? tx("Tu partida sigue abierta", "Your game is still open")

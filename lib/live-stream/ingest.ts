@@ -584,7 +584,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     }
   }
 
-  // «Los dos cofres»: cada unidad del producto del juego = una partida con código (lib/chests).
+  // Juegos de Ohara chan: cada unidad del producto del juego = una partida con código (lib/chests).
   if (newOrderIds.length || result.platformOrders?.backfilled || parsed.orders) {
     try {
       await issuePlaysForOrders();

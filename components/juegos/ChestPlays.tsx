@@ -7,13 +7,13 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { btnGhost, btnInk } from "@/components/shop/kit";
 import { Badge, Button } from "@/components/oh";
 import type { MyChestPlay } from "@/lib/chests";
-import { playHref } from "@/lib/chests/rules";
+import { GAMES, playHref } from "@/lib/chests/rules";
 import { browserTimeZone } from "@/lib/time/localZone";
 import { cn } from "@/lib/utils";
 
-/** Mis partidas de «Los dos cofres» (en /perfil y /cofres): jugar, seguir o ver la repetición. */
+/** Mis partidas de los juegos de Ohara chan (en /perfil y /juegos): jugar, seguir o ver la repetición. */
 export function ChestPlays({ plays, limit = 60 }: { plays: MyChestPlay[]; limit?: number }) {
-  const { tx, locale } = useI18n();
+  const { tx, lang, locale } = useI18n();
   const [all, setAll] = useState(false);
   const shown = all ? plays : plays.slice(0, limit);
   const day = (iso: string) =>
@@ -27,21 +27,28 @@ export function ChestPlays({ plays, limit = 60 }: { plays: MyChestPlay[]; limit?
             <li key={play.code} className="flex items-center justify-between gap-3 px-4 py-3.5 md:px-5">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex items-center gap-2 text-[15px] font-semibold text-oh-heading">
-                  {done || play.status === "PLAYING"
-                    ? play.keys === 1
-                      ? tx("1 cofre", "1 chest")
-                      : tx(`${play.keys} cofres`, `${play.keys} chests`)
-                    : tx("Partida lista", "Game ready")}
+                  {done || play.status === "PLAYING" ? GAMES[play.game].score(play.keys)[lang] : tx("Partida lista", "Game ready")}
                   {play.source === "tiebreak" ? <Badge tone="gold">{tx("Desempate", "Tiebreaker")}</Badge> : null}
                 </span>
                 <span className="text-[13px] text-oh-subtle">
+                  {GAMES[play.game].name[lang]}
+                  {" · "}
                   {day(play.createdAt)}
                   {" · "}
-                  {done ? tx("Terminada", "Finished") : play.status === "PLAYING" ? tx("Se quedó a medias", "Left halfway") : tx("Sirve una vez", "Works once")}
+                  {done ? tx("Terminada", "Finished") : play.status === "PLAYING" ? (play.game === "tren" ? tx("A medias: sigue antes de 15 min", "Halfway: resume within 15 min") : tx("Se quedó a medias", "Left halfway")) : tx("Sirve una vez", "Works once")}
                 </span>
+                {play.prize ? (
+                  <span className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-oh-gold-ink">
+                    {play.prize.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={play.prize.image} alt="" loading="lazy" className="h-10 w-7 shrink-0 rounded-[3px] object-cover" />
+                    ) : null}
+                    <span className="min-w-0">{tx(`Te ganaste ${play.prize.name} ${play.prize.code}`, `You won ${play.prize.name} ${play.prize.code}`)}</span>
+                  </span>
+                ) : null}
               </div>
-              {/* <a>, no <Link>: el juego es una página aparte (public/juegos/cofres). */}
-              <a href={playHref(play.code)} className={cn(done ? btnGhost : btnInk, "h-11 shrink-0")}>
+              {/* <a>, no <Link>: el juego es una página aparte (public/juegos/). */}
+              <a href={playHref(play)} className={cn(done ? btnGhost : btnInk, "h-11 shrink-0")}>
                 {done ? <RotateCcw className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />}
                 {done ? tx("Repetición", "Replay") : play.status === "PLAYING" ? tx("Seguir", "Resume") : tx("Jugar", "Play")}
               </a>

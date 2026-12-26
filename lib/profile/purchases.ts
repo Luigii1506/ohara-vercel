@@ -1,3 +1,4 @@
+import { isPurchase } from "@/lib/sales/packing";
 import { dayIn } from "@/lib/time/shopZone";
 import prisma from "@/lib/prisma";
 import type { Sale } from "@/lib/sales/center";
@@ -82,7 +83,7 @@ export async function purchaseHistoryOf(sales: Sale[], ps: PalmstreetAccounts, t
   const palmstreetOrders = new Set<string>();
 
   for (const sale of sales) {
-    if (sale.flag === "no_card" || sale.channel === "reward") continue;
+    if (sale.flag === "no_card" || !isPurchase(sale)) continue;
     const day = dayOf(sale.at);
     const orderId = sale.orderNumber ?? sale.key;
     allOrders.add(orderId);

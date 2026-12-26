@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Eye, Gift, KeyRound, MonitorPlay, Power, RotateCcw, Send, SlidersHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
-import { GiftDrawer } from "@/components/cofres/studio/GiftDrawer";
-import { SettingsDrawer } from "@/components/cofres/studio/SettingsDrawer";
-import { chestApi, chests, codeMessage, errorText, handle, liveLabel, sinceLabel } from "@/components/cofres/studio/shared";
+import { Copy, Eye, Gamepad2, Gift, MonitorPlay, Power, RotateCcw, Send, SlidersHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { GiftDrawer } from "@/components/juegos/studio/GiftDrawer";
+import { SettingsDrawer } from "@/components/juegos/studio/SettingsDrawer";
+import { chestApi, codeMessage, errorText, handle, liveLabel, score, sinceLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
 import { extensionCanMessage, extensionVersion, sendPalmstreetMessage } from "@/components/shipping/extensionBridge";
@@ -28,13 +28,13 @@ import {
   STUDIO_TR,
 } from "@/components/studio/ui";
 import type { ChestBoard, ChestPerson, OwnerChestPlay } from "@/lib/chests";
-import { demoHref, isPlayingNow, watchHref } from "@/lib/chests/rules";
+import { GAMES, GAME_KEYS, demoHref, isPlayingNow, watchHref, type GameKey } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
 /**
- * Studio → Los dos cofres (dueño 2026-12-25): la tabla de UN live (gana quien abra más cofres), ver cada partida en vivo o
- * repetida (el mismo juego, al lado), dar partidas extra o de desempate, prender/apagar y ajustes (producto, Ohara chan).
+ * Studio → Juegos (dueño 2026-12-25): la tabla de UN juego en UN live, ver cada partida en vivo o repetida (el mismo juego, al
+ * lado), dar partidas extra o de desempate, qué juego dan las compras y sus ajustes. Las cartas de premio: PrizesClient.
  */
 
 const POLL_MS = 4000;
@@ -48,14 +48,18 @@ export default function ChestsStudioClient() {
   const [drawer, setDrawer] = useState<"gift" | "settings" | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [busy, setBusy] = useState(false);
-  const wanted = useRef<string | null>(null);
+  /** Lo que eligió el dueño; null = lo que diga el servidor (el juego de las compras, el live al aire). */
+  const wanted = useRef<{ live: string | null; game: GameKey | null }>({ live: null, game: null });
   const desktop = useIsDesktopNow();
 
   const load = useCallback(async () => {
     const asked = wanted.current;
     try {
-      const next = await chestApi<ChestBoard>(asked ? `?live=${encodeURIComponent(asked)}` : "");
-      // Cambió de live mientras llegaba: esta respuesta ya no es la que pidió.
+      const query = new URLSearchParams();
+      if (asked.live) query.set("live", asked.live);
+      if (asked.game) query.set("game", asked.game);
+      const next = await chestApi<ChestBoard>(`?${query}`);
+      // Cambió de live o de juego mientras llegaba: esta respuesta ya no es la que pidió.
       if (asked !== wanted.current) return;
       setBoard(next);
       setError(null);
@@ -70,8 +74,15 @@ export default function ChestsStudioClient() {
   }, [load]);
 
   const pickLive = (id: string) => {
-    wanted.current = id;
+    wanted.current = { ...wanted.current, live: id };
     setLiveId(id);
+    setScreen(null);
+    void load();
+  };
+
+  const pickGame = (game: GameKey) => {
+    wanted.current = { live: null, game };
+    setLiveId(null);
     setScreen(null);
     void load();
   };
@@ -92,7 +103,10 @@ export default function ChestsStudioClient() {
 
   if (!board) return <StudioPage>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</StudioPage>;
 
-  const { settings, rows, tied, winner } = board;
+  const { settings, game, rows, tied, winner } = board;
+  const gameName = GAMES[game].name.es;
+  /** Las compras dan partida de ESTE juego. */
+  const on = settings.enabled && settings.game === game;
   const personOf = new Map(board.people.map((p) => [p.id, p]));
   const nameOf = (row: ChestBoard["rows"][number]) => handle(personOf.get(row.customerId), row.plays);
   const plays = rows.flatMap((row) => row.plays);
@@ -147,11 +161,11 @@ export default function ChestsStudioClient() {
             key={play.id}
             play={play}
             live={isPlayingNow(play, board.serverNow)}
-            watching={screen?.src === watchHref(play.id)}
+            watching={screen?.src === watchHref(play)}
             busy={busy}
             inObs={onAir ? onAir.playId === play.id : null}
             onObs={() => (onAir?.playId === play.id ? obs({ playId: null }) : obs({ playId: play.id }))}
-            onWatch={() => setScreen({ title: name, src: watchHref(play.id) })}
+            onWatch={() => setScreen({ title: name, src: watchHref(play) })}
             onSend={() => void act(() => send(play, person, name))}
             onCopy={() =>
               void act(async () => {
@@ -176,7 +190,9 @@ export default function ChestsStudioClient() {
       <StudioToolbar
         className="max-sm:flex-col max-sm:items-stretch"
         left={
-          board.lives.length ? (
+          <>
+            <StudioSegmented value={game} onChange={pickGame} options={GAME_KEYS.map((value) => ({ value, label: GAMES[value].name.es }))} />
+            {board.lives.length ? (
             <StudioSelect aria-label="Live" value={liveId ?? board.liveId ?? ""} onChange={(e) => pickLive(e.target.value)} className="w-full sm:w-auto sm:min-w-[190px]">
               {board.lives.map((live) => (
                 <option key={live.id} value={live.id}>
@@ -185,14 +201,15 @@ export default function ChestsStudioClient() {
                 </option>
               ))}
             </StudioSelect>
-          ) : null
+            ) : null}
+          </>
         }
         right={
           <>
             <StudioButton onClick={() => setDrawer("settings")}>
               <SlidersHorizontal className="h-4 w-4" /> Ajustes
             </StudioButton>
-            <StudioButton variant={settings.enabled ? "primary" : "secondary"} onClick={() => setDrawer("gift")}>
+            <StudioButton variant={on ? "primary" : "secondary"} onClick={() => setDrawer("gift")}>
               <Gift className="h-4 w-4" /> Dar partidas
             </StudioButton>
           </>
@@ -202,20 +219,20 @@ export default function ChestsStudioClient() {
       <StudioAlerts
         alerts={[
           ...(error ? [{ key: "error", tone: "danger" as const, content: error }] : []),
-          ...(winner ? [{ key: "winner", tone: "success" as const, content: <b>Ganó {nameOf(winner)} con {chests(winner.best ?? 0)}.</b> }] : []),
+          ...(winner ? [{ key: "winner", tone: "success" as const, content: <b>Ganó {nameOf(winner)} con {score(game, winner.best ?? 0)}.</b> }] : []),
           ...(tieOpen
             ? [
                 {
                   key: "tie",
                   tone: "warning" as const,
-                  content: `Empate en primer lugar con ${chests(tied[0].best ?? 0)}: ${tied.map(nameOf).join(", ")}.`,
+                  content: `Empate en primer lugar con ${score(game, tied[0].best ?? 0)}: ${tied.map(nameOf).join(", ")}.`,
                   action: (
                     <StudioButton
                       size="sm"
                       disabled={busy}
                       onClick={() =>
                         void act(async () => {
-                          await chestApi("", { op: "gift", source: "tiebreak", liveId: board.liveId, customerIds: tied.map((row) => row.customerId) });
+                          await chestApi("", { op: "gift", game, source: "tiebreak", liveId: board.liveId, customerIds: tied.map((row) => row.customerId) });
                           return "Listo: cada quien tiene su partida de desempate. Mándales su código desde la tabla.";
                         })
                       }
@@ -226,34 +243,50 @@ export default function ChestsStudioClient() {
                 },
               ]
             : []),
+          ...(game === "tren" && !board.prizesLeft
+            ? [
+                {
+                  key: "prizes",
+                  tone: "neutral" as const,
+                  content: "Sin cartas de premio la vía dorada no sale: solo se juntan berries.",
+                  action: (
+                    <Link href="/studio/juegos/cartas" className="font-semibold text-st-ink underline underline-offset-2">
+                      Elegir cartas
+                    </Link>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       <StudioCard className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
         <div className="flex min-w-[200px] flex-1 items-center gap-3">
-          <Power className={cn("h-5 w-5 shrink-0", settings.enabled ? "text-st-ok-ink" : "text-st-subtle")} />
+          <Power className={cn("h-5 w-5 shrink-0", on ? "text-st-ok-ink" : "text-st-subtle")} />
           <div className="flex min-w-0 flex-col">
             <span className="flex items-center gap-2 text-sm font-semibold text-st-ink">
-              Las compras dan partida
-              <StudioBadge tone={settings.enabled ? "success" : "neutral"}>{settings.enabled ? "Prendido" : "Apagado"}</StudioBadge>
+              Las compras dan partida de «{gameName}»
+              <StudioBadge tone={on ? "success" : "neutral"}>{on ? "Prendido" : "Apagado"}</StudioBadge>
             </span>
             <span className="text-xs text-st-subtle">
-              {settings.enabled && settings.enabledAt
+              {on && settings.enabledAt
                 ? `Cuentan las compras de «${settings.productMatch}» desde ${sinceLabel(settings.enabledAt)}`
-                : `Al prenderlo, solo cuentan las compras nuevas de «${settings.productMatch}».`}
+                : settings.enabled
+                  ? `Ahora dan partida de «${GAMES[settings.game].name.es}». Si prendes este, las nuevas dan de este.`
+                  : `Al prenderlo, solo cuentan las compras nuevas de «${settings.productMatch}».`}
             </span>
           </div>
         </div>
         <StudioButton
-          variant={settings.enabled ? "secondary" : "primary"}
+          variant={on ? "secondary" : "primary"}
           disabled={busy}
           onClick={() =>
             void act(async () => {
-              await chestApi("", { op: "settings", enabled: !settings.enabled });
-              return settings.enabled ? "Apagado: las compras ya no dan partida. Los códigos que ya diste siguen sirviendo." : null;
+              await chestApi("", { op: "settings", enabled: !on, ...(on ? {} : { game }) });
+              return on ? "Apagado: las compras ya no dan partida. Los códigos que ya diste siguen sirviendo." : null;
             })
           }
         >
-          {settings.enabled ? "Apagar" : "Prender"}
+          {on ? "Apagar" : "Prender"}
         </StudioButton>
       </StudioCard>
       {onAir ? (
@@ -299,7 +332,7 @@ export default function ChestsStudioClient() {
             <>
               <StudioStatStrip
                 items={[
-                  { label: winner ? "Ganó" : "Va ganando", value: leader ? (tied.length ? "Empate" : nameOf(leader)) : "Nadie todavía", sub: leader ? chests(leader.best ?? 0) : undefined, tone: leader ? "gold" : undefined },
+                  { label: winner ? "Ganó" : "Va ganando", value: leader ? (tied.length ? "Empate" : nameOf(leader)) : "Nadie todavía", sub: leader ? score(game, leader.best ?? 0) : undefined, tone: leader ? "gold" : undefined },
                   { label: "Partidas", value: plays.length, sub: board.pending ? `${board.pending} sin terminar` : "Todas jugadas" },
                   { label: "Jugando ahora", value: now.length, tone: now.length ? "live" : undefined },
                 ]}
@@ -310,7 +343,7 @@ export default function ChestsStudioClient() {
                     <tr>
                       <th className={cn(STUDIO_TH, "w-14")}>Lugar</th>
                       <th className={STUDIO_TH}>Persona</th>
-                      <th className={STUDIO_TH}>Cofres</th>
+                      <th className={STUDIO_TH}>{game === "tren" ? "Berries" : "Cofres"}</th>
                       <th className={STUDIO_TH}>Partidas</th>
                     </tr>
                   </thead>
@@ -321,7 +354,7 @@ export default function ChestsStudioClient() {
                         <td className={STUDIO_TD}>{who(row)}</td>
                         <td className={STUDIO_TD}>
                           <div className="flex flex-col">
-                            <span className="text-base font-semibold tabular-nums text-st-ink">{row.best ?? "—"}</span>
+                            <span className="text-base font-semibold tabular-nums text-st-ink">{row.best?.toLocaleString("es-MX") ?? "—"}</span>
                             {tiebreaks(row)}
                           </div>
                         </td>
@@ -338,7 +371,7 @@ export default function ChestsStudioClient() {
                         <span className={cn("w-5 shrink-0 text-lg", placeCls(row))}>{row.place ?? "—"}</span>
                         <div className="min-w-0 flex-1">{who(row)}</div>
                         <div className="flex shrink-0 flex-col items-end">
-                          <span className="font-semibold tabular-nums text-st-ink">{row.best === null ? "—" : chests(row.best)}</span>
+                          <span className="font-semibold tabular-nums text-st-ink">{row.best === null ? "—" : score(game, row.best)}</span>
                           {tiebreaks(row)}
                         </div>
                       </div>
@@ -351,9 +384,9 @@ export default function ChestsStudioClient() {
           ) : (
             <StudioCard>
               <StudioEmpty
-                icon={KeyRound}
-                title="Nadie tiene partida en este live"
-                description={settings.enabled ? "Cuando alguien compre el producto del juego, sale aquí solo." : "Préndelo arriba o dale una partida a quien quieras."}
+                icon={Gamepad2}
+                title={board.liveId ? "Nadie tiene partida en este live" : "Todavía no hay partidas de este juego"}
+                description={on ? "Cuando alguien compre el producto del juego, sale aquí solo." : "Préndelo arriba o dale una partida a quien quieras."}
               />
             </StudioCard>
           )}
@@ -363,6 +396,7 @@ export default function ChestsStudioClient() {
 
       <GiftDrawer
         open={drawer === "gift"}
+        game={game}
         liveId={board.liveId}
         liveName={board.lives.find((l) => l.id === board.liveId) ?? null}
         onClose={() => setDrawer(null)}
@@ -374,12 +408,13 @@ export default function ChestsStudioClient() {
       />
       <SettingsDrawer
         open={drawer === "settings"}
+        game={game}
         settings={settings}
         onClose={() => setDrawer(null)}
         onSaved={() => void load()}
-        onTry={(model) => {
+        onTry={(tried) => {
           setDrawer(null);
-          setScreen({ title: "Prueba (no se guarda)", src: demoHref(model) });
+          setScreen({ title: "Prueba (no se guarda)", src: demoHref(game, tried.model, tried.prizeLevel) });
         }}
       />
     </StudioPage>
@@ -424,7 +459,8 @@ function PlayLine({
         ) : (
           <>
             {live ? <StudioBadge tone="live">Jugando</StudioBadge> : play.status === "PLAYING" ? <StudioBadge tone="warning">A medias</StudioBadge> : null}
-            <span className="tabular-nums text-st-text">{chests(play.keys)}</span>
+            <span className="tabular-nums text-st-text">{score(play.game, play.keys)}</span>
+            {play.prize ? <StudioBadge tone="gold">Ganó {play.prize.code}</StudioBadge> : null}
           </>
         )}
       </div>
@@ -470,7 +506,7 @@ function Phone({ screen, onClose }: { screen: Screen; onClose: () => void }) {
         </StudioIconButton>
       </div>
       {/* `key`: cambiar solo lo que va después del # no recarga el iframe. */}
-      <iframe key={screen.src} src={screen.src} title={`Los dos cofres: ${screen.title}`} allow="autoplay" className="min-h-0 w-full flex-1 bg-black lg:h-[660px] lg:flex-none" />
+      <iframe key={screen.src} src={screen.src} title={`Juego: ${screen.title}`} allow="autoplay" className="min-h-0 w-full flex-1 bg-black lg:h-[660px] lg:flex-none" />
     </div>
   );
 }

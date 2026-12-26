@@ -4,7 +4,7 @@ import { timeZoneHeaders } from "@/lib/time/localZone";
 import Link from "next/link";
 import { forwardRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Clock, KeyRound, Link2 } from "lucide-react";
+import { ChevronRight, Clock, Gamepad2, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/app/context/UserContext";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -16,7 +16,7 @@ import type { PendingReward, PendingRewards } from "@/lib/berries/pending";
  *   · Tarjeta arriba del menú: «+55 ฿ por reclamar», qué es y si algo se pierde pronto (los lives a las 48 h).
  *   · «+55 ฿» junto a «Mi perfil».
  * Sin Palmstreet vinculado: sin punto (no puede reclamar nada); la tarjeta le invita a vincular.
- * También avisa si tiene partidas de «Los dos cofres» (dueño 2026-12-25): el mismo punto, su tarjeta y «1 partida» en el menú.
+ * También avisa si tiene partidas de los juegos (dueño 2026-12-25): el mismo punto, su tarjeta y «1 partida» en el menú.
  * Una sola consulta para todos (TanStack Query): /perfil la refresca al reclamar.
  */
 
@@ -83,7 +83,7 @@ export function RewardPill({ className }: { className?: string }) {
 const gamesLabel = (n: number, tx: (es: string, en: string) => string) =>
   n === 1 ? tx("1 partida", "1 game") : tx(`${n} partidas`, `${n} games`);
 
-/** «1 partida» junto a «Los dos cofres». */
+/** «1 partida» junto a «Juegos». */
 export function ChestPill({ className }: { className?: string }) {
   const pending = usePendingRewards();
   const { tx } = useI18n();
@@ -104,7 +104,7 @@ export const ChestsCallout = forwardRef<
   return (
     <Link
       ref={ref}
-      href="/cofres"
+      href="/juegos"
       className={cn(
         "oh-press group flex items-center gap-3 rounded-oh-card border border-oh-gold/45 bg-oh-gold-soft p-3 transition-shadow hover:shadow-[0_8px_22px_-12px_rgb(var(--oh-gold)/0.8)]",
         className,
@@ -112,13 +112,13 @@ export const ChestsCallout = forwardRef<
       {...props}
     >
       <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-oh-gold text-oh-on-gold">
-        <KeyRound className="h-5 w-5" />
+        <Gamepad2 className="h-5 w-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[14.5px] font-bold leading-tight text-oh-heading">
           {tx(`Tienes ${gamesLabel(count, tx)} por jugar`, `You have ${gamesLabel(count, tx)} to play`)}
         </span>
-        <span className="text-[12.5px] leading-snug text-oh-subtle">{tx("Los dos cofres", "Two Chests")}</span>
+        <span className="text-[12.5px] leading-snug text-oh-subtle">{tx("Juega con Ohara chan", "Play with Ohara chan")}</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-oh-gold-ink transition-transform group-hover:translate-x-0.5" aria-hidden />
     </Link>

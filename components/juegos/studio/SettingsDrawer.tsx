@@ -2,26 +2,28 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Play, X } from "lucide-react";
-import { chestApi, errorText } from "@/components/cofres/studio/shared";
+import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioField, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, type ChestModel } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, type GameKey } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
-/** Producto de Palmstreet que da partida, qué Ohara chan atiende. Todo se guarda solo. (Prender y apagar: en la página.) */
+/** Producto de Palmstreet que da partida y lo propio de cada juego. Todo se guarda solo. (Prender y apagar: en la página.) */
 export function SettingsDrawer({
   open,
+  game,
   settings,
   onClose,
   onSaved,
   onTry,
 }: {
   open: boolean;
+  game: GameKey;
   settings: ChestSettings;
   onClose: () => void;
   onSaved: () => void;
-  onTry: (model: ChestModel) => void;
+  onTry: (settings: ChestSettings) => void;
 }) {
   const [draft, setDraft] = useState(settings);
   const [found, setFound] = useState<{ name: string; orders: number; plays: number }[] | null>(null);
@@ -67,13 +69,13 @@ export function SettingsDrawer({
     <BaseDrawer isOpen={open} onClose={onClose} desktopModal desktopMaxWidth="max-w-lg">
       <div className="flex max-h-[80vh] flex-col gap-5 overflow-y-auto p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold text-st-ink">Ajustes del juego</h2>
+          <h2 className="text-lg font-semibold text-st-ink">Ajustes de «{GAMES[game].name.es}»</h2>
           <StudioIconButton label="Cerrar" onClick={onClose}>
             <X className="h-4 w-4" />
           </StudioIconButton>
         </div>
 
-        <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre. Cada sobre comprado da una partida («3 Sobres» = 3).">
+        <StudioField label="Producto en Palmstreet" hint="Vale para los dos juegos. Escribe una parte del nombre. Cada sobre comprado da una partida («3 Sobres» = 3).">
           <StudioInput value={draft.productMatch} maxLength={80} placeholder="Ej. Sobre de One Piece TCG" onChange={(e) => setDraft((prev) => ({ ...prev, productMatch: e.target.value }))} />
         </StudioField>
         {found ? (
@@ -97,6 +99,7 @@ export function SettingsDrawer({
 
         {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
 
+        {game === "cofres" ? (
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-st-text">¿Quién atiende?</span>
           <div role="radiogroup" aria-label="¿Quién atiende?" className="grid grid-cols-2 gap-2.5">
@@ -129,7 +132,9 @@ export function SettingsDrawer({
           </div>
         </div>
 
-        <StudioButton size="lg" onClick={() => onTry(draft.model)}>
+        ) : null}
+
+        <StudioButton size="lg" onClick={() => onTry(draft)}>
           <Play className="h-4 w-4" /> Probar el juego
         </StudioButton>
       </div>

@@ -1,7 +1,7 @@
 // Los dos cofres. Ohara chan atiende; un cofre trae la llave. El cuarto y su luz vienen de Blender.
 // Fuentes de los modelos: carpeta aparte «ohara-juego-prototipo» (blender/*.py). Reglas y servidor: lib/chests/ (AGENTS.md).
 //   index.html#c=CÓDIGO  jugar una partida: el servidor decide dónde está la llave DESPUÉS de elegir
-//   index.html#ver=ID    Studio: verla en vivo o repetida (solo ADMIN: lee /api/admin/cofres)
+//   index.html#ver=ID    Studio: verla en vivo o repetida (solo ADMIN: lee /api/admin/juegos)
 //     …&obs=TOKEN[&s=1][&q=1]  dentro del overlay de OBS: sin botones, con sonido (s), y si la persona se va deja su lugar (q)
 //   index.html#prueba=1&m=nueva|primera  sin guardar nada (para que el dueño la vea)
 import * as THREE from "three";
@@ -16,7 +16,7 @@ const dice = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); r
 const Q = new URLSearchParams(location.hash.slice(1)), CODE = Q.get("c"), WATCH = Q.get("ver"), DEMO = !CODE && !WATCH, OBS = WATCH && Q.get("obs");
 /** Al overlay (components/live-overlay/scenes/Chests.tsx): "ready" = ya se ve; "done" = terminó. */
 const tell = (cofres) => { if (OBS) parent.postMessage({ cofres }, location.origin); };
-if (DEMO && !Q.has("prueba")) location.replace("/cofres");
+if (DEMO && !Q.has("prueba")) location.replace("/juegos");
 const chosen = /(?:^|; )ohara-lang=(es|en)/.exec(document.cookie)?.[1] ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en"), EN = CODE && chosen === "en", T = (es, en) => (EN ? en : es);
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; }
 if (WATCH || DEMO) document.documentElement.classList.add("ver"); if (OBS) document.documentElement.classList.add("obs");
@@ -93,7 +93,7 @@ function ghost() { const m = replay[round - 1]; if (!m) { if (!live) finish(); r
 function finish(quiet = false) {
   mode = "over"; const record = DEMO && !replay && keys > best; if (record) { best = keys; store.set("ohara-cofres-mejor", String(best)); }
   dealt(); tally(false); $("res").hidden = false; $("pts").textContent = keys; $("det").textContent = `${noun(keys)}${DEMO ? ` · ${record ? "¡Nuevo récord!" : `Tu récord: ${best}`}` : WATCH ? ` · @${owner}` : ""}`; $("rep").hidden = true; $("how").hidden = true; const see = [T("Ver repetición", "Watch the replay"), () => play(log)];
-  if (DEMO) button("Jugar otra vez", () => play(), ...(log.length ? see : [])); else if (WATCH) button(...see); else button(T("Mis partidas", "My games"), () => (location.href = "/cofres"), ...see);
+  if (DEMO) button("Jugar otra vez", () => play(), ...(log.length ? see : [])); else if (WATCH) button(...see); else button(T("Mis partidas", "My games"), () => (location.href = "/juegos"), ...see);
   if (record || (!DEMO && !replay && !quiet && keys >= 5)) { say(record ? "¡Tu mejor partida!" : T(`¡${many(keys)}! Tu marcador ya quedó guardado.`, `${many(keys)}! Your score is saved.`)); does("dance", "stars", 5); audio.sfx("win"); party(6); }
   else { say(DEMO ? (keys ? "¡Bien jugado! ¿Otra?" : "Hoy no quiso salir. ¿Otra?") : WATCH ? `@${owner} abrió ${many(keys)}.` : keys ? T("¡Bien jugado! Tu marcador ya quedó guardado.", "Well played! Your score is saved.") : T("Hoy no quiso salir la llave.", "The key didn’t show up today.")); does(keys ? "wave" : "idle", keys ? "happy" : "cry", 3); }
   replay = null; live = false; if (OBS) later(6, () => tell("done"));
@@ -161,7 +161,7 @@ let last = 0, slow = 0, count = 0; function loop(ms) { requestAnimationFrame(loo
 const MODELS = { nueva: { url: "chan2.glb", y: 1.18, size: 1.12 }, primera: { url: "chan.glb", y: 1.05, size: 1 } }; // las dos Ohara chan: el dueño elige en Studio → Cofres
 const add = "varying vec2 u;uniform float k,t;void main(){", vtx = "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 try {
-  const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/cofres?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; owner = game.name; log = game.log;
+  const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/juegos?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; owner = game.name; log = game.log;
   let done = 0; const step = (p) => p.then((r) => { $("bar").firstElementChild.style.width = `${8 + (++done / 6) * 92}%`; return r; }), tex = (f) => step(new THREE.TextureLoader().loadAsync(f)).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; return x; });
   const steps = new THREE.DataTexture(new Uint8Array([140, 205, 255]), 3, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
   const [shop, near, far, box, girl] = await Promise.all([step(new GLTFLoader().loadAsync("tienda.glb")), tex("cerca.webp"), tex("fondo.webp"), tex("cofre.webp"), step(loadChan(model.url, steps)), document.fonts.load('30px "Lilita One"').catch(() => null)]);

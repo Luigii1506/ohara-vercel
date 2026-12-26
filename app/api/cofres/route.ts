@@ -1,16 +1,13 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth-helpers";
-import { ChestError, openPlay, pickChest, playsOfCustomer, startPlay, touchPlay } from "@/lib/chests";
+import { ChestError, openPlay, pickChest, startPlay, touchPlay } from "@/lib/chests";
 import { langFromRequest } from "@/lib/i18n/server";
 import { tx } from "@/lib/i18n/lang";
-import { existingWebCustomerId, linkedPalmstreetOf } from "@/lib/profile/link";
 import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
 
 /**
- * «Los dos cofres» (público).
- *   GET                              → mis partidas (con sesión)
+ * «Los dos cofres» (público). Mis partidas: /api/juegos.
  *   POST op: open  { code }          → la partida: nombre, estado, lo jugado y qué Ohara chan atiende
  *        op: start { code }          → «Jugar»
  *        op: pick  { code, round, i, wait } → abrir un cofre; la llave se sortea aquí, después de elegir
@@ -20,14 +17,6 @@ import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
-
-export async function GET() {
-  const auth = await getAuthenticatedUser();
-  if (!auth.success || !auth.user) return json({ plays: [], linked: false }, 401);
-  const customerId = await existingWebCustomerId(auth.user.id as number);
-  const [plays, linked] = await Promise.all([customerId ? playsOfCustomer(customerId) : [], linkedPalmstreetOf(customerId)]);
-  return json({ plays, linked: linked.length > 0 });
-}
 
 export async function POST(request: NextRequest) {
   const lang = langFromRequest(request);

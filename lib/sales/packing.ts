@@ -3,7 +3,10 @@
  * Lo del stream se vende y se prepara en el momento (por fuera): aquí es solo informativo y queda listo para la guía,
  * así que nunca está «por empacar». Puro (sin BD): lo usan el panel y el servidor.
  */
-export type PackingChannel = "stream" | "mystery" | "folder" | "reward";
+export type PackingChannel = "stream" | "mystery" | "folder" | "reward" | "game";
+
+/** Lo que se regala (canje de Berries, carta ganada en un juego) se empaca y envía, pero no es una compra. */
+export const isPurchase = (sale: { channel: PackingChannel }) => sale.channel !== "reward" && sale.channel !== "game";
 
 export const tracksPacking = (channel: PackingChannel) => channel !== "stream";
 

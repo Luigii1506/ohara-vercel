@@ -4,7 +4,7 @@ import { chestsDone } from "@/lib/chests/obs";
 import { isLiveOverlayTokenValid } from "@/lib/live-overlay/token";
 
 /**
- * «Los dos cofres» dentro del overlay (con el token del overlay; OBS no tiene sesión).
+ * Los juegos de Ohara chan dentro del overlay (con el token del overlay; OBS no tiene sesión).
  *   GET  ?token&play=<id>     → la partida para verla (nunca su código)
  *   POST { token, shownAt }   → OBS terminó de enseñarla: entra la que sigue o se quita
  */

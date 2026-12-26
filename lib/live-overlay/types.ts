@@ -143,7 +143,7 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "gallery",
   // Chat de Palmstreet + TikTok en pantalla (Efectos; lib/live-overlay/unifiedChat.ts): props = ajustes.
   "chat",
-  // «Los dos cofres»: la partida que se ve en OBS (lib/chests/obs.ts); props = ChestsOnAir.
+  // Juegos de Ohara chan: la partida que se ve en OBS (lib/chests/obs.ts); props = ChestsOnAir.
   "chests",
 ] as const;
 

@@ -6,7 +6,7 @@
 
 export const STUDIO_HOME = "/studio/en-vivo";
 
-export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "cofres" | "berries" | "notificaciones" | "archivos" | "historial" | "muse" | "ajustes";
+export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "juegos" | "berries" | "notificaciones" | "archivos" | "historial" | "muse" | "ajustes";
 
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
@@ -52,8 +52,18 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   { key: "mystery", group: "live", href: "/studio/mystery", label: "Mystery 24/7", hint: "Pools, sorteos, empaque y salud", mobile: true },
   // Rey de los Piratas + 4 Yonko: qué sale en el stream cuando compran o entran (dueño 2026-12-19).
   { key: "ranking", group: "live", href: "/studio/ranking", label: "Ranking", hint: "Rey de los Piratas y Yonko: su momento en el stream al comprar o entrar" },
-  // «Los dos cofres»: juego que se vende en Palmstreet, un ganador por live (dueño 2026-12-25).
-  { key: "cofres", group: "live", href: "/studio/cofres", label: "Los dos cofres", hint: "Quién va ganando, ver las partidas en vivo o repetidas, y dar códigos" },
+  // Juegos de Ohara chan que se ganan comprando en Palmstreet: un ganador por live y cartas físicas de premio (dueño 2026-12-25).
+  {
+    key: "juegos",
+    group: "live",
+    href: "/studio/juegos",
+    label: "Juegos",
+    hint: "Quién va ganando, ver las partidas en vivo o repetidas, dar códigos y elegir las cartas de premio",
+    tabs: [
+      { href: "/studio/juegos", label: "Partidas" },
+      { href: "/studio/juegos/cartas", label: "Cartas de premio", short: "Cartas" },
+    ],
+  },
   { key: "muse", group: "live", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },
   {
     key: "pedidos",

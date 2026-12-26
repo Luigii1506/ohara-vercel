@@ -1712,7 +1712,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
         {/* Carrusel de fotos con @usuario en la esquina que diga el dueño (Efectos → Carrusel de fotos) */}
         <GalleryScene scenes={state.scenes} className={hudFont.className} />
 
-        {/* «Los dos cofres»: la partida que se está jugando (Studio → Los dos cofres → En OBS) */}
+        {/* Juegos de Ohara chan: la partida que se está jugando (Studio → Juegos → En OBS) */}
         <ChestsScene
           scenes={state.scenes}
           token={token}

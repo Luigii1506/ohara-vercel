@@ -2998,7 +2998,7 @@ model PushNotice {
   @@index([userId, createdAt])
 }
 
-/// «Los dos cofres» (dueño 2026-12-25): ajustes (id=1). Ver lib/chests/.
+/// Juegos de Ohara chan (dueño 2026-12-25): ajustes (id=1). Ver lib/chests/.
 model ChestGameSettings {
   id           Int       @id @default(1)
   /// Prendido = cada compra del producto da una partida.
@@ -3007,14 +3007,21 @@ model ChestGameSettings {
   enabledAt    DateTime?
   /// Texto que trae el nombre del producto en Palmstreet.
   productMatch String    @default("")
-  /// Qué Ohara chan atiende: "nueva" | "primera".
+  /// Qué Ohara chan atiende (cofres): "nueva" | "primera".
   model        String    @default("nueva")
+  /// Qué juego dan las compras: "cofres" | "tren".
+  game         String    @default("cofres")
+  /// «El expreso del tesoro»: qué tan difícil es la ruta de la carta (1–3) y cuántas veces se puede intentar por partida.
+  prizeLevel   Int       @default(2)
+  prizeChances Int       @default(1)
   updatedAt    DateTime  @updatedAt
 }
 
-/// Una partida de «Los dos cofres»: un código de un solo uso con todo lo que pasó (se repite igual).
+/// Una partida de un juego de Ohara chan: un código de un solo uso con todo lo que pasó (se repite igual).
 model ChestPlay {
   id         Int       @id @default(autoincrement())
+  /// "cofres" (Los dos cofres) | "tren" (El expreso del tesoro)
+  game       String    @default("cofres")
   /// 8 letras/números sin guion (se enseña ABCD-EFGH).
   code       String    @unique
   /// Cliente (lib/customers); se mueve al unir.
@@ -3029,11 +3036,15 @@ model ChestPlay {
   liveId     String?
   /// "READY" | "PLAYING" | "DONE"
   status     String    @default("READY")
-  /// Cofres elegidos y cuántos traían la llave (el marcador).
+  /// Cofres: elegidos. Tren: movimientos guardados. Es el candado para no guardar dos veces.
   picks      Int       @default(0)
+  /// El marcador: cofres con llave, o berries.
   keys       Int       @default(0)
-  /// [{ i, side, wait }] por ronda: qué cofre tocó, dónde estaba la llave y cuánto lo pensó.
+  /// Cofres: [{ i, side, wait }] por ronda. Tren: [[cuadro, lado]] por movimiento.
   log        Json      @default("[]")
+  /// Tren: { seed, level, chances, prize, seat } con lo que se armó al empezar, y hasta qué cuadro va.
+  setup      Json?
+  ticks      Int       @default(0)
   createdAt  DateTime  @default(now())
   startedAt  DateTime?
   /// Último latido o jugada (para «Jugando ahora»).
@@ -3045,4 +3056,25 @@ model ChestPlay {
   @@index([liveId, createdAt])
   @@index([customerId])
   @@index([orderId])
+}
+
+/// Carta física que se puede ganar en «El expreso del tesoro» (dueño 2026-12-25): una fila por copia. Ver lib/chests/prizes.ts.
+model GamePrize {
+  id         Int       @id @default(autoincrement())
+  cardId     Int
+  name       String
+  code       String
+  imageUrl   String?
+  /// "AVAILABLE" | "HELD" (en juego en una partida) | "WON"
+  status     String    @default("AVAILABLE")
+  /// La partida que la tiene en juego o que la ganó.
+  playId     Int?
+  /// Quién se la ganó (Cliente; se mueve al unir).
+  customerId Int?
+  wonAt      DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([status, cardId])
+  @@index([customerId])
+  @@index([playId])
 }

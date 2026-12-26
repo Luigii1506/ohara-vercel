@@ -67,7 +67,7 @@ function seats() {
   room.seats.forEach((s, i) => {
     const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
     g.bones.hat?.scale.setScalar(0.001); g.update(0.001); g.root.updateMatrixWorld(true);
-    const top = new THREE.Box3().setFromObject(g.root, true).max.y, b = basket(); b.position.set(laneX(i), top - 0.07, 0); scene.add(b); b.updateMatrixWorld(true); g.bones.head.attach(b); g.basket = b; g.x = laneX(i); guys.push(g);
+    const top = new THREE.Box3().setFromObject(g.root, true).max.y, b = basket(); b.position.set(laneX(i), top - 0.07, 0); scene.add(b); b.updateMatrixWorld(true); g.bones.head.attach(b); g.basket = b; g.x = laneX(i); g.h = b.getWorldPosition(V()).y - TOP; g.lean = 0; guys.push(g);
     // Su carril en la cubierta: 3 lugares marcados.
     const r = new THREE.Group(); for (let k = 0; k < R.LUGARES; k++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.2, 28).rotateX(-Math.PI / 2), own ? new THREE.MeshBasicMaterial({ color: "#fff", transparent: true, opacity: 0.9, depthWrite: false }) : lane.clone()); m.material.color.set(own ? "#fff" : color); m.position.set((k - 1) * SLOT, 0, 0); r.add(m); }
     r.position.set(laneX(i), TOP + 0.012, 0.32); scene.add(r); rings.push(r);
@@ -169,7 +169,9 @@ const letGo = () => { held.length = 0; lit(); steer(); };
 addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 
 // ---------- Lo que cae ----------
-const fallY = (p) => SKY - (SKY - catchY) * (0.35 * p + 0.65 * p * p);
+const fallY = (p, cy) => SKY - (SKY - cy) * (0.35 * p + 0.65 * p * p);
+/** Inclinada, la canasta queda más abajo: a los lugares de los lados lo que cae llega a esa altura. */
+const catchAt = (s) => (s === 1 || !guys[0] ? catchY : TOP + (catchY - 0.12 - TOP) * Math.cos(Math.asin(Math.min(0.95, SLOT / guys[0].h))) + 0.12);
 let catchY = 1.6;
 function drop(it) { it.m.visible = false; scene.remove(it.m); pool[it.k].push(it.m); scene.remove(it.sh); shadows.push(it.sh); }
 /** Qué le pasó a esa cosa en ese carril: lo dice la sala; mientras no contesta, se adivina (tú: tu lugar; los demás: el último que se supo). */
@@ -191,7 +193,7 @@ function rain(t) {
     it.d = d; seen.add(key);
     if (it.r === null && t >= d.at && !paused()) { it.r = guess(v, d, seat); happen(it, it.r, v); }
     else if (it.r === 0 && d.r?.[seat] > 0) { it.r = d.r[seat]; happen(it, it.r, v); } // la sala dice que sí la atrapó
-    const x = slotX(seat, d.s), y = p <= 1 ? fallY(p) : Math.max(TOP + 0.15, catchY - (p - 1) * 9), grow = Math.min(1, p * 8);
+    const x = slotX(seat, d.s), cy = catchAt(d.s), y = p <= 1 ? fallY(p, cy) : Math.max(TOP + 0.15, cy - (p - 1) * 9), grow = Math.min(1, p * 8);
     it.m.position.set(x, y, ROW * 0.4); it.m.scale.setScalar(1.35 * grow * (it.k === 2 ? 1 + Math.sin(t / 90) * 0.08 : 1)); it.m.rotation.y = it.k === R.BOMBA ? Math.sin(t / 160 + it.spin) * 0.4 : t / (it.k === 0 ? 260 : 420) + it.spin;
     if (it.k === R.BOMBA) { const s = it.m.getObjectByName("spark"); s.scale.setScalar(0.7 + Math.random() * 0.7); }
     // Tocó la cubierta sin que nadie la atrapara: la bomba estalla chiquito y lo demás se apaga.
@@ -241,8 +243,9 @@ function tied(v) {
 function move(dt, t) {
   const v = playing() ? room.view : null;
   guys.forEach((g, i) => {
-    const p = v?.players[i], slot = i === me() ? mySlot : (p?.slot ?? 1), goal = slotX(i, slot), was = g.x; g.x += (goal - g.x) * (1 - Math.exp(-(calm ? 60 : 22) * dt));
-    g.root.position.x = g.x; g.root.rotation.z += (Math.max(-0.3, Math.min(0.3, ((was - g.x) / Math.max(dt, 0.001)) * 0.03)) - g.root.rotation.z) * Math.min(1, dt * 12);
+    const p = v?.players[i], slot = i === me() ? mySlot : (p?.slot ?? 1), goal = slotX(i, slot); g.x += (goal - g.x) * (1 - Math.exp(-(calm ? 60 : 22) * dt));
+    // Como en el original: los pies se quedan en medio del tambor y se INCLINA hasta que la canasta queda sobre el lugar (dueño 2026-12-26).
+    g.lean = Math.asin(Math.max(-0.95, Math.min(0.95, (g.x - laneX(i)) / g.h))); g.root.position.x = laneX(i); g.root.rotation.z = -g.lean;
     const dizzy = v && (i === me() ? t < myDizzy : p && t < p.dizzy); tags[i]?.t.classList.toggle("mareo", Boolean(dizzy));
     if (dizzy) g.root.rotation.y = Math.sin(t / 90) * 0.25; else g.root.rotation.y *= 0.8;
   });
@@ -251,7 +254,7 @@ function move(dt, t) {
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now();
   script(); frameCamera(dt); steer(); move(dt, t); for (const g of guys) { g.update(dt); g.bones.hat?.scale.setScalar(0.001); } captain.update(dt);
-  if (guys[0]) catchY = guys[0].basket.getWorldPosition(V()).y + 0.12; rain(t); stage.pintar(dt);
+  if (guys[0]) catchY = TOP + (guys[0].basket.getWorldPosition(V()).y - TOP) / Math.cos(guys[0].lean) + 0.12; /* la altura de pie, aunque esté inclinada */ rain(t); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------
@@ -291,4 +294,4 @@ function demo() {
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
-if (DEMO || location.hostname === "localhost") globalThis.__lluvia = { get room() { return room; }, get guys() { return guys; }, get items() { return items; }, stage, press };
+if (DEMO || location.hostname === "localhost") globalThis.__lluvia = { get room() { return room; }, get guys() { return guys; }, get items() { return items; }, stage, hold, release };

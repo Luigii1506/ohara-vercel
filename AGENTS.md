@@ -1308,6 +1308,8 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
   cada carga), `mergeCustomers` (mueve las cuentas; el viejo queda con `mergedIntoId`), `splitIdentity`,
   `siblingKeys`, `resolveCustomerRef` (id o cuenta → cliente), `unifyPalmstreetNames` (única unión automática:
   `ps:name:x` + `ps:<id>` del mismo usuario de Palmstreet). Backfill idempotente: `npm run customers:backfill [-- --dry]`.
+- **Cambió su usuario en Palmstreet** (dueño 2026-12-26): `syncPalmstreetNames` (en `syncViewerStats`, cada minuto con live) pone el nuevo
+  en su cuenta, en sus fichas de juego y en el cliente (si su nombre era el usuario de antes).
 - Conectado: **Ventas** agrupa por cliente; **VIP** (`getVipMatcher`) también vale para las otras cuentas de Palmstreet
   del cliente; **Envíos** (`addressesFor`) usa la dirección de cualquiera de sus cuentas.
 - **Lista** (`listCustomers` → `GET /api/admin/customers` = `{ customers, vips }`): también crea el cliente de cada

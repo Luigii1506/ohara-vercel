@@ -179,6 +179,29 @@ export async function splitIdentity(key: string) {
   return created.id;
 }
 
+/**
+ * Quien cambió su usuario en Palmstreet sale con el nuevo en Clientes y en los juegos (dueño 2026-12-26: LuisMartinez
+ * seguía como «card_lucky_grove_01»). La cuenta es la misma (`ps:<userId>`), así que no se mueve nada más. El nombre del
+ * cliente solo cambia si era el usuario de antes: el que puso el dueño se queda.
+ */
+export async function syncPalmstreetNames(): Promise<number> {
+  return prisma.$executeRaw`
+    WITH changed AS (
+      SELECT i.id, i."customerId", i.label AS old, left(ltrim(btrim(v.username), '@'), 120) AS now
+      FROM "CustomerIdentity" i
+      JOIN "LiveViewer" v ON v.platform = 'palmstreet' AND i.key = 'ps:' || v."userId"
+      WHERE ltrim(btrim(v.username), '@') <> '' AND i.label <> left(ltrim(btrim(v.username), '@'), 120)
+    ), customers AS (
+      UPDATE "Customer" c SET name = changed.now, "updatedAt" = now()
+      FROM changed WHERE c.id = changed."customerId" AND c.name = changed.old
+    ), plays AS (
+      UPDATE "ChestPlay" p SET name = changed.now
+      FROM changed WHERE p."customerId" = changed."customerId" AND p.name = changed.old
+    )
+    UPDATE "CustomerIdentity" i SET label = changed.now FROM changed WHERE i.id = changed.id
+  `;
+}
+
 export async function setCustomerNotes(id: number, notes: unknown) {
   const live = await liveCustomerId(id);
   if (!live) throw new CustomerError("Cliente no encontrado");

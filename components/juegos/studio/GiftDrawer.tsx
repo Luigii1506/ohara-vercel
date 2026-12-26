@@ -14,7 +14,7 @@ type Person = { id: number; name: string; avatarUrl: string | null; identities: 
 const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^@+/, "").trim();
 const nameOf = (p: Person) => p.identities.find((i) => i.key.startsWith("ps:"))?.label.replace(/^@+/, "") ?? p.name;
 
-/** Dar partidas a quien yo elija: extra (cuenta como cualquiera) o desempate (solo decide entre empatados). */
+/** Dar fichas a quien yo elija: extra (cuenta como cualquiera) o desempate (solo decide entre empatados). */
 export function GiftDrawer({
   open,
   game,
@@ -64,7 +64,7 @@ export function GiftDrawer({
     setError(null);
     try {
       const { made } = await chestApi<{ made: { name: string }[] }>("", { op: "gift", game, source, liveId, customerIds: chosen.map((p) => p.id) });
-      onDone(`Listo: ${made.map((m) => `@${m.name}`).join(", ")} ya ${made.length === 1 ? "tiene su partida" : "tienen su partida"}. Mándales su código desde la tabla.`);
+      onDone(`Listo: ${made.map((m) => `@${m.name}`).join(", ")} ya ${made.length === 1 ? "tiene su ficha" : "tienen su ficha"}.${GAMES[game].table ? " Ya están en la fila." : " Mándales su código desde la tabla."}`);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -77,20 +77,21 @@ export function GiftDrawer({
       <div className="flex max-h-[80vh] flex-col gap-4 overflow-y-auto p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-lg font-semibold text-st-ink">Dar partidas de «{GAMES[game].name.es}»</h2>
-            {liveName ? <span className="text-[13px] text-st-subtle">Cuentan para el live del {liveLabel(liveName)}</span> : null}
+            <h2 className="text-lg font-semibold text-st-ink">Dar fichas de «{GAMES[game].name.es}»</h2>
+            {liveName ? <span className="text-[13px] text-st-subtle">Para el live del {liveLabel(liveName)}</span> : null}
           </div>
           <StudioIconButton label="Cerrar" onClick={onClose}>
             <X className="h-4 w-4" />
           </StudioIconButton>
         </div>
+        {GAMES[game].table ? null : (
         <div className="flex flex-col gap-1.5">
           <StudioSegmented
             fullWidth
             value={source}
             onChange={setSource}
             options={[
-              { value: "extra", label: "Partida extra" },
+              { value: "extra", label: "Ficha extra" },
               { value: "tiebreak", label: "Desempate" },
             ]}
           />
@@ -98,6 +99,7 @@ export function GiftDrawer({
             {source === "extra" ? "Cuenta como cualquier otra: vale su mejor partida." : "No cambia su marcador: solo decide entre los que quedaron iguales."}
           </p>
         </div>
+        )}
         <StudioField label="¿A quién?">
           <StudioSearchInput value={query} onChange={setQuery} placeholder="Nombre o @usuario" autoFocus />
         </StudioField>
@@ -143,7 +145,7 @@ export function GiftDrawer({
         ) : null}
         {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
         <StudioButton variant="primary" size="lg" disabled={!chosen.length || busy} onClick={() => void give()}>
-          {chosen.length > 1 ? `Dar ${chosen.length} partidas` : "Dar partida"}
+          {chosen.length > 1 ? `Dar ${chosen.length} fichas` : "Dar ficha"}
         </StudioButton>
       </div>
     </BaseDrawer>

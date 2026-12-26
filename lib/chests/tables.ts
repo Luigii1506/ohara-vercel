@@ -6,7 +6,7 @@ import { chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { cardOf } from "@/lib/chests/prizes";
-import { cancelRoom, pingLobby, readRoom, roomToken, roomsReady, setupRoom, startRoom, type RoomPlace } from "@/lib/chests/room";
+import { cancelRoom, pingLobby, readRoom, roomToken, roomsReady, setupRoom, showStakes, startRoom, type RoomPlace } from "@/lib/chests/room";
 import { GAMES, gameOf, isTableGame, readBerries, tableHref, type GameKey, type PrizeCard } from "@/lib/chests/rules";
 import { autoQueueKey, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
 import { getVipMatcher } from "@/lib/live-stream/vips";
@@ -44,6 +44,8 @@ export type Turn = {
   level: number;
   /** Mesas que ya jugó en este live. */
   played: number;
+  /** Está en una mesa ahorita (y le quedan más fichas): se forma detrás, como si ya hubiera jugado. */
+  seated: boolean;
   hasAccount: boolean;
   palmstreet: { userId: string; username: string } | null;
 };
@@ -66,12 +68,14 @@ export async function turnQueue(game: GameKey): Promise<Turn[]> {
   const [customers, orders, played, isVip, rankOf] = await Promise.all([
     prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } } }),
     prisma.liveStreamOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, createdAt: true, queueKey: true } }),
-    prisma.chestPlay.groupBy({ by: ["customerId"], where: { customerId: { in: ids }, game, liveId, tableId: { not: null }, status: { in: ["PLAYING", "DONE"] }, voidedAt: null }, _count: { _all: true } }),
+    prisma.chestPlay.findMany({
+      where: { customerId: { in: ids }, game, tableId: { not: null }, voidedAt: null, OR: [{ status: { in: ["READY", "PLAYING"] } }, { status: "DONE", liveId }] },
+      select: { customerId: true, status: true },
+    }),
     getVipMatcher(),
     getQueueRankMatcher(),
   ]);
   const orderOf = new Map(orders.map((o) => [o.id, o]));
-  const playedOf = new Map(played.map((p) => [p.customerId, p._count._all]));
   return customers
     .map((c) => {
       const mine = plays.filter((p) => p.customerId === c.id);
@@ -92,14 +96,20 @@ export async function turnQueue(game: GameKey): Promise<Turn[]> {
         code: mine[0].code,
         fichas: mine.length,
         level: queueLevel({ vip, rank }),
-        played: playedOf.get(c.id) ?? 0,
+        played: played.filter((p) => p.customerId === c.id && p.status === "DONE").length,
+        seated: played.some((p) => p.customerId === c.id && p.status !== "DONE"),
         hasAccount: c.identities.some((i) => i.key.startsWith("u:")),
         palmstreet: ps ? { userId: ps.userId!, username: ps.username } : null,
         key: manual.length ? Math.min(...manual) : Math.min(...auto),
       };
     })
-    .sort((a, b) => a.played - b.played || a.key - b.key || a.playId - b.playId)
+    .sort((a, b) => a.played + Number(a.seated) - b.played - Number(b.seated) || a.key - b.key || a.playId - b.playId)
     .map(({ key: _key, ...turn }) => turn);
+}
+
+async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
+  const prizes = await prisma.gamePrize.findMany({ where: { tableId: table.id }, orderBy: { id: "asc" }, select: { name: true, imageUrl: true } });
+  return { berries: Array.isArray(table.berries) ? (table.berries as number[]) : [], prizes: prizes.map((p) => ({ name: p.name, image: p.imageUrl })) };
 }
 
 // ─── Armar la mesa (el dueño) ─────────────────────────────────────────────
@@ -138,7 +148,7 @@ export async function callTable(rawGame: unknown) {
     return row;
   });
   try {
-    await setupRoom(table, roomSeats(seats), randomInt(2 ** 32));
+    await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), await stakesOf(table));
   } catch (error) {
     await drop(table);
     throw error;
@@ -162,7 +172,7 @@ async function reseat(table: GameTable, seats: Seat[], out: Seat[], added: Seat[
     await tx.chestPlay.updateMany({ where: { id: { in: out.map((s) => s.playId!) }, status: "READY" }, data: { tableId: null } });
     if (added.length && !(await reserve(tx, table.id, added))) throw new ChestError("La fila cambió justo ahora. Intenta otra vez.");
   });
-  await setupRoom(table, roomSeats(seats), randomInt(2 ** 32));
+  await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), await stakesOf(table));
   await pingLobby();
 }
 
@@ -214,7 +224,7 @@ export async function testTable(rawGame: unknown) {
   for (const old of await prisma.gameTable.findMany({ where: { test: true, status: "WAITING" } })) await cancelTable(old.id).catch(() => null);
   const table = await prisma.gameTable.create({ data: { key: newKey(), game, test: true, seats: json(seats) } });
   try {
-    await setupRoom(table, roomSeats(seats), randomInt(2 ** 32));
+    await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), null);
   } catch (error) {
     await drop(table);
     throw error;
@@ -280,8 +290,8 @@ async function givePrizes(tx: Prisma.TransactionClient, tableId: number) {
 export async function tablePrize(tableId: unknown, prizeId: unknown, add: boolean) {
   const id = Math.floor(Number(tableId)) || 0;
   const prize = Math.floor(Number(prizeId)) || 0;
-  await prisma.$transaction(async (tx) => {
-    const table = await tx.gameTable.findUnique({ where: { id }, select: { status: true, test: true } });
+  const table = await prisma.$transaction(async (tx) => {
+    const table = await tx.gameTable.findUnique({ where: { id } });
     if (!table || table.test || table.status === "CANCELLED") throw new ChestError("Esa mesa ya no existe.");
     if (!add && table.status === "DONE") throw new ChestError("Ya se lo ganó: se anula en Premios.");
     const moved = add
@@ -289,7 +299,9 @@ export async function tablePrize(tableId: unknown, prizeId: unknown, add: boolea
       : await tx.gamePrize.updateMany({ where: { id: prize, status: "HELD", tableId: id }, data: { status: "AVAILABLE", tableId: null } });
     if (!moved.count) throw new ChestError("Ese premio ya no está libre.");
     if (table.status === "DONE") await givePrizes(tx, id);
+    return table;
   });
+  await showStakes(table.key, await stakesOf(table)).catch(() => null); // solo es lo que se ve en el juego
 }
 
 // ─── Verlas ───────────────────────────────────────────────────────────────

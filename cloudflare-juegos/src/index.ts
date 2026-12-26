@@ -7,9 +7,10 @@
  * termina (lugares), y no suelta el resultado hasta que Ohara contesta que ya lo guardó.
  *
  *   PUT  /mesa/:key          { id, game, seats: [{ k, name, avatar, color }], seed, hook }  arma la mesa o cambia lugares
+ *   POST /mesa/:key/stakes   lo que se gana (Berries por lugar y premios): solo para enseñarlo
  *   POST /mesa/:key/start    empezar con los que ya entraron (mínimo del juego)
  *   POST /mesa/:key/cancel   se quita la mesa
- *   GET  /mesa/:key          quién está, en qué va                       (las cuatro: Authorization: Bearer <secreto>)
+ *   GET  /mesa/:key          quién está, en qué va                       (estas cinco: Authorization: Bearer <secreto>)
  *   GET  /mesa/:key/ws?t=…   WebSocket del jugador o de quien solo mira. t = <datos>.<HMAC>, lo firma lib/chests/room.ts
  *   GET  /lobby/ws           WebSocket público: «algo cambió, vuelve a preguntar» (sin datos)
  *   POST /lobby              Ohara avisa que algo cambió (Bearer)
@@ -41,6 +42,8 @@ const GAMES: Record<string, Rules> = { dice: dice as unknown as Rules };
 type Seat = { k: string; name: string; avatar: string | null; color: number };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
 type Room = {
+  /** Lo que se gana, tal cual lo mandó Ohara; la sala no lo usa. */
+  stakes: unknown;
   id: number;
   game: string;
   seats: Seat[];
@@ -165,6 +168,7 @@ export class Mesa {
       seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i] })),
       view: this.state ? this.rules.view(this.state) : null,
       places: room.places,
+      stakes: room.stakes,
     };
   }
   private tellAll(except?: WebSocket) {
@@ -185,6 +189,12 @@ export class Mesa {
     if (action === "ws") return this.join(request);
     if (request.method === "PUT") return this.setup(await request.json());
     if (!this.room) return json({ error: "Esa mesa no existe." }, 404);
+    if (action === "stakes") {
+      this.room.stakes = await request.json();
+      await this.save();
+      this.tellAll();
+      return json({ ok: true });
+    }
     if (action === "start") return this.start(true);
     if (action === "cancel") {
       if (this.room.status === "playing" || this.room.status === "starting") return json({ error: "La partida ya empezó." }, 409);
@@ -204,7 +214,7 @@ export class Mesa {
     const rules = GAMES[body?.game];
     if (!rules || !Array.isArray(body.seats) || body.seats.length < rules.MIN || body.seats.length > rules.MAX) return json({ error: "Mesa inválida." }, 400);
     if (this.room && this.room.status !== "waiting") return json({ error: "La partida ya empezó." }, 409);
-    this.room = { id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, status: "waiting", places: null, saved: false, tries: 0, error: null };
+    this.room = { id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, status: "waiting", places: null, saved: false, tries: 0, error: null };
     await this.save();
     await this.ctx.storage.setAlarm(Date.now() + FORGET_MS);
     this.tellAll();

@@ -6,7 +6,7 @@ import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioField, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, type GameKey } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, MAX_BERRIES, type GameKey } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Producto de Palmstreet que da partida y lo propio de cada juego. Todo se guarda solo. (Prender y apagar: en la página.) */
@@ -44,13 +44,21 @@ export function SettingsDrawer({
     try {
       const { settings: next } = await chestApi<{ settings: ChestSettings }>("", { op: "settings", ...patch });
       saved.current = next;
-      setDraft((prev) => ({ ...next, productMatch: prev.productMatch }));
+      setDraft((prev) => ({ ...next, productMatch: prev.productMatch, berries: prev.berries }));
       setError(null);
       onSaved();
     } catch (e) {
       setError(errorText(e));
     }
   };
+
+  const berries = draft.berries[game].join();
+  useEffect(() => {
+    if (!open || berries === saved.current.berries[game].join()) return;
+    const timer = window.setTimeout(() => void save({ berries: { [game]: berries.split(",").map(Number) } as ChestSettings["berries"] }), 700);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, game, berries]);
 
   useEffect(() => {
     if (!open) return;
@@ -75,7 +83,7 @@ export function SettingsDrawer({
           </StudioIconButton>
         </div>
 
-        <StudioField label="Producto en Palmstreet" hint="Vale para los dos juegos. Escribe una parte del nombre. Cada sobre comprado da una partida («3 Sobres» = 3).">
+        <StudioField label="Producto en Palmstreet" hint="Vale para todos los juegos. Escribe una parte del nombre. Cada sobre comprado da 1 ficha («3 Sobres» = 3).">
           <StudioInput value={draft.productMatch} maxLength={80} placeholder="Ej. Sobre de One Piece TCG" onChange={(e) => setDraft((prev) => ({ ...prev, productMatch: e.target.value }))} />
         </StudioField>
         {found ? (
@@ -86,7 +94,7 @@ export function SettingsDrawer({
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {found.map((p) => (
                     <li key={p.name} className="text-st-text">
-                      {p.name} <span className="text-st-subtle">· {p.orders === 1 ? "1 compra" : `${p.orders} compras`} · da {p.plays === 1 ? "1 partida" : `${p.plays} partidas`}</span>
+                      {p.name} <span className="text-st-subtle">· {p.orders === 1 ? "1 compra" : `${p.orders} compras`} · da {p.plays === 1 ? "1 ficha" : `${p.plays} fichas`}</span>
                     </li>
                   ))}
                 </ul>
@@ -98,6 +106,29 @@ export function SettingsDrawer({
         ) : null}
 
         {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-st-text">{GAMES[game].table ? "Berries por lugar" : "Berries por partida"}</span>
+          <div className="grid grid-cols-4 gap-2">
+            {draft.berries[game].map((amount, i) => (
+              <label key={i} className="flex flex-col gap-1 text-xs text-st-subtle">
+                {GAMES[game].table ? `${i + 1}.º lugar` : "Berries"}
+                <StudioInput
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={MAX_BERRIES}
+                  value={amount}
+                  onChange={(e) => {
+                    const value = Math.min(MAX_BERRIES, Math.max(0, Math.floor(Number(e.target.value)) || 0));
+                    setDraft((prev) => ({ ...prev, berries: { ...prev.berries, [game]: prev.berries[game].map((n, k) => (k === i ? value : n)) } }));
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-st-subtle">{GAMES[game].table ? "Se les dan solos al terminar la mesa. 0 = sin Berries." : "Se le dan solos al terminar su partida. 0 = sin Berries."}</p>
+        </div>
 
         {game === "cofres" ? (
         <div className="flex flex-col gap-1.5">

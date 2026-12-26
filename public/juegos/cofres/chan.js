@@ -72,7 +72,7 @@ const straw = () => canvas(1024, 512, (g) => {
 
 // ---------- Ohara chan 2 (chan2.glb, vistas de referencias/oharachan2): X que cruza la cara, ojos grandes y sonrisa roja ----------
 // Solo se pinta la mitad de enfrente de la cabeza, al doble de detalle.
-function drawFace2(mood) {
+export function drawFace2(mood) {
   const t = canvas(1024, 1024, (g) => {
     g.scale(2, 2);
     const line = (fn, n = 40) => { g.beginPath(); for (let i = 0; i <= n; i++) g.lineTo(...on(...fn(i / n))); };
@@ -106,7 +106,7 @@ function drawFace2(mood) {
     }
   }); t.repeat.x = 2; return t;
 }
-const straw2 = () => canvas(2048, 1024, (g) => {
+export const straw2 = () => canvas(2048, 1024, (g) => {
   const Y = "#ffcf33", D = "#f3b03a", L = "#ffe386";
   g.fillStyle = D; g.fillRect(0, 0, 2048, 240); g.fillStyle = L; g.fillRect(0, 240, 2048, 50); g.fillStyle = Y; g.fillRect(0, 284, 2048, 228); // ala: abajo oscura, orilla clara, arriba amarilla
   g.fillStyle = Y; g.fillRect(0, 512, 2048, 512); g.fillStyle = "#f0b62c"; g.fillRect(0, 512, 2048, 60); // copa

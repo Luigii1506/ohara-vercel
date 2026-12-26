@@ -1,0 +1,37 @@
+# ohara-juegos: las mesas de 4
+
+Un worker de Cloudflare con una sala por mesa (Durable Object). El plan gratis alcanza. Va aparte de `cloudflare-live`: un error aquí
+nunca toca el overlay del stream.
+
+## Subirlo (una vez, y cada que cambien las reglas de un juego de mesa)
+
+1. `cd cloudflare-juegos && npm install`
+2. `npx wrangler whoami` → tiene que decir la MISMA cuenta de Cloudflare donde está `ohara-live-worker`.
+3. `npm run deploy` → al final dice la dirección (`https://ohara-juegos.….workers.dev`).
+4. `npx wrangler secret put LIVE_BROADCAST_SECRET` → pegar el mismo valor que tiene en Vercel (solo la primera vez; lo hace el dueño).
+5. En Vercel: `JUEGOS_URL` = la dirección del paso 3 → volver a desplegar.
+
+Sin `JUEGOS_URL`, Studio → Juegos avisa «Falta conectar las mesas» y lo demás sigue igual. Vercel NO despliega este worker: si cambias
+`public/juegos/<juego>/<juego>-reglas.js`, hay que repetir el paso 3, o el teléfono y la sala jugarían con reglas distintas.
+
+## Probarlo aquí
+
+`npm run dev` (puerto 8788, con `LIVE_BROADCAST_SECRET=secreto-local` en `.dev.vars`) y `node prueba.mjs`: 4 jugadores por WebSocket,
+uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrla sola: cuenta los avisos de la sala de espera.
+
+## Un juego nuevo
+
+1. Reglas puras en `public/juegos/<juego>/<juego>-reglas.js` y en `GAMES` de `src/index.ts`:
+   - `KEY`, `MIN`, `MAX`
+   - `create(cuántos, seed, now)` → estado (JSON puro: si la sala se reinicia, sigue donde iba)
+   - `move(state, seat, data, now)` → ¿valió la jugada? · `advance(state, now)` lo que pasa con el tiempo · `wakeAt(state)` cuándo despertar
+   - `view(state)` lo que se manda a TODOS (quitar aquí lo que nadie debe saber) · `places(state)` lugares, o null si no ha terminado
+2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
+3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.
+
+Fila, fichas, Berries, premios, Studio y OBS ya son comunes.
+
+## Límite conocido
+
+La secuencia completa de la ronda viaja al teléfono cuando empieza a enseñarse, y también lo que ya repitieron los demás (la pantalla lo
+esconde mientras tú repites): alguien técnico podría leerlo. Las rondas que siguen no viajan.

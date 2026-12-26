@@ -62,8 +62,11 @@ async function must(path: string, init: { method: string; body?: unknown }, time
   if (!res.ok) throw new ChestError(res.json.error || "Las mesas no contestan. Intenta otra vez.");
 }
 
-export const setupRoom = (table: { id: number; key: string; game: string }, seats: RoomSeat[], seed: number) =>
-  must(`/mesa/${table.key}`, { method: "PUT", body: { id: table.id, game: table.game, seats, seed, hook: `${siteUrl()}/api/juegos/sala` } });
+/** Lo que se gana en la mesa, para enseñarlo en el juego. */
+export type RoomStakes = { berries: number[]; prizes: { name: string; image: string | null }[] };
+export const setupRoom = (table: { id: number; key: string; game: string }, seats: RoomSeat[], seed: number, stakes: RoomStakes | null) =>
+  must(`/mesa/${table.key}`, { method: "PUT", body: { id: table.id, game: table.game, seats, seed, stakes, hook: `${siteUrl()}/api/juegos/sala` } });
+export const showStakes = (key: string, stakes: RoomStakes) => must(`/mesa/${key}/stakes`, { method: "POST", body: stakes });
 export const startRoom = (key: string) => must(`/mesa/${key}/start`, { method: "POST" }, 15_000);
 export const cancelRoom = (key: string) => must(`/mesa/${key}/cancel`, { method: "POST" });
 

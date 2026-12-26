@@ -66,12 +66,21 @@ function smoke(at, n = 6, size = 1, color = "#e8e4dc") {
 }
 function moveSmoke(dt) { for (const m of puffs) { if (!m.visible) continue; const u = m.userData; u.life -= dt; if (u.life <= 0) { m.visible = false; continue; } const k = 1 - u.life / u.all; m.position.addScaledVector(u.v, dt); m.scale.setScalar(u.size * (0.6 + k * 1.4)); m.material.opacity = 0.85 * (1 - k); } }
 
-// El haki: el cuerpo se pone negro y brilla morado (la cara se queda: es ella).
+// El haki: TODO el cuerpo se pone negro y brilla morado, la cara también (dueño 2026-12-26); de la cara quedan sus líneas (la X, los
+// ojos, la boca) en morado claro para que se le siga viendo la expresión. El sombrero de paja no es cuerpo: se queda.
 const HAKI_MAT = new THREE.MeshToonMaterial({ color: "#07060b", emissive: "#120a24", gradientMap: stage.grad });
+/** La cara con haki: lo claro (piel, chapitas) se vuelve negro como el cuerpo y lo oscuro (las líneas) morado claro. Una por textura. */
+const faces = new Map();
+function hakiFace(map) {
+  if (faces.has(map)) return faces.get(map);
+  const m = new THREE.MeshToonMaterial({ map, color: "#ffffff", emissive: HAKI_MAT.emissive, gradientMap: stage.grad });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n  float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\n  diffuseColor.rgb = mix(vec3(0.78, 0.68, 1.0), vec3(0.027, 0.024, 0.043), smoothstep(0.3, 0.62, lum));"); };
+  faces.set(map, m); return m;
+}
 function armor(g, on) {
   if (g.duro === on) return; g.duro = on;
-  if (!g.skin) { g.skin = []; g.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide && !o.material.map) g.skin.push([o, o.material]); /* la cara y el sombrero de paja se quedan */ }); }
-  for (const [o, m] of g.skin) o.material = on ? HAKI_MAT : m;
+  if (!g.skin) { g.skin = []; g.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide && (!o.material.map || o.name === "face")) g.skin.push([o, o.material, o.material.map ? hakiFace(o.material.map) : HAKI_MAT]); }); }
+  for (const [o, m, h] of g.skin) o.material = on ? h : m;
   if (on) { g.pulse = 1; const at = g.root.position; if (!calm) brillos(V(at.x, at.y + g.h * 0.5, 0.2), 14, HAKI, { up: 2.2, spread: 2.2, size: 0.26, life: 0.45, grav: 0 }); }
 }
 
@@ -296,7 +305,7 @@ function move(dt, t) {
     g.root.position.x = laneX(i); g.root.position.z = 0;
     g.root.rotation.x += ((g.fallen ? -0.35 : 0) - g.root.rotation.x) * Math.min(1, dt * 10);
     g.root.rotation.y = g.knock ? Math.sin(t / 60) * 0.2 * g.knock : g.root.rotation.y * 0.8;
-    HAKI_MAT.emissive.setRGB(0.05 + Math.sin(t / 140) * 0.02, 0.02, 0.12 + Math.sin(t / 140) * 0.04);
+    HAKI_MAT.emissive.setRGB(0.05 + Math.sin(t / 140) * 0.02, 0.02, 0.12 + Math.sin(t / 140) * 0.04); for (const f of faces.values()) f.emissive.copy(HAKI_MAT.emissive);
   });
   guns.forEach((c, i) => {
     c.position.x = gunX(i); c.kick = Math.max(0, c.kick - dt * 4); c.shake = Math.max(0, c.shake - dt * 3); c.flashT -= dt;

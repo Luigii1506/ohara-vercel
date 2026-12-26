@@ -762,8 +762,8 @@ la cabeza con su sombra en el tambor (dueño 2026-12-26: «como el original: vie
 calculas cuándo presionar»; `flight` en `haki.js`: `UP` del vuelo subiendo, el resto cayendo). Todos reciben LAS MISMAS balas a la misma
 hora. Los nombres van abajo del tambor (arriba pasa la bala).
 
-- **Controles = mantener**: botón grande «¡HAKI!» (o Espacio/↑/H) mientras lo tienes, el cuerpo se pone negro (la cara y el sombrero se
-  quedan) y la bala rebota (`clang`). Tenerlo prendido gasta vida (`GASTO` 28/s); apagado se recupera (`RECUPERA` 6/s, nada después de
+- **Controles = mantener**: botón grande «¡HAKI!» (o Espacio/↑/H) mientras lo tienes, TODO el cuerpo se pone negro, cara incluida (sus líneas quedan en
+  morado claro, `hakiFace`; el sombrero de paja se queda) y la bala rebota (`clang`). Tenerlo prendido gasta vida (`GASTO` 28/s); apagado se recupera (`RECUPERA` 6/s, nada después de
   `DURA` = 1 min). Un golpe quita `GOLPE` 34 y aturde `ATURDE` 650 ms (no se puede prender). **Amagos**: cañonazo que suelta humo y no
   trae bala (si lo tapaste, gastaste vida de más). Por eso lo mejor es endurecerse en el último segundo. Se queda la última en pie; a los
   `TOPE` 2 min gana quien tenga más vida.

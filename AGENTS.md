@@ -757,7 +757,10 @@ y la sala cuenta el lugar de ESE instante, así que nunca se atrapan las dos.
 Mesa de 4 en vivo (dueño 2026-12-26: la mecánica de «endurecerse» de los minijuegos de N64, con haki y balas de cañón; juego PROPIO,
 nada de otros juegos). **Gráficos hechos en código** (dueño 2026-12-26: «los de Meshy se me hacen horribles; en los siguientes juegos usa
 gráficos que tú crees»): cañón, balas, humo y la armadura son de three.js, sin modelos de Meshy. Cada Ohara chan en su tambor de la
-cubierta con un cañón enfrente; todos reciben LAS MISMAS balas a la misma hora.
+cubierta; los cañones están ATRÁS, en la tarima de la capitana (detrás del barandal), disparan al cielo y la bala CAE derecho sobre
+la cabeza con su sombra en el tambor (dueño 2026-12-26: «como el original: vienen de atrás y ves cómo caen de arriba hacia abajo, así
+calculas cuándo presionar»; `flight` en `haki.js`: `UP` del vuelo subiendo, el resto cayendo). Todos reciben LAS MISMAS balas a la misma
+hora. Los nombres van abajo del tambor (arriba pasa la bala).
 
 - **Controles = mantener**: botón grande «¡HAKI!» (o Espacio/↑/H) mientras lo tienes, el cuerpo se pone negro (la cara y el sombrero se
   quedan) y la bala rebota (`clang`). Tenerlo prendido gasta vida (`GASTO` 28/s); apagado se recupera (`RECUPERA` 6/s, nada después de

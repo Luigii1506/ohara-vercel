@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Link2, X } from "lucide-react";
+import { Check, Copy, Crown, Link2, X } from "lucide-react";
 import { chestApi, errorText, score } from "@/components/juegos/studio/shared";
 import {
   STUDIO_TD,
@@ -88,6 +88,9 @@ export default function LinksClient() {
   };
 
   const made = (links ?? []).filter((l) => fresh.includes(l.id));
+  // Ranking de los links del juego elegido (dueño 2026-12-26: «quiero que los links generen ranking»). Empate = mismo lugar.
+  const ranked = (links ?? []).filter((l) => l.game === game && !l.voided && l.status !== "READY").sort((a, b) => b.keys - a.keys || a.createdAt.localeCompare(b.createdAt));
+  const placeOf = (i: number) => ranked.findIndex((l) => l.keys === ranked[i].keys) + 1;
   return (
     <StudioPage>
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
@@ -113,6 +116,27 @@ export default function LinksClient() {
           ) : null}
         </div>
       </StudioCard>
+
+      {ranked.length ? (
+        <StudioCard>
+          <StudioCardHeader title={`Ranking de los links · ${GAMES[game].name.es}`} description="Los que ya jugaron con un link. También cuentan en la tabla del live en «Jugar»." />
+          <ol className="flex flex-col divide-y divide-st-border-soft">
+            {ranked.slice(0, 20).map((link, i) => {
+              const place = placeOf(i);
+              return (
+                <li key={link.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-st-muted font-st-mono text-[13px] font-semibold text-st-ink">
+                    {place === 1 ? <Crown className="h-4 w-4 text-st-gold-ink" /> : place}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">{link.name}</span>
+                  {link.status === "PLAYING" ? <StudioBadge tone="warning">Jugando</StudioBadge> : null}
+                  <span className="font-st-mono text-sm tabular-nums text-st-text">{score(link.game, link.keys)}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </StudioCard>
+      ) : null}
 
       {links === null ? (
         <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />

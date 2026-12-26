@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { SALIDA, replay } from "@/public/juegos/tren/tren-reglas.js";
 import { ChestError } from "@/lib/chests/errors";
 import { chestsStarted } from "@/lib/chests/obs";
+import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
 import { isPlayingNow, normalizeCode, type PrizeCard } from "@/lib/chests/rules";
 
@@ -78,11 +79,13 @@ export async function startTren(code: unknown) {
   await closeAbandoned();
   const play = await byCode(code);
   if (play.status !== "READY") throw new ChestError("started");
+  if (!(await gamesOnline())) throw new ChestError("offline");
+  const liveId = await liveNow();
   const settings = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
   const started = await prisma.$transaction(async (tx) => {
     const now = new Date();
     // Primero la partida: si dos pestañas tocan «Jugar», solo una aparta carta.
-    const mine = await tx.chestPlay.updateMany({ where: { id: play.id, status: "READY", voidedAt: null }, data: { status: "PLAYING", startedAt: now, seenAt: now } });
+    const mine = await tx.chestPlay.updateMany({ where: { id: play.id, status: "READY", voidedAt: null }, data: { status: "PLAYING", startedAt: now, seenAt: now, liveId } });
     if (!mine.count) throw new ChestError("started");
     const prize = await holdPrize(tx, play.id);
     const setup: Setup = {

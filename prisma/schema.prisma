@@ -2206,47 +2206,47 @@ model LiveAssistantConfig {
 
 /// Dirección de envío de un comprador del stream (una por comprador).
 model ShippingAddress {
-  id            Int       @id @default(autoincrement())
-  platform      String    @default("palmstreet")
+  id                Int       @id @default(autoincrement())
+  platform          String    @default("palmstreet")
   /// userId de la plataforma, o "name:<usuario en minúsculas>" (viewerKeyOf).
-  buyerKey      String
-  username      String
-  userId        String?
-  recipientName String
+  buyerKey          String
+  username          String
+  userId            String?
+  recipientName     String
   /// 10 dígitos, sin lada de país.
-  phone         String
-  email         String?
-  postalCode    String
-  state         String
-  city          String
-  colonia       String
+  phone             String
+  email             String?
+  postalCode        String
+  state             String
+  city              String
+  colonia           String
   /// Calle y número exterior.
-  street        String
-  interior      String?
+  street            String
+  interior          String?
   /// Entre calles y referencias (va en "Dirección 2" de la guía).
-  references    String?
+  references        String?
   /// Cómo se confirmó que es suya: "link" (link personal), "chat" (código en el chat) u "owner".
-  verifiedBy    String
-  lastUsedAt    DateTime?
+  verifiedBy        String
+  lastUsedAt        DateTime?
   /// Alguien la cambió desde el link teniendo ya una guardada: el dueño la revisa
   /// antes de hacer otra guía (nadie desvía un paquete en silencio).
-  pendingReview Boolean   @default(false)
+  pendingReview     Boolean   @default(false)
   /// La dirección de antes del cambio (para comparar en la revisión).
-  previous      Json?
+  previous          Json?
   /// El dueño corrigió el C.P. que trae Palmstreet (dueño 2026-12-19, luisbalsi: 45136 mal escrito → 45117).
   /// Mientras Palmstreet siga diciendo ESTE C.P., mandan el C.P., estado, ciudad y colonia guardados
   /// (lib/shipping/merge.ts). Si Palmstreet cambia (lo corrigió o se mudó), deja de aplicar solo.
   fixesPalmstreetCp String?
   /// Una dirección que escribió el dueño APARTE de la guardada (dueño 2026-12-20, caso Ruisu: se mudó y Palmstreet
   /// sigue con la vieja). Forma de AddressInput; teléfono/correo vacíos = los de la guardada o Palmstreet.
-  ownerAddress  Json?
+  ownerAddress      Json?
   /// Cuál usa la guía, COMPLETA (calle, C.P., colonia…): null = automático (Palmstreet manda, lib/shipping/merge.ts) ·
   /// "saved" = esta fila (la que llenó) · "owner" = ownerAddress. Solo el dueño la elige.
-  useAddress    String?
+  useAddress        String?
   /// Huella de la dirección de Palmstreet cuando el dueño eligió: si Palmstreet cambia, el panel avisa (no cambia sola).
-  useChosenPs   String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  useChosenPs       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@unique([platform, buyerKey])
 }
@@ -2559,13 +2559,13 @@ model SaleBuyerAlias {
 /// Todo lo de la persona (perfil de Muse, compras, chat, VIP, dirección, guías)
 /// se encuentra por sus identidades. Ficha: /admin/clientes/[id].
 model Customer {
-  id           Int                @id @default(autoincrement())
-  name         String
-  avatarUrl    String?
+  id             Int                @id @default(autoincrement())
+  name           String
+  avatarUrl      String?
   /// Notas privadas del dueño (NO van a Muse; las de Muse viven en LiveViewer.ownerNotes).
-  ownerNotes   String?
+  ownerNotes     String?
   /// Se unió a otro cliente: sus identidades ya se movieron; queda para redirigir enlaces viejos.
-  mergedIntoId Int?
+  mergedIntoId   Int?
   /// Cumpleaños: solo día y mes (el año nunca). Ver lib/customers/birthday.ts.
   birthMonth     Int?
   birthDay       Int?
@@ -2574,9 +2574,9 @@ model Customer {
   /// El mensaje de donde salió (sin el año, tal cual lo escribió) y cuándo.
   birthdayText   String?
   birthdayAt     DateTime?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
-  identities   CustomerIdentity[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  identities     CustomerIdentity[]
 
   @@index([mergedIntoId])
 }
@@ -2885,21 +2885,21 @@ model BerryReward {
 /// Un canje: descuenta los Berries al instante (BerryEntry `redeem:<id>`) y entra a Pedidos → Empaque como venta
 /// `reward:<id>`. Cancelado = se le regresan (`refund:<id>`) y vuelve la existencia.
 model BerryRedemption {
-  id          Int       @id @default(autoincrement())
-  rewardId    Int
-  customerId  Int
+  id           Int       @id @default(autoincrement())
+  rewardId     Int
+  customerId   Int
   /// Identidad con la que se agrupa en Ventas/Pedidos (Palmstreet primero; si no, la cuenta web).
-  buyerKey    String
-  userId      Int?
+  buyerKey     String
+  userId       Int?
   /// Copia del premio al canjear (si luego lo editas, el canje no cambia).
-  name        String
-  imageUrl    String?
-  cost        Int
+  name         String
+  imageUrl     String?
+  cost         Int
   /// ACTIVE | CANCELLED
-  status      String    @default("ACTIVE")
-  cancelledAt DateTime?
+  status       String    @default("ACTIVE")
+  cancelledAt  DateTime?
   cancelReason String?
-  createdAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
@@ -2933,26 +2933,26 @@ model PushSubscription {
 
 /// Un envío: mensaje escrito en Studio (kind "manual") o una corrida del recordatorio de Berries (kind "berries").
 model PushCampaign {
-  id          Int       @id @default(autoincrement())
-  kind        String    @default("manual")
-  title       String
-  body        String
-  titleEn     String?
-  bodyEn      String?
-  url         String    @default("/")
-  image       String?
+  id           Int       @id @default(autoincrement())
+  kind         String    @default("manual")
+  title        String
+  body         String
+  titleEn      String?
+  bodyEn       String?
+  url          String    @default("/")
+  image        String?
   /// all | accounts | test (solo los teléfonos de quien lo manda) | user (una persona: targetUserId) | berries
   audience     String
   targetUserId Int?
   createdById  Int?
   /// sending | sent | failed
-  status      String    @default("sending")
-  targeted    Int       @default(0)
-  sent        Int       @default(0)
-  failed      Int       @default(0)
-  removed     Int       @default(0)
-  createdAt   DateTime  @default(now())
-  finishedAt  DateTime?
+  status       String    @default("sending")
+  targeted     Int       @default(0)
+  sent         Int       @default(0)
+  failed       Int       @default(0)
+  removed      Int       @default(0)
+  createdAt    DateTime  @default(now())
+  finishedAt   DateTime?
 
   @@index([createdAt])
 }
@@ -3009,18 +3009,20 @@ model ChestGameSettings {
   productMatch String    @default("")
   /// Qué Ohara chan atiende (cofres): "nueva" | "primera".
   model        String    @default("nueva")
-  /// Qué juego dan las compras: "cofres" | "tren".
+  /// El juego abierto, el único que se puede jugar: "cofres" | "tren" | "dice".
   game         String    @default("cofres")
   /// «El expreso del tesoro»: qué tan difícil es la ruta de la carta (1–3) y cuántas veces se puede intentar por partida.
   prizeLevel   Int       @default(2)
   prizeChances Int       @default(1)
+  /// Berries por jugar: { cofres: n, tren: n, dice: [1.er lugar, 2.º, 3.º, 4.º] }.
+  berries      Json      @default("{}")
   updatedAt    DateTime  @updatedAt
 }
 
 /// Una partida de un juego de Ohara chan: un código de un solo uso con todo lo que pasó (se repite igual).
 model ChestPlay {
   id         Int       @id @default(autoincrement())
-  /// "cofres" (Los dos cofres) | "tren" (El expreso del tesoro)
+  /// "cofres" | "tren" | "dice". Sin jugar = el juego abierto (cambia con él).
   game       String    @default("cofres")
   /// 8 letras/números sin guion (se enseña ABCD-EFGH).
   code       String    @unique
@@ -3045,6 +3047,11 @@ model ChestPlay {
   /// Tren: { seed, level, chances, prize, seat } con lo que se armó al empezar, y hasta qué cuadro va.
   setup      Json?
   ticks      Int       @default(0)
+  /// Juegos de mesa: su mesa (`GameTable`) y el lugar en que quedó.
+  tableId    Int?
+  place      Int?
+  /// Berries que le dio al terminar; null = todavía no se pagan.
+  berries    Int?
   createdAt  DateTime  @default(now())
   startedAt  DateTime?
   /// Último latido o jugada (para «Jugando ahora»).
@@ -3056,12 +3063,39 @@ model ChestPlay {
   @@index([liveId, createdAt])
   @@index([customerId])
   @@index([orderId])
+  @@index([tableId])
+}
+
+/// Una mesa de un juego de varios (lib/chests/tables.ts). La partida en sí vive en Cloudflare (cloudflare-juegos/).
+model GameTable {
+  id        Int       @id @default(autoincrement())
+  /// El nombre de su sala en Cloudflare (al azar).
+  key       String    @unique
+  game      String
+  liveId    String?
+  /// "WAITING" (llamando a los jugadores) | "PLAYING" | "DONE" | "CANCELLED"
+  status    String    @default("WAITING")
+  /// Mesa de prueba del dueño: sin fichas, Berries ni premios.
+  test      Boolean   @default(false)
+  /// [{ k, playId, customerId, name, avatarUrl, color, place, score }]
+  seats     Json      @default("[]")
+  /// A quién quitó el dueño de esta mesa (clientes): no vuelve a entrar a esta.
+  skipped   Int[]     @default([])
+  /// Berries por lugar, como estaban al empezar.
+  berries   Json      @default("[]")
+  createdAt DateTime  @default(now())
+  startedAt DateTime?
+  endedAt   DateTime?
+
+  @@index([status])
+  @@index([liveId, createdAt])
 }
 
 /// Carta física que se puede ganar en «El expreso del tesoro» (dueño 2026-12-25): una fila por copia. Ver lib/chests/prizes.ts.
 model GamePrize {
   id         Int       @id @default(autoincrement())
-  cardId     Int
+  /// null = no es carta (sobre, caja, playera…).
+  cardId     Int?
   name       String
   code       String
   imageUrl   String?
@@ -3069,6 +3103,8 @@ model GamePrize {
   status     String    @default("AVAILABLE")
   /// La partida que la tiene en juego o que la ganó.
   playId     Int?
+  /// La mesa que la tiene de premio (sola, sin partida todavía) o donde se ganó.
+  tableId    Int?
   /// Quién se la ganó (Cliente; se mueve al unir).
   customerId Int?
   wonAt      DateTime?
@@ -3077,4 +3113,5 @@ model GamePrize {
   @@index([status, cardId])
   @@index([customerId])
   @@index([playId])
+  @@index([tableId])
 }

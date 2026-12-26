@@ -46,6 +46,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof ChestError) {
       if (error.message === "not_found") return missing();
+      if (error.message === "offline") return json({ error: tx(lang, "Los juegos se juegan durante el live. Tu ficha te espera para el próximo.", "Games are played during the live. Your ticket is saved for the next one.") }, 409);
       return json({ error: tx(lang, "La partida cambió en otro lugar. Recarga la página.", "This game moved on somewhere else. Reload the page.") }, 409);
     }
     console.error("[cofres]", error);

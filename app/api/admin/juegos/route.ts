@@ -2,18 +2,22 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { setChestsOnAir } from "@/lib/chests/obs";
-import { addPrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
+import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
+import { callTable, cancelTable, skipPlayer, startTable, tablePrize, testTable } from "@/lib/chests/tables";
 import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, removePlay, saveChestSettings, watchPlay } from "@/lib/chests";
 
 /**
  * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
- *   GET ?live=<liveId>&game=cofres|tren → tabla del live, ajustes y lives con partidas
+ *   GET ?live=<liveId>&game=<juego> → tabla del live, fila y mesas, ajustes y lives con partidas
  *   GET ?prizes=1        → cartas de premio: las que quedan y las que ya se ganaron
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
  *   GET ?product=<texto> → qué productos recientes atrapa ese texto
  *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id }
- *           | prize_add { cardId, quantity } | prize_remove { cardId } | prize_return { id } → cartas de premio
- *           | obs { playId | null, auto, sound } → qué sale en OBS (lib/chests/obs.ts)
+ *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
+ *           | prize_give { prizeId, playId } → premios físicos (lib/chests/prizes.ts)
+ *           | table_call { game } | table_test { game } | table_start { id } | table_cancel { id }
+ *           | table_skip { id, customerId } | table_prize { id, prizeId, add } → mesas (lib/chests/tables.ts)
+ *           | obs { playId | tableId | null, auto, sound } → qué sale en OBS (lib/chests/obs.ts)
  */
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -54,16 +58,37 @@ export async function POST(request: NextRequest) {
         await removePlay(Math.floor(Number(body.id)));
         return json({ ok: true });
       case "prize_add":
-        await addPrize(Math.floor(Number(body.cardId)), Number(body.quantity));
+        await addPrize(body);
         return json(await prizes());
       case "prize_remove":
-        await removePrize(Math.floor(Number(body.cardId)));
+        await removePrize(body.key);
         return json(await prizes());
       case "prize_return":
         await returnPrize(Math.floor(Number(body.id)));
         return json(await prizes());
+      case "prize_give":
+        await givePrize(body.prizeId, body.playId);
+        return json({ ok: true });
+      case "table_call":
+        await callTable(body.game);
+        return json({ ok: true });
+      case "table_test":
+        await testTable(body.game);
+        return json({ ok: true });
+      case "table_start":
+        await startTable(body.id);
+        return json({ ok: true });
+      case "table_cancel":
+        await cancelTable(body.id);
+        return json({ ok: true });
+      case "table_skip":
+        await skipPlayer(body.id, body.customerId);
+        return json({ ok: true });
+      case "table_prize":
+        await tablePrize(body.id, body.prizeId, body.add === true);
+        return json({ ok: true });
       case "obs":
-        return json({ onAir: await setChestsOnAir({ playId: body.playId, auto: body.auto, sound: body.sound }) });
+        return json({ onAir: await setChestsOnAir({ playId: body.playId, tableId: body.tableId, auto: body.auto, sound: body.sound }) });
       default:
         return json({ error: "Operación desconocida" }, 400);
     }

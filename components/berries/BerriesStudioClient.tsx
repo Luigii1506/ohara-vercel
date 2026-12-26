@@ -60,6 +60,7 @@ const BERRY_KIND_ES: Record<string, string> = {
   daily_streak: "Racha de días",
   live: "Live",
   live_streak: "Racha de lives",
+  game: "Juego",
   adjust: "Ajuste tuyo",
   redeem: "Canje",
   refund: "Canje cancelado",

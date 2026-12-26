@@ -32,7 +32,7 @@ import {
  */
 
 /** reward = canje de Berries (lib/berries/rewards.ts): se empaca y envía como Mystery y Carpeta. */
-/** game = carta física ganada en «El expreso del tesoro» (lib/chests/prizes.ts): igual que un canje. */
+/** game = premio físico ganado en un juego (lib/chests/prizes.ts): igual que un canje. */
 export type SaleChannel = "stream" | "mystery" | "folder" | "reward" | "game";
 
 export type SaleItem = {
@@ -539,12 +539,12 @@ export async function loadSales(
         sourceBuyerKey: identity.key,
         at: at.toISOString(),
         title: row.name,
-        origin: "Se la ganó en el tren",
+        origin: "Premio de un juego",
         quantity: 1,
         amountMxn: null,
         amountUsd: null,
         imageUrl: row.imageUrl,
-        items: [{ name: row.name, code: row.code, imageUrl: row.imageUrl, valueMxn: null, packed: Boolean(f?.packedAt), spot: null }],
+        items: [{ name: row.name, code: row.code || null, imageUrl: row.imageUrl, valueMxn: null, packed: Boolean(f?.packedAt), spot: null, ...(row.cardId ? {} : { product: true }) }],
         packedAt: f?.packedAt?.toISOString() ?? null,
         shippedAt: f?.shippedAt?.toISOString() ?? null,
         trackingNumber: f?.trackingNumber ?? null,

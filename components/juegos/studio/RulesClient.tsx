@@ -7,7 +7,7 @@ import { chestApi } from "@/components/juegos/studio/shared";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput, StudioPage, StudioSegmented } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, GAME_LEVELS, MAX_BERRIES, demoHref, diceDemoHref, diceModeOf, type DiceOptions, type GameKey, type GameLevel } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, GAME_LEVELS, MAX_BERRIES, demoHref, diceModeOf, isTableGame, tableDemoHref, type DiceOptions, type GameKey, type GameLevel } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -50,7 +50,7 @@ export default function RulesClient() {
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[18px]">
           <StudioCard>
-            <StudioCardHeader title="Dificultad" description={game === "dice" ? "Vale desde la siguiente tanda." : "Vale para las partidas que empiecen después."} />
+            <StudioCardHeader title="Dificultad" description={isTableGame(game) ? "Vale desde la siguiente tanda." : "Vale para las partidas que empiecen después."} />
             <div className="p-4">
               <Choice label="Qué tan difícil" columns={levels.length > 4 ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"}>
                 {levels.map((option) => (
@@ -92,6 +92,19 @@ export default function RulesClient() {
                     <b className="font-semibold text-st-text">Si empatan:</b> los que cayeron en la misma ronda juegan otra vez solo ellos, desde el principio y con sus corazones completos, hasta que quede uno.
                   </p>
                 </>
+              ) : game === "lluvia" ? (
+                <>
+                  <p className="text-sm text-st-text">
+                    A los cuatro les cae lo mismo: monedas (1), gemas (3) y estrellas (5). La bomba quita 2 y marea un momento. Un minuto por partida.
+                  </p>
+                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
+                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
+                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
+                  </Choice>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> juegan un desempate de 20 segundos solo ellos, hasta 3 veces.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (
@@ -122,10 +135,10 @@ export default function RulesClient() {
             <img src={GAMES[game].cover} alt="" className="block aspect-[4/3] w-full bg-st-muted object-cover" />
           )}
           <div className="flex flex-col gap-2 p-4">
-            <StudioButton size="lg" onClick={() => setDemo(`${game === "dice" ? diceDemoHref(dice) : demoHref(game, settings.model, settings.prizeLevel, level)}&t=${Date.now()}`)}>
+            <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, level)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{game === "dice" ? "Juegas tú contra tres que juegan solos. No guarda nada." : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? "Juegas tú contra tres que juegan solos. No guarda nada." : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>

@@ -5,7 +5,7 @@ import { Minus, MonitorPlay, Plus, X } from "lucide-react";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { SAFE_ZONE } from "@/components/live-overlay/overlayTheme";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton, StudioPage, StudioSegmented } from "@/components/studio/ui";
-import { GAMES, GAME_BOXES, GAME_BOX_MIN, OVERLAY_SIZE, diceDemoHref, fitGameBox, type GameBox } from "@/lib/chests/rules";
+import { GAMES, GAME_BOXES, GAME_BOX_MIN, OVERLAY_SIZE, fitGameBox, isTableGame, tableDemoHref, type GameBox } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -144,9 +144,9 @@ export default function StageClient() {
                   style={{ left: px(box.x), top: px(box.y), width: px(box.width), height: px(box.height) }}
                 >
                   <div className="pointer-events-none absolute inset-0 overflow-hidden bg-black">
-                    {settings.game === "dice" ? (
+                    {isTableGame(settings.game) ? (
                       <iframe
-                        src={diceDemoHref(settings.options.dice, true)}
+                        src={tableDemoHref(settings.game, settings.options, true)}
                         title="Así se ve el juego"
                         tabIndex={-1}
                         style={{ width: box.width, height: box.height, border: 0, transform: `scale(${scale})`, transformOrigin: "0 0" }}

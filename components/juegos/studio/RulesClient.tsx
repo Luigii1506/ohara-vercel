@@ -105,6 +105,19 @@ export default function RulesClient() {
                     <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> juegan un desempate de 20 segundos solo ellos, hasta 3 veces.
                   </p>
                 </>
+              ) : game === "haki" ? (
+                <>
+                  <p className="text-sm text-st-text">
+                    A los cuatro les disparan las mismas balas. Mantener el haki las hace rebotar, pero tenerlo prendido gasta vida; sin haki se recupera poco a poco (después del minuto, ya no). Cada golpe quita un tercio de la vida y aturde un momento. Hay amagos: cañonazos que no traen bala.
+                  </p>
+                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
+                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
+                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
+                  </Choice>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si caen a la vez:</b> los últimos juegan un desempate de 30 segundos solo ellos, hasta 3 veces. A los 2 minutos se acaba: gana quien tenga más vida.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (

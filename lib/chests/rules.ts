@@ -9,8 +9,8 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "lluvia" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "lluvia" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "lluvia" | "haki" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "lluvia" || value === "haki" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number } }> = {
@@ -28,6 +28,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 4 personas del live, a todos les cae lo mismo. Gana quien junte más en un minuto.", en: "Four people from the live play together and everyone gets the same drops. Whoever collects the most in one minute wins." },
     cover: "/juegos/lluvia/portada.webp",
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} ${n === 1 ? "punto" : "puntos"}`, en: `${n.toLocaleString("en-US")} ${n === 1 ? "point" : "points"}` }),
+    table: { min: 2, max: 4 },
+  },
+  haki: {
+    name: { es: "Haki de armadura", en: "Armament Haki" },
+    hint: { es: "Te disparan balas de cañón: mantén el haki para que reboten. Pero tenerlo prendido te gasta la vida: actívalo en el último segundo.", en: "Cannonballs fly at you: hold your haki so they bounce off. Keeping it on drains your life, so turn it on at the last second." },
+    goal: { es: "Se juega entre 4 personas del live, a todos les disparan igual. Gana la última que quede en pie.", en: "Four people from the live play together and everyone faces the same shots. The last one standing wins." },
+    cover: "/juegos/haki/portada.webp",
+    score: (n) => ({ es: `${n} ${n === 1 ? "bala parada" : "balas paradas"}`, en: `${n} ${n === 1 ? "shot blocked" : "shots blocked"}` }),
     table: { min: 2, max: 4 },
   },
   tren: {
@@ -51,7 +59,7 @@ export const isTableGame = (game: GameKey) => Boolean(GAMES[game].table);
 /** Berries por jugar (dueño 2026-12-25: «en cada juego yo puedo configurar»): de mesa = uno por lugar; los demás = por partida. */
 export type GameBerries = Record<GameKey, number[]>;
 export const MAX_BERRIES = 1000;
-const DEFAULT_BERRIES: GameBerries = { dice: [30, 15, 10, 5], lluvia: [30, 15, 10, 5], tren: [0], cofres: [0] };
+const DEFAULT_BERRIES: GameBerries = { dice: [30, 15, 10, 5], lluvia: [30, 15, 10, 5], haki: [30, 15, 10, 5], tren: [0], cofres: [0] };
 export function readBerries(raw: unknown): GameBerries {
   const saved = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const read = (game: GameKey) =>
@@ -59,7 +67,7 @@ export function readBerries(raw: unknown): GameBerries {
       const n = Array.isArray(saved[game]) ? (saved[game] as unknown[])[i] : undefined;
       return typeof n === "number" && Number.isFinite(n) ? Math.min(MAX_BERRIES, Math.max(0, Math.trunc(n))) : base;
     });
-  return { dice: read("dice"), lluvia: read("lluvia"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), lluvia: read("lluvia"), haki: read("haki"), tren: read("tren"), cofres: read("cofres") };
 }
 /**
  * Dificultad: la MISMA forma en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… varios niveles»).
@@ -90,6 +98,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Rápido desde el principio, muchas bombas y seguido caen dos a la vez." },
     { value: 4, label: "Extremo", hint: "Una lluvia: casi no hay respiro y una de cada tres es bomba." },
   ],
+  haki: [
+    { value: 1, label: "Fácil", hint: "Las balas tardan en llegar y hay respiro entre una y otra. Casi no hay amagos." },
+    { value: 2, label: "Normal", hint: "Más seguido y más rápido conforme pasa el tiempo. Algunos amagos y a veces dos seguidas." },
+    { value: 3, label: "Difícil", hint: "Rápidas desde el principio, muchos amagos y seguido dos balas casi juntas." },
+    { value: 4, label: "Extremo", hint: "Casi sin respiro: balas muy rápidas, amagos y dobles todo el tiempo." },
+  ],
   cofres: [
     { value: 0, label: "Clásico", hint: "Dos cofres y uno trae la llave: 50/50, pura suerte." },
     { value: 1, label: "Fácil", hint: "3 cofres. Ves dónde queda la llave y se revuelven pocas veces, despacio." },
@@ -98,7 +112,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres revolviéndose a toda velocidad, más en cada ronda." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, lluvia: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, lluvia: 2, haki: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -148,6 +162,7 @@ export function readOptions(raw: unknown): GameOptions {
     tren: isLevelOf("tren", saved.tren) ? saved.tren : DEFAULT_LEVELS.tren,
     dice: isLevelOf("dice", saved.dice) ? saved.dice : oldDice,
     lluvia: isLevelOf("lluvia", saved.lluvia) ? saved.lluvia : DEFAULT_LEVELS.lluvia,
+    haki: isLevelOf("haki", saved.haki) ? saved.haki : DEFAULT_LEVELS.haki,
     cofres: isLevelOf("cofres", saved.cofres) ? saved.cofres : DEFAULT_LEVELS.cofres,
   };
   return { levels, dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true } };

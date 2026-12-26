@@ -738,12 +738,16 @@ monedas (1), gemas (3) y estrellas (5) y bombas (−4 y se marea 1 s: ni se muev
 **Como el original** (dueño 2026-12-26, medido cuadro por cuadro de un video en «muy difícil»): nunca caen dos tesoros a la vez (se puede
 atrapar TODO); lo difícil son los PATRONES (`patron` en las reglas): chorros que brincan de lado a lado o en escalera, muros
 bomba-tesoro-bomba (1–3 filas), bomba en tu lugar con el tesoro en otro, respiros; empieza tranquilo (de uno en uno), se pone denso y el
-último 18 % es una ráfaga (compás × 0.8). Extremo = lo medido: cae en 0.95 → 0.62 s y al final ~5 tesoros por segundo.
+último 18 % es una ráfaga (compás × 0.8). **Extremo = MUY difícil** (dueño 2026-12-26: «se siente fácil»): cae en 0.6 → 0.32 s, ráfaga de
+~7 por segundo y **trampas** (`TRAMPA`, Difícil 30 % · Extremo 55 %: en los chorros, medio compás después cae una bomba donde acabas
+de atrapar; quien se tarda en irse se la come). Medido con bots que deciden una cosa a la vez como persona (reacción 0.18 / 0.23 /
+0.3 s): Extremo 76 / 64 / 48 %, Difícil 94 / 90 / 83 %, Fácil y Normal ~96 %.
 **Controles = mantener** (dueño 2026-12-26): mantener ← = izquierda, mantener → = derecha, soltar = regresa al centro (las dos = la
 última que presionó; mareada se queda y al pasar se acomoda según lo presionado; cambiar de app suelta todo). `held`/`steer` en
-`lluvia.js`; las reglas ya aceptaban brincar de un lado al otro. Los bots de la prueba hacen lo mismo. **Se inclina, no camina** (dueño 2026-12-26, como el original): los pies se quedan en medio del tambor y el cuerpo
-se ladea hasta que la canasta queda sobre el lugar (`g.lean`). Solo es como se ve: dos que caen a la vez siempre caen en lugares distintos
-y la sala cuenta el lugar de ESE instante, así que nunca se atrapan las dos.
+`lluvia.js`; las reglas ya aceptaban brincar de un lado al otro. Los bots de la prueba hacen lo mismo. **Camina de lado** (dueño
+2026-12-26: inclinarse con los pies fijos «se veía súper raro»): se desliza a su lugar con un brinquito y se ladea tantito hacia donde va
+(`move` en `lluvia.js`). Son el avatar por piezas (`motor/ohara-avatar.glb`) vestidas de Luffy SIN el sombrero (`SIN_SOMBRERO`) y la
+canasta va sobre la cabeza redonda: antes se encogía el hueso del sombrero y la cabeza se veía aplastada.
 
 - **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato que dice; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`):
   3 lugares por carril; **a todos les cae LO MISMO** a la misma hora (nadie tiene un carril con más suerte). El teléfono manda

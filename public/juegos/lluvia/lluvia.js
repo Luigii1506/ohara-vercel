@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import * as R from "./lluvia-reglas.js";
 import * as audio from "./lluvia-audio.js";
-import { cargar, COLORES } from "../motor/avatar.js";
+import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
+import { TRAJES } from "../motor/ropa.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { entrar } from "../motor/sala.js";
 
@@ -52,6 +53,13 @@ function basket() {
 }
 
 let crew, captain, guys = [], rings = [];
+const SIN_SOMBRERO = TRAJES.luffy.ropa.filter((id) => id !== "luffy_sombrero");
+/** Lo más alto de lo que SÍ se ve (Box3 también cuenta las piezas apagadas, como el sombrero). */
+function visibleTop(root) {
+  const box = new THREE.Box3(), part = new THREE.Box3(); root.updateMatrixWorld(true);
+  root.traverse((o) => { if (!o.isMesh) return; for (let x = o; x; x = x.parent) if (!x.visible) return; part.setFromObject(o, true); box.union(part); });
+  return box.max.y;
+}
 const lane = new THREE.MeshBasicMaterial({ color: "#fff", transparent: true, opacity: 0.16, depthWrite: false });
 
 // ---------- Estado ----------
@@ -65,9 +73,12 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root); for (const r of rings) scene.remove(r); $("tags").replaceChildren(); guys = []; tags = []; rings = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
-    g.bones.hat?.scale.setScalar(0.001); g.update(0.001); g.root.updateMatrixWorld(true);
-    const top = new THREE.Box3().setFromObject(g.root, true).max.y, b = basket(); b.position.set(laneX(i), top - 0.07, 0); scene.add(b); b.updateMatrixWorld(true); g.bones.head.attach(b); g.basket = b; g.x = laneX(i); g.h = b.getWorldPosition(V()).y - TOP; g.lean = 0; guys.push(g);
+    // De Luffy pero SIN el sombrero (es otra pieza): la canasta va sobre la cabeza redonda. Antes se encogía el hueso del sombrero y le
+    // aplastaba la cabeza (dueño 2026-12-26: «la cabeza apachurada se ve horrible»).
+    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, ropa: SIN_SOMBRERO }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
+    g.anima("stand"); g.update(0.001); g.root.updateMatrixWorld(true);
+    const top = visibleTop(g.root), b = basket(); b.position.set(laneX(i), top - 0.035, 0); scene.add(b); b.updateMatrixWorld(true); g.bones.head.attach(b); g.basket = b;
+    g.x = laneX(i); g.h = b.getWorldPosition(V()).y - TOP; g.vx = 0; g.tilt = 0; g.hop = 0; g.slot = 1; g.anima("idle"); guys.push(g);
     // Su carril en la cubierta: 3 lugares marcados.
     const r = new THREE.Group(); for (let k = 0; k < R.LUGARES; k++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.2, 28).rotateX(-Math.PI / 2), own ? new THREE.MeshBasicMaterial({ color: "#fff", transparent: true, opacity: 0.9, depthWrite: false }) : lane.clone()); m.material.color.set(own ? "#fff" : color); m.position.set((k - 1) * SLOT, 0, 0); r.add(m); }
     r.position.set(laneX(i), TOP + 0.012, 0.32); scene.add(r); rings.push(r);
@@ -101,7 +112,7 @@ function waiting() {
   const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: T("Entra a oharatcg.com\u200b/juegos", "Go to oharatcg.com\u200b/juegos") })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén una flecha para irte a ese lado; al soltar regresas al centro", "Hold an arrow to lean that way; let go to come back to the middle") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén una flecha para irte a ese lado; al soltar regresas al centro", "Hold an arrow to go to that side; let go to come back to the middle") })] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
@@ -170,8 +181,7 @@ addEventListener("blur", letGo); document.addEventListener("visibilitychange", (
 
 // ---------- Lo que cae ----------
 const fallY = (p, cy) => SKY - (SKY - cy) * (0.35 * p + 0.65 * p * p);
-/** Inclinada, la canasta queda más abajo: a los lugares de los lados lo que cae llega a esa altura. */
-const catchAt = (s) => (s === 1 || !guys[0] ? catchY : TOP + (catchY - 0.12 - TOP) * Math.cos(Math.asin(Math.min(0.95, SLOT / guys[0].h))) + 0.12);
+const catchAt = () => catchY;
 let catchY = 1.6;
 function drop(it) { it.m.visible = false; scene.remove(it.m); pool[it.k].push(it.m); scene.remove(it.sh); shadows.push(it.sh); }
 /** Qué le pasó a esa cosa en ese carril: lo dice la sala; mientras no contesta, se adivina (tú: tu lugar; los demás: el último que se supo). */
@@ -244,9 +254,13 @@ function tied(v) {
 function move(dt, t) {
   const v = playing() ? room.view : null;
   guys.forEach((g, i) => {
-    const p = v?.players[i], slot = i === me() ? mySlot : (p?.slot ?? 1), goal = slotX(i, slot); g.x += (goal - g.x) * (1 - Math.exp(-(calm ? 60 : 22) * dt));
-    // Como en el original: los pies se quedan en medio del tambor y se INCLINA hasta que la canasta queda sobre el lugar (dueño 2026-12-26).
-    g.lean = Math.asin(Math.max(-0.95, Math.min(0.95, (g.x - laneX(i)) / g.h))); g.root.position.x = laneX(i); g.root.rotation.z = -g.lean;
+    const p = v?.players[i], slot = i === me() ? mySlot : (p?.slot ?? 1), goal = slotX(i, slot);
+    // Camina de lado a su lugar (dueño 2026-12-26: «se ve mejor que se mueva»; inclinarse con los pies fijos se veía raro): un pasito con
+    // brinquito y el cuerpo se ladea tantito hacia donde va, sin aplastarse.
+    if (slot !== g.slot) { g.slot = slot; g.hop = 1; }
+    const before = g.x; g.x += (goal - g.x) * (1 - Math.exp(-(calm ? 60 : 24) * dt)); g.vx = dt ? (g.x - before) / dt : 0;
+    g.tilt += (Math.max(-0.32, Math.min(0.32, -g.vx * 0.09)) - g.tilt) * (1 - Math.exp(-18 * dt)); g.hop = Math.max(0, g.hop - dt * 6);
+    g.root.position.set(g.x, TOP + Math.sin(g.hop * Math.PI) * 0.07, 0); g.root.rotation.z = g.tilt;
     const dizzy = v && (i === me() ? t < myDizzy : p && t < p.dizzy); tags[i]?.t.classList.toggle("mareo", Boolean(dizzy));
     if (dizzy) g.root.rotation.y = Math.sin(t / 90) * 0.25; else g.root.rotation.y *= 0.8;
   });
@@ -254,8 +268,8 @@ function move(dt, t) {
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now();
-  script(); frameCamera(dt); steer(); move(dt, t); for (const g of guys) { g.update(dt); g.bones.hat?.scale.setScalar(0.001); } captain.update(dt);
-  if (guys[0]) catchY = TOP + (guys[0].basket.getWorldPosition(V()).y - TOP) / Math.cos(guys[0].lean) + 0.12; /* la altura de pie, aunque esté inclinada */ rain(t); stage.pintar(dt);
+  script(); frameCamera(dt); steer(); move(dt, t); for (const g of guys) g.update(dt); captain.update(dt);
+  if (guys[0]) catchY = TOP + guys[0].h + 0.12; /* la altura de la canasta parada (no brinca con cada pasito) */ rain(t); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------
@@ -290,7 +304,7 @@ function demo() {
 }
 (async () => {
   try {
-    progress(20); const [c] = await Promise.all([cargar(stage.grad).then((x) => (progress(60), x)), stage.escenario("cubierta", new URL("../dice/", import.meta.url).href).then(() => progress(80))]); captain = c.crear({ color: COLORES[0] }); captain.root.position.set(0, 1.95, -3.1); captain.root.scale.setScalar(0.8); scene.add(captain.root); c.listo(stage.renderer);
+    progress(20); const [c] = await Promise.all([cargar(stage.grad, AVATAR).then((x) => (progress(60), x)), stage.escenario("cubierta", new URL("../dice/", import.meta.url).href).then(() => progress(80))]); captain = c.crear({ color: COLORES[0] }); captain.root.position.set(0, 1.95, -3.1); captain.root.scale.setScalar(0.8); scene.add(captain.root); c.listo(stage.renderer);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; now = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }

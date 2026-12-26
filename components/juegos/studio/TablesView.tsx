@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import QRCode from "react-qr-code";
-import { ArrowLeftRight, Check, Copy, Eye, FlaskConical, Gift, GripVertical, Heart, KeyRound, MonitorPlay, Pause, Pencil, Play, Plus, SkipForward, Smartphone, Trophy, UserMinus, Users, X } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, Eye, FlaskConical, Gift, GripVertical, Heart, KeyRound, MonitorPlay, Pause, Pencil, Play, Plus, RefreshCw, SkipForward, Smartphone, Trophy, UserMinus, Users, X } from "lucide-react";
 import { NameDrawer, type NameTarget } from "@/components/juegos/studio/NameDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { RemoveDrawer } from "@/components/juegos/studio/RemoveDrawer";
@@ -162,6 +162,16 @@ export function TablesView({
       sent={sent}
       onChoose={(color) => setSpot({ group: String(table.id), color })}
       onName={(seat) => setNaming({ tableId: table.id, color: seat.color, name: seat.name })}
+      onNewLink={(seat) =>
+        void act(async () => {
+          const { href } = await chestApi<{ href: string }>("", { op: "table_link", id: table.id, place: seat.color });
+          const copied = await navigator.clipboard.writeText(`${window.location.origin}${href}`).then(
+            () => true,
+            () => false,
+          );
+          return `Link nuevo de ${seat.name} ${copied ? "copiado: mándaselo" : "listo: cópialo y mándaselo"}. El de antes ya no sirve.`;
+        })
+      }
       onNext={waiting || preparing ? undefined : () => setPreparing(true)}
       run={run}
     />
@@ -536,6 +546,7 @@ function OpenTable({
   onPerson,
   onChoose,
   onName,
+  onNewLink,
   onNext,
   sent,
   run,
@@ -557,6 +568,8 @@ function OpenTable({
   onChoose: (color: number) => void;
   /** Mesa de prueba: quién se ve en ese lugar. */
   onName: (seat: Seat) => void;
+  /** Mesa de prueba: link nuevo para ese lugar (queda copiado). */
+  onNewLink: (seat: Seat) => void;
   sent: Set<number>;
   onNext?: () => void;
   run: Run;
@@ -620,9 +633,8 @@ function OpenTable({
                   <Pencil className="h-3.5 w-3.5" /> {seat.name === testName(seat.color) ? "Elegir quién" : "Cambiar"}
                 </StudioButton>
                 {seat.here || seat.taken ? (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex h-8 items-center">
                     <StudioBadge tone={seat.here ? "success" : "warning"}>{seat.here ? "Adentro" : "Se salió"}</StudioBadge>
-                    <FreeSeat name={seat.name} busy={busy} onClick={() => free(seat.color)} />
                   </div>
                 ) : (
                   <div className="flex gap-1">
@@ -634,6 +646,9 @@ function OpenTable({
                     </StudioIconButton>
                   </div>
                 )}
+                <StudioButton size="sm" variant={seat.taken ? "secondary" : "ghost"} disabled={busy} title="El link de antes deja de servir. Los demás lugares no cambian." onClick={() => onNewLink(seat)}>
+                  <RefreshCw className="h-3.5 w-3.5" /> Link nuevo
+                </StudioButton>
               </li>
             ))}
           </ul>

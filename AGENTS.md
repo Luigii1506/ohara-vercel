@@ -697,7 +697,8 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
   la llave). Studio → ícono de teléfono en el lugar = liberarlo (`table_free` → `/free`), también a media partida. Escribir su `!jugar`
   también le da llave nueva mientras la tanda espera.
 - **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
-  pone el nombre y la foto de un cliente, o un nombre escrito: solo es lo que se ve; el link no cambia. En OBS la mesa sale sola al dar acceso y se quita después del podio.
+  pone el nombre y la foto de un cliente, o un nombre escrito: solo es lo que se ve; el link no cambia. «Link nuevo»
+  (`table_link` → `newSeatLink`) le cambia la llave a UN lugar: sale quien lo tenía, el link viejo dice «ya no sirve» y los demás siguen adentro. En OBS la mesa sale sola al dar acceso y se quita después del podio.
 
 ### 🚂 El expreso del tesoro (`tren`)
 

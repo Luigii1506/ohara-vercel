@@ -225,6 +225,12 @@ export async function rekeySeat(customerId: number) {
   }
 }
 
+/** Guarda los lugares de una mesa de prueba que espera, si nadie más la cambió mientras. */
+async function saveSeats(table: GameTable, seats: Seat[]) {
+  const saved = await prisma.gameTable.updateMany({ where: { id: table.id, status: "WAITING", seats: { equals: table.seats as Prisma.InputJsonValue } }, data: { seats: json(seats) } });
+  if (!saved.count) throw new ChestError("La mesa cambió justo ahora. Intenta otra vez.");
+}
+
 /** Los que siguen para los lugares vacíos. */
 async function nextFor(table: GameTable, seats: Seat[], skipped: number[]) {
   const game = gameOf(table.game);
@@ -302,6 +308,21 @@ export async function freeSeat(id: unknown, place: unknown) {
   await freeRoomSeat(table.key, seat.k);
 }
 
+/** Mesa de prueba: link nuevo para UN lugar. El de antes deja de servir y sale quien lo tenía; los demás ni se enteran. */
+export async function newSeatLink(id: unknown, place: unknown) {
+  const table = await waiting(id);
+  if (!table.test) throw new ChestError("En una partida de verdad cada quien entra con su cuenta, el chat o su código.");
+  const seats = readSeats(table.seats);
+  const old = seats.find((s) => s.color === place);
+  if (!old) throw new ChestError("Ese lugar ya no existe.");
+  const k = newKey();
+  const next = seats.map((s) => (s === old ? { ...s, k } : s));
+  await saveSeats(table, next);
+  await arm(table, next);
+  await freeRoomSeat(table.key, old.k);
+  return tableHref(gameOf(table.game), roomToken(table.key, k, { test: true }));
+}
+
 export async function pauseTable(id: unknown, stop: boolean) {
   const table = await prisma.gameTable.findUnique({ where: { id: Math.floor(Number(id)) || 0 } });
   if (table?.status !== "PLAYING") throw new ChestError("Esa partida no está en juego.");
@@ -353,8 +374,7 @@ export async function nameSeat(tableId: unknown, place: unknown, who: { customer
     avatarUrl = person.avatarUrl;
   }
   const next = seats.map((s) => (s === seat ? { ...s, name: name || testName(s.color), avatarUrl } : s));
-  const saved = await prisma.gameTable.updateMany({ where: { id: table.id, status: "WAITING", seats: { equals: table.seats as Prisma.InputJsonValue } }, data: { seats: json(next) } });
-  if (!saved.count) throw new ChestError("La mesa cambió justo ahora. Intenta otra vez.");
+  await saveSeats(table, next);
   await arm(table, next);
 }
 
@@ -492,7 +512,7 @@ export async function tablesBoard(game: GameKey, liveId: string | null) {
             score: s.score,
             berries: s.place && !table.test ? (berries[s.place - 1] ?? 0) : 0,
             // Solo en la de prueba: en las de verdad cada quien entra por su cuenta o su código.
-            href: table.test ? tableHref(game, roomToken(table.key, s.k)) : null,
+            href: table.test ? tableHref(game, roomToken(table.key, s.k, { test: true })) : null,
           }))
           .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || a.color - b.color),
         prizes: prizes.filter((p) => p.tableId === table.id).map((p): PrizeCard & { id: number } => ({ id: p.id, ...cardOf(p) })),
@@ -536,7 +556,7 @@ export async function turnOf(customerId: number, game: GameKey, own = false): Pr
   const queue = isTableGame(game) ? await queueFor(customerId, game) : [];
   const at = queue.findIndex((t) => t.customerId === customerId);
   return {
-    table: seat ? { href: tableHref(gameOf(table.game), roomToken(table.key, seat.k, own)), playing: table.status === "PLAYING" } : null,
+    table: seat ? { href: tableHref(gameOf(table.game), roomToken(table.key, seat.k, { own })), playing: table.status === "PLAYING" } : null,
     ahead: at < 0 ? null : at,
     fichas: at < 0 ? 0 : queue[at].fichas,
   };

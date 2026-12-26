@@ -23,10 +23,10 @@ export const isFromRoom = (authorization: string | null) => {
 
 const TOKEN_MS = 12 * 60 * 60_000;
 /** La llave de un jugador (`k` = su lugar) o de quien solo mira (`k` vacío). `own` = la pidió con su cuenta: puede cambiar de teléfono solo. */
-export function roomToken(key: string, k = "", own = false, now = Date.now()) {
+export function roomToken(key: string, k = "", { own = false, test = false } = {}, now = Date.now()) {
   const c = config();
   if (!c) return "";
-  const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS, ...(own ? { o: 1 } : {}) })).toString("base64url");
+  const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS, ...(own ? { o: 1 } : {}), ...(test ? { p: 1 } : {}) })).toString("base64url");
   return `${body}.${createHmac("sha256", c.secret).update(`mesa:${body}`).digest("hex")}`;
 }
 

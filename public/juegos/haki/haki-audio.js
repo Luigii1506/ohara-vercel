@@ -16,6 +16,7 @@ s.melodia((at) => { // tambor de cubierta con flauta de pirata
 export function efecto(name, near = true) {
   if (!s.listo) return; const t = s.hora, v = near ? 1 : 0.4, up = (list, gap, len, vol, type = "triangle") => list.forEach((n, i) => n && nota(hz(n), t + i * gap, len, vol, type));
   if (name === "mecha") soplo(t, 0.5, 0.05 * v, 5000, 7000);
+  if (name === "lanza") { nota(70, t, 0.3, 0.22 * v, "sine", undefined, 40); soplo(t + 0.05, 0.5, 0.08 * v, 400, 1800); }
   if (name === "cañon") { nota(120, t, 0.45, 0.5 * v, "sine", undefined, 38); soplo(t, 0.55, 0.45 * v, 1400, 90); }
   if (name === "humo") soplo(t, 0.35, 0.18 * v, 900, 3000);
   if (name === "haki") { nota(hz(43), t, 0.18, 0.18 * v, "sawtooth", undefined, hz(55)); soplo(t, 0.14, 0.12 * v, 600, 2600); }

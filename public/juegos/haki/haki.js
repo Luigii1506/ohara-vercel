@@ -2,7 +2,7 @@
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
 //   index.html#prueba=1[&ver=1][&d=2][&bucle=1]   en este aparato, sin guardar nada, contra tres que juegan solos (así se ve en Studio)
-// Todo lo que se ve (cañones, balas, humo, el haki) se hace con código: nada de modelos descargados además de Ohara chan y la cubierta.
+// Todo lo que se ve (la explanada, los cerros, las piedras, el polvo, el haki) se hace con código: el único modelo es Ohara chan.
 import * as THREE from "three";
 import * as R from "./haki-reglas.js";
 import * as audio from "./haki-audio.js";
@@ -21,50 +21,63 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), CONFETI = ["#f7b7
 addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- Escena ----------
-const stage = crearEscena($("c")), { scene, camera, brillos } = stage, TOP = 0.26, SIZE = 0.62, GUN = 0.9;
-// Los cañones van ATRÁS, en la tarima de la capitana (piso a 1.35, detrás del barandal): disparan hacia arriba y la bala CAE desde
-// arriba sobre la cabeza (dueño 2026-12-26: «como el original: vienen de atrás y ves cómo caen de arriba hacia abajo»).
-const DECK = 1.35, GUN_Z = -2.75, APEX = 3.5, UP = 0.4;
-const gunX = (i) => { const x = laneX(i); return Math.sign(x || 1) * (2.15 + Math.abs(x) * 0.45); };
-const LANES = { 2: [-0.75, 0.75], 3: [-2.1, -0.7, 2.1], 4: [-2.1, -0.7, 0.7, 2.1] }; // sobre los tambores de la cubierta
+const stage = crearEscena($("c")), { scene, camera, brillos } = stage, TOP = 0, SIZE = 0.62;
+// Explanada de tierra entre cerros (dueño 2026-12-26: «como el original: no se ven los cañones, solo caen las piedras»). Las lanzan
+// desde DETRÁS de los cerros: se ven subir, salen de cuadro y le CAEN encima a cada una, con su sombra creciendo en el suelo.
+const FROM_Z = -17, UP = 0.45; let APEX = 7.5; // APEX: siempre un poco arriba de lo que se ve (cambia con la pantalla)
+const LANES = { 2: [-0.8, 0.8], 3: [-1.5, 0, 1.5], 4: [-2.1, -0.7, 0.7, 2.1] };
 const laneX = (i) => (LANES[room?.seats.length] ?? LANES[4])[i] ?? 0;
-const under = new THREE.Mesh(new THREE.PlaneGeometry(16, 13).rotateX(-Math.PI / 2).translate(0, -0.12, 0.2), new THREE.MeshBasicMaterial({ color: "#3a2216" })); scene.add(under);
 const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: stage.grad, ...extra });
 const INK = new THREE.MeshBasicMaterial({ color: "#14110f", side: THREE.BackSide });
 /** Una pieza con su línea de tinta (la misma cara, por dentro y un poco más grande). */
 function inked(geo, mat, line = 1.08) { const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), o = new THREE.Mesh(geo, INK); o.scale.setScalar(line); g.add(o, m); return g; }
-
-// El cañón: carro de madera con ruedas y el tubo de hierro apuntando al cielo (la bala sale hacia arriba y cae sobre su Ohara chan).
-const WOOD = toon("#8a5424"), WOOD2 = toon("#5e3517"), IRON = toon("#33363f"), BRASS = toon("#d9a23a");
-const tubeGeo = new THREE.LatheGeometry([[0, -0.62], [0.2, -0.62], [0.24, -0.55], [0.22, -0.45], [0.19, -0.1], [0.16, 0.38], [0.19, 0.42], [0.19, 0.5], [0.13, 0.5], [0.11, 0.2], [0, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)), 24).rotateX(-Math.PI / 2);
-function cannon() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const bed = inked(new THREE.BoxGeometry(0.56, 0.22, 0.95), WOOD, 1.06); bed.position.set(0, 0.24, 0); body.add(bed);
-  for (const sx of [-1, 1]) {
-    const cheek = inked(new THREE.BoxGeometry(0.08, 0.34, 0.8), WOOD2, 1.08); cheek.position.set(sx * 0.27, 0.42, 0.02); body.add(cheek);
-    for (const z of [-0.3, 0.3]) { const w = inked(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 18).rotateZ(Math.PI / 2), WOOD2, 1.1); w.position.set(sx * 0.33, 0.17, z); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 10).rotateZ(Math.PI / 2), BRASS); hub.position.copy(w.position); hub.position.x += sx * 0.02; body.add(w, hub); }
-  }
-  const barrel = new THREE.Group(); barrel.position.set(0, 0.52, 0.05);
-  const tube = inked(tubeGeo, IRON, 1.07); barrel.add(tube);
-  for (const z of [-0.45, -0.05, 0.32]) { const band = new THREE.Mesh(new THREE.TorusGeometry(z > 0 ? 0.17 : 0.21, 0.025, 6, 22), BRASS); band.position.z = -z; barrel.add(band); }
-  const fuse = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffb02e" })); fuse.position.set(0, 0.24, 0.5); fuse.visible = false; barrel.add(fuse);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), new THREE.MeshBasicMaterial({ color: "#ffe9a8", transparent: true, depthWrite: false })); flash.position.z = -0.72; flash.visible = false; barrel.add(flash);
-  barrel.rotation.x = 1.0; body.add(barrel); g.rotation.y = Math.PI; // mira hacia el público y apunta arriba
-  return Object.assign(g, { barrel, fuse, flash, kick: 0, shake: 0, flashT: 0 });
+/** Azar fijo: el paisaje sale igual cada vez. */
+let seedR = 7; const rnd = () => ((seedR = (seedR * 16807) % 2147483647) / 2147483647);
+/** Una piedra de caras planas (como las de N64): icosaedro con las esquinas movidas. */
+function rockGeo(r, bumps = 0.22, detail = 1) {
+  const g = new THREE.IcosahedronGeometry(r, detail), p = g.attributes.position, seen = new Map();
+  for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; if (!seen.has(k)) seen.set(k, 1 + (rnd() - 0.5) * 2 * bumps); const f = seen.get(k); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.9, p.getZ(i) * f); }
+  g.computeVertexNormals(); return g;
 }
-const ballGeo = new THREE.SphereGeometry(0.15, 18, 12), ballMat = toon("#23252c");
-function makeBall() { const g = inked(ballGeo, ballMat, 1.12), shine = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: "#9aa3b5" })); shine.position.set(-0.05, 0.06, 0.11); g.add(shine); return g; }
-const balls = [];
-function takeBall() { const b = balls.pop() ?? makeBall(); b.visible = true; b.scale.setScalar(1); scene.add(b); return b; }
-function dropBall(b) { b.visible = false; scene.remove(b); balls.push(b); }
-// Humo: bolitas grises que crecen y se desvanecen.
+function field() {
+  scene.traverse((o) => { if (o.geometry?.parameters?.width === 560) o.visible = false; }); // el mar de los otros juegos: aquí no
+  // El suelo: tierra con piedritas y manchas, pintada una vez en un lienzo y repetida.
+  const cv = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), x = cv.getContext("2d");
+  x.fillStyle = "#c99a5f"; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 90; i++) { x.fillStyle = rnd() < 0.5 ? "#b8884f" : "#d6a96d"; x.globalAlpha = 0.5; x.beginPath(); x.ellipse(rnd() * 256, rnd() * 256, 6 + rnd() * 22, 3 + rnd() * 9, rnd() * 3, 0, 7); x.fill(); }
+  x.globalAlpha = 1; for (let i = 0; i < 160; i++) { x.fillStyle = rnd() < 0.6 ? "#9c7243" : "#e6c08a"; x.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2.5, 1 + rnd() * 2); }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(36, 36); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2).translate(0, 0, -80), new THREE.MeshToonMaterial({ map: tex, gradientMap: stage.grad })); scene.add(ground);
+  const hill = (color, at, size, rot = 0, detail = 2) => { const m = new THREE.Mesh(rockGeo(1, 0.12, detail), toon(color, { flatShading: true })); m.position.set(...at); m.scale.set(...size); m.rotation.y = rot; scene.add(m); return m; };
+  // La loma café de atrás (de aquí salen las piedras), cerros verdes a los lados y montañas azules a lo lejos.
+  for (let i = 0; i < 7; i++) hill(i % 2 ? "#b27b45" : "#a96f3c", [-24 + i * 8 + rnd() * 2, -0.6, -14 - rnd() * 2.5], [6 + rnd() * 2.5, 2.6 + rnd() * 0.8, 3], rnd() * 3);
+  for (const sx of [-1, 1]) { hill("#6f9e46", [sx * (12 + rnd() * 2), -1, -9], [5.5, 4 + rnd(), 5], rnd() * 3); hill("#a36d3d", [sx * 8.5, -0.6, -11], [3.6, 1.8, 3], rnd() * 3); hill("#5e8d3c", [sx * 17, -1, -12], [6, 5.5, 5], rnd() * 3); }
+  for (let i = 0; i < 6; i++) hill("#8fa9bb", [-60 + i * 24 + rnd() * 6, -2, -70], [16 + rnd() * 8, 6 + rnd() * 4, 6], rnd() * 3, 1);
+  // Piedras sueltas y matitas en la orilla de la explanada (no estorban: lejos de los carriles).
+  const stoneMat = toon("#8d7157", { flatShading: true }), tuft = toon("#5d8f3a");
+  for (let i = 0; i < 26; i++) { const sx = rnd() < 0.5 ? -1 : 1, z = -7 + rnd() * 8, xx = sx * (4.2 + rnd() * 6), m = new THREE.Mesh(rockGeo(0.08 + rnd() * 0.2, 0.3, 0), stoneMat); m.position.set(xx, 0.03, z); m.rotation.set(rnd() * 3, rnd() * 3, 0); scene.add(m); }
+  for (let i = 0; i < 18; i++) { const sx = rnd() < 0.5 ? -1 : 1, g = new THREE.Group(); for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3 + rnd() * 0.2, 4), tuft); b.position.set((rnd() - 0.5) * 0.2, 0.15, (rnd() - 0.5) * 0.2); b.rotation.z = (rnd() - 0.5) * 0.7; g.add(b); } g.position.set(sx * (3.2 + rnd() * 6), 0, -5 + rnd() * 8); scene.add(g); }
+}
+// La piedra que cae: grande, café y con su línea de tinta.
+const ROCK = toon("#86684c", { flatShading: true }), rocks = [], rockShapes = [0, 1, 2].map(() => rockGeo(0.27, 0.26, 1));
+function takeRock() { const b = rocks.pop() ?? inked(rockShapes[Math.floor(rnd() * 3)], ROCK, 1.1); b.visible = true; b.scale.setScalar(1); scene.add(b); return b; }
+function dropRock(b) { b.visible = false; scene.remove(b); rocks.push(b); }
+// Polvo: bolitas que crecen y se desvanecen.
 const puffs = [], puffGeo = new THREE.SphereGeometry(0.2, 10, 8);
-function smoke(at, n = 6, size = 1, color = "#e8e4dc") {
+function smoke(at, n = 6, size = 1, color = "#e2cfae") {
   if (calm) n = Math.ceil(n / 2);
   for (let i = 0; i < n; i++) { const m = puffs.find((p) => !p.visible) ?? (() => { const x = new THREE.Mesh(puffGeo, new THREE.MeshToonMaterial({ color, gradientMap: stage.grad, transparent: true, depthWrite: false })); puffs.push(x); scene.add(x); return x; })();
     m.material.color.set(color); m.visible = true; m.position.copy(at).add(V((Math.random() - 0.5) * 0.3, Math.random() * 0.2, (Math.random() - 0.5) * 0.3)); m.userData = { v: V((Math.random() - 0.5) * 0.8, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 0.6), life: 0.7 + Math.random() * 0.5, all: 0, size: size * (0.6 + Math.random() * 0.6) }; m.userData.all = m.userData.life; }
 }
 function moveSmoke(dt) { for (const m of puffs) { if (!m.visible) continue; const u = m.userData; u.life -= dt; if (u.life <= 0) { m.visible = false; continue; } const k = 1 - u.life / u.all; m.position.addScaledVector(u.v, dt); m.scale.setScalar(u.size * (0.6 + k * 1.4)); m.material.opacity = 0.85 * (1 - k); } }
+// Pedazos: la piedra que choca con el haki se rompe en cachos que saltan y caen al suelo.
+const bits = [], bitGeo = [0, 1, 2].map(() => rockGeo(0.09, 0.35, 0));
+function shatter(at, n = 9) {
+  if (calm) n = Math.ceil(n / 2);
+  for (let i = 0; i < n; i++) { const m = bits.find((b) => !b.visible) ?? (() => { const x = new THREE.Mesh(bitGeo[bits.length % 3], ROCK); bits.push(x); scene.add(x); return x; })();
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5; m.visible = true; m.position.copy(at); m.scale.setScalar(0.7 + Math.random() * 0.9); m.userData = { v: V(Math.cos(a) * (1.4 + Math.random() * 1.6), 1.6 + Math.random() * 2.4, Math.sin(a) * 1.2 + 0.6), spin: V(Math.random() * 9, Math.random() * 9, 0), life: 1.1 + Math.random() * 0.5 }; }
+}
+function moveBits(dt) { for (const m of bits) { if (!m.visible) continue; const u = m.userData; u.life -= dt; if (u.life <= 0) { m.visible = false; continue; } u.v.y -= 9.8 * dt; m.position.addScaledVector(u.v, dt); if (m.position.y < 0.05) { m.position.y = 0.05; u.v.multiplyScalar(0.35); u.v.y = Math.abs(u.v.y) * 0.5; u.spin.multiplyScalar(0.5); } m.rotation.x += u.spin.x * dt; m.rotation.y += u.spin.y * dt; m.scale.setScalar(m.scale.x * (u.life < 0.3 ? 0.9 : 1)); } }
 
 // El haki: TODO el cuerpo se pone negro y brilla morado, la cara también (dueño 2026-12-26); de la cara quedan sus líneas (la X, los
 // ojos, la boca) en morado claro para que se le siga viendo la expresión. El sombrero de paja no es cuerpo: se queda.
@@ -84,35 +97,35 @@ function armor(g, on) {
   if (on) { g.pulse = 1; const at = g.root.position; if (!calm) brillos(V(at.x, at.y + g.h * 0.5, 0.2), 14, HAKI, { up: 2.2, spread: 2.2, size: 0.26, life: 0.45, grav: 0 }); }
 }
 
-let crew, captain, guys = [], guns = [], shadows = [];
-// La sombra de la bala en su tambor: crece y se oscurece mientras cae (así se calcula cuándo ponerse dura).
+let crew, guys = [], shadows = [], spots = [];
+// La sombra de la piedra en el suelo: crece y se oscurece mientras cae (así se calcula cuándo ponerse dura).
 const shadowGeo = new THREE.CircleGeometry(0.34, 28).rotateX(-Math.PI / 2), shadowMat = new THREE.MeshBasicMaterial({ color: "#1a0f08", transparent: true, opacity: 0, depthWrite: false });
 
 // ---------- Estado ----------
-let room = null, sala = null, now = () => Date.now(), tags = [], ended = false, seenPhase = "", countdown = 9, lastTick = 0;
+let room = null, sala = null, now = () => Date.now(), tags = [], ended = false, seenPhase = "", countdown = 9;
 let myOn = false, myHist = [[0, false]], myStun = 0, lastSend = 0, myOut = false;
 const items = new Map(), fired = new Set();
 const paused = () => Boolean(room?.pausedAt), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
 const alive = (p) => p && p.in && p.out === null;
-/** La vida que se ve: la de la sala y, desde que la contó, lo que se va gastando o recuperando. */
+/** La vida que se ve: la de la sala y, desde que la contó, lo que se va gastando con el haki (nunca sube). */
 function vidaOf(v, i, t) {
   const p = v.players[i]; if (!alive(p) || v.phase !== "play" || paused()) return p.vida;
   const on = i === me() ? myOn : p.on, dt = Math.max(0, Math.min(t, v.until) - v.done) / 1000;
-  return Math.max(0, Math.min(R.VIDA, p.vida + (on ? -R.GASTO : R.recupera(v, v.done)) * dt));
+  return Math.max(0, p.vida - (on ? R.GASTO * dt : 0));
 }
 
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
-  for (const g of guys) scene.remove(g.root); for (const c of guns) scene.remove(c); for (const m of shadows) scene.remove(m); $("tags").replaceChildren(); guys = []; tags = []; guns = []; shadows = [];
+  for (const g of guys) scene.remove(g.root); for (const m of [...shadows, ...spots]) scene.remove(m); $("tags").replaceChildren(); guys = []; tags = []; shadows = []; spots = [];
   room.seats.forEach((s, i) => {
     const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
     g.update(0.001); g.root.updateMatrixWorld(true); g.h = new THREE.Box3().setFromObject(g.root, true).max.y - TOP; g.duro = false; g.pulse = 0; g.knock = 0; guys.push(g);
-    const c = cannon(); c.position.set(gunX(i), DECK, GUN_Z); c.scale.setScalar(GUN); scene.add(c); guns.push(c);
+    const spot = new THREE.Mesh(shadowGeo, shadowMat.clone()); spot.material.opacity = 0.28; spot.scale.setScalar(0.85); spot.position.set(laneX(i), TOP + 0.01, 0); scene.add(spot); spots.push(spot); // su sombrita de siempre
     const sh = new THREE.Mesh(shadowGeo, shadowMat.clone()); sh.position.set(laneX(i), TOP + 0.02, 0.05); sh.visible = false; scene.add(sh); shadows.push(sh);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, el("b", { textContent: own ? T("TÚ", "YOU") : s.name.replace(/^@/, "") }), el("div", { className: "vida" }, el("i"))); t.style.setProperty("--c", color); $("tags").append(t); tags.push({ t, bar: t.lastChild });
   });
   if (me() >= 0) document.documentElement.style.setProperty("--me", COLORES[room.seats[me()].color] ?? COLORES[0]);
-  for (const it of items.values()) dropBall(it.m); items.clear();
+  for (const it of items.values()) dropRock(it.m); items.clear();
 }
 function paint(t) {
   const v = playing() ? room.view : null;
@@ -120,10 +133,10 @@ function paint(t) {
     const s = room.seats[i], p = v?.players[i]; g.t.classList.toggle("no", !v && !s.here); g.bar.hidden = !v;
     if (!v) { g.t.classList.toggle("out", !s.here); return; }
     const vida = vidaOf(v, i, t), on = alive(p) && (i === me() ? myOn : p.on);
-    g.bar.style.setProperty("--v", (vida / R.VIDA).toFixed(3)); g.bar.classList.toggle("low", vida < 35); g.bar.classList.toggle("duro", on); g.t.classList.toggle("duro", on);
+    g.bar.style.setProperty("--v", (vida / R.VIDA).toFixed(3)); g.bar.classList.toggle("low", vida < 35); g.t.classList.toggle("duro", on);
     g.t.classList.toggle("out", !alive(p) && v.phase !== "intro");
   });
-  const own = v?.players[me()]; if (own) { const vida = vidaOf(v, me(), t); $("pad").querySelector(".mid b").textContent = Math.ceil(vida); const bar = $("pad").querySelector(".vida"); bar.style.setProperty("--v", (vida / R.VIDA).toFixed(3)); bar.classList.toggle("low", vida < 35); bar.classList.toggle("duro", myOn); }
+  const own = v?.players[me()]; if (own) { const vida = vidaOf(v, me(), t); $("pad").querySelector(".mid b").textContent = Math.ceil(vida); const bar = $("pad").querySelector(".vida"); bar.style.setProperty("--v", (vida / R.VIDA).toFixed(3)); bar.classList.toggle("low", vida < 35); }
 }
 
 // ---------- Textos ----------
@@ -140,7 +153,7 @@ function waiting() {
   const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: T("Entra a oharatcg.com\u200b/juegos", "Go to oharatcg.com\u200b/juegos") })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén ¡HAKI! justo cuando llegue la bala. Tenerlo puesto gasta vida: suéltalo en cuanto pase.", "Hold HAKI! right as the cannonball hits. Keeping it on drains your life: let go as soon as it passes.") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén ¡HAKI! justo cuando te caiga la piedra. Tenerlo puesto gasta vida y no se recupera: suéltalo en cuanto pase.", "Hold HAKI! right as the rock lands on you. Keeping it on drains your life and it never comes back: let go as soon as it passes.") })] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
@@ -148,7 +161,7 @@ function podium() {
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${room.seats[won.seat].name} se lleva: `, `${room.seats[won.seat].name} takes home: `) + room.stakes.prizes[i].name));
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${room.seats[won.seat].name}!`, `${room.seats[won.seat].name} wins!`) }), list, ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
   $("panel").hidden = false; $("pad").hidden = true; $("say").hidden = true; said = "";
-  guys.forEach((g, i) => { const first = i === won.seat; armor(g, false); g.knock = 0; g.anima(first ? "dance" : "stand"); g.cara(first ? "happy" : "open"); }); captain.anima("cheer"); captain.cara("happy");
+  guys.forEach((g, i) => { const first = i === won.seat; armor(g, false); g.knock = 0; g.anima(first ? "dance" : "stand"); g.cara(first ? "happy" : "open"); });
   audio.volumen(0.12); audio.efecto("gana"); const at = guys[won.seat].root.position; for (let k = 0; k < 7; k++) setTimeout(() => brillos(V(at.x, at.y + 1.6, at.z), 22, CONFETI, { up: 5, spread: 3, size: 0.4, life: 1.5 }), k * 420);
   if (OBS) setTimeout(() => tell("done"), 11000);
   if (HASH.has("bucle")) setTimeout(() => location.reload(), 9000);
@@ -168,13 +181,13 @@ function estado(m) {
   v.players.forEach((p, i) => { const g = guys[i]; if (!g) return; const outNow = v.phase !== "intro" && v.phase !== "empate" && p.in && p.out !== null; if (outNow && !g.fallen) { g.fallen = true; armor(g, false); g.anima("chin"); g.cara("cry"); if (i === me()) { myOut = true; big(T("¡Fuera!", "You're out!"), 1.6, true); audio.efecto("fuera"); navigator.vibrate?.(300); } } if (!outNow && g.fallen && (v.phase === "empate" || v.phase === "intro")) { g.fallen = false; g.anima(p.in ? "idle" : "chin"); } });
 }
 let quieto = false;
-function pausa() { quieto = paused(); $("pausa").hidden = !paused() || ended; $("big").hidden = true; if (paused()) { audio.volumen(0.06); captain.anima("idle"); } else audio.volumen(0.3); }
+function pausa() { quieto = paused(); $("pausa").hidden = !paused() || ended; $("big").hidden = true; if (paused()) audio.volumen(0.06); else audio.volumen(0.3); }
 function phase(v) {
   const own = v.players[me()];
-  if (v.phase === "intro" || v.phase === "empate") { countdown = 9; captain.anima(v.phase === "empate" ? "dance" : "wave"); guys.forEach((g, i) => { g.fallen = false; g.anima(v.players[i].in ? "idle" : "chin"); }); audio.volumen(0.3); }
+  if (v.phase === "intro" || v.phase === "empate") { countdown = 9; guys.forEach((g, i) => { g.fallen = false; g.anima(v.players[i].in ? "idle" : "chin"); }); audio.volumen(0.3); }
   if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2.2); audio.efecto("gana"); v.players.forEach((p, i) => { if (p.in) { const at = guys[i].root.position; brillos(V(at.x, at.y + 1.5, 0.3), 16, CONFETI, { up: 4 }); } }); }
-  if (v.phase === "play") { if (own) { myOn = false; myHist = [[v.at, false]]; myStun = 0; myOut = !own.in; } fired.clear(); captain.anima("dance"); guys.forEach((g, i) => { g.fallen = false; g.anima(v.players[i].in ? "idle" : "chin"); }); big(T("¡Ya!", "Go!"), 0.9); audio.efecto("turno"); audio.volumen(0.26); }
-  if (v.phase === "fin") { big(T("¡Alto al fuego!", "Cease fire!"), 2); audio.efecto("fin"); captain.anima("cheer"); guys.forEach((g, i) => { armor(g, false); if (alive(v.players[i])) g.anima("stand"); }); }
+  if (v.phase === "play") { if (own) { myOn = false; myHist = [[v.at, false]]; myStun = 0; myOut = !own.in; } fired.clear(); guys.forEach((g, i) => { g.fallen = false; g.anima(v.players[i].in ? "idle" : "chin"); }); big(T("¡Ya!", "Go!"), 0.9); audio.efecto("turno"); audio.volumen(0.26); }
+  if (v.phase === "fin") { big(T("¡Se acabó!", "That's it!"), 2); audio.efecto("fin"); guys.forEach((g, i) => { armor(g, false); if (alive(v.players[i])) g.anima("stand"); }); }
   if (v.phase === "over") { ended = true; setTimeout(podium, 300); }
 }
 
@@ -203,71 +216,62 @@ addEventListener("keyup", (e) => { if (KEYS.has(e.code)) release(e.code); });
 const letGo = () => { held.length = 0; lit(); steer(); };
 addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 
-// ---------- Los cañonazos ----------
-const muzzle = (i) => { const c = guns[i]; c.barrel.updateMatrixWorld(true); return c.barrel.localToWorld(V(0, 0, -0.62)); };
-const target = (i) => { const g = guys[i]; return V(g.root.position.x, TOP + g.h * 0.9, 0.05); };
-/** Dónde va la bala en `u` (0 = sale del cañón, 1 = llega a la cabeza): sube y se acerca hasta quedar ENCIMA de su Ohara chan (fuera
- *  de cuadro, `UP` del vuelo) y de ahí cae derecho hacia abajo. */
+// ---------- Las piedras ----------
+const target = (i) => { const g = guys[i]; return V(g.root.position.x, TOP + g.h * 0.9 + 0.12, 0.05); };
+const launch = (i) => V(laneX(i) * 1.5, -0.3, FROM_Z);
+/** Dónde va la piedra en `u` (0 = sale de detrás del cerro, 1 = llega a la cabeza): sube allá atrás (se ve por encima de la loma), se
+ *  acerca ya fuera de cuadro hasta quedar ENCIMA de su Ohara chan y de ahí cae derecho, cada vez más rápido. */
 function flight(a, b, u, out) {
-  if (u < UP) { const k = u / UP, e = k * k * (3 - 2 * k); out.set(a.x + (b.x - a.x) * e, a.y + (APEX - a.y) * (1 - (1 - k) * (1 - k)), a.z + (b.z - a.z) * e); }
-  else { const k = (u - UP) / (1 - UP); out.set(b.x, APEX - (APEX - b.y) * (0.35 * k + 0.65 * k * k), b.z); }
+  if (u < UP) { const k = u / UP, e = k < 0.5 ? 0 : ((k - 0.5) / 0.5) ** 2 * (3 - 2 * ((k - 0.5) / 0.5)); out.set(a.x + (b.x - a.x) * e, a.y + (APEX - a.y) * (1 - (1 - k) ** 1.3), a.z + (b.z - a.z) * e); }
+  else { const k = (u - UP) / (1 - UP); out.set(b.x, APEX - (APEX - b.y) * (0.3 * k + 0.7 * k * k), b.z); }
   return out;
 }
-/** Qué le pasó con esa bala: lo dice la sala; mientras no contesta, se adivina (tú: tu botón; los demás: lo último que se supo). */
+/** Qué le pasó con esa piedra: lo dice la sala; mientras no contesta, se adivina (tú: tu botón; los demás: lo último que se supo). */
 function guess(v, d, seat) {
-  if (d.r) return d.r[seat]; const p = v.players[seat]; if (!alive(p) || d.k === R.AMAGO) return 0;
+  if (d.r) return d.r[seat]; const p = v.players[seat]; if (!alive(p)) return 0;
   const on = seat === me() ? hakiAt(d.at) : p.on; return on ? 1 : 2;
 }
 function happen(it, r, v, t) {
   const g = guys[it.seat], own = it.seat === me(), loud = own || me() < 0, at = target(it.seat);
-  if (r === 1) { it.bounce = t; brillos(at.clone().add(V(0, 0, 0.12)), 18, ["#fff6c4", "#8f6bff", "#ffffff"], { up: 3, spread: 3.2, size: 0.3, life: 0.5 }); audio.efecto("clang", loud); g.cara("cat", 0.5); if (loud) pop(at.clone().add(V(0, 0.45, 0)), T("¡CLANG!", "CLANG!"), 1); if (own) navigator.vibrate?.(20); g.pulse = 1; }
-  if (r === 2) { it.m.visible = false; brillos(at, 26, ["#ff8a2a", "#3a3a3a", "#ffd23a"], { up: 3.2, spread: 3, size: 0.4, life: 0.8 }); smoke(at, 5, 0.9, "#9a948a"); audio.efecto("golpe", loud); g.knock = 1; g.cara("stars", R.ATURDE / 1000 + 0.4); g.anima("panic"); setTimeout(() => !ended && !g.fallen && g.anima("idle"), R.ATURDE + 150); tags[it.seat]?.t.classList.remove("golpe"); void tags[it.seat]?.t.offsetWidth; tags[it.seat]?.t.classList.add("golpe"); if (loud) pop(at.clone().add(V(0, 0.45, 0)), `−${R.GOLPE}`, 2); if (own) { myStun = Math.max(myStun, it.d.at + R.ATURDE); navigator.vibrate?.(180); } }
+  // Con haki: la piedra se hace pedazos en su cabeza.
+  if (r === 1) { it.m.visible = false; shatter(at, 10); brillos(at.clone().add(V(0, 0, 0.12)), 14, ["#fff6c4", "#8f6bff", "#ffffff"], { up: 3, spread: 3.2, size: 0.3, life: 0.5 }); smoke(at, 3, 0.6); audio.efecto("clang", loud); g.cara("cat", 0.5); if (loud) pop(at.clone().add(V(0, 0.45, 0)), T("¡CLANG!", "CLANG!"), 1); if (own) navigator.vibrate?.(20); g.pulse = 1; }
+  // Sin haki: la aplasta, sale polvo y la piedra rebota a un lado.
+  if (r === 2) { it.bounce = t; smoke(V(at.x, 0.2, 0.2), 7, 1.1); brillos(at, 12, ["#ffd23a", "#ffffff"], { up: 2.6, spread: 2.4, size: 0.3, life: 0.6 }); audio.efecto("golpe", loud); g.knock = 1; g.cara("stars", R.ATURDE / 1000 + 0.6); g.anima("panic"); setTimeout(() => !ended && !g.fallen && g.anima("idle"), 900); tags[it.seat]?.t.classList.remove("golpe"); void tags[it.seat]?.t.offsetWidth; tags[it.seat]?.t.classList.add("golpe"); if (loud) pop(at.clone().add(V(0, 0.45, 0)), `−${R.GOLPE}`, 2); if (own) { myStun = Math.max(myStun, it.d.at + R.ATURDE); navigator.vibrate?.(180); } }
 }
 function shots(t) {
   const v = playing() ? room.view : null, seen = new Set(), stop = paused();
   if (v && v.phase === "play") for (const d of v.shots) {
     const fire = d.at - d.f, k = `${d.id}`;
-    // La mecha: chispa en todos los cañones de quien sigue jugando.
-    for (let seat = 0; seat < v.players.length; seat++) {
-      const c = guns[seat]; if (!c) continue; const p = v.players[seat];
-      if (!alive(p)) continue;
-      if (t >= fire - R.MECHA && t < fire && !stop) { c.fuse.visible = true; c.fuse.scale.setScalar(0.6 + Math.random() * 0.8); c.shake = 0.5; }
-    }
-    if (t >= fire && !fired.has(k) && !stop && t - fire < 400) { // ¡fuego! una vez por bala
-      fired.add(k); audio.efecto("cañon", true); captain.gesto(Math.random() < 0.5 ? "izquierda" : "derecha", 0.25);
-      v.players.forEach((p, seat) => { const c = guns[seat]; if (!c || !alive(p)) return; c.kick = 1; c.fuse.visible = false; c.flashT = 0.12; smoke(muzzle(seat), 5, 0.8); });
-    }
+    if (t >= fire && !fired.has(k) && !stop && t - fire < 400) { fired.add(k); audio.efecto("lanza", true); } // allá atrás, detrás de la loma
     for (let seat = 0; seat < v.players.length; seat++) {
       const p = v.players[seat]; if (!guys[seat] || !p.in) continue; const key = `${d.id}:${seat}`; let q = (t - fire) / d.f; if (d.o != null) q = Math.max(q, d.o); if (q < 0) continue;
-      let it = items.get(key); if (!it) { if (!alive(p) && !d.r?.[seat]) continue; it = { d, seat, m: takeBall(), r: null, burst: false, bounce: 0 }; items.set(key, it); }
+      let it = items.get(key); if (!it) { if (!alive(p) && !d.r?.[seat]) continue; it = { d, seat, m: takeRock(), r: null, bounce: 0 }; items.set(key, it); }
       it.d = d; seen.add(key);
-      // Amago: la bala se deshace en humo antes de llegar.
-      if (d.k === R.AMAGO && q >= 0.78 && !it.burst) { it.burst = true; it.m.visible = false; smoke(it.m.position.clone(), 7, 0.9, "#d7d2c8"); audio.efecto("humo", seat === me() || me() < 0); }
       if (it.r === null && t >= d.at && !stop) { it.r = guess(v, d, seat); happen(it, it.r, v, t); }
-      else if (it.r !== null && d.r && d.r[seat] !== it.r && d.r[seat] !== 0 && !it.fixed) { it.fixed = true; it.r = d.r[seat]; happen(it, it.r, v, t); } // la sala dijo otra cosa
+      else if (it.r !== null && d.r && d.r[seat] !== it.r && d.r[seat] !== 0 && !it.fixed) { it.fixed = true; it.r = d.r[seat]; if (it.r === 2) it.m.visible = true; happen(it, it.r, v, t); } // la sala dijo otra cosa
       const sh = shadows[seat], fall = Math.max(0, (Math.min(1, q) - UP) / (1 - UP));
-      if (sh && it.m.visible && !it.bounce && !it.burst && q < 1.02) { sh.visible = true; sh.scale.setScalar(0.35 + fall * 0.75); sh.material.opacity = 0.1 + fall * 0.45; sh.userData.t = t; }
+      if (sh && it.m.visible && !it.bounce && q < 1.02) { sh.visible = true; sh.scale.setScalar(0.3 + fall * 0.8); sh.material.opacity = 0.08 + fall * 0.5; sh.userData.t = t; }
       if (!it.m.visible) continue;
-      const a = muzzle(seat), b = target(seat);
-      if (it.bounce) { const s = (t - it.bounce) / 1000; it.m.position.set(b.x + (seat < 2 ? -1 : 1) * s * 2.2, b.y + s * 3.4 - s * s * 9, b.z + s * 1.2); if (it.m.position.y < TOP - 0.4) it.m.visible = false; continue; }
-      flight(a, b, Math.min(1, q), it.m.position); it.m.rotation.x = t / 90;
+      const b = target(seat);
+      if (it.bounce) { const s = (t - it.bounce) / 1000, side = laneX(seat) < 0 ? -1 : 1; it.m.position.set(b.x + side * s * 1.6, Math.max(0.24, b.y + s * 2.6 - s * s * 9), b.z + s * 1.4); it.m.rotation.z -= side * 0.2; if (s > 0.9) { it.m.visible = false; smoke(it.m.position.clone(), 3, 0.7); } continue; }
+      flight(launch(seat), b, Math.min(1, q), it.m.position); it.m.rotation.x = t / 110; it.m.rotation.z = t / 170;
     }
   }
-  for (const c of guns) if (!v || v.phase !== "play") c.fuse.visible = false;
-  for (const sh of shadows) if (sh.visible && sh.userData.t !== t) sh.visible = false; // ninguna bala cayendo en ese tambor
-  for (const [key, it] of items) if (!seen.has(key)) { dropBall(it.m); items.delete(key); }
+  for (const sh of shadows) if (sh.visible && sh.userData.t !== t) sh.visible = false; // ninguna piedra cayendo ahí
+  for (const [key, it] of items) if (!seen.has(key)) { dropRock(it.m); items.delete(key); }
 }
 
 // ---------- Cada cuadro ----------
-let view = null, last = performance.now();
+let view = null, last = performance.now(); const sky = new THREE.Vector3();
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pad = shown($("pad")), pnl = shown($("panel"));
   const free = { top: (ended ? 20 : MIRA ? 50 : 66) + (ended ? 0 : 44), bottom: (pnl && !wide ? H - pnl.top + 6 : pad ? H - pad.top + 4 : 8), left: 8, right: wide && pnl ? W - pnl.left + 14 : 8 };
-  const n = room.seats.length, w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.1, w: 2.6, h: 2.6 } : { x: 0, y: 1.45, w: n >= 3 ? 5.8 : 3.6, h: 3.6 }; // de los tambores hasta arriba de los cañones: se ve caer la bala
+  const n = room.seats.length, w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.0, w: 2.6, h: 2.6 } : { x: 0, y: 2.3, w: n >= 3 ? 7 : 4.6, h: 5.4 }; // cámara baja como el original: ellas abajo, la loma y mucho cielo arriba
   if (!view) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
-  stage.encuadre({ at: V(view.x, view.y, 0.2), width: view.w, height: view.h, tilt: 0.2 }, view); camera.updateMatrixWorld();
+  stage.encuadre({ at: V(view.x, view.y, 0.2), width: view.w, height: view.h, tilt: 0.05 }, view); camera.updateMatrixWorld();
+  sky.set(0, 1, 0.5).unproject(camera).sub(camera.position); APEX = Math.max(7.5, camera.position.y + (sky.y * (0.05 - camera.position.z)) / sky.z + 1.2); // la piedra sale de cuadro arriba
   const gap = n > 1 ? laneX(1) - laneX(0) : 1.5, colW = Math.min(150, project(V(gap, 0, 0))[0] - project(V(0, 0, 0))[0] - 8);
-  tags.forEach((g, i) => { const [x, y] = project(V(laneX(i), TOP - 0.02, 0.62)); g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* abajo del tambor: arriba de la cabeza va la bala */ g.t.hidden = ended; });
+  tags.forEach((g, i) => { const [x, y] = project(V(laneX(i), TOP - 0.02, 0.62)); g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* a sus pies: arriba de la cabeza va la piedra */ g.t.hidden = ended; });
 }
 function script() {
   const v = playing() ? room.view : null; if (!v || ended) return; const t = now(), own = v.players[me()];
@@ -275,20 +279,18 @@ function script() {
   if (paused()) { say(T("Pausa", "Paused"), heat); $("pad").classList.add("no"); return; }
   if (v.phase === "intro" || v.phase === "empate") {
     const left = Math.ceil((v.until - t) / 1000);
-    say(v.phase === "empate" ? tied(v) : T("Ponte dura justo cuando llegue la bala", "Harden right as the cannonball hits"), heat);
+    say(v.phase === "empate" ? tied(v) : T("Ponte dura justo cuando te caiga la piedra", "Harden right as the rock lands on you"), heat);
     if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left;
   }
   if (v.phase === "play") {
     const waitLeft = Math.ceil((v.wait - t) / 1000), standing = v.players.filter(alive).length, gone = Math.max(0, t - v.at), sec = Math.floor(gone / 1000);
     if (waitLeft > 0 && waitLeft !== countdown) { big(String(waitLeft), 0.9); audio.efecto("cuenta"); } countdown = waitLeft;
-    const late = R.recupera(v, t) === 0; $("say").style.setProperty("--p", Math.min(1, gone / R.DURA).toFixed(3));
-    if (late && lastTick !== -1) { lastTick = -1; big(T("¡Ya no recuperas vida!", "No more healing!"), 1.6, true); }
     const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`, left = T(`Quedan ${standing}`, `${standing} left`);
-    say(!own ? (v.heat ? T("¡Desempate!", "Tiebreak!") : T("¡Fuego!", "Fire!")) : !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : !alive(own) ? T("Fuera · mirando", "Out · watching") : t < myStun ? T("¡Aturdida!", "Stunned!") : late ? T("¡Aguanta!", "Hang on!") : T("¡Haki en el último segundo!", "Haki at the last second!"), heat ? `${heat}\n${left}` : `${left}\n${clock}`, alive(own) && t >= myStun);
+    say(!own ? (v.heat ? T("¡Desempate!", "Tiebreak!") : T("¡Ahí vienen!", "Here they come!")) : !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : !alive(own) ? T("Fuera · mirando", "Out · watching") : t < myStun ? T("¡Auch!", "Ouch!") : T("¡Haki en el último segundo!", "Haki at the last second!"), heat ? `${heat}\n${left}` : `${left}\n${clock}`, alive(own) && t >= myStun);
     // Un cambio que se perdió en el camino: se vuelve a mandar cómo estás.
     if (alive(own) && own.on !== myOn && Date.now() - lastSend > 600 && canHaki(v)) { lastSend = Date.now(); const at = now(); myHist.push([at, myOn]); sala.jugada({ h: myOn ? 1 : 0, t: at }); }
-  } else $("say").style.setProperty("--p", 0);
-  if (v.phase === "fin") say(T("¡Alto al fuego!", "Cease fire!"), heat);
+  }
+  if (v.phase === "fin") say(T("¡Se acabó!", "That's it!"), heat);
   $("pad").classList.toggle("no", !canHaki(v));
 }
 function tied(v) {
@@ -307,16 +309,11 @@ function move(dt, t) {
     g.root.rotation.y = g.knock ? Math.sin(t / 60) * 0.2 * g.knock : g.root.rotation.y * 0.8;
     HAKI_MAT.emissive.setRGB(0.05 + Math.sin(t / 140) * 0.02, 0.02, 0.12 + Math.sin(t / 140) * 0.04); for (const f of faces.values()) f.emissive.copy(HAKI_MAT.emissive);
   });
-  guns.forEach((c, i) => {
-    c.position.x = gunX(i); c.kick = Math.max(0, c.kick - dt * 4); c.shake = Math.max(0, c.shake - dt * 3); c.flashT -= dt;
-    c.barrel.position.z = 0.05 + c.kick * 0.22; c.position.y = DECK + (calm ? 0 : Math.sin(t / 25) * 0.012 * c.shake);
-    c.flash.visible = c.flashT > 0; if (c.flash.visible) { c.flash.scale.setScalar(1 + (0.12 - c.flashT) * 8); c.flash.material.opacity = Math.max(0, c.flashT / 0.12); }
-  });
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now();
-  script(); frameCamera(dt); steer(); move(dt, t); for (const g of guys) g.update(dt); captain.update(dt);
-  shots(t); moveSmoke(dt); paint(t); stage.pintar(dt);
+  script(); frameCamera(dt); steer(); move(dt, t); for (const g of guys) g.update(dt);
+  shots(t); moveSmoke(dt); moveBits(dt); paint(t); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------
@@ -330,15 +327,15 @@ const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [30, 15, 10, 5], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
-  // Antes de cada bala: cuándo se pone dura (`lead` ms antes, ± `err`) y cuánto después se la quita.
+  // Antes de cada piedra: cuándo se pone dura (`lead` ms antes, ± `err`) y cuánto después se la quita.
   const aim = [{ lead: 150, err: 70 }, { lead: 180, err: 90 }, { lead: 240, err: 140 }, { lead: 320, err: 200 }], plan = new Map();
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
     if (s.phase === "play") s.players.forEach((p, i) => {
       if ((i === own && !HASH.has("solo")) || !p.in || p.out !== null || t < p.stun) return;
-      for (const d of s.shots) { const key = `${d.id}:${i}`; if (!plan.has(key)) { const a = aim[i]; plan.set(key, { on: d.at - a.lead + (Math.random() - 0.5) * 2 * a.err, off: d.at + 60 + Math.random() * 90, skip: d.k === R.AMAGO ? Math.random() < 0.35 : false }); } }
-      const want = s.shots.some((d) => { const x = plan.get(`${d.id}:${i}`); if (!x) return false; if (x.skip && t >= d.at - d.f * 0.22) return false; return t >= x.on && t < x.off; });
+      for (const d of s.shots) { const key = `${d.id}:${i}`; if (!plan.has(key)) { const a = aim[i]; plan.set(key, { on: d.at - a.lead + (Math.random() - 0.5) * 2 * a.err, off: d.at + 60 + Math.random() * 90 }); } }
+      const want = s.shots.some((d) => { const x = plan.get(`${d.id}:${i}`); return Boolean(x) && t >= x.on && t < x.off; });
       if (want !== p.on) any = R.move(s, i, { h: want ? 1 : 0, t }, t) || any;
     });
     if (any) send();
@@ -348,9 +345,9 @@ function demo() {
 }
 (async () => {
   try {
-    progress(20); const [c] = await Promise.all([cargar(stage.grad).then((x) => (progress(60), x)), stage.escenario("cubierta", new URL("../dice/", import.meta.url).href).then(() => progress(80))]); captain = c.crear({ color: COLORES[0] }); captain.root.position.set(0, 1.95, -3.1); captain.root.scale.setScalar(0.6); scene.add(captain.root); c.listo(stage.renderer);
+    progress(20); field(); const c = await cargar(stage.grad); progress(80); c.listo(stage.renderer);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; now = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
-if (DEMO || location.hostname === "localhost") globalThis.__haki = { get room() { return room; }, get guys() { return guys; }, get guns() { return guns; }, stage, hold, release };
+if (DEMO || location.hostname === "localhost") globalThis.__haki = { get room() { return room; }, get guys() { return guys; }, stage, hold, release };

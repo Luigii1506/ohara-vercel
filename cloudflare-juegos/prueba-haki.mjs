@@ -10,7 +10,7 @@ const auth = { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/j
 const ok = (name, v) => { console.log(v ? "✓" : "✗ FALLA", name); if (!v) process.exitCode = 1; };
 const seats = ["a", "b", "c", "d"].map((k, i) => ({ k, name: `@${k}`, avatar: null, color: i }));
 ok("arma la mesa", (await fetch(`${BASE}/mesa/${key}`, { method: "PUT", headers: auth, body: JSON.stringify({ id: 1, game: "haki", seats, seed: 7, hook: `http://127.0.0.1:${PORT}/hook`, options: { level: 3 }, auto: false }) })).ok);
-// 0 = haki justo antes de cada bala · 1 = un poco antes · 2 = siempre prendido · 3 = nunca
+// 0 = haki justo antes de cada piedra · 1 = un poco antes · 2 = siempre prendido · 3 = nunca
 const style = [{ lead: 160 }, { lead: 320 }, "always", "never"];
 let last = null, offset = 0;
 const ws = seats.map((s, i) => {
@@ -20,7 +20,7 @@ const ws = seats.map((s, i) => {
   setInterval(() => {
     if (!view || view.phase !== "play" || style[i] === "never") return;
     const t = Date.now() + offset;
-    const want = style[i] === "always" ? 1 : view.shots.some((d) => d.k === 0 && t >= d.at - style[i].lead && t <= d.at + 90) ? 1 : 0;
+    const want = style[i] === "always" ? 1 : view.shots.some((d) => t >= d.at - style[i].lead && t <= d.at + 90) ? 1 : 0;
     // lo que la sala dice que tengo manda: si rechazó un toque (aturdida, cuenta 3-2-1), se vuelve a mandar
     if (want !== (view.players[me].on ? 1 : 0) && t >= (view.wait || 0) && t - sent > 150) { sent = t; w.send(JSON.stringify({ t: "m", d: { h: want, t } })); }
   }, 25);
@@ -31,8 +31,8 @@ ok("los 4 adentro", last?.seats.every((s) => s.here));
 await fetch(`${BASE}/mesa/${key}/start`, { method: "POST", headers: auth, body: JSON.stringify({ options: { level: 3 }, auto: false }) });
 await new Promise((r) => setTimeout(r, 6000));
 ok("empezó con el nivel elegido", last.status === "playing" && last.view.level === 3 && last.view.phase === "play");
-ok("no manda el azar, la fila de balas ni el historial", !("rng" in last.view) && !("queue" in last.view) && !("hist" in last.view.players[0]));
-ok("nunca enseña balas que aún no se encienden", last.view.shots.every((d) => d.at - d.f - 600 <= last.now + 50));
+ok("no manda el azar, la fila de piedras ni el historial", !("rng" in last.view) && !("queue" in last.view) && !("hist" in last.view.players[0]));
+ok("nunca enseña piedras que aún no se encienden", last.view.shots.every((d) => d.at - d.f - 300 <= last.now + 50));
 await fetch(`${BASE}/mesa/${key}/pause`, { method: "POST", headers: auth }); await new Promise((r) => setTimeout(r, 1500));
 const frozen = JSON.stringify(last.view.players.map((p) => p.vida)); await new Promise((r) => setTimeout(r, 1500));
 ok("en pausa nada cambia", JSON.stringify(last.view.players.map((p) => p.vida)) === frozen && last.pausedAt);

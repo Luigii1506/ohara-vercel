@@ -671,7 +671,7 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
   partida (sin recargar el juego). Los contadores y la fila se esconden solo si el juego les cae encima.
 - **Qué se gana**: Berries por lugar (Reglas; llegan solos, sin reclamar) y premios que el dueño le pone al 1.º (cartas o productos de
   Premios), antes o después de jugar. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
-- **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `LIVE_BROADCAST_SECRET`; se despliega A
+- **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `JUEGOS_SECRET`; se despliega A
   MANO, ver su README; nunca con una partida en curso). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
@@ -1939,6 +1939,7 @@ MERCADOPAGO_ACCOUNT_N_TOKEN   # APP_USR-… de esa cuenta
 MERCADOPAGO_ACCOUNT_N_SECRET  # clave del webhook de esa app; URL: /api/payments/mercadopago/webhook?cuenta=N
 MERCADOPAGO_ACCOUNT_N_LABEL   # nombre que se ve (ej. «Cuenta de Ana»)
 JUEGOS_URL                  # dirección del worker ohara-juegos (mesas de 4; ver cloudflare-juegos/README.md)
+JUEGOS_SECRET               # llave solo de los juegos: el MISMO valor en Vercel y en el worker ohara-juegos (no es la del overlay)
 BANXICO_TOKEN               # opcional: FIX oficial de Banxico; sin él se usa open.er-api.com (gratis, diario)
 ```
 

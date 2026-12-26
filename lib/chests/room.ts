@@ -4,12 +4,12 @@ import { siteUrl } from "@/lib/lists/checkout";
 
 /**
  * Hablar con las salas de los juegos de mesa (cloudflare-juegos/, dueño 2026-12-25). `JUEGOS_URL` = la dirección de ese worker;
- * comparten LIVE_BROADCAST_SECRET. Sin eso configurado no hay mesas y lo demás sigue igual.
+ * comparten JUEGOS_SECRET. Sin eso configurado no hay mesas y lo demás sigue igual.
  */
 
 const config = () => {
   const base = (process.env.JUEGOS_URL || "").replace(/\/+$/, "");
-  const secret = process.env.LIVE_BROADCAST_SECRET;
+  const secret = process.env.JUEGOS_SECRET;
   return /^https?:\/\//.test(base) && secret ? { base, secret } : null;
 };
 export const roomsReady = () => config() !== null;

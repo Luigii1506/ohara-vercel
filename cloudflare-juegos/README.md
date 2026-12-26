@@ -8,7 +8,7 @@ nunca toca el overlay del stream.
 1. `cd cloudflare-juegos && npm install`
 2. `npx wrangler whoami` → tiene que decir la MISMA cuenta de Cloudflare donde está `ohara-live-worker`.
 3. `npm run deploy` → al final dice la dirección (`https://ohara-juegos.….workers.dev`).
-4. `npx wrangler secret put LIVE_BROADCAST_SECRET` → pegar el mismo valor que tiene en Vercel (solo la primera vez; lo hace el dueño).
+4. `npx wrangler secret put JUEGOS_SECRET` → pegar el MISMO valor que `JUEGOS_SECRET` en Vercel (solo la primera vez; lo hace el dueño). Es una llave solo de los juegos: el overlay usa otra (`LIVE_BROADCAST_SECRET`) y no se toca.
 5. En Vercel: `JUEGOS_URL` = la dirección del paso 3 → volver a desplegar.
 
 Sin `JUEGOS_URL`, Studio → Juegos avisa «Falta conectar las mesas» y lo demás sigue igual. Vercel NO despliega este worker: si cambias
@@ -16,7 +16,7 @@ Sin `JUEGOS_URL`, Studio → Juegos avisa «Falta conectar las mesas» y lo dem�
 
 ## Probarlo aquí
 
-`npm run dev` (puerto 8788, con `LIVE_BROADCAST_SECRET=secreto-local` en `.dev.vars`) y `node prueba.mjs`: 4 jugadores por WebSocket,
+`npm run dev` (puerto 8788, con `JUEGOS_SECRET=secreto-local` en `.dev.vars`) y `node prueba.mjs`: 4 jugadores por WebSocket,
 uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrla sola: cuenta los avisos de la sala de espera.
 
 ## Quién manda

@@ -24,7 +24,7 @@ import * as dice from "../../public/juegos/dice/dice-reglas.js";
 export interface Env {
   MESA: DurableObjectNamespace;
   LOBBY: DurableObjectNamespace;
-  LIVE_BROADCAST_SECRET: string;
+  JUEGOS_SECRET: string;
 }
 
 type Place = { seat: number; place: number; score: number };
@@ -98,13 +98,13 @@ export default {
     const url = new URL(request.url);
     const [area, key, action] = url.pathname.split("/").filter(Boolean);
     const isSocket = request.headers.get("Upgrade") === "websocket";
-    const trusted = Boolean(env.LIVE_BROADCAST_SECRET) && sameText(request.headers.get("Authorization") ?? "", `Bearer ${env.LIVE_BROADCAST_SECRET}`);
+    const trusted = Boolean(env.JUEGOS_SECRET) && sameText(request.headers.get("Authorization") ?? "", `Bearer ${env.JUEGOS_SECRET}`);
     if (area === "health") return new Response("OK");
     if (area === "lobby" && (key === "ws" ? isSocket : trusted && request.method === "POST")) return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch(request);
     if (area === "mesa" && key) {
       const stub = env.MESA.get(env.MESA.idFromName(key));
       if (action === "ws" && isSocket) {
-        const token = await readToken(url.searchParams.get("t") ?? "", env.LIVE_BROADCAST_SECRET);
+        const token = await readToken(url.searchParams.get("t") ?? "", env.JUEGOS_SECRET);
         if (!token || token.r !== key) return new Response("Forbidden", { status: 403 });
         const headers = new Headers(request.headers);
         headers.set("x-seat", token.k);
@@ -333,7 +333,7 @@ export class Mesa {
     try {
       const res = await fetch(this.room!.hook, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.env.LIVE_BROADCAST_SECRET}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.env.JUEGOS_SECRET}` },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(10_000),
       });

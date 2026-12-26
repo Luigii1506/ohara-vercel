@@ -15,4 +15,4 @@ class_name = "Lobby"
 tag = "v1"
 new_sqlite_classes = ["Mesa", "Lobby"]
 
-# Secreto (el mismo LIVE_BROADCAST_SECRET de Ohara): ver README.md. Nunca aquí.
+# Secreto (el mismo JUEGOS_SECRET que en Vercel): ver README.md. Nunca aquí.

@@ -631,7 +631,11 @@ Juegos 3D para el live (dueño 2026-12-25). Cada sobre da **1 ficha** (`ChestPla
 (`ChestGameSettings.game`: `dice` | `lluvia` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
 durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para otro. Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
-Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos. `/cofres` y `/studio/cofres` redirigen.
+**One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
+malos y personajes son Ohara chan con la ropa y rasgos de un personaje REAL (Buggy, Zoro, Garp…), nunca el personaje copiado; barcos, trenes
+y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/meshy/meshy.mjs`, ver su encabezado) + Blender; se cargan con
+`public/juegos/motor/pieza.js` (`loadPiece` = toon + contorno negro como Ohara chan, `wear` = pegar a un hueso; las piezas del avatar van en
+`public/juegos/piezas/`). `/cofres` y `/studio/cofres` redirigen.
 
 ### ⚙️ Lo mismo en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… fácil»)
 
@@ -742,7 +746,7 @@ monedas (1), gemas (3) y estrellas (5) y bombas (−2 y se marea 1.6 s: ni se mu
 
 ### 🚂 El expreso del tesoro (`tren`)
 
-Una ballena-tren por tres vías: junta **berries** (son solo los puntos de la partida, NO los Berries de /perfil), 3 faroles = 3 vidas,
+El **Puffing Tom** (el tren marino de Water 7; antes una ballena-tren) por tres vías: junta **berries** (son solo los puntos de la partida, NO los Berries de /perfil), 3 faroles = 3 vidas,
 zonas puerto → selva → cueva, sin final. Gana el live quien junte más berries. Y la **vía dorada** lleva a una **carta FÍSICA**.
 
 - **Cartas de premio** (`/studio/juegos/cartas`, `lib/chests/prizes.ts`, modelo `GamePrize` = una copia en la mano del dueño): el dueño
@@ -771,6 +775,13 @@ zonas puerto → selva → cueva, sin final. Gana el live quien junte más berri
   está «Ver cómo la ganó» antes de mandar la carta.
 - Escenarios y piezas: Blender en `ohara-juego-prototipo/blender/tren.py` (`.glb` + luz horneada en `.webp`). Usa `chan.js` y `chan2.glb` de
   `public/juegos/cofres/`.
+- **Lo de One Piece** (dueño 2026-12-26, modelos de Meshy, SOLO se ven: reglas, servidor y repeticiones iguales; los nombres internos siguen
+  siendo `cangrejo`/`roca`/`bruja`/`coralia`): el tren es el **Puffing Tom** (`op-tren.glb`, Ohara chan en la plataforma de atrás); los
+  trenes de frente son el mismo Puffing Tom con los colores de la Marina (`repaint`); las rocas son **Reyes Marinos** que salen del agua
+  (`op-rey.glb`); la bruja Coralia ahora es **Ohara chan disfrazada de Buggy** (segunda `chan2.glb` sin el sombrero de paja + `piezas/pelo_buggy.glb`
+  + nariz roja), vuela (fruta Bara Bara) y lanza las bombas; su barco, el **Big Top** (`op-barco.glb`), la sigue a lo lejos (no en la cueva).
+  Dónde va cada cosa: constantes `TOM`, `SEAT`, `LAMPS`, `SHIP`, `WIG`, `NOSE`… arriba de `tren.js`. Las piezas nuevas pasan por `bendAll`
+  (si no, a lo lejos flotan sobre la vía curva).
 
 ### 🗝️ Los dos cofres (`cofres`)
 

@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Eye, Gamepad2, Gift, MonitorPlay, Power, RotateCcw, Send, SlidersHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Copy, Eye, Gamepad2, Gift, MonitorPlay, Power, RotateCcw, Send, Trash2, X } from "lucide-react";
 import { GiftDrawer } from "@/components/juegos/studio/GiftDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
-import { SettingsDrawer } from "@/components/juegos/studio/SettingsDrawer";
 import { TablesView, type CallTarget } from "@/components/juegos/studio/TablesView";
 import { callMessage, chestApi, codeMessage, errorText, handle, liveLabel, score, sinceLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
@@ -30,16 +29,19 @@ import {
   STUDIO_TR,
 } from "@/components/studio/ui";
 import type { ChestBoard, ChestPerson, OwnerChestPlay } from "@/lib/chests";
-import { GAMES, GAME_KEYS, demoHref, isPlayingNow, isTableGame, watchHref, type GameKey } from "@/lib/chests/rules";
+import { GAMES, GAME_KEYS, isPlayingNow, isTableGame, watchHref, type GameKey } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
 /**
- * Studio → Juegos (dueño 2026-12-25): la tabla de UN juego en UN live, ver cada partida en vivo o repetida (el mismo juego, al
- * lado), dar partidas extra o de desempate, qué juego dan las compras y sus ajustes. Las cartas de premio: PrizesClient.
+ * Studio → Juegos → Jugar (dueño 2026-12-25): lo que se usa DURANTE el live. Prender el juego (las compras dan ficha), las tandas de
+ * 4 (TablesView) o la tabla de los juegos de una persona, ver cada partida y dar fichas. Lo que se deja listo antes va en las otras
+ * pestañas: RulesClient (reglas), StageClient (cómo se ve en OBS) y PrizesClient (premios).
  */
 
+/** Con una tanda abierta se mira más seguido: quién entró y cómo va. */
 const POLL_MS = 4000;
+const FAST_POLL_MS = 1500;
 type Screen = { title: string; src: string };
 
 export default function ChestsStudioClient() {
@@ -47,7 +49,7 @@ export default function ChestsStudioClient() {
   const [liveId, setLiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<"gift" | "settings" | null>(null);
+  const [drawer, setDrawer] = useState<"gift" | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [busy, setBusy] = useState(false);
   const [prizing, setPrizing] = useState(false);
@@ -70,11 +72,12 @@ export default function ChestsStudioClient() {
       setError(errorText(e));
     }
   }, []);
+  useEffect(() => void load(), [load]);
+  const open = board?.tables?.tables.some((t) => t.status !== "DONE") ?? false;
   useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => document.visibilityState === "visible" && void load(), POLL_MS);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && void load(), open ? FAST_POLL_MS : POLL_MS);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, open]);
 
   const pickLive = (id: string) => {
     wanted.current = { ...wanted.current, live: id };
@@ -119,10 +122,10 @@ export default function ChestsStudioClient() {
   const tieOpen = tied.length > 0 && tied.every((row) => !row.pending);
 
   const onAir = board.onAir;
-  const obs = (change: { playId?: number | null; tableId?: number; auto?: boolean; sound?: boolean }, done: string | null = null) =>
+  const obs = (change: { playId?: number | null; tableId?: number }) =>
     void act(async () => {
       await chestApi("", { op: "obs", ...change });
-      return done;
+      return null;
     });
 
   const send = async (play: OwnerChestPlay, person: ChestPerson | undefined, name: string) => {
@@ -143,7 +146,6 @@ export default function ChestsStudioClient() {
     return `Mensaje para @${target.name} copiado: pégalo en su chat.`;
   };
   const table = isTableGame(game);
-  const showing = Boolean(onAir?.playId || onAir?.tableId);
   const winnerPlay = winner?.plays.find((p) => p.status === "DONE" && p.keys === winner.best);
 
   // Las piezas de cada persona: las mismas en la tabla (escritorio) y en la lista (celular).
@@ -220,14 +222,9 @@ export default function ChestsStudioClient() {
           </>
         }
         right={
-          <>
-            <StudioButton onClick={() => setDrawer("settings")}>
-              <SlidersHorizontal className="h-4 w-4" /> Ajustes
-            </StudioButton>
-            <StudioButton onClick={() => setDrawer("gift")} disabled={!on && table}>
-              <Gift className="h-4 w-4" /> Dar fichas
-            </StudioButton>
-          </>
+          <StudioButton onClick={() => setDrawer("gift")} disabled={!on && table}>
+            <Gift className="h-4 w-4" /> Dar fichas
+          </StudioButton>
         }
       />
 
@@ -292,12 +289,12 @@ export default function ChestsStudioClient() {
           <Power className={cn("h-5 w-5 shrink-0", on ? "text-st-ok-ink" : "text-st-subtle")} />
           <div className="flex min-w-0 flex-col">
             <span className="flex items-center gap-2 text-sm font-semibold text-st-ink">
-              {on ? "Juego abierto" : "Abrir"}: «{gameName}»
+              {on ? "Registrando compras" : `Abrir «${gameName}»`}
               <StudioBadge tone={on ? "success" : "neutral"}>{on ? "Prendido" : "Apagado"}</StudioBadge>
             </span>
             <span className="text-xs text-st-subtle">
               {on && settings.enabledAt
-                ? `Cada sobre de «${settings.productMatch}» da 1 ficha, desde ${sinceLabel(settings.enabledAt)}`
+                ? `Cada sobre de «${settings.productMatch}» da 1 ficha y forma a la persona, desde ${sinceLabel(settings.enabledAt)}`
                 : settings.enabled
                   ? `Ahorita está abierto «${GAMES[settings.game].name.es}». Si prendes este, las fichas sin usar pasan a este.`
                   : `Al prenderlo, las compras nuevas de «${settings.productMatch}» dan ficha.`}
@@ -306,6 +303,7 @@ export default function ChestsStudioClient() {
         </div>
         <StudioButton
           variant={on ? "secondary" : "primary"}
+          className="h-12 px-6 text-base max-sm:w-full"
           disabled={busy}
           onClick={() =>
             void act(async () => {
@@ -317,37 +315,6 @@ export default function ChestsStudioClient() {
           {on ? "Apagar" : "Prender"}
         </StudioButton>
       </StudioCard>
-      {onAir ? (
-        <StudioCard className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-          <div className="flex min-w-[200px] flex-1 items-center gap-3">
-            <MonitorPlay className={cn("h-5 w-5 shrink-0", showing ? "text-st-live-ink" : "text-st-subtle")} />
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-sm font-semibold text-st-ink">{onAir.playId ? `En OBS: partida de @${onAir.name}` : onAir.tableId ? "En OBS: la mesa" : "En OBS: nada"}</span>
-              <span className="text-xs text-st-subtle">
-                {onAir.auto ? (table ? "Cada mesa sale sola al llamarla y se quita después del podio." : "Cada partida sale sola al empezar; si juegan varios, una tras otra.") : `Ponla tú con el botón de pantalla de cada ${table ? "mesa" : "partida"}.`}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {showing ? (
-              <StudioButton size="sm" onClick={() => obs({ playId: null })} disabled={busy}>
-                <X className="h-3.5 w-3.5" /> Quitar
-              </StudioButton>
-            ) : null}
-            <StudioIconButton label={onAir.sound ? "Quitar sonido en OBS" : "Poner sonido en OBS"} onClick={() => obs({ sound: !onAir.sound })} disabled={busy}>
-              {onAir.sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </StudioIconButton>
-            <StudioSegmented
-              value={onAir.auto ? "auto" : "manual"}
-              onChange={(v) => obs({ auto: v === "auto" })}
-              options={[
-                { value: "manual", label: "A mano" },
-                { value: "auto", label: "Sale sola" },
-              ]}
-            />
-          </div>
-        </StudioCard>
-      ) : null}
       {notice ? (
         <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
           {notice}
@@ -360,6 +327,7 @@ export default function ChestsStudioClient() {
             <TablesView
               board={board}
               tables={board.tables}
+              on={on}
               busy={busy}
               act={act}
               onAirTable={onAir ? onAir.tableId : undefined}
@@ -456,17 +424,6 @@ export default function ChestsStudioClient() {
           setDrawer(null);
           setNotice(text);
           void load();
-        }}
-      />
-      <SettingsDrawer
-        open={drawer === "settings"}
-        game={game}
-        settings={settings}
-        onClose={() => setDrawer(null)}
-        onSaved={() => void load()}
-        onTry={(tried) => {
-          setDrawer(null);
-          setScreen({ title: "Prueba (no se guarda)", src: demoHref(game, tried.model, tried.prizeLevel) });
         }}
       />
     </StudioPage>

@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { roomToken } from "@/lib/chests/room";
-import { CHESTS_SCENE_ID, gameOf, isPlayingNow, readOnAir, type ChestsOnAir } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, fitGameBox, gameOf, isPlayingNow, readOnAir, type ChestsOnAir } from "@/lib/chests/rules";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
@@ -15,6 +15,7 @@ import { pushOverlayState } from "@/lib/live-stream/overlayPush";
  *     terminar la primera (repetida si ya acabó): todas salen, ninguna se encima.
  *     Una mesa sale desde que se llama (se ve a quién se espera) y hasta el podio.
  *   · A mano: «Poner en OBS» en Studio → Juegos.
+ *   · Tamaño y lugar (`box`): Studio → Juegos → En el stream.
  *   · Termina: el overlay de OBS avisa (`chestsDone`) y entra la siguiente o se quita.
  */
 
@@ -39,7 +40,7 @@ export async function chestsOnAir() {
   const overlay = getLiveOverlayToken();
   if (!overlay) return null;
   const { onAir, visible } = await readScene(overlay);
-  return { auto: onAir.auto, sound: onAir.sound, playId: visible ? onAir.playId : null, tableId: visible ? onAir.tableId : null, name: visible ? onAir.name : "" };
+  return { auto: onAir.auto, sound: onAir.sound, box: onAir.box, playId: visible ? onAir.playId : null, tableId: visible ? onAir.tableId : null, name: visible ? onAir.name : "" };
 }
 
 /** `change` regresa lo nuevo o null si, al volver a leer, ya no aplica (otro cambio se adelantó). */
@@ -110,8 +111,8 @@ export async function chestsDone(overlay: string, shownAt: string) {
   await save(overlay, (now) => (now.visible && now.shownAt === shownAt ? (next ? showing(next) : NOTHING) : null));
 }
 
-/** Studio: poner una partida (o quitar la que está), y los interruptores. */
-export async function setChestsOnAir(input: { playId?: unknown; tableId?: unknown; auto?: unknown; sound?: unknown }) {
+/** Studio: poner una partida (o quitar la que está), los interruptores y dónde se ve (moverla no la vuelve a empezar). */
+export async function setChestsOnAir(input: { playId?: unknown; tableId?: unknown; auto?: unknown; sound?: unknown; box?: unknown }) {
   const overlay = token();
   // Prender «Sale sola» o quitar la que está = de aquí en adelante (no salen de golpe las de antes).
   const fresh = { cursor: new Date().toISOString() };
@@ -127,6 +128,7 @@ export async function setChestsOnAir(input: { playId?: unknown; tableId?: unknow
     const { at: _at, ...now } = tableNext(table);
     await save(overlay, () => ({ visible: true, again: true, queued: false, ...now }));
   }
+  if (input.box && typeof input.box === "object") await save(overlay, () => ({ box: fitGameBox(input.box) }));
   if (typeof input.sound === "boolean") await save(overlay, () => ({ sound: input.sound as boolean }));
   if (typeof input.auto === "boolean") await save(overlay, () => ({ auto: input.auto as boolean, ...fresh }));
   return chestsOnAir();

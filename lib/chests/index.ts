@@ -7,7 +7,7 @@ import { gamesOnline } from "@/lib/chests/onair";
 import { payPlays, takeBackBerries } from "@/lib/chests/pay";
 import { cardOf, prizeStock, takeBackPrizes } from "@/lib/chests/prizes";
 import { pingLobby } from "@/lib/chests/room";
-import { tablesBoard, turnOf } from "@/lib/chests/tables";
+import { applyOptions, tablesBoard, turnOf } from "@/lib/chests/tables";
 import { closeAbandoned, watchTren } from "@/lib/chests/tren";
 import { ensureCustomers, liveCustomerId } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
@@ -38,6 +38,7 @@ import {
   type GameKey,
   type PrizeCard,
   type PrizeLevel,
+  readOptions,
 } from "@/lib/chests/rules";
 
 /**
@@ -74,6 +75,7 @@ export const getChestSettings = async () => {
     prizeLevel: (isPrizeLevel(row?.prizeLevel) ? row!.prizeLevel : 2) as PrizeLevel,
     prizeChances: row?.prizeChances ?? 1,
     berries: readBerries(row?.berries),
+    options: readOptions(row?.options),
   };
 };
 export type ChestSettings = Awaited<ReturnType<typeof getChestSettings>>;
@@ -96,6 +98,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
     prizeLevel: isPrizeLevel(input.prizeLevel) ? input.prizeLevel : current.prizeLevel,
     prizeChances: Number.isInteger(input.prizeChances) ? Math.min(MAX_CHANCES, Math.max(1, input.prizeChances as number)) : current.prizeChances,
     berries: readBerries({ ...current.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}) }),
+    options: readOptions({ dice: { ...current.options.dice, ...((input.options as { dice?: object } | undefined)?.dice ?? {}) } }),
     // Solo cuentan las compras de aquí en adelante (dueño 2026-12-25): nunca las que ya se habían hecho.
     ...(enabled && (!current.enabled || changed) ? { enabledAt: new Date() } : {}),
   };
@@ -106,6 +109,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
     await prisma.chestPlay.updateMany({ where: { status: "READY", source: { not: "tiebreak" }, voidedAt: null, tableId: null }, data: { game } });
     await pingLobby();
   }
+  if (input.options) await applyOptions(data.options);
   return getChestSettings();
 }
 

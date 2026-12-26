@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
-import { CHESTS_SCENE_ID, obsHref, readOnAir } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, OVERLAY_SIZE, obsHref, readOnAir, type GameBox } from "@/lib/chests/rules";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 
 /**
  * Los juegos de Ohara chan en OBS (Studio → Juegos → En OBS): el mismo juego (public/juegos/) en una ventana dentro de
- * la zona segura, en vivo o repetido. El juego avisa cuando ya cargó (hasta entonces no se ve nada) y cuando terminó; solo la
+ * la zona segura (o donde la haya puesto el dueño: Studio → Juegos → En el stream), en vivo o repetido. El juego avisa cuando ya cargó (hasta entonces no se ve nada) y cuando terminó; solo la
  * página de OBS se lo dice al servidor, que mete la partida que sigue (lib/chests/obs.ts).
  */
 
@@ -37,6 +37,7 @@ export default function ChestsScene({
     <GameWindow
       key={shownAt}
       src={obsHref(token, onAir)}
+      box={onAir.box}
       hidden={hidden}
       onShowing={onShowing}
       onDone={() => {
@@ -57,7 +58,7 @@ function tellServer(token: string, shownAt: string, attempt = 0) {
     });
 }
 
-function GameWindow({ src, hidden, onShowing, onDone }: { src: string; hidden: boolean; onShowing: (showing: boolean) => void; onDone: () => void }) {
+function GameWindow({ src, box, hidden, onShowing, onDone }: { src: string; box: GameBox; hidden: boolean; onShowing: (showing: boolean) => void; onDone: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   // Prender o quitar el sonido a media partida no la recarga: vale desde la siguiente.
@@ -83,28 +84,31 @@ function GameWindow({ src, hidden, onShowing, onDone }: { src: string; hidden: b
   }, []);
 
   const visible = ready && !hidden;
+  // Fuera de la zona segura no le estorba a la fila ni a los contadores: se quedan.
+  const covers = visible && box.x < SAFE_ZONE.left + SAFE_ZONE.width && box.x + box.width > SAFE_ZONE.left && box.y < SAFE_ZONE.top + SAFE_ZONE.height && box.y + box.height > SAFE_ZONE.top;
   useEffect(() => {
-    onShowing(visible);
+    onShowing(covers);
     return () => onShowing(false);
-  }, [visible, onShowing]);
-
-  const width = SAFE_ZONE.width - 12;
-  const height = SAFE_ZONE.height - 12;
+  }, [covers, onShowing]);
+  // De orilla a orilla no lleva marco.
+  const full = box.width >= OVERLAY_SIZE.width;
   return (
     <div
       style={{
         position: "absolute",
-        left: SAFE_ZONE.left,
-        top: SAFE_ZONE.top,
-        width,
-        height,
+        boxSizing: "border-box",
+        left: box.x,
+        top: box.y,
+        width: box.width,
+        height: box.height,
+        transition: "left 0.35s, top 0.35s, width 0.35s, height 0.35s",
         zIndex: 15,
         pointerEvents: "none",
         opacity: visible ? 1 : 0,
-        borderRadius: 20,
-        border: `${BORDER}px solid ${PALM.ink}`,
+        borderRadius: full ? 0 : 20,
+        border: full ? 0 : `${BORDER}px solid ${PALM.ink}`,
         background: PALM.ink,
-        boxShadow: stickerShadow(7),
+        boxShadow: full ? undefined : stickerShadow(7),
         overflow: "hidden",
         animation: ready ? `${ENTER} 0.6s cubic-bezier(0.22, 1.3, 0.36, 1)` : undefined,
       }}

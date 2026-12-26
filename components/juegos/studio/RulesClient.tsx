@@ -1,0 +1,238 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Check, Heart, Play } from "lucide-react";
+import { chestApi } from "@/components/juegos/studio/shared";
+import { useSetup } from "@/components/juegos/studio/useSetup";
+import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput, StudioPage, StudioSegmented } from "@/components/studio/ui";
+import type { ChestSettings } from "@/lib/chests";
+import { CHEST_MODELS, DICE_MODES, GAMES, GAME_KEYS, MAX_BERRIES, demoHref, diceDemoHref, type DiceOptions, type GameKey } from "@/lib/chests/rules";
+import { cn } from "@/lib/utils";
+
+/** Studio → Juegos → Reglas (dueño 2026-12-25): cómo se juega cada uno, qué dan y qué compra da ficha. Todo se guarda solo. */
+export default function RulesClient() {
+  const { setup, error, save } = useSetup();
+  const [chosen, setChosen] = useState<GameKey | null>(null);
+  const [demo, setDemo] = useState<string | null>(null);
+  if (!setup) return <StudioPage>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</StudioPage>;
+
+  const { settings } = setup;
+  const game = chosen ?? settings.game;
+  const dice = settings.options.dice;
+  const setDice = (patch: Partial<DiceOptions>) => void save({ options: { ...settings.options, dice: { ...dice, ...patch } } });
+
+  return (
+    <StudioPage>
+      <StudioSegmented
+        className="self-start max-sm:w-full"
+        value={game}
+        onChange={(next) => {
+          setChosen(next);
+          setDemo(null);
+        }}
+        options={GAME_KEYS.map((value) => ({ value, label: GAMES[value].name.es }))}
+      />
+      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+      <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-w-0 flex-col gap-[18px]">
+          <StudioCard>
+            <StudioCardHeader title="Cómo se juega" description={game === "dice" ? "Vale para la siguiente tanda; la que ya empezó sigue con las suyas." : undefined} />
+            <div className="flex flex-col gap-5 p-4">
+              {game === "dice" ? (
+                <>
+                  <Choice label="Dificultad" columns="sm:grid-cols-2">
+                    {DICE_MODES.map((mode) => (
+                      <Option key={mode.value} active={dice.mode === mode.value} title={mode.label} hint={mode.hint} onClick={() => setDice({ mode: mode.value })} />
+                    ))}
+                  </Choice>
+                  <Choice label="Corazones de cada quien" columns="grid-cols-3">
+                    {([1, 2, 3] as const).map((lives) => (
+                      <Option
+                        key={lives}
+                        active={dice.lives === lives}
+                        title={
+                          <span className="flex items-center gap-1.5" aria-label={lives === 1 ? "1 corazón" : `${lives} corazones`}>
+                            {lives}
+                            <span className="flex">
+                              {Array.from({ length: lives }, (_, i) => (
+                                <Heart key={i} className="h-4 w-4 fill-st-live-dot text-st-live-dot" />
+                              ))}
+                            </span>
+                          </span>
+                        }
+                        hint={lives === 1 ? "Al primer error, fuera." : lives === 2 ? "Se perdona uno." : "Se perdonan dos."}
+                        onClick={() => setDice({ lives })}
+                      />
+                    ))}
+                  </Choice>
+                  <Choice label="¿Cuándo empieza?" columns="sm:grid-cols-2">
+                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
+                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
+                  </Choice>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si empatan:</b> los que cayeron en la misma ronda juegan otra vez solo ellos, desde el principio y con sus corazones completos, hasta que quede uno.
+                  </p>
+                </>
+              ) : game === "cofres" ? (
+                <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
+                  {CHEST_MODELS.map((model) => (
+                    <Option key={model.value} active={settings.model === model.value} title={model.label} image={`/juegos/cofres/${model.value}.webp`} onClick={() => void save({ model: model.value })} />
+                  ))}
+                </Choice>
+              ) : (
+                <p className="text-sm text-st-text">
+                  {GAMES.tren.hint.es} Qué tan difícil es la vía dorada se elige junto a las cartas, en{" "}
+                  <Link href="/studio/juegos/cartas" className="font-semibold text-st-ink underline underline-offset-2">
+                    Premios
+                  </Link>
+                  .
+                </p>
+              )}
+            </div>
+          </StudioCard>
+          <Berries key={game} game={game} settings={settings} save={save} />
+          <Product settings={settings} save={save} />
+        </div>
+
+        <StudioCard className="overflow-hidden lg:sticky lg:top-4">
+          <StudioCardHeader title="Pruébalo" />
+          {demo ? (
+            <iframe key={demo} src={demo} title={`Probar ${GAMES[game].name.es}`} allow="autoplay" className="block h-[620px] w-full bg-black" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={GAMES[game].cover} alt="" className="block aspect-[4/3] w-full bg-st-muted object-cover" />
+          )}
+          <div className="flex flex-col gap-2 p-4">
+            <StudioButton size="lg" onClick={() => setDemo(`${game === "dice" ? diceDemoHref(dice) : demoHref(game, settings.model, settings.prizeLevel)}&t=${Date.now()}`)}>
+              <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
+            </StudioButton>
+            <p className="text-xs text-st-subtle">{game === "dice" ? "Juegas tú contra tres que juegan solos. No guarda nada." : "No guarda nada."}</p>
+          </div>
+        </StudioCard>
+      </div>
+    </StudioPage>
+  );
+}
+
+function Choice({ label, columns, children }: { label: string; columns: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-medium text-st-text">{label}</span>
+      <div role="radiogroup" aria-label={label} className={cn("grid gap-2.5", columns)}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Option({ active, title, hint, image, onClick }: { active: boolean; title: React.ReactNode; hint?: string; image?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={cn("flex flex-col gap-1 rounded-st-md border bg-st-surface p-3 text-left transition-colors", active ? "border-st-gold ring-[3px] ring-st-gold/15" : "border-st-border hover:border-st-subtle/40")}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {image ? <img src={image} alt="" className="mb-1 aspect-square w-full rounded-st-sm bg-st-muted object-cover" /> : null}
+      <span className="flex items-center justify-between gap-1 text-sm font-semibold text-st-ink">
+        {title}
+        {active ? <Check className="h-4 w-4 shrink-0 text-st-gold-ink" /> : null}
+      </span>
+      {hint ? <span className="text-xs text-st-subtle">{hint}</span> : null}
+    </button>
+  );
+}
+
+type Save = (patch: Partial<ChestSettings>) => Promise<void>;
+
+/** Lo que se escribe se guarda al dejar de escribir. */
+function useLater(value: string, saved: string, save: () => void) {
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(() => {
+    if (value === saved) return;
+    const timer = window.setTimeout(() => latest.current(), 700);
+    return () => window.clearTimeout(timer);
+  }, [value, saved]);
+}
+
+function Berries({ game, settings, save }: { game: GameKey; settings: ChestSettings; save: Save }) {
+  const [draft, setDraft] = useState(settings.berries[game]);
+  const table = Boolean(GAMES[game].table);
+  useLater(draft.join(), settings.berries[game].join(), () => void save({ berries: { ...settings.berries, [game]: draft } }));
+  return (
+    <StudioCard>
+      <StudioCardHeader title={table ? "Berries por lugar" : "Berries por partida"} description="Se dan solos al terminar. 0 = sin Berries." />
+      <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+        {draft.map((amount, i) => (
+          <label key={i} className="flex flex-col gap-1 text-xs text-st-subtle">
+            {table ? `${i + 1}.º lugar` : "Berries"}
+            <StudioInput
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={MAX_BERRIES}
+              value={amount}
+              onChange={(e) => {
+                const value = Math.min(MAX_BERRIES, Math.max(0, Math.floor(Number(e.target.value)) || 0));
+                setDraft((prev) => prev.map((n, k) => (k === i ? value : n)));
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    </StudioCard>
+  );
+}
+
+type Found = { name: string; orders: number; plays: number };
+function Product({ settings, save }: { settings: ChestSettings; save: Save }) {
+  const [draft, setDraft] = useState(settings.productMatch);
+  const [found, setFound] = useState<Found[] | null>(null);
+  const product = draft.trim();
+  useLater(product, settings.productMatch, () => void save({ productMatch: product }));
+  useEffect(() => {
+    if (product.length < 3) return setFound(null);
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      chestApi<{ products: Found[] }>(`?product=${encodeURIComponent(product)}`)
+        .then((r) => alive && setFound(r.products))
+        .catch(() => alive && setFound(null));
+    }, 500);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [product]);
+  return (
+    <StudioCard>
+      <StudioCardHeader title="Qué compra da ficha" description="Vale para todos los juegos. Cada sobre da 1 ficha («3 Sobres» = 3)." />
+      <div className="flex flex-col gap-3 p-4">
+        <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre.">
+          <StudioInput value={draft} maxLength={80} placeholder="Ej. Sobre de One Piece TCG" onChange={(e) => setDraft(e.target.value)} />
+        </StudioField>
+        {found ? (
+          <div className="text-xs text-st-subtle">
+            {found.length ? (
+              <>
+                En los últimos 30 días coincide con:
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {found.map((p) => (
+                    <li key={p.name} className="text-st-text">
+                      {p.name} <span className="text-st-subtle">· {p.orders === 1 ? "1 compra" : `${p.orders} compras`} · da {p.plays === 1 ? "1 ficha" : `${p.plays} fichas`}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              "Nadie ha comprado algo con ese nombre todavía."
+            )}
+          </div>
+        ) : null}
+      </div>
+    </StudioCard>
+  );
+}

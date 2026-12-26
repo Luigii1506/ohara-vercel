@@ -1,23 +1,24 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { setChestsOnAir } from "@/lib/chests/obs";
+import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
-import { callTable, cancelTable, skipPlayer, startTable, tablePrize, testTable } from "@/lib/chests/tables";
+import { callTable, cancelTable, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable } from "@/lib/chests/tables";
 import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, removePlay, saveChestSettings, watchPlay } from "@/lib/chests";
 
 /**
  * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
  *   GET ?live=<liveId>&game=<juego> → tabla del live, fila y mesas, ajustes y lives con partidas
+ *   GET ?setup=1         → solo los ajustes y cómo está en OBS (pestañas «Reglas» y «En el stream»)
  *   GET ?prizes=1        → cartas de premio: las que quedan y las que ya se ganaron
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
  *   GET ?product=<texto> → qué productos recientes atrapa ese texto
  *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id }
  *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
  *           | prize_give { prizeId, playId } → premios físicos (lib/chests/prizes.ts)
- *           | table_call { game } | table_test { game } | table_start { id } | table_cancel { id }
- *           | table_skip { id, customerId } | table_prize { id, prizeId, add } → mesas (lib/chests/tables.ts)
- *           | obs { playId | tableId | null, auto, sound } → qué sale en OBS (lib/chests/obs.ts)
+ *           | table_call { game, customerIds } | table_test { game } | table_start { id } | table_pause { id, stop } | table_cancel { id }
+ *           | table_skip { id, customerId } | table_seat { id, customerId, outId } | table_prize { id, prizeId, add } → mesas (lib/chests/tables.ts)
+ *           | obs { playId | tableId | null, auto, sound, box } → qué sale en OBS, dónde y de qué tamaño (lib/chests/obs.ts)
  */
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -40,6 +41,7 @@ export async function GET(request: NextRequest) {
     }
     if (params.has("product")) return json({ products: await previewProduct(params.get("product") ?? "") });
     if (params.has("prizes")) return json(await prizes());
+    if (params.has("setup")) return json({ settings: await getChestSettings(), onAir: await chestsOnAir() });
     return json(await chestBoard(params.get("live"), params.get("game")));
   } catch (error) {
     return fail(error);
@@ -70,13 +72,19 @@ export async function POST(request: NextRequest) {
         await givePrize(body.prizeId, body.playId);
         return json({ ok: true });
       case "table_call":
-        await callTable(body.game);
+        await callTable(body.game, body.customerIds);
         return json({ ok: true });
       case "table_test":
         await testTable(body.game);
         return json({ ok: true });
       case "table_start":
         await startTable(body.id);
+        return json({ ok: true });
+      case "table_pause":
+        await pauseTable(body.id, body.stop === true);
+        return json({ ok: true });
+      case "table_seat":
+        await seatPlayer(body.id, body.customerId, body.outId);
         return json({ ok: true });
       case "table_cancel":
         await cancelTable(body.id);
@@ -88,7 +96,7 @@ export async function POST(request: NextRequest) {
         await tablePrize(body.id, body.prizeId, body.add === true);
         return json({ ok: true });
       case "obs":
-        return json({ onAir: await setChestsOnAir({ playId: body.playId, tableId: body.tableId, auto: body.auto, sound: body.sound }) });
+        return json({ onAir: await setChestsOnAir({ playId: body.playId, tableId: body.tableId, auto: body.auto, sound: body.sound, box: body.box }) });
       default:
         return json({ error: "Operación desconocida" }, 400);
     }

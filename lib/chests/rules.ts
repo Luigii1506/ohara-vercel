@@ -53,6 +53,23 @@ export function readBerries(raw: unknown): GameBerries {
     });
   return { dice: read("dice"), tren: read("tren"), cofres: read("cofres") };
 }
+/** Cómo se juega «Ohara chan dice» (dueño 2026-12-25). El juego lo entiende en public/juegos/dice/dice-reglas.js. */
+export type DiceOptions = {
+  mode: "facil" | "dificil";
+  /** Corazones de cada quien, también en los desempates. */
+  lives: 1 | 2 | 3;
+  /** Empieza sola cuando ya entraron todos; apagado = la empieza el dueño. */
+  auto: boolean;
+};
+export const DICE_MODES: { value: DiceOptions["mode"]; label: string; hint: string }[] = [
+  { value: "facil", label: "Fácil", hint: "Un solo patrón que crece un paso cada ronda. Sin límite: sigue hasta que quede uno." },
+  { value: "dificil", label: "Difícil", hint: "Cada ronda es un patrón nuevo, cada vez más largo y más rápido. Sin límite." },
+];
+export type GameOptions = { dice: DiceOptions };
+export function readOptions(raw: unknown): GameOptions {
+  const dice = ((raw && typeof raw === "object" ? (raw as Record<string, unknown>).dice : null) ?? {}) as Record<string, unknown>;
+  return { dice: { mode: dice.mode === "facil" ? "facil" : "dificil", lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true } };
+}
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
 export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"] as const;
 
@@ -105,6 +122,7 @@ const page = (game: GameKey) => `/juegos/${game}/index.html`;
 export const tableHref = (game: GameKey, token: string) => `${page(game)}#m=${token}`;
 export const playHref = (play: { game: GameKey; code: string }) => `${page(play.game)}#c=${play.code}`;
 export const watchHref = (play: { game: GameKey; id: number }) => `${page(play.game)}#ver=${play.id}`;
+export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("dice")}#prueba=1&modo=${options.mode}&vidas=${options.lives}${watch ? "&ver=1&bucle=1" : ""}`;
 export const demoHref = (game: GameKey, model: ChestModel, level: PrizeLevel) => `${page(game)}#prueba=1${game === "tren" ? `&n=${level}` : game === "cofres" ? `&m=${model}` : ""}`;
 
 /** Partidas por unidad: el paquete da una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
@@ -182,11 +200,32 @@ export function rankPlays<P extends RankablePlay>(plays: P[]) {
 // ─── En OBS ───────────────────────────────────────────────────────────────
 
 export const CHESTS_SCENE_ID = "chests";
+/** El lienzo del overlay y la zona que Palmstreet nunca tapa (components/live-overlay/overlayTheme.ts). */
+export const OVERLAY_SIZE = { width: 710, height: 1265 } as const;
+/** Dónde y de qué tamaño se ven los juegos en el stream, en píxeles del overlay (dueño 2026-12-25: elegir tamaño y arrastrar). */
+export type GameBox = { x: number; y: number; width: number; height: number };
+export const GAME_BOX_MIN = { width: 260, height: 200 } as const;
+export const DEFAULT_GAME_BOX: GameBox = { x: 82, y: 240, width: 526, height: 402 };
+export const GAME_BOXES: { label: string; box: GameBox }[] = [
+  { label: "Zona segura", box: DEFAULT_GAME_BOX },
+  { label: "Más grande", box: { x: 20, y: 200, width: 664, height: 560 } },
+  { label: "Vertical", box: { x: 105, y: 190, width: 500, height: 800 } },
+  { label: "Abajo", box: { x: 82, y: 700, width: 526, height: 402 } },
+  { label: "Completa", box: { x: 0, y: 0, width: 710, height: 1265 } },
+];
+export function fitGameBox(raw: unknown): GameBox {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const read = (key: keyof GameBox) => (typeof r[key] === "number" && Number.isFinite(r[key]) ? Math.round(r[key] as number) : DEFAULT_GAME_BOX[key]);
+  const width = Math.min(OVERLAY_SIZE.width, Math.max(GAME_BOX_MIN.width, read("width")));
+  const height = Math.min(OVERLAY_SIZE.height, Math.max(GAME_BOX_MIN.height, read("height")));
+  return { width, height, x: Math.min(OVERLAY_SIZE.width - width, Math.max(0, read("x"))), y: Math.min(OVERLAY_SIZE.height - height, Math.max(0, read("y"))) };
+}
 /** Lo que guarda la escena "chests" del overlay (`visible` = hay una partida en pantalla). */
 export type ChestsOnAir = {
   /** Cada partida que empieza sale sola, una tras otra. */
   auto: boolean;
   sound: boolean;
+  box: GameBox;
   playId: number | null;
   /** Una mesa: su id y la llave para mirarla. */
   tableId: number | null;
@@ -204,6 +243,7 @@ export function readOnAir(raw: unknown): ChestsOnAir {
   return {
     auto: r.auto === true,
     sound: r.sound !== false,
+    box: fitGameBox(r.box),
     playId: id(r.playId),
     tableId: id(r.tableId),
     watch: typeof r.watch === "string" ? r.watch : null,

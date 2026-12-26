@@ -58,9 +58,11 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     group: "live",
     href: "/studio/juegos",
     label: "Juegos",
-    hint: "Qué juego está abierto, la fila, las mesas y las partidas en vivo o repetidas, y los premios",
+    hint: "Prender el juego, armar cada tanda y controlarla, sus reglas, cómo se ve en el stream y los premios",
     tabs: [
       { href: "/studio/juegos", label: "Jugar" },
+      { href: "/studio/juegos/reglas", label: "Reglas" },
+      { href: "/studio/juegos/stream", label: "En el stream", short: "Stream" },
       { href: "/studio/juegos/cartas", label: "Premios" },
     ],
   },

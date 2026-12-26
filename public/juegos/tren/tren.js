@@ -64,7 +64,7 @@ const say = (text, ms = 2600) => { const e = $("say"); clearTimeout(sayTimer); e
 let bigTimer; const big = (text) => { const e = $("big"); clearTimeout(bigTimer); e.textContent = text; e.hidden = false; e.classList.remove("show"); void e.offsetWidth; e.classList.add("show"); bigTimer = setTimeout(() => (e.hidden = true), 2200); };
 const does = (a, m, s = 1.4, face = false) => { act = a; mood = m; actLeft = s; turnLeft = face ? s : turnLeft; };
 const LAMP = '<svg viewBox="0 0 26 34"><path d="M13 1v4" stroke="#fff" stroke-width="2"/><path d="M5 11 13 4l8 7z" fill="#a5672b" stroke="#fff" stroke-width="1.500"/><rect x="6" y="11" width="14" height="16" rx="4" fill="#ffc94a"/><path d="M13 14c4 4 3 9 0 10-3-1-4-5 0-10z" fill="#ff7a1a"/><rect x="4" y="27" width="18" height="5" rx="2" fill="#a5672b" stroke="#fff" stroke-width="1.500"/></svg>';
-function hud() { $("num").textContent = num(run.berries); const rt = run.route; $("ruta").hidden = !rt; if (rt) $("ruta").style.setProperty("--p", clamp((run.k + 1 - rt.from) / (rt.last - rt.from + 1))); const l = $("lives"); if (l.dataset.n !== String(run.lives)) { l.dataset.n = run.lives; l.innerHTML = Array.from({ length: 3 }, (_, i) => (i < run.lives ? LAMP : LAMP.replace("<svg", '<svg class="off"'))).join(""); l.setAttribute("aria-label", T(`${run.lives} de 3 faroles`, `${run.lives} of 3 lanterns`)); } $("left").classList.toggle("on", run.pick < 0); $("right").classList.toggle("on", run.pick > 0); }
+function hud() { $("num").textContent = num(run.berries); const v2 = run.v >= 2; $("sub").hidden = !v2; if (v2) $("sub").textContent = `${run.coins % R.MONEDAS}/${R.MONEDAS} · ${T("Nivel", "Level")} ${run.nivel}`; const rt = run.route; $("ruta").hidden = !rt; if (rt) $("ruta").style.setProperty("--p", clamp((run.k + 1 - rt.from) / (rt.last - rt.from + 1))); const l = $("lives"); if (l.dataset.n !== String(run.lives)) { l.dataset.n = run.lives; l.innerHTML = Array.from({ length: 3 }, (_, i) => (i < run.lives ? LAMP : LAMP.replace("<svg", '<svg class="off"'))).join(""); l.setAttribute("aria-label", T(`${run.lives} de 3 faroles`, `${run.lives} of 3 lanterns`)); } $("left").classList.toggle("on", run.pick < 0); $("right").classList.toggle("on", run.pick > 0); }
 
 // ---------- Cargar ----------
 const gltf = new GLTFLoader(), texl = new THREE.TextureLoader(); let done = 0; const parts = 13, tick = (x) => { $("bar").firstChild.style.width = `${6 + (94 * ++done) / parts}%`; return x; };
@@ -167,7 +167,7 @@ function celebrate() {
 const curtain = () => $("curtain").animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], 520);
 /** Los dos botones del menú: [texto, qué hace] o nada. */
 function buttons(a, b) { for (const [id, x] of [["go", a], ["again", b]]) { $(id).hidden = !x; $(id).disabled = false; if (x) { $(id).textContent = x[0]; $(id).onclick = () => { audio.unlock(); x[1](); }; } } }
-const HOW = () => T("Elige la vía antes de cada cambio y junta todos los berries que puedas.", "Pick your track before each switch and grab every berry you can.");
+const HOW = () => T(`Elige la vía antes de cada cambio. Cada ${R.MONEDAS} monedas son 1 berry y cada nivel va más rápido.`, `Pick your track before each switch. Every ${R.MONEDAS} coins make 1 berry, and every level gets faster.`);
 function screen(over) { if (over) curtain(); intro = 1; mode = over ? "over" : "menu"; hold = 0; $("menu").hidden = false; $("hud").hidden = $("cards").hidden = $("lives").hidden = $("rep").hidden = $("ruta").hidden = $("premio").hidden = true; $("title").hidden = over; $("res").hidden = !over; $("tip").hidden = over; }
 function menu() {
   screen(false); $("tip").textContent = HOW(); does("wave", "happy", 99, true);
@@ -186,8 +186,8 @@ let tape = null, known = 0, sent = 0, seat = "", sending = false, saved = true, 
 /** source: { setup, log, ticks } = repetición (o en vivo si `live`). */
 function play(source = null, resumed = false) {
   curtain(); intro = 0; turn = 0; tape = source?.log ?? null; known = source?.ticks ?? 0; cursor = 0; sent = 0; saved = true; hold = 0;
-  const setup = source?.setup ?? (DEMO ? { seed: crypto.getRandomValues(new Uint32Array(1))[0], level: Number(HASH.get("n")) || 2, chances: 2 } : game.setup); seed = setup;
-  run = R.createRun(setup.seed, setup.level, setup.chances); if (!tape && CODE) { seat = game.seat; saved = false; if (resumed) { run = R.replay(setup, game.log, game.ticks); sent = game.log.length; } }
+  const setup = source?.setup ?? (DEMO ? { seed: crypto.getRandomValues(new Uint32Array(1))[0], level: Number(HASH.get("n")) || 2, chances: 2, v: R.VERSION } : game.setup); seed = setup;
+  run = R.createRun(setup.seed, setup.level, setup.chances, setup.v); if (!tape && CODE) { seat = game.seat; saved = false; if (resumed) { run = R.replay(setup, game.log, game.ticks); sent = game.log.length; } }
   if (tape && live && known > 240) { run = R.replay(setup, tape, known - 150); cursor = tape.filter((m) => m[0] <= run.tick).length; }
   if (!run.tick) R.step(run); wet = true; seen.clear(); built = -1; acc = 0; streak = 0; ended = 0; coralia.visible = held.visible = false; coralia.position.y = 24; mode = "play"; setZone(R.zoneOf(run.k), true); $("menu").hidden = $("premio").hidden = true; $("hud").hidden = !!tape; $("rep").hidden = !tape; $("rep").textContent = live ? "En vivo" : WATCH ? "Repetición" : T("Repetición · Salir", "Replay · Exit"); $("rep").disabled = !!WATCH; $("rep").classList.toggle("on", live); $("cards").hidden = $("lives").hidden = false; $("lives").dataset.n = ""; run.events.length = 0; hud();
   if (run.over) return finish(); does("cheer", "happy", 1.3, true); audio.sfx("silbato"); if (resumed) { hold = 3; } say(tape ? (WATCH ? `${live ? "Partida de" : "Así jugó"} ${owner()}` : T("Así fue tu partida.", "This was your game.")) : resumed ? T("¡Seguimos! Prepárate…", "Here we go again! Get ready…") : T("Toca izquierda o derecha ANTES del cambio de vía.", "Tap left or right BEFORE the switch."), 4200);
@@ -205,16 +205,18 @@ function react() {
   const at = V(R.xAt(run, run.dist), 1.4, 0);
   for (const e of run.events) {
     if (e.type === "berry") { audio.sfx("carta", streak++); burst(at.clone().setZ(-1.5), 5, "#ffe08a", { up: 2.4, spread: 2.2, size: 0.42, back: 5 }); const c = $("cards"); c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); hud(); }
-    if (e.type === "tesoro") { audio.sfx("tesoro"); burst(at, 34, "#ffcf3a", { up: 6, spread: 4, size: 0.55, back: 4 }); big("+10"); does("cheer", "stars", 1.6, true); hud(); }
+    if (e.type === "tesoro") { audio.sfx("tesoro"); burst(at, 34, "#ffcf3a", { up: 6, spread: 4, size: 0.55, back: 4 }); big(run.v >= 2 ? T("+10 monedas", "+10 coins") : "+10"); does("cheer", "stars", 1.6, true); hud(); }
     if (e.type === "farol") { audio.sfx("farol"); burst(at, 24, "#ffb03a", { up: 5, spread: 3, size: 0.5, back: 4 }); say(T("¡Un farol más!", "One more lantern!")); does("cheer", "happy", 1.4, true); hud(); }
     if (e.type === "palanca") { audio.sfx("palanca"); } if (e.type === "tope-lado") { audio.sfx("no"); const b = $(e.dir < 0 ? "left" : "right"); b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); }
     if (e.type === "cambio") { audio.sfx("cambio"); roll = -e.dir * 0.12; for (const s of [-0.75, 0.75]) burst(V(at.x + s, 0.15, -1), 6, "#ffd98a", { up: 2.5, spread: 1.6, size: 0.24, life: 0.4, back: 9 }); }
-    if (e.type === "zona" && run.k) { setZone(e.zone); if (!run.route) { big(LOOK[e.zone].name); audio.sfx("zona"); } }
+    // v2: cuando sube de nivel en el mismo tramo, el aviso del nivel se queda con la pantalla (dice también la zona).
+    if (e.type === "zona" && run.k) { setZone(e.zone); if (!run.route && !(run.v >= 2 && run.k % R.NIVEL === 0)) { big(LOOK[e.zone].name); audio.sfx("zona"); } }
+    if (e.type === "nivel") { if (!run.route) { big(T(`¡Nivel ${e.n}!`, `Level ${e.n}!`)); audio.sfx("zona"); say(`${LOOK[R.zoneOf(run.k)].name} · ${T("más rápido", "faster")}`, 2200); } hud(); }
     if (e.type === "bruja") { audio.sfx("risa"); say(T("¡Coralia! Fíjate dónde caen sus bombas.", "Coralia! Watch where her bombs land.")); does("panic", "ouch", 1.2); }
     if (e.type === "aviso") { audio.sfx("aviso"); say(T("¡Coralia trae una carta DE VERDAD! Toma la vía dorada… si te atreves.", "Coralia has a REAL card! Take the golden track… if you dare."), 4200); does("cheer", "stars", 1.6, true); }
     if (e.type === "ruta") { flash = 1; bolt = 1.2; shake = calm ? 0.1 : 0.5; audio.setZone(3); audio.sfx("trueno"); audio.sfx("risa"); big(T("La ruta de la carta", "The card route")); say(T("¡No choques y la carta es tuya!", "Don’t crash and the card is yours!"), 3000); burst(at, 40, "#ffd34d", { up: 7, spread: 5, size: 0.5, back: 6 }); hud(); }
     if (e.type === "premio") { hud(); celebrate(); drive(); }
-    if (e.type === "ruta-fin") { audio.setZone(look.zone); if (!e.won && run.lives > 0) say(T("Se te fue la carta… ¡pero sigues en la vía!", "The card got away… but you’re still on track!"), 2800); hud(); }
+    if (e.type === "ruta-fin") { audio.setZone(look.zone); if (!e.won && run.lives > 0) say(run.v >= 2 ? T("Se te fue la carta… ¡Coralia volverá más adelante!", "The card got away… Coralia will be back later!") : T("Se te fue la carta… ¡pero sigues en la vía!", "The card got away… but you’re still on track!"), 2800); hud(); }
     if (e.type === "salida") { does("panic", "ouch", 1.4); hud(); }
     if (e.type === "choque") {
       streak = 0; shake = calm ? 0.2 : 1; audio.sfx("choque"); if (e.block.type === "bomba") audio.sfx("bum"); const c = { cangrejo: "#e5402c", tope: "#b5672f", roca: "#a39d97", bomba: "#ff7a2a" }[e.block.type]; burst(V(at.x, 1.2, -3), 26, c, { kind: 2, up: 8, spread: 6, size: 0.5, life: 1.1, grav: 14, back: 4 }); burst(V(at.x, 1, -3), 12, "#fff1dc", { kind: 0, up: 3, spread: 4, size: 1.5, grav: -1 }); $("hurt").animate([{ opacity: 1 }, { opacity: 0 }], 600); navigator.vibrate?.(120); does("panic", run.lives ? "ouch" : "cry", 1.7, true); if (run.lives) say(run.lives === 1 ? T("¡Último farol!", "Last lantern!") : T("¡Se apagó un farol!", "A lantern went out!"), 1500); hud();

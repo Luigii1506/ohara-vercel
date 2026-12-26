@@ -24,7 +24,7 @@ import {
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ChestSettings } from "@/lib/chests";
 import type { PrizeBoard } from "@/lib/chests/prizes";
-import { GAMES, MAX_CHANCES, PRIZE_LEVELS, demoHref, watchHref } from "@/lib/chests/rules";
+import { GAMES, PRIZE_LEVELS, demoHref, watchHref } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
 
 /**
@@ -81,7 +81,7 @@ export default function PrizesClient() {
     }
   };
   /** Se guarda solo: primero se ve el cambio. */
-  const route = async (patch: Partial<Pick<ChestSettings, "prizeLevel" | "prizeChances">>) => {
+  const route = async (patch: Partial<Pick<ChestSettings, "prizeLevel">>) => {
     setBoard((prev) => prev && { ...prev, settings: { ...prev.settings, ...patch } });
     try {
       await chestApi("", { op: "settings", ...patch });
@@ -168,16 +168,10 @@ export default function PrizesClient() {
             />
             <p className="text-xs text-st-subtle">{level?.hint}</p>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-st-text">Intentos por partida</span>
-            <StudioSegmented
-              fullWidth
-              value={String(settings.prizeChances)}
-              onChange={(value) => void route({ prizeChances: Number(value) })}
-              options={Array.from({ length: MAX_CHANCES }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
-            />
-            <p className="text-xs text-st-subtle">Si choca en la ruta, pierde el premio. Con más intentos la vía dorada vuelve a salir más adelante.</p>
-          </div>
+          <p className="text-xs text-st-subtle">
+            Si choca en la ruta, se le va la carta, pero la vía dorada vuelve más adelante, con la ruta 2 tramos más larga cada vez, mientras le queden
+            faroles. Una partida gana como máximo una carta.
+          </p>
           <a
             href={demoHref("tren", settings.model, settings.prizeLevel)}
             target="_blank"

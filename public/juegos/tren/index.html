@@ -20,6 +20,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #top{position:fixed;z-index:2;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
 .pill{display:flex;align-items:center;gap:9px;min-height:50px;padding:5px 15px 5px 9px;border-radius:14px;background:#0d2340e0;border:2px solid var(--gold)}
 #num{font:400 29px/1 "Lilita One","Arial Black",sans-serif;font-variant-numeric:tabular-nums;min-width:1.2ch}
+.sc{display:flex;flex-direction:column;gap:2px}#sub{font-size:12px;line-height:1;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pill svg{width:28px;height:30px;flex:none}
 #cards.bump svg{animation:bump .2s}@keyframes bump{50%{transform:scale(1.3) rotate(-8deg)}}
 #lives{padding:5px 11px;gap:3px}#lives svg{width:26px;height:34px;transition:.3s}#lives svg.off{filter:grayscale(1) brightness(.45);transform:scale(.82)}
@@ -68,7 +69,7 @@ h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 "Lilita One","Arial Black",sans-se
   <button class="steer" id="right" aria-label="Derecha"><span><svg viewBox="0 0 24 24"><path d="m13 3 9 9-9 9v-5.500H2v-7h11z"/></svg></span></button>
 </div>
 <div id="big" hidden></div><div id="say" aria-live="polite" hidden></div>
-<div id="top"><div class="pill" id="cards" hidden><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ffc22e" stroke="#fff" stroke-width="2"/><circle cx="16" cy="16" r="10" fill="#f0a41a"/><path d="M13 10h4.200a3 3 0 0 1 0 6H13zm0 6h5a3.100 3.100 0 0 1 0 6.200h-5zM15.500 7.500V10m0 12.200v2.500" fill="none" stroke="#fff6dc" stroke-width="2.200" stroke-linejoin="round"/></svg><b id="num">0</b></div><div class="pill" id="lives" role="img" hidden></div>
+<div id="top"><div class="pill" id="cards" hidden><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ffc22e" stroke="#fff" stroke-width="2"/><circle cx="16" cy="16" r="10" fill="#f0a41a"/><path d="M13 10h4.200a3 3 0 0 1 0 6H13zm0 6h5a3.100 3.100 0 0 1 0 6.200h-5zM15.500 7.500V10m0 12.200v2.500" fill="none" stroke="#fff6dc" stroke-width="2.200" stroke-linejoin="round"/></svg><span class="sc"><b id="num">0</b><small id="sub" hidden></small></span></div><div class="pill" id="lives" role="img" hidden></div>
 <button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
 <div id="ruta" hidden><span data-en="Card route">Ruta de la carta</span><i></i></div>
 <div id="premio" hidden><b id="pt"></b><img id="pi" alt=""><span id="pn"></span><small id="pc"></small><p id="pd"></p></div>

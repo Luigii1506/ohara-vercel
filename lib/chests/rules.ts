@@ -24,8 +24,8 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   tren: {
     name: { es: "El expreso del tesoro", en: "Treasure Express" },
-    hint: { es: "Maneja el tren y junta berries. La vía dorada lleva a una carta de verdad.", en: "Drive the train and grab berries. The golden track leads to a real card." },
-    goal: { es: "Gana quien junte más berries en ese live. Y si terminas la ruta dorada sin chocar, la carta es tuya.", en: "Whoever grabs the most berries in that live wins. And if you finish the golden track without crashing, the card is yours." },
+    hint: { es: "Maneja el tren y junta monedas: cada 10 son 1 berry. La vía dorada lleva a una carta de verdad.", en: "Drive the train and grab coins: every 10 make 1 berry. The golden track leads to a real card." },
+    goal: { es: "Gana quien junte más berries en ese live. Cada nivel va más rápido, sin final. Y si terminas la ruta dorada sin chocar, la carta es tuya.", en: "Whoever grabs the most berries in that live wins. Every level gets faster, with no end. And if you finish the golden track without crashing, the card is yours." },
     cover: "/juegos/tren/portada.webp",
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} ${n === 1 ? "berry" : "berries"}`, en: `${n.toLocaleString("en-US")} ${n === 1 ? "berry" : "berries"}` }),
   },
@@ -80,7 +80,7 @@ export type PrizeLevel = 1 | 2 | 3;
 export const PRIZE_LEVELS: { value: PrizeLevel; label: string; hint: string }[] = [
   { value: 1, label: "Fácil", hint: "7 tramos sin chocar. La gana casi cualquiera que ya le agarró la onda." },
   { value: 2, label: "Normal", hint: "9 tramos, más rápido y con menos vista. Hay que ser bueno." },
-  { value: 3, label: "Difícil", hint: "12 tramos al doble de velocidad. Solo los más rápidos." },
+  { value: 3, label: "Difícil", hint: "12 tramos, mucho más rápido. Solo los más rápidos." },
 ];
 export const isPrizeLevel = (value: unknown): value is PrizeLevel => value === 1 || value === 2 || value === 3;
 export const MAX_CHANCES = 3;

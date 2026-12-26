@@ -711,6 +711,12 @@ zonas puerto → selva → cueva, sin final. Gana el live quien junte más berri
   «Ver cómo la ganó»); el dueño puede anular el premio antes de empacarlo. Avisa si esa carta está a la venta en una carpeta.
 - **La ruta es más difícil** (`RUTA` en `tren-reglas.js`): 7 / 9 / 12 tramos seguidos SIN chocar, más rápido y con menos vista; un choque
   la pierde. El dueño elige Fácil · Normal · Difícil e intentos por partida (1–3).
+- **Versión 2 de las reglas** (dueño 2026-12-26: «llega un punto donde no sube la velocidad y se hace monótono… no des tantas berries»;
+  `setup.v`, sin `v` = versión 1 y se repite igual): **niveles sin límite** (`levelOf`, cada `NIVEL` = 24 tramos: «¡Nivel N!»), la velocidad
+  sigue subiendo (`speedAt(d, 2)` suma `d / 900`), más peligros y bombardeos de Coralia, faroles más raros; la ruta suma como máximo
+  `RUTA_EXTRA`. **10 monedas = 1 berry** (`MONEDAS`; el cofre = 10 monedas; el HUD dice «7/10 · Nivel 3»). La vía dorada **vuelve aunque
+  pierda la ruta** (cada vez más lejos y 2 tramos más larga) mientras le queden faroles; ganada = ya no (una carta por partida). En v2 ya no
+  hay «Intentos por partida» en Studio (`prizeChances` se guarda pero no se usa).
 - **La ganada va a Pedidos → Empaque** como venta `game:<GamePrize.id>` (canal «Juego», sin monto). NO es compra (`isPurchase` en
   `lib/sales/packing.ts`): no da Berries, no cuenta en números ni en «Tus compras». Orden cancelada = la carta regresa si no se empacó.
 - **El servidor decide** (`lib/chests/tren.ts`, `POST /api/juegos/tren`): da la semilla, el teléfono solo manda QUÉ movió y CUÁNDO, y aquí

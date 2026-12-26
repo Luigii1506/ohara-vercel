@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "crypto";
 import type { ChestPlay, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { SALIDA, replay } from "@/public/juegos/tren/tren-reglas.js";
+import { SALIDA, VERSION, replay } from "@/public/juegos/tren/tren-reglas.js";
 import { ChestError } from "@/lib/chests/errors";
 import { chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline, liveNow } from "@/lib/chests/onair";
@@ -21,7 +21,8 @@ import { isPlayingNow, normalizeCode, type PrizeCard } from "@/lib/chests/rules"
 
 type Move = [tick: number, dir: number];
 type Seat = { id: string; at: number; tick: number };
-type Setup = { seed: number; level: number; chances: number; prize: PrizeCard | null; seat: Seat };
+/** `v`: versión de las reglas (sin `v` = 1, las partidas de antes del 2026-12-26). */
+type Setup = { seed: number; level: number; chances: number; v?: number; prize: PrizeCard | null; seat: Seat };
 
 const FPS = 60;
 /** Tolerancia de reloj: lo que tarda en llegar la respuesta de «Jugar» más un tirón del teléfono. */
@@ -61,7 +62,7 @@ async function view(play: ChestPlay, seat?: string) {
   return {
     name: play.name,
     status: play.status,
-    setup: setup && { seed: setup.seed, level: setup.level, chances: setup.chances },
+    setup: setup && { seed: setup.seed, level: setup.level, chances: setup.chances, v: setup.v ?? 1 },
     prize: setup?.prize ?? null,
     log: readMoves(play.log),
     ticks: play.ticks,
@@ -92,6 +93,7 @@ export async function startTren(code: unknown) {
       seed: randomInt(2 ** 32),
       level: prize ? (settings?.prizeLevel ?? 2) : 0,
       chances: settings?.prizeChances ?? 1,
+      v: VERSION,
       prize: prize && cardOf(prize),
       seat: { id: randomUUID(), at: now.getTime(), tick: 0 },
     };

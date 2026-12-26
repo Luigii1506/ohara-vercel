@@ -5,7 +5,7 @@ import { Minus, MonitorPlay, Plus, X } from "lucide-react";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { SAFE_ZONE } from "@/components/live-overlay/overlayTheme";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton, StudioPage, StudioSegmented } from "@/components/studio/ui";
-import { DEFAULT_GAME_BOX, GAMES, GAME_BOXES, GAME_BOX_MIN, OVERLAY_SIZE, diceDemoHref, fitGameBox, type GameBox } from "@/lib/chests/rules";
+import { GAMES, GAME_BOXES, GAME_BOX_MIN, OVERLAY_SIZE, diceDemoHref, fitGameBox, type GameBox } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -79,6 +79,7 @@ export default function StageClient() {
 
   const box = draft ?? onAir.box;
   const showing = Boolean(onAir.playId || onAir.tableId);
+  const safe = box.x >= SAFE_ZONE.left && box.y >= SAFE_ZONE.top && box.x + box.width <= SAFE_ZONE.left + SAFE_ZONE.width && box.y + box.height <= SAFE_ZONE.top + SAFE_ZONE.height;
   const put = (next: GameBox) => {
     setDraft(null);
     void obs({ box: next });
@@ -110,7 +111,7 @@ export default function StageClient() {
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <StudioCard>
-          <StudioCardHeader title="Tamaño y lugar" description="Arrastra la ventana para moverla y jala las esquinas para el tamaño. Se guarda al soltar." />
+          <StudioCardHeader title="Tamaño y lugar" description="Arrástrala o jala una esquina. Se guarda sola." />
           <div className="flex flex-col items-center gap-4 p-4">
             <div
               ref={canvas}
@@ -196,7 +197,7 @@ export default function StageClient() {
                 </StudioButton>
               ))}
             </div>
-            {same(box, DEFAULT_GAME_BOX) ? null : <p className="px-4 pb-4 text-xs text-st-subtle">Fuera del cuadro punteado, Palmstreet puede tapar una parte en el teléfono de la gente.</p>}
+            {safe ? null : <div className="px-4 pb-4 text-xs text-st-warn-ink">Se sale del cuadro punteado: en el teléfono de la gente, Palmstreet puede tapar una parte.</div>}
           </StudioCard>
           <StudioCard>
             <StudioCardHeader title="Cuándo sale" />

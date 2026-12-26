@@ -19,12 +19,20 @@ Sin `JUEGOS_URL`, Studio → Juegos avisa «Falta conectar las mesas» y lo dem�
 `npm run dev` (puerto 8788, con `LIVE_BROADCAST_SECRET=secreto-local` en `.dev.vars`) y `node prueba.mjs`: 4 jugadores por WebSocket,
 uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrla sola: cuenta los avisos de la sala de espera.
 
+## Quién manda
+
+La sala NO empieza sola (a menos que `auto` sea true): Ohara le dice `/start` (con las opciones), `/pause`, `/resume`, `/end` (terminar sin
+ganador) y `/cancel`. En pausa nadie puede jugar y el reloj no corre; una pausa olvidada 2 horas termina la partida. No subas el worker con
+una partida en curso.
+
 ## Un juego nuevo
 
 1. Reglas puras en `public/juegos/<juego>/<juego>-reglas.js` y en `GAMES` de `src/index.ts`:
    - `KEY`, `MIN`, `MAX`
-   - `create(cuántos, seed, now)` → estado (JSON puro: si la sala se reinicia, sigue donde iba)
+   - `create(cuántos, seed, now, options)` → estado (JSON puro: si la sala se reinicia, sigue donde iba). `options` = lo que el dueño eligió
+     en Studio → Juegos → Reglas
    - `move(state, seat, data, now)` → ¿valió la jugada? · `advance(state, now)` lo que pasa con el tiempo · `wakeAt(state)` cuándo despertar
+   - `resume(state, now, pausedAt)` → seguir después de una pausa sin que nadie pierda por ella
    - `view(state)` lo que se manda a TODOS (quitar aquí lo que nadie debe saber) · `places(state)` lugares, o null si no ha terminado
 2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
 3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.

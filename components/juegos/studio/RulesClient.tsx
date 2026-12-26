@@ -25,7 +25,7 @@ export default function RulesClient() {
   return (
     <StudioPage>
       <StudioSegmented
-        className="self-start max-sm:w-full"
+        className="max-w-full self-start overflow-x-auto"
         value={game}
         onChange={(next) => {
           setChosen(next);
@@ -37,11 +37,11 @@ export default function RulesClient() {
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[18px]">
           <StudioCard>
-            <StudioCardHeader title="Cómo se juega" description={game === "dice" ? "Vale para la siguiente tanda; la que ya empezó sigue con las suyas." : undefined} />
+            <StudioCardHeader title="Cómo se juega" description={game === "dice" ? "Vale desde la siguiente tanda." : undefined} />
             <div className="flex flex-col gap-5 p-4">
               {game === "dice" ? (
                 <>
-                  <Choice label="Dificultad" columns="sm:grid-cols-2">
+                  <Choice label="Dificultad" columns="grid-cols-1 sm:grid-cols-2">
                     {DICE_MODES.map((mode) => (
                       <Option key={mode.value} active={dice.mode === mode.value} title={mode.label} hint={mode.hint} onClick={() => setDice({ mode: mode.value })} />
                     ))}
@@ -66,7 +66,7 @@ export default function RulesClient() {
                       />
                     ))}
                   </Choice>
-                  <Choice label="¿Cuándo empieza?" columns="sm:grid-cols-2">
+                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
                     <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
                     <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
                   </Choice>
@@ -209,9 +209,9 @@ function Product({ settings, save }: { settings: ChestSettings; save: Save }) {
   }, [product]);
   return (
     <StudioCard>
-      <StudioCardHeader title="Qué compra da ficha" description="Vale para todos los juegos. Cada sobre da 1 ficha («3 Sobres» = 3)." />
+      <StudioCardHeader title="Qué compra da ficha" description="Cada sobre da 1 ficha («3 Sobres» = 3)." />
       <div className="flex flex-col gap-3 p-4">
-        <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre.">
+        <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre. Vale para todos los juegos.">
           <StudioInput value={draft} maxLength={80} placeholder="Ej. Sobre de One Piece TCG" onChange={(e) => setDraft(e.target.value)} />
         </StudioField>
         {found ? (

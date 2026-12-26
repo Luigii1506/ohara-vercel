@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #top{position:fixed;z-index:3;inset:0 0 auto;display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
 #say{min-height:50px;display:flex;align-items:center;gap:11px;padding:6px 14px;border-radius:14px;background:#0d2340e8;border:2px solid var(--gold);font:400 24px/1.05 var(--fat);position:relative;overflow:hidden}
-#say small{margin-left:auto;font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:nowrap}
+#say small{margin-left:auto;font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:pre;text-align:right}
 #say.tu{background:var(--gold);color:var(--ink);border-color:#fff}#say.tu small{color:var(--ink)}
 #say i{position:absolute;left:0;bottom:0;height:6px;width:100%;background:var(--red);transform-origin:left;transform:scaleX(var(--p,0))}
 #mute{grid-column:2;pointer-events:auto;width:50px;height:50px;border-radius:14px;background:#0d2340e8;border:2px solid #ffffff50;display:grid;place-items:center}#mute svg{width:23px}#mute.off .on,#mute:not(.off) .no{display:none}

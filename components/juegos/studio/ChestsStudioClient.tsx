@@ -205,10 +205,10 @@ export default function ChestsStudioClient() {
   return (
     <StudioPage>
       <StudioToolbar
-        className="max-sm:flex-col max-sm:items-stretch"
+        className="max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch"
         left={
           <>
-            <StudioSegmented value={game} onChange={pickGame} options={GAME_KEYS.map((value) => ({ value, label: GAMES[value].name.es }))} />
+            <StudioSegmented className="max-w-full overflow-x-auto" value={game} onChange={pickGame} options={GAME_KEYS.map((value) => ({ value, label: GAMES[value].name.es }))} />
             {board.lives.length ? (
             <StudioSelect aria-label="Live" value={liveId ?? board.liveId ?? ""} onChange={(e) => pickLive(e.target.value)} className="w-full sm:w-auto sm:min-w-[190px]">
               {board.lives.map((live) => (

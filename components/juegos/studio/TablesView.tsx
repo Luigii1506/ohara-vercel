@@ -74,6 +74,8 @@ export function TablesView({
   const done = tables.tables.filter((t) => t.status === "DONE" && !t.test);
   const waiting = real.some((t) => t.status === "WAITING");
 
+  const picking = !waiting && (!real.length || preparing);
+
   const slots = Array.from({ length: max }, (_, i) => queue.find((t) => t.customerId === (picked ? picked[i] : queue[i]?.customerId)) ?? null);
   const setSlot = (i: number, id: number | null) => setPicked(slots.map((t, k) => (k === i ? id : (t?.customerId ?? null))));
   const taken = choosing?.table ? choosing.table.seats.map((s) => s.customerId) : slots.map((t) => t?.customerId ?? null);
@@ -107,11 +109,11 @@ export function TablesView({
       <div className="flex min-w-0 flex-col gap-[18px]">
         {done[0] && !real.length ? <Winner table={done[0]} busy={busy} onPrize={() => setPrizeFor(done[0])} /> : null}
         {real.map(card)}
-        {!waiting && (!real.length || preparing) ? (
+        {picking ? (
           <StudioCard>
             <Steps now={1} title="Siguiente tanda" />
             <div className="flex flex-col gap-4 px-4 pb-4">
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {slots.map((turn, i) =>
                   turn ? (
                     <li key={i} className="flex min-h-[60px] items-center gap-2.5 rounded-st-md border border-st-border px-3 py-2">
@@ -209,7 +211,7 @@ export function TablesView({
           {queue.length ? (
             <ol className="max-h-[560px] divide-y divide-st-border-soft overflow-y-auto">
               {queue.map((turn, i) => (
-                <QueueRow key={turn.customerId} turn={turn} at={i + 1} marked={!waiting && slots.some((t) => t?.customerId === turn.customerId)}>
+                <QueueRow key={turn.customerId} turn={turn} at={i + 1} marked={picking && slots.some((t) => t?.customerId === turn.customerId)}>
                   {turn.hasAccount ? null : (
                     <StudioIconButton label={`Mandarle su código a @${turn.name}`} disabled={busy} onClick={() => onCall(turn)}>
                       <Send className="h-4 w-4" />
@@ -493,7 +495,7 @@ function OpenTable({
             ))}
           </ul>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {table.seats.map((seat) => {
               const target = playing || seat.here || table.test ? null : targetOf(seat);
               const out = playing && seat.lives === 0;
@@ -503,7 +505,7 @@ function OpenTable({
                   <Avatar url={seat.avatarUrl} name={seat.name} size={32} />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <Name id={seat.customerId} name={seat.name} />
-                    <span className={cn("text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se desconectó" : hasAccount(seat) ? "No ha entrado" : "Sin cuenta: mándale su código"}</span>
+                    <span className={cn("text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se desconectó" : hasAccount(seat) ? "No ha entrado" : "Sin cuenta"}</span>
                   </div>
                   {playing && seat.lives !== null ? (
                     <span className="flex shrink-0 gap-0.5" role="img" aria-label={seat.lives === 1 ? "Le queda 1 corazón" : `Le quedan ${seat.lives} corazones`}>
@@ -515,9 +517,9 @@ function OpenTable({
                   {playing || table.test ? null : (
                     <div className="flex shrink-0 items-center">
                       {target ? (
-                        <StudioIconButton label={hasAccount(seat) ? `Avisarle a @${seat.name} por chat` : `Mandarle su código a @${seat.name}`} variant={hasAccount(seat) ? "ghost" : "gold"} disabled={busy} onClick={() => onCall(target)}>
-                          <Send className="h-4 w-4" />
-                        </StudioIconButton>
+                        <StudioButton size="sm" variant={hasAccount(seat) ? "ghost" : "gold"} title={hasAccount(seat) ? "Le escribe por su chat de Palmstreet" : "Con su código entra directo a su lugar"} disabled={busy} onClick={() => onCall(target)}>
+                          <Send className="h-3.5 w-3.5" /> {hasAccount(seat) ? "Avisarle" : "Mandar código"}
+                        </StudioButton>
                       ) : null}
                       {queue.length && !seat.here ? (
                         <StudioIconButton label={`Que pase el siguiente en lugar de @${seat.name}`} disabled={busy} onClick={() => run({ op: "table_skip", id: table.id, customerId: seat.customerId })}>

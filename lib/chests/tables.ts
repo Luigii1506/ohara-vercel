@@ -484,12 +484,23 @@ function sharedQueue(game: GameKey) {
   return queueCache.rows;
 }
 
+/** La fila compartida, salvo que a esta persona le acaben de dar o quitar fichas: entonces se lee otra vez para no enseñarle la de antes. */
+async function queueFor(customerId: number, game: GameKey) {
+  const [rows, fichas] = await Promise.all([
+    sharedQueue(game),
+    prisma.chestPlay.count({ where: { customerId, game, status: "READY", voidedAt: null, tableId: null, source: { not: "tiebreak" } } }),
+  ]);
+  if ((rows.find((t) => t.customerId === customerId)?.fichas ?? 0) === fichas) return rows;
+  queueCache = null;
+  return sharedQueue(game);
+}
+
 /** Lo que ve cada quien en /juegos. */
 export async function turnOf(customerId: number, game: GameKey): Promise<MyTurn> {
   const play = await prisma.chestPlay.findFirst({ where: { customerId, tableId: { not: null }, status: { in: ["READY", "PLAYING"] }, voidedAt: null }, orderBy: { id: "desc" }, select: { id: true, tableId: true } });
   const table = play && (await prisma.gameTable.findFirst({ where: { id: play.tableId!, status: { in: ["WAITING", "PLAYING"] } } }));
   const seat = table && readSeats(table.seats).find((s) => s.playId === play.id);
-  const queue = isTableGame(game) ? await sharedQueue(game) : [];
+  const queue = isTableGame(game) ? await queueFor(customerId, game) : [];
   const at = queue.findIndex((t) => t.customerId === customerId);
   return {
     table: seat ? { href: tableHref(gameOf(table.game), roomToken(table.key, seat.k)), playing: table.status === "PLAYING" } : null,

@@ -15,6 +15,9 @@ export async function chestApi<T>(query = "", body?: Record<string, unknown>): P
   return json as T;
 }
 
+/** Qué se dice al terminar algo; con `undo` (fichas que se quitaron) sale «Deshacer». */
+export type Done = string | { text: string; undo: number[] } | null;
+
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Algo falló");
 export const score = (game: GameKey, n: number) => GAMES[game].score(n).es;
 export const handle = (person: ChestPerson | undefined, plays: OwnerChestPlay[]) => {

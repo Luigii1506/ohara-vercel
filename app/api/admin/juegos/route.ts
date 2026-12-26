@@ -6,7 +6,7 @@ import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { callTable, cancelTable, moveSeat, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
-import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
+import { ChestError, chestBoard, expelPerson, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
 
 /**
  * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
@@ -18,7 +18,7 @@ import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, re
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
  *   GET ?product=<texto> → qué productos recientes atrapa ese texto
  *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id }
- *           | take { customerId, game } (quitarle una ficha) | restore { id } (deshacer)
+ *           | take { customerId, game } (quitarle una ficha) | expel { customerId, game } (sacarla de la fila: todas) | restore { ids } (deshacer)
  *           | notice { show, auto } → el aviso «¡Les toca!» del stream (lib/chests/notice.ts)
  *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
  *           | prize_give { prizeId, playId } → premios físicos (lib/chests/prizes.ts)
@@ -70,8 +70,10 @@ export async function POST(request: NextRequest) {
       case "take":
         return json({ id: await takePlay(body.customerId, body.game) });
       case "restore":
-        await restorePlay(Math.floor(Number(body.id)));
+        for (const id of Array.isArray(body.ids) ? body.ids.slice(0, 500) : [body.id]) await restorePlay(Math.floor(Number(id)) || 0);
         return json({ ok: true });
+      case "expel":
+        return json({ ids: await expelPerson(body.customerId, body.game) });
       case "notice":
         return json({ notice: await setNotice({ show: body.show, auto: body.auto }) });
       case "prize_add":

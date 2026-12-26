@@ -9,7 +9,7 @@ import { gamesOnline } from "@/lib/chests/onair";
 import { payPlays, takeBackBerries } from "@/lib/chests/pay";
 import { cardOf, prizeStock, takeBackPrizes } from "@/lib/chests/prizes";
 import { pingLobby } from "@/lib/chests/room";
-import { applyOptions, tablesBoard, turnOf } from "@/lib/chests/tables";
+import { applyOptions, tablesBoard, turnOf, unseatPlayer } from "@/lib/chests/tables";
 import { closeAbandoned, watchTren } from "@/lib/chests/tren";
 import { ensureCustomers, liveCustomerId } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
@@ -494,6 +494,22 @@ export async function takePlay(customerId: unknown, game: unknown) {
   if (!play) throw new ChestError("No tiene fichas libres. Si está en una tanda, primero sácalo de ella.");
   await removePlay(play.id);
   return play.id;
+}
+
+/**
+ * Sacar a alguien de la fila: se le quitan TODAS sus fichas sin usar de este juego y, si estaba en la tanda que espera, también sale de
+ * ella. Lo que ya está jugando no se toca. Regresa qué fichas eran, para «Deshacer».
+ */
+export async function expelPerson(rawId: unknown, rawGame: unknown) {
+  const customerId = Math.floor(Number(rawId)) || 0;
+  const mine = { customerId, game: gameOf(rawGame), status: "READY", voidedAt: null, source: { not: "tiebreak" } };
+  const seat = await prisma.chestPlay.findFirst({ where: { ...mine, tableId: { not: null } }, select: { tableId: true } });
+  if (seat) await unseatPlayer(seat.tableId, customerId);
+  const ids = (await prisma.chestPlay.findMany({ where: { ...mine, tableId: null }, select: { id: true } })).map((p) => p.id);
+  const taken = await prisma.chestPlay.updateMany({ where: { id: { in: ids }, status: "READY", voidedAt: null, tableId: null }, data: { voidedAt: new Date() } });
+  if (!taken.count) throw new ChestError("Esa persona ya no está en la fila.");
+  await pingLobby();
+  return ids;
 }
 
 /** Regresar una ficha que se quitó; la de una compra cancelada no vuelve. */

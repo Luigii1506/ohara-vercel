@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { findPeople, matches, personName, usePeople } from "@/components/juegos/studio/people";
+import { LeaveOptions } from "@/components/juegos/studio/RemoveDrawer";
 import { turnNote } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
@@ -26,6 +27,7 @@ export function SeatDrawer({
   onSwap,
   onPlace,
   onRemove,
+  onExpel,
   onGive,
 }: {
   spot: Spot | null;
@@ -36,6 +38,8 @@ export function SeatDrawer({
   onSwap: (from: number, to: number) => void;
   onPlace: (color: number, customerId: number) => void;
   onRemove: (color: number) => void;
+  /** Fuera de la fila: se queda sin fichas. */
+  onExpel: (who: { customerId: number; name: string }) => void;
   /** No está en la fila: darle una ficha y sentarlo ahí. */
   onGive: (color: number, customerId: number) => void;
 }) {
@@ -135,12 +139,10 @@ export function SeatDrawer({
         )}
 
         {who ? (
-          <div className="border-t border-st-border-soft px-5 pt-4">
-            <StudioButton variant="danger-ghost" disabled={busy} onClick={done(() => onRemove(color!))}>
-              Quitar de la tanda
-            </StudioButton>
-            <p className="mt-1 text-xs text-st-subtle">Conserva su ficha y su lugar queda libre.</p>
-          </div>
+          <section className="flex flex-col gap-2 border-t border-st-border-soft px-5 pt-4">
+            <h3 className="text-[13px] font-semibold text-st-text">Quitar a @{who.name}</h3>
+            <LeaveOptions busy={busy} onSkip={done(() => onRemove(color!))} onExpel={done(() => onExpel(who))} />
+          </section>
         ) : null}
       </div>
     </BaseDrawer>

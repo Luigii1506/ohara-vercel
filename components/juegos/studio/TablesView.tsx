@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import QRCode from "react-qr-code";
-import { ArrowLeftRight, Check, Copy, Eye, FlaskConical, Gift, GripVertical, Heart, KeyRound, MonitorPlay, Pause, Play, Plus, SkipForward, Trophy, Users, X } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, Eye, FlaskConical, Gift, GripVertical, Heart, KeyRound, MonitorPlay, Pause, Play, Plus, SkipForward, Trophy, UserMinus, Users, X } from "lucide-react";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
+import { RemoveDrawer } from "@/components/juegos/studio/RemoveDrawer";
 import { SeatDrawer, type SeatSpot } from "@/components/juegos/studio/SeatDrawer";
-import { chestApi, score, sinceLabel, turnNote } from "@/components/juegos/studio/shared";
+import { chestApi, score, sinceLabel, turnNote, type Done } from "@/components/juegos/studio/shared";
 import { PalmstreetIcon } from "@/components/live-stream/PlatformIcon";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBadge, StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioEmpty, StudioIconButton } from "@/components/studio/ui";
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils";
 
 type Table = TablesBoard["tables"][number];
 type Seat = Table["seats"][number];
-type Act = (run: () => Promise<string | null>) => Promise<void>;
+type Act = (run: () => Promise<Done>) => Promise<void>;
 export type Run = (body: Record<string, unknown>, text?: string | null) => void;
 /** A quién avisarle que le toca. */
 export type CallTarget = { customerId: number | null; name: string; code: string; palmstreet: Turn["palmstreet"] };
@@ -70,6 +71,8 @@ export function TablesView({
   const [preparing, setPreparing] = useState(false);
   /** El lugar que se está cambiando (⇄, un lugar vacío o alguien de la fila que quiere entrar). */
   const [spot, setSpot] = useState<{ group: string; color: number | null; turn?: Turn } | null>(null);
+  /** A quién se le tocó la ✕: ¿solo de esta tanda o de la fila? */
+  const [leaving, setLeaving] = useState<{ color: number; turn: Turn } | null>(null);
   const [dragging, setDragging] = useState<{ name: string; avatarUrl: string | null } | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const game = board.game;
@@ -111,6 +114,12 @@ export function TablesView({
     if (group === PICK) return setPicked(slotIds.map((id, i) => (i === color ? null : id)));
     run({ op: "table_unseat", id: Number(group), customerId: spotsOf(group)[color].who?.customerId });
   };
+  /** Fuera de la fila (y de la tanda que espera): se queda sin fichas. */
+  const expel = (customerId: number, name: string) =>
+    void act(async () => {
+      const { ids } = await chestApi<{ ids: number[] }>("", { op: "expel", customerId, game });
+      return { text: `@${name} ya no está en la fila: le quitaste ${ids.length === 1 ? "su ficha" : `sus ${ids.length} fichas`}.`, undo: ids };
+    });
   /** Desde la fila: al primer lugar libre; si no hay, se pregunta por quién entra. */
   const target = picking ? PICK : lobby ? String(lobby.id) : null;
   const seated = new Set(target ? spotsOf(target).flatMap((s) => (s.who ? [s.who.customerId] : [])) : []);
@@ -177,7 +186,7 @@ export function TablesView({
                         <StudioIconButton label={`Mover o cambiar a @${turn.name}`} onClick={() => setSpot({ group: PICK, color: i })}>
                           <ArrowLeftRight className="h-4 w-4" />
                         </StudioIconButton>
-                        <StudioIconButton label={`Quitar a @${turn.name}`} onClick={() => remove(PICK, i)}>
+                        <StudioIconButton label={`Quitar a @${turn.name}`} onClick={() => setLeaving({ color: i, turn })}>
                           <X className="h-4 w-4" />
                         </StudioIconButton>
                       </>
@@ -268,6 +277,9 @@ export function TablesView({
                       <Plus className="h-4 w-4" />
                     </StudioIconButton>
                   ) : null}
+                  <StudioIconButton label={`Sacar a @${turn.name} de la fila y quitarle ${turn.fichas === 1 ? "su ficha" : "sus fichas"}`} disabled={busy} onClick={() => expel(turn.customerId, turn.name)}>
+                    <UserMinus className="h-4 w-4" />
+                  </StudioIconButton>
                 </QueueRow>
               ))}
             </ol>
@@ -291,6 +303,7 @@ export function TablesView({
         onSwap={(from, to) => swap(spot!.group, from, to)}
         onPlace={(color, id) => place(spot!.group, color, id)}
         onRemove={(color) => remove(spot!.group, color)}
+        onExpel={(who) => expel(who.customerId, who.name)}
         onGive={(color, person) => {
           const { group } = spot!;
           void act(async () => {
@@ -301,6 +314,7 @@ export function TablesView({
           });
         }}
       />
+      <RemoveDrawer turn={leaving?.turn ?? null} busy={busy} onClose={() => setLeaving(null)} onSkip={() => remove(PICK, leaving!.color)} onExpel={() => expel(leaving!.turn.customerId, leaving!.turn.name)} />
       <PrizePicker
         title={prizeFor ? (prizeFor.status === "DONE" ? `Premio para @${prizeFor.seats[0]?.name}` : "Premio para el primer lugar") : null}
         stock={board.stock}

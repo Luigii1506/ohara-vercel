@@ -96,4 +96,4 @@ export function step(s) {
   return s;
 }
 /** Repite una partida guardada hasta el cuadro `ticks` (o hasta que se acabe). */
-export function replay({ seed, level, chances, v }, log, ticks) { const s = createRun(seed, level, chances, v); let i = 0; for (;;) { while (i < log.length && log[i][0] === s.tick) steer(s, log[i++][1]); if (s.over || s.tick >= ticks) return s; step(s); } }
+export function replay({ seed, level, chances, v = 1 }, log, ticks) { const s = createRun(seed, level, chances, v); let i = 0; for (;;) { while (i < log.length && log[i][0] === s.tick) steer(s, log[i++][1]); if (s.over || s.tick >= ticks) return s; step(s); } }

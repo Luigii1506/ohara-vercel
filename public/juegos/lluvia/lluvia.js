@@ -134,7 +134,7 @@ function phase(v) {
   if (v.phase === "intro" || v.phase === "empate") { countdown = 9; captain.anima(v.phase === "empate" ? "dance" : "wave"); guys.forEach((g, i) => g.anima(v.players[i].in ? "idle" : "chin")); audio.volumen(0.3); }
   if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2.2); audio.efecto("gana"); v.players.forEach((p, i) => { if (p.in) { const at = guys[i].root.position; brillos(V(at.x, at.y + 1.5, 0.3), 16, CONFETI, { up: 4 }); } }); }
   if (v.phase === "play") { if (own) { mySlot = own.slot; myHist = [[v.at, own.slot]]; myDizzy = 0; } captain.anima("dance"); guys.forEach((g, i) => g.anima(v.players[i].in ? "idle" : "chin")); big(T("¡Ya!", "Go!"), 0.9); audio.efecto("turno"); audio.volumen(0.26); }
-  if (v.phase === "fin") { big(T("¡Tiempo!", "Time's up!"), 2); audio.efecto("fin"); captain.anima("cheer"); guys.forEach((g) => g.anima("stand")); }
+  if (v.phase === "fin") { big(T("¡Se acabó!", "That's it!"), 2); audio.efecto("fin"); captain.anima("cheer"); guys.forEach((g) => g.anima("stand")); }
   if (v.phase === "over") { ended = true; setTimeout(podium, 300); }
 }
 
@@ -224,16 +224,17 @@ function script() {
     if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left;
   }
   if (v.phase === "play") {
-    const left = Math.max(0, v.until - t), sec = Math.ceil(left / 1000), all = v.heat ? R.DESEMPATE : R.DURA, waitLeft = Math.ceil((v.wait - t) / 1000);
+    // Cuántos tesoros faltan por caer (como el contador del original): los que aún no se arman + los que vienen en camino.
+    const left = Math.max(0, v.total - v.made + v.drops.filter((d) => d.k !== R.BOMBA && d.at > t).length), waitLeft = Math.ceil((v.wait - t) / 1000);
     if (waitLeft > 0 && waitLeft !== countdown) { big(String(waitLeft), 0.9); audio.efecto("cuenta"); } countdown = waitLeft;
-    $("say").style.setProperty("--p", (left / all).toFixed(3));
-    if (sec !== lastTick && sec <= 5 && sec > 0) audio.efecto("tic"); lastTick = sec;
-    const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-    say(!own ? (v.heat ? T("¡Desempate!", "Tiebreak!") : T("¡A atrapar!", "Catch them!")) : !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : t < myDizzy ? T("¡Mareada!", "Dizzy!") : sec <= 5 ? T("¡Últimos segundos!", "Last seconds!") : T("¡Atrápalos!", "Catch them!"), heat ? `${heat}\n${clock}` : clock, Boolean(own?.in) && t >= myDizzy);
+    $("say").style.setProperty("--p", (left / v.total).toFixed(3));
+    if (left !== lastTick && left <= 5 && left > 0) audio.efecto("tic"); lastTick = left;
+    const count = T(`Quedan ${left}`, `${left} left`);
+    say(!own ? (v.heat ? T("¡Desempate!", "Tiebreak!") : T("¡A atrapar!", "Catch them!")) : !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : t < myDizzy ? T("¡Mareada!", "Dizzy!") : left <= 10 ? T("¡Los últimos!", "The last ones!") : T("¡Atrápalos!", "Catch them!"), heat ? `${heat}\n${count}` : count, Boolean(own?.in) && t >= myDizzy);
     // Una jugada que se perdió en el camino: se vuelve a mandar dónde estás.
     if (own?.in && own.slot !== mySlot && Date.now() - lastSend > 600 && canMove(v)) { lastSend = Date.now(); const at = now(); myHist.push([at, mySlot]); sala.jugada({ s: mySlot, t: at }); }
   } else $("say").style.setProperty("--p", 0);
-  if (v.phase === "fin") say(T("¡Tiempo!", "Time's up!"), heat);
+  if (v.phase === "fin") say(T("¡Se acabó!", "That's it!"), heat);
   $("pad").classList.toggle("no", !canMove(v));
 }
 function tied(v) {

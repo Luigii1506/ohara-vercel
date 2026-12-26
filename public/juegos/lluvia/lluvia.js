@@ -291,4 +291,4 @@ function demo() {
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
-if (DEMO || location.hostname === "localhost") globalThis.__lluvia = { get room() { return room; }, get guys() { return guys; }, get items() { return items; }, stage, press };
+if (DEMO || location.hostname === "localhost") globalThis.__lluvia = { get room() { return room; }, get guys() { return guys; }, get items() { return items; }, stage, hold, release };

@@ -628,7 +628,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
 Juegos 3D para el live (dueño 2026-12-25). Cada sobre da **1 ficha** (`ChestPlay` `READY`) del juego que el dueño tiene abierto
-(`ChestGameSettings.game`: `dice` | `lluvia` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
+(`ChestGameSettings.game`: `dice` | `lluvia` | `haki` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
 durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para otro. Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -746,6 +746,29 @@ monedas (1), gemas (3) y estrellas (5) y bombas (−2 y se marea 1.6 s: ni se mu
 - Pantalla `lluvia.js` (usa la cubierta de `../dice/` y el motor; lo que cae y la canasta son de código, sin descargas). Probar:
   `/juegos/lluvia/index.html#prueba=1&d=2` (tú contra 3 bots; `&ver=1` = los 4 solos).
 - Para subirlo: el worker `ohara-juegos` se vuelve a desplegar (sin una partida en curso), ver `cloudflare-juegos/README.md`.
+
+### 🛡️ Haki de armadura (`haki`)
+
+Mesa de 4 en vivo (dueño 2026-12-26: la mecánica de «endurecerse» de los minijuegos de N64, con haki y balas de cañón; juego PROPIO,
+nada de otros juegos). **Gráficos hechos en código** (dueño 2026-12-26: «los de Meshy se me hacen horribles; en los siguientes juegos usa
+gráficos que tú crees»): cañón, balas, humo y la armadura son de three.js, sin modelos de Meshy. Cada Ohara chan en su tambor de la
+cubierta con un cañón enfrente; todos reciben LAS MISMAS balas a la misma hora.
+
+- **Controles = mantener**: botón grande «¡HAKI!» (o Espacio/↑/H) mientras lo tienes, el cuerpo se pone negro (la cara y el sombrero se
+  quedan) y la bala rebota (`clang`). Tenerlo prendido gasta vida (`GASTO` 28/s); apagado se recupera (`RECUPERA` 6/s, nada después de
+  `DURA` = 1 min). Un golpe quita `GOLPE` 34 y aturde `ATURDE` 650 ms (no se puede prender). **Amagos**: cañonazo que suelta humo y no
+  trae bala (si lo tapaste, gastaste vida de más). Por eso lo mejor es endurecerse en el último segundo. Se queda la última en pie; a los
+  `TOPE` 2 min gana quien tenga más vida.
+- **Reglas** `public/juegos/haki/haki-reglas.js` (mismo contrato que dice/lluvia; sala + teléfono + `cloudflare-juegos/prueba-haki.mjs`).
+  El teléfono manda `{ h: 1|0, t: hora de la sala }` (hasta 360 ms atrás, nunca antes de lo ya contado); la sala cuenta todo en orden
+  (`settle`: gasto, recuperación y cada bala con el haki que tenía A ESA HORA, `hist`). Las balas esperan en `queue` (nunca sale en `view`)
+  y solo se ven cuando se enciende la mecha (`MECHA` 600 ms antes de salir). Niveles 1–4 (`NIVEL`: cada cuánto, qué tan rápido vuelan,
+  amagos y dobles; todo sube con el tiempo). Ojo: la vista dice si una bala es amago (la pantalla la hace estallar al 78 %); alguien técnico
+  podría leerlo. Premio = Berries por lugar, nada físico.
+- **Empate** (caen a la vez / misma vida al tope) = desempate de 30 s solo ellos (máx. 3). Lugar: desempates → quién duró más → vida →
+  balas paradas. «Puntos» de la tabla = balas paradas.
+- Pantalla `haki.js` (cubierta de `../dice/`, avatar de siempre; sonidos `haki-audio.js`). Probar: `/juegos/haki/index.html#prueba=1&d=2`
+  (tú contra 3 bots; `&ver=1` = los 4 solos). Para subirlo: volver a desplegar `ohara-juegos` (sin partida en curso).
 
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 

@@ -123,7 +123,7 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 
 /** Lo que la sala le pasa al juego (create) y si empieza sola. «Empezar sola» es uno para todas las mesas. */
 const rulesOf = (options: GameOptions, game: string): RoomRules =>
-  game === "dice" ? { options: options.dice, auto: options.dice.auto } : game === "lluvia" ? { options: { level: options.levels.lluvia }, auto: options.dice.auto } : { options: null, auto: false };
+  game === "dice" ? { options: options.dice, auto: options.dice.auto } : game === "lluvia" || game === "haki" ? { options: { level: options.levels[game] }, auto: options.dice.auto } : { options: null, auto: false };
 const currentRules = async (game: string) => rulesOf(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), game);
 const arm = async (table: GameTable, seats: Seat[]) => setupRoom(table, roomSeats(seats), randomInt(2 ** 32), table.test ? null : await stakesOf(table), await currentRules(table.game));
 

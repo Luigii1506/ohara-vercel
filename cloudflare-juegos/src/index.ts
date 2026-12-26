@@ -23,6 +23,7 @@
  */
 import * as dice from "../../public/juegos/dice/dice-reglas.js";
 import * as lluvia from "../../public/juegos/lluvia/lluvia-reglas.js";
+import * as haki from "../../public/juegos/haki/haki-reglas.js";
 
 export interface Env {
   MESA: DurableObjectNamespace;
@@ -43,7 +44,7 @@ interface Rules {
   view(state: any): unknown;
   places(state: any): Place[] | null;
 }
-const GAMES: Record<string, Rules> = { dice: dice as unknown as Rules, lluvia: lluvia as unknown as Rules };
+const GAMES: Record<string, Rules> = { dice: dice as unknown as Rules, lluvia: lluvia as unknown as Rules, haki: haki as unknown as Rules };
 
 type Seat = { k: string; name: string; avatar: string | null; color: number };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";

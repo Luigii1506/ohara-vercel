@@ -801,6 +801,14 @@ live**; empate en primer lugar = partida de desempate.
   tarjeta «Tienes 1 partida por jugar» arriba del menú y «1 partida» en su renglón (`pending.chests` de `/api/perfil/pendientes`; vale
   aunque no haya vinculado). /juegos cambia según la persona: con partida = «Jugar» en grande sin pedir código; sin partida = cómo se
   consigue (o «no hay ninguno con el juego prendido»); sin cuenta = Entrar o escribir el código.
+- **Vitrina «Todos los juegos»** (dueño 2026-12-26: «que la sección de juegos sea hermosa… mostrar todos nuestros juegos»;
+  `components/juegos/GameShowcase.tsx`): los 4 con su portada (el del live primero, borde dorado, «En vivo ahora» / «Juego del live»),
+  cuántos juegan y sus fichas. Cada tarjeta dice qué puede hacer ESA persona: sin ficha = candado «Necesitas una ficha»; con ficha =
+  «Jugar» si se puede ahorita (live, o regalada/link) o «Se juega durante el live»; de mesa = «Entrar a la mesa» / su lugar en la fila.
+  En computadora la columna de su ficha va a la derecha (fija); en celular va primero solo si tiene algo que hacer.
+  **ADMIN juega TODO cuando quiera** (sin ficha ni live, las veces que quiera): GET `/api/juegos` manda `admin` (modelo, ruta del tren
+  y opciones) SOLO si `User.role === "ADMIN"`; cada tarjeta trae su dificultad y «Jugar» = las pruebas (`demoHref`; no guardan nada ni
+  cuentan en la tabla) y los de mesa «Jugar contra la computadora» (`tableDemoHref`, tres que juegan solos).
 - **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
   ronda pedida dos veces regresa lo mismo (sin internet se reintenta sin perder la partida); recargar = «Seguir jugando».
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego

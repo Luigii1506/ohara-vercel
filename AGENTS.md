@@ -654,8 +654,12 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
 - **Mover y cambiar jugadores** (dueño 2026-12-25; pasos 1 y 2, nunca ya empezada): arrastrar un lugar sobre otro = se intercambian (también
   el color; quien ya entró no se sale) · arrastrar a alguien de la fila sobre un lugar = entra ahí y el otro regresa a la fila con su ficha ·
   «+» en la fila = al primer lugar libre o «¿Por quién entra?» · ⇄ (`SeatDrawer`, lo mismo con botones para el celular) también mete a
-  CUALQUIERA de Clientes dándole 1 ficha, y «Quitar de la tanda». Ops `table_move` `{from,to}` · `table_seat` `{customerId, place}` ·
+  CUALQUIERA de Clientes dándole 1 ficha. Ops `table_move` `{from,to}` · `table_seat` `{customerId, place}` ·
   `table_unseat` · `table_skip`.
+- **Quitar a alguien** (dueño 2026-12-26: «la eliminé y le sigue diciendo que está en la fila»): quien tiene ficha está en la fila, así que
+  la ✕ de un lugar y ⇄ preguntan (`LeaveOptions` en `RemoveDrawer`): «Solo de esta tanda» (conserva su ficha) o «Sacar de la fila» = se le
+  quitan TODAS sus fichas sin usar (`op: expel` → `expelPerson`; también sale de la tanda que espera, con el mínimo de 2). En la fila, el
+  botón de persona con «−» hace lo segundo de una vez. Siempre sale «Deshacer» (`restore { ids }`). «Dar fichas» sirve con el juego apagado.
 - **El control de la barra de arriba** (toda la web pública; `components/oh/shell/GameButton.tsx`, `useGameTurn` una vez en `TopBars`): solo sale
   con juego en el live. Llamado = «¡Te toca!» dorado, directo a su mesa (vibra y cambia el título) · en la fila = «#3» → /juegos · ficha de
   un juego de una persona = «Jugar» · no sabemos quién es = ventana con su número del chat, su cuenta o un código. Formado se entera al
@@ -687,7 +691,13 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. En OBS la mesa sale sola al dar acceso y se quita después del podio.
+- **Un link, un teléfono** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo link»): la sala guarda qué teléfono entró
+  primero a cada lugar (`locks`; el teléfono manda `d` = `localStorage["ohara-juego-telefono"]`) y a cualquier otro le cierra con 4003
+  («Este lugar ya lo tiene otro teléfono»), aunque el primero se haya desconectado. Con su CUENTA sí puede pasarse a otro teléfono (`o` en
+  la llave). Studio → ícono de teléfono en el lugar = liberarlo (`table_free` → `/free`), también a media partida. Escribir su `!jugar`
+  también le da llave nueva mientras la tanda espera.
+- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
+  pone el nombre y la foto de un cliente, o un nombre escrito: solo es lo que se ve; el link no cambia. En OBS la mesa sale sola al dar acceso y se quita después del podio.
 
 ### 🚂 El expreso del tesoro (`tren`)
 

@@ -7,7 +7,7 @@ import { GiftDrawer } from "@/components/juegos/studio/GiftDrawer";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { TablesView, type CallTarget } from "@/components/juegos/studio/TablesView";
-import { callMessage, chestApi, codeMessage, errorText, handle, liveLabel, messagePerson, score, sinceLabel } from "@/components/juegos/studio/shared";
+import { callMessage, chestApi, codeMessage, errorText, handle, liveLabel, messagePerson, score, sinceLabel, type Done } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
 import {
@@ -47,7 +47,7 @@ export default function ChestsStudioClient() {
   const [board, setBoard] = useState<ChestBoard | null>(null);
   const [liveId, setLiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Done>(null);
   const [drawer, setDrawer] = useState<"gift" | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,7 +95,7 @@ export default function ChestsStudioClient() {
     void load();
   };
 
-  const act = async (run: () => Promise<string | null>) => {
+  const act = async (run: () => Promise<Done>) => {
     setBusy(true);
     setNotice(null);
     try {
@@ -209,7 +209,7 @@ export default function ChestsStudioClient() {
           </>
         }
         right={
-          <StudioButton onClick={() => setDrawer("gift")} disabled={!on && table}>
+          <StudioButton onClick={() => setDrawer("gift")} disabled={table && settings.game !== game} title={table && settings.game !== game ? `Primero abre «${gameName}»` : undefined}>
             <Gift className="h-4 w-4" /> Dar fichas
           </StudioButton>
         }
@@ -316,8 +316,27 @@ export default function ChestsStudioClient() {
         ) : null}
       </StudioCard>
       {notice ? (
-        <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
-          {notice}
+        <StudioBanner
+          tone="success"
+          onDismiss={() => setNotice(null)}
+          action={
+            typeof notice === "string" ? undefined : (
+              <StudioButton
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    await chestApi("", { op: "restore", ids: notice.undo });
+                    return "Listo: ya tiene sus fichas de regreso y está en la fila.";
+                  })
+                }
+              >
+                Deshacer
+              </StudioButton>
+            )
+          }
+        >
+          {typeof notice === "string" ? notice : notice.text}
         </StudioBanner>
       ) : null}
 

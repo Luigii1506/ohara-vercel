@@ -20,6 +20,6 @@ export async function POST(request: NextRequest) {
   const [auth, play] = await Promise.all([body.only ? null : getAuthenticatedUser(), body.code ? playOfCode(body.code) : null]);
   const own = auth?.success && auth.user ? await existingWebCustomerId(auth.user.id as number) : null;
   const byCode = play?.customerId ?? null;
-  const notice = (own && (await gameNoticeOf(own))) || (byCode && byCode !== own ? await gameNoticeOf(byCode) : null) || null;
+  const notice = (own && (await gameNoticeOf(own, true))) || (byCode && byCode !== own ? await gameNoticeOf(byCode) : null) || null;
   return json({ notice, codeOk: byCode !== null });
 }

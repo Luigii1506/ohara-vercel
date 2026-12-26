@@ -22,11 +22,11 @@ export const isFromRoom = (authorization: string | null) => {
 };
 
 const TOKEN_MS = 12 * 60 * 60_000;
-/** La llave de un jugador (`k` = su lugar) o de quien solo mira (`k` vacío). */
-export function roomToken(key: string, k = "", now = Date.now()) {
+/** La llave de un jugador (`k` = su lugar) o de quien solo mira (`k` vacío). `own` = la pidió con su cuenta: puede cambiar de teléfono solo. */
+export function roomToken(key: string, k = "", own = false, now = Date.now()) {
   const c = config();
   if (!c) return "";
-  const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS })).toString("base64url");
+  const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS, ...(own ? { o: 1 } : {}) })).toString("base64url");
   return `${body}.${createHmac("sha256", c.secret).update(`mesa:${body}`).digest("hex")}`;
 }
 
@@ -35,7 +35,7 @@ export type RoomPlace = { seat: number; place: number; score: number };
 export type RoomState = {
   status: "waiting" | "starting" | "playing" | "done" | "cancelled";
   error: string | null;
-  seats: { name: string; here: boolean }[];
+  seats: { name: string; here: boolean; /** Un teléfono ya se quedó con este lugar. */ taken?: boolean }[];
   places: RoomPlace[] | null;
   pausedAt: number | null;
   /** Lo que se ve de la partida; cada juego trae lo suyo. */
@@ -77,6 +77,9 @@ export const startRoom = (key: string, rules: RoomRules) => must(`/mesa/${key}/s
 export const pauseRoom = (key: string, stop: boolean) => must(`/mesa/${key}/${stop ? "pause" : "resume"}`, { method: "POST", body: {} });
 /** cancel = una que espera; end = una que ya se juega. */
 export const closeRoom = (key: string, how: "cancel" | "end") => must(`/mesa/${key}/${how}`, { method: "POST", body: {} });
+
+/** Suelta el lugar: sale el teléfono que lo tenía y se lo queda el primero que abra el link. */
+export const freeRoomSeat = (key: string, k: string) => must(`/mesa/${key}/free`, { method: "POST", body: { k } });
 
 /** Cómo va la sala; null = ya no existe. "down" = no contestó. */
 export async function readRoom(key: string): Promise<RoomState | null | "down"> {

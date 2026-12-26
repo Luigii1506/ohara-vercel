@@ -80,4 +80,21 @@ await new Promise((r) => setTimeout(r, 1000));
 ok("«Empezar sola» empieza al estar todos", (await (await call("", null, "GET")).json()).status === "playing");
 ok("se termina a medias sin ganador", (await call("/end")).ok && (await (await call("", null, "GET")).json()).status === "cancelled" && calls.filter((c) => c === "finish").length === 2);
 two.forEach((w) => w.close());
+// Un link, un teléfono: el primero que entra se queda con el lugar.
+const third = `${key}c`, at = (what, body, method = "POST") => fetch(`${BASE}/mesa/${third}${what}`, { method, headers: auth, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
+await at("", { ...setup, id: 3 }, "PUT");
+const phone = (k, d, own) => new Promise((r) => { const w = new WebSocket(`${BASE.replace("http", "ws")}/mesa/${third}/ws?t=${sign({ r: third, k, e: Date.now() + 6e5, ...(own ? { o: 1 } : {}) })}&d=${d}`); w.closed = 0; w.onclose = (e) => (w.closed = e.code); setTimeout(() => r(w), 500); });
+const seatA = async () => (await (await at("", null, "GET")).json()).seats[0];
+const first = await phone("a", "tel1"), second = await phone("a", "tel2");
+ok("el segundo teléfono no entra y el primero sigue", second.closed === 4003 && !first.closed && (await seatA()).here);
+ok("ni con una página vieja que no dice qué teléfono es", (await phone("a", "")).closed === 4003 && !first.closed);
+first.close(); await new Promise((r) => setTimeout(r, 400));
+ok("aunque el primero se desconecte", (await phone("a", "tel2")).closed === 4003 && (await seatA()).taken && !(await seatA()).here);
+const again = await phone("a", "tel1"); ok("el primero regresa", !again.closed);
+await at("", { ...setup, id: 3, seats: [{ ...seats[0], name: "@otro" }, ...seats.slice(1)] }, "PUT");
+ok("cambiar el nombre no suelta el lugar", (await phone("a", "tel2")).closed === 4003 && !again.closed);
+const mine = await phone("a", "tel3", true); ok("con su cuenta sí se pasa de teléfono", !mine.closed && (await phone("a", "tel1")).closed === 4003);
+await at("/free", { k: "a" }); await new Promise((r) => setTimeout(r, 400));
+ok("liberar saca al que estaba", !(await seatA()).taken && !(await seatA()).here); // el cierre 4004 llega al navegador; Node no lo avisa
+const next = await phone("a", "tel2"); ok("y entra el primero que abra el link", !next.closed && (await phone("a", "tel1")).closed === 4003);
 process.exit();

@@ -5,8 +5,8 @@ import { setNotice } from "@/lib/chests/notice";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
-import { callTable, cancelTable, moveSeat, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
-import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
+import { callTable, cancelTable, freeSeat, moveSeat, nameSeat, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
+import { ChestError, chestBoard, expelPerson, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
 
 /**
  * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
@@ -18,11 +18,11 @@ import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, re
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
  *   GET ?product=<texto> → qué productos recientes atrapa ese texto
  *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id }
- *           | take { customerId, game } (quitarle una ficha) | restore { id } (deshacer)
+ *           | take { customerId, game } (quitarle una ficha) | expel { customerId, game } (sacarla de la fila: todas) | restore { ids } (deshacer)
  *           | notice { show, auto } → el aviso «¡Les toca!» del stream (lib/chests/notice.ts)
  *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
  *           | prize_give { prizeId, playId } → premios físicos (lib/chests/prizes.ts)
- *           | table_call { game, customerIds } | table_test { game } | table_start { id } | table_pause { id, stop } | table_cancel { id }
+ *           | table_call { game, customerIds } | table_test { game } | table_name { id, place, customerId | name } (mesa de prueba) | table_free { id, place } (que entre otro teléfono) | table_start { id } | table_pause { id, stop } | table_cancel { id }
  *           | table_skip { id, customerId } | table_seat { id, customerId, outId } | table_prize { id, prizeId, add } → mesas (lib/chests/tables.ts)
  *           | obs { playId | tableId | null, auto, sound, box } → qué sale en OBS, dónde y de qué tamaño (lib/chests/obs.ts)
  */
@@ -70,8 +70,10 @@ export async function POST(request: NextRequest) {
       case "take":
         return json({ id: await takePlay(body.customerId, body.game) });
       case "restore":
-        await restorePlay(Math.floor(Number(body.id)));
+        for (const id of Array.isArray(body.ids) ? body.ids.slice(0, 500) : [body.id]) await restorePlay(Math.floor(Number(id)) || 0);
         return json({ ok: true });
+      case "expel":
+        return json({ ids: await expelPerson(body.customerId, body.game) });
       case "notice":
         return json({ notice: await setNotice({ show: body.show, auto: body.auto }) });
       case "prize_add":
@@ -91,6 +93,12 @@ export async function POST(request: NextRequest) {
         return json({ ok: true });
       case "table_test":
         await testTable(body.game);
+        return json({ ok: true });
+      case "table_name":
+        await nameSeat(body.id, body.place, { customerId: body.customerId, name: body.name });
+        return json({ ok: true });
+      case "table_free":
+        await freeSeat(body.id, body.place);
         return json({ ok: true });
       case "table_start":
         await startTable(body.id);

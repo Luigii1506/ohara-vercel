@@ -11,9 +11,11 @@
  *   POST /mesa/:key/start    { options, auto } empezar con los que ya entraron (mínimo del juego); el dueño manda cuándo, salvo `auto`
  *   POST /mesa/:key/pause    todo se queda quieto · /resume sigue (cuenta 3, 2, 1)
  *   POST /mesa/:key/end      se termina a medias, sin ganador (Ohara regresa las fichas)
+ *   POST /mesa/:key/free     { k } suelta un lugar: sale el teléfono que lo tenía y entra el primero que abra el link
  *   POST /mesa/:key/cancel   se quita una mesa que no ha empezado
  *   GET  /mesa/:key          quién está, en qué va                       (todas estas: Authorization: Bearer <secreto>)
- *   GET  /mesa/:key/ws?t=…   WebSocket del jugador o de quien solo mira. t = <datos>.<HMAC>, lo firma lib/chests/room.ts
+ *   GET  /mesa/:key/ws?t=…   WebSocket del jugador o de quien solo mira. t = <datos>.<HMAC>, lo firma lib/chests/room.ts;
+ *                            d = qué teléfono es. El primero que entra a un lugar se lo queda: otro recibe el cierre 4003
  *   GET  /lobby/ws           WebSocket público: «algo cambió, vuelve a preguntar» (sin datos)
  *   POST /lobby              Ohara avisa que algo cambió (Bearer)
  *
@@ -64,6 +66,8 @@ type Room = {
   saved: boolean;
   tries: number;
   error: string | null;
+  /** Qué teléfono tiene cada lugar (llave del lugar → teléfono). Nunca sale de aquí. */
+  locks?: Record<string, string>;
 };
 type Who = { k: string };
 
@@ -78,7 +82,7 @@ const sameText = (a: string, b: string) => {
   return diff === 0;
 };
 
-async function readToken(token: string, secret: string): Promise<{ r: string; k: string; e: number } | null> {
+async function readToken(token: string, secret: string): Promise<{ r: string; k: string; e: number; o?: number } | null> {
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -108,6 +112,8 @@ export default {
         if (!token || token.r !== key) return new Response("Forbidden", { status: 403 });
         const headers = new Headers(request.headers);
         headers.set("x-seat", token.k);
+        // `o` = lo pidió con su cuenta: puede pasarse a otro de sus teléfonos.
+        headers.set("x-own", token.o ? "1" : "");
         return stub.fetch(new Request(request.url, { headers }));
       }
       return trusted ? stub.fetch(request) : new Response("Forbidden", { status: 403 });
@@ -174,7 +180,7 @@ export class Mesa {
       status: room.status,
       game: room.game,
       error: room.error,
-      seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i] })),
+      seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k]) })),
       view: this.state ? this.rules.view(this.state) : null,
       places: room.places,
       stakes: room.stakes,
@@ -204,6 +210,14 @@ export class Mesa {
     if (action === "stakes") {
       this.room.stakes = body;
       await this.save();
+      this.tellAll();
+      return json({ ok: true });
+    }
+    if (action === "free") {
+      const k = String(body?.k ?? "");
+      if (this.room.locks) delete this.room.locks[k];
+      await this.save();
+      if (k) for (const ws of this.ctx.getWebSockets()) if (this.keyOf(ws) === k) ws.close(4004, "freed");
       this.tellAll();
       return json({ ok: true });
     }
@@ -243,7 +257,8 @@ export class Mesa {
     const rules = GAMES[body?.game];
     if (!rules || !Array.isArray(body.seats) || body.seats.length < rules.MIN || body.seats.length > rules.MAX) return json({ error: "Mesa inválida." }, 400);
     if (this.room && this.room.status !== "waiting") return json({ error: "La partida ya empezó." }, 409);
-    this.room = { id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, options: body.options, auto: body.auto === true, status: "waiting", places: null, saved: false, tries: 0, error: null };
+    const locks = Object.fromEntries(Object.entries(this.room?.locks ?? {}).filter(([k]) => body.seats.some((s: Seat) => s.k === k)));
+    this.room = { locks, id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, options: body.options, auto: body.auto === true, status: "waiting", places: null, saved: false, tries: 0, error: null };
     await this.save();
     await this.ctx.storage.setAlarm(Date.now() + FORGET_MS);
     this.tellAll();
@@ -255,7 +270,21 @@ export class Mesa {
     const k = request.headers.get("x-seat") ?? "";
     const sockets = this.ctx.getWebSockets();
     if (sockets.length >= MAX_SOCKETS) return new Response("Full", { status: 503 });
-    // El mismo jugador en otra pestaña o teléfono: manda la nueva.
+    // Un link, un teléfono (dueño 2026-12-26): el primero que entra se queda con el lugar, también si se le va el internet. Otro solo
+    // entra si el dueño lo libera en Studio o si es la misma persona con su cuenta.
+    const phone = (new URL(request.url).searchParams.get("d") ?? "").slice(0, 40);
+    const holder = k ? this.room.locks?.[k] : undefined;
+    if (holder && holder !== phone && !request.headers.get("x-own")) {
+      const no = new WebSocketPair();
+      no[1].accept();
+      no[1].close(4003, "taken");
+      return new Response(null, { status: 101, webSocket: no[0] });
+    }
+    if (k && phone && holder !== phone) {
+      this.room.locks = { ...this.room.locks, [k]: phone };
+      await this.save();
+    }
+    // El mismo teléfono en otra pestaña (o su cuenta en otro teléfono): manda la nueva.
     if (k) for (const ws of sockets) if (this.keyOf(ws) === k) ws.close(4001, "moved");
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);

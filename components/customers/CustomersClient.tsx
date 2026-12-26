@@ -25,6 +25,8 @@ import {
 } from "@/components/studio/ui";
 import type { CustomerListItem, CustomerVip } from "@/lib/customers/profile";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
+import { CustomerLabelButton, LabelMenu, LabelNoticeLine } from "@/components/live-stream/labels/LabelControls";
+import { LabelPrinterProvider, useLabelPrinterState, type LabelPrinter } from "@/components/live-stream/labels/useLabelPrinter";
 
 /**
  * /studio/clientes: cada persona una vez, con todas sus cuentas (Palmstreet,
@@ -130,7 +132,17 @@ function duplicateGroups(items: CustomerListItem[], notSame: Set<string>): DupGr
 const lastActivity = (c: CustomerListItem) =>
   Math.max(c.stats.lastSaleAt ? Date.parse(c.stats.lastSaleAt) : 0, c.lastSeenAt ? Date.parse(c.lastSeenAt) : 0);
 
+/** Etiquetas de la Zebra (mismos ajustes que la fila del live): 🖨 en cada cliente. */
 export default function CustomersClient() {
+  const printer = useLabelPrinterState();
+  return (
+    <LabelPrinterProvider value={printer}>
+      <CustomersList printer={printer} />
+    </LabelPrinterProvider>
+  );
+}
+
+function CustomersList({ printer }: { printer: LabelPrinter }) {
   const [items, setItems] = useState<CustomerListItem[] | null>(null);
   const [vips, setVips] = useState<CustomerVip[]>([]);
   const [showVips, setShowVips] = useState(false);
@@ -306,6 +318,7 @@ export default function CustomersClient() {
               <span className="hidden sm:inline">VIPs</span>
               <span className="font-st-mono text-[11px] text-st-subtle">{vips.filter((v) => v.active).length}</span>
             </StudioButton>
+            <LabelMenu />
             <StudioSelect
               controlSize="sm"
               value={sort}
@@ -325,6 +338,8 @@ export default function CustomersClient() {
           </div>
         </div>
       </div>
+
+      <LabelNoticeLine printer={printer} />
 
       {dupOpen && groups.length > 0 ? (
         <DuplicatesCard
@@ -506,6 +521,7 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
           )}
         </span>
       )}
+      <CustomerLabelButton customerId={c.id} name={c.name} />
       <ChevronRight className="h-4 w-4 shrink-0 text-st-faint" />
     </Link>
   );
@@ -524,8 +540,8 @@ function CustomersTable({ customers }: { customers: CustomerListItem[] }) {
           <th className={`${STUDIO_TH} w-20 text-right`}>Lives</th>
           <th className={`${STUDIO_TH} w-28 text-right`}>Gastado</th>
           <th className={`${STUDIO_TH} w-28 text-right`}>Por enviar</th>
-          <th className={`${STUDIO_TH} w-10`}>
-            <span className="sr-only">Abrir</span>
+          <th className={`${STUDIO_TH} w-20`}>
+            <span className="sr-only">Etiqueta y abrir</span>
           </th>
         </tr>
       </thead>
@@ -585,7 +601,10 @@ function CustomersTable({ customers }: { customers: CustomerListItem[] }) {
                 )}
               </td>
               <td className={`${STUDIO_TD} text-right`}>
-                <ChevronRight className="ml-auto h-4 w-4 text-st-faint" />
+                <span className="flex items-center justify-end gap-2">
+                  <CustomerLabelButton customerId={c.id} name={c.name} />
+                  <ChevronRight className="h-4 w-4 text-st-faint" />
+                </span>
               </td>
             </tr>
           );

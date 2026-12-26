@@ -27,6 +27,11 @@ const PRINTED_MAX = 3000;
 /** Órdenes que ya se están imprimiendo en esta pestaña (aunque haya dos paneles montados). */
 const inFlight = new Set<number>();
 
+/** Llave de «ya impresa» de un cliente (las órdenes usan su id tal cual). */
+export const customerPrintedKey = (customerId: number) => `c${customerId}`;
+
+type Job = { kind: "orders"; ids: number[] } | { kind: "customers"; ids: number[]; copies: number };
+
 type Printed = Record<string, number>;
 export type LabelNotice = { tone: "ok" | "error"; text: string } | null;
 
@@ -51,7 +56,7 @@ export function useLabelPrinterState() {
   const [notice, setNotice] = useState<LabelNotice>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const queue = useRef<{ ids: number[] }[]>([]);
+  const queue = useRef<Job[]>([]);
   const running = useRef(false);
 
   useEffect(() => {
@@ -79,7 +84,7 @@ export function useLabelPrinterState() {
     });
   }, []);
 
-  const markPrinted = useCallback((ids: number[]) => {
+  const markPrinted = useCallback((ids: (number | string)[]) => {
     if (!ids.length) return;
     const now = Date.now();
     const next = trimPrinted({ ...((readJson(PRINTED_KEY) as Printed | null) ?? {}), ...Object.fromEntries(ids.map((id) => [id, now])) });
@@ -108,18 +113,21 @@ export function useLabelPrinterState() {
           const res = await fetch("/api/admin/live-stream/labels", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderIds: ids }),
+            body: JSON.stringify(job.kind === "customers" ? { customerIds: ids } : { orderIds: ids }),
           });
           const json = (await res.json().catch(() => null)) as { labels?: OrderLabel[]; error?: string } | null;
-          if (!res.ok || !json?.labels?.length) throw new LabelPrintError(json?.error ?? "No encontré esas órdenes");
-          const printer = await send(json.labels);
-          markPrinted(json.labels.map((label) => label.orderId));
-          const what = json.labels.length === 1 ? `Etiqueta de @${json.labels[0].username.replace(/^@+/, "")}` : `${json.labels.length} etiquetas`;
-          setNotice({ tone: "ok", text: printer ? `${what} enviada${json.labels.length === 1 ? "" : "s"} a ${printer}` : `${what} lista${json.labels.length === 1 ? "" : "s"}` });
+          if (!res.ok || !json?.labels?.length) {
+            throw new LabelPrintError(json?.error ?? (job.kind === "customers" ? "No encontré a ese cliente" : "No encontré esas órdenes"));
+          }
+          const labels = job.kind === "customers" ? json.labels.flatMap((label) => Array.from({ length: job.copies }, () => label)) : json.labels;
+          const printer = await send(labels);
+          markPrinted(json.labels.map((label) => (job.kind === "customers" ? customerPrintedKey(label.orderId) : label.orderId)));
+          const what = labels.length === 1 ? `Etiqueta de @${labels[0].username.replace(/^@+/, "")}` : `${labels.length} etiquetas`;
+          setNotice({ tone: "ok", text: printer ? `${what} enviada${labels.length === 1 ? "" : "s"} a ${printer}` : `${what} lista${labels.length === 1 ? "" : "s"}` });
         } catch (err) {
           setNotice({ tone: "error", text: err instanceof Error ? err.message : "No se pudo imprimir" });
         } finally {
-          ids.forEach((id) => inFlight.delete(id));
+          if (job.kind === "orders") ids.forEach((id) => inFlight.delete(id));
         }
       }
     } finally {
@@ -135,7 +143,18 @@ export function useLabelPrinterState() {
       if (!ids.length) return;
       ids.forEach((id) => inFlight.add(id));
       // De 50 en 50: un trabajo enorme en la ventana de impresión tarda en prepararse.
-      for (let i = 0; i < ids.length; i += 50) queue.current.push({ ids: ids.slice(i, i + 50) });
+      for (let i = 0; i < ids.length; i += 50) queue.current.push({ kind: "orders", ids: ids.slice(i, i + 50) });
+      void run();
+    },
+    [run]
+  );
+
+  /** Etiqueta de clientes sin compra (fecha y hora de ahora); `copies` de cada uno, máx. 10. */
+  const printCustomers = useCallback(
+    (customerIds: number[], copies = 1) => {
+      const ids = Array.from(new Set(customerIds)).filter((id) => Number.isInteger(id) && id > 0);
+      if (!ids.length) return;
+      queue.current.push({ kind: "customers", ids: ids.slice(0, 50), copies: Math.min(10, Math.max(1, Math.floor(copies))) });
       void run();
     },
     [run]
@@ -166,7 +185,7 @@ export function useLabelPrinterState() {
     }
   }, []);
 
-  return { settings, setSettings, printed, busy, notice, setNotice, printOrders, printSample, testZebra };
+  return { settings, setSettings, printed, busy, notice, setNotice, printOrders, printCustomers, printSample, testZebra };
 }
 
 export type LabelPrinter = ReturnType<typeof useLabelPrinterState>;

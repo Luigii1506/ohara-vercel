@@ -27,6 +27,8 @@ import {
   X,
 } from "lucide-react";
 import MergeDrawer from "@/components/customers/MergeDrawer";
+import { CustomerLabelButton, LabelNoticeLine } from "@/components/live-stream/labels/LabelControls";
+import { LabelPrinterProvider, useLabelPrinterState, type LabelPrinter } from "@/components/live-stream/labels/useLabelPrinter";
 import { PalmstreetIcon, PlatformIcon, TikTokIcon } from "@/components/live-stream/PlatformIcon";
 import { LORE_KIND } from "@/components/live-assistant/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -77,7 +79,17 @@ const IDENTITY = {
   g: { label: "Invitado carpeta", Icon: FolderOpen, tone: "neutral" as const },
 } as const;
 
+/** Con la impresora de etiquetas de la Zebra (mismos ajustes que la fila del live): «Etiqueta» en el encabezado. */
 export default function CustomerProfileClient({ refParam }: { refParam: string }) {
+  const printer = useLabelPrinterState();
+  return (
+    <LabelPrinterProvider value={printer}>
+      <CustomerProfile refParam={refParam} printer={printer} />
+    </LabelPrinterProvider>
+  );
+}
+
+function CustomerProfile({ refParam, printer }: { refParam: string; printer: LabelPrinter }) {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +177,8 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
           {error}
         </StudioBanner>
       )}
+
+      <LabelNoticeLine printer={printer} />
 
       {!profile ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
@@ -287,6 +301,7 @@ function Hero({
               );
             })}
           </div>
+          <CustomerLabelButton customerId={profile.id} name={profile.name} variant="full" className="mt-0.5" />
         </div>
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger asChild>

@@ -735,7 +735,9 @@ Cada Ohara chan, con su color, está en su tambor de la cubierta con una canasta
 monedas (1), gemas (3) y estrellas (5) y bombas (−2 y se marea 1.6 s: ni se mueve ni atrapa). Un minuto; gana quien junte más.
 **Controles = mantener** (dueño 2026-12-26): mantener ← = izquierda, mantener → = derecha, soltar = regresa al centro (las dos = la
 última que presionó; mareada se queda y al pasar se acomoda según lo presionado; cambiar de app suelta todo). `held`/`steer` en
-`lluvia.js`; las reglas ya aceptaban brincar de un lado al otro. Los bots de la prueba hacen lo mismo.
+`lluvia.js`; las reglas ya aceptaban brincar de un lado al otro. Los bots de la prueba hacen lo mismo. **Se inclina, no camina** (dueño 2026-12-26, como el original): los pies se quedan en medio del tambor y el cuerpo
+se ladea hasta que la canasta queda sobre el lugar (`g.lean`). Solo es como se ve: dos que caen a la vez siempre caen en lugares distintos
+y la sala cuenta el lugar de ESE instante, así que nunca se atrapan las dos.
 
 - **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato que dice; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`):
   3 lugares por carril; **a todos les cae LO MISMO** a la misma hora (nadie tiene un carril con más suerte). El teléfono manda

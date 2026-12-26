@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { syncPalmstreetNames } from "@/lib/customers";
 import prisma from "@/lib/prisma";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { isPlatformVoided } from "@/lib/live-stream/types";
@@ -11,7 +12,7 @@ import { MEANINGFUL_SQL, NOT_SANDBOX_SQL, viewerKeyOf } from "./chat";
 
 /** Recalcula los números de todos los espectadores con una sola consulta. */
 export async function syncViewerStats(platform: string): Promise<number> {
-  return prisma.$executeRaw`
+  const count = await prisma.$executeRaw`
     INSERT INTO "LiveViewer" (platform, "viewerKey", "userId", username, aliases, "avatarUrl",
       "firstSeenAt", "lastSeenAt", "messageCount", "livesCount", "updatedAt")
     SELECT ${platform}, k.key, max(k."userId"),
@@ -37,6 +38,8 @@ export async function syncViewerStats(platform: string): Promise<number> {
       "livesCount" = excluded."livesCount",
       "updatedAt" = now()
   `;
+  await syncPalmstreetNames().catch((error) => console.error("[clientes] nombres", error));
+  return count;
 }
 
 export type PendingViewer = { id: number; viewerKey: string; username: string; pending: number; maxId: number };

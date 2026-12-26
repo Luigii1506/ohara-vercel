@@ -648,9 +648,22 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
   (tamaño y lugar) · **Premios**.
 - **La tanda** (nada pasa sin el dueño): 1 **Elegir** — salen los 4 primeros de la fila; tocar a otro lo mete o lo saca → «Dar acceso»
   (`table_call` con `customerIds`) → 2 **Que entren** — con cuenta entra solo desde /juegos («¡Te toca!»), sin cuenta «Mandar código»; se ve
-  quién ya entró; quitar o meter gente todavía se puede (`table_skip`/`table_seat`) → «Empezar con N» → 3 **Jugar** — «Pausar»/«Seguir» y
+  quién ya entró → «Empezar con N» → 3 **Jugar** — «Pausar»/«Seguir» y
   «Terminar» (nadie gana y cada quien conserva su ficha). Ya empezada nadie entra, sale ni se adelanta. «Siguiente tanda» regresa al paso 1.
   «Que empiece sola al estar los 4» (`auto`) existe en Reglas, apagado.
+- **Mover y cambiar jugadores** (dueño 2026-12-25; pasos 1 y 2, nunca ya empezada): arrastrar un lugar sobre otro = se intercambian (también
+  el color; quien ya entró no se sale) · arrastrar a alguien de la fila sobre un lugar = entra ahí y el otro regresa a la fila con su ficha ·
+  «+» en la fila = al primer lugar libre o «¿Por quién entra?» · ⇄ (`SeatDrawer`, lo mismo con botones para el celular) también mete a
+  CUALQUIERA de Clientes dándole 1 ficha, y «Quitar de la tanda». Ops `table_move` `{from,to}` · `table_seat` `{customerId, place}` ·
+  `table_unseat` · `table_skip`.
+- **El control de la barra de arriba** (toda la web pública; `components/oh/shell/GameButton.tsx`, `useGameTurn` una vez en `TopBars`): solo sale
+  con juego en el live. Llamado = «¡Te toca!» dorado, directo a su mesa (vibra y cambia el título) · en la fila = «#3» → /juegos · ficha de
+  un juego de una persona = «Jugar» · no sabemos quién es = ventana para poner su código o entrar con su cuenta. Formado se entera al
+  instante (`useLobby`). `GET /api/juegos/abierto` (igual para todos, CDN 15 s; lo pide cada minuto) y `POST /api/juegos/turno { code? }`
+  (solo con sesión o código guardado).
+- **Sin cuenta: su código por Palmstreet** — botón de la palmera «Código» en la fila y en cada lugar: abre su chat con el mensaje escrito
+  (extensión; el dueño presiona Enter) o lo copia; queda «Mandado ✓» (en ese navegador, por live). El link `/juegos#ABCD-EFGH` entra solo. El
+  código se recuerda en su navegador (`ohara-juego-codigo`) y con UNO sigue todos sus turnos del live (`playOfCode`: hasta 24 h después de jugar).
 - **La fila = la de las compras** (`turnQueue` en `lib/chests/tables.ts`: Rey → Yonko → VIP → quien compró primero, o donde lo acomodaste a
   mano). Un lugar por persona; quien ya jugó una mesa en este live va detrás. Al empezar se usan las fichas; quien no llegó conserva la suya.
 - **Tamaño y lugar en el stream** (`StageClient`, `GameBox` `{x,y,width,height}` en el lienzo de 710×1265): arrastrar el recuadro o jalar una

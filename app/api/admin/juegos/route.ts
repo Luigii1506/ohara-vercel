@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
-import { callTable, cancelTable, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable } from "@/lib/chests/tables";
+import { callTable, cancelTable, moveSeat, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
 import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, removePlay, saveChestSettings, watchPlay } from "@/lib/chests";
 
 /**
@@ -84,7 +84,13 @@ export async function POST(request: NextRequest) {
         await pauseTable(body.id, body.stop === true);
         return json({ ok: true });
       case "table_seat":
-        await seatPlayer(body.id, body.customerId, body.outId);
+        await seatPlayer(body.id, body.customerId, body.place);
+        return json({ ok: true });
+      case "table_move":
+        await moveSeat(body.id, body.from, body.to);
+        return json({ ok: true });
+      case "table_unseat":
+        await unseatPlayer(body.id, body.customerId);
         return json({ ok: true });
       case "table_cancel":
         await cancelTable(body.id);

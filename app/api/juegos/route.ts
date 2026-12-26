@@ -38,5 +38,9 @@ export async function POST(request: NextRequest) {
   }
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const [open, play] = await Promise.all([openGame(), playOfCode(body.code)]);
-  return play ? json({ open, ...play }) : json({ error: tx(lang, "Ese código no existe o ya no sirve.", "That code doesn’t exist or no longer works.") }, 404);
+  if (play) {
+    const { game, status, turn } = play;
+    return json({ open, game, status, turn });
+  }
+  return json({ error: tx(lang, "Ese código no existe o ya no sirve.", "That code doesn’t exist or no longer works.") }, 404);
 }

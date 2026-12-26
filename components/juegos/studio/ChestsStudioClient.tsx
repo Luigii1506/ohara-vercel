@@ -56,6 +56,7 @@ export default function ChestsStudioClient() {
   /** Lo que eligió el dueño; null = lo que diga el servidor (el juego de las compras, el live al aire). */
   const wanted = useRef<{ live: string | null; game: GameKey | null }>({ live: null, game: null });
   const desktop = useIsDesktopNow();
+  const [sent, markSent] = useSent(board?.liveId ?? null);
 
   const load = useCallback(async () => {
     const asked = wanted.current;
@@ -333,7 +334,14 @@ export default function ChestsStudioClient() {
               onAirTable={onAir ? onAir.tableId : undefined}
               onObs={(tableId) => (tableId ? obs({ tableId }) : obs({ playId: null }))}
               onWatch={(title, src) => setScreen({ title, src })}
-              onCall={(target) => void act(() => call(target))}
+              sent={sent}
+              onCall={(target) =>
+                void act(async () => {
+                  const text = await call(target);
+                  if (target.customerId) markSent(target.customerId);
+                  return text;
+                })
+              }
             />
           ) : rows.length ? (
             <>
@@ -428,6 +436,31 @@ export default function ChestsStudioClient() {
       />
     </StudioPage>
   );
+}
+
+/** A quién ya le mandaste su código en este live (se recuerda en este navegador). */
+function useSent(liveId: string | null) {
+  const key = `ohara-juegos-mandados:${liveId}`;
+  const [ids, setIds] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    try {
+      setIds(new Set(JSON.parse(localStorage.getItem(key) ?? "[]") as number[]));
+    } catch {
+      setIds(new Set());
+    }
+  }, [key]);
+  const mark = (id: number) =>
+    setIds((prev) => {
+      const next = new Set(prev).add(id);
+      try {
+        for (const old of Object.keys(localStorage)) if (old.startsWith("ohara-juegos-mandados:") && old !== key) localStorage.removeItem(old);
+        localStorage.setItem(key, JSON.stringify(Array.from(next)));
+      } catch {
+        // Sin espacio o en privado: solo no se recuerda.
+      }
+      return next;
+    });
+  return [ids, mark] as const;
 }
 
 const SOURCE = { purchase: null, extra: "Regalo", tiebreak: "Desempate" } as const;

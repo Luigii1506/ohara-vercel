@@ -144,7 +144,7 @@ async function drop(table: GameTable) {
   ]);
 }
 
-/** `chosen` = a quién eligió el dueño, en orden; vacío = los primeros de la fila. */
+/** `chosen` = a quién eligió el dueño, lugar por lugar (null = ese queda libre); vacío = los primeros de la fila. */
 export async function callTable(rawGame: unknown, chosen: unknown) {
   const game = gameOf(rawGame);
   const rules = GAMES[game].table;
@@ -153,11 +153,14 @@ export async function callTable(rawGame: unknown, chosen: unknown) {
   const [queue, settings, liveId] = await Promise.all([turnQueue(game), prisma.chestGameSettings.findUnique({ where: { id: 1 } }), liveNow()]);
   if (gameOf(settings?.game) !== game) throw new ChestError(`Primero abre «${GAMES[game].name.es}».`);
   if (queue.length < rules.min) throw new ChestError(queue.length ? "Solo hay una persona con ficha: hace falta otra." : "Nadie tiene ficha todavía.");
-  const ids = Array.isArray(chosen) ? Array.from(new Set(chosen.map(Number))).slice(0, rules.max) : queue.slice(0, rules.max).map((t) => t.customerId);
-  const turns = ids.map((id) => queue.find((t) => t.customerId === id)).filter((t): t is Turn => Boolean(t));
-  if (turns.length < ids.length) throw new ChestError("Alguien ya no está en la fila. Revisa los lugares.");
-  if (turns.length < rules.min) throw new ChestError(`Elige por lo menos a ${rules.min} personas.`);
-  const seats = turns.map(seatOf);
+  const ids = Array.isArray(chosen) ? chosen.slice(0, rules.max).map((id) => Number(id) || null) : queue.slice(0, rules.max).map((t) => t.customerId);
+  const seats = ids.flatMap((id, color) => {
+    if (!id) return [];
+    const turn = queue.find((t) => t.customerId === id);
+    if (!turn || ids.indexOf(id) !== color) throw new ChestError("Alguien ya no está en la fila. Revisa los lugares.");
+    return [seatOf(turn, color)];
+  });
+  if (seats.length < rules.min) throw new ChestError(`Elige por lo menos a ${rules.min} personas.`);
   const table = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('game-table'))`;
     if (await tx.gameTable.count({ where: { status: "WAITING", test: false } })) throw new ChestError("Ya hay una mesa esperando a sus jugadores.");
@@ -217,19 +220,44 @@ export async function skipPlayer(tableId: unknown, customerId: unknown) {
   await reseat(table, [...stay, ...added].sort(byColor), [out], added, skipped);
 }
 
-/** El dueño elige quién entra: en el lugar de `outId`, o en uno libre. Solo antes de empezar. */
-export async function seatPlayer(tableId: unknown, inId: unknown, outId: unknown) {
+/** Una mesa de verdad que espera, con sus lugares: solo antes de empezar se mueven. */
+async function editable(tableId: unknown) {
   const table = await waiting(tableId);
-  const seats = readSeats(table.seats);
   if (table.test) throw new ChestError("Es una mesa de prueba.");
-  const out = outId ? seats.find((s) => s.customerId === Number(outId)) : undefined;
-  if (outId && !out) throw new ChestError("Esa persona ya no está en la mesa.");
-  const turn = (await turnQueue(gameOf(table.game))).find((t) => t.customerId === Number(inId));
-  if (!turn || seats.some((s) => s.customerId === turn.customerId)) throw new ChestError("Esa persona ya no está en la fila.");
-  const color = out?.color ?? SEATS(gameOf(table.game)).find((c) => !seats.some((s) => s.color === c));
+  return { table, seats: readSeats(table.seats), game: gameOf(table.game) };
+}
+const seatNumber = (game: GameKey, raw: unknown) => SEATS(game).find((color) => color === raw);
+
+/** El dueño elige quién entra y dónde: si ese lugar tiene a alguien, sale con su ficha. Sin lugar = el primero libre. */
+export async function seatPlayer(tableId: unknown, inId: unknown, place: unknown) {
+  const { table, seats, game } = await editable(tableId);
+  const color = place == null ? SEATS(game).find((c) => !seats.some((s) => s.color === c)) : seatNumber(game, place);
   if (color === undefined) throw new ChestError("La mesa ya está llena.");
+  const turn = (await turnQueue(game)).find((t) => t.customerId === Number(inId));
+  if (!turn || seats.some((s) => s.customerId === turn.customerId)) throw new ChestError("Esa persona ya no está en la fila.");
+  const out = seats.filter((s) => s.color === color);
   const added = seatOf(turn, color);
-  await reseat(table, [...seats.filter((s) => s !== out), added].sort(byColor), out ? [out] : [], [added]);
+  await reseat(table, [...seats.filter((s) => s.color !== color), added].sort(byColor), out, [added]);
+}
+
+/** Cambiar de lugar (y de color): si el otro está ocupado, se intercambian. Nadie sale ni tiene que volver a entrar. */
+export async function moveSeat(tableId: unknown, rawFrom: unknown, rawTo: unknown) {
+  const { table, seats, game } = await editable(tableId);
+  const from = seatNumber(game, rawFrom);
+  const to = seatNumber(game, rawTo);
+  if (from === undefined || to === undefined || !seats.some((s) => s.color === from)) throw new ChestError("Esa persona ya no está en la mesa.");
+  if (from === to) return;
+  await reseat(table, seats.map((s) => ({ ...s, color: s.color === from ? to : s.color === to ? from : s.color })).sort(byColor), [], []);
+}
+
+/** Sale de la tanda con su ficha y el lugar queda libre. */
+export async function unseatPlayer(tableId: unknown, customerId: unknown) {
+  const { table, seats, game } = await editable(tableId);
+  const out = seats.find((s) => s.customerId === Number(customerId));
+  if (!out) throw new ChestError("Esa persona ya no está en la mesa.");
+  const min = GAMES[game].table?.min ?? 2;
+  if (seats.length <= min) throw new ChestError(`La tanda necesita por lo menos ${min}: cámbiala por otra persona o cancela la tanda.`);
+  await reseat(table, seats.filter((s) => s !== out), [out], []);
 }
 
 export async function startTable(id: unknown) {

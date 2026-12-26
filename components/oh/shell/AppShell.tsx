@@ -32,6 +32,7 @@ import { Sheet } from "@/components/oh/overlays";
 import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/components/oh/shell/nav";
 import { OharaLogo } from "@/components/oh/OharaLogo";
 import { ChestPill, ChestsCallout, RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
+import { GameButton, useGameTurn, type GameTurn } from "@/components/oh/shell/GameButton";
 import { InstallAppMenuRow } from "@/components/pwa/InstallAppButton";
 import { PushMenuRow } from "@/components/push/PushSettings";
 
@@ -181,7 +182,7 @@ function SocialRow() {
 const BAR_CONTROL =
   "oh-press flex h-10 items-center rounded-oh-control border border-white/15 bg-oh-bar-field text-oh-bar-subtle hover:bg-white/10 hover:text-oh-on-bar";
 
-function DesktopBar({ onLogin }: { onLogin: () => void }) {
+function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | null }) {
   const pathname = usePathname() ?? "";
   const { userId, role, loading } = useUser();
   const { selectedRegions } = useRegion();
@@ -214,6 +215,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
+        <GameButton turn={game} onLogin={onLogin} />
         <RP.Root>
           <RP.Trigger asChild>
             <button
@@ -375,13 +377,14 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
 
 /* ─────────────── Celular ─────────────── */
 
-function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => void }) {
+function MobileTopBar({ onLogin, onMore, game }: { onLogin: () => void; onMore: () => void; game: GameTurn | null }) {
   const { userId, loading } = useUser();
   const { tx } = useI18n();
   return (
     <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between bg-oh-bar px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] text-oh-on-bar md:hidden">
       <Wordmark size="sm" />
       <div className="flex items-center gap-2">
+        <GameButton turn={game} size="sm" onLogin={onLogin} />
         <ThemeIconButton size="sm" />
         {loading ? (
           <span className="h-9 w-9 rounded-full bg-oh-bar-field" />
@@ -576,10 +579,11 @@ export function useShellState() {
 }
 
 export function TopBars({ shell }: { shell: ReturnType<typeof useShellState> }) {
+  const game = useGameTurn();
   return (
     <>
-      <DesktopBar onLogin={() => shell.setLoginOpen(true)} />
-      <MobileTopBar onLogin={() => shell.setLoginOpen(true)} onMore={() => shell.setMoreOpen(true)} />
+      <DesktopBar game={game} onLogin={() => shell.setLoginOpen(true)} />
+      <MobileTopBar game={game} onLogin={() => shell.setLoginOpen(true)} onMore={() => shell.setMoreOpen(true)} />
       <MoreSheet open={shell.moreOpen} onOpenChange={shell.setMoreOpen} onLogin={() => shell.setLoginOpen(true)} />
       <LoginModal isOpen={shell.loginOpen} onClose={() => shell.setLoginOpen(false)} />
     </>

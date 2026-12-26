@@ -26,6 +26,7 @@ import {
   isPlayingNow,
   isPrizeLevel,
   normalizeCode,
+  playHref,
   playsPerUnit,
   isTableGame,
   rankPlays,
@@ -235,12 +236,15 @@ export const pendingPlaysOf = (customerId: number) =>
 /** Lo que ve quien entra con su código (sin cuenta); null = no existe o ya no sirve. */
 export async function playOfCode(raw: unknown) {
   const code = normalizeCode(raw);
-  const play = code ? await prisma.chestPlay.findFirst({ where: { code, voidedAt: null }, select: { game: true, status: true, customerId: true, tableId: true } }) : null;
+  const play = code ? await prisma.chestPlay.findFirst({ where: { code, voidedAt: null }, select: { game: true, status: true, customerId: true, endedAt: true } }) : null;
   if (!play) return null;
   const game = gameOf(play.game);
-  const mine = isTableGame(game) && play.status !== "DONE";
-  return { game, status: play.status as ChestStatus, turn: mine ? await turnOf(play.customerId, game) : null };
+  const mine = codeIsAlive(play);
+  return { game, status: play.status as ChestStatus, customerId: mine ? play.customerId : null, turn: mine && isTableGame(game) ? await turnOf(play.customerId, game) : null };
 }
+/** Con un solo código sigue todo el live: si compró más sobres, el mismo le enseña su siguiente turno. */
+const CODE_ALIVE_MS = 24 * 3600_000;
+const codeIsAlive = (play: { status: string; endedAt: Date | null }) => play.status !== "DONE" || Date.now() - (play.endedAt?.getTime() ?? 0) < CODE_ALIVE_MS;
 
 /** Qué juego está abierto y si se puede jugar ahorita (público). */
 export async function openGame() {
@@ -248,6 +252,28 @@ export async function openGame() {
   return { game: settings.game, active: settings.enabled, online };
 }
 export type OpenGame = Awaited<ReturnType<typeof openGame>>;
+
+/** El ícono de juego de la barra de arriba: a dónde lleva a esta persona. null = no tiene nada por jugar ahorita. */
+export type GameNotice = { kind: "table"; href: string; playing: boolean } | { kind: "queue"; ahead: number } | { kind: "play"; href: string };
+
+/** Lo mismo para todos (se guarda en el CDN): ¿hay live?, ¿se enseña el ícono a quien no sabemos quién es? */
+export async function gameSign() {
+  const open = await openGame();
+  const on = open.online && (open.active || (await prisma.gameTable.count({ where: { status: { in: ["WAITING", "PLAYING"] }, test: false } })) > 0);
+  return { online: open.online, on, game: open.game };
+}
+export type GameSign = Awaited<ReturnType<typeof gameSign>>;
+
+export async function gameNoticeOf(customerId: number): Promise<GameNotice | null> {
+  const open = await openGame();
+  if (!open.online) return null;
+  if (isTableGame(open.game)) {
+    const turn = await turnOf(customerId, open.game);
+    return turn.table ? { kind: "table", ...turn.table } : turn.ahead === null ? null : { kind: "queue", ahead: turn.ahead };
+  }
+  const play = await prisma.chestPlay.findFirst({ where: { customerId, game: open.game, voidedAt: null, status: { not: "DONE" } }, orderBy: [{ status: "asc" }, { id: "asc" }], select: { code: true } });
+  return play ? { kind: "play", href: playHref({ game: open.game, code: play.code }) } : null;
+}
 
 // ─── Los dos cofres ───────────────────────────────────────────────────────
 

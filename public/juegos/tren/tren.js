@@ -210,7 +210,7 @@ function react() {
     if (e.type === "palanca") { audio.sfx("palanca"); } if (e.type === "tope-lado") { audio.sfx("no"); const b = $(e.dir < 0 ? "left" : "right"); b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); }
     if (e.type === "cambio") { audio.sfx("cambio"); roll = -e.dir * 0.12; for (const s of [-0.75, 0.75]) burst(V(at.x + s, 0.15, -1), 6, "#ffd98a", { up: 2.5, spread: 1.6, size: 0.24, life: 0.4, back: 9 }); }
     // v2: cuando sube de nivel en el mismo tramo, el aviso del nivel se queda con la pantalla (dice también la zona).
-    if (e.type === "zona" && run.k) { setZone(e.zone); if (!run.route && !(run.v >= 2 && run.k % R.NIVEL === 0)) { big(LOOK[e.zone].name); audio.sfx("zona"); } }
+    if (e.type === "zona" && run.k) { setZone(e.zone); if (!run.route && !(run.v >= 2 && run.k % R.nivelEvery(run.v) === 0)) { big(LOOK[e.zone].name); audio.sfx("zona"); } }
     if (e.type === "nivel") { if (!run.route) { big(T(`¡Nivel ${e.n}!`, `Level ${e.n}!`)); audio.sfx("zona"); say(`${LOOK[R.zoneOf(run.k)].name} · ${T("más rápido", "faster")}`, 2200); } hud(); }
     if (e.type === "bruja") { audio.sfx("risa"); say(T("¡Coralia! Fíjate dónde caen sus bombas.", "Coralia! Watch where her bombs land.")); does("panic", "ouch", 1.2); }
     if (e.type === "aviso") { audio.sfx("aviso"); say(T("¡Coralia trae una carta DE VERDAD! Toma la vía dorada… si te atreves.", "Coralia has a REAL card! Take the golden track… if you dare."), 4200); does("cheer", "stars", 1.6, true); }

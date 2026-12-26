@@ -3,6 +3,7 @@
 // Versión 2 (dueño 2026-12-26: «llega un punto donde no sube la velocidad y se hace monótono… y no des tantas berries»):
 // niveles sin límite (cada NIVEL tramos: más rápido, más peligros, menos faroles), 10 monedas = 1 berry y la vía dorada
 // vuelve aunque pierdas la ruta (más larga cada vez). Una partida guardada sin `v` es de la versión 1 y se repite igual.
+// Versión 3 (dueño 2026-12-26: «debe ser difícil, no jugar eternamente»): lo mismo con la curva mucho más empinada (DIF[3]).
 export const DT = 1 / 60, LANE = 2.5, TRAMO = 36, CRUCE = 10, CHOQUE = 24, VIDAS = 3, ZONA = 12; // tramos por zona
 export const NOMBRES = ["puerto", "selva", "cueva"];
 /**
@@ -13,26 +14,38 @@ export const RUTA = { 1: { len: 7, boost: 1.45, see: 92, late: 0.2 }, 2: { len: 
 const PRIMERA = 9, OTRA = 14; // en qué tramo sale la primera vía dorada y cada cuántos vuelve
 export const SALIDA = 9; // en el registro: salió de la página a media partida
 /** Versión de las reglas para las partidas nuevas (va en su `setup.v`). */
-export const VERSION = 2;
-/** v2: cada cuántos tramos sube el nivel · monedas por berry · cuánto más rápido va la ruta como máximo. */
-export const NIVEL = 24, MONEDAS = 10, RUTA_EXTRA = 16;
+export const VERSION = 3;
+/** Monedas por berry · cuánto más rápido va la ruta como máximo (v2 en adelante). */
+export const MONEDAS = 10, RUTA_EXTRA = 16;
+/**
+ * Cómo se pone difícil cada versión (L = nivel − 1). nivel: tramos por nivel · vel: la velocidad suma d / vel · two/zero: más
+ * tramos con 2 peligros y menos sin ninguno · crab: más trenes de frente · rest/restRand/witch: Coralia descansa menos y bombardea
+ * más · heal: los faroles salen cada vez más separados y menos seguido.
+ */
+const DIF = {
+  2: { nivel: 24, vel: 900, two: 0.025, twoMax: 0.85, zero: 0.01, crab: 0.01, crabMax: 0.75, rest: 4, restRand: 5, witch: 4, witchMax: 4, heal: 2, healMaxL: 13, healDrop: 0.02, healMin: 0.15 },
+  3: { nivel: 16, vel: 420, two: 0.05, twoMax: 0.92, zero: 0.02, crab: 0.025, crabMax: 0.85, rest: 2, restRand: 3, witch: 2, witchMax: 7, heal: 4, healMaxL: 25, healDrop: 0.035, healMin: 0.05 },
+};
+const difOf = (v) => DIF[v] ?? DIF[2];
 export const zoneOf = (k) => Math.floor(Math.max(0, k) / ZONA) % 3;
-/** v2: nivel 1, 2, 3… sin tope. */
-export const levelOf = (k) => 1 + Math.floor(Math.max(0, k) / NIVEL);
-/** v1 se queda casi quieta después del primer minuto; v2 sigue subiendo poco a poco, sin límite. */
-export const speedAt = (d, v = 1) => 13 + (26 * d) / (d + 1700) + (v >= 2 ? d / 900 : 0);
+/** Cada cuántos tramos sube el nivel (v2 en adelante). */
+export const nivelEvery = (v) => difOf(v).nivel;
+/** v2 en adelante: nivel 1, 2, 3… sin tope. */
+export const levelOf = (k, v = 2) => 1 + Math.floor(Math.max(0, k) / difOf(v).nivel);
+/** v1 se queda casi quieta después del primer minuto; desde v2 sigue subiendo sin límite (v3 mucho más rápido). */
+export const speedAt = (d, v = 1) => 13 + (26 * d) / (d + 1700) + (v >= 2 ? d / difOf(v).vel : 0);
 const soft = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** level: 1–3 = hay una carta de verdad en juego; 0 = no hay (nunca sale la vía dorada). chances: veces que puede entrar a la ruta. */
 export function createRun(seed, level = 0, chances = 1, v = 1) {
-  const s = { seed, level: RUTA[level] ? level : 0, chances, v: v >= 2 ? 2 : 1, nivel: 1, coins: 0, rand: rng(seed), tick: 0, dist: 0, speed: 0, from: 0, to: 0, k: 0, pick: 0, lives: VIDAS, berries: 0, hurt: 0, over: false, tramos: [], witch: 0, rest: 7, open: [0, 1, 2], busy: [0, 0, 0], last: -1, calm: 0, gate: Infinity, route: null, won: false, tries: 0, events: [], log: [] };
+  const s = { seed, level: RUTA[level] ? level : 0, chances, v: v >= 3 ? 3 : v >= 2 ? 2 : 1, nivel: 1, coins: 0, rand: rng(seed), tick: 0, dist: 0, speed: 0, from: 0, to: 0, k: 0, pick: 0, lives: VIDAS, berries: 0, hurt: 0, over: false, tramos: [], witch: 0, rest: 7, open: [0, 1, 2], busy: [0, 0, 0], last: -1, calm: 0, gate: Infinity, route: null, won: false, tries: 0, events: [], log: [] };
   if (s.level) s.gate = PRIMERA + Math.floor(s.rand() * 3); return s;
 }
 /** Un tramo: el cambio de vía (primeros 10) y luego tres vías con berries, premios o peligros. Siempre hay salida. */
 function build(s, k) {
   const r = s.rand, t = { k, zone: zoneOf(k), block: [null, null, null], items: [], witch: false, gate: -1, route: false }, hard = Math.min(1, k / 40); s.tramos.push(t);
-  const L = s.v >= 2 ? levelOf(k) - 1 : 0; // v2: cuánto más difícil por nivel (0 en v1: todo queda como antes)
+  const L = s.v >= 2 ? levelOf(k, s.v) - 1 : 0, D = difOf(s.v); // cuánto más difícil por nivel (0 en v1: todo queda como antes)
   const row = (l, n, last) => { for (let i = 0; i < n; i++) t.items.push({ type: last && i === n - 1 ? last : "berry", lane: l, at: k * TRAMO + 13 + i * 3.1, got: false }); };
   if (s.route) { // tormenta: una sola vía libre por tramo, y casi nunca la misma
     t.route = t.witch = true; if (k === s.route.from) return t; const cfg = RUTA[s.level], f = s.route.free, moves = [f - 1, f + 1].filter((l) => l >= 0 && l < 3); s.route.free = r() < 0.2 ? f : moves[Math.floor(r() * moves.length)];
@@ -46,13 +59,13 @@ function build(s, k) {
   let open = [0, 1, 2]; const near = s.gate - k;
   if (k > 1) {
     // Coralia: con cada nivel descansa menos entre bombardeos y bombardea más tramos.
-    if (s.witch > 0) { s.witch--; t.witch = true; if (!s.witch) s.rest = Math.max(3, 6 - Math.floor(L / 4)) + Math.floor(r() * Math.max(2, 5 - Math.floor(L / 5))); } else if (--s.rest <= 0 && k % ZONA > 1 && k % ZONA < ZONA - 4 && !(near < 6)) s.witch = 4 + Math.min(4, Math.floor(L / 4));
-    const two = r() < Math.min(0.85, 0.25 + 0.5 * hard + 0.025 * L), n = k < 4 ? 1 : two ? 2 : r() < Math.max(0.02, 0.12 - 0.01 * L) ? 0 : 1;
+    if (s.witch > 0) { s.witch--; t.witch = true; if (!s.witch) s.rest = Math.max(3, 6 - Math.floor(L / D.rest)) + Math.floor(r() * Math.max(2, 5 - Math.floor(L / D.restRand))); } else if (--s.rest <= 0 && k % ZONA > 1 && k % ZONA < ZONA - 4 && !(near < 6)) s.witch = 4 + Math.min(D.witchMax, Math.floor(L / D.witch));
+    const two = r() < Math.min(D.twoMax, 0.25 + 0.5 * hard + D.two * L), n = k < 4 ? 1 : two ? 2 : r() < Math.max(0.02, 0.12 - D.zero * L) ? 0 : 1;
     // Combinaciones donde, desde cualquier vía libre del tramo anterior, se llega a una libre de este.
     const all = [[], [0], [1], [2], [0, 1], [0, 2], [1, 2]].filter((b) => b.length === n && s.open.every((a) => [0, 1, 2].some((j) => !b.includes(j) && Math.abs(a - j) < 2)));
     const free = all.filter((b) => b.every((l) => !s.busy[l])), from = free.length ? free : all, b = from.length ? from[Math.floor(r() * from.length)] : []; open = open.filter((l) => !b.includes(l));
     for (const l of b) {
-      let type = t.witch ? "bomba" : r() < Math.min(0.75, 0.45 + 0.15 * hard + 0.01 * L) ? "cangrejo" : r() < 0.5 ? "tope" : "roca";
+      let type = t.witch ? "bomba" : r() < Math.min(D.crabMax, 0.45 + 0.15 * hard + D.crab * L) ? "cangrejo" : r() < 0.5 ? "tope" : "roca";
       if (s.busy[l] > 0 && type !== "bomba") type = "cangrejo"; // por esa vía viene un tren: ahí no puede haber algo tirado
       if (type === "cangrejo" && near < 4) type = "roca"; // un tren no puede venir por el arco dorado
       if (type === "cangrejo") s.busy[l] = 3; t.block[l] = { type, hit: false };
@@ -61,7 +74,7 @@ function build(s, k) {
   s.busy = s.busy.map((v) => Math.max(0, v - 1));
   // Berries: una vía libre lleva la fila buena y las demás poquitos.
   // Faroles: con cada nivel salen menos seguido.
-  const best = open[Math.floor(r() * open.length)], prize = k > 5 && r() < 0.14, heal = k > 8 && k - s.last > 14 + 2 * Math.min(L, 13) && r() < Math.max(0.15, 0.35 - 0.02 * L);
+  const best = open[Math.floor(r() * open.length)], prize = k > 5 && r() < 0.14, heal = k > 8 && k - s.last > 14 + D.heal * Math.min(L, D.healMaxL) && r() < Math.max(D.healMin, 0.35 - D.healDrop * L);
   for (const l of open) { const n = k === 0 ? 0 : l === best ? 5 + Math.floor(r() * 3) : r() < 0.5 ? 2 : 0, special = l === best ? (heal ? "farol" : prize ? "tesoro" : null) : null; if (special === "farol") s.last = k; row(l, n, special); }
   s.open = open; return t;
 }
@@ -84,7 +97,7 @@ export function step(s) {
   const want = slow ? base * 0.45 : s.route ? (s.v >= 2 ? base + Math.min(base * (RUTA[s.level].boost - 1), RUTA_EXTRA) : base * RUTA[s.level].boost) : base; s.speed += (want - s.speed) * (slow ? 0.2 : 0.035); s.hurt = Math.max(0, s.hurt - DT);
   const before = s.dist; s.dist += s.speed * DT; const k = Math.floor(s.dist / TRAMO);
   while (s.tramos.length < k + 5) build(s, s.tramos.length);
-  if (k !== s.k) { s.k = k; s.from = s.to; s.to += s.pick; if (s.pick) s.events.push({ type: "cambio", dir: s.pick }); s.pick = 0; if (k % ZONA === 0) s.events.push({ type: "zona", zone: zoneOf(k) }); if (s.tramos[k].witch && !s.tramos[k - 1]?.witch && !s.route && s.gate !== k) s.events.push({ type: "bruja" }); if (k === s.gate - 2) s.events.push({ type: "aviso", lane: s.tramos[k + 2].gate }); if (s.v >= 2 && levelOf(k) > s.nivel) { s.nivel = levelOf(k); s.events.push({ type: "nivel", n: s.nivel }); } }
+  if (k !== s.k) { s.k = k; s.from = s.to; s.to += s.pick; if (s.pick) s.events.push({ type: "cambio", dir: s.pick }); s.pick = 0; if (k % ZONA === 0) s.events.push({ type: "zona", zone: zoneOf(k) }); if (s.tramos[k].witch && !s.tramos[k - 1]?.witch && !s.route && s.gate !== k) s.events.push({ type: "bruja" }); if (k === s.gate - 2) s.events.push({ type: "aviso", lane: s.tramos[k + 2].gate }); if (s.v >= 2 && levelOf(k, s.v) > s.nivel) { s.nivel = levelOf(k, s.v); s.events.push({ type: "nivel", n: s.nivel }); } }
   const t = s.tramos[k], l = s.to + 1;
   for (const it of t.items) if (!it.got && it.lane === l && s.dist >= it.at) { it.got = true; if (it.type === "farol") s.lives = Math.min(VIDAS, s.lives + 1); else if (it.type !== "premio") { const n = it.type === "tesoro" ? 10 : 1; if (s.v >= 2) { s.coins += n; s.berries = Math.floor(s.coins / MONEDAS); } else s.berries += n; } s.events.push({ type: it.type, item: it }); if (it.type === "premio") { endRoute(s, true); return s; } }
   const hit = k * TRAMO + CHOQUE, b = t.block[l], now = before < hit && s.dist >= hit;

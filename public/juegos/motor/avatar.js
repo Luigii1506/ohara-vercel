@@ -1,10 +1,19 @@
 // Ohara chan para los juegos de varios: una sola descarga y las que hagan falta, cada una con su color.
-//   const crew = await cargar(degradado) → crew.crear({ color }) → { root, gesto("arriba"), cara("happy"), anima("dance"), update(dt), viste({ color }) }
-// `viste` es donde entrará la ropa que se compre con Berries: hoy solo cambia el color.
+//   const crew = await cargar(degradado) → crew.crear({ color }) → { root, gesto("arriba"), cara("happy"), anima("dance"), update(dt), viste({ color, ropa }) }
+// Con ohara-avatar.glb (`cargar(degradado, AVATAR)`) se viste por piezas: `ropa` = ids de motor/ropa.js (null = deja la que tiene).
+// Con ohara-chan.glb (la de siempre) la ropa es fija y `viste` solo cambia el color.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { drawFace2, straw2 } from "../cofres/chan.js";
+import { loadPiece, copyPiece, wear } from "./pieza.js";
+import { pieza, combina, TRAJES } from "./ropa.js";
+
+export const AVATAR = new URL("./ohara-avatar.glb", import.meta.url).href;
+const BASE = new Set(["face", "cuerpo", "cuerpo_det"]);
+/** De qué pieza es una malla (sin _det / _paja). */
+const pieceOf = (name) => name.replace(/_(det|paja)$/, "");
+const onFace = (x, y) => { const t = Math.acos(Math.max(-1, Math.min(1, y))), s = Math.max(1e-3, Math.sin(t)); return [256 + (Math.asin(Math.max(-1, Math.min(1, x / s))) / 6.28319) * 1024, (t / 3.14159) * 512]; };
 
 export const COLORES = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"]; // los mismos de SEAT_COLORS (lib/chests/rules.ts)
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), INK = "#14110f", MOODS = ["open", "blink", "cat", "happy", "wink", "ouch", "stars", "cry"];
@@ -22,26 +31,63 @@ export const PASOS = ["arriba", "izquierda", "derecha", "abajo"];
 export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", import.meta.url).href) {
   const gltf = await new GLTFLoader().loadAsync(url), faces = Object.fromEntries(MOODS.map((m) => [m, drawFace2(m)])), toon = (o) => new THREE.MeshToonMaterial({ gradientMap, ...o });
   const straw = toon({ map: straw2(), side: THREE.DoubleSide }), paint = toon({ vertexColors: true }), ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  const piezas = !!gltf.scene.getObjectByName("cuerpo"), marked = new Map(), loaded = new Map();
+  /** Las caras con lo que se pinta encima (cicatrices, maquillaje, barba), una vez por combinación. */
+  function facesWith(ids) {
+    const key = ids.join(","); if (!key) return faces; if (marked.has(key)) return marked.get(key);
+    const out = Object.fromEntries(MOODS.map((m) => {
+      const src = faces[m], c = document.createElement("canvas"); c.width = src.image.width; c.height = src.image.height; const g = c.getContext("2d"); g.drawImage(src.image, 0, 0); g.save(); g.scale(c.width / 512, c.height / 512);
+      for (const id of ids) pieza(id).dibuja(g, onFace); g.restore();
+      const t = new THREE.CanvasTexture(c); for (const k of ["flipY", "colorSpace", "wrapS", "wrapT", "anisotropy", "offset", "repeat"]) if (t[k]?.copy) t[k].copy(src[k]); else t[k] = src[k]; return [m, t];
+    }));
+    marked.set(key, out); return out;
+  }
+  /** Un modelo aparte (pelo, espadas): se baja una vez y cada Ohara chan usa su copia. */
+  const part = (p) => { if (!loaded.has(p.url)) loaded.set(p.url, loadPiece(new URL(p.url, import.meta.url).href, { gradientMap, size: p.size, turn: p.turn ?? 0, line: p.line ?? 0.03 })); return loaded.get(p.url); };
   ink.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normalize(normal) * 0.036;"); };
   // Dónde quedan los pies parada: con eso el origen de cada una es el piso.
   const probe = clone(gltf.scene), pose = new THREE.AnimationMixer(probe); pose.clipAction(gltf.animations.find((a) => a.name === "stand")).play(); pose.setTime(0.01); probe.updateMatrixWorld(true);
   const PISO = -new THREE.Box3().setFromObject(probe, true).min.y - 0.02;
   const q = new THREE.Quaternion(), p = new THREE.Quaternion(), spin = new THREE.Quaternion();
 
+  const isRed = (r, g, b) => r > 0.6 && g < 0.15 && b < 0.15;
+  const hasRed = (geo) => { const c = geo.attributes.color; if (!c) return false; for (let i = 0; i < c.count; i += 3) if (isRed(c.getX(i), c.getY(i), c.getZ(i))) return true; return false; };
   /** El rojo de la camisa y del listón pasa a ser el color del jugador. */
   function tint(geometry, color) {
     const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(geometry.attributes)) if (k !== "color") g.setAttribute(k, a); g.setIndex(geometry.index);
     const from = geometry.attributes.color, to = new Float32Array(from.count * 3), c = new THREE.Color(color);
-    for (let i = 0; i < from.count; i++) { const r = from.getX(i), gr = from.getY(i), b = from.getZ(i); (r > 0.6 && gr < 0.15 && b < 0.15 ? [c.r, c.g, c.b] : [r, gr, b]).forEach((v, k) => (to[i * 3 + k] = v)); }
+    for (let i = 0; i < from.count; i++) { const r = from.getX(i), gr = from.getY(i), b = from.getZ(i); (isRed(r, gr, b) ? [c.r, c.g, c.b] : [r, gr, b]).forEach((v, k) => (to[i * 3 + k] = v)); }
     g.setAttribute("color", new THREE.BufferAttribute(to, 3)); return g;
   }
 
-  function crear({ color = COLORES[0], line = true } = {}) {
-    const root = clone(gltf.scene), body = new THREE.Group(), bones = {}, skins = [], tinted = [], face = toon({ map: faces.open }); body.add(root);
-    root.traverse((o) => { if (o.isBone) bones[o.name.replace(".", "")] = o; if (o.isSkinnedMesh) skins.push(o); });
+  function crear({ color = COLORES[0], line = true, ropa = TRAJES.luffy.ropa } = {}) {
+    const root = clone(gltf.scene), body = new THREE.Group(), bones = {}, skins = [], tinted = [], face = toon({ map: faces.open }), meshes = new Map(); body.add(root);
+    let looks = faces, worn = [], extras = new Map();
+    const bonesList = []; root.traverse((o) => { if (o.isBone) { bones[o.name.replace(".", "")] = o; bonesList.push(o); } if (o.isSkinnedMesh) skins.push(o); });
     for (const o of skins) {
-      o.frustumCulled = false; o.material = o.name === "face" ? face : o.name === "straw" ? straw : paint; if (o.name === "red" || o.name === "base") tinted.push([o, o.geometry]);
-      if (o.name.endsWith("_line") || !line) continue; const out = new THREE.SkinnedMesh(o.geometry, ink); out.frustumCulled = false; out.bind(o.skeleton, o.bindMatrix); out.position.copy(o.position); out.quaternion.copy(o.quaternion); out.scale.copy(o.scale); o.parent.add(out);
+      const n = o.name, own = piezas ? (BASE.has(n) ? null : pieceOf(n)) : null; o.frustumCulled = false;
+      o.material = n === "face" ? face : n === "straw" || n.endsWith("_paja") ? straw : paint;
+      if (n === "red" || n === "base" || (piezas && o.material === paint && hasRed(o.geometry))) tinted.push([o, o.geometry]);
+      const group = [o];
+      if (!(n.endsWith("_line") || n.endsWith("_det") || !line)) { const out = new THREE.SkinnedMesh(o.geometry, ink); out.frustumCulled = false; out.bind(o.skeleton, o.bindMatrix); out.position.copy(o.position); out.quaternion.copy(o.quaternion); out.scale.copy(o.scale); o.parent.add(out); group.push(out); }
+      if (own) meshes.set(own, [...(meshes.get(own) ?? []), ...group]);
+    }
+    /** Pone la ropa: las mallas se prenden/apagan, lo pintado va a la cara y los modelos aparte se pegan a su hueso. */
+    async function dress(ids) {
+      const want = combina(ids), on = new Set(want); worn = want;
+      for (const [id, list] of meshes) for (const m of list) m.visible = on.has(id);
+      looks = facesWith(want.filter((id) => pieza(id).tipo === "dibujo"));
+      for (const [id, objs] of extras) if (!on.has(id)) { objs.forEach((x) => x.removeFromParent()); extras.delete(id); }
+      await Promise.all(want.map(async (id) => {
+        const p = pieza(id); if (p.tipo !== "pieza" || extras.has(id)) return; const slot = []; extras.set(id, slot);
+        const got = await Promise.all((p.partes ?? [p]).map((q) => part(q).then((src) => [q, src])));
+        if (extras.get(id) !== slot) return; // se la quitaron mientras bajaba
+        // Se pega con ella en su pose de descanso (si no, la pieza queda chueca según la pose en que llegó). `at` = medidas del modelo.
+        const saved = bonesList.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]), rp = root.position.clone(), rs = root.scale.clone();
+        skins[0].skeleton.pose(); root.position.set(0, PISO, 0); root.scale.set(1, 1, 1);
+        for (const [q, src] of got) { const x = copyPiece(src); if (q.rot) x.rotation.set(...q.rot); wear(me, x, { bone: q.hueso ?? "head", at: [q.at[0], q.at[1] + PISO, q.at[2]] }); slot.push(x); }
+        bonesList.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); }); root.position.copy(rp); root.scale.copy(rs); body.updateMatrixWorld(true);
+      }));
     }
     const mixer = new THREE.AnimationMixer(root), acts = Object.fromEntries(gltf.animations.map((a) => { const x = mixer.clipAction(a); x.play().setEffectiveWeight(0); x.w = 0; return [a.name, x]; }));
     // El mezclador no vuelve a escribir un hueso que no cambió: se le regresa como lo dejó antes de sumarle el gesto.
@@ -49,7 +95,12 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     let now = null, mood = "open", until = 0, blink = 1 + Math.random() * 4, time = Math.random() * 9, gesture = null, hold = 0, hop = 0; const k = { arriba: 0, abajo: 0, izquierda: 0, derecha: 0 }, v = { ...k };
     const me = {
       root: body, bones,
-      viste(look) { for (const [o, g] of tinted) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = tint(g, look.color); } },
+      viste(look) {
+        if (look.color) for (const [o, g] of tinted) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = tint(g, look.color); }
+        return piezas && look.ropa ? dress(look.ropa) : Promise.resolve();
+      },
+      /** Lo que trae puesto (ids de motor/ropa.js). */
+      get ropa() { return worn; },
       anima(name) { if (acts[name] && now !== name) { if (acts[name].w < 0.01) acts[name].time = Math.random() * acts[name].getClip().duration; now = name; } },
       cara(m, seconds = Infinity) { mood = m; until = seconds; },
       /** Un paso. `seconds` = cuánto lo sostiene. */
@@ -58,7 +109,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
       salto() { hop = 1; },
       update(dt) {
         time += dt; if ((hold -= dt) <= 0) gesture = null; if ((until -= dt) <= 0) { mood = "open"; until = Infinity; } if ((blink -= dt) < -0.13) blink = 1.6 + Math.random() * 3.4;
-        face.map = faces[blink < 0 && mood === "open" ? "blink" : mood] ?? faces.open;
+        face.map = looks[blink < 0 && mood === "open" ? "blink" : mood] ?? looks.open;
         let all = 0; for (const [n, x] of Object.entries(acts)) all += x.w = Math.min(1, Math.max(0, x.w + (n === now ? 5 : -5) * dt)); if (all) for (const x of Object.values(acts)) x.setEffectiveWeight(x.w / all);
         for (const n of names) bones[n].quaternion.copy(rest[n]); mixer.update(dt); for (const n of names) rest[n].copy(bones[n].quaternion);
         // Resorte: llega rápido, se pasa tantito y se acomoda.
@@ -71,7 +122,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
         }
       },
     };
-    me.viste({ color }); me.anima("idle"); return me;
+    me.viste({ color, ropa }); me.anima("idle"); return me;
   }
-  return { crear, listo: (renderer) => { for (const t of Object.values(faces)) renderer.initTexture(t); renderer.initTexture(straw.map); } };
+  return { crear, piezas, listo: (renderer) => { for (const t of Object.values(faces)) renderer.initTexture(t); renderer.initTexture(straw.map); } };
 }

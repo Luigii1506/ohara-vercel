@@ -9,10 +9,11 @@ import { formatCode, normalizeCode } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Poner el código que mandó Ohara: el mismo en /juegos y en el ícono de juego de arriba. `onEnter` avienta el error que se enseña. */
-export function CodeForm({ code = null, onEnter }: { code?: string | null; onEnter: (code: string) => Promise<void> }) {
+export function CodeForm({ code = null, folded = false, onEnter }: { code?: string | null; /** Cerrado: primero va entrar desde el chat. */ folded?: boolean; onEnter: (code: string) => Promise<void> }) {
   const { tx } = useI18n();
   const id = useId();
   const [text, setText] = useState(code ? formatCode(code) : "");
+  const [shown, setShown] = useState(!folded);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +32,12 @@ export function CodeForm({ code = null, onEnter }: { code?: string | null; onEnt
     }
   };
 
+  if (!shown)
+    return (
+      <button type="button" onClick={() => setShown(true)} className="self-start text-[15px] font-semibold text-oh-heading underline underline-offset-4">
+        {tx("¿Te mandaron un código?", "Did you get a code?")}
+      </button>
+    );
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label htmlFor={id} className="text-[15px] font-semibold text-oh-heading">
@@ -39,6 +46,7 @@ export function CodeForm({ code = null, onEnter }: { code?: string | null; onEnt
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           id={id}
+          autoFocus={folded}
           value={text}
           onChange={(e) => {
             setText(e.target.value.toUpperCase().slice(0, 12));

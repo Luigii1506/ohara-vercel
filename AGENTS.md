@@ -658,7 +658,7 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
   `table_unseat` · `table_skip`.
 - **El control de la barra de arriba** (toda la web pública; `components/oh/shell/GameButton.tsx`, `useGameTurn` una vez en `TopBars`): solo sale
   con juego en el live. Llamado = «¡Te toca!» dorado, directo a su mesa (vibra y cambia el título) · en la fila = «#3» → /juegos · ficha de
-  un juego de una persona = «Jugar» · no sabemos quién es = ventana para poner su código o entrar con su cuenta. Formado se entera al
+  un juego de una persona = «Jugar» · no sabemos quién es = ventana con su número del chat, su cuenta o un código. Formado se entera al
   instante (`useLobby`). `GET /api/juegos/abierto` (igual para todos, CDN 15 s; lo pide cada minuto) y `POST /api/juegos/turno { code? }`
   (solo con sesión o código guardado).
 - **Sin cuenta: su código por Palmstreet** — botón de la palmera «Código» en la fila y en cada lugar: abre su chat con el mensaje escrito
@@ -671,6 +671,17 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
   partida (sin recargar el juego). Los contadores y la fila se esconden solo si el juego les cae encima.
 - **Qué se gana**: Berries por lugar (Reglas; llegan solos, sin reclamar) y premios que el dueño le pone al 1.º (cartas o productos de
   Premios), antes o después de jugar. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
+- **Entrar desde el chat, sin cuenta ni código** (dueño 2026-12-25; `lib/chests/door.ts`, `GameDoor`, `ChatDoor`): /juegos y el control de
+  arriba enseñan «!jugar 4821»; la persona lo escribe en Palmstreet (`ingest.ts` → `claimDoorFromChat`) y ESA página entra sola. El número
+  es del teléfono que lo enseña (su llave, guardada como sha256), dura 10 min y se usa una vez: copiarlo del chat no sirve. El lugar es de
+  la cuenta que compró; sin ficha solo sale «@x todavía no tiene ficha». Si alguien la engañó, escribe el suyo y RECUPERA su lugar
+  (`lockOut`: códigos y llave del asiento nuevos). `Turn.byChat` / `ChestPerson.byChat` = ya entró así: no hace falta mandarle código.
+- **Aviso en el stream** (`lib/chests/notice.ts`, escena `gamecall`, `scenes/GameNotice.tsx`): con una tanda esperando «¡Les toca! @a @b…»,
+  si no, la invitación con «!jugar». Studio → Juegos → Jugar (y «En OBS»): Mostrar / Quitar y «Sale solo» (por defecto) o «Lo pongo yo».
+  Los nombres siguen los cambios de lugar y se quita solo al empezar o cancelar.
+- **Personas** (`/studio/juegos/personas`, `lib/chests/people.ts`): todos los que tienen o usaron fichas, por live o «Todos los lives». Tocar
+  un nombre (ahí, en la fila o en una tanda) abre `PersonDrawer`: fichas − / + (`takePlay`, también las de compra; `restorePlay` las
+  regresa), código, si le llegan notificaciones y cada ficha con lo que pasó. Sin límite de fichas por persona (decisión del dueño).
 - **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `JUEGOS_SECRET`; se despliega A
   MANO, ver su README; nunca con una partida en curso). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
@@ -1787,6 +1798,10 @@ Cualquiera puede activarlas; las Berries solo llegan con cuenta. Web Push = grat
   `targetUserId` si fue a una persona), `PushDelivery` (una fila por teléfono por envío: `sending → sent | failed | gone`
   + `receivedAt` / `clickedAt`), `PushNotice` (llave única para no repetir avisos automáticos) y `PushSettings` (id=1,
   JSON de los ajustes de Automáticas, `normalizePushSettings`).
+- **«¡Te toca!» de los juegos** (`lib/push/gameTurn.ts`, dueño 2026-12-25): al dar acceso a una tanda, una vez por persona y tanda; abre
+  /juegos. A quien tiene cuenta con notificaciones y a quien tocó «Avísame cuando me toque» (`TurnAlert`, también sin cuenta:
+  `PushSubscription.customerId`; ese botón NO suscribe a novedades). Se apaga en Notificaciones → Automáticas. En /juegos no salen solos
+  «¿Te avisamos?» ni el de instalar (tapaban el turno).
 - **Reglas puras** `lib/push/rules.ts`: solo endpoints de los servicios reales (`isPushEndpoint`; el servidor les manda un
   POST), links solo a páginas de Ohara (`cleanPushUrl`), texto en inglés si el teléfono está en inglés y el mensaje lo trae
   (`messageFor`), `berryReminder` y `shouldOfferPush`.

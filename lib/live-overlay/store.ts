@@ -883,7 +883,7 @@ export const clearLiveOverlayScenes = (token: string) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
     counters: state.counters,
-    scenes: state.scenes.filter((s) => s.type === "roulette" || s.type === "gallery" || s.type === "chat" || s.type === "chests").map((s) => ({ ...s, visible: false })),
+    scenes: state.scenes.filter((s) => ["roulette", "gallery", "chat", "chests", "gamecall"].includes(s.type)).map((s) => ({ ...s, visible: false })),
   }));
 
 /**

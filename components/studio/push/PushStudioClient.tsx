@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Coins, Send } from "lucide-react";
+import { Bell, Coins, Gamepad2, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BODY_MAX, TITLE_MAX, cleanPushUrl, type PushAudience } from "@/lib/push/rules";
 import type { PushOverview, PushPerson } from "@/lib/push/campaigns";
@@ -60,6 +60,7 @@ const AUDIENCE_LABEL: Record<string, string> = {
   test: "Mis teléfonos",
   user: "Una persona",
   berries: "Berries",
+  game: "Les toca jugar",
 };
 
 type View = "send" | "people" | "auto";
@@ -438,7 +439,7 @@ function History({ data }: { data: PushOverview | null }) {
             <td className={STUDIO_TD}>
               <div className="flex min-w-0 max-w-[420px] flex-col">
                 <span className="flex items-center gap-1.5 font-semibold text-st-ink">
-                  {row.kind === "berries" ? <Coins className="h-3.5 w-3.5 shrink-0 text-st-gold-ink" /> : null}
+                  {row.kind === "berries" ? <Coins className="h-3.5 w-3.5 shrink-0 text-st-gold-ink" /> : row.kind === "game" ? <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-st-subtle" /> : null}
                   <span className="truncate">{row.title}</span>
                 </span>
                 <span className="truncate text-st-subtle">{row.kind === "berries" && row.audience === "berries" ? "Automático · a cada quien su cuenta de Berries" : row.body}</span>

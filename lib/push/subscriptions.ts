@@ -59,6 +59,8 @@ export async function saveSubscription(input: SubscribeInput): Promise<Subscribe
     device,
     standalone: input.standalone === true || (input.standalone == null && Boolean(base?.standalone)),
     topics: topics ?? (base?.topics as PushTopic[] | undefined) ?? PUSH_TOPICS,
+    // «Avísame cuando me toque» (gameTurn.ts): sigue ligado aunque el navegador renueve la suscripción.
+    customerId: base?.customerId ?? null,
     failCount: 0,
   };
   const row = await prisma.pushSubscription.upsert({

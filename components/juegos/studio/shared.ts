@@ -1,5 +1,7 @@
+import { extensionCanMessage, extensionVersion, sendPalmstreetMessage } from "@/components/shipping/extensionBridge";
 import type { ChestBoard, ChestPerson, OwnerChestPlay } from "@/lib/chests";
 import { GAMES, formatCode, type GameKey } from "@/lib/chests/rules";
+import type { GamePerson } from "@/lib/chests/people";
 import type { Turn } from "@/lib/chests/tables";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 
@@ -48,7 +50,17 @@ export function codeMessage(play: OwnerChestPlay, name: string) {
 export const callMessage = (game: GameKey, name: string, code: string) =>
   `Hola @${name} 👋\n\nTienes lugar para jugar «${GAMES[game].name.es}» en el live. Entra aquí, no necesitas cuenta:\n\nLINK:\n${window.location.origin}/juegos#${formatCode(code)}\n\nO entra a Ohara, toca el control de arriba y pon tu código: ${formatCode(code)}`;
 
+/** Abre su chat de Palmstreet con el mensaje ya escrito (la extensión nunca lo envía) o, sin ella, lo copia. Regresa qué pasó. */
+export async function messagePerson(palmstreet: { userId: string; username: string } | null | undefined, name: string, text: string) {
+  if (palmstreet && extensionCanMessage(extensionVersion()) && (await sendPalmstreetMessage({ ...palmstreet, text }))) return `Se abrió el chat de @${name} con el mensaje escrito: revísalo y presiona Enter.`;
+  await navigator.clipboard.writeText(text);
+  return `Mensaje para @${name} copiado: pégalo en su chat.`;
+}
+
+/** Cómo está ahorita alguien del juego. */
+export const stateLabel = (p: Pick<GamePerson, "now">) => (!p.now ? "" : p.now.kind === "queue" ? `#${p.now.at} en la fila` : p.now.kind === "playing" ? "Jugando" : "En la tanda");
+
 /** Lo que se dice de alguien en la fila. */
 const LEVEL = ["", "VIP", "Yonko", "Rey"];
 export const turnNote = (turn: Turn) =>
-  [LEVEL[turn.level], turn.fichas === 1 ? "1 ficha" : `${turn.fichas} fichas`, turn.seated ? "está jugando" : "", turn.played ? `ya jugó ${turn.played === 1 ? "1 vez" : `${turn.played} veces`}` : "", turn.hasAccount ? "" : "sin cuenta"].filter(Boolean).join(" · ");
+  [LEVEL[turn.level], turn.fichas === 1 ? "1 ficha" : `${turn.fichas} fichas`, turn.seated ? "está jugando" : "", turn.played ? `ya jugó ${turn.played === 1 ? "1 vez" : `${turn.played} veces`}` : "", turn.hasAccount ? "" : turn.byChat ? "entró por el chat" : "sin cuenta"].filter(Boolean).join(" · ");

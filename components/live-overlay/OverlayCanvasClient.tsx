@@ -41,6 +41,7 @@ import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scene
 import { WORD_BAR_H, WORD_BOARD_W, WordGameBar, WordGameSplash, WordLeaderboard } from "@/components/live-overlay/scenes/WordGame";
 import RouletteScene from "@/components/live-overlay/scenes/Roulette";
 import ChestsScene from "@/components/live-overlay/scenes/Chests";
+import GameNoticeScene from "@/components/live-overlay/scenes/GameNotice";
 import GalleryScene from "@/components/live-overlay/scenes/Gallery";
 import UnifiedChatScene from "@/components/live-overlay/scenes/UnifiedChat";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
@@ -1719,6 +1720,8 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
           hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing}
           onShowing={setChestsShowing}
         />
+        {/* «¡Les toca! @a @b…» o la invitación a jugar (Studio → Juegos → Aviso en el stream) */}
+        <GameNoticeScene scenes={state.scenes} hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing} className={hudFont.className} />
 
         {/* Ruleta (Juegos → Ruleta): gira con la hora del servidor; Mystery, ¡HIT! y Ranking pasan por encima */}
         <RouletteScene

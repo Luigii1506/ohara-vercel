@@ -15,6 +15,7 @@ export async function savePushSettings(patch: unknown): Promise<PushSettings> {
   const p = (patch && typeof patch === "object" ? patch : {}) as Partial<Record<keyof PushSettings, Record<string, unknown>>>;
   const next = normalizePushSettings({
     berries: { ...current.berries, ...(p.berries ?? {}) },
+    game: { ...current.game, ...(p.game ?? {}) },
     prompt: { ...current.prompt, ...(p.prompt ?? {}) },
   });
   const data = next as unknown as Prisma.InputJsonValue;

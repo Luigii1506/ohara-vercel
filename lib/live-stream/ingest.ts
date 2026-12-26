@@ -16,6 +16,7 @@ import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
 import { issuePlaysForOrders, voidCancelledPlays } from "@/lib/chests";
+import { claimDoorFromChat, parseDoorNumber } from "@/lib/chests/door";
 import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
 import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
 import { parseTransferCommand } from "@/lib/transfers/command";
@@ -383,6 +384,16 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         } catch (error) {
           console.error("[live-stream] account link failed:", error);
         }
+      }
+    }
+
+    // ── Procesador: «!jugar 4821» = el teléfono que enseña ese número es de quien lo escribió (lib/chests/door.ts) ──
+    if (event.kind === "chat" && event.username) {
+      const number = parseDoorNumber(event.text);
+      if (number) {
+        await claimDoorFromChat({ userId: event.userId ?? null, username: event.username }, number, new Date(event.at ?? Date.now())).catch((error) => {
+          console.error("[live-stream] game door failed:", error);
+        });
       }
     }
 

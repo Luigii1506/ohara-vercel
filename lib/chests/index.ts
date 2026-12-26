@@ -1,7 +1,9 @@
 import { randomInt, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { enteredByChat, newCode } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
+import { noticeOnAir } from "@/lib/chests/notice";
 import { chestsOnAir, chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline } from "@/lib/chests/onair";
 import { payPlays, takeBackBerries } from "@/lib/chests/pay";
@@ -16,8 +18,6 @@ import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import {
-  CODE_ALPHABET,
-  CODE_LENGTH,
   MAX_CHANCES,
   gameOf,
   isChestModel,
@@ -133,8 +133,6 @@ export async function previewProduct(text: string) {
   return rows.map((row) => ({ name: row.productName, orders: row._count._all, plays: playsPerUnit(row.productName) }));
 }
 
-const newCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
-
 type NewPlay = { game: GameKey; customerId: number; name: string; source: ChestSource; sourceKey: string; orderId?: number; liveId: string | null };
 
 /** Crea la partida; null = esa compra ya tenía la suya (dos lotes a la vez). */
@@ -236,11 +234,11 @@ export const pendingPlaysOf = (customerId: number) =>
 /** Lo que ve quien entra con su código (sin cuenta); null = no existe o ya no sirve. */
 export async function playOfCode(raw: unknown) {
   const code = normalizeCode(raw);
-  const play = code ? await prisma.chestPlay.findFirst({ where: { code, voidedAt: null }, select: { game: true, status: true, customerId: true, endedAt: true } }) : null;
+  const play = code ? await prisma.chestPlay.findFirst({ where: { code, voidedAt: null }, select: { game: true, status: true, name: true, customerId: true, endedAt: true } }) : null;
   if (!play) return null;
   const game = gameOf(play.game);
   const mine = codeIsAlive(play);
-  return { game, status: play.status as ChestStatus, customerId: mine ? play.customerId : null, turn: mine && isTableGame(game) ? await turnOf(play.customerId, game) : null };
+  return { game, name: play.name, status: play.status as ChestStatus, customerId: mine ? play.customerId : null, turn: mine && isTableGame(game) ? await turnOf(play.customerId, game) : null };
 }
 /** Con un solo código sigue todo el live: si compró más sobres, el mismo le enseña su siguiente turno. */
 const CODE_ALIVE_MS = 24 * 3600_000;
@@ -370,21 +368,19 @@ export type ChestPerson = {
   avatarUrl: string | null;
   /** Tiene cuenta de Ohara unida: la partida ya le sale en su perfil. */
   hasAccount: boolean;
+  /** Entró escribiendo su número en el chat: ya tiene su lugar en el teléfono. */
+  byChat: boolean;
   /** Para abrir su chat de Palmstreet con la extensión. */
   palmstreet: { userId: string; username: string } | null;
 };
 
-/** La tabla de un juego en un live. Sin elegir: el juego abierto. En el live actual salen también las fichas guardadas de antes. */
-export async function chestBoard(requested: string | null, requestedGame: string | null = null) {
-  await closeAbandoned().catch((error) => console.error("[juegos] abandonadas", error));
-  await issuePlaysForOrders().catch((error) => console.error("[juegos] compras", error));
-  await voidCancelledPlays().catch((error) => console.error("[juegos] canceladas", error));
+/** Los lives con partidas de un juego, y cuál se ve: el elegido o, sin elegir, el que está al aire o el último. */
+export async function livesOf(requested: string | null, requestedGame: string | null) {
   const settings = await getChestSettings();
   const game = isGameKey(requestedGame) ? requestedGame : settings.game;
-  const [currentLiveId, grouped, stock] = await Promise.all([
+  const [currentLiveId, grouped] = await Promise.all([
     getCurrentLiveId(),
     prisma.chestPlay.groupBy({ by: ["liveId"], where: { game, voidedAt: null }, _count: { _all: true }, _max: { createdAt: true } }),
-    prizeStock(),
   ]);
   const ids = Array.from(new Set([currentLiveId, ...grouped.map((g) => g.liveId)].filter((id): id is string => Boolean(id))));
   const liveRows = await prisma.liveStreamLive.findMany({
@@ -408,6 +404,15 @@ export async function chestBoard(requested: string | null, requestedGame: string
 
   // El live elegido; si no, el que está al aire o el último con partidas.
   const liveId = lives.find((l) => l.id === requested)?.id ?? lives.find((l) => l.online)?.id ?? lives.find((l) => l.plays)?.id ?? lives[0]?.id ?? null;
+  return { settings, game, currentLiveId, lives, liveId };
+}
+
+/** La tabla de un juego en un live. Sin elegir: el juego abierto. En el live actual salen también las fichas guardadas de antes. */
+export async function chestBoard(requested: string | null, requestedGame: string | null = null) {
+  await closeAbandoned().catch((error) => console.error("[juegos] abandonadas", error));
+  await issuePlaysForOrders().catch((error) => console.error("[juegos] compras", error));
+  await voidCancelledPlays().catch((error) => console.error("[juegos] canceladas", error));
+  const { settings, game, currentLiveId, lives, liveId } = await livesOf(requested, requestedGame);
   // Sin `log` ni `setup`: son largos y aquí no se usan.
   const saved = await prisma.chestPlay.findMany({ where: { game, voidedAt: null, OR: [{ liveId }, ...(liveId && liveId === currentLiveId ? [{ status: "READY" }] : [])] }, orderBy: { id: "asc" }, take: 2000, omit: { log: true, setup: true } });
   const prizes = await prizesOf(saved.map((p) => p.id));
@@ -432,6 +437,7 @@ export async function chestBoard(requested: string | null, requestedGame: string
     where: { id: { in: Array.from(new Set(plays.map((p) => p.customerId))) } },
     select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } },
   });
+  const byChat = await enteredByChat(customers.map((c) => c.id));
   const people = customers.map((c): ChestPerson => {
     const ps = c.identities.find((i) => i.key.startsWith("ps:") && !i.key.startsWith("ps:name:"));
     return {
@@ -439,10 +445,11 @@ export async function chestBoard(requested: string | null, requestedGame: string
       name: c.name,
       avatarUrl: c.avatarUrl,
       hasAccount: c.identities.some((i) => i.key.startsWith("u:")),
+      byChat: byChat.has(c.id),
       palmstreet: ps ? { userId: ps.key.slice(3), username: ps.label.replace(/^@+/, "") } : null,
     };
   });
-  return { settings, game, stock, tables: await tablesBoard(game, liveId), lives, liveId, people, onAir: await chestsOnAir(), ...rankPlays(plays), serverNow: Date.now() };
+  return { settings, game, stock: await prizeStock(), tables: await tablesBoard(game, liveId), lives, liveId, people, onAir: await chestsOnAir(), notice: await noticeOnAir(), ...rankPlays(plays), serverNow: Date.now() };
 }
 export type ChestBoard = Awaited<ReturnType<typeof chestBoard>>;
 
@@ -469,11 +476,33 @@ export async function giftPlays(input: { game: unknown; customerIds: unknown; so
   return made;
 }
 
-/** Quitar una partida regalada que nadie ha empezado. */
+/** Quitar una ficha que nadie ha usado, de compra o regalada. Se puede deshacer (`restorePlay`). */
 export async function removePlay(id: number) {
-  const removed = await prisma.chestPlay.updateMany({
-    where: { id, status: "READY", tableId: null, source: { in: ["extra", "tiebreak"] }, voidedAt: null },
-    data: { voidedAt: new Date() },
+  const removed = await prisma.chestPlay.updateMany({ where: { id, status: "READY", tableId: null, voidedAt: null }, data: { voidedAt: new Date() } });
+  if (!removed.count) throw new ChestError("Esa ficha ya se usó o está en una tanda: no se puede quitar.");
+  await pingLobby();
+}
+
+/** Quitarle UNA ficha a alguien: primero las regaladas y luego la compra más nueva. */
+export async function takePlay(customerId: unknown, game: unknown) {
+  const free = await prisma.chestPlay.findMany({
+    where: { customerId: Math.floor(Number(customerId)) || 0, game: gameOf(game), status: "READY", tableId: null, voidedAt: null, source: { not: "tiebreak" } },
+    orderBy: { id: "desc" },
+    select: { id: true, source: true },
   });
-  if (!removed.count) throw new ChestError("Ya la empezó: no se puede quitar.");
+  const play = free.find((p) => p.source === "extra") ?? free[0];
+  if (!play) throw new ChestError("No tiene fichas libres. Si está en una tanda, primero sácalo de ella.");
+  await removePlay(play.id);
+  return play.id;
+}
+
+/** Regresar una ficha que se quitó; la de una compra cancelada no vuelve. */
+export async function restorePlay(id: number) {
+  const play = await prisma.chestPlay.findFirst({ where: { id, status: "READY", voidedAt: { not: null } } });
+  if (!play) throw new ChestError("Esa ficha ya no se puede regresar.");
+  const order = play.orderId ? await prisma.liveStreamOrder.findUnique({ where: { id: play.orderId }, select: { platformStatus: true, paymentStatus: true } }) : null;
+  if (order && isPlatformVoided(order)) throw new ChestError("Esa compra se canceló en Palmstreet: su ficha no puede regresar.");
+  const { game } = await getChestSettings();
+  await prisma.chestPlay.update({ where: { id }, data: { voidedAt: null, ...(play.source === "tiebreak" ? {} : { game }) } });
+  await pingLobby();
 }

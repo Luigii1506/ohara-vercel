@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Eye, Gamepad2, Gift, MonitorPlay, Power, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { Copy, Eye, Gamepad2, Gift, Megaphone, MonitorPlay, Power, RotateCcw, Send, Trash2, X } from "lucide-react";
 import { GiftDrawer } from "@/components/juegos/studio/GiftDrawer";
+import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { TablesView, type CallTarget } from "@/components/juegos/studio/TablesView";
-import { callMessage, chestApi, codeMessage, errorText, handle, liveLabel, score, sinceLabel } from "@/components/juegos/studio/shared";
+import { callMessage, chestApi, codeMessage, errorText, handle, liveLabel, messagePerson, score, sinceLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
-import { extensionCanMessage, extensionVersion, sendPalmstreetMessage } from "@/components/shipping/extensionBridge";
 import {
   StudioAlerts,
   StudioBadge,
@@ -30,7 +30,6 @@ import {
 } from "@/components/studio/ui";
 import type { ChestBoard, ChestPerson, OwnerChestPlay } from "@/lib/chests";
 import { GAMES, GAME_KEYS, isPlayingNow, isTableGame, watchHref, type GameKey } from "@/lib/chests/rules";
-import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
 /**
@@ -53,6 +52,8 @@ export default function ChestsStudioClient() {
   const [screen, setScreen] = useState<Screen | null>(null);
   const [busy, setBusy] = useState(false);
   const [prizing, setPrizing] = useState(false);
+  /** De quién se ve todo (PersonDrawer). */
+  const [person, setPerson] = useState<number | null>(null);
   /** Lo que eligió el dueño; null = lo que diga el servidor (el juego de las compras, el live al aire). */
   const wanted = useRef<{ live: string | null; game: GameKey | null }>({ live: null, game: null });
   const desktop = useIsDesktopNow();
@@ -129,23 +130,8 @@ export default function ChestsStudioClient() {
       return null;
     });
 
-  const send = async (play: OwnerChestPlay, person: ChestPerson | undefined, name: string) => {
-    const text = codeMessage(play, name);
-    if (person?.palmstreet && extensionCanMessage(extensionVersion()) && (await sendPalmstreetMessage({ ...person.palmstreet, text }))) {
-      return `Se abrió el chat de ${name} con el mensaje escrito: revísalo y presiona Enter.`;
-    }
-    await navigator.clipboard.writeText(text);
-    return `Mensaje para ${name} copiado: pégalo en su chat.`;
-  };
-
-  const call = async (target: CallTarget) => {
-    const text = callMessage(game, target.name, target.code);
-    if (target.palmstreet && extensionCanMessage(extensionVersion()) && (await sendPalmstreetMessage({ ...target.palmstreet, text }))) {
-      return `Se abrió el chat de @${target.name} con el mensaje escrito: revísalo y presiona Enter.`;
-    }
-    await navigator.clipboard.writeText(text);
-    return `Mensaje para @${target.name} copiado: pégalo en su chat.`;
-  };
+  const send = (play: OwnerChestPlay, person: ChestPerson | undefined, name: string) => messagePerson(person?.palmstreet, name.slice(1), codeMessage(play, name));
+  const call = (target: CallTarget) => messagePerson(target.palmstreet, target.name, callMessage(game, target.name, target.code));
   const table = isTableGame(game);
   const winnerPlay = winner?.plays.find((p) => p.status === "DONE" && p.keys === winner.best);
 
@@ -161,10 +147,10 @@ export default function ChestsStudioClient() {
       <div className="flex min-w-0 items-center gap-2.5">
         <Avatar url={person?.avatarUrl ?? null} name={name.slice(1)} size={30} />
         <div className="flex min-w-0 flex-col">
-          <Link href={customerHref(row.customerId)} className="truncate font-medium text-st-ink hover:underline">
+          <button type="button" onClick={() => setPerson(row.customerId)} className="truncate text-left font-medium text-st-ink hover:underline">
             {name}
-          </Link>
-          <span className="text-xs text-st-subtle">{person?.hasAccount ? "Le sale en su perfil" : "Sin cuenta: mándale su código"}</span>
+          </button>
+          <span className="text-xs text-st-subtle">{person?.hasAccount ? "Le sale en su perfil" : person?.byChat ? "Entró por el chat" : "Sin cuenta: mándale su código"}</span>
         </div>
       </div>
     );
@@ -315,6 +301,19 @@ export default function ChestsStudioClient() {
         >
           {on ? "Apagar" : "Prender"}
         </StudioButton>
+        {board.notice ? (
+          <NoticeRow
+            notice={board.notice}
+            busy={busy}
+            table={table}
+            onChange={(change) =>
+              void act(async () => {
+                await chestApi("", { op: "notice", ...change });
+                return null;
+              })
+            }
+          />
+        ) : null}
       </StudioCard>
       {notice ? (
         <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
@@ -335,6 +334,7 @@ export default function ChestsStudioClient() {
               onObs={(tableId) => (tableId ? obs({ tableId }) : obs({ playId: null }))}
               onWatch={(title, src) => setScreen({ title, src })}
               sent={sent}
+              onPerson={setPerson}
               onCall={(target) =>
                 void act(async () => {
                   const text = await call(target);
@@ -422,6 +422,7 @@ export default function ChestsStudioClient() {
           });
         }}
       />
+      <PersonDrawer id={person} game={game} liveId={board.liveId} onClose={() => setPerson(null)} onChange={() => void load()} />
       <GiftDrawer
         open={drawer === "gift"}
         game={game}
@@ -435,6 +436,46 @@ export default function ChestsStudioClient() {
         }}
       />
     </StudioPage>
+  );
+}
+
+/** El aviso en grande del stream: se muestra y se quita cuando quieras (lib/chests/notice.ts). */
+function NoticeRow({ notice, busy, table, onChange }: { notice: NonNullable<ChestBoard["notice"]>; busy: boolean; table: boolean; onChange: (change: { show?: boolean; auto?: boolean }) => void }) {
+  return (
+    <div className="-mx-4 -mb-3 flex basis-[calc(100%+2rem)] flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-st-border-soft px-4 py-2.5">
+      <div className="flex min-w-[200px] flex-1 items-center gap-3">
+        <Megaphone className={cn("h-5 w-5 shrink-0", notice.visible ? "text-st-gold-ink" : "text-st-subtle")} />
+        <div className="flex min-w-0 flex-col">
+          <span className="flex items-center gap-2 text-sm font-semibold text-st-ink">
+            Aviso en el stream {notice.visible ? <StudioBadge tone="gold">Se ve</StudioBadge> : null}
+          </span>
+          <span className="text-xs text-st-subtle">
+            {notice.visible
+              ? notice.people.length
+                ? `«¡Les toca!» ${notice.people.map((p) => `@${p.name}`).join(", ")}. Se quita solo al empezar.`
+                : "La invitación: cómo entrar a jugar desde el chat."
+              : table
+                ? "Con una tanda esperando dice a quién le toca; si no, invita a jugar."
+                : "Invita a jugar y dice cómo entrar desde el chat."}
+          </span>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
+        {table ? (
+          <StudioSegmented
+            value={notice.auto ? "auto" : "manual"}
+            onChange={(v) => !busy && onChange({ auto: v === "auto" })}
+            options={[
+              { value: "auto", label: "Sale solo" },
+              { value: "manual", label: "Lo pongo yo" },
+            ]}
+          />
+        ) : null}
+        <StudioButton variant={notice.visible ? "gold" : "secondary"} disabled={busy} onClick={() => onChange({ show: !notice.visible })}>
+          {notice.visible ? "Quitar" : "Mostrar"}
+        </StudioButton>
+      </div>
+    </div>
   );
 }
 

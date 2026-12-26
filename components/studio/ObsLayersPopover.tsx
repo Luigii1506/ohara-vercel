@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Hash,
   Gamepad2,
+  Megaphone,
   Layers,
   ListOrdered,
   MonitorPlay,
@@ -106,6 +107,8 @@ export default function ObsLayersPopover({
   onToggleChat,
   chests,
   onToggleChests,
+  gameNotice = false,
+  onToggleGameNotice,
   queue,
   streamAct,
   streamBusy,
@@ -132,6 +135,9 @@ export default function ObsLayersPopover({
   /** Juegos de Ohara chan: salen solas al jugar, y de quién es la que se ve ahora. */
   chests?: { auto: boolean; name: string };
   onToggleChests?: () => void;
+  /** El aviso «¡Les toca!» / la invitación a jugar. */
+  gameNotice?: boolean;
+  onToggleGameNotice?: () => void;
   queue: QueueInfo | null;
   streamAct?: Act;
   streamBusy?: string | null;
@@ -152,7 +158,8 @@ export default function ObsLayersPopover({
     (colorBreakActive ? 1 : 0) +
     (wordGameActive ? 1 : 0) +
     (chatOnScreen ? 1 : 0) +
-    (chests?.name ? 1 : 0);
+    (chests?.name ? 1 : 0) +
+    (gameNotice ? 1 : 0);
 
   const position =
     queueView === "mini"
@@ -409,6 +416,16 @@ export default function ObsLayersPopover({
               checked={chests.auto || Boolean(chests.name)}
               disabled={actionLoading === "chests-auto"}
               onToggle={onToggleChests}
+            />
+          ) : null}
+          {onToggleGameNotice ? (
+            <SwitchRow
+              icon={Megaphone}
+              label="Aviso del juego"
+              sub={gameNotice ? "Se ve a quién le toca y cómo entrar" : "Oculto"}
+              checked={gameNotice}
+              disabled={actionLoading === "game-notice"}
+              onToggle={onToggleGameNotice}
             />
           ) : null}
         </div>

@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { ChestError, openPlay, pickChest, startPlay, touchPlay } from "@/lib/chests";
+import { ChestError, dealChests, openPlay, pickChest, startPlay, touchPlay } from "@/lib/chests";
 import { langFromRequest } from "@/lib/i18n/server";
 import { tx } from "@/lib/i18n/lang";
 import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
@@ -10,7 +10,8 @@ import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
  * «Los dos cofres» (público). Mis partidas: /api/juegos.
  *   POST op: open  { code }          → la partida: nombre, estado, lo jugado y qué Ohara chan atiende
  *        op: start { code }          → «Jugar»
- *        op: pick  { code, round, i, wait } → abrir un cofre; la llave se sortea aquí, después de elegir
+ *        op: deal  { code, round }   → cofres revueltos (dificultad 1–4): dónde entra la llave y los cambios de esa ronda
+ *        op: pick  { code, round, i, wait } → abrir un cofre (0 = el de la izquierda); clásico: la llave se sortea aquí, después de elegir
  *        op: here  { code }          → sigue con el juego abierto
  * El código es la llave: quien lo tiene juega, con o sin cuenta (el dueño se lo manda a quien no ha vinculado).
  */
@@ -30,15 +31,22 @@ export async function POST(request: NextRequest) {
         const play = await openPlay(body.code);
         return play ? json({ play }) : missing();
       }
-      case "start":
-        return (await startPlay(body.code)) ? json({ ok: true }) : missing();
+      case "start": {
+        const started = await startPlay(body.code);
+        return started ? json({ ok: true, level: started.level }) : missing();
+      }
+      case "deal": {
+        const round = Math.floor(Number(body.round));
+        if (!Number.isInteger(round) || round < 1) return json({ error: tx(lang, "Petición inválida", "Invalid request") }, 400);
+        return json({ deal: await dealChests(body.code, round) });
+      }
       case "here":
         await touchPlay(body.code);
         return json({ ok: true });
       case "pick": {
         const round = Math.floor(Number(body.round));
-        if ((body.i !== 0 && body.i !== 1) || !Number.isInteger(round) || round < 1) return json({ error: tx(lang, "Petición inválida", "Invalid request") }, 400);
-        return json({ pick: await pickChest(body.code, round, body.i, Number(body.wait)) });
+        if (!Number.isInteger(body.i) || (body.i as number) < 0 || (body.i as number) > 3 || !Number.isInteger(round) || round < 1) return json({ error: tx(lang, "Petición inválida", "Invalid request") }, 400);
+        return json({ pick: await pickChest(body.code, round, body.i as number, Number(body.wait)) });
       }
       default:
         return json({ error: tx(lang, "Petición inválida", "Invalid request") }, 400);

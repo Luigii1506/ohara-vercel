@@ -2,7 +2,7 @@
 // Blender en la carpeta aparte «ohara-juego-prototipo» (blender/tren.py). Servidor: lib/chests/ (AGENTS.md).
 //   index.html#c=CÓDIGO  jugar una partida: el servidor da la semilla, repite los movimientos y decide si se ganó la carta
 //   index.html#ver=ID    Studio: verla en vivo o repetida (solo ADMIN) · …&obs=TOKEN[&s=1][&q=1] dentro del overlay de OBS
-//   index.html#prueba=1[&n=1|2|3]  sin guardar nada (n = qué tan difícil es la ruta de la carta)
+//   index.html#prueba=1[&n=1|2|3][&d=1–4]  sin guardar nada (n = qué tan difícil es la ruta de la carta · d = dificultad del juego)
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as audio from "./tren-audio.js";
@@ -186,8 +186,8 @@ let tape = null, known = 0, sent = 0, seat = "", sending = false, saved = true, 
 /** source: { setup, log, ticks } = repetición (o en vivo si `live`). */
 function play(source = null, resumed = false) {
   curtain(); intro = 0; turn = 0; tape = source?.log ?? null; known = source?.ticks ?? 0; cursor = 0; sent = 0; saved = true; hold = 0;
-  const setup = source?.setup ?? (DEMO ? { seed: crypto.getRandomValues(new Uint32Array(1))[0], level: Number(HASH.get("n")) || 2, chances: 2, v: R.VERSION } : game.setup); seed = setup;
-  run = R.createRun(setup.seed, setup.level, setup.chances, setup.v); if (!tape && CODE) { seat = game.seat; saved = false; if (resumed) { run = R.replay(setup, game.log, game.ticks); sent = game.log.length; } }
+  const setup = source?.setup ?? (DEMO ? { seed: crypto.getRandomValues(new Uint32Array(1))[0], level: Number(HASH.get("n")) || 2, chances: 2, v: R.VERSION, dif: Number(HASH.get("d")) || 3 } : game.setup); seed = setup;
+  run = R.createRun(setup.seed, setup.level, setup.chances, setup.v, setup.dif); if (!tape && CODE) { seat = game.seat; saved = false; if (resumed) { run = R.replay(setup, game.log, game.ticks); sent = game.log.length; } }
   if (tape && live && known > 240) { run = R.replay(setup, tape, known - 150); cursor = tape.filter((m) => m[0] <= run.tick).length; }
   if (!run.tick) R.step(run); wet = true; seen.clear(); built = -1; acc = 0; streak = 0; ended = 0; coralia.visible = held.visible = false; coralia.position.y = 24; mode = "play"; setZone(R.zoneOf(run.k), true); $("menu").hidden = $("premio").hidden = true; $("hud").hidden = !!tape; $("rep").hidden = !tape; $("rep").textContent = live ? "En vivo" : WATCH ? "Repetición" : T("Repetición · Salir", "Replay · Exit"); $("rep").disabled = !!WATCH; $("rep").classList.toggle("on", live); $("cards").hidden = $("lives").hidden = false; $("lives").dataset.n = ""; run.events.length = 0; hud();
   if (run.over) return finish(); does("cheer", "happy", 1.3, true); audio.sfx("silbato"); if (resumed) { hold = 3; } say(tape ? (WATCH ? `${live ? "Partida de" : "Así jugó"} ${owner()}` : T("Así fue tu partida.", "This was your game.")) : resumed ? T("¡Seguimos! Prepárate…", "Here we go again! Get ready…") : T("Toca izquierda o derecha ANTES del cambio de vía.", "Tap left or right BEFORE the switch."), 4200);
@@ -210,7 +210,7 @@ function react() {
     if (e.type === "palanca") { audio.sfx("palanca"); } if (e.type === "tope-lado") { audio.sfx("no"); const b = $(e.dir < 0 ? "left" : "right"); b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); }
     if (e.type === "cambio") { audio.sfx("cambio"); roll = -e.dir * 0.12; for (const s of [-0.75, 0.75]) burst(V(at.x + s, 0.15, -1), 6, "#ffd98a", { up: 2.5, spread: 1.6, size: 0.24, life: 0.4, back: 9 }); }
     // v2: cuando sube de nivel en el mismo tramo, el aviso del nivel se queda con la pantalla (dice también la zona).
-    if (e.type === "zona" && run.k) { setZone(e.zone); if (!run.route && !(run.v >= 2 && run.k % R.nivelEvery(run.v) === 0)) { big(LOOK[e.zone].name); audio.sfx("zona"); } }
+    if (e.type === "zona" && run.k) { setZone(e.zone); if (!run.route && !(run.v >= 2 && run.k % R.nivelEvery(run.curve) === 0)) { big(LOOK[e.zone].name); audio.sfx("zona"); } }
     if (e.type === "nivel") { if (!run.route) { big(T(`¡Nivel ${e.n}!`, `Level ${e.n}!`)); audio.sfx("zona"); say(`${LOOK[R.zoneOf(run.k)].name} · ${T("más rápido", "faster")}`, 2200); } hud(); }
     if (e.type === "bruja") { audio.sfx("risa"); say(T("¡Coralia! Fíjate dónde caen sus bombas.", "Coralia! Watch where her bombs land.")); does("panic", "ouch", 1.2); }
     if (e.type === "aviso") { audio.sfx("aviso"); say(T("¡Coralia trae una carta DE VERDAD! Toma la vía dorada… si te atreves.", "Coralia has a REAL card! Take the golden track… if you dare."), 4200); does("cheer", "stars", 1.6, true); }

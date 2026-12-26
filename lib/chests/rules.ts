@@ -53,22 +53,89 @@ export function readBerries(raw: unknown): GameBerries {
     });
   return { dice: read("dice"), tren: read("tren"), cofres: read("cofres") };
 }
+/**
+ * Dificultad: la MISMA forma en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… varios niveles»).
+ * 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo, y «Los dos cofres» además 0 = Clásico (2 cofres, 50/50). Cada partida guarda la suya
+ * al empezar: cambiarla vale para las que empiezan después.
+ */
+export type GameLevel = 0 | 1 | 2 | 3 | 4;
+export type GameLevels = Record<GameKey, GameLevel>;
+type LevelInfo = { value: GameLevel; label: string; hint: string };
+const LEVEL_NAMES = ["Clásico", "Fácil", "Normal", "Difícil", "Extremo"] as const;
+export const levelName = (level: GameLevel) => LEVEL_NAMES[level];
+export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
+  tren: [
+    { value: 1, label: "Fácil", hint: "Sube de nivel despacio y salen faroles seguido. Cualquiera aguanta un buen rato." },
+    { value: 2, label: "Normal", hint: "Cada nivel se nota: más rápido y más peligros." },
+    { value: 3, label: "Difícil", hint: "Muy rápido desde los 3 minutos, casi siempre 2 vías bloqueadas y pocos faroles." },
+    { value: 4, label: "Extremo", hint: "Sube de nivel cada pocos segundos y casi sin faroles. Durar 3 minutos ya es mucho." },
+  ],
+  dice: [
+    { value: 1, label: "Fácil", hint: "Un solo patrón que crece un paso cada ronda, sin prisa." },
+    { value: 2, label: "Normal", hint: "El mismo patrón que crece, pero cada vez más rápido y con menos tiempo." },
+    { value: 3, label: "Difícil", hint: "Cada ronda es un patrón nuevo, cada vez más largo y más rápido." },
+    { value: 4, label: "Extremo", hint: "Patrones nuevos y largos desde el principio, muy rápidos y con poco tiempo." },
+  ],
+  cofres: [
+    { value: 0, label: "Clásico", hint: "Dos cofres y uno trae la llave: 50/50, pura suerte." },
+    { value: 1, label: "Fácil", hint: "3 cofres. Ves dónde queda la llave y se revuelven pocas veces, despacio." },
+    { value: 2, label: "Normal", hint: "3 cofres que se revuelven más veces y más rápido cada ronda." },
+    { value: 3, label: "Difícil", hint: "4 cofres, muchos cambios y rápidos. Hay que no perderla de vista." },
+    { value: 4, label: "Extremo", hint: "4 cofres revolviéndose a toda velocidad, más en cada ronda." },
+  ],
+};
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, cofres: 0 };
+const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
+
+/** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
+export const chestCount = (level: GameLevel) => (level === 0 ? 2 : level <= 2 ? 3 : 4);
+const SHUFFLE: Record<1 | 2 | 3 | 4, { swaps: number; per: number; ms: number; step: number; min: number }> = {
+  1: { swaps: 3, per: 1 / 3, ms: 650, step: 15, min: 420 },
+  2: { swaps: 5, per: 1 / 2, ms: 520, step: 15, min: 300 },
+  3: { swaps: 6, per: 1 / 2, ms: 420, step: 14, min: 230 },
+  4: { swaps: 8, per: 1, ms: 340, step: 14, min: 170 },
+};
+export type ChestShuffle = { start: number; swaps: [number, number][]; dur: number };
+/** `rand` da números en [0, 1). Lo usa el servidor con su semilla secreta. */
+export function chestShuffle(level: GameLevel, round: number, rand: () => number): ChestShuffle | null {
+  if (level === 0) return null;
+  const cfg = SHUFFLE[level], n = chestCount(level), many = Math.min(30, cfg.swaps + Math.floor((round - 1) * cfg.per));
+  const swaps: [number, number][] = [];
+  for (let k = 0; k < many; k += 1) {
+    const a = Math.floor(rand() * n);
+    let b = Math.floor(rand() * (n - 1));
+    if (b >= a) b += 1;
+    swaps.push([a, b]);
+  }
+  return { start: Math.floor(rand() * n), swaps, dur: Math.max(cfg.min, cfg.ms - cfg.step * (round - 1)) };
+}
+/** Dónde termina la llave después de revolver. */
+export const chestKeyAt = (shuffle: ChestShuffle) => shuffle.swaps.reduce((at, [a, b]) => (at === a ? b : at === b ? a : at), shuffle.start);
+
 /** Cómo se juega «Ohara chan dice» (dueño 2026-12-25). El juego lo entiende en public/juegos/dice/dice-reglas.js. */
+export type DiceMode = "facil" | "normal" | "dificil" | "extremo";
+const DICE_MODE_OF: Record<1 | 2 | 3 | 4, DiceMode> = { 1: "facil", 2: "normal", 3: "dificil", 4: "extremo" };
+export const diceModeOf = (level: GameLevel): DiceMode => DICE_MODE_OF[(level || 3) as 1 | 2 | 3 | 4];
 export type DiceOptions = {
-  mode: "facil" | "dificil";
+  mode: DiceMode;
   /** Corazones de cada quien, también en los desempates. */
   lives: 1 | 2 | 3;
   /** Empieza sola cuando ya entraron todos; apagado = la empieza el dueño. */
   auto: boolean;
 };
-export const DICE_MODES: { value: DiceOptions["mode"]; label: string; hint: string }[] = [
-  { value: "facil", label: "Fácil", hint: "Un solo patrón que crece un paso cada ronda. Sin límite: sigue hasta que quede uno." },
-  { value: "dificil", label: "Difícil", hint: "Cada ronda es un patrón nuevo, cada vez más largo y más rápido. Sin límite." },
-];
-export type GameOptions = { dice: DiceOptions };
+export type GameOptions = { dice: DiceOptions; levels: GameLevels };
 export function readOptions(raw: unknown): GameOptions {
-  const dice = ((raw && typeof raw === "object" ? (raw as Record<string, unknown>).dice : null) ?? {}) as Record<string, unknown>;
-  return { dice: { mode: dice.mode === "facil" ? "facil" : "dificil", lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true } };
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const dice = (r.dice ?? {}) as Record<string, unknown>;
+  const saved = (r.levels ?? {}) as Record<string, unknown>;
+  // Antes de los niveles, «Ohara chan dice» guardaba solo fácil/difícil.
+  const oldDice: GameLevel = dice.mode === "facil" ? 1 : dice.mode === "normal" ? 2 : dice.mode === "extremo" ? 4 : 3;
+  const levels: GameLevels = {
+    tren: isLevelOf("tren", saved.tren) ? saved.tren : DEFAULT_LEVELS.tren,
+    dice: isLevelOf("dice", saved.dice) ? saved.dice : oldDice,
+    cofres: isLevelOf("cofres", saved.cofres) ? saved.cofres : DEFAULT_LEVELS.cofres,
+  };
+  return { levels, dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true } };
 }
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
 export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"] as const;
@@ -94,18 +161,31 @@ export const CHEST_MODELS: { value: ChestModel; label: string }[] = [
 ];
 export const isChestModel = (value: unknown): value is ChestModel => value === "nueva" || value === "primera";
 
-export type ChestSource = "purchase" | "extra" | "tiebreak";
+/** purchase = compra · extra = regalada · tiebreak = desempate · link = link sin usuario (dueño 2026-12-26). */
+export type ChestSource = "purchase" | "extra" | "tiebreak" | "link";
+/** Regaladas y links se juegan a cualquier hora; las de compra, solo durante el live (dueño 2026-12-26). */
+export const playsAnytime = (source: string) => source !== "purchase";
 export type ChestStatus = "READY" | "PLAYING" | "DONE";
 export const isGiftSource = (value: unknown): value is "extra" | "tiebreak" => value === "extra" || value === "tiebreak";
 
-/** Una ronda: qué cofre tocó (0 izq., 1 der.), dónde estaba la llave y cuántos segundos lo pensó. */
-export type ChestPick = { i: 0 | 1; side: 0 | 1; wait: number };
+/**
+ * Una ronda: qué cofre tocó (0 = el de la izquierda), dónde estaba la llave y cuántos segundos lo pensó. Con cofres que se revuelven,
+ * también dónde empezó la llave y los cambios (para repetirla igual).
+ */
+export type ChestPick = { i: number; side: number; wait: number } & Partial<ChestShuffle>;
 
+const slot = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 && (value as number) < 4 ? (value as number) : 0);
 export function readLog(value: unknown): ChestPick[] {
   if (!Array.isArray(value)) return [];
   return value.map((row) => {
     const r = (row ?? {}) as Record<string, unknown>;
-    return { i: r.i === 1 ? 1 : 0, side: r.side === 1 ? 1 : 0, wait: Number(r.wait) || 0 };
+    const pick: ChestPick = { i: slot(r.i), side: slot(r.side), wait: Number(r.wait) || 0 };
+    if (Array.isArray(r.swaps)) {
+      pick.start = slot(r.start);
+      pick.swaps = (r.swaps as unknown[]).filter((s): s is [number, number] => Array.isArray(s) && s.length === 2).map(([a, b]) => [slot(a), slot(b)]);
+      pick.dur = Number(r.dur) || 400;
+    }
+    return pick;
   });
 }
 
@@ -129,7 +209,9 @@ export const tableHref = (game: GameKey, token: string) => `${page(game)}#m=${to
 export const playHref = (play: { game: GameKey; code: string }) => `${page(play.game)}#c=${play.code}`;
 export const watchHref = (play: { game: GameKey; id: number }) => `${page(play.game)}#ver=${play.id}`;
 export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("dice")}#prueba=1&modo=${options.mode}&vidas=${options.lives}${watch ? "&ver=1&bucle=1" : ""}`;
-export const demoHref = (game: GameKey, model: ChestModel, level: PrizeLevel) => `${page(game)}#prueba=1${game === "tren" ? `&n=${level}` : game === "cofres" ? `&m=${model}` : ""}`;
+/** Probar sin guardar: `level` = la dificultad del juego; `route` = la de la vía dorada del tren. */
+export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, level: GameLevel) =>
+  `${page(game)}#prueba=1&d=${level}${game === "tren" ? `&n=${route}` : game === "cofres" ? `&m=${model}` : ""}`;
 
 /** Partidas por unidad: el paquete da una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
 export function playsPerUnit(productName: string) {

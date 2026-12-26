@@ -209,7 +209,7 @@ export default function ChestsStudioClient() {
           </>
         }
         right={
-          <StudioButton onClick={() => setDrawer("gift")} disabled={table && settings.game !== game} title={table && settings.game !== game ? `Primero abre «${gameName}»` : undefined}>
+          <StudioButton onClick={() => setDrawer("gift")} title="No hace falta prender el juego: las fichas regaladas se juegan a cualquier hora">
             <Gift className="h-4 w-4" /> Dar fichas
           </StudioButton>
         }
@@ -283,8 +283,8 @@ export default function ChestsStudioClient() {
               {on && settings.enabledAt
                 ? `Cada sobre de «${settings.productMatch}» da 1 ficha y forma a la persona, desde ${sinceLabel(settings.enabledAt)}`
                 : settings.enabled
-                  ? `Ahorita está abierto «${GAMES[settings.game].name.es}». Si prendes este, las fichas sin usar pasan a este.`
-                  : `Al prenderlo, las compras nuevas de «${settings.productMatch}» dan ficha.`}
+                  ? `Ahorita está abierto «${GAMES[settings.game].name.es}». Si prendes este, las fichas de compra sin usar pasan a este.`
+                  : `Solo para las compras: al prenderlo, cada sobre de «${settings.productMatch}» da ficha. Regalar fichas o links no lo necesita.`}
             </span>
           </div>
         </div>
@@ -523,7 +523,7 @@ function useSent(liveId: string | null) {
   return [ids, mark] as const;
 }
 
-const SOURCE = { purchase: null, extra: "Regalo", tiebreak: "Desempate" } as const;
+const SOURCE = { purchase: null, extra: "Regalo", tiebreak: "Desempate", link: "Link" } as const;
 
 function PlayLine({
   play,

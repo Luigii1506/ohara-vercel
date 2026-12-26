@@ -16,7 +16,7 @@ import { PageBand, Skeleton } from "@/components/oh";
 import { PENDING_REWARDS_KEY } from "@/components/oh/shell/PendingRewards";
 import { ShopShell, btnGhost, btnInk } from "@/components/shop/kit";
 import type { MyChestPlay, OpenGame } from "@/lib/chests";
-import { GAMES, isTableGame, normalizeCode, playHref } from "@/lib/chests/rules";
+import { GAMES, isTableGame, normalizeCode, playHref, playsAnytime } from "@/lib/chests/rules";
 import type { MyTurn } from "@/lib/chests/tables";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +52,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
         setGuest((now) => (now?.code === code ? null : now));
       }
       if (!res.ok) throw new Error(json.error || tx("Algo falló", "Something went wrong"));
-      return json as { open: OpenGame; game: MyChestPlay["game"]; name: string; status: MyChestPlay["status"]; turn: MyTurn | null };
+      return json as { open: OpenGame; game: MyChestPlay["game"]; name: string; status: MyChestPlay["status"]; turn: MyTurn | null; /** Regalada o link: se juega sin live. */ anytime?: boolean };
     },
     [tx],
   );
@@ -69,7 +69,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
         setLinkCode(null);
         return;
       }
-      if (next.status === "READY" && !next.open.online) throw new Error(tx("Se juega durante el live. Tu ficha queda guardada para el próximo.", "Games run during the live. Your token is saved for the next one."));
+      if (next.status === "READY" && !next.open.online && !next.anytime) throw new Error(tx("Se juega durante el live. Tu ficha queda guardada para el próximo.", "Games run during the live. Your token is saved for the next one."));
       rememberCode(code);
       window.location.href = playHref({ game: next.game, code });
     },
@@ -163,6 +163,9 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   const { game } = open;
   // Lo que puede jugar solo: su ficha del juego abierto o un desempate.
   const pending = plays.filter((play) => play.status !== "DONE" && !isTableGame(play.game));
+  // Sin live, primero la que sí se puede jugar (regalada o link).
+  const playable = (play: MyChestPlay) => play.status === "PLAYING" || playsAnytime(play.source);
+  if (!open.online) pending.sort((a, b) => Number(!playable(a)) - Number(!playable(b)));
   const rest = plays.filter((play) => play !== pending[0] && !(isTableGame(play.game) && play.status === "READY"));
   const shown = GAMES[pending[0]?.game ?? game];
   const loading = status === "loading" || (signedIn && !mine);
@@ -287,7 +290,8 @@ function NextPlay({ play, count, online }: { play: MyChestPlay; count: number; o
   const { tx, lang } = useI18n();
   const halfway = play.status === "PLAYING";
   const score = GAMES[play.game].score(play.keys)[lang];
-  const locked = !online && !halfway;
+  // Las regaladas y los links se juegan a cualquier hora; las de compra, solo en el live (dueño 2026-12-26).
+  const locked = !online && !halfway && !playsAnytime(play.source);
   return (
     <section className="flex flex-col gap-4 rounded-oh-card border border-oh-gold/45 bg-oh-gold-soft p-4 shadow-oh-card md:p-5">
       <div className="flex flex-col gap-1">

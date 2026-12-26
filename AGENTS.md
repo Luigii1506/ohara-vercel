@@ -633,6 +633,27 @@ durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos. `/cofres` y `/studio/cofres` redirigen.
 
+### ⚙️ Lo mismo en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… fácil»)
+
+- **Prender = solo compras.** «Prender» hace que cada sobre dé ficha (y las fichas de COMPRA sin usar siguen al juego abierto). Regalar
+  fichas («Dar fichas», de cualquier juego aunque no esté abierto) y generar links NO lo necesitan. Cambiar el juego abierto solo mueve
+  las de compra (`source: "purchase"`); regaladas, links y desempates se quedan en su juego.
+- **Cuándo se juega** (`playsAnytime` en `lib/chests/rules.ts`): las de compra solo durante el live; **regaladas y links a cualquier hora**
+  (`startPlay` / `startTren` saltan `gamesOnline`; /juegos no las bloquea). Las mesas de «Ohara chan dice» se siguen llamando en el live.
+- **Dificultad** (`GAME_LEVELS`, `ChestGameSettings.options.levels`): 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo en todos, y «Los dos
+  cofres» además 0 = Clásico (2 cofres, 50/50, el de siempre). Studio → Juegos → Reglas tiene la MISMA forma para todos: Dificultad →
+  Cómo se juega (lo propio) → Berries → Qué compra da ficha. Cada partida guarda la suya al empezar (`setup`).
+  - Tren: reglas v4 (`setup.v = 4`, `setup.dif`): la v3 con la curva que se elige (`DIF[41–44]` en `tren-reglas.js`; Difícil = la v3).
+  - «Ohara chan dice»: `normal` (patrón que crece, más rápido) y `extremo` (nuevo cada ronda, más largo y rápido) en `dice-reglas.js`;
+    `options.dice.mode` sale del nivel. **Hay que desplegar `cloudflare-juegos`** para que la sala los conozca (sin eso, juega Difícil).
+  - Cofres 1–4: 3 cofres (Fácil/Normal) o 4 (Difícil/Extremo). La llave entra en uno y se revuelven: `op: deal` de `/api/cofres` da
+    `chestShuffle(nivel, ronda, semilla secreta de la partida)` (mismo resultado si se pide dos veces), `pickChest` toma la llave de
+    `chestKeyAt` y guarda los cambios en el registro (la repetición los vuelve a mostrar). Más cambios y más rápido cada ronda.
+- **Links sin usuario** (Studio → Juegos → **Links**, `createGameLinks` / `gameLinks`): solo juegos de una persona (cofres, tren). Cada link
+  = una ficha `source: "link"` a nombre de un cliente SIN cuentas (nombre escrito o «Invitado»; no sale en Clientes: `identities: { some: {} }`)
+  y lleva directo al juego (`playHref`). Sirve una vez, cuenta en la tabla del live, **no da Berries ni juega por carta física** (cualquiera
+  puede tener el link). Cancelar = `op: remove`.
+
 ### 🥁 Mesas de 4 en vivo · «Ohara chan dice» (`dice`)
 
 4 personas reales a la vez, cada quien en su teléfono: Ohara chan baila y todos repiten; gana la última en pie. Sin bots ni ropa por ahora

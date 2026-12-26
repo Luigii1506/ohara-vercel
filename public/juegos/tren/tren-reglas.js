@@ -4,6 +4,8 @@
 // niveles sin límite (cada NIVEL tramos: más rápido, más peligros, menos faroles), 10 monedas = 1 berry y la vía dorada
 // vuelve aunque pierdas la ruta (más larga cada vez). Una partida guardada sin `v` es de la versión 1 y se repite igual.
 // Versión 3 (dueño 2026-12-26: «debe ser difícil, no jugar eternamente»): lo mismo con la curva mucho más empinada (DIF[3]).
+// Versión 4 (dueño 2026-12-26: «todos con varios niveles de dificultad»): las reglas de la 3 y el dueño elige la curva en Studio
+// (`dif` 1 Fácil · 2 Normal · 3 Difícil = la de la v3 · 4 Extremo). Va en `setup.dif`.
 export const DT = 1 / 60, LANE = 2.5, TRAMO = 36, CRUCE = 10, CHOQUE = 24, VIDAS = 3, ZONA = 12; // tramos por zona
 export const NOMBRES = ["puerto", "selva", "cueva"];
 /**
@@ -14,7 +16,7 @@ export const RUTA = { 1: { len: 7, boost: 1.45, see: 92, late: 0.2 }, 2: { len: 
 const PRIMERA = 9, OTRA = 14; // en qué tramo sale la primera vía dorada y cada cuántos vuelve
 export const SALIDA = 9; // en el registro: salió de la página a media partida
 /** Versión de las reglas para las partidas nuevas (va en su `setup.v`). */
-export const VERSION = 3;
+export const VERSION = 4;
 /** Monedas por berry · cuánto más rápido va la ruta como máximo (v2 en adelante). */
 export const MONEDAS = 10, RUTA_EXTRA = 16;
 /**
@@ -25,8 +27,15 @@ export const MONEDAS = 10, RUTA_EXTRA = 16;
 const DIF = {
   2: { nivel: 24, vel: 900, two: 0.025, twoMax: 0.85, zero: 0.01, crab: 0.01, crabMax: 0.75, rest: 4, restRand: 5, witch: 4, witchMax: 4, heal: 2, healMaxL: 13, healDrop: 0.02, healMin: 0.15 },
   3: { nivel: 16, vel: 420, two: 0.05, twoMax: 0.92, zero: 0.02, crab: 0.025, crabMax: 0.85, rest: 2, restRand: 3, witch: 2, witchMax: 7, heal: 4, healMaxL: 25, healDrop: 0.035, healMin: 0.05 },
+  // v4: la curva que elige el dueño (41 Fácil · 42 Normal · 43 Difícil · 44 Extremo).
+  41: { nivel: 24, vel: 900, two: 0.025, twoMax: 0.85, zero: 0.01, crab: 0.01, crabMax: 0.75, rest: 4, restRand: 5, witch: 4, witchMax: 4, heal: 2, healMaxL: 13, healDrop: 0.02, healMin: 0.15 },
+  42: { nivel: 20, vel: 600, two: 0.035, twoMax: 0.88, zero: 0.015, crab: 0.015, crabMax: 0.8, rest: 3, restRand: 4, witch: 3, witchMax: 5, heal: 3, healMaxL: 18, healDrop: 0.025, healMin: 0.1 },
+  43: { nivel: 16, vel: 420, two: 0.05, twoMax: 0.92, zero: 0.02, crab: 0.025, crabMax: 0.85, rest: 2, restRand: 3, witch: 2, witchMax: 7, heal: 4, healMaxL: 25, healDrop: 0.035, healMin: 0.05 },
+  44: { nivel: 12, vel: 300, two: 0.07, twoMax: 0.95, zero: 0.03, crab: 0.035, crabMax: 0.9, rest: 1, restRand: 2, witch: 1, witchMax: 8, heal: 5, healMaxL: 30, healDrop: 0.05, healMin: 0.03 },
 };
 const difOf = (v) => DIF[v] ?? DIF[2];
+/** Qué curva usa una partida: la de su versión o, desde la v4, la que eligió el dueño (`dif` 1–4). La guarda `createRun` en `s.curve`. */
+export const curveOf = (v, dif = 3) => (v >= 4 ? 40 + (dif >= 1 && dif <= 4 ? dif : 3) : v);
 export const zoneOf = (k) => Math.floor(Math.max(0, k) / ZONA) % 3;
 /** Cada cuántos tramos sube el nivel (v2 en adelante). */
 export const nivelEvery = (v) => difOf(v).nivel;
@@ -38,14 +47,15 @@ const soft = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** level: 1–3 = hay una carta de verdad en juego; 0 = no hay (nunca sale la vía dorada). chances: veces que puede entrar a la ruta. */
-export function createRun(seed, level = 0, chances = 1, v = 1) {
-  const s = { seed, level: RUTA[level] ? level : 0, chances, v: v >= 3 ? 3 : v >= 2 ? 2 : 1, nivel: 1, coins: 0, rand: rng(seed), tick: 0, dist: 0, speed: 0, from: 0, to: 0, k: 0, pick: 0, lives: VIDAS, berries: 0, hurt: 0, over: false, tramos: [], witch: 0, rest: 7, open: [0, 1, 2], busy: [0, 0, 0], last: -1, calm: 0, gate: Infinity, route: null, won: false, tries: 0, events: [], log: [] };
+export function createRun(seed, level = 0, chances = 1, v = 1, dif = 3) {
+  const vv = v >= 4 ? 4 : v >= 3 ? 3 : v >= 2 ? 2 : 1;
+  const s = { seed, level: RUTA[level] ? level : 0, chances, v: vv, curve: curveOf(vv, dif), nivel: 1, coins: 0, rand: rng(seed), tick: 0, dist: 0, speed: 0, from: 0, to: 0, k: 0, pick: 0, lives: VIDAS, berries: 0, hurt: 0, over: false, tramos: [], witch: 0, rest: 7, open: [0, 1, 2], busy: [0, 0, 0], last: -1, calm: 0, gate: Infinity, route: null, won: false, tries: 0, events: [], log: [] };
   if (s.level) s.gate = PRIMERA + Math.floor(s.rand() * 3); return s;
 }
 /** Un tramo: el cambio de vía (primeros 10) y luego tres vías con berries, premios o peligros. Siempre hay salida. */
 function build(s, k) {
   const r = s.rand, t = { k, zone: zoneOf(k), block: [null, null, null], items: [], witch: false, gate: -1, route: false }, hard = Math.min(1, k / 40); s.tramos.push(t);
-  const L = s.v >= 2 ? levelOf(k, s.v) - 1 : 0, D = difOf(s.v); // cuánto más difícil por nivel (0 en v1: todo queda como antes)
+  const L = s.v >= 2 ? levelOf(k, s.curve) - 1 : 0, D = difOf(s.curve); // cuánto más difícil por nivel (0 en v1: todo queda como antes)
   const row = (l, n, last) => { for (let i = 0; i < n; i++) t.items.push({ type: last && i === n - 1 ? last : "berry", lane: l, at: k * TRAMO + 13 + i * 3.1, got: false }); };
   if (s.route) { // tormenta: una sola vía libre por tramo, y casi nunca la misma
     t.route = t.witch = true; if (k === s.route.from) return t; const cfg = RUTA[s.level], f = s.route.free, moves = [f - 1, f + 1].filter((l) => l >= 0 && l < 3); s.route.free = r() < 0.2 ? f : moves[Math.floor(r() * moves.length)];
@@ -92,12 +102,12 @@ export const routeAt = (s, d) => { const n = (s.k + 1) * TRAMO; return d < n ? x
 
 export function step(s) {
   s.events.length = 0; if (s.over) return s;
-  const slow = s.hurt > 1.5; s.tick++; const base = speedAt(s.dist, s.v);
+  const slow = s.hurt > 1.5; s.tick++; const base = speedAt(s.dist, s.curve);
   // v2: la ruta suma como máximo RUTA_EXTRA (a velocidad alta, el doble sería imposible).
   const want = slow ? base * 0.45 : s.route ? (s.v >= 2 ? base + Math.min(base * (RUTA[s.level].boost - 1), RUTA_EXTRA) : base * RUTA[s.level].boost) : base; s.speed += (want - s.speed) * (slow ? 0.2 : 0.035); s.hurt = Math.max(0, s.hurt - DT);
   const before = s.dist; s.dist += s.speed * DT; const k = Math.floor(s.dist / TRAMO);
   while (s.tramos.length < k + 5) build(s, s.tramos.length);
-  if (k !== s.k) { s.k = k; s.from = s.to; s.to += s.pick; if (s.pick) s.events.push({ type: "cambio", dir: s.pick }); s.pick = 0; if (k % ZONA === 0) s.events.push({ type: "zona", zone: zoneOf(k) }); if (s.tramos[k].witch && !s.tramos[k - 1]?.witch && !s.route && s.gate !== k) s.events.push({ type: "bruja" }); if (k === s.gate - 2) s.events.push({ type: "aviso", lane: s.tramos[k + 2].gate }); if (s.v >= 2 && levelOf(k, s.v) > s.nivel) { s.nivel = levelOf(k, s.v); s.events.push({ type: "nivel", n: s.nivel }); } }
+  if (k !== s.k) { s.k = k; s.from = s.to; s.to += s.pick; if (s.pick) s.events.push({ type: "cambio", dir: s.pick }); s.pick = 0; if (k % ZONA === 0) s.events.push({ type: "zona", zone: zoneOf(k) }); if (s.tramos[k].witch && !s.tramos[k - 1]?.witch && !s.route && s.gate !== k) s.events.push({ type: "bruja" }); if (k === s.gate - 2) s.events.push({ type: "aviso", lane: s.tramos[k + 2].gate }); if (s.v >= 2 && levelOf(k, s.curve) > s.nivel) { s.nivel = levelOf(k, s.curve); s.events.push({ type: "nivel", n: s.nivel }); } }
   const t = s.tramos[k], l = s.to + 1;
   for (const it of t.items) if (!it.got && it.lane === l && s.dist >= it.at) { it.got = true; if (it.type === "farol") s.lives = Math.min(VIDAS, s.lives + 1); else if (it.type !== "premio") { const n = it.type === "tesoro" ? 10 : 1; if (s.v >= 2) { s.coins += n; s.berries = Math.floor(s.coins / MONEDAS); } else s.berries += n; } s.events.push({ type: it.type, item: it }); if (it.type === "premio") { endRoute(s, true); return s; } }
   const hit = k * TRAMO + CHOQUE, b = t.block[l], now = before < hit && s.dist >= hit;
@@ -109,4 +119,4 @@ export function step(s) {
   return s;
 }
 /** Repite una partida guardada hasta el cuadro `ticks` (o hasta que se acabe). */
-export function replay({ seed, level, chances, v = 1 }, log, ticks) { const s = createRun(seed, level, chances, v); let i = 0; for (;;) { while (i < log.length && log[i][0] === s.tick) steer(s, log[i++][1]); if (s.over || s.tick >= ticks) return s; step(s); } }
+export function replay({ seed, level, chances, v = 1, dif = 3 }, log, ticks) { const s = createRun(seed, level, chances, v, dif); let i = 0; for (;;) { while (i < log.length && log[i][0] === s.tick) steer(s, log[i++][1]); if (s.over || s.tick >= ticks) return s; step(s); } }

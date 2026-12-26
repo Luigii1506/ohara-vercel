@@ -961,6 +961,12 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   la primera vez: ZD421, tamaño 2 × 1 in, márgenes Ninguno, escala 100) o **Zebra directo** (ZPL a Zebra Browser Print en
   127.0.0.1:9100/9101, sin ventana; 203/300 dpi; `×`/`·` van como `x`/`-` porque la fuente de la Zebra es Latin-1). En el
   riel angosto la fila va `compact` (hora y precio dentro del renglón, botones con nombre debajo de los filtros).
+  **Etiqueta de cualquier cliente, sin compra** (dueño 2026-12-25: «a cualquiera de nuestros clientes poder imprimir»; eligió
+  Clientes en vez de una pestaña aparte): 🖨 en cada renglón de Studio → Clientes (lista y tabla) y «Etiqueta ▾» (1 · 2 · 3 · 5)
+  en la ficha; «Etiquetas ▾» en la barra de Clientes = prueba + los MISMOS ajustes (sin «Imprimir sola»). `POST
+  /api/admin/live-stream/labels { customerIds }` → `customerLabelsFor`: su @ de Palmstreet (la cuenta con id antes que la
+  `name:`) o el nombre de la ficha, nombre corto igual que la fila y fecha/hora de AHORA. Ya impresa = `c<id>` en
+  `ohara-label-printed`.
 - Agradecimientos en el overlay (`announceShoutout` → `LiveOverlayState.orderQueue.shoutouts`,
   `ShoutoutCard` en `scenes/OrderQueue.tsx`): suscripción (con confeti) y propina (`send_tip`,
   monto en `ext.amount`; sin aviso del sistema que la confirme, así que solo se usa para el

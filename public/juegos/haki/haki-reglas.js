@@ -1,6 +1,6 @@
 // Reglas de «Haki de armadura» (dueño 2026-12-26), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-// Cuatro Ohara chan en la cubierta, cada una frente a su cañón. Los cañones disparan y hay que ponerse dura con haki justo cuando
-// llega la bala: con haki no le pasa nada; sin haki, la bala le quita vida y la aturde un momento.
+// Cuatro Ohara chan en la cubierta; los cañones están atrás, en la tarima de la capitana: disparan al cielo y la bala le CAE encima.
+// Hay que ponerse dura con haki justo cuando llega: con haki no le pasa nada; sin haki, la bala le quita vida y la aturde un momento.
 //   · Mantener el haki GASTA vida poco a poco; sin haki se recupera. Lo mejor es ponerse dura en el último instante.
 //   · A TODOS les disparan lo mismo, a la misma hora: nadie tiene un cañón con más suerte.
 //   · Hay amagos (el cañón truena pero no sale bala: quien se puso dura antes, gastó de más) y balas dobles, una tras otra.

@@ -21,7 +21,11 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), CONFETI = ["#f7b7
 addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- Escena ----------
-const stage = crearEscena($("c")), { scene, camera, brillos } = stage, TOP = 0.26, SIZE = 0.62, GUN_Z = 1.95, GUN = 0.66;
+const stage = crearEscena($("c")), { scene, camera, brillos } = stage, TOP = 0.26, SIZE = 0.62, GUN = 0.9;
+// Los cañones van ATRÁS, en la tarima de la capitana (piso a 1.35, detrás del barandal): disparan hacia arriba y la bala CAE desde
+// arriba sobre la cabeza (dueño 2026-12-26: «como el original: vienen de atrás y ves cómo caen de arriba hacia abajo»).
+const DECK = 1.35, GUN_Z = -2.75, APEX = 3.5, UP = 0.4;
+const gunX = (i) => { const x = laneX(i); return Math.sign(x || 1) * (2.15 + Math.abs(x) * 0.45); };
 const LANES = { 2: [-0.75, 0.75], 3: [-2.1, -0.7, 2.1], 4: [-2.1, -0.7, 0.7, 2.1] }; // sobre los tambores de la cubierta
 const laneX = (i) => (LANES[room?.seats.length] ?? LANES[4])[i] ?? 0;
 const under = new THREE.Mesh(new THREE.PlaneGeometry(16, 13).rotateX(-Math.PI / 2).translate(0, -0.12, 0.2), new THREE.MeshBasicMaterial({ color: "#3a2216" })); scene.add(under);
@@ -30,7 +34,7 @@ const INK = new THREE.MeshBasicMaterial({ color: "#14110f", side: THREE.BackSide
 /** Una pieza con su línea de tinta (la misma cara, por dentro y un poco más grande). */
 function inked(geo, mat, line = 1.08) { const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), o = new THREE.Mesh(geo, INK); o.scale.setScalar(line); g.add(o, m); return g; }
 
-// El cañón: carro de madera con ruedas y el tubo de hierro apuntando a su Ohara chan.
+// El cañón: carro de madera con ruedas y el tubo de hierro apuntando al cielo (la bala sale hacia arriba y cae sobre su Ohara chan).
 const WOOD = toon("#8a5424"), WOOD2 = toon("#5e3517"), IRON = toon("#33363f"), BRASS = toon("#d9a23a");
 const tubeGeo = new THREE.LatheGeometry([[0, -0.62], [0.2, -0.62], [0.24, -0.55], [0.22, -0.45], [0.19, -0.1], [0.16, 0.38], [0.19, 0.42], [0.19, 0.5], [0.13, 0.5], [0.11, 0.2], [0, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)), 24).rotateX(-Math.PI / 2);
 function cannon() {
@@ -45,7 +49,7 @@ function cannon() {
   for (const z of [-0.45, -0.05, 0.32]) { const band = new THREE.Mesh(new THREE.TorusGeometry(z > 0 ? 0.17 : 0.21, 0.025, 6, 22), BRASS); band.position.z = -z; barrel.add(band); }
   const fuse = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffb02e" })); fuse.position.set(0, 0.24, 0.5); fuse.visible = false; barrel.add(fuse);
   const flash = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), new THREE.MeshBasicMaterial({ color: "#ffe9a8", transparent: true, depthWrite: false })); flash.position.z = -0.72; flash.visible = false; barrel.add(flash);
-  barrel.rotation.x = 0.32; body.add(barrel);
+  barrel.rotation.x = 1.0; body.add(barrel); g.rotation.y = Math.PI; // mira hacia el público y apunta arriba
   return Object.assign(g, { barrel, fuse, flash, kick: 0, shake: 0, flashT: 0 });
 }
 const ballGeo = new THREE.SphereGeometry(0.15, 18, 12), ballMat = toon("#23252c");
@@ -62,16 +66,27 @@ function smoke(at, n = 6, size = 1, color = "#e8e4dc") {
 }
 function moveSmoke(dt) { for (const m of puffs) { if (!m.visible) continue; const u = m.userData; u.life -= dt; if (u.life <= 0) { m.visible = false; continue; } const k = 1 - u.life / u.all; m.position.addScaledVector(u.v, dt); m.scale.setScalar(u.size * (0.6 + k * 1.4)); m.material.opacity = 0.85 * (1 - k); } }
 
-// El haki: el cuerpo se pone negro y brilla morado (la cara se queda: es ella).
+// El haki: TODO el cuerpo se pone negro y brilla morado, la cara también (dueño 2026-12-26); de la cara quedan sus líneas (la X, los
+// ojos, la boca) en morado claro para que se le siga viendo la expresión. El sombrero de paja no es cuerpo: se queda.
 const HAKI_MAT = new THREE.MeshToonMaterial({ color: "#07060b", emissive: "#120a24", gradientMap: stage.grad });
+/** La cara con haki: lo claro (piel, chapitas) se vuelve negro como el cuerpo y lo oscuro (las líneas) morado claro. Una por textura. */
+const faces = new Map();
+function hakiFace(map) {
+  if (faces.has(map)) return faces.get(map);
+  const m = new THREE.MeshToonMaterial({ map, color: "#ffffff", emissive: HAKI_MAT.emissive, gradientMap: stage.grad });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n  float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\n  diffuseColor.rgb = mix(vec3(0.78, 0.68, 1.0), vec3(0.027, 0.024, 0.043), smoothstep(0.3, 0.62, lum));"); };
+  faces.set(map, m); return m;
+}
 function armor(g, on) {
   if (g.duro === on) return; g.duro = on;
-  if (!g.skin) { g.skin = []; g.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide && !o.material.map) g.skin.push([o, o.material]); /* la cara y el sombrero de paja se quedan */ }); }
-  for (const [o, m] of g.skin) o.material = on ? HAKI_MAT : m;
+  if (!g.skin) { g.skin = []; g.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide && (!o.material.map || o.name === "face")) g.skin.push([o, o.material, o.material.map ? hakiFace(o.material.map) : HAKI_MAT]); }); }
+  for (const [o, m, h] of g.skin) o.material = on ? h : m;
   if (on) { g.pulse = 1; const at = g.root.position; if (!calm) brillos(V(at.x, at.y + g.h * 0.5, 0.2), 14, HAKI, { up: 2.2, spread: 2.2, size: 0.26, life: 0.45, grav: 0 }); }
 }
 
-let crew, captain, guys = [], guns = [];
+let crew, captain, guys = [], guns = [], shadows = [];
+// La sombra de la bala en su tambor: crece y se oscurece mientras cae (así se calcula cuándo ponerse dura).
+const shadowGeo = new THREE.CircleGeometry(0.34, 28).rotateX(-Math.PI / 2), shadowMat = new THREE.MeshBasicMaterial({ color: "#1a0f08", transparent: true, opacity: 0, depthWrite: false });
 
 // ---------- Estado ----------
 let room = null, sala = null, now = () => Date.now(), tags = [], ended = false, seenPhase = "", countdown = 9, lastTick = 0;
@@ -88,11 +103,12 @@ function vidaOf(v, i, t) {
 
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
-  for (const g of guys) scene.remove(g.root); for (const c of guns) scene.remove(c); $("tags").replaceChildren(); guys = []; tags = []; guns = [];
+  for (const g of guys) scene.remove(g.root); for (const c of guns) scene.remove(c); for (const m of shadows) scene.remove(m); $("tags").replaceChildren(); guys = []; tags = []; guns = []; shadows = [];
   room.seats.forEach((s, i) => {
     const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
     g.update(0.001); g.root.updateMatrixWorld(true); g.h = new THREE.Box3().setFromObject(g.root, true).max.y - TOP; g.duro = false; g.pulse = 0; g.knock = 0; guys.push(g);
-    const c = cannon(); c.position.set(laneX(i), TOP, GUN_Z); c.scale.setScalar(GUN); scene.add(c); guns.push(c);
+    const c = cannon(); c.position.set(gunX(i), DECK, GUN_Z); c.scale.setScalar(GUN); scene.add(c); guns.push(c);
+    const sh = new THREE.Mesh(shadowGeo, shadowMat.clone()); sh.position.set(laneX(i), TOP + 0.02, 0.05); sh.visible = false; scene.add(sh); shadows.push(sh);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, el("b", { textContent: own ? T("TÚ", "YOU") : s.name.replace(/^@/, "") }), el("div", { className: "vida" }, el("i"))); t.style.setProperty("--c", color); $("tags").append(t); tags.push({ t, bar: t.lastChild });
   });
   if (me() >= 0) document.documentElement.style.setProperty("--me", COLORES[room.seats[me()].color] ?? COLORES[0]);
@@ -189,7 +205,14 @@ addEventListener("blur", letGo); document.addEventListener("visibilitychange", (
 
 // ---------- Los cañonazos ----------
 const muzzle = (i) => { const c = guns[i]; c.barrel.updateMatrixWorld(true); return c.barrel.localToWorld(V(0, 0, -0.62)); };
-const target = (i) => { const g = guys[i]; return V(g.root.position.x, TOP + g.h * 0.5, 0.18); };
+const target = (i) => { const g = guys[i]; return V(g.root.position.x, TOP + g.h * 0.9, 0.05); };
+/** Dónde va la bala en `u` (0 = sale del cañón, 1 = llega a la cabeza): sube y se acerca hasta quedar ENCIMA de su Ohara chan (fuera
+ *  de cuadro, `UP` del vuelo) y de ahí cae derecho hacia abajo. */
+function flight(a, b, u, out) {
+  if (u < UP) { const k = u / UP, e = k * k * (3 - 2 * k); out.set(a.x + (b.x - a.x) * e, a.y + (APEX - a.y) * (1 - (1 - k) * (1 - k)), a.z + (b.z - a.z) * e); }
+  else { const k = (u - UP) / (1 - UP); out.set(b.x, APEX - (APEX - b.y) * (0.35 * k + 0.65 * k * k), b.z); }
+  return out;
+}
 /** Qué le pasó con esa bala: lo dice la sala; mientras no contesta, se adivina (tú: tu botón; los demás: lo último que se supo). */
 function guess(v, d, seat) {
   if (d.r) return d.r[seat]; const p = v.players[seat]; if (!alive(p) || d.k === R.AMAGO) return 0;
@@ -222,13 +245,16 @@ function shots(t) {
       if (d.k === R.AMAGO && q >= 0.78 && !it.burst) { it.burst = true; it.m.visible = false; smoke(it.m.position.clone(), 7, 0.9, "#d7d2c8"); audio.efecto("humo", seat === me() || me() < 0); }
       if (it.r === null && t >= d.at && !stop) { it.r = guess(v, d, seat); happen(it, it.r, v, t); }
       else if (it.r !== null && d.r && d.r[seat] !== it.r && d.r[seat] !== 0 && !it.fixed) { it.fixed = true; it.r = d.r[seat]; happen(it, it.r, v, t); } // la sala dijo otra cosa
+      const sh = shadows[seat], fall = Math.max(0, (Math.min(1, q) - UP) / (1 - UP));
+      if (sh && it.m.visible && !it.bounce && !it.burst && q < 1.02) { sh.visible = true; sh.scale.setScalar(0.35 + fall * 0.75); sh.material.opacity = 0.1 + fall * 0.45; sh.userData.t = t; }
       if (!it.m.visible) continue;
       const a = muzzle(seat), b = target(seat);
-      if (it.bounce) { const s = (t - it.bounce) / 1000; it.m.position.set(b.x + (seat < 2 ? -1 : 1) * s * 2.2, b.y + s * 2.6 - s * s * 9, b.z + s * 1.6); if (it.m.position.y < TOP - 0.4) it.m.visible = false; continue; }
-      const u = Math.min(1, q); it.m.position.lerpVectors(a, b, u); it.m.position.y += Math.sin(u * Math.PI) * 0.55; it.m.rotation.x = t / 90;
+      if (it.bounce) { const s = (t - it.bounce) / 1000; it.m.position.set(b.x + (seat < 2 ? -1 : 1) * s * 2.2, b.y + s * 3.4 - s * s * 9, b.z + s * 1.2); if (it.m.position.y < TOP - 0.4) it.m.visible = false; continue; }
+      flight(a, b, Math.min(1, q), it.m.position); it.m.rotation.x = t / 90;
     }
   }
   for (const c of guns) if (!v || v.phase !== "play") c.fuse.visible = false;
+  for (const sh of shadows) if (sh.visible && sh.userData.t !== t) sh.visible = false; // ninguna bala cayendo en ese tambor
   for (const [key, it] of items) if (!seen.has(key)) { dropBall(it.m); items.delete(key); }
 }
 
@@ -237,11 +263,11 @@ let view = null, last = performance.now();
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pad = shown($("pad")), pnl = shown($("panel"));
   const free = { top: (ended ? 20 : MIRA ? 50 : 66) + (ended ? 0 : 44), bottom: (pnl && !wide ? H - pnl.top + 6 : pad ? H - pad.top + 4 : 8), left: 8, right: wide && pnl ? W - pnl.left + 14 : 8 };
-  const n = room.seats.length, w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.1, w: 2.6, h: 2.6 } : { x: 0, y: 0.95, w: n >= 3 ? 5.6 : 3.4, h: 3.2 };
+  const n = room.seats.length, w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.1, w: 2.6, h: 2.6 } : { x: 0, y: 1.45, w: n >= 3 ? 5.8 : 3.6, h: 3.6 }; // de los tambores hasta arriba de los cañones: se ve caer la bala
   if (!view) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
-  stage.encuadre({ at: V(view.x, view.y, 0.7), width: view.w, height: view.h, tilt: 0.42 }, view); camera.updateMatrixWorld();
+  stage.encuadre({ at: V(view.x, view.y, 0.2), width: view.w, height: view.h, tilt: 0.2 }, view); camera.updateMatrixWorld();
   const gap = n > 1 ? laneX(1) - laneX(0) : 1.5, colW = Math.min(150, project(V(gap, 0, 0))[0] - project(V(0, 0, 0))[0] - 8);
-  tags.forEach((g, i) => { const [x, y] = project(V(laneX(i), TOP + (guys[i]?.h ?? 1.3) + 0.08, 0)); g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y - 52}px)`); g.t.hidden = ended; });
+  tags.forEach((g, i) => { const [x, y] = project(V(laneX(i), TOP - 0.02, 0.62)); g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* abajo del tambor: arriba de la cabeza va la bala */ g.t.hidden = ended; });
 }
 function script() {
   const v = playing() ? room.view : null; if (!v || ended) return; const t = now(), own = v.players[me()];
@@ -275,15 +301,15 @@ function move(dt, t) {
     const p = v?.players[i], on = Boolean(v && v.phase === "play" && alive(p) && (i === me() ? myOn : p.on) && !paused());
     if (i !== me() || !v || v.phase === "play") armor(g, on && !ended);
     g.pulse = Math.max(0, g.pulse - dt * 4); g.knock = Math.max(0, g.knock - dt * 2.5);
-    const s = SIZE * (1 + (g.duro ? 0.06 : 0) + g.pulse * 0.05); g.root.scale.set(s * (1 - g.pulse * 0.04), s, s * (1 - g.pulse * 0.04));
-    g.root.position.x = laneX(i); g.root.position.z = -g.knock * 0.25;
-    g.root.rotation.x += ((g.fallen ? -0.35 : -g.knock * 0.3) - g.root.rotation.x) * Math.min(1, dt * 10);
+    const s = SIZE * (1 + (g.duro ? 0.06 : 0) + g.pulse * 0.05); g.root.scale.set(s * (1 - g.pulse * 0.04 + g.knock * 0.12), s * (1 - g.knock * 0.28), s * (1 - g.pulse * 0.04 + g.knock * 0.12)); // la bala le cae encima: se aplasta
+    g.root.position.x = laneX(i); g.root.position.z = 0;
+    g.root.rotation.x += ((g.fallen ? -0.35 : 0) - g.root.rotation.x) * Math.min(1, dt * 10);
     g.root.rotation.y = g.knock ? Math.sin(t / 60) * 0.2 * g.knock : g.root.rotation.y * 0.8;
-    HAKI_MAT.emissive.setRGB(0.05 + Math.sin(t / 140) * 0.02, 0.02, 0.12 + Math.sin(t / 140) * 0.04);
+    HAKI_MAT.emissive.setRGB(0.05 + Math.sin(t / 140) * 0.02, 0.02, 0.12 + Math.sin(t / 140) * 0.04); for (const f of faces.values()) f.emissive.copy(HAKI_MAT.emissive);
   });
   guns.forEach((c, i) => {
-    c.position.x = laneX(i); c.kick = Math.max(0, c.kick - dt * 4); c.shake = Math.max(0, c.shake - dt * 3); c.flashT -= dt;
-    c.barrel.position.z = 0.05 + c.kick * 0.22; c.position.y = TOP + (calm ? 0 : Math.sin(t / 25) * 0.012 * c.shake);
+    c.position.x = gunX(i); c.kick = Math.max(0, c.kick - dt * 4); c.shake = Math.max(0, c.shake - dt * 3); c.flashT -= dt;
+    c.barrel.position.z = 0.05 + c.kick * 0.22; c.position.y = DECK + (calm ? 0 : Math.sin(t / 25) * 0.012 * c.shake);
     c.flash.visible = c.flashT > 0; if (c.flash.visible) { c.flash.scale.setScalar(1 + (0.12 - c.flashT) * 8); c.flash.material.opacity = Math.max(0, c.flashT / 0.12); }
   });
 }
@@ -322,7 +348,7 @@ function demo() {
 }
 (async () => {
   try {
-    progress(20); const [c] = await Promise.all([cargar(stage.grad).then((x) => (progress(60), x)), stage.escenario("cubierta", new URL("../dice/", import.meta.url).href).then(() => progress(80))]); captain = c.crear({ color: COLORES[0] }); captain.root.position.set(0, 1.95, -3.1); captain.root.scale.setScalar(0.8); scene.add(captain.root); c.listo(stage.renderer);
+    progress(20); const [c] = await Promise.all([cargar(stage.grad).then((x) => (progress(60), x)), stage.escenario("cubierta", new URL("../dice/", import.meta.url).href).then(() => progress(80))]); captain = c.crear({ color: COLORES[0] }); captain.root.position.set(0, 1.95, -3.1); captain.root.scale.setScalar(0.6); scene.add(captain.root); c.listo(stage.renderer);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; now = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }

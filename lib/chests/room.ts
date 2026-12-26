@@ -4,12 +4,12 @@ import { siteUrl } from "@/lib/lists/checkout";
 
 /**
  * Hablar con las salas de los juegos de mesa (cloudflare-juegos/, dueño 2026-12-25). `JUEGOS_URL` = la dirección de ese worker;
- * comparten LIVE_BROADCAST_SECRET. Sin eso configurado no hay mesas y lo demás sigue igual.
+ * comparten JUEGOS_SECRET. Sin eso configurado no hay mesas y lo demás sigue igual.
  */
 
 const config = () => {
   const base = (process.env.JUEGOS_URL || "").replace(/\/+$/, "");
-  const secret = process.env.LIVE_BROADCAST_SECRET;
+  const secret = process.env.JUEGOS_SECRET;
   return /^https?:\/\//.test(base) && secret ? { base, secret } : null;
 };
 export const roomsReady = () => config() !== null;
@@ -37,7 +37,12 @@ export type RoomState = {
   error: string | null;
   seats: { name: string; here: boolean }[];
   places: RoomPlace[] | null;
+  pausedAt: number | null;
+  /** Lo que se ve de la partida; cada juego trae lo suyo. */
+  view: { level?: number; heat?: number; vidas?: number; players?: { lives?: number }[] } | null;
 };
+/** Cómo se juega (lo entiende el juego) y si empieza sola al estar todos. */
+export type RoomRules = { options: unknown; auto: boolean };
 
 async function call(path: string, init: { method: string; body?: unknown }, timeout = 6000) {
   const c = config();
@@ -64,11 +69,14 @@ async function must(path: string, init: { method: string; body?: unknown }, time
 
 /** Lo que se gana en la mesa, para enseñarlo en el juego. */
 export type RoomStakes = { berries: number[]; prizes: { name: string; image: string | null }[] };
-export const setupRoom = (table: { id: number; key: string; game: string }, seats: RoomSeat[], seed: number, stakes: RoomStakes | null) =>
-  must(`/mesa/${table.key}`, { method: "PUT", body: { id: table.id, game: table.game, seats, seed, stakes, hook: `${siteUrl()}/api/juegos/sala` } });
+export const setupRoom = (table: { id: number; key: string; game: string }, seats: RoomSeat[], seed: number, stakes: RoomStakes | null, rules: RoomRules) =>
+  must(`/mesa/${table.key}`, { method: "PUT", body: { id: table.id, game: table.game, seats, seed, stakes, ...rules, hook: `${siteUrl()}/api/juegos/sala` } });
 export const showStakes = (key: string, stakes: RoomStakes) => must(`/mesa/${key}/stakes`, { method: "POST", body: stakes });
-export const startRoom = (key: string) => must(`/mesa/${key}/start`, { method: "POST" }, 15_000);
-export const cancelRoom = (key: string) => must(`/mesa/${key}/cancel`, { method: "POST" });
+export const setRoomRules = (key: string, rules: RoomRules) => must(`/mesa/${key}/options`, { method: "POST", body: rules }, 15_000);
+export const startRoom = (key: string, rules: RoomRules) => must(`/mesa/${key}/start`, { method: "POST", body: rules }, 15_000);
+export const pauseRoom = (key: string, stop: boolean) => must(`/mesa/${key}/${stop ? "pause" : "resume"}`, { method: "POST", body: {} });
+/** cancel = una que espera; end = una que ya se juega. */
+export const closeRoom = (key: string, how: "cancel" | "end") => must(`/mesa/${key}/${how}`, { method: "POST", body: {} });
 
 /** Cómo va la sala; null = ya no existe. "down" = no contestó. */
 export async function readRoom(key: string): Promise<RoomState | null | "down"> {

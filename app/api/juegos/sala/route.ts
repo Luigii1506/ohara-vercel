@@ -9,7 +9,7 @@ import { beginTable, finishTable } from "@/lib/chests/tables";
 /**
  * Las salas de los juegos de mesa (cloudflare-juegos/).
  *   GET  → { url } a dónde se conecta el teléfono
- *   POST → SOLO la sala (Bearer LIVE_BROADCAST_SECRET): { op: "begin" | "finish", id, seats, places }. 409 = no insistas.
+ *   POST → SOLO la sala (Bearer JUEGOS_SECRET): { op: "begin" | "finish", id, seats, places }. 409 = no insistas.
  */
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });

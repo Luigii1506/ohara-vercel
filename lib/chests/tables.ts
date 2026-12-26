@@ -6,8 +6,8 @@ import { chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { cardOf } from "@/lib/chests/prizes";
-import { cancelRoom, pingLobby, readRoom, roomToken, roomsReady, setupRoom, showStakes, startRoom, type RoomPlace } from "@/lib/chests/room";
-import { GAMES, gameOf, isTableGame, readBerries, tableHref, type GameKey, type PrizeCard } from "@/lib/chests/rules";
+import { closeRoom, pauseRoom, pingLobby, readRoom, roomToken, roomsReady, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
+import { GAMES, gameOf, isTableGame, readBerries, readOptions, tableHref, type GameKey, type GameOptions, type PrizeCard } from "@/lib/chests/rules";
 import { autoQueueKey, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
 import { getVipMatcher } from "@/lib/live-stream/vips";
 
@@ -15,11 +15,12 @@ import { getVipMatcher } from "@/lib/live-stream/vips";
  * Juegos de mesa: hasta 4 personas a la vez, cada quien en su teléfono (dueño 2026-12-25). La partida corre en Cloudflare
  * (cloudflare-juegos/); aquí vive quién juega, con qué ficha y qué se gana.
  *
- *   «Llamar mesa» → los que siguen en la fila (`turnQueue`) → WAITING: les sale «¡Te toca!» en /juegos
- *   ya entraron todos, o el dueño empieza con los que estén → la sala avisa `begin`: se usan SUS fichas → PLAYING
+ *   «Darles acceso» → los que siguen en la fila (`turnQueue`) o a quien elija el dueño → WAITING: les sale «¡Te toca!» en /juegos
+ *   el dueño cambia lugares si quiere y la empieza (o empieza sola, si así lo puso) → la sala avisa `begin`: se usan SUS fichas → PLAYING
  *   termina → la sala avisa `finish` (e insiste hasta que contestemos): lugares, Berries y premios → DONE
  *
- * Quien no llegó conserva su ficha. Cancelar una mesa que no ha empezado no le cuesta nada a nadie.
+ * Quien no llegó conserva su ficha. Cancelar una mesa, o terminarla a media partida, no le cuesta nada a nadie. Ya empezada nadie cambia
+ * de lugar: solo se pausa, sigue o se termina.
  */
 
 type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number };
@@ -112,6 +113,16 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
   return { berries: Array.isArray(table.berries) ? (table.berries as number[]) : [], prizes: prizes.map((p) => ({ name: p.name, image: p.imageUrl })) };
 }
 
+const rulesOf = (options: GameOptions, game: string): RoomRules => (game === "dice" ? { options: options.dice, auto: options.dice.auto } : { options: null, auto: false });
+const currentRules = async (game: string) => rulesOf(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), game);
+const arm = async (table: GameTable, seats: Seat[]) => setupRoom(table, roomSeats(seats), randomInt(2 ** 32), table.test ? null : await stakesOf(table), await currentRules(table.game));
+
+/** Cambiaron las reglas en Studio: valen para la mesa que está esperando (la que ya empezó sigue con las suyas). */
+export async function applyOptions(options: GameOptions) {
+  const open = await prisma.gameTable.findMany({ where: { status: "WAITING" }, select: { key: true, game: true } });
+  for (const table of open) await setRoomRules(table.key, rulesOf(options, table.game)).catch((error) => console.error("[juegos] reglas", error)); // al empezar se vuelven a mandar
+}
+
 // ─── Armar la mesa (el dueño) ─────────────────────────────────────────────
 
 const seatOf = (turn: Turn, color: number): Seat => ({ k: newKey(), playId: turn.playId, customerId: turn.customerId, name: turn.name, avatarUrl: turn.avatarUrl, color, place: null, score: 0 });
@@ -123,15 +134,18 @@ async function reserve(tx: Prisma.TransactionClient, tableId: number, seats: Sea
   return taken.count === ids.length;
 }
 
+/** Se quita la mesa y cada quien recupera su ficha, también a media partida. Una que ya terminó no se toca. */
 async function drop(table: GameTable) {
+  const mine = await prisma.gameTable.updateMany({ where: { id: table.id, status: { in: ["WAITING", "PLAYING"] } }, data: { status: "CANCELLED", endedAt: new Date() } });
+  if (!mine.count) return;
   await prisma.$transaction([
-    prisma.gameTable.update({ where: { id: table.id }, data: { status: "CANCELLED", endedAt: new Date() } }),
-    prisma.chestPlay.updateMany({ where: { tableId: table.id, status: "READY" }, data: { tableId: null } }),
+    prisma.chestPlay.updateMany({ where: { tableId: table.id, status: { in: ["READY", "PLAYING"] } }, data: { status: "READY", tableId: null, startedAt: null, seenAt: null } }),
     prisma.gamePrize.updateMany({ where: { tableId: table.id, status: "HELD" }, data: { status: "AVAILABLE", tableId: null } }),
   ]);
 }
 
-export async function callTable(rawGame: unknown) {
+/** `chosen` = a quién eligió el dueño, lugar por lugar (null = ese queda libre); vacío = los primeros de la fila. */
+export async function callTable(rawGame: unknown, chosen: unknown) {
   const game = gameOf(rawGame);
   const rules = GAMES[game].table;
   if (!rules) throw new ChestError("Ese juego no es de mesa.");
@@ -139,7 +153,14 @@ export async function callTable(rawGame: unknown) {
   const [queue, settings, liveId] = await Promise.all([turnQueue(game), prisma.chestGameSettings.findUnique({ where: { id: 1 } }), liveNow()]);
   if (gameOf(settings?.game) !== game) throw new ChestError(`Primero abre «${GAMES[game].name.es}».`);
   if (queue.length < rules.min) throw new ChestError(queue.length ? "Solo hay una persona con ficha: hace falta otra." : "Nadie tiene ficha todavía.");
-  const seats = queue.slice(0, rules.max).map(seatOf);
+  const ids = Array.isArray(chosen) ? chosen.slice(0, rules.max).map((id) => Number(id) || null) : queue.slice(0, rules.max).map((t) => t.customerId);
+  const seats = ids.flatMap((id, color) => {
+    if (!id) return [];
+    const turn = queue.find((t) => t.customerId === id);
+    if (!turn || ids.indexOf(id) !== color) throw new ChestError("Alguien ya no está en la fila. Revisa los lugares.");
+    return [seatOf(turn, color)];
+  });
+  if (seats.length < rules.min) throw new ChestError(`Elige por lo menos a ${rules.min} personas.`);
   const table = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('game-table'))`;
     if (await tx.gameTable.count({ where: { status: "WAITING", test: false } })) throw new ChestError("Ya hay una mesa esperando a sus jugadores.");
@@ -148,7 +169,7 @@ export async function callTable(rawGame: unknown) {
     return row;
   });
   try {
-    await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), await stakesOf(table));
+    await arm(table, seats);
   } catch (error) {
     await drop(table);
     throw error;
@@ -172,7 +193,7 @@ async function reseat(table: GameTable, seats: Seat[], out: Seat[], added: Seat[
     await tx.chestPlay.updateMany({ where: { id: { in: out.map((s) => s.playId!) }, status: "READY" }, data: { tableId: null } });
     if (added.length && !(await reserve(tx, table.id, added))) throw new ChestError("La fila cambió justo ahora. Intenta otra vez.");
   });
-  await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), await stakesOf(table));
+  await arm({ ...table, seats: json(seats) as Prisma.JsonValue }, seats);
   await pingLobby();
 }
 
@@ -199,15 +220,62 @@ export async function skipPlayer(tableId: unknown, customerId: unknown) {
   await reseat(table, [...stay, ...added].sort(byColor), [out], added, skipped);
 }
 
-export async function startTable(id: unknown) {
-  const table = await prisma.gameTable.findUnique({ where: { id: Math.floor(Number(id)) || 0 } });
-  if (!table || table.status !== "WAITING") throw new ChestError("Esa mesa ya empezó.");
-  await startRoom(table.key);
+/** Una mesa de verdad que espera, con sus lugares: solo antes de empezar se mueven. */
+async function editable(tableId: unknown) {
+  const table = await waiting(tableId);
+  if (table.test) throw new ChestError("Es una mesa de prueba.");
+  return { table, seats: readSeats(table.seats), game: gameOf(table.game) };
+}
+const seatNumber = (game: GameKey, raw: unknown) => SEATS(game).find((color) => color === raw);
+
+/** El dueño elige quién entra y dónde: si ese lugar tiene a alguien, sale con su ficha. Sin lugar = el primero libre. */
+export async function seatPlayer(tableId: unknown, inId: unknown, place: unknown) {
+  const { table, seats, game } = await editable(tableId);
+  const color = place == null ? SEATS(game).find((c) => !seats.some((s) => s.color === c)) : seatNumber(game, place);
+  if (color === undefined) throw new ChestError("La mesa ya está llena.");
+  const turn = (await turnQueue(game)).find((t) => t.customerId === Number(inId));
+  if (!turn || seats.some((s) => s.customerId === turn.customerId)) throw new ChestError("Esa persona ya no está en la fila.");
+  const out = seats.filter((s) => s.color === color);
+  const added = seatOf(turn, color);
+  await reseat(table, [...seats.filter((s) => s.color !== color), added].sort(byColor), out, [added]);
 }
 
-export async function cancelTable(id: unknown) {
+/** Cambiar de lugar (y de color): si el otro está ocupado, se intercambian. Nadie sale ni tiene que volver a entrar. */
+export async function moveSeat(tableId: unknown, rawFrom: unknown, rawTo: unknown) {
+  const { table, seats, game } = await editable(tableId);
+  const from = seatNumber(game, rawFrom);
+  const to = seatNumber(game, rawTo);
+  if (from === undefined || to === undefined || !seats.some((s) => s.color === from)) throw new ChestError("Esa persona ya no está en la mesa.");
+  if (from === to) return;
+  await reseat(table, seats.map((s) => ({ ...s, color: s.color === from ? to : s.color === to ? from : s.color })).sort(byColor), [], []);
+}
+
+/** Sale de la tanda con su ficha y el lugar queda libre. */
+export async function unseatPlayer(tableId: unknown, customerId: unknown) {
+  const { table, seats, game } = await editable(tableId);
+  const out = seats.find((s) => s.customerId === Number(customerId));
+  if (!out) throw new ChestError("Esa persona ya no está en la mesa.");
+  const min = GAMES[game].table?.min ?? 2;
+  if (seats.length <= min) throw new ChestError(`La tanda necesita por lo menos ${min}: cámbiala por otra persona o cancela la tanda.`);
+  await reseat(table, seats.filter((s) => s !== out), [out], []);
+}
+
+export async function startTable(id: unknown) {
   const table = await waiting(id);
-  await cancelRoom(table.key).catch(async (error) => {
+  await startRoom(table.key, await currentRules(table.game));
+}
+
+export async function pauseTable(id: unknown, stop: boolean) {
+  const table = await prisma.gameTable.findUnique({ where: { id: Math.floor(Number(id)) || 0 } });
+  if (table?.status !== "PLAYING") throw new ChestError("Esa partida no está en juego.");
+  await pauseRoom(table.key, stop);
+}
+
+/** Cancelar la que espera o terminar la que se juega: en los dos casos nadie gana y cada quien conserva su ficha. */
+export async function cancelTable(id: unknown) {
+  const table = await prisma.gameTable.findUnique({ where: { id: Math.floor(Number(id)) || 0 } });
+  if (table?.status !== "WAITING" && table?.status !== "PLAYING") throw new ChestError("Esa mesa ya terminó.");
+  await closeRoom(table.key, table.status === "WAITING" ? "cancel" : "end").catch(async (error) => {
     // La sala ya no existe: igual se sueltan las fichas.
     if ((await readRoom(table.key)) !== null) throw error;
   });
@@ -221,10 +289,10 @@ export async function testTable(rawGame: unknown) {
   const seats: Seat[] = SEATS(game).map((color) => ({ k: newKey(), playId: null, customerId: null, name: `Jugador ${color + 1}`, avatarUrl: null, color, place: null, score: 0 }));
   if (!seats.length) throw new ChestError("Ese juego no es de mesa.");
   // Una sola a la vez: la de antes se cierra.
-  for (const old of await prisma.gameTable.findMany({ where: { test: true, status: "WAITING" } })) await cancelTable(old.id).catch(() => null);
+  for (const old of await prisma.gameTable.findMany({ where: { test: true, status: { in: ["WAITING", "PLAYING"] } } })) await cancelTable(old.id).catch(() => null);
   const table = await prisma.gameTable.create({ data: { key: newKey(), game, test: true, seats: json(seats) } });
   try {
-    await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), null);
+    await arm(table, seats);
   } catch (error) {
     await drop(table);
     throw error;
@@ -306,24 +374,16 @@ export async function tablePrize(tableId: unknown, prizeId: unknown, add: boolea
 
 // ─── Verlas ───────────────────────────────────────────────────────────────
 
-/** Llena lugares vacíos y arregla las que se quedaron atoradas. */
+/** Arregla las que se quedaron atoradas. Los lugares vacíos los llena el dueño. */
 async function tidy(table: GameTable, room: Awaited<ReturnType<typeof readRoom>>) {
   if (room === "down") return;
   if (table.status === "PLAYING") {
     if (room?.status === "done" && room.places) await finishTable(table.id, readSeats(table.seats).map((s) => s.k), room.places);
-    else if (!room && Date.now() - (table.startedAt ?? table.createdAt).getTime() > STUCK_MS) {
-      // La sala se perdió a media partida: cada quien recupera su ficha.
-      await prisma.chestPlay.updateMany({ where: { tableId: table.id, status: "PLAYING" }, data: { status: "READY", startedAt: null, seenAt: null } });
-      await drop(table);
-    }
+    // Terminada a medias, o la sala se perdió: cada quien recupera su ficha.
+    else if (room ? room.status === "cancelled" : Date.now() - (table.startedAt ?? table.createdAt).getTime() > STUCK_MS) await drop(table);
     return;
   }
-  if (!room || room.status === "cancelled") return drop(table);
-  if (table.test || room.status !== "waiting") return;
-  const seats = readSeats(table.seats);
-  if (seats.length >= (GAMES[gameOf(table.game)].table?.max ?? 0)) return;
-  const added = await nextFor(table, seats, table.skipped);
-  if (added.length) await reseat(table, [...seats, ...added].sort(byColor), [], added);
+  if (!room || room.status === "cancelled") await drop(table);
 }
 
 /** Studio: la fila y las mesas de este juego en este live. */
@@ -354,6 +414,11 @@ export async function tablesBoard(game: GameKey, liveId: string | null) {
         at: (table.startedAt ?? table.createdAt).toISOString(),
         error: live?.error ?? (room === "down" ? "Las mesas no contestan." : null),
         watch: tableHref(game, roomToken(table.key)),
+        paused: Boolean(live?.pausedAt),
+        /** En qué ronda van (y si es desempate). */
+        round: live?.view?.level ?? 0,
+        tiebreak: live?.view?.heat ?? 0,
+        lives: live?.view?.vidas ?? 0,
         seats: readSeats(table.seats)
           .map((s, i) => ({
             customerId: s.customerId,
@@ -361,6 +426,7 @@ export async function tablesBoard(game: GameKey, liveId: string | null) {
             avatarUrl: s.avatarUrl,
             color: s.color,
             here: live?.seats[i]?.here ?? false,
+            lives: live?.view?.players?.[i]?.lives ?? null,
             place: s.place,
             score: s.score,
             berries: s.place && !table.test ? (berries[s.place - 1] ?? 0) : 0,

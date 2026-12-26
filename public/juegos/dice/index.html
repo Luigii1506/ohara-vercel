@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #top{position:fixed;z-index:3;inset:0 0 auto;display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
 #say{min-height:50px;display:flex;align-items:center;gap:11px;padding:6px 14px;border-radius:14px;background:#0d2340e8;border:2px solid var(--gold);font:400 24px/1.05 var(--fat);position:relative;overflow:hidden}
-#say small{margin-left:auto;font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:nowrap}
+#say small{margin-left:auto;font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:pre;text-align:right}
 #say.tu{background:var(--gold);color:var(--ink);border-color:#fff}#say.tu small{color:var(--ink)}
 #say i{position:absolute;left:0;bottom:0;height:6px;width:100%;background:var(--red);transform-origin:left;transform:scaleX(var(--p,0))}
 #mute{grid-column:2;pointer-events:auto;width:50px;height:50px;border-radius:14px;background:#0d2340e8;border:2px solid #ffffff50;display:grid;place-items:center}#mute svg{width:23px}#mute.off .on,#mute:not(.off) .no{display:none}
@@ -49,6 +49,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #net{position:fixed;z-index:5;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--red);white-space:nowrap}
 #load{position:fixed;z-index:6;inset:0;display:grid;place-items:center;align-content:center;gap:18px;background:var(--night);transition:opacity .5s;padding:24px;text-align:center}
 #load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 var(--fat);color:var(--gold);text-wrap:balance}#load p{margin:0;font-size:18px;max-width:30ch;text-wrap:balance}#bar{width:210px;height:12px;border-radius:9px;background:#ffffff26;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
+#pausa{position:fixed;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0d2340b8;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
 .ver #mute{display:none}
 @media(min-aspect-ratio:1/1){:root{--cell:min(11.5vw,25vh,122px)}#cruz{left:auto;right:calc(22px + env(safe-area-inset-right));bottom:auto;top:54%;transform:translateY(-50%)}#panel{left:auto;right:0;bottom:0;transform:none;width:min(400px,44vw);max-height:calc(100% - 70px);border-radius:22px 0 0 0;border-left:3px solid var(--gold)}#big{right:36vw}.tag b{font-size:15px}#say{max-width:560px}#espera{right:38vw}.ver #big{right:8px}}
 @media(max-height:480px){#say{min-height:44px;font-size:20px}#mute{width:44px;height:44px}.row{padding:3px 10px 3px 4px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:46px;padding:8px;font-size:20px}.premio img{height:40px}#espera{top:62px}}
@@ -66,6 +67,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="big" hidden></div>
 <div id="cruz" hidden></div>
 <section id="panel" hidden></section>
+<div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
 <div id="net" hidden></div>
 <div id="load"><h1 data-en="Ohara chan Says">Ohara chan dice</h1><div id="bar"><i></i></div><p id="lt" data-en="Getting the deck ready…">Preparando la cubierta…</p><a class="main" id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>
 <script type="module" src="dice.js"></script>

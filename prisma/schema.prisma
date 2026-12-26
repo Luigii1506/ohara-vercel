@@ -3016,6 +3016,8 @@ model ChestGameSettings {
   prizeChances Int       @default(1)
   /// Berries por jugar: { cofres: n, tren: n, dice: [1.er lugar, 2.º, 3.º, 4.º] }.
   berries      Json      @default("{}")
+  /// Cómo se juega cada juego de mesa: { dice: { mode: "facil" | "dificil", lives: 1–3, auto: empieza sola } }.
+  options      Json      @default("{}")
   updatedAt    DateTime  @updatedAt
 }
 

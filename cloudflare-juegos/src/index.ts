@@ -6,11 +6,13 @@
  * reglas (GAMES) que también usa el teléfono. La sala le avisa a Ohara cuando empieza (se usan las fichas) y cuando
  * termina (lugares), y no suelta el resultado hasta que Ohara contesta que ya lo guardó.
  *
- *   PUT  /mesa/:key          { id, game, seats: [{ k, name, avatar, color }], seed, hook }  arma la mesa o cambia lugares
+ *   PUT  /mesa/:key          { id, game, seats: [{ k, name, avatar, color }], seed, hook, options, auto }  arma la mesa o cambia lugares
  *   POST /mesa/:key/stakes   lo que se gana (Berries por lugar y premios): solo para enseñarlo
- *   POST /mesa/:key/start    empezar con los que ya entraron (mínimo del juego)
- *   POST /mesa/:key/cancel   se quita la mesa
- *   GET  /mesa/:key          quién está, en qué va                       (estas cinco: Authorization: Bearer <secreto>)
+ *   POST /mesa/:key/start    { options, auto } empezar con los que ya entraron (mínimo del juego); el dueño manda cuándo, salvo `auto`
+ *   POST /mesa/:key/pause    todo se queda quieto · /resume sigue (cuenta 3, 2, 1)
+ *   POST /mesa/:key/end      se termina a medias, sin ganador (Ohara regresa las fichas)
+ *   POST /mesa/:key/cancel   se quita una mesa que no ha empezado
+ *   GET  /mesa/:key          quién está, en qué va                       (todas estas: Authorization: Bearer <secreto>)
  *   GET  /mesa/:key/ws?t=…   WebSocket del jugador o de quien solo mira. t = <datos>.<HMAC>, lo firma lib/chests/room.ts
  *   GET  /lobby/ws           WebSocket público: «algo cambió, vuelve a preguntar» (sin datos)
  *   POST /lobby              Ohara avisa que algo cambió (Bearer)
@@ -22,7 +24,7 @@ import * as dice from "../../public/juegos/dice/dice-reglas.js";
 export interface Env {
   MESA: DurableObjectNamespace;
   LOBBY: DurableObjectNamespace;
-  LIVE_BROADCAST_SECRET: string;
+  JUEGOS_SECRET: string;
 }
 
 type Place = { seat: number; place: number; score: number };
@@ -30,10 +32,11 @@ type Place = { seat: number; place: number; score: number };
 interface Rules {
   MIN: number;
   MAX: number;
-  create(count: number, seed: number, now: number): any;
+  create(count: number, seed: number, now: number, options?: unknown): any;
   wakeAt(state: any): number | null;
   move(state: any, seat: number, data: any, now: number): boolean;
   advance(state: any, now: number): void;
+  resume(state: any, now: number, pausedAt: number): void;
   view(state: any): unknown;
   places(state: any): Place[] | null;
 }
@@ -44,6 +47,12 @@ type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
 type Room = {
   /** Lo que se gana, tal cual lo mandó Ohara; la sala no lo usa. */
   stakes: unknown;
+  /** Dificultad, corazones…: solo lo entiende el juego. */
+  options?: unknown;
+  /** Empieza sola cuando ya entraron todos. */
+  auto?: boolean;
+  /** En pausa desde esta hora: los relojes de todos se quedan ahí. */
+  pausedAt?: number | null;
   id: number;
   game: string;
   seats: Seat[];
@@ -89,13 +98,13 @@ export default {
     const url = new URL(request.url);
     const [area, key, action] = url.pathname.split("/").filter(Boolean);
     const isSocket = request.headers.get("Upgrade") === "websocket";
-    const trusted = Boolean(env.LIVE_BROADCAST_SECRET) && sameText(request.headers.get("Authorization") ?? "", `Bearer ${env.LIVE_BROADCAST_SECRET}`);
+    const trusted = Boolean(env.JUEGOS_SECRET) && sameText(request.headers.get("Authorization") ?? "", `Bearer ${env.JUEGOS_SECRET}`);
     if (area === "health") return new Response("OK");
     if (area === "lobby" && (key === "ws" ? isSocket : trusted && request.method === "POST")) return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch(request);
     if (area === "mesa" && key) {
       const stub = env.MESA.get(env.MESA.idFromName(key));
       if (action === "ws" && isSocket) {
-        const token = await readToken(url.searchParams.get("t") ?? "", env.LIVE_BROADCAST_SECRET);
+        const token = await readToken(url.searchParams.get("t") ?? "", env.JUEGOS_SECRET);
         if (!token || token.r !== key) return new Response("Forbidden", { status: 403 });
         const headers = new Headers(request.headers);
         headers.set("x-seat", token.k);
@@ -169,6 +178,8 @@ export class Mesa {
       view: this.state ? this.rules.view(this.state) : null,
       places: room.places,
       stakes: room.stakes,
+      auto: room.auto === true,
+      pausedAt: room.pausedAt ?? null,
     };
   }
   private tellAll(except?: WebSocket) {
@@ -187,15 +198,33 @@ export class Mesa {
   async fetch(request: Request): Promise<Response> {
     const action = new URL(request.url).pathname.split("/").filter(Boolean)[2];
     if (action === "ws") return this.join(request);
-    if (request.method === "PUT") return this.setup(await request.json());
+    const body: any = request.method === "GET" ? null : await request.json().catch(() => null);
+    if (request.method === "PUT") return this.setup(body);
     if (!this.room) return json({ error: "Esa mesa no existe." }, 404);
     if (action === "stakes") {
-      this.room.stakes = await request.json();
+      this.room.stakes = body;
       await this.save();
       this.tellAll();
       return json({ ok: true });
     }
-    if (action === "start") return this.start(true);
+    if (action === "start") return this.start(true, body);
+    if (action === "pause" || action === "resume") return this.pause(action === "pause");
+    if (action === "end") {
+      if (this.room.status !== "playing") return json({ error: "Esa partida no está en juego." }, 409);
+      await this.end();
+      return json({ ok: true });
+    }
+    if (action === "options") {
+      // Lo que se eligió en Studio mientras esperan; una partida que ya empezó sigue con lo suyo.
+      if (this.room.status === "waiting") {
+        this.room.options = body?.options;
+        this.room.auto = body?.auto === true;
+        await this.save();
+        this.tellAll();
+        await this.start(false);
+      }
+      return json({ ok: true });
+    }
     if (action === "cancel") {
       if (this.room.status === "playing" || this.room.status === "starting") return json({ error: "La partida ya empezó." }, 409);
       if (this.room.status === "waiting") {
@@ -214,7 +243,7 @@ export class Mesa {
     const rules = GAMES[body?.game];
     if (!rules || !Array.isArray(body.seats) || body.seats.length < rules.MIN || body.seats.length > rules.MAX) return json({ error: "Mesa inválida." }, 400);
     if (this.room && this.room.status !== "waiting") return json({ error: "La partida ya empezó." }, 409);
-    this.room = { id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, status: "waiting", places: null, saved: false, tries: 0, error: null };
+    this.room = { id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, options: body.options, auto: body.auto === true, status: "waiting", places: null, saved: false, tries: 0, error: null };
     await this.save();
     await this.ctx.storage.setAlarm(Date.now() + FORGET_MS);
     this.tellAll();
@@ -236,14 +265,15 @@ export class Mesa {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
-  /** Empieza sola con la mesa llena y todos presentes; el dueño puede empezar con los que haya. */
-  private async start(force: boolean): Promise<Response> {
+  /** La empieza el dueño con los que ya entraron. Sola, únicamente si así lo pidió (`auto`) y ya están todos. */
+  private async start(force: boolean, body?: any): Promise<Response> {
     const room = this.room!;
     if (room.status !== "waiting") return json(force ? { error: "La partida ya empezó." } : { ok: true }, force ? 409 : 200);
     const here = this.here();
     const present = room.seats.filter((_, i) => here[i]);
-    if (!force && (present.length < room.seats.length || present.length < this.rules.MAX)) return json({ ok: true });
+    if (!force && (!room.auto || present.length < room.seats.length)) return json({ ok: true });
     if (present.length < this.rules.MIN) return json({ error: `Faltan jugadores: se necesitan ${this.rules.MIN}.` }, 409);
+    if (body?.options) room.options = body.options;
     room.seats = present;
     room.status = "starting";
     room.error = null;
@@ -262,7 +292,7 @@ export class Mesa {
     if (room.status !== "starting") return;
     if (answer.ok) {
       room.status = "playing";
-      this.state = this.rules.create(room.seats.length, room.seed, Date.now());
+      this.state = this.rules.create(room.seats.length, room.seed, Date.now(), room.options);
       await this.save();
       await this.schedule();
     } else if (answer.final || ++room.tries >= 4) {
@@ -274,11 +304,36 @@ export class Mesa {
     this.tellAll();
   }
 
+  private async pause(stop: boolean): Promise<Response> {
+    const room = this.room!;
+    if (room.status !== "playing") return json({ error: "Esa partida no está en juego." }, 409);
+    if (stop === Boolean(room.pausedAt)) return json({ ok: true });
+    const now = Date.now();
+    if (stop) {
+      room.pausedAt = now;
+      await this.ctx.storage.setAlarm(now + FORGET_MS);
+    } else {
+      this.rules.resume(this.state, now, room.pausedAt!);
+      room.pausedAt = null;
+    }
+    await this.save();
+    if (!stop) await this.schedule();
+    this.tellAll();
+    return json({ ok: true });
+  }
+
+  private async end() {
+    this.room!.status = "cancelled";
+    await this.save();
+    await this.ctx.storage.setAlarm(Date.now() + FORGET_MS);
+    this.tellAll();
+  }
+
   private async callHome(body: unknown): Promise<{ ok: boolean; final?: boolean; error?: string }> {
     try {
       const res = await fetch(this.room!.hook, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.env.LIVE_BROADCAST_SECRET}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.env.JUEGOS_SECRET}` },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(10_000),
       });
@@ -298,6 +353,7 @@ export class Mesa {
     const room = this.room;
     if (!room) return;
     if (room.status === "starting") return this.begin();
+    if (room.status === "playing" && room.pausedAt) return this.end(); // pausa olvidada: Ohara regresa las fichas al verla
     if (room.status === "playing") {
       const now = Date.now();
       for (let i = 0; i < 50; i++) {
@@ -339,7 +395,7 @@ export class Mesa {
       return;
     }
     if (msg?.t === "p") return ws.send(JSON.stringify({ t: "p", c: msg.c, s: now }));
-    if (msg?.t !== "m" || this.room?.status !== "playing") return;
+    if (msg?.t !== "m" || this.room?.status !== "playing" || this.room.pausedAt) return;
     const seat = this.seatOf(ws);
     if (seat < 0 || !this.rules.move(this.state, seat, msg.d, now)) return;
     this.tellAll();

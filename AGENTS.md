@@ -635,22 +635,48 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
 
 ### 🥁 Mesas de 4 en vivo · «Ohara chan dice» (`dice`)
 
-4 personas reales a la vez, cada quien en su teléfono: Ohara chan baila y los cuatro repiten; 3 corazones, gana la última en pie. Sin bots ni
-ropa por ahora (dueño 2026-12-25: «lo dejamos para después», pero el diseño los contempla): todas son Ohara chan con su color (`SEAT_COLORS`).
+4 personas reales a la vez, cada quien en su teléfono: Ohara chan baila y todos repiten; gana la última en pie. Sin bots ni ropa por ahora
+(dueño 2026-12-25: «lo dejamos para después», pero el diseño los contempla): todas son Ohara chan con su color (`SEAT_COLORS`).
 
+- **Dificultad** (dueño 2026-12-25; `DICE_MODES` en `lib/chests/rules.ts`, `ChestGameSettings.options.dice` = `{ mode, lives, auto }`):
+  **Fácil** = el MISMO baile, cada ronda le suma un paso · **Difícil** = cada ronda es otro baile, y también crece. Sin límite de rondas.
+  Corazones 1–3. Cambiar las reglas con una mesa esperando le aplica; ya empezada, no.
+- **Empate** = los últimos caen en la misma ronda → SOLO ellos juegan otra vez desde el principio, con sus corazones, las veces que haga
+  falta (`heat`). Siempre hay UN ganador; si en un desempate nadie acierta nada, se decide por pasos y tiempo para que no se quede colgado.
+- **Studio → Juegos** (`components/juegos/studio/`, una cosa por pestaña): **Jugar** (`TablesView`: prender/apagar «Registrando compras» y la
+  tanda en 3 pasos) · **Reglas** (dificultad con muestra jugándose sola, corazones, quién empieza, Berries por lugar) · **En el stream**
+  (tamaño y lugar) · **Premios**.
+- **La tanda** (nada pasa sin el dueño): 1 **Elegir** — salen los 4 primeros de la fila; tocar a otro lo mete o lo saca → «Dar acceso»
+  (`table_call` con `customerIds`) → 2 **Que entren** — con cuenta entra solo desde /juegos («¡Te toca!»), sin cuenta «Mandar código»; se ve
+  quién ya entró → «Empezar con N» → 3 **Jugar** — «Pausar»/«Seguir» y
+  «Terminar» (nadie gana y cada quien conserva su ficha). Ya empezada nadie entra, sale ni se adelanta. «Siguiente tanda» regresa al paso 1.
+  «Que empiece sola al estar los 4» (`auto`) existe en Reglas, apagado.
+- **Mover y cambiar jugadores** (dueño 2026-12-25; pasos 1 y 2, nunca ya empezada): arrastrar un lugar sobre otro = se intercambian (también
+  el color; quien ya entró no se sale) · arrastrar a alguien de la fila sobre un lugar = entra ahí y el otro regresa a la fila con su ficha ·
+  «+» en la fila = al primer lugar libre o «¿Por quién entra?» · ⇄ (`SeatDrawer`, lo mismo con botones para el celular) también mete a
+  CUALQUIERA de Clientes dándole 1 ficha, y «Quitar de la tanda». Ops `table_move` `{from,to}` · `table_seat` `{customerId, place}` ·
+  `table_unseat` · `table_skip`.
+- **El control de la barra de arriba** (toda la web pública; `components/oh/shell/GameButton.tsx`, `useGameTurn` una vez en `TopBars`): solo sale
+  con juego en el live. Llamado = «¡Te toca!» dorado, directo a su mesa (vibra y cambia el título) · en la fila = «#3» → /juegos · ficha de
+  un juego de una persona = «Jugar» · no sabemos quién es = ventana para poner su código o entrar con su cuenta. Formado se entera al
+  instante (`useLobby`). `GET /api/juegos/abierto` (igual para todos, CDN 15 s; lo pide cada minuto) y `POST /api/juegos/turno { code? }`
+  (solo con sesión o código guardado).
+- **Sin cuenta: su código por Palmstreet** — botón de la palmera «Código» en la fila y en cada lugar: abre su chat con el mensaje escrito
+  (extensión; el dueño presiona Enter) o lo copia; queda «Mandado ✓» (en ese navegador, por live). El link `/juegos#ABCD-EFGH` entra solo. El
+  código se recuerda en su navegador (`ohara-juego-codigo`) y con UNO sigue todos sus turnos del live (`playOfCode`: hasta 24 h después de jugar).
 - **La fila = la de las compras** (`turnQueue` en `lib/chests/tables.ts`: Rey → Yonko → VIP → quien compró primero, o donde lo acomodaste a
-  mano). Un lugar por persona; quien ya jugó una mesa en este live (o está en una) va detrás de los que no.
-- **«Llamar mesa»** (Studio → Juegos) sienta a los 4 primeros (mínimo 2) → `GameTable` `WAITING`: les sale «¡Te toca!» en /juegos (con cuenta
-  solo, sin cuenta con su código) → empieza sola con los 4 o «Empezar con N» → `PLAYING` (ahí se usan las fichas) → `DONE`. Quien no llegó
-  conserva su ficha («Que pase el siguiente»); cancelar no le cuesta nada a nadie; un lugar libre lo llena la siguiente compra.
-- **Qué se gana**: Berries por lugar (Ajustes, por juego; llegan solos, sin reclamar) y premios que el dueño le pone al 1.º (cartas o
-  productos de Studio → Juegos → Premios), antes o después de jugar. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
-- **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `LIVE_BROADCAST_SECRET`; se despliega A
-  MANO, ver su README). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que contestemos. Las reglas
-  (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
+  mano). Un lugar por persona; quien ya jugó una mesa en este live va detrás. Al empezar se usan las fichas; quien no llegó conserva la suya.
+- **Tamaño y lugar en el stream** (`StageClient`, `GameBox` `{x,y,width,height}` en el lienzo de 710×1265): arrastrar el recuadro o jalar una
+  esquina, o un tamaño hecho (`GAME_BOXES`); se guarda solo en la escena `chests` del overlay y OBS lo mueve al instante, también en plena
+  partida (sin recargar el juego). Los contadores y la fila se esconden solo si el juego les cae encima.
+- **Qué se gana**: Berries por lugar (Reglas; llegan solos, sin reclamar) y premios que el dueño le pone al 1.º (cartas o productos de
+  Premios), antes o después de jugar. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
+- **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `JUEGOS_SECRET`; se despliega A
+  MANO, ver su README; nunca con una partida en curso). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
+  contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. En OBS la mesa sale sola al llamarla y se quita después del podio.
+- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. En OBS la mesa sale sola al dar acceso y se quita después del podio.
 
 ### 🚂 El expreso del tesoro (`tren`)
 
@@ -1913,6 +1939,7 @@ MERCADOPAGO_ACCOUNT_N_TOKEN   # APP_USR-… de esa cuenta
 MERCADOPAGO_ACCOUNT_N_SECRET  # clave del webhook de esa app; URL: /api/payments/mercadopago/webhook?cuenta=N
 MERCADOPAGO_ACCOUNT_N_LABEL   # nombre que se ve (ej. «Cuenta de Ana»)
 JUEGOS_URL                  # dirección del worker ohara-juegos (mesas de 4; ver cloudflare-juegos/README.md)
+JUEGOS_SECRET               # llave solo de los juegos: el MISMO valor en Vercel y en el worker ohara-juegos (no es la del overlay)
 BANXICO_TOKEN               # opcional: FIX oficial de Banxico; sin él se usa open.er-api.com (gratis, diario)
 ```
 

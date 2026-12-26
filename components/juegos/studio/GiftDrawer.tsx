@@ -2,17 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { findPeople, personName as nameOf, usePeople, type Person } from "@/components/juegos/studio/people";
 import { chestApi, errorText, liveLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBanner, StudioButton, StudioField, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ChestBoard } from "@/lib/chests";
 import { GAMES, type GameKey } from "@/lib/chests/rules";
-
-type Person = { id: number; name: string; avatarUrl: string | null; identities: { key: string; label: string }[]; messages: number };
-
-const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^@+/, "").trim();
-const nameOf = (p: Person) => p.identities.find((i) => i.key.startsWith("ps:"))?.label.replace(/^@+/, "") ?? p.name;
 
 /** Dar fichas a quien yo elija: extra (cuenta como cualquiera) o desempate (solo decide entre empatados). */
 export function GiftDrawer({
@@ -30,7 +26,7 @@ export function GiftDrawer({
   onClose: () => void;
   onDone: (notice: string) => void;
 }) {
-  const [people, setPeople] = useState<Person[] | null>(null);
+  const { people, failed } = usePeople(open);
   const [source, setSource] = useState<"extra" | "tiebreak">("extra");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<Person[]>([]);
@@ -43,21 +39,9 @@ export function GiftDrawer({
     setQuery("");
     setSource("extra");
     setError(null);
-    fetch("/api/admin/customers?mode=search", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("No se pudieron cargar los clientes"))))
-      .then((json) => setPeople(json.customers))
-      .catch((e) => setError(errorText(e)));
   }, [open]);
 
-  const found = useMemo(() => {
-    const q = fold(query);
-    if (q.length < 2 || !people) return [];
-    const taken = new Set(chosen.map((p) => p.id));
-    return people
-      .filter((p) => !taken.has(p.id) && [p.name, ...p.identities.map((i) => i.label)].some((text) => fold(text).includes(q)))
-      .sort((a, b) => Number(fold(nameOf(b)).startsWith(q)) - Number(fold(nameOf(a)).startsWith(q)) || b.messages - a.messages)
-      .slice(0, 8);
-  }, [people, query, chosen]);
+  const found = useMemo(() => findPeople(people, query, new Set(chosen.map((p) => p.id))), [people, query, chosen]);
 
   const give = async () => {
     setBusy(true);
@@ -121,7 +105,7 @@ export function GiftDrawer({
                 </button>
               ))
             ) : (
-              <span className="px-3 py-2.5 text-xs text-st-subtle">{people ? "Nadie con ese nombre en Clientes" : "Buscando…"}</span>
+              <span className="px-3 py-2.5 text-xs text-st-subtle">{failed ? "No se pudieron cargar los clientes" : people ? "Nadie con ese nombre en Clientes" : "Buscando…"}</span>
             )}
           </div>
         ) : null}

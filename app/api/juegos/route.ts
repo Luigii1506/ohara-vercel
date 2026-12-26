@@ -26,7 +26,7 @@ export async function GET() {
   const [plays, linked, turn] = await Promise.all([
     customerId ? playsOfCustomer(customerId) : [],
     linkedPalmstreetOf(customerId),
-    customerId && isTableGame(open.game) ? turnOf(customerId, open.game) : null,
+    customerId && isTableGame(open.game) ? turnOf(customerId, open.game, true) : null,
   ]);
   return json({ open, mine: { plays, linked: linked.length > 0, turn } });
 }

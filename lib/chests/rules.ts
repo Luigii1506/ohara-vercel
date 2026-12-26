@@ -72,6 +72,8 @@ export function readOptions(raw: unknown): GameOptions {
 }
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
 export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"] as const;
+/** Cómo se llama un lugar de la mesa de prueba mientras no se elija a nadie. */
+export const testName = (color: number) => `Jugador ${color + 1}`;
 
 /** La ruta de la carta en el tren: qué tan difícil (lo que cambia está en RUTA de tren-reglas.js). */
 export type PrizeLevel = 1 | 2 | 3;

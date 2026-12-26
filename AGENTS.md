@@ -691,7 +691,13 @@ Son juegos propios: ni personajes ni escenarios de One Piece ni de otros juegos.
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. En OBS la mesa sale sola al dar acceso y se quita después del podio.
+- **Un link, un teléfono** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo link»): la sala guarda qué teléfono entró
+  primero a cada lugar (`locks`; el teléfono manda `d` = `localStorage["ohara-juego-telefono"]`) y a cualquier otro le cierra con 4003
+  («Este lugar ya lo tiene otro teléfono»), aunque el primero se haya desconectado. Con su CUENTA sí puede pasarse a otro teléfono (`o` en
+  la llave). Studio → ícono de teléfono en el lugar = liberarlo (`table_free` → `/free`), también a media partida. Escribir su `!jugar`
+  también le da llave nueva mientras la tanda espera.
+- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
+  pone el nombre y la foto de un cliente, o un nombre escrito: solo es lo que se ve; el link no cambia. En OBS la mesa sale sola al dar acceso y se quita después del podio.
 
 ### 🚂 El expreso del tesoro (`tren`)
 

@@ -25,6 +25,8 @@ La sala NO empieza sola (a menos que `auto` sea true): Ohara le dice `/start` (c
 ganador) y `/cancel`. En pausa nadie puede jugar y el reloj no corre; una pausa olvidada 2 horas termina la partida. No subas el worker con
 una partida en curso.
 
+Cada lugar es del primer teléfono que entra (`locks`); Ohara lo suelta con `/free`.
+
 ## Un juego nuevo
 
 1. Reglas puras en `public/juegos/<juego>/<juego>-reglas.js` y en `GAMES` de `src/index.ts`:

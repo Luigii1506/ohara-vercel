@@ -262,11 +262,11 @@ export async function gameSign() {
 }
 export type GameSign = Awaited<ReturnType<typeof gameSign>>;
 
-export async function gameNoticeOf(customerId: number): Promise<GameNotice | null> {
+export async function gameNoticeOf(customerId: number, own = false): Promise<GameNotice | null> {
   const open = await openGame();
   if (!open.online) return null;
   if (isTableGame(open.game)) {
-    const turn = await turnOf(customerId, open.game);
+    const turn = await turnOf(customerId, open.game, own);
     return turn.table ? { kind: "table", ...turn.table } : turn.ahead === null ? null : { kind: "queue", ahead: turn.ahead };
   }
   const play = await prisma.chestPlay.findFirst({ where: { customerId, game: open.game, voidedAt: null, status: { not: "DONE" } }, orderBy: [{ status: "asc" }, { id: "asc" }], select: { code: true } });

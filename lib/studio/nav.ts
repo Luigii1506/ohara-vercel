@@ -61,6 +61,7 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     hint: "Prender el juego, armar cada tanda y controlarla, sus reglas, cómo se ve en el stream y los premios",
     tabs: [
       { href: "/studio/juegos", label: "Jugar" },
+      { href: "/studio/juegos/personas", label: "Personas" },
       { href: "/studio/juegos/reglas", label: "Reglas" },
       { href: "/studio/juegos/stream", label: "En el stream", short: "Stream" },
       { href: "/studio/juegos/cartas", label: "Premios" },

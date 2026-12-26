@@ -6,13 +6,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Play, Radio, Users } from "lucide-react";
 import { ChestPlays, LinkHint } from "@/components/juegos/ChestPlays";
+import { ChatDoor, forgetDoor } from "@/components/juegos/ChatDoor";
 import { CodeForm } from "@/components/juegos/CodeForm";
 import { forgetCode, rememberCode, savedCode } from "@/components/juegos/code";
+import { TurnAlert, followTurnHere } from "@/components/juegos/TurnAlert";
 import { useLobby } from "@/components/juegos/useLobby";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { PageBand, Skeleton } from "@/components/oh";
 import { PENDING_REWARDS_KEY } from "@/components/oh/shell/PendingRewards";
-import { ShopShell, btnInk } from "@/components/shop/kit";
+import { ShopShell, btnGhost, btnInk } from "@/components/shop/kit";
 import type { MyChestPlay, OpenGame } from "@/lib/chests";
 import { GAMES, isTableGame, normalizeCode, playHref } from "@/lib/chests/rules";
 import type { MyTurn } from "@/lib/chests/tables";
@@ -20,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * /juegos — jugar los juegos de Ohara chan (dueño 2026-12-25; siempre está en «Más»). Solo se juega el que el dueño abrió y solo durante
- * el live; la ficha que no se usó sirve para otro. Con cuenta sale solo; sin cuenta, con el código. El link que manda el dueño es
+ * el live; la ficha que no se usó sirve para otro. Con cuenta sale solo; sin cuenta, escribiendo «!jugar 4821» en el chat del live (`ChatDoor`) o con un código. El link que manda el dueño es
  * /juegos#ABCD-EFGH: ya trae el código (va después del # para que no quede en ningún registro) y, si es de mesa, entra solo. El navegador
  * lo recuerda (`code.ts`): si cierra la página, aquí y en el ícono de arriba (`GameButton`) sigue su turno.
  *   · De una persona: «Jugar» en grande.
@@ -35,7 +37,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   const [open, setOpen] = useState(initial);
   const [mine, setMine] = useState<Mine | null>(null);
   /** Entró con código a un juego de mesa: se sigue su turno sin cuenta. */
-  const [guest, setGuest] = useState<{ code: string; turn: MyTurn | null } | null>(null);
+  const [guest, setGuest] = useState<{ code: string; name: string; turn: MyTurn | null } | null>(null);
   /** El código que traía el link, si no se pudo entrar solo con él. */
   const [linkCode, setLinkCode] = useState<string | null>(null);
   const signedIn = status === "authenticated";
@@ -44,9 +46,13 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
     async (code: string) => {
       const res = await fetch("/api/juegos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
       const json = await res.json().catch(() => ({}));
-      if (res.status === 404) forgetCode(code);
+      if (res.status === 404) {
+        forgetCode(code);
+        // Entró desde otro teléfono o se la quitaron: aquí ya no es nadie.
+        setGuest((now) => (now?.code === code ? null : now));
+      }
       if (!res.ok) throw new Error(json.error || tx("Algo falló", "Something went wrong"));
-      return json as { open: OpenGame; game: MyChestPlay["game"]; status: MyChestPlay["status"]; turn: MyTurn | null };
+      return json as { open: OpenGame; game: MyChestPlay["game"]; name: string; status: MyChestPlay["status"]; turn: MyTurn | null };
     },
     [tx],
   );
@@ -59,7 +65,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
       if (isTableGame(next.game)) {
         if (next.status === "DONE" && !next.turn?.table && next.turn?.ahead == null) throw new Error(tx("Esa ficha ya se usó.", "That token was already used."));
         rememberCode(code);
-        setGuest({ code, turn: next.turn });
+        setGuest({ code, name: next.name, turn: next.turn });
         setLinkCode(null);
         return;
       }
@@ -80,7 +86,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
         .then((next) => {
           if (!isTableGame(next.game) || (next.status === "DONE" && !next.turn?.table && next.turn?.ahead == null)) return;
           rememberCode(code);
-          setGuest({ code, turn: next.turn });
+          setGuest({ code, name: next.name, turn: next.turn });
           setLinkCode(null);
         })
         .catch(() => null); // con el link, el formulario ya trae el código y ahí se ve qué pasó
@@ -97,7 +103,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
       if (guestCode) {
         const next = await askCode(guestCode);
         setOpen(next.open);
-        setGuest({ code: guestCode, turn: next.turn });
+        setGuest({ code: guestCode, name: next.name, turn: next.turn });
       }
       const res = await fetch("/api/juegos", { cache: "no-store" });
       if (!res.ok) throw new Error();
@@ -137,10 +143,19 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
     };
   }, [called, tx]);
 
+  /** «¿No eres tú?»: este teléfono deja de seguir a esa persona. */
+  const leave = () => {
+    if (!guest) return;
+    forgetCode(guest.code);
+    forgetDoor();
+    setGuest(null);
+    void followTurnHere(null).catch(() => null);
+  };
+
   const fromLink = linkCode !== null;
-  const codeForm = (
-    <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
-      <CodeForm key={linkCode ?? ""} code={linkCode} onEnter={enter} />
+  const codeForm = (folded: boolean) => (
+    <div className="flex flex-col rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
+      <CodeForm key={linkCode ?? ""} code={linkCode} folded={folded} onEnter={enter} />
     </div>
   );
 
@@ -152,12 +167,14 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   const shown = GAMES[pending[0]?.game ?? game];
   const loading = status === "loading" || (signedIn && !mine);
   const has = Boolean(turn || pending.length);
+  // Todavía no sabemos quién es en Palmstreet: entra escribiendo en el chat.
+  const door = open.online && !fromLink && !has && !guest && !mine?.linked;
   return (
     <ShopShell>
       <PageBand title={tx("Juegos", "Games")} description={tx("Gana una ficha en el live y juega con Ohara chan.", "Get a token in the live and play with Ohara chan.")} />
       <main className="mx-auto grid w-full max-w-7xl gap-6 px-4 pb-16 pt-2 md:grid-cols-[minmax(0,440px)_minmax(0,560px)] md:gap-10 md:px-8 md:pt-4">
-        {/* En celular, lo que ya puedes jugar va antes que el dibujo. */}
-        <div className={cn("flex flex-col gap-3", has && !loading && "max-md:order-2")}>
+        {/* En celular, jugar o entrar va antes que el dibujo. */}
+        <div className={cn("flex flex-col gap-3", (has || door || fromLink) && !loading && "max-md:order-2")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={shown.cover} alt="" width={960} height={960} className="aspect-[16/9] w-full rounded-oh-card object-cover md:aspect-square" />
           <div className="flex flex-col gap-1">
@@ -166,25 +183,40 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          {fromLink ? codeForm : null}
+          {fromLink ? codeForm(false) : null}
           {loading ? (
             <Skeleton className="h-36 w-full rounded-oh-card" />
           ) : (
             <>
-              {turn ? <TurnCard turn={turn} online={open.online} /> : null}
+              {turn ? <TurnCard turn={turn} online={open.online} code={live(guest?.turn) ? guest!.code : null} /> : null}
+              {guest ? (
+                <p className="text-[15px] text-oh-subtle">
+                  {tx("Entraste como ", "You’re in as ")}
+                  <b className="font-semibold text-oh-ink">@{guest.name.replace(/^@+/, "")}</b>
+                  {" · "}
+                  <button type="button" onClick={leave} className="font-semibold text-oh-heading underline underline-offset-4">
+                    {tx("¿No eres tú?", "Not you?")}
+                  </button>
+                </p>
+              ) : null}
               {pending.length ? <NextPlay play={pending[0]} count={pending.length} online={open.online} /> : null}
+              {door ? (
+                <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
+                  <ChatDoor onEnter={enter} />
+                </div>
+              ) : null}
               {status === "unauthenticated" && !fromLink && !guest ? (
                 <section className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
                   <div className="flex flex-col gap-1">
-                    <h2 className="text-lg font-semibold text-oh-heading">{tx("¿Ya tienes una ficha?", "Already have a token?")}</h2>
-                    <p className="text-[15px] text-oh-subtle">{tx("Entra con tu cuenta y te sale aquí, sin código.", "Sign in and it shows up here, no code needed.")}</p>
+                    <h2 className="text-lg font-semibold text-oh-heading">{tx("¿Tienes cuenta en Ohara?", "Have an Ohara account?")}</h2>
+                    <p className="text-[15px] text-oh-subtle">{tx("Con tu Palmstreet vinculado, tus fichas salen aquí solas.", "With your Palmstreet linked, your tokens show up here on their own.")}</p>
                   </div>
-                  <Link href="/login?callbackUrl=%2Fjuegos" className={cn(btnInk, "h-12")}>
+                  <Link href="/login?callbackUrl=%2Fjuegos" className={cn(door ? btnGhost : btnInk, "h-12")}>
                     {tx("Entrar", "Sign in")}
                   </Link>
                 </section>
               ) : null}
-              {fromLink || has ? null : codeForm}
+              {fromLink || has || guest ? null : codeForm(door)}
               {has ? null : <HowToGet open={open} />}
               {mine && !mine.linked ? <LinkHint /> : null}
               {rest.length ? (
@@ -195,7 +227,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                   <ChestPlays plays={rest} limit={6} locked={!open.online} />
                 </section>
               ) : null}
-              {!fromLink && has && !guest ? codeForm : null}
+              {!fromLink && has && !guest ? codeForm(true) : null}
             </>
           )}
         </div>
@@ -205,7 +237,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
 }
 
 /** Juego de mesa: «¡Te toca!» o su lugar en la fila. */
-function TurnCard({ turn, online }: { turn: MyTurn; online: boolean }) {
+function TurnCard({ turn, online, code }: { turn: MyTurn; online: boolean; /** Sin cuenta: con qué código entró. */ code: string | null }) {
   const { tx } = useI18n();
   const box = "flex flex-col gap-4 rounded-oh-card border p-4 shadow-oh-card md:p-5";
   if (turn.table)
@@ -245,6 +277,7 @@ function TurnCard({ turn, online }: { turn: MyTurn; online: boolean }) {
           {turn.fichas > 1 ? tx(` · tienes ${turn.fichas} fichas`, ` · you have ${turn.fichas} tokens`) : ""}
         </p>
       ) : null}
+      {online ? <TurnAlert code={code} /> : null}
     </section>
   );
 }
@@ -302,7 +335,7 @@ function HowToGet({ open }: { open: OpenGame }) {
     );
   const steps = [
     tx("Compra en nuestro live de Palmstreet. Cada sobre participante te da 1 ficha.", "Buy in our Palmstreet live. Each participating pack gives you 1 token."),
-    tx("Tu ficha sale aquí si vinculaste tu Palmstreet. Si no, juega con tu código.", "Your token shows up here if you linked your Palmstreet. If not, play with your code."),
+    tx("Tu ficha sale aquí si vinculaste tu Palmstreet. Si no, entra escribiendo tu número en el chat.", "Your token shows up here if you linked your Palmstreet. If not, get in by typing your number in the chat."),
     GAMES[open.game].goal[lang],
   ];
   return (

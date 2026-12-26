@@ -1,7 +1,9 @@
 import { randomBytes, randomInt } from "crypto";
 import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { enteredByChat } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
+import { syncNotice } from "@/lib/chests/notice";
 import { chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
@@ -10,6 +12,7 @@ import { closeRoom, pauseRoom, pingLobby, readRoom, roomToken, roomsReady, setRo
 import { GAMES, gameOf, isTableGame, readBerries, readOptions, tableHref, type GameKey, type GameOptions, type PrizeCard } from "@/lib/chests/rules";
 import { autoQueueKey, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
 import { getVipMatcher } from "@/lib/live-stream/vips";
+import { notifyTurn } from "@/lib/push/gameTurn";
 
 /**
  * Juegos de mesa: hasta 4 personas a la vez, cada quien en su teléfono (dueño 2026-12-25). La partida corre en Cloudflare
@@ -48,6 +51,8 @@ export type Turn = {
   /** Está en una mesa ahorita (y le quedan más fichas): se forma detrás, como si ya hubiera jugado. */
   seated: boolean;
   hasAccount: boolean;
+  /** Entró escribiendo su número en el chat (lib/chests/door.ts). */
+  byChat: boolean;
   palmstreet: { userId: string; username: string } | null;
 };
 
@@ -66,7 +71,7 @@ export async function turnQueue(game: GameKey): Promise<Turn[]> {
   if (!plays.length) return [];
   const ids = Array.from(new Set(plays.map((p) => p.customerId)));
   const orderIds = plays.map((p) => p.orderId).filter((id): id is number => id !== null);
-  const [customers, orders, played, isVip, rankOf] = await Promise.all([
+  const [customers, orders, played, isVip, rankOf, byChat] = await Promise.all([
     prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } } }),
     prisma.liveStreamOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, createdAt: true, queueKey: true } }),
     prisma.chestPlay.findMany({
@@ -75,6 +80,7 @@ export async function turnQueue(game: GameKey): Promise<Turn[]> {
     }),
     getVipMatcher(),
     getQueueRankMatcher(),
+    enteredByChat(ids),
   ]);
   const orderOf = new Map(orders.map((o) => [o.id, o]));
   return customers
@@ -100,6 +106,7 @@ export async function turnQueue(game: GameKey): Promise<Turn[]> {
         played: played.filter((p) => p.customerId === c.id && p.status === "DONE").length,
         seated: played.some((p) => p.customerId === c.id && p.status !== "DONE"),
         hasAccount: c.identities.some((i) => i.key.startsWith("u:")),
+        byChat: byChat.has(c.id),
         palmstreet: ps ? { userId: ps.userId!, username: ps.username } : null,
         key: manual.length ? Math.min(...manual) : Math.min(...auto),
       };
@@ -142,6 +149,7 @@ async function drop(table: GameTable) {
     prisma.chestPlay.updateMany({ where: { tableId: table.id, status: { in: ["READY", "PLAYING"] } }, data: { status: "READY", tableId: null, startedAt: null, seenAt: null } }),
     prisma.gamePrize.updateMany({ where: { tableId: table.id, status: "HELD" }, data: { status: "AVAILABLE", tableId: null } }),
   ]);
+  if (table.status === "WAITING" && !table.test) await noticeOver();
 }
 
 /** `chosen` = a quién eligió el dueño, lugar por lugar (null = ese queda libre); vacío = los primeros de la fila. */
@@ -175,8 +183,18 @@ export async function callTable(rawGame: unknown, chosen: unknown) {
     throw error;
   }
   await chestsStarted().catch((error) => console.error("[juegos] OBS", error));
-  await pingLobby();
+  await announce(table, seats, seats, true);
 }
+
+/** Que se enteren: sus teléfonos, la notificación de los que entran y el aviso del stream. Si algo falla, la tanda sigue. */
+async function announce(table: GameTable, seats: Seat[], added: Seat[], called = false) {
+  await Promise.all([
+    pingLobby(),
+    added.length ? notifyTurn(table, added.map((s) => s.customerId!)).catch((error) => console.error("[juegos] notificación", error)) : null,
+    syncNotice({ game: gameOf(table.game), people: seats.map((s) => ({ name: s.name, avatar: s.avatarUrl })) }, called).catch((error) => console.error("[juegos] aviso", error)),
+  ]);
+}
+const noticeOver = () => syncNotice(null).catch((error) => console.error("[juegos] aviso", error));
 
 async function waiting(id: unknown) {
   const table = await prisma.gameTable.findUnique({ where: { id: Math.floor(Number(id)) || 0 } });
@@ -194,7 +212,16 @@ async function reseat(table: GameTable, seats: Seat[], out: Seat[], added: Seat[
     if (added.length && !(await reserve(tx, table.id, added))) throw new ChestError("La fila cambió justo ahora. Intenta otra vez.");
   });
   await arm({ ...table, seats: json(seats) as Prisma.JsonValue }, seats);
-  await pingLobby();
+  await announce(table, seats, added);
+}
+
+/** Su lugar cambia de llave: el teléfono que la tenía deja de servir (lib/chests/door.ts). */
+export async function rekeySeat(customerId: number) {
+  const open = await prisma.gameTable.findMany({ where: { status: "WAITING", test: false } });
+  for (const table of open) {
+    const seats = readSeats(table.seats);
+    if (seats.some((s) => s.customerId === customerId)) await reseat(table, seats.map((s) => (s.customerId === customerId ? { ...s, k: newKey() } : s)), [], []);
+  }
 }
 
 /** Los que siguen para los lugares vacíos. */
@@ -304,23 +331,24 @@ export async function testTable(rawGame: unknown) {
 /** Va a empezar con estos lugares: se usan sus fichas. Repetirlo no hace nada. */
 export async function beginTable(id: number, present: string[]) {
   const liveId = await liveNow();
-  await prisma.$transaction(async (tx) => {
+  const test = await prisma.$transaction(async (tx) => {
     const table = await tx.gameTable.findUnique({ where: { id } });
-    if (table?.status === "PLAYING") return;
+    if (table?.status === "PLAYING") return true;
     if (table?.status !== "WAITING") throw new ChestError("Esa mesa se canceló.");
     const all = readSeats(table.seats);
     const seats = present.map((k) => all.find((s) => s.k === k)).filter((s): s is Seat => Boolean(s));
     const now = new Date();
     const mine = await tx.gameTable.updateMany({ where: { id, status: "WAITING" }, data: { status: "PLAYING", startedAt: now, seats: json(seats) } });
     if (!mine.count) throw new ChestError("Esa mesa cambió justo ahora.");
-    if (table.test) return;
+    if (table.test) return true;
     for (const seat of seats) {
       const used = await tx.chestPlay.updateMany({ where: { id: seat.playId!, tableId: id, status: "READY", voidedAt: null }, data: { status: "PLAYING", startedAt: now, seenAt: now, liveId } });
       if (!used.count) throw new ChestError(`La ficha de @${seat.name} ya no sirve (compra cancelada). Cámbialo por el que sigue.`);
     }
     await tx.chestPlay.updateMany({ where: { tableId: id, status: "READY" }, data: { tableId: null } });
+    return false;
   });
-  await pingLobby();
+  await Promise.all([pingLobby(), test ? null : noticeOver()]);
 }
 
 /** Terminó: lugares, Berries y premios. Repetirlo no paga dos veces. */

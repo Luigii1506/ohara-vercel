@@ -116,6 +116,10 @@ export const normalizeCode = (raw: unknown) => {
 };
 export const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
+/** Entrar desde el chat de Palmstreet (lib/chests/door.ts). */
+export const DOOR_COMMAND = "!jugar";
+export const DOOR_CODE_RE = /^\s*!\s*jugar\s*#?\s*(\d{4})(?!\d)/i;
+
 /** La página de cada juego (public/juegos/): jugar con un código, ver una partida (Studio) o probar sin guardar. */
 const page = (game: GameKey) => `/juegos/${game}/index.html`;
 /** Una mesa: `token` dice quién juega o que solo mira (lib/chests/room.ts). */
@@ -251,6 +255,23 @@ export function readOnAir(raw: unknown): ChestsOnAir {
     name: typeof r.name === "string" ? r.name : "",
     queued: r.queued === true,
     cursor: typeof r.cursor === "string" ? r.cursor : null,
+  };
+}
+/** El aviso «¡Les toca!» (lib/chests/notice.ts): a quién se llama o, sin nadie, la invitación a jugar. */
+export const GAME_NOTICE_SCENE_ID = "gamecall";
+export type GameNoticeOnAir = {
+  /** Sale solo al darles acceso. */
+  auto: boolean;
+  game: GameKey;
+  people: { name: string; avatar: string | null }[];
+};
+export function readNotice(raw: unknown): GameNoticeOnAir {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const people = Array.isArray(r.people) ? (r.people as Record<string, unknown>[]) : [];
+  return {
+    auto: r.auto !== false,
+    game: gameOf(r.game),
+    people: people.slice(0, 8).flatMap((p) => (typeof p?.name === "string" ? [{ name: p.name, avatar: typeof p.avatar === "string" ? p.avatar : null }] : [])),
   };
 }
 /** El juego dentro del overlay: sin botones, avisa cuando está listo y cuando terminó. */

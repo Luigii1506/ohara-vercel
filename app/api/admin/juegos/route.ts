@@ -1,19 +1,25 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
+import { setNotice } from "@/lib/chests/notice";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
+import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { callTable, cancelTable, moveSeat, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
-import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, removePlay, saveChestSettings, watchPlay } from "@/lib/chests";
+import { ChestError, chestBoard, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
 
 /**
  * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
  *   GET ?live=<liveId>&game=<juego> → tabla del live, fila y mesas, ajustes y lives con partidas
  *   GET ?setup=1         → solo los ajustes y cómo está en OBS (pestañas «Reglas» y «En el stream»)
  *   GET ?prizes=1        → cartas de premio: las que quedan y las que ya se ganaron
+ *   GET ?people=1&live=<liveId|all>&game= → todas las personas del juego y cómo van (pestaña «Personas»)
+ *   GET ?person=<cliente>&game= → una persona: sus fichas una por una
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
  *   GET ?product=<texto> → qué productos recientes atrapa ese texto
  *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id }
+ *           | take { customerId, game } (quitarle una ficha) | restore { id } (deshacer)
+ *           | notice { show, auto } → el aviso «¡Les toca!» del stream (lib/chests/notice.ts)
  *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
  *           | prize_give { prizeId, playId } → premios físicos (lib/chests/prizes.ts)
  *           | table_call { game, customerIds } | table_test { game } | table_start { id } | table_pause { id, stop } | table_cancel { id }
@@ -40,6 +46,8 @@ export async function GET(request: NextRequest) {
       return play ? json({ play }) : json({ error: "Esa partida no existe" }, 404);
     }
     if (params.has("product")) return json({ products: await previewProduct(params.get("product") ?? "") });
+    if (params.has("people")) return json(await peopleBoard(params.get("live"), params.get("game")));
+    if (params.has("person")) return json(await personBoard(Math.floor(Number(params.get("person"))) || 0, params.get("game")));
     if (params.has("prizes")) return json(await prizes());
     if (params.has("setup")) return json({ settings: await getChestSettings(), onAir: await chestsOnAir() });
     return json(await chestBoard(params.get("live"), params.get("game")));
@@ -59,6 +67,13 @@ export async function POST(request: NextRequest) {
       case "remove":
         await removePlay(Math.floor(Number(body.id)));
         return json({ ok: true });
+      case "take":
+        return json({ id: await takePlay(body.customerId, body.game) });
+      case "restore":
+        await restorePlay(Math.floor(Number(body.id)));
+        return json({ ok: true });
+      case "notice":
+        return json({ notice: await setNotice({ show: body.show, auto: body.auto }) });
       case "prize_add":
         await addPrize(body);
         return json(await prizes());

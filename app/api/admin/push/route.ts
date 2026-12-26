@@ -12,7 +12,7 @@ import { savePushSettings } from "@/lib/push/settings";
  *   GET ?view=people&q=         → personas con notificaciones (y cuántos teléfonos sin cuenta)
  *   GET ?view=person&userId=N   → sus teléfonos, lo que le llegó y su recordatorio de Berries de ahorita
  *   POST op: send { title, body, titleEn?, bodyEn?, url, image?, audience: all | accounts | test | user, userId? }
- *            berry_test { userId } · settings { berries?, prompt? }
+ *            berry_test { userId } · settings { berries?, game?, prompt? }
  */
 
 const NO_STORE = { "Cache-Control": "no-store" };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BellRing, Coins } from "lucide-react";
+import { BellRing, Coins, Gamepad2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { berryReminder, normalizePushSettings, type PushSettings } from "@/lib/push/rules";
 import type { PushOverview } from "@/lib/push/campaigns";
@@ -23,7 +23,7 @@ import { pct, pushPost, shortDate } from "@/components/studio/push/shared";
 
 /**
  * Studio → Notificaciones → Automáticas: el recordatorio de Berries (prendido, horario de CADA quien, urgentes, si
- * cuenta el diario, mínimo) y el aviso «¿Te avisamos?» de la app instalada. Se guarda solo (sin botón «Guardar»).
+ * cuenta el diario, mínimo), «¡Te toca!» de los juegos y el aviso «¿Te avisamos?» de la app instalada. Se guarda solo (sin botón «Guardar»).
  */
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -208,6 +208,25 @@ export function AutoView({ data, onSaved }: { data: PushOverview | null; onSaved
       ) : (
         <StudioBanner tone="neutral">Cuando salga el primer recordatorio automático, aquí verás a cuántos les llegó y cuántos lo abrieron.</StudioBanner>
       )}
+
+      <StudioCard>
+        <StudioCardHeader
+          icon={Gamepad2}
+          title="«¡Te toca!» en los juegos"
+          description="Al darles acceso a una tanda, a quien tenga notificaciones. Al tocarla se abre Juegos para entrar."
+          actions={
+            <StudioSegmented<"on" | "off">
+              size="xs"
+              value={settings.game.enabled ? "on" : "off"}
+              onChange={(v) => change("game", { enabled: v === "on" })}
+              options={[
+                { value: "on", label: "Prendido" },
+                { value: "off", label: "Apagado" },
+              ]}
+            />
+          }
+        />
+      </StudioCard>
 
       <StudioCard>
         <StudioCardHeader

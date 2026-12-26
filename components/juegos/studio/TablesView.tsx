@@ -14,7 +14,6 @@ import { StudioBadge, StudioBanner, StudioButton, StudioCard, StudioCardHeader, 
 import type { ChestBoard } from "@/lib/chests";
 import { DICE_MODES, GAMES, SEAT_COLORS } from "@/lib/chests/rules";
 import type { TablesBoard, Turn } from "@/lib/chests/tables";
-import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,6 +45,7 @@ export function TablesView({
   onObs,
   onWatch,
   onCall,
+  onPerson,
   sent,
 }: {
   board: ChestBoard;
@@ -59,6 +59,8 @@ export function TablesView({
   onObs: (tableId: number | null) => void;
   onWatch: (title: string, src: string) => void;
   onCall: (target: CallTarget) => void;
+  /** Ver todo de alguien (PersonDrawer): se toca su nombre. */
+  onPerson: (customerId: number) => void;
   /** A quién ya se le mandó su código (este navegador). */
   sent: Set<number>;
 }) {
@@ -144,6 +146,7 @@ export function TablesView({
       onWatch={() => onWatch(table.test ? "Mesa de prueba" : "Tanda en vivo", table.watch)}
       onPrize={() => setPrizeFor(table)}
       onCall={onCall}
+      onPerson={onPerson}
       sent={sent}
       onChoose={(color) => setSpot({ group: String(table.id), color })}
       onNext={waiting || preparing ? undefined : () => setPreparing(true)}
@@ -168,7 +171,7 @@ export function TablesView({
                       <>
                         <Avatar url={turn.avatarUrl} name={turn.name} size={32} />
                         <div className="flex min-w-0 flex-1 flex-col">
-                          <Name id={turn.customerId} name={turn.name} />
+                          <Name id={turn.customerId} name={turn.name} onOpen={onPerson} />
                           <span className="truncate text-xs text-st-subtle">{turnNote(turn)}</span>
                         </div>
                         <StudioIconButton label={`Mover o cambiar a @${turn.name}`} onClick={() => setSpot({ group: PICK, color: i })}>
@@ -209,7 +212,7 @@ export function TablesView({
                   ) : queue.length < min ? (
                     <b className="text-st-warn-ink">Faltan personas con ficha: se necesitan {min}.</b>
                   ) : (
-                    "Con cuenta les sale «¡Te toca!» y entran directo. A quien no tiene cuenta le mandas su código en el siguiente paso."
+                    "Con cuenta, o si entraron por el chat, les sale «¡Te toca!». A los demás les mandas su código en el siguiente paso."
                   )}
                 </p>
               </div>
@@ -236,7 +239,7 @@ export function TablesView({
                       <li key={seat.color} className="flex items-center gap-2 text-sm">
                         <span className={cn("w-4 shrink-0 font-semibold tabular-nums", seat.place === 1 ? "text-st-gold-ink" : "text-st-subtle")}>{seat.place}</span>
                         <Avatar url={seat.avatarUrl} name={seat.name} size={24} />
-                        <Name id={seat.customerId} name={seat.name} />
+                        <Name id={seat.customerId} name={seat.name} onOpen={onPerson} />
                         <span className="ml-auto shrink-0 text-xs tabular-nums text-st-subtle">
                           {score(game, seat.score)}
                           {seat.berries ? ` · +${seat.berries} ฿` : ""}
@@ -258,8 +261,8 @@ export function TablesView({
           {queue.length ? (
             <ol className="max-h-[560px] divide-y divide-st-border-soft overflow-y-auto">
               {queue.map((turn, i) => (
-                <QueueRow key={turn.customerId} turn={turn} at={i + 1} marked={picking && seated.has(turn.customerId)} grip={target !== null && !seated.has(turn.customerId)}>
-                  {turn.hasAccount ? null : <SendCode name={turn.name} account={false} sent={sent.has(turn.customerId)} busy={busy} onClick={() => onCall(turn)} />}
+                <QueueRow key={turn.customerId} turn={turn} at={i + 1} marked={picking && seated.has(turn.customerId)} grip={target !== null && !seated.has(turn.customerId)} onPerson={onPerson}>
+                  {turn.hasAccount || turn.byChat ? null : <SendCode name={turn.name} account={false} sent={sent.has(turn.customerId)} busy={busy} onClick={() => onCall(turn)} />}
                   {target && !seated.has(turn.customerId) ? (
                     <StudioIconButton label={`Meter a @${turn.name} a la tanda`} disabled={busy} onClick={() => bring(turn)}>
                       <Plus className="h-4 w-4" />
@@ -401,7 +404,7 @@ function Rules({ board }: { board: ChestBoard }) {
   );
 }
 
-function QueueRow({ turn, at, marked, grip, children }: { turn: Turn; at: number; marked?: boolean; grip: boolean; children?: React.ReactNode }) {
+function QueueRow({ turn, at, marked, grip, onPerson, children }: { turn: Turn; at: number; marked?: boolean; grip: boolean; onPerson: (customerId: number) => void; children?: React.ReactNode }) {
   const drag = useDraggable({ id: `fila:${turn.customerId}`, data: { customerId: turn.customerId, name: turn.name, avatarUrl: turn.avatarUrl }, disabled: !grip });
   return (
     <li className={cn("flex items-center gap-2 py-2.5 pl-4 pr-3", marked && "bg-st-gold/[0.07]", drag.isDragging && "opacity-40")}>
@@ -414,7 +417,7 @@ function QueueRow({ turn, at, marked, grip, children }: { turn: Turn; at: number
       <span className={cn("w-4 shrink-0 text-sm font-semibold tabular-nums text-st-subtle", grip && "xl:hidden")}>{at}</span>
       <Avatar url={turn.avatarUrl} name={turn.name} size={28} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Name id={turn.customerId} name={turn.name} />
+        <Name id={turn.customerId} name={turn.name} onOpen={onPerson} />
         <span className="truncate text-xs text-st-subtle">{turnNote(turn)}</span>
       </div>
       {children}
@@ -455,11 +458,11 @@ function Winner({ table, busy, onPrize }: { table: Table; busy: boolean; onPrize
   );
 }
 
-function Name({ id, name }: { id: number | null; name: string }) {
+function Name({ id, name, onOpen }: { id: number | null; name: string; onOpen: (customerId: number) => void }) {
   return id ? (
-    <Link href={customerHref(id)} className="min-w-0 truncate text-sm font-medium text-st-ink hover:underline">
+    <button type="button" onClick={() => onOpen(id)} className="min-w-0 max-w-full self-start truncate text-left text-sm font-medium text-st-ink hover:underline">
       @{name}
-    </Link>
+    </button>
   ) : (
     <span className="min-w-0 truncate text-sm font-medium text-st-ink">{name}</span>
   );
@@ -502,6 +505,7 @@ function OpenTable({
   onWatch,
   onPrize,
   onCall,
+  onPerson,
   onChoose,
   onNext,
   sent,
@@ -519,6 +523,7 @@ function OpenTable({
   onWatch: () => void;
   onPrize: () => void;
   onCall: (target: CallTarget) => void;
+  onPerson: (customerId: number) => void;
   /** Mover, cambiar o llenar el lugar de ese color. */
   onChoose: (color: number) => void;
   sent: Set<number>;
@@ -535,7 +540,11 @@ function OpenTable({
     const code = board.rows.find((r) => r.customerId === seat.customerId)?.plays.find((p) => p.status === "READY")?.code;
     return code ? { customerId: seat.customerId, name: seat.name, code, palmstreet: board.people.find((p) => p.id === seat.customerId)?.palmstreet ?? null } : null;
   };
-  const hasAccount = (seat: Seat) => board.people.find((p) => p.id === seat.customerId)?.hasAccount !== false;
+  /** Ya tiene cómo entrar solo: su cuenta o el teléfono con el que escribió en el chat. */
+  const knows = (seat: Seat) => {
+    const person = board.people.find((p) => p.id === seat.customerId);
+    return !person || person.hasAccount || person.byChat;
+  };
 
   return (
     <StudioCard>
@@ -604,8 +613,8 @@ function OpenTable({
                 <SeatRow key={color} group={String(table.id)} color={color} who={seat} locked={playing || table.test || busy} className={cn(!playing && seat.here && "border-st-ok-line bg-st-ok-soft/40", out && "opacity-55")}>
                   <Avatar url={seat.avatarUrl} name={seat.name} size={32} />
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <Name id={seat.customerId} name={seat.name} />
-                    <span className={cn("truncate text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se desconectó" : hasAccount(seat) ? "No ha entrado" : "Sin cuenta"}</span>
+                    <Name id={seat.customerId} name={seat.name} onOpen={onPerson} />
+                    <span className={cn("truncate text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se desconectó" : knows(seat) ? "No ha entrado" : "Sin cuenta"}</span>
                   </div>
                   {playing && seat.lives !== null ? (
                     <span className="flex shrink-0 gap-0.5" role="img" aria-label={seat.lives === 1 ? "Le queda 1 corazón" : `Le quedan ${seat.lives} corazones`}>
@@ -617,7 +626,7 @@ function OpenTable({
                   {playing || table.test ? null : (
                     <div className="flex shrink-0 items-center">
                       {target ? (
-                        <SendCode name={seat.name} account={hasAccount(seat)} sent={seat.customerId !== null && sent.has(seat.customerId)} busy={busy} onClick={() => onCall(target)} />
+                        <SendCode name={seat.name} account={knows(seat)} sent={seat.customerId !== null && sent.has(seat.customerId)} busy={busy} onClick={() => onCall(target)} />
                       ) : null}
                       {queue.length && !seat.here ? (
                         <StudioIconButton className="max-sm:hidden" label={`Que pase el siguiente en lugar de @${seat.name}`} disabled={busy} onClick={() => run({ op: "table_skip", id: table.id, customerId: seat.customerId })}>

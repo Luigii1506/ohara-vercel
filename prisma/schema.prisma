@@ -2915,6 +2915,8 @@ model PushSubscription {
   auth       String
   /// Cuenta de la web (User.id) si tenía sesión; null = sin cuenta (solo le llegan los mensajes de Studio).
   userId     Int?
+  /// Quien juega sin cuenta y pidió «Avísame cuando me toque» (lib/push/gameTurn.ts); se mueve al unir clientes.
+  customerId Int?
   lang       String    @default("es")
   timeZone   String?
   /// ios | android | desktop
@@ -2929,6 +2931,7 @@ model PushSubscription {
   updatedAt  DateTime  @updatedAt
 
   @@index([userId])
+  @@index([customerId])
 }
 
 /// Un envío: mensaje escrito en Studio (kind "manual") o una corrida del recordatorio de Berries (kind "berries").
@@ -3091,6 +3094,24 @@ model GameTable {
 
   @@index([status])
   @@index([liveId, createdAt])
+}
+
+/// Entrar a los juegos desde el chat (lib/chests/door.ts): el teléfono enseña un número y su dueño lo escribe en Palmstreet.
+model GameDoor {
+  id         Int       @id @default(autoincrement())
+  /// sha256 de la llave que solo tiene ese teléfono.
+  keyHash    String    @unique
+  /// 4 dígitos, únicos entre los vigentes; null = ya se usó.
+  number     String?   @unique
+  /// De quién es el teléfono, cuando ya lo escribió.
+  customerId Int?
+  /// El último que lo escribió sin tener ficha.
+  tried      String?
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  usedAt     DateTime?
+
+  @@index([customerId])
 }
 
 /// Carta física que se puede ganar en «El expreso del tesoro» (dueño 2026-12-25): una fila por copia. Ver lib/chests/prizes.ts.

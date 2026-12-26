@@ -43,6 +43,8 @@ export type PushSettings = {
     /** Mínimo de ฿ por reclamar para avisar. */
     minTotal: number;
   };
+  /** «¡Te toca!» al llamar a alguien a una tanda de los juegos (lib/push/gameTurn.ts). */
+  game: { enabled: boolean };
   prompt: {
     /** Ofrecer «¿Te avisamos?» solo. */
     enabled: boolean;
@@ -55,6 +57,7 @@ export type PushSettings = {
 
 export const DEFAULT_PUSH_SETTINGS: PushSettings = {
   berries: { enabled: true, from: 18, to: 20, urgentHours: 12, urgentFrom: 9, countDaily: true, minTotal: 1 },
+  game: { enabled: true },
   prompt: { enabled: true, waitSec: 3, where: "all" },
 };
 
@@ -66,7 +69,7 @@ const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" 
 
 /** Lo guardado (o lo que manda Studio) → ajustes válidos; lo que falte o esté mal = el valor por defecto. */
 export function normalizePushSettings(raw: unknown): PushSettings {
-  const r = (raw && typeof raw === "object" ? raw : {}) as { berries?: Record<string, unknown>; prompt?: Record<string, unknown> };
+  const r = (raw && typeof raw === "object" ? raw : {}) as { berries?: Record<string, unknown>; game?: Record<string, unknown>; prompt?: Record<string, unknown> };
   const b = r.berries ?? {};
   const p = r.prompt ?? {};
   const d = DEFAULT_PUSH_SETTINGS;
@@ -81,6 +84,7 @@ export function normalizePushSettings(raw: unknown): PushSettings {
       countDaily: bool(b.countDaily, d.berries.countDaily),
       minTotal: int(b.minTotal, 1, 10_000, d.berries.minTotal),
     },
+    game: { enabled: bool(r.game?.enabled, d.game.enabled) },
     prompt: {
       enabled: bool(p.enabled, d.prompt.enabled),
       waitSec: int(p.waitSec, 1, 600, d.prompt.waitSec),

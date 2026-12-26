@@ -145,6 +145,8 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "chat",
   // Juegos de Ohara chan: la partida que se ve en OBS (lib/chests/obs.ts); props = ChestsOnAir.
   "chests",
+  // «¡Les toca! @a @b…» o la invitación a jugar (lib/chests/notice.ts); props = GameNoticeOnAir.
+  "gamecall",
 ] as const;
 
 export type LiveOverlaySceneType = (typeof LIVE_OVERLAY_SCENE_TYPES)[number];

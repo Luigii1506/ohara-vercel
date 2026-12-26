@@ -148,6 +148,8 @@ export async function mergeCustomers(fromRaw: number, intoRaw: number) {
     // Y sus partidas y las cartas que ganó en los juegos (lib/chests).
     prisma.chestPlay.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.gamePrize.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
+    prisma.gameDoor.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
+    prisma.pushSubscription.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.customer.update({
       where: { id: intoId },
       data: {

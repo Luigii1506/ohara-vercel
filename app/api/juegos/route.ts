@@ -13,7 +13,7 @@ import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
 /**
  * /juegos (público).
  *   GET            → { open: qué juego está abierto y si hay live, mine: mis partidas y mi turno (con sesión) }
- *   POST { code }  → { open, game, status, turn }: lo mismo para quien entra con su código, sin cuenta
+ *   POST { code }  → { open, game, name, status, turn }: lo mismo para quien entra con su código, sin cuenta
  * Cada juego se juega en su propia ruta: /api/cofres, /api/juegos/tren y las mesas en Cloudflare (/api/juegos/sala).
  */
 
@@ -39,8 +39,8 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const [open, play] = await Promise.all([openGame(), playOfCode(body.code)]);
   if (play) {
-    const { game, status, turn } = play;
-    return json({ open, game, status, turn });
+    const { game, name, status, turn } = play;
+    return json({ open, game, name, status, turn });
   }
   return json({ error: tx(lang, "Ese código no existe o ya no sirve.", "That code doesn’t exist or no longer works.") }, 404);
 }

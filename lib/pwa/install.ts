@@ -124,7 +124,7 @@ export const RETURN_SESSION_WAIT_MS = 20_000;
 export const FIRST_SESSION_MIN_PAGES = 3;
 
 /** Donde el aviso NUNCA sale solo: pago, envío, login, herramientas del dueño, el overlay y la propia página /app. */
-const QUIET_PREFIXES = ["/pago", "/envio", "/login", "/studio", "/admin", "/overlay", "/seller", "/user-store", "/share", "/app", "/unauthorized"];
+const QUIET_PREFIXES = ["/pago", "/envio", "/juegos", "/login", "/studio", "/admin", "/overlay", "/seller", "/user-store", "/share", "/app", "/unauthorized"];
 export const isQuietPath = (pathname: string) => QUIET_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 export type AutoPromptInput = {

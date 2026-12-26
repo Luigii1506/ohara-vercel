@@ -1,40 +1,38 @@
 // Reglas de «Haki de armadura» (dueño 2026-12-26), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-// Cuatro Ohara chan en la cubierta; los cañones están atrás, en la tarima de la capitana: disparan al cielo y la bala le CAE encima.
-// Hay que ponerse dura con haki justo cuando llega: con haki no le pasa nada; sin haki, la bala le quita vida y la aturde un momento.
-//   · Mantener el haki GASTA vida poco a poco; sin haki se recupera. Lo mejor es ponerse dura en el último instante.
-//   · A TODOS les disparan lo mismo, a la misma hora: nadie tiene un cañón con más suerte.
-//   · Hay amagos (el cañón truena pero no sale bala: quien se puso dura antes, gastó de más) y balas dobles, una tras otra.
-//   · Se queda la última en pie. Todo va subiendo; después de `DURA` ya no se recupera vida. Si al tope (`TOPE`) quedan varias,
-//     gana la de más vida. Si las últimas caen a la vez (o empatan en vida), desempate SOLO de ellas (máx. 3).
-//   · Los niveles (1 Fácil … 4 Extremo) cambian qué tan seguido y qué tan rápido disparan, cuántos amagos y cuántas dobles.
-// El teléfono manda { h: 1 | 0, t: hora de la sala } al ponerse o quitarse el haki. Las balas se enseñan poco antes de disparar
+// Cuatro Ohara chan en una explanada de tierra; detrás de los cerros (no se ven) lanzan piedras que suben y le CAEN encima.
+// Hay que ponerse dura con haki justo cuando llega: con haki no le pasa nada; sin haki, la piedra le quita un pedazo de vida.
+//   · UNA sola barra: la vida. Mantener el haki la gasta poco a poco y NUNCA se recupera (dueño 2026-12-26, «como el original»).
+//     Un golpe quita lo de ~2 s de haki: lo mejor es ponerse dura en el último instante.
+//   · A TODOS les lanzan lo mismo, a la misma hora: nadie tiene más suerte. A veces viene una segunda piedra justo detrás.
+//   · Se queda la última en pie. Todo va subiendo (más rápido y más seguido). Si al tope (`TOPE`) quedan varias, gana la de más
+//     vida. Si las últimas caen a la vez (o empatan en vida), desempate SOLO de ellas (máx. 3).
+//   · Ritmo medido del original: una tanda cada ~2 s → ~1.4 s, vuelo 1.2 s → 0.8 s, haki ~7 %/s, golpe ~13 %, ~40 s de juego.
+//     Normal (2) = ese; Fácil más lento, Difícil y Extremo más rápido y con más dobles.
+// El teléfono manda { h: 1 | 0, t: hora de la sala } al ponerse o quitarse el haki. Las piedras se enseñan poco antes de lanzarse
 // (`queue` nunca sale en la vista): saber el futuro no sirve.
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "haki", MIN = 2, MAX = 4;
-export const BALA = 0, AMAGO = 1;
-export const VIDA = 100, GOLPE = 34, GASTO = 28, RECUPERA = 6, ATURDE = 650;
-export const DURA = 60000, TOPE = 120000, DESEMPATE = 30000, SIGUE = 2600, MECHA = 600;
+export const VIDA = 100, GOLPE = 13, GASTO = 7, ATURDE = 150;
+export const RAMPA = 40000, TOPE = 90000, DESEMPATE = 30000, SIGUE = 2600, MECHA = 300;
 const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3200, BORRA = 1600, HEATS = 3, LATE = 1000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-/** Cada nivel: [al empezar, al llegar a DURA]. gap = cada cuánto dispara (ms) · fly = cuánto tarda la bala · fake = qué parte son
- *  amagos · two = qué tan seguido viene una segunda bala detrás · after = cuánto después llega la segunda. */
+/** Cada nivel: [al empezar, al llegar a RAMPA]. gap = cada cuánto cae una tanda (ms) · fly = cuánto tarda la piedra en el aire ·
+ *  two = qué tan seguido viene una segunda detrás · after = cuánto después llega la segunda. */
 const NIVEL = {
-  1: { gap: [2300, 1250], fly: [1500, 1000], fake: [0, 0.1], two: [0, 0.12], after: [700, 520] },
-  2: { gap: [1950, 1000], fly: [1300, 860], fake: [0.06, 0.18], two: [0.06, 0.22], after: [620, 440] },
-  3: { gap: [1650, 820], fly: [1150, 730], fake: [0.12, 0.24], two: [0.12, 0.3], after: [540, 380] },
-  4: { gap: [1400, 680], fly: [1000, 620], fake: [0.16, 0.3], two: [0.2, 0.4], after: [470, 330] },
+  1: { gap: [2400, 1700], fly: [1400, 1000], two: [0, 0.1], after: [480, 400] },
+  2: { gap: [2000, 1400], fly: [1200, 800], two: [0.05, 0.25], after: [420, 330] },
+  3: { gap: [1750, 1150], fly: [1050, 700], two: [0.1, 0.32], after: [380, 300] },
+  4: { gap: [1500, 950], fly: [900, 600], two: [0.15, 0.4], after: [340, 270] },
 };
 const mix = ([a, b], f) => a + (b - a) * f;
 export function ritmo(level, f) {
-  const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f)), late = Math.max(0, f - 1); // después de DURA sigue apretando un poco
-  return { gap: Math.round(Math.max(520, mix(c.gap, k) * (1 - late * 0.25))), fly: Math.round(mix(c.fly, k)), fake: mix(c.fake, k), two: mix(c.two, k), after: Math.round(mix(c.after, k)) };
+  const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f)), late = Math.max(0, f - 1); // después de RAMPA sigue apretando un poco
+  return { gap: Math.round(Math.max(700, mix(c.gap, k) * (1 - Math.min(0.3, late * 0.2)))), fly: Math.round(mix(c.fly, k)), two: mix(c.two, k), after: Math.round(mix(c.after, k)) };
 }
-/** Qué tanto va (el desempate empieza ya rápido). Mayor que 1 = pasó DURA. */
-const avance = (s, t) => (s.heat ? 0.6 + (t - s.at) / DURA : (t - s.at) / DURA);
-/** Cuánta vida recupera por segundo sin haki a esa hora: nada después de DURA. */
-export const recupera = (s, t) => (avance(s, t) >= 1 ? 0 : RECUPERA);
+/** Qué tanto va (el desempate empieza ya rápido). Mayor que 1 = pasó RAMPA. */
+const avance = (s, t) => (s.heat ? 0.6 + (t - s.at) / RAMPA : (t - s.at) / RAMPA);
 
 export function create(count, seed, now, options) {
   const level = [1, 2, 3, 4].includes(options?.level) ? options.level : 2;
@@ -72,10 +70,10 @@ export function move(s, seat, data, now) {
 function spawn(s, now) {
   while (s.next <= now + VISTA && s.next <= s.cap) {
     const c = ritmo(s.level, avance(s, s.next));
-    s.queue.push({ id: ++s.id, at: s.next, f: c.fly, k: next(s) < c.fake ? AMAGO : BALA });
-    if (next(s) < c.two) s.queue.push({ id: ++s.id, at: s.next + c.after, f: c.fly, k: BALA });
-    s.next += c.gap + (next(s) - 0.5) * c.gap * 0.35; // no siempre al mismo compás
-    s.next = Math.round(s.next);
+    s.queue.push({ id: ++s.id, at: s.next, f: c.fly });
+    let end = s.next;
+    if (next(s) < c.two) { end = s.next + c.after; s.queue.push({ id: ++s.id, at: end, f: c.fly }); }
+    s.next = Math.round(end + c.gap * (0.85 + next(s) * 0.3)); // no siempre al mismo compás
   }
   s.queue.sort((a, b) => a.at - b.at);
   // Se enseña poco antes de que se encienda la mecha.
@@ -91,21 +89,21 @@ function spend(s, from, to) {
       const need = (p.vida / GASTO) * 1000;
       if (need <= to - from) { p.vida = 0; out(s, p, Math.round(from + need)); continue; }
       p.vida -= (GASTO * (to - from)) / 1000;
-    } else p.vida = Math.min(VIDA, p.vida + (recupera(s, from) * (to - from)) / 1000);
+    } // sin haki no pasa nada: la vida nunca se recupera
   }
 }
 function out(s, p, t) { p.out = t; p.end = t; p.on = false; p.vida = Math.max(0, p.vida); }
-/** Le llega la bala a todos a la misma hora: 1 = la paró con haki · 2 = le pegó · 0 = ya estaba fuera o fue amago. */
+/** Le llega la piedra a todos a la misma hora: 1 = la paró con haki · 2 = le pegó · 0 = ya estaba fuera. */
 function land(s, d) {
   d.r = s.players.map((p) => {
-    if (!alive(p) || d.k === AMAGO) return 0;
+    if (!alive(p)) return 0;
     if (hakiAt(p, d.at)) { p.blocks += 1; s.played = true; return 1; }
     p.hits += 1; p.vida -= GOLPE; p.stun = d.at + ATURDE;
     if (p.vida <= 0) { p.vida = 0; out(s, p, d.at); }
     return 2;
   });
 }
-/** Cuenta todo hasta `T`, en orden: cambios de haki, balas y quedarse sin aguante. */
+/** Cuenta todo hasta `T`, en orden: cambios de haki, piedras y quedarse sin vida. */
 function settle(s, T) {
   while (s.done < T) {
     let e = T;
@@ -145,7 +143,7 @@ export function advance(s, now) {
 }
 const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
 
-/** Después de una pausa todo sigue donde iba, con 3, 2, 1 (`wait`): las balas en el aire se quedan donde iban (`o`). */
+/** Después de una pausa todo sigue donde iba, con 3, 2, 1 (`wait`): las piedras en el aire se quedan donde iban (`o`). */
 export function resume(s, now, pausedAt) {
   if (s.over) return;
   const d = Math.max(0, now - pausedAt);
@@ -159,8 +157,8 @@ export function resume(s, now, pausedAt) {
 
 export const view = ({ rng, queue, ...s }) => ({ ...s, players: s.players.map(({ hist, ...p }) => p) }); // sin el azar, lo que viene ni el historial
 
-/** Lugares: quien aguantó más (la última en pie primero); luego quien llegó más lejos en los desempates, vida y balas paradas.
- *  `score` = balas que paró con haki. */
+/** Lugares: quien aguantó más (la última en pie primero); luego quien llegó más lejos en los desempates, vida y piedras paradas.
+ *  `score` = piedras que paró con haki. */
 export function places(s) {
   if (!s.over) return null;
   const rank = s.players.map((p, seat) => ({ seat, k: [p.lvl, p.end, p.vida, p.blocks, -p.hits], score: p.blocks }));

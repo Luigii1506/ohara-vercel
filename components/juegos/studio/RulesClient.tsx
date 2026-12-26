@@ -108,7 +108,7 @@ export default function RulesClient() {
               ) : game === "haki" ? (
                 <>
                   <p className="text-sm text-st-text">
-                    A los cuatro les disparan las mismas balas. Mantener el haki las hace rebotar, pero tenerlo prendido gasta vida; sin haki se recupera poco a poco (después del minuto, ya no). Cada golpe quita un tercio de la vida y aturde un momento. Hay amagos: cañonazos que no traen bala.
+                    A las cuatro les caen las mismas piedras, a la misma hora. Mantener el haki las rompe, pero tenerlo prendido gasta vida y la vida NUNCA se recupera (una sola barra, como el original). Cada golpe quita lo de casi 2 segundos de haki: lo mejor es ponerse dura en el último instante. Gana la última en pie.
                   </p>
                   <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
                     <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />

@@ -32,10 +32,10 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   haki: {
     name: { es: "Haki de armadura", en: "Armament Haki" },
-    hint: { es: "Te disparan balas de cañón: mantén el haki para que reboten. Pero tenerlo prendido te gasta la vida: actívalo en el último segundo.", en: "Cannonballs fly at you: hold your haki so they bounce off. Keeping it on drains your life, so turn it on at the last second." },
-    goal: { es: "Se juega entre 4 personas del live, a todos les disparan igual. Gana la última que quede en pie.", en: "Four people from the live play together and everyone faces the same shots. The last one standing wins." },
+    hint: { es: "Te caen piedras del cielo: mantén el haki para que se rompan en tu cabeza. Pero tenerlo prendido te gasta la vida y no se recupera: actívalo en el último segundo.", en: "Rocks fall from the sky: hold your haki so they shatter on your head. Keeping it on drains your life and it never comes back, so turn it on at the last second." },
+    goal: { es: "Se juega entre 4 personas del live, a todos les caen las mismas piedras. Gana la última que quede en pie.", en: "Four people from the live play together and the same rocks fall on everyone. The last one standing wins." },
     cover: "/juegos/haki/portada.webp",
-    score: (n) => ({ es: `${n} ${n === 1 ? "bala parada" : "balas paradas"}`, en: `${n} ${n === 1 ? "shot blocked" : "shots blocked"}` }),
+    score: (n) => ({ es: `${n} ${n === 1 ? "piedra parada" : "piedras paradas"}`, en: `${n} ${n === 1 ? "rock blocked" : "rocks blocked"}` }),
     table: { min: 2, max: 4 },
   },
   tren: {
@@ -99,10 +99,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Una lluvia: casi no hay respiro y una de cada tres es bomba." },
   ],
   haki: [
-    { value: 1, label: "Fácil", hint: "Las balas tardan en llegar y hay respiro entre una y otra. Casi no hay amagos." },
-    { value: 2, label: "Normal", hint: "Más seguido y más rápido conforme pasa el tiempo. Algunos amagos y a veces dos seguidas." },
-    { value: 3, label: "Difícil", hint: "Rápidas desde el principio, muchos amagos y seguido dos balas casi juntas." },
-    { value: 4, label: "Extremo", hint: "Casi sin respiro: balas muy rápidas, amagos y dobles todo el tiempo." },
+    { value: 1, label: "Fácil", hint: "Las piedras tardan en caer y hay respiro entre una y otra. Casi nunca caen dos seguidas." },
+    { value: 2, label: "Normal", hint: "Como el original: cada vez más seguido y más rápido, y a veces dos casi juntas." },
+    { value: 3, label: "Difícil", hint: "Rápidas desde el principio y seguido dos piedras casi juntas." },
+    { value: 4, label: "Extremo", hint: "Casi sin respiro: piedras muy rápidas y dobles todo el tiempo." },
   ],
   cofres: [
     { value: 0, label: "Clásico", hint: "Dos cofres y uno trae la llave: 50/50, pura suerte." },

@@ -667,6 +667,28 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   y lleva directo al juego (`playHref`). Sirve una vez, cuenta en la tabla del live, **no da Berries ni juega por carta física** (cualquiera
   puede tener el link). Cancelar = `op: remove`.
 
+### 📻 El live dentro de los juegos (voz + comentarios)
+
+Dueño 2026-12-26: quien se sale de Palmstreet para jugar «se queda incomunicado»; quiere que **oigan su voz y lean los comentarios** mientras
+esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisión suya, «por ahora»). Es su micrófono, no el video ni el audio del live.
+
+- **Qué ve la gente**: en /juegos la tarjeta «Sigue en el live» (`LivePanel`: «Escuchar a Ohara» + comentarios de Palmstreet y TikTok). Durante el live el
+  juego abre DENTRO de /juegos (`GameFrame`, iframe a pantalla completa) para que la voz no se corte; el live va en su propia franja arriba (celular,
+  tocar = más comentarios) o columna a la derecha (computadora): NUNCA encima del juego. Sin live cada juego sigue siendo su propia página. La voz pide
+  un toque (regla de los celulares) y se recuerda (`ohara-vivo-voz`). Código en `components/juegos/envivo/` (`vivo.ts` = conexión única).
+- **De dónde sale**: el botón «Voz» de Studio (`useAire`, `components/live-voice/`); con la voz prendida y live al aire sale sola. Ajustes → Voz → «Tu voz
+  en los juegos»: «Que me oigan mientras juegan», cuántos la oyen y «Probar sin live» (se oye en `/juegos#vivo`). Manda la pestaña de Studio más nueva.
+- **Por dónde viaja**: `cloudflare-juegos/src/vivo.ts` (Durable Object `EnVivo`, `/vivo/ws`): últimos 40 comentarios (45 min) y la señal; el audio va por
+  **Cloudflare Realtime (Serverless SFU)**, secretos del worker `REALTIME_APP_ID` y `REALTIME_APP_SECRET` (los pone el dueño; 1,000 GB al mes gratis). Sin
+  ellos hay comentarios pero no voz, y Studio dice «Falta conectarla». `ingest.ts` y `tiktok-event` le mandan cada comentario (`pushLiveChat`; nunca comandos
+  privados) y al terminar el live se corta todo (`endLiveRoom`).
+- **Botón de sonido, igual en todos los juegos** (dueño 2026-12-26: «silenciar la música y silenciar el stream, pero siempre poder ver el chat»;
+  `motor/botonera.js`, `botonera({ T, abrir, efectos })`): abre Música · Efectos · Voz de Ohara (esta solo durante el live), cada uno aparte; lo elegido
+  vale para todos los juegos (`ohara-juegos-musica`, `ohara-juegos-efectos`). La voz también se calla con los audífonos de la barra del live. Los
+  comentarios de la barra NO se pueden quitar.
+- **En cada juego**: la música pasa por `bajaMusica` (`motor/habla.js`): baja a 22 % mientras él habla, los efectos no. La orilla de arriba es
+  `var(--sat, env(safe-area-inset-top))`: la barra del live ya la cuida.
+
 ### 🥁 Mesas de 4 en vivo · «Ohara chan dice» (`dice`)
 
 4 personas reales a la vez, cada quien en su teléfono: Ohara chan baila y todos repiten; gana la última en pie. Sin bots ni ropa por ahora
@@ -2194,6 +2216,7 @@ MERCADOPAGO_ACCOUNT_N_SECRET  # clave del webhook de esa app; URL: /api/payments
 MERCADOPAGO_ACCOUNT_N_LABEL   # nombre que se ve (ej. «Cuenta de Ana»)
 JUEGOS_URL                  # dirección del worker ohara-juegos (mesas de 4; ver cloudflare-juegos/README.md)
 JUEGOS_SECRET               # llave solo de los juegos: el MISMO valor en Vercel y en el worker ohara-juegos (no es la del overlay)
+# REALTIME_APP_ID / REALTIME_APP_SECRET van SOLO en el worker ohara-juegos (wrangler secret put): tu voz dentro de los juegos
 BANXICO_TOKEN               # opcional: FIX oficial de Banxico; sin él se usa open.er-api.com (gratis, diario)
 ```
 

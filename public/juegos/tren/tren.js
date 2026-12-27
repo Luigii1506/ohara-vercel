@@ -9,6 +9,7 @@ import * as audio from "./tren-audio.js";
 import * as R from "./tren-reglas.js";
 import * as W from "./mundo.js";
 import { cargar, AVATAR } from "../motor/avatar.js";
+import { botonera } from "../motor/botonera.js";
 import { TRAJES } from "../motor/ropa.js";
 
 const $ = (id) => document.getElementById(id), { calm } = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -43,7 +44,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b0c8, 2.2)); const sun = new T
 const rain = (() => { const p = [], n = 260; for (let i = 0; i < n; i++) { const x = azar(13), y = Math.random() * 16, z = -Math.random() * 34; p.push(x, y, z, x, y + 0.75, z + 0.1); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("end", new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => i % 2), 1)); const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: W.reloj }, vertexShader: "attribute float end;uniform float t;varying float a;void main(){vec3 p=position;float y=position.y-end*.75;p.y=mod(y-t*26.,16.)-3.+end*.75;a=1.-end;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}", fragmentShader: "varying float a;void main(){gl_FragColor=vec4(.8,.85,1.,a*.42);}" })); m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
 
 // ---------- Estado ----------
-let run = null, mode = "load", acc = 0, time = 0, seed = 1, cursor = 0, lastRun = null, chan, buggy, loco, rig, look = { zone: 0 }, shake = 0, turn = 0, turnLeft = 0, streak = 0, streakAt = 0, slow = 0, slowN = 0, muted = OBS ? !HASH.has("s") : store.get("ohara-mar-mute") === "1", intro = 1, built = -1, ended = 0, puff = 0, game = null, live = false, hold = 0, flash = 0, bolt = 3, held = null;
+let run = null, mode = "load", acc = 0, time = 0, seed = 1, cursor = 0, lastRun = null, chan, buggy, loco, rig, look = { zone: 0 }, shake = 0, turn = 0, turnLeft = 0, streak = 0, streakAt = 0, slow = 0, slowN = 0, muted = OBS ? !HASH.has("s") : false, intro = 1, built = -1, ended = 0, puff = 0, game = null, live = false, hold = 0, flash = 0, bolt = 3, held = null;
 let lean = 0, squash = 0, squashV = 0, prevX = 0, prevY = 0, wasX = 0, zoomed = 0, taught = 0, stop = 0; // cómo se siente el tren
 let best = Math.max(0, parseInt(store.get("ohara-tren-record") ?? 0, 10) || 0); const pools = {}, inst = {}, decal = {}, eye = V(0, 5, 11), aim = V(0, 1.5, -8), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = V(), S = V(1, 1, 1), dimU = new THREE.Color(1, 1, 1);
 /** ¿La partida (o la que sigue, en el menú) es Libre? */
@@ -319,7 +320,7 @@ addEventListener("pointermove", (e) => { const f = fingers.get(e.pointerId); if 
 addEventListener("pointerup", (e) => { const f = fingers.get(e.pointerId); fingers.delete(e.pointerId); if (f && !f.did && e.timeStamp - f.t < 260) push(e.clientX < innerWidth / 2 ? -1 : 1); }); addEventListener("pointercancel", (e) => fingers.delete(e.pointerId));
 addEventListener("keydown", (e) => { if (e.repeat) return; const k = e.key.toLowerCase(), cancela = run?.v < 5 && run.pick && (k === "arrowdown" || k === "s"), i = cancela ? (run.pick < 0 ? 0 : 2) : k === "arrowleft" || k === "a" ? 0 : k === "arrowup" || k === "w" || k === " " ? 1 : k === "arrowright" || k === "d" ? 2 : -1; if (i < 0 || mode !== "play") return; e.preventDefault(); push(KEYS[i][1]); if (run.v < 5) return; const b = $(KEYS[i][0]); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 120); });
 $("rep").onclick = () => { if (WATCH) return; tape = null; if (DEMO) menu(); else begin(); $("say").hidden = true; };
-const sound = () => { $("mute").classList.toggle("off", muted); audio.setMuted(muted); store.set("ohara-mar-mute", muted ? "1" : "0"); }; $("mute").onclick = () => { muted = !muted; sound(); }; sound();
+if (OBS) audio.setMuted(muted); else botonera({ T, abrir: audio.unlock, efectos: (on) => audio.setMuted((muted = !on)) });
 document.addEventListener("visibilitychange", () => { last = performance.now(); document.hidden ? audio.suspend() : audio.resume(); }); addEventListener("contextmenu", (e) => e.preventDefault());
 start().catch((e) => { console.error(e); tell("done"); $("lt").textContent = e.status === 404 ? e.message : T("No cargó. Revisa tu internet y vuelve a abrir la página.", "It didn’t load. Check your internet and open the page again."); $("bar").hidden = true; $("back").hidden = !CODE; });
 if (DEMO || location.hostname === "localhost") globalThis.__tren = { setZone, get run() { return run; }, set run(v) { run = v; }, get mode() { return mode; }, set hold(v) { hold = v; }, R, W, play, push, renderer, scene, camera, get loco() { return loco; }, get chan() { return chan; }, get buggy() { return buggy; }, pools, inst };

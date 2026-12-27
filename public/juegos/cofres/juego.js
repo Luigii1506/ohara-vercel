@@ -11,6 +11,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as audio from "./audio.js";
 import { loadChan } from "./chan.js";
+import { botonera } from "../motor/botonera.js";
 
 // ---------- Reglas ----------
 // Infinito y a la primera: cada cofre con llave cuenta 1; el primero vacío termina la partida. Gana quien abra más cofres.
@@ -66,7 +67,7 @@ const keyGeo = mergeGeometries([put(new THREE.TorusGeometry(0.15, 0.034, 12, 32)
 
 // ---------- Estado ----------
 let level = 0, deal = null, mixAt = 0, K = 1, HOME = [-CX, CX];
-let chan, room = [], chests = [], hooks = [], key, rays, blobs = [], sky, dust, lamps = [], hemi, sun, pays = null /* [por cofre, máximo] */, mode = "load", time = 0, round = 0, keys = 0, side = 0, thought = 0, log = [], replay = null, live = false, owner = "", rest = 0, pick = -1, t = 0, was = 0, beat = 0, dim = 0, back = 0, over = -1, mood = "open", act = "idle", actLeft = 0, muted = OBS ? !Q.has("s") : store.get("ohara-mar-mute") === "1";
+let chan, room = [], chests = [], hooks = [], key, rays, blobs = [], sky, dust, lamps = [], hemi, sun, pays = null /* [por cofre, máximo] */, mode = "load", time = 0, round = 0, keys = 0, side = 0, thought = 0, log = [], replay = null, live = false, owner = "", rest = 0, pick = -1, t = 0, was = 0, beat = 0, dim = 0, back = 0, over = -1, mood = "open", act = "idle", actLeft = 0, muted = OBS ? !Q.has("s") : false;
 let best = Math.max(0, parseInt(store.get("ohara-cofres-mejor") ?? 0, 10) || 0); const noun = (n) => (n === 1 ? T("cofre", "chest") : T("cofres", "chests")), many = (n) => `${n} ${noun(n)}`, won = (list) => list.filter((m) => m.i === m.side).length; const eye = V(0, 2.95, 7.5), look = V(0, 2.35, -0.3), goEye = eye.clone(), goLook = look.clone(), gaze = { x: 0, y: 0, tx: 0, ty: 0 };
 const wait = []; const later = (s, f) => wait.push([s, f]);
 const say = (text) => { if ($("say").textContent === text) return; $("say").textContent = text; $("say").classList.remove("pop"); void $("say").offsetWidth; $("say").classList.add("pop"); };
@@ -171,7 +172,7 @@ const tapped = (id, run) => ($(id).onclick = () => { audio.unlock(); audio.setMu
 tapped("go", () => goDo?.()); tapped("again", () => againDo?.()); tapped("rep", () => { wait.length = 0; keys = won(log); hang(); finish(true); });
 [0, 1, 2, 3].forEach((i) => { const b = $("p" + i); b.onclick = () => { b.blur(); if (!replay) open(i); }; b.onpointerenter = b.onfocus = () => (over = i); b.onpointerleave = b.onblur = () => (over = -1); });
 $("how").onclick = () => { $("more").hidden = false; $("ok").focus(); }; $("ok").onclick = () => ($("more").hidden = true); addEventListener("keydown", (e) => { if (e.key === "Escape") $("more").hidden = true; if (mode === "pick" && $("more").hidden && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { const n = chests.length, at = Math.max(0, [0, 1, 2, 3].findIndex((i) => document.activeElement === $("p" + i))); $("p" + (e.key === "ArrowLeft" ? (at + n - 1) % n : document.activeElement?.classList.contains("pick") ? (at + 1) % n : n - 1)).focus(); } });
-const paintMute = () => { $("mute").classList.toggle("off", muted); $("mute").setAttribute("aria-pressed", String(muted)); }; $("mute").onclick = () => { muted = !muted; store.set("ohara-mar-mute", muted ? "1" : "0"); audio.unlock(); audio.setMuted(muted); paintMute(); }; paintMute();
+if (!OBS) botonera({ T, abrir: () => { audio.unlock(); audio.setMuted(muted); }, efectos: (on) => audio.setMuted((muted = !on)) });
 document.addEventListener("visibilitychange", () => (document.hidden ? audio.suspend() : audio.resume()));
 addEventListener("pointermove", (e) => { gaze.tx = (e.clientX / innerWidth) * 2 - 1; gaze.ty = (e.clientY / innerHeight) * 2 - 1; });
 

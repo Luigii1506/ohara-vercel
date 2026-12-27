@@ -1,4 +1,5 @@
 // Música y efectos hechos con código (nada grabado). Melodía propia, tranquila, como caja de música.
+import { bajaMusica } from "../motor/habla.js";
 let ctx, master, music, noise, timer, beat = 0, nextAt = 0, rainy = false;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const CHORDS = [[48, 64, 67, 71], [45, 64, 67, 72], [41, 60, 65, 69], [43, 59, 65, 69]];
@@ -7,7 +8,7 @@ export function unlock() {
   if (ctx) return ctx.resume();
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain(); master.connect(ctx.destination);
-  music = ctx.createGain(); music.gain.value = 0.5; music.connect(master);
+  music = ctx.createGain(); music.gain.value = 0.5; music.connect(bajaMusica(ctx, ctx.destination));
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   nextAt = ctx.currentTime + 0.1; timer = setInterval(schedule, 60);

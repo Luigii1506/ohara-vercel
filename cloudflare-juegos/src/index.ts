@@ -19,6 +19,7 @@
  *                            si ya no está, entra
  *   GET  /lobby/ws           WebSocket público: «algo cambió, vuelve a preguntar» (sin datos)
  *   POST /lobby              Ohara avisa que algo cambió (Bearer)
+ *   /vivo/…                  el chat del live y la voz de Ohara para quien está en /juegos o jugando: ver vivo.ts
  *
  * Mensajes: teléfono → { t: "m", d } jugada · { t: "p", c } reloj.   Sala → { t: "s", … } todo lo que se ve · { t: "p", c, s }.
  */
@@ -28,10 +29,13 @@ import * as haki from "../../public/juegos/haki/haki-reglas.js";
 import * as domino from "../../public/juegos/domino/domino-reglas.js";
 import * as cuerda from "../../public/juegos/cuerda/cuerda-reglas.js";
 import { conSacrificio } from "../../public/juegos/motor/sacrificio-reglas.js";
+import { EnVivo, type VivoEnv } from "./vivo";
+export { EnVivo };
 
-export interface Env {
+export interface Env extends VivoEnv {
   MESA: DurableObjectNamespace;
   LOBBY: DurableObjectNamespace;
+  VIVO: DurableObjectNamespace;
   JUEGOS_SECRET: string;
 }
 
@@ -100,11 +104,11 @@ const sameText = (a: string, b: string) => {
   return diff === 0;
 };
 
-async function readToken(token: string, secret: string): Promise<{ r: string; k: string; e: number; o?: number } | null> {
+async function readToken(token: string, secret: string, use = "mesa"): Promise<{ r: string; k: string; e: number; o?: number } | null> {
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`mesa:${body}`)));
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${use}:${body}`)));
   const hex = Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
   if (!sameText(hex, sig)) return null;
   try {
@@ -123,6 +127,16 @@ export default {
     const trusted = Boolean(env.JUEGOS_SECRET) && sameText(request.headers.get("Authorization") ?? "", `Bearer ${env.JUEGOS_SECRET}`);
     if (area === "health") return new Response("OK");
     if (area === "lobby" && (key === "ws" ? isSocket : trusted && request.method === "POST")) return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch(request);
+    if (area === "vivo" && key) {
+      const stub = env.VIVO.get(env.VIVO.idFromName("vivo"));
+      if (key !== "ws") return trusted && request.method === "POST" ? stub.fetch(request) : new Response("Forbidden", { status: 403 });
+      if (!isSocket) return new Response("Expected WebSocket", { status: 426 });
+      const token = url.searchParams.get("t");
+      if (token && !(await readToken(token, env.JUEGOS_SECRET, "vivo"))) return new Response("Forbidden", { status: 403 });
+      const headers = new Headers(request.headers);
+      headers.set("x-pub", token ? "1" : "");
+      return stub.fetch(new Request(request.url, { headers }));
+    }
     if (area === "mesa" && key) {
       const stub = env.MESA.get(env.MESA.idFromName(key));
       if (action === "ws" && isSocket) {

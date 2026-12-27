@@ -9,6 +9,10 @@
 .orientation-lock {
   display: none;
 }
+/* Jugando dentro de /juegos (components/juegos/envivo/): los juegos sí se juegan acostados. */
+html[data-jugando] .orientation-lock {
+  display: none !important;
+}
 
 @media screen and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   .orientation-lock {
@@ -1261,6 +1265,10 @@ input[type="number"] {
   .oh-fade {
     animation: oh-fade 0.3s var(--oh-ease) both;
   }
+  /* Barritas de «Ohara está hablando» (juegos en vivo). */
+  .oh-habla {
+    animation: oh-habla 0.62s ease-in-out infinite alternate;
+  }
   /* Presionar (todas las pantallas) + levantar (solo con mouse).
      Usan las propiedades `scale` / `translate` (no `transform`): así se SUMAN a los
      `-translate-y-1/2` de Tailwind. Con `transform` el botón perdía su centrado al
@@ -1385,6 +1393,10 @@ input[type="number"] {
   }
   .oh-safe-b {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+  @keyframes oh-habla {
+    from { transform: scaleY(0.3); }
+    to { transform: scaleY(1); }
   }
   @keyframes oh-rise {
     from { opacity: 0; transform: translateY(12px); }
@@ -1552,6 +1564,9 @@ input[type="number"] {
       translate: none !important;
     }
     .group:hover .oh-sheen::after, .oh-sheen:hover::after {
+      animation: none !important;
+    }
+    .oh-habla {
       animation: none !important;
     }
     /* Sin animación, las chispas se quedarían pintadas: fuera. */

@@ -174,6 +174,11 @@ export class VoiceCapture {
     if (this.ctx.state === "suspended") await this.ctx.resume();
   }
 
+  /** El micrófono tal cual (48 kHz): lo que oyen en los juegos (useAire.ts). */
+  get track() {
+    return this.stream?.getAudioTracks()[0] ?? null;
+  }
+
   /** Detiene; si estaba hablando, manda lo último. */
   async stop() {
     if (this.speaking) this.finish(true);

@@ -1,4 +1,5 @@
 // Lo básico para hacer música y efectos con código. Cada juego pone su melodía y sus efectos encima.
+import { bajaMusica } from "./habla.js";
 export function crearSonido() {
   let ctx, master, music, noise, muted = false, nextAt = 0, player = null;
   const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -7,11 +8,12 @@ export function crearSonido() {
     /** Los navegadores solo dejan sonar después de tocar la pantalla. */
     abrir() {
       if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
-      music = ctx.createGain(); music.gain.value = 0.36; music.connect(master); noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; const fin = ctx.createDynamicsCompressor(); fin.connect(ctx.destination); master.connect(fin);
+      music = ctx.createGain(); music.gain.value = 0.36; music.connect(bajaMusica(ctx, fin)); noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       nextAt = ctx.currentTime + 0.1; setInterval(() => { if (ctx.state !== "running" || !player) return; if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05; while (nextAt < ctx.currentTime + 0.2) nextAt += player(nextAt); }, 60);
       document.addEventListener("visibilitychange", () => (document.hidden ? ctx.suspend() : ctx.resume()));
     },
+    /** Solo los efectos: la música tiene su propia salida (habla.js). */
     callar(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); },
     volumen(v) { music?.gain.setTargetAtTime(v, ctx.currentTime, 0.12); },
     /** `fn(hora)` toca un pedacito y regresa cuánto dura. */

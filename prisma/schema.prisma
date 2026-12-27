@@ -3048,7 +3048,7 @@ model ChestPlay {
   picks      Int       @default(0)
   /// El marcador: cofres con llave, o berries.
   keys       Int       @default(0)
-  /// Cofres: [{ i, side, wait }] por ronda. Tren: [[cuadro, lado]] por movimiento.
+  /// Cofres: [{ i, side, wait }] por ronda. Tren: [[cuadro, lado]] por movimiento. Dominó: cómo tocó (lib/chests/taps.ts).
   log        Json      @default("[]")
   /// Tren: { seed, level, chances, prize, seat } con lo que se armó al empezar, y hasta qué cuadro va.
   setup      Json?

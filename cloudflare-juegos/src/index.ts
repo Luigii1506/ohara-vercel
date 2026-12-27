@@ -60,6 +60,8 @@ interface Rules {
   /** De una jugada que no cambia nada más (solo caminó): el pedacito que basta mandar. null = se manda todo. */
   ligero?(state: any, seat: number, data: any): unknown;
   places(state: any): Place[] | null;
+  /** Cómo jugó cada lugar, solo para Ohara (nunca sale a los teléfonos): lo guarda para revisar trampas. */
+  registro?(state: any): unknown[] | null;
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
@@ -539,7 +541,7 @@ export class Mesa {
       if (room.status !== "done") return this.schedule();
     }
     if (room.status === "done" && !room.saved) {
-      const answer = await this.callHome({ op: "finish", id: room.id, seats: room.seats.map((s) => s.k), places: room.places });
+      const answer = await this.callHome({ op: "finish", id: room.id, seats: room.seats.map((s) => s.k), places: room.places, registro: this.rules.registro?.(this.state) ?? null });
       room.saved = answer.ok || answer.final === true;
       room.tries += 1;
       await this.save();

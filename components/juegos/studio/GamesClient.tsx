@@ -6,15 +6,16 @@ import { PrizesView } from "@/components/juegos/studio/PrizesView";
 import { ResultsView } from "@/components/juegos/studio/ResultsView";
 import { RulesView } from "@/components/juegos/studio/RulesView";
 import { StageView } from "@/components/juegos/studio/StageView";
+import { TapsView } from "@/components/juegos/studio/TapsView";
 import { TestMesa } from "@/components/juegos/studio/TestMesa";
 import { STUDIO_FOCUS, StudioPage, StudioSegmented } from "@/components/studio/ui";
 import { GAMES, GAME_KEYS, isGameKey, isTableGame, type GameKey } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
-const VIEWS = { reglas: "Reglas", resultados: "Resultados", premios: "Premios", stream: "En el stream", prueba: "Probar con teléfonos", links: "Links" } as const;
+const VIEWS = { reglas: "Reglas", resultados: "Resultados", trampas: "Trampas", premios: "Premios", stream: "En el stream", prueba: "Probar con teléfonos", links: "Links" } as const;
 type View = keyof typeof VIEWS;
-/** Los links son de los juegos de una persona; la mesa de prueba, de los demás. */
-const viewsOf = (game: GameKey) => (Object.keys(VIEWS) as View[]).filter((v) => (v === "links" ? !isTableGame(game) : v === "prueba" ? isTableGame(game) : true));
+/** Los links son de los juegos de una persona; la mesa de prueba, de los demás. Solo el Dominó se gana tocando rápido: ahí se revisan trampas. */
+const viewsOf = (game: GameKey) => (Object.keys(VIEWS) as View[]).filter((v) => (v === "links" ? !isTableGame(game) : v === "prueba" ? isTableGame(game) : v === "trampas" ? game === "domino" : true));
 
 /**
  * Studio → Juegos → Juegos (dueño 2026-12-27: «cada juego tendrá toda su configuración dentro»): eliges el juego y ahí están sus reglas,
@@ -52,7 +53,7 @@ export default function GamesClient({ initial }: { initial: { game?: string; vie
       </div>
       <StudioSegmented className="max-w-full self-start overflow-x-auto" value={view} onChange={setView} options={views.map((value) => ({ value, label: VIEWS[value] }))} />
       {/* `key`: lo que se escribió para un juego no se queda en el otro. */}
-      {view === "reglas" ? <RulesView key={game} game={game} /> : view === "resultados" ? <ResultsView key={game} game={game} /> : view === "premios" ? <PrizesView game={game} /> : view === "stream" ? <StageView key={game} game={game} /> : view === "prueba" ? <TestMesa key={game} game={game} /> : <LinksView key={game} game={game} />}
+      {view === "reglas" ? <RulesView key={game} game={game} /> : view === "resultados" ? <ResultsView key={game} game={game} /> : view === "trampas" ? <TapsView /> : view === "premios" ? <PrizesView game={game} /> : view === "stream" ? <StageView key={game} game={game} /> : view === "prueba" ? <TestMesa key={game} game={game} /> : <LinksView key={game} game={game} />}
     </StudioPage>
   );
 }

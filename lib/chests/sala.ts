@@ -11,6 +11,7 @@ import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
 import { FICHA_SOURCES, GAMES, gameOf, isGameKey, isTableGame, playHref, readBerries, tableHref, type GameKey, type GameLevel, type PrizeCard } from "@/lib/chests/rules";
+import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, seatOf, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
 import { autoQueueKey, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
@@ -469,6 +470,9 @@ export async function salaBoard() {
   const shown = [...now.open, ...(last ? [last] : []), ...tests];
   const plays = await prisma.chestPlay.findMany({ where: { tableId: { in: shown.map((t) => t.id) } }, select: { tableId: true, customerId: true, status: true, keys: true, berries: true } });
   const prizes = await prisma.gamePrize.findMany({ where: { tableId: { in: shown.map((t) => t.id) } }, orderBy: { id: "asc" } });
+  const logs = last?.game === "domino" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
+  /** La que acaba de terminar: a quién conviene revisarle cómo tocó. */
+  const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : [])));
   const see = (table: GameTable, number: number) => {
     const room = rooms.get(table.id);
     const live = room && room !== "down" ? room : null;
@@ -506,6 +510,7 @@ export async function salaBoard() {
             /** Se salió un momento: su lugar lo espera. */
             away: isTableGame(game) ? !inRoom?.here && Boolean(inRoom?.taken) : s.customerId !== null && Boolean(now.presence?.away.has(s.customerId)),
             place: s.place,
+            taps: (table.id === last?.id && s.customerId !== null && odd.get(s.customerId)) || null,
             score: play?.status === "PLAYING" ? play.keys : s.score,
             berries: play?.berries ?? (s.place && !table.test && !table.free ? (berries[s.place - 1] ?? 0) : 0),
             // Solo en la de prueba: en las de verdad cada quien entra con su nombre.

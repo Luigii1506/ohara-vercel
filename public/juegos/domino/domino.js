@@ -33,7 +33,7 @@ const PREMIO = ["30,000,000", "50,000,000", "80,000,000", "100,000,000"]; // de 
 // ---------- Estado ----------
 const R = conSacrificio(REGLAS); // lo mismo que hace la sala
 let room = null, sala = null, real = () => Date.now(), now = () => sacri.hora(real()), ended = false, seenPhase = "", countdown = 99, tags = [], cuenta = [];
-let taps = [], nTaps = 0, mine = null, lastSend = 0, sentTo = 0, heard = 0, clacs = -1, topes = new Set(), pateo = false, champion = -1, wasAlto = false;
+let taps = [], nTaps = 0, huella = [], lastTap = 0, lastSeen = 0, mine = null, lastSend = 0, sentTo = 0, heard = 0, clacs = -1, topes = new Set(), pateo = false, champion = -1, wasAlto = false;
 const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
 const total = (v) => (v.heat ? R.DESEMPATE : R.TIEMPO);
 const altoAt = (v, t) => v.altos.find((a) => t >= a.at && t < a.end), falling = (v) => v && (v.phase === "caida" || v.phase === "over");
@@ -99,20 +99,31 @@ function vacia() { for (const g of guys) { Object.assign(g, { n: 0, goal: 0, off
 /** Lo mío = lo que ya contó la sala + mis toques que todavía no le llegan (con la misma regla). */
 function cuentame(v) { const p = v.players[me()]; if (!p) return (mine = null); taps = taps.filter((q) => q.i >= p.seq); mine = { ...p }; for (const q of taps) R.toca(mine, Math.max(q.t, mine.last), v.altos, v.level); }
 const canTap = (v, t) => v && v.phase === "play" && !paused() && v.players[me()]?.in && t >= v.at && t >= v.wait && t <= v.until;
-function tap() {
+function tap(como) {
   audio.abrir(); const v = playing() ? room.view : null, t = now(), g = guys[me()], b = $("pad").firstElementChild; if (!g || ended || MIRA) return; b.classList.add("a"); clearTimeout(tap.off); tap.off = setTimeout(() => b.classList.remove("a"), 70);
   if (!v) { g.pump = 1; mundo.humo(V(g.x, 0.05, FRENTE + 0.1), 2, 0.6); audio.toque((heard = (heard + 1) % 24), true); return; } // esperando: se vale practicar
-  if (!canTap(v, t) || !mine) return; const q = { i: nTaps++, t: Math.round(t) }; taps.push(q); const r = R.toca(mine, Math.max(q.t, mine.last), v.altos, v.level);
+  if (!canTap(v, t) || !mine) return; const q = { i: nTaps++, t: Math.round(t) }; taps.push(q); if (como) { huella.push(Object.assign(como, { i: q.i, r: v.round, ms: lastTap ? como.at - lastTap : 0, w: Date.now() })); lastTap = como.at; } const r = R.toca(mine, Math.max(q.t, mine.last), v.altos, v.level);
   if (r > 0) { planta(g, me(), t); g.goal = g.n; navigator.vibrate?.(8); } else if (r < 0) { tira(g, me(), -r); g.goal = g.n; } else g.pump = Math.max(g.pump, 0.5);
 }
 function manda() {
   const v = playing() ? room.view : null; if (!v || v.phase !== "play" || !taps.length || paused()) return; const w = Date.now(), last = taps.at(-1).i; if (w - lastSend < (last >= sentTo ? 110 : 650)) return;
   const part = taps.slice(0, 40), t0 = part[0].t; lastSend = w; sentTo = part.at(-1).i + 1; sala.jugada({ i: part[0].i, t: t0, d: part.map((q) => q.t - t0) });
 }
+/** Cómo toqué (dónde, cuánto apreté…), para saber si fue un dedo: ver domino-reglas.js. Se manda aparte y sin prisa; no cambia el juego. */
+function mandaHuella() {
+  const v = playing() ? room.view : null, w = Date.now(); if (!v || !huella.length || paused() || room.status !== "playing" || w - lastSeen < 250) return;
+  const head = huella[0], part = []; for (const q of huella) { if (part.length >= 16 || q.k !== head.k || q.r !== head.r || q.i !== head.i + part.length || (q.dur === undefined && w - q.w < 900)) break; part.push(q); }
+  if (!part.length || (part.length < 16 && v.phase === "play" && w - head.w < 1500)) return; lastSeen = w; huella.splice(0, part.length);
+  sala.jugada({ h: head.i, r: head.r, k: head.k, w: innerWidth, a: innerHeight, d: part.flatMap((q) => [Math.min(9999, Math.round(q.ms)), Math.round(q.x), Math.round(q.y), Math.min(999, Math.round(q.dur ?? 0)), Math.min(999, Math.round(q.s))]) });
+}
+const abajo = new Map(), suelta = (id, e) => { const q = abajo.get(id); if (q) { q.dur = Math.max(1, e.timeStamp - q.at); abajo.delete(id); } };
+const toque = (id, e, k, x, y, s) => { const q = { at: e.timeStamp, k: e.isTrusted ? k : "x", x, y, s }; abajo.set(id, q); return q; };
+for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => suelta(e.pointerId, e));
+addEventListener("keyup", (e) => suelta(e.code, e));
 const libre = (e) => e.target.closest?.("button,a,#panel");
-addEventListener("pointerdown", (e) => { if (libre(e)) return; e.preventDefault(); if (e.pointerType !== "mouse" || e.button === 0) tap(); }, { passive: false });
+addEventListener("pointerdown", (e) => { if (libre(e)) return; e.preventDefault(); if (e.pointerType !== "mouse" || e.button === 0) tap(toque(e.pointerId, e, e.pointerType === "mouse" ? "m" : "t", e.clientX, e.clientY, Math.max(e.width, e.height) * 10)); }, { passive: false });
 document.addEventListener("touchstart", (e) => { if (!libre(e)) e.preventDefault(); }, { passive: false });
-addEventListener("keydown", (e) => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || libre(e) || !/^(Space|Enter|Arrow\w+|Key[A-Z])$/.test(e.code)) return; e.preventDefault(); tap(); });
+addEventListener("keydown", (e) => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || libre(e) || !/^(Space|Enter|Arrow\w+|Key[A-Z])$/.test(e.code)) return; e.preventDefault(); tap(toque(e.code, e, "k", e.keyCode, 0, 0)); });
 
 // ---------- Textos ----------
 let said = ""; function say(text, small = "", tu = false) { const k = text + small + tu; if (k === said) return; said = k; $("say").hidden = !text; $("say").classList.toggle("tu", tu); $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
@@ -163,7 +174,7 @@ function pausa() { quieto = paused(); $("pausa").hidden = !room.pausedAt || ende
 function phase(v) {
   if (v.phase === "intro" || v.phase === "empate") { countdown = 99; vacia(); guys.forEach((g, i) => { g.anima(v.players[i].in ? "stand" : "sit"); g.root.position.set(g.x, 0, 0); g.cae = 0; g.gira = 0; }); audio.volumen(0.3); audio.correr(false); $("cuenta").hidden = true; }
   if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2.2); audio.efecto("gana"); }
-  if (v.phase === "play") { vacia(); taps = []; nTaps = sentTo = v.players[me()]?.seq ?? 0; countdown = 99; big(T("¡Ya!", "Go!"), 0.8); audio.efecto("turno"); audio.correr(true); guys.forEach((g, i) => g.anima(v.players[i].in ? "stand" : "sit")); }
+  if (v.phase === "play") { vacia(); taps = []; lastTap = 0; nTaps = sentTo = v.players[me()]?.seq ?? 0; countdown = 99; big(T("¡Ya!", "Go!"), 0.8); audio.efecto("turno"); audio.correr(true); guys.forEach((g, i) => g.anima(v.players[i].in ? "stand" : "sit")); }
   if (v.phase === "caida") { audio.correr(false); audio.volumen(0.14); big(T("¡Tiempo!", "Time's up!"), 1.4); audio.efecto("tiempo"); cuenta.forEach((c, i) => { c.className = ""; c.hidden = !v.players[i].in; c.querySelector(".lugar")?.remove(); c.lastElementChild.textContent = "0"; }); }
   if (v.phase === "over") { ended = true; setTimeout(podium, 250); }
 }
@@ -252,7 +263,7 @@ function tied(v) { const names = v.players.flatMap((p, i) => (p.in ? [i === me()
 let last = performance.now();
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now(), v = playing() ? room.view : null;
-  manda(); script(v, t); const p = camara(dt, t, v); gente(dt, t, v); filas(dt, t, v); etiquetas(v, t); mundo.mueve(dt, performance.now(), V(p.x, 0, p.z - (falling(v) ? 1 : 5))); sacri.pinta(dt); stage.pintar(dt);
+  manda(); mandaHuella(); script(v, t); const p = camara(dt, t, v); gente(dt, t, v); filas(dt, t, v); etiquetas(v, t); mundo.mueve(dt, performance.now(), V(p.x, 0, p.z - (falling(v) ? 1 : 5))); sacri.pinta(dt); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------

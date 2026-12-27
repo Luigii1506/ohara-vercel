@@ -5,7 +5,7 @@ import { Loader2, Play } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Button } from "@/components/oh";
 import { fieldCls } from "@/components/shop/kit";
-import { formatCode, normalizeCode } from "@/lib/chests/rules";
+import { codeInText, formatCode, normalizeCode } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Poner el código que mandó Ohara: el mismo en /juegos y en el ícono de juego de arriba. `onEnter` avienta el error que se enseña. */
@@ -49,7 +49,8 @@ export function CodeForm({ code = null, folded = false, onEnter }: { code?: stri
           autoFocus={folded}
           value={text}
           onChange={(e) => {
-            setText(e.target.value.toUpperCase().slice(0, 12));
+            const pasted = e.target.value.length > 12 ? codeInText(e.target.value) : null; // pegó el mensaje completo
+            setText(pasted ? formatCode(pasted) : e.target.value.toUpperCase().slice(0, 12));
             setError(null);
           }}
           placeholder="ABCD-2345"
@@ -63,7 +64,7 @@ export function CodeForm({ code = null, folded = false, onEnter }: { code?: stri
         />
         <Button type="submit" className="h-12 px-6" disabled={busy || !text.trim()}>
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Play className="mr-2 h-4 w-4 fill-current" aria-hidden />}
-          {tx("Jugar", "Play")}
+          {tx("Entrar", "Get in")}
         </Button>
       </div>
       {error ? (

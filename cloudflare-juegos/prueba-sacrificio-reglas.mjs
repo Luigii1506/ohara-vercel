@@ -26,6 +26,12 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda"]) {
     ok(`${name}: con 3 gana quien queda`, q.over && w[0].seat === q.sac.vivos[0] && w[1].seat === q.sac.b && w[2].seat === 0);
     const d = R.create(2, seed, 0, {}); while (d.phase !== "play") R.advance(d, R.wakeAt(d)); ok(`${name}: de 2 nunca`, !R.move(d, 0, { x: 1 }, R.wakeAt(d) - 100 > d.at ? d.at + 50 : d.at));
   }
+  // Lo que elige el dueño: a los cuántos segundos, o que no exista.
+  for (const [sac, ms] of [[{ on: true, sec: 3 }, 3000], [{ on: true, sec: 25 }, 25000], [{ on: false, sec: 3 }, null]]) {
+    const s = R.create(4, 7, 1e6, { level: 1, lives: 3, mode: "facil", sac }); let ini = null; while (s.phase === "intro") { ini = R.wakeAt(s); R.advance(s, ini); }
+    ok(`${name}: ${sac.on ? `a los ${sac.sec} s` : "sin kamikaze"}`, s.libre === (ms && ini + ms) && s.toque === (name === "cuerda"));
+    if (!sac.on) { const v = R.view(s), t = ini + 100; ok(`${name}: sin kamikaze no sale ni se puede`, !sale(v, 0, t) && !R.move(s, 0, { x: 1 }, t)); }
+  }
   ok(`${name}: la víctima y la animación son al azar`, victimas.size === 3 && vistas.size === 3); console.log(process.exitCode ? "✗" : "✓", name, `${bien} partidas`);
 }
 

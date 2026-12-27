@@ -2,13 +2,17 @@
 // rival AL AZAR, sale volando y explota con él. Los dos quedan fuera y así gana otro. Es una capa sobre las reglas de cada juego (no las cambia):
 //   const R = conSacrificio(juego)   → la usan la sala (cloudflare-juegos/) y el teléfono.
 //   · `move` con { x: 1 } = me sacrifico. El rival y la animación los escoge la sala; nadie los sabe antes.
-//   · No se puede al empezar: el botón se prende a los `ESPERA` 10 s de juego (dueño 2026-12-26); en Dominó, que dura 10 s, a la mitad. `libre` = a qué hora.
+//   · El dueño decide en Studio → Juegos → Reglas → Kamikaze, juego por juego, si existe y a los cuántos segundos se prende el botón: `options.sac` =
+//     { on, sec } → `espera` (ms; null = no hay). Sin decir nada: a los 10 s; en Dominó, que dura 10, a los 5. `libre` = a qué hora se prende.
+//   · En la cuerda es de UN TOQUE (`toque`, dueño 2026-12-26): manteniendo el dedo te alcanzaba el fuego.
 //   · Mientras dura la animación (`DURA`) el juego está quieto, como en pausa: `t0` = la hora en que se quedó su reloj.
 //   · Al acabar salen los dos. Si queda una sola persona, ganó. Si quedan más, el juego sigue con su 3, 2, 1 (`resume` del juego).
 //   · Lugares: primero los que se quedaron, luego a quien se llevaron, luego quien se sacrificó, y al final los que ya estaban fuera.
 //   · Con 4 personas solo puede pasar una vez: después quedan 2 (o 1).
 //   s.sac = { a: quién, b: a quién, v: animación, t0, at, end, vivos: [lugares que se quedan], fin }
-export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10000, ESPERA_DE = { domino: 5000 };
+export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10, ESPERA_DE = { domino: 5 }, DE_UN_TOQUE = ["cuerda"];
+/** Lo que eligió el dueño, en ms (null = este juego no lo tiene). */
+const esperaDe = (key, sac) => (sac?.on === false ? null : Math.round(1000 * Math.min(60, Math.max(1, Number(sac?.sec) || ESPERA_DE[key] || ESPERA))));
 
 /** ¿Sigue en juego? Sirve con el estado y con lo que ve el teléfono. En «Ohara chan dice» se juega con corazones. */
 const activo = (p) => (p.lives !== undefined ? p.lives > 0 : p.in && (p.out === null || p.out === undefined));
@@ -18,7 +22,7 @@ export const volando = (s) => Boolean(s?.sac && !s.sac.fin);
 export const puede = (s, seat, now) => sale(s, seat, now) && s.libre !== null && now >= s.libre;
 /** ¿Se enseña el botón? (Puede salir apagado: todavía no pasan sus segundos.) */
 export function sale(s, seat, now) {
-  if (!s || s.over || s.sac || !s.players[seat]) return false;
+  if (!s || s.over || s.sac || !s.espera || !s.players[seat]) return false;
   const live = activos(s); if (live.length <= 2 || !live.includes(seat)) return false;
   if (s.players[seat].lives !== undefined) return s.phase === "show" || s.phase === "play" || s.phase === "reveal";
   return s.phase === "play" && now < s.until && now >= (s.wait || 0);
@@ -32,7 +36,7 @@ function fuera(s, p) {
 export function conSacrificio(G) {
   return {
     ...G,
-    create: (count, seed, now, options) => ({ ...G.create(count, seed, now, options), sac: null, libre: null }),
+    create: (count, seed, now, options) => ({ ...G.create(count, seed, now, options), sac: null, libre: null, espera: esperaDe(G.KEY, options?.sac), toque: DE_UN_TOQUE.includes(G.KEY) }),
     wakeAt: (s) => (volando(s) ? s.sac.end : G.wakeAt(s)),
     move(s, seat, data, now) {
       if (volando(s)) return false;
@@ -43,7 +47,7 @@ export function conSacrificio(G) {
       return true;
     },
     advance(s, now) {
-      if (!volando(s)) { G.advance(s, now); if (s.libre === null && s.phase !== "intro") s.libre = now + (ESPERA_DE[G.KEY] ?? ESPERA); return; }
+      if (!volando(s)) { G.advance(s, now); if (s.libre === null && s.espera && s.phase !== "intro") s.libre = now + s.espera; return; }
       if (now < s.sac.end) return;
       const { a, b, vivos, t0 } = s.sac; s.sac.fin = true; fuera(s, s.players[a]); fuera(s, s.players[b]);
       if (vivos.length > 1) return G.resume(s, now, t0);

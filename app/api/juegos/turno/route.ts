@@ -15,7 +15,7 @@ import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function POST(request: NextRequest) {
-  if (rateLimited(`turno:${clientIp(request.headers)}`, 90, 60_000)) return json({ error: "Espera un minuto." }, 429);
+  if (rateLimited(`turno:${clientIp(request.headers)}`, 900, 60_000)) return json({ error: "Espera un minuto." }, 429);
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const [auth, play] = await Promise.all([body.only ? null : getAuthenticatedUser(), body.code ? playOfCode(body.code) : null]);
   const own = auth?.success && auth.user ? await existingWebCustomerId(auth.user.id as number) : null;

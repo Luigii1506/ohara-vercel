@@ -285,6 +285,7 @@ const WEEK_GROUPS: { key: string; label: string; kinds: string[] }[] = [
   { key: "purchase", label: "Compras", kinds: ["purchase", "purchase_void"] },
   { key: "live", label: "Lives", kinds: ["live", "live_streak"] },
   { key: "daily", label: "Entrar diario", kinds: ["daily", "daily_streak"] },
+  { key: "game", label: "Juegos", kinds: ["game"] },
   { key: "link", label: "Vincular Palmstreet", kinds: ["link"] },
   { key: "address", label: "Dirección de envío", kinds: ["address"] },
   { key: "adjust", label: "Dados o quitados por ti", kinds: ["adjust"] },

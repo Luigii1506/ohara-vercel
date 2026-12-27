@@ -35,6 +35,9 @@ import {
   playsPerUnit,
   isTableGame,
   rankPlays,
+  BERRIES_V,
+  berriesFor,
+  givesBerries,
   readBerries,
   readLog,
   type ChestModel,
@@ -104,11 +107,12 @@ export async function saveChestSettings(input: Record<string, unknown>) {
     game,
     prizeLevel: isPrizeLevel(input.prizeLevel) ? input.prizeLevel : current.prizeLevel,
     prizeChances: Number.isInteger(input.prizeChances) ? Math.min(MAX_CHANCES, Math.max(1, input.prizeChances as number)) : current.prizeChances,
-    berries: readBerries({ ...current.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}) }),
+    berries: { v: BERRIES_V, ...readBerries({ ...current.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}), v: BERRIES_V }) },
     options: readOptions({
       dice: { ...current.options.dice, ...((input.options as { dice?: object } | undefined)?.dice ?? {}) },
       tren: { ...current.options.tren, ...((input.options as { tren?: object } | undefined)?.tren ?? {}) },
       levels: { ...current.options.levels, ...((input.options as { levels?: object } | undefined)?.levels ?? {}) },
+      kamikaze: { ...current.options.kamikaze, ...((input.options as { kamikaze?: object } | undefined)?.kamikaze ?? {}) },
     }),
     // Solo cuentan las compras de aquí en adelante (dueño 2026-12-25): nunca las que ya se habían hecho.
     ...(enabled && (!current.enabled || changed) ? { enabledAt: new Date() } : {}),
@@ -267,18 +271,18 @@ export type GameNotice = { kind: "table"; href: string; playing: boolean } | { k
 /** Lo mismo para todos (se guarda en el CDN): ¿hay live?, ¿se enseña el ícono a quien no sabemos quién es? */
 export async function gameSign() {
   const open = await openGame();
-  const on = open.online && (open.active || (await prisma.gameTable.count({ where: { status: { in: ["WAITING", "PLAYING"] }, test: false } })) > 0);
-  return { online: open.online, on, game: open.game };
+  // Con una tanda en curso no se esconde aunque se pierda un momento la señal del live.
+  const called = (await prisma.gameTable.count({ where: { status: { in: ["WAITING", "PLAYING"] }, test: false } })) > 0;
+  return { online: open.online || called, on: called || (open.online && open.active), game: open.game };
 }
 export type GameSign = Awaited<ReturnType<typeof gameSign>>;
 
 export async function gameNoticeOf(customerId: number, own = false): Promise<GameNotice | null> {
   const open = await openGame();
+  const turn = await turnOf(customerId, open.game, own);
+  if (turn.table) return { kind: "table", ...turn.table };
   if (!open.online) return null;
-  if (isTableGame(open.game)) {
-    const turn = await turnOf(customerId, open.game, own);
-    return turn.table ? { kind: "table", ...turn.table } : turn.ahead === null ? null : { kind: "queue", ahead: turn.ahead };
-  }
+  if (isTableGame(open.game)) return turn.ahead === null ? null : { kind: "queue", ahead: turn.ahead };
   const play = await prisma.chestPlay.findFirst({ where: { customerId, game: open.game, voidedAt: null, status: { not: "DONE" } }, orderBy: [{ status: "asc" }, { id: "asc" }], select: { code: true } });
   return play ? { kind: "play", href: playHref({ game: open.game, code: play.code }) } : null;
 }
@@ -319,7 +323,9 @@ export async function openPlay(rawCode: unknown) {
   if (!play) return null;
   // Antes de empezar se enseña la dificultad que tendrá; ya empezada, la suya.
   const level = play.status === "READY" ? settings.options.levels.cofres : chestSetupOf(play).level;
-  return { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, level, count: chestCount(level) };
+  // Para decirle al final cuántos Berries le dio: [por cofre, máximo]; null = esta partida no da.
+  const berries = givesBerries(play.source) && berriesFor("cofres", settings.berries.cofres, { place: null, keys: 1 }) ? settings.berries.cofres : null;
+  return { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, level, count: chestCount(level), berries, paid: play.berries };
 }
 
 /** «Jugar»: desde aquí el código está usado (se puede seguir la partida, no empezar otra). */

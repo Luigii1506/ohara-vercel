@@ -10,7 +10,7 @@ import { Button, ResponsiveModal } from "@/components/oh";
 import type { GameNotice } from "@/lib/chests";
 import { GAMES, type GameKey } from "@/lib/chests/rules";
 
-/** Lo que abre el ícono de juego de arriba a quien todavía no sabemos quién es: entrar desde el chat, con su cuenta o con un código. */
+/** Lo que abre el ícono de juego de arriba a quien todavía no sabemos quién es: poner su código, entrar desde el chat o con su cuenta. */
 export default function GameCodeModal({ game, onClose, onEntered, onLogin }: { game: GameKey; onClose: () => void; onEntered: () => Promise<unknown>; onLogin: () => void }) {
   const { tx, lang } = useI18n();
   const { userId } = useUser();
@@ -33,7 +33,10 @@ export default function GameCodeModal({ game, onClose, onEntered, onLogin }: { g
   return (
     <ResponsiveModal open onOpenChange={(open) => !open && onClose()} size="sm" title={GAMES[game].name[lang]} description={tx("Hay juego en el live.", "There’s a game in the live.")}>
       <div className="flex flex-col gap-5 pt-1">
-        <ChatDoor onEnter={enter} />
+        <CodeForm onEnter={enter} />
+        <div className="flex flex-col border-t border-oh-border pt-4">
+          <ChatDoor onEnter={enter} />
+        </div>
         {userId ? null : (
           <div className="flex flex-col gap-2 border-t border-oh-border pt-4">
             <p className="text-[15px] text-oh-subtle">{tx("¿Tienes cuenta con tu Palmstreet vinculado? Entra y tu lugar sale solo.", "Have an account with your Palmstreet linked? Sign in and your spot shows up.")}</p>
@@ -49,9 +52,6 @@ export default function GameCodeModal({ game, onClose, onEntered, onLogin }: { g
             </Button>
           </div>
         )}
-        <div className="flex flex-col border-t border-oh-border pt-4">
-          <CodeForm folded onEnter={enter} />
-        </div>
       </div>
     </ResponsiveModal>
   );

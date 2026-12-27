@@ -4,7 +4,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { getChestSettings, openGame, playOfCode, playsOfCustomer } from "@/lib/chests";
 import { turnOf } from "@/lib/chests/tables";
-import { isTableGame } from "@/lib/chests/rules";
 import { langFromRequest } from "@/lib/i18n/server";
 import { tx } from "@/lib/i18n/lang";
 import { existingWebCustomerId, linkedPalmstreetOf } from "@/lib/profile/link";
@@ -27,7 +26,7 @@ export async function GET() {
   const [plays, linked, turn, settings] = await Promise.all([
     customerId ? playsOfCustomer(customerId) : [],
     linkedPalmstreetOf(customerId),
-    customerId && isTableGame(open.game) ? turnOf(customerId, open.game, true) : null,
+    customerId ? turnOf(customerId, open.game, true) : null,
     auth.user.role === "ADMIN" ? getChestSettings() : null,
   ]);
   // Dueño 2026-12-26: el admin juega todos los juegos las veces que quiera, sin ficha ni live (pruebas: no guardan nada).
@@ -37,14 +36,13 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const lang = langFromRequest(request);
-  if (rateLimited(`juegos:${clientIp(request.headers)}`, 60, 60_000)) {
-    return json({ error: tx(lang, "Muchos intentos seguidos: espera un minuto.", "Too many tries in a row: wait a minute.") }, 429);
-  }
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const [open, play] = await Promise.all([openGame(), playOfCode(body.code)]);
   if (play) {
     const { game, name, status, turn, anytime } = play;
     return json({ open, game, name, status, turn, anytime });
   }
+  // Solo cuentan los códigos equivocados: en la misma red del celular puede haber muchos compradores y a ninguno se le cierra la puerta.
+  if (rateLimited(`juegos:${clientIp(request.headers)}`, 60, 60_000)) return json({ error: tx(lang, "Muchos intentos seguidos: espera un minuto.", "Too many tries in a row: wait a minute.") }, 429);
   return json({ error: tx(lang, "Ese código no existe o ya no sirve.", "That code doesn’t exist or no longer works.") }, 404);
 }

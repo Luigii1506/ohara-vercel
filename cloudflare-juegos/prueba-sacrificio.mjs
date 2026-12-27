@@ -9,16 +9,17 @@ const auth = { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/j
 const hasta = async (fn, ms) => { const f = Date.now() + ms; while (!fn() && Date.now() < f) await espera(50); return Boolean(fn()); };
 const sigue = (v) => v.players.filter((p) => (p.lives !== undefined ? p.lives > 0 : p.in && p.out == null)).length;
 async function partida(game, n) {
-  const key = `${game}${n}x${Date.now()}`, bad = [], ok = (name, v) => v || bad.push(name), seats = ["a", "b", "c", "d"].slice(0, n).map((k, i) => ({ k, name: `@${k}`, avatar: null, color: i })), ve = []; let dif = 0;
+  const sac = n === 3 ? { on: true, sec: game === "dice" ? 9 : 4 } : undefined, key = `${game}${n}x${Date.now()}`, bad = [], ok = (name, v) => v || bad.push(name), seats = ["a", "b", "c", "d"].slice(0, n).map((k, i) => ({ k, name: `@${k}`, avatar: null, color: i })), ve = []; let dif = 0;
   const manda = (op, method = "POST", body = "{}") => fetch(`${BASE}/mesa/${key}${op}`, { method, headers: auth, body });
-  ok("arma la mesa", (await manda("", "PUT", JSON.stringify({ id: 1, game, seats, seed: 7, hook: `http://127.0.0.1:${PORT}/${key}`, options: { level: 1, lives: 3 }, auto: false }))).ok);
+  ok("arma la mesa", (await manda("", "PUT", JSON.stringify({ id: 1, game, seats, seed: 7, hook: `http://127.0.0.1:${PORT}/${key}`, options: { level: 1, lives: 3, sac }, auto: false }))).ok);
   const ws = seats.map((s, i) => { const w = new WebSocket(`${BASE.replace("http", "ws")}/mesa/${key}/ws?t=${sign({ r: key, k: s.k, e: Date.now() + 6e5 })}&d=${key}${i}`); w.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "s") { ve[i] = m; dif = m.now - Date.now(); } }; return w; }), jugada = (i, d) => ws[i].send(JSON.stringify({ t: "m", d }));
-  await hasta(() => ve.length === n && ve[0]?.seats.every((s) => s.here), 5000); await manda("/start", "POST", JSON.stringify({ options: { level: 1, lives: 3 }, auto: false }));
+  await hasta(() => ve.length === n && ve[0]?.seats.every((s) => s.here), 5000); await manda("/start", "POST", JSON.stringify({ options: { level: 1, lives: 3, sac }, auto: false }));
   // En la cuerda todos saltan (si no, a los 10 s ya no queda nadie); después del sacrificio salta uno solo. En los demás nadie hace nada.
   if (game === "cuerda") { const dio = {}; let j = 0; setInterval(() => { const t = Date.now() + dif; for (const v of ve[0]?.view?.vueltas ?? []) if (!v.r && !dio[v.at] && t >= v.at - 220 && t < v.at - 60) { dio[v.at] = 1; j += 1; seats.forEach((_, i) => { if (ve[0].view.sac?.fin && i !== ve[0].view.sac.vivos[0]) return; jugada(i, { j, a: v.at - 220 }); jugada(i, { j, h: 260 }); }); } }, 15); }
   jugada(1, { x: 1 }); await espera(300); ok("antes de empezar no se puede", !ve[0].view?.sac);
   ok("empieza", await hasta(() => ve[0].view?.phase === "play", 25000)); await espera(500);
   jugada(1, { x: 1 }); await espera(300); ok("los primeros segundos tampoco", ve[0].view.libre > ve[0].now && !ve[0].view.sac); await espera(ve[0].view.libre - Date.now() - dif + 60);
+  ok("a los segundos que eligió el dueño", ve[0].view.espera === (n === 3 ? sac.sec * 1000 : game === "domino" ? 5000 : 10000));
   jugada(1, { x: 1 }); ok("sale a la primera", await hasta(() => ve.slice(0, n).every((m) => m.view.sac), 1500)); const s = ve[0].view.sac; if (!s) return console.log("✗ FALLA", game, n, bad);
   ok("todos ven lo mismo", ve.every((m) => JSON.stringify(m.view.sac) === JSON.stringify(s)) && s.a === 1 && s.b !== 1 && s.vivos.length === n - 2);
   jugada(s.vivos[0], { x: 1 }); await espera(300); ok("nadie más mientras vuelan", ve[0].view.sac.a === 1);

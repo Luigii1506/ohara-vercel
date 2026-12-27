@@ -245,6 +245,7 @@ export function TablesView({
 
         {test ? card(test) : null}
 
+        <Leaderboard tables={done} onPerson={onPerson} />
         {done.length ? (
           <StudioCard>
             <StudioCardHeader title={`Tandas jugadas · ${done.length}`} />
@@ -392,7 +393,7 @@ function Grip({ label, drag }: { label: string; drag: ReturnType<typeof useDragg
   );
 }
 
-/** Le escribe su link por el chat de Palmstreet. Sin cuenta es la única forma de que entre. */
+/** Le escribe su código por el chat de Palmstreet: con él entra directo a la sala, sin cuenta. */
 function SendCode({ name, account, sent, busy, onClick }: { name: string; account: boolean; sent: boolean; busy: boolean; onClick: () => void }) {
   return (
     <StudioButton size="sm" variant={sent || account ? "ghost" : "gold"} title={`${sent ? "Ya se lo mandaste. Mandar otra vez" : "Escribe el mensaje"} en su chat de Palmstreet (@${name})`} disabled={busy} onClick={onClick}>
@@ -423,10 +424,13 @@ function Steps({ now, title, children }: { now: 1 | 2 | 3; title: string; childr
 function Rules({ board }: { board: ChestBoard }) {
   if (!isTableGame(board.game)) return null;
   const { lives, auto } = board.settings.options.dice;
+  const kamikaze = board.settings.options.kamikaze[board.game];
+  const berries = board.settings.berries[board.game];
   return (
     <p className="text-[13px] text-st-text">
       <b className="font-semibold text-st-ink">{levelName(board.settings.options.levels[board.game])}</b>
-      {board.game === "dice" ? ` · ${lives === 1 ? "1 corazón" : `${lives} corazones`}` : ""} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
+      {board.game === "dice" ? ` · ${lives === 1 ? "1 corazón" : `${lives} corazones`}` : ""} · {kamikaze.on ? `kamikaze a los ${kamikaze.sec} s` : "sin kamikaze"} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
+      Berries por lugar {berries.join(" / ")} ·{" "}
       <Link href="/studio/juegos/reglas" className="font-semibold text-st-ink underline underline-offset-2">
         Cambiar reglas
       </Link>
@@ -484,6 +488,36 @@ function Winner({ table, busy, onPrize }: { table: Table; busy: boolean; onPrize
           <Gift className="h-3.5 w-3.5" /> Darle un premio
         </StudioButton>
       )}
+    </StudioCard>
+  );
+}
+
+/** La tabla del live: todas las tandas de verdad (la mesa de prueba no cuenta). Primero quien más ganó. */
+function Leaderboard({ tables, onPerson }: { tables: Table[]; onPerson: (customerId: number) => void }) {
+  const rows = new Map<number, { id: number; name: string; avatarUrl: string | null; wins: number; played: number; berries: number }>();
+  for (const seat of tables.flatMap((t) => t.seats)) {
+    if (!seat.customerId || !seat.place) continue;
+    const row = rows.get(seat.customerId) ?? { id: seat.customerId, name: seat.name, avatarUrl: seat.avatarUrl, wins: 0, played: 0, berries: 0 };
+    rows.set(seat.customerId, { ...row, wins: row.wins + Number(seat.place === 1), played: row.played + 1, berries: row.berries + seat.berries });
+  }
+  if (!rows.size) return null;
+  const list = Array.from(rows.values()).sort((a, b) => b.wins - a.wins || b.berries - a.berries || a.played - b.played);
+  return (
+    <StudioCard>
+      <StudioCardHeader title="Tabla del live" description="Las tandas de verdad. Los Berries ya están en su saldo." />
+      <ol className="max-h-[420px] divide-y divide-st-border-soft overflow-y-auto">
+        {list.map((row, i) => (
+          <li key={row.id} className="flex items-center gap-2.5 px-4 py-2.5 text-sm">
+            <span className={cn("w-5 shrink-0 font-semibold tabular-nums", i === 0 ? "text-st-gold-ink" : "text-st-subtle")}>{i + 1}</span>
+            <Avatar url={row.avatarUrl} name={row.name} size={28} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <Name id={row.id} name={row.name} onOpen={onPerson} />
+              <span className="text-xs text-st-subtle">{`${row.wins === 1 ? "1 ganada" : `${row.wins} ganadas`} de ${row.played}`}</span>
+            </div>
+            <span className="shrink-0 font-semibold tabular-nums text-st-ink">+{row.berries} ฿</span>
+          </li>
+        ))}
+      </ol>
     </StudioCard>
   );
 }
@@ -578,7 +612,11 @@ function OpenTable({
   const [ending, setEnding] = useState(false);
   const playing = table.status === "PLAYING";
   const here = table.seats.filter((s) => s.here).length;
-  const missing = table.seats.filter((s) => !s.here);
+  /** Ya habían entrado y se salieron un momento: si empieza, su lugar los espera. Los que nunca entraron se quedan con su ficha. */
+  const away = table.seats.filter((s) => !s.here && s.taken);
+  const missing = table.seats.filter((s) => !s.here && !s.taken);
+  const inside = here + away.length;
+  const names = (seats: Seat[]) => seats.map((s) => (s.customerId ? `@${s.name}` : s.name)).join(", ");
   const free = (place: number) => run({ op: "table_free", id: table.id, place }, "Listo: el lugar es del primer teléfono que abra ese link.");
   const title = table.test ? "Mesa de prueba" : playing ? (table.paused ? "En pausa" : "Jugando") : "Esperando a que entren";
   /** Con qué código entra quien no tiene cuenta (cualquiera de sus fichas sirve). */
@@ -670,7 +708,7 @@ function OpenTable({
                   <Avatar url={seat.avatarUrl} name={seat.name} size={32} />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <Name id={seat.customerId} name={seat.name} onOpen={onPerson} />
-                    <span className={cn("truncate text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se desconectó" : knows(seat) ? "No ha entrado" : "Sin cuenta"}</span>
+                    <span className={cn("truncate text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se salió · puede volver" : seat.taken ? "Se salió · su lugar lo espera" : knows(seat) ? "No ha entrado" : "Sin cuenta"}</span>
                   </div>
                   {playing && seat.lives !== null ? (
                     <span className="flex shrink-0 gap-0.5" role="img" aria-label={seat.lives === 1 ? "Le queda 1 corazón" : `Le quedan ${seat.lives} corazones`}>
@@ -736,13 +774,12 @@ function OpenTable({
                 {table.paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />} {table.paused ? "Seguir" : "Pausar"}
               </StudioButton>
             ) : (
-              <StudioButton variant={primary ? "primary" : "secondary"} className={BIG} disabled={busy || here < min} onClick={() => run({ op: "table_start", id: table.id })}>
-                <Play className="h-5 w-5" /> {here >= min && missing.length ? `Empezar con ${here}` : "Empezar"}
+              <StudioButton variant={primary ? "primary" : "secondary"} className={BIG} disabled={busy || !here || inside < min} onClick={() => run({ op: "table_start", id: table.id })}>
+                <Play className="h-5 w-5" /> {inside >= min && missing.length ? `Empezar con ${inside}` : "Empezar"}
               </StudioButton>
             )}
-            {!playing && missing.length ? (
-              <span className="text-xs text-st-subtle">{here < min ? `Se necesitan ${min} adentro.` : `Sin ${missing.map((s) => (s.customerId ? `@${s.name}` : s.name)).join(", ")}: conserva su ficha.`}</span>
-            ) : null}
+            {!playing && away.length ? <span className="text-xs font-semibold text-st-warn-ink">{away.length > 1 ? `${names(away)} se salieron un momento. Si empiezas, entran tarde.` : `${names(away)} se salió un momento. Si empiezas, entra tarde.`}</span> : null}
+            {!playing && missing.length ? <span className="text-xs text-st-subtle">{inside < min ? `Se necesitan ${min} adentro.` : `Sin ${names(missing)}: conserva su ficha.`}</span> : null}
             <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
               {table.test ? null : (
                 <StudioButton size="sm" variant="ghost" disabled={busy} onClick={onPrize}>

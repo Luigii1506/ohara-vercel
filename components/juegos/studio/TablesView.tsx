@@ -423,10 +423,11 @@ function Steps({ now, title, children }: { now: 1 | 2 | 3; title: string; childr
 function Rules({ board }: { board: ChestBoard }) {
   if (!isTableGame(board.game)) return null;
   const { lives, auto } = board.settings.options.dice;
+  const kamikaze = board.settings.options.kamikaze[board.game];
   return (
     <p className="text-[13px] text-st-text">
       <b className="font-semibold text-st-ink">{levelName(board.settings.options.levels[board.game])}</b>
-      {board.game === "dice" ? ` · ${lives === 1 ? "1 corazón" : `${lives} corazones`}` : ""} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
+      {board.game === "dice" ? ` · ${lives === 1 ? "1 corazón" : `${lives} corazones`}` : ""} · {kamikaze.on ? `kamikaze a los ${kamikaze.sec} s` : "sin kamikaze"} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
       <Link href="/studio/juegos/reglas" className="font-semibold text-st-ink underline underline-offset-2">
         Cambiar reglas
       </Link>

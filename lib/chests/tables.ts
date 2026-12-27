@@ -9,7 +9,7 @@ import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { cardOf } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, pingLobby, readRoom, roomToken, roomsReady, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, gameOf, isTableGame, readBerries, readOptions, tableHref, testName, type GameKey, type GameOptions, type PrizeCard } from "@/lib/chests/rules";
+import { GAMES, gameOf, isGameKey, isTableGame, readBerries, readOptions, tableHref, testName, type GameKey, type GameOptions, type PrizeCard } from "@/lib/chests/rules";
 import { liveCustomerId } from "@/lib/customers";
 import { autoQueueKey, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
 import { getVipMatcher } from "@/lib/live-stream/vips";
@@ -122,8 +122,11 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 }
 
 /** Lo que la sala le pasa al juego (create) y si empieza sola. «Empezar sola» es uno para todas las mesas. */
-const rulesOf = (options: GameOptions, game: string): RoomRules =>
-  game === "dice" ? { options: options.dice, auto: options.dice.auto } : game === "lluvia" || game === "haki" || game === "domino" || game === "cuerda" ? { options: { level: options.levels[game] }, auto: options.dice.auto } : { options: null, auto: false };
+const rulesOf = (options: GameOptions, game: string): RoomRules => {
+  if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
+  const own = game === "dice" ? options.dice : { level: options.levels[game] };
+  return { options: { ...own, sac: options.kamikaze[game] }, auto: options.dice.auto };
+};
 const currentRules = async (game: string) => rulesOf(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), game);
 const arm = async (table: GameTable, seats: Seat[]) => setupRoom(table, roomSeats(seats), randomInt(2 ** 32), table.test ? null : await stakesOf(table), await currentRules(table.game));
 

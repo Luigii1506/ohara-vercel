@@ -70,7 +70,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
 };
 export const GAME_KEYS = Object.keys(GAMES) as GameKey[];
-export const isTableGame = (game: GameKey) => Boolean(GAMES[game].table);
+export const isTableGame = (game: GameKey): game is TableGameKey => Boolean(GAMES[game].table);
 
 /** Berries por jugar (dueño 2026-12-25: «en cada juego yo puedo configurar»): de mesa = uno por lugar; los demás = por partida. */
 export type GameBerries = Record<GameKey, number[]>;
@@ -250,7 +250,20 @@ export type DiceOptions = {
   /** Empieza sola cuando ya entraron todos; apagado = la empieza el dueño. Vale para TODOS los juegos de mesa (se guarda aquí desde antes). */
   auto: boolean;
 };
-export type GameOptions = { dice: DiceOptions; tren: TrenOptions; levels: GameLevels };
+/**
+ * Kamikaze (dueño 2026-12-26): el botón «Sacrificio» de los juegos de mesa. Cada juego dice si existe y a los cuántos segundos de juego
+ * se prende. Las reglas están en public/juegos/motor/sacrificio-reglas.js (`options.sac`).
+ */
+export type Kamikaze = { on: boolean; sec: number };
+export type TableGameKey = Exclude<GameKey, "tren" | "cofres">;
+/** Dominó dura 10 segundos: a los 5, y nunca después de los 9. */
+export const kamikazeMax = (game: TableGameKey) => (game === "domino" ? 9 : 60);
+const readKamikaze = (game: TableGameKey, raw: unknown): Kamikaze => {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const sec = Number.isInteger(r.sec) ? (r.sec as number) : game === "domino" ? 5 : 10;
+  return { on: r.on !== false, sec: Math.min(kamikazeMax(game), Math.max(1, sec)) };
+};
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; levels: GameLevels; kamikaze: Record<TableGameKey, Kamikaze> };
 export function readOptions(raw: unknown): GameOptions {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const dice = (r.dice ?? {}) as Record<string, unknown>;
@@ -267,8 +280,16 @@ export function readOptions(raw: unknown): GameOptions {
     cuerda: isLevelOf("cuerda", saved.cuerda) ? saved.cuerda : DEFAULT_LEVELS.cuerda,
     cofres: isLevelOf("cofres", saved.cofres) ? saved.cofres : DEFAULT_LEVELS.cofres,
   };
+  const kamikaze = (r.kamikaze ?? {}) as Record<string, unknown>;
   return {
     levels,
+    kamikaze: {
+      dice: readKamikaze("dice", kamikaze.dice),
+      domino: readKamikaze("domino", kamikaze.domino),
+      lluvia: readKamikaze("lluvia", kamikaze.lluvia),
+      haki: readKamikaze("haki", kamikaze.haki),
+      cuerda: readKamikaze("cuerda", kamikaze.cuerda),
+    },
     tren: { mode: tren.mode === "libre" ? "libre" : "clasico", libre: LIBRE_LEVELS.some((l) => l.value === tren.libre) ? (tren.libre as GameLevel) : 2 },
     dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true },
   };
@@ -347,7 +368,8 @@ export const watchHref = (play: { game: GameKey; id: number }) => `${page(play.g
 export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("dice")}#prueba=1&modo=${options.mode}&vidas=${options.lives}${watch ? "&ver=1&bucle=1" : ""}`;
 /** Un juego de mesa en este aparato, contra tres que juegan solos (`watch` = juegan los cuatro solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false) =>
-  game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${watch ? "&ver=1&bucle=1" : ""}`;
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (isTableGame(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "");
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */
 export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>
   `${page(game)}#prueba=1&d=${levelOf(game, options)}${game === "tren" ? `&n=${route}&modo=${options.tren.mode}` : game === "cofres" ? `&m=${model}` : ""}`;

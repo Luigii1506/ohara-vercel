@@ -9,7 +9,7 @@ import * as audio from "./haki-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
-import { crearSacrificio } from "../motor/sacrificio.js";
+import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { entrar } from "../motor/sala.js";
 import { crearMundo, templar } from "./mundo.js";
@@ -326,7 +326,7 @@ const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** En este aparato, sin internet: las mismas reglas y tres que juegan solos (cada uno con su puntería). */
 function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [30, 15, 10, 5], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
-  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
+  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
   // Antes de cada bala: cuándo se pone dura (`lead` ms antes, ± `err`) y cuánto después se la quita.
   const aim = [{ lead: 90, err: 90 }, { lead: 120, err: 130 }, { lead: 160, err: 190 }, { lead: 200, err: 260 }], plan = new Map();
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };

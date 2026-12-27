@@ -7,12 +7,12 @@ import { chestApi } from "@/components/juegos/studio/shared";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput, StudioPage, StudioSegmented } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MAX_BERRIES, TREN_MODES, demoHref, isTableGame, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MAX_BERRIES, TREN_MODES, demoHref, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type TableGameKey } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
  * Studio → Juegos → Reglas (dueño 2026-12-25; misma forma para todos desde 2026-12-26): Dificultad → Cómo se juega (lo propio del juego) →
- * Berries → Qué compra da ficha. Todo se guarda solo.
+ * Kamikaze (los de mesa) → Berries → Qué compra da ficha. Todo se guarda solo.
  */
 export default function RulesClient() {
   const { setup, error, save } = useSetup();
@@ -28,6 +28,13 @@ export default function RulesClient() {
   const setLevel = (next: GameLevel) => void save({ options: withLevel(game, settings.options, next) });
   const levels = levelsOf(game, settings.options);
   const tren = settings.options.tren;
+
+  const start = (
+    <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
+      <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
+      <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
+    </Choice>
+  );
 
   return (
     <StudioPage>
@@ -78,10 +85,7 @@ export default function RulesClient() {
                       />
                     ))}
                   </Choice>
-                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
-                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
-                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
-                  </Choice>
+                  {start}
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Si empatan:</b> los que cayeron en la misma ronda juegan otra vez solo ellos, desde el principio y con sus corazones completos, hasta que quede uno.
                   </p>
@@ -91,10 +95,7 @@ export default function RulesClient() {
                   <p className="text-sm text-st-text">
                     10 segundos: cada toque planta un cartel de SE BUSCA. Nadie ve los números mientras toca; al final las filas caen como dominó, se cuentan y gana la más larga. Hay un tope de 16 toques por segundo para que un botón turbo no gane por mucho.
                   </p>
-                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
-                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
-                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
-                  </Choice>
+                  {start}
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> juegan 5 segundos más solo ellos, hasta 3 veces.
                   </p>
@@ -104,10 +105,7 @@ export default function RulesClient() {
                   <p className="text-sm text-st-text">
                     A las cuatro les cae lo mismo y cada tesoro vale 1. Nunca caen dos a la vez: se puede atrapar todo («¡Perfecto!»). La bomba quita 5 y marea un momento. Se acaba cuando cae el último tesoro (70 a 150 según la dificultad, menos de 1 min).
                   </p>
-                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
-                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
-                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
-                  </Choice>
+                  {start}
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> juegan un desempate de 20 segundos solo ellos, hasta 3 veces.
                   </p>
@@ -117,10 +115,7 @@ export default function RulesClient() {
                   <p className="text-sm text-st-text">
                     El barco pirata les dispara lo mismo a las cuatro, a la misma hora. Alrededor de cada quien se cierra un aro: tocar en lo verde es «¡Perfecto!» (no quita nada y la bala le regresa al barco), en lo amarillo «¡Bien!» (quita 3), antes de eso «¡Muy pronto!» (quita 7) y sin haki el golpe quita 13. Dejarlo prendido también gasta vida, y la vida nunca se recupera. Gana la última en pie.
                   </p>
-                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
-                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
-                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
-                  </Choice>
+                  {start}
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Si caen a la vez:</b> los últimos juegan un desempate de 30 segundos solo ellos, hasta 3 veces. A los 90 segundos se acaba: gana quien tenga más vida.
                   </p>
@@ -130,10 +125,7 @@ export default function RulesClient() {
                   <p className="text-sm text-st-text">
                     Ace y Sabo giran la cuerda y a las cuatro les pasa a la misma hora. Un botón: tocar = brinquito, mantener = más alto y más tiempo en el aire. Una sola vida: a quien le toque el fuego sale volando al mar. Las primeras vueltas son lentas; después cada una dura distinto y el fuego cambia de color conforme se apura. Gana la última en pie.
                   </p>
-                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
-                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
-                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
-                  </Choice>
+                  {start}
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Si caen a la vez:</b> las últimas saltan un desempate solo ellas (empieza ya rápido), hasta 3 veces.
                   </p>
@@ -162,6 +154,7 @@ export default function RulesClient() {
               )}
             </div>
           </StudioCard>
+          {isTableGame(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}
           <Berries key={game} game={game} settings={settings} save={save} />
           <Product settings={settings} save={save} />
         </div>
@@ -228,6 +221,33 @@ function useLater(value: string, saved: string, save: () => void) {
     const timer = window.setTimeout(() => latest.current(), 700);
     return () => window.clearTimeout(timer);
   }, [value, saved]);
+}
+
+/** Si el juego tiene el botón «Sacrificio» y a los cuántos segundos se prende (dueño 2026-12-26). */
+function KamikazeCard({ game, settings, save }: { game: TableGameKey; settings: ChestSettings; save: Save }) {
+  const { on, sec } = settings.options.kamikaze[game];
+  const [draft, setDraft] = useState(String(sec));
+  const max = kamikazeMax(game);
+  const seconds = Math.floor(Number(draft));
+  const good = seconds >= 1 && seconds <= max;
+  const set = (patch: Partial<Kamikaze>) => void save({ options: { ...settings.options, kamikaze: { ...settings.options.kamikaze, [game]: { on, sec, ...patch } } } });
+  useLater(good ? String(seconds) : String(sec), String(sec), () => set({ sec: seconds }));
+  return (
+    <StudioCard>
+      <StudioCardHeader title="Kamikaze" description="El botón «Sacrificio»: agarras a un rival al azar y explotan juntos. Solo sale con más de 2 en pie." />
+      <div className="flex flex-col gap-5 p-4">
+        <Choice label="¿Hay kamikaze en este juego?" columns="grid-cols-1 sm:grid-cols-2">
+          <Option active={on} title="Sí" hint={game === "cuerda" ? "Se activa con un toque, para que no te alcance la cuerda." : "Se activa manteniendo presionado el botón."} onClick={() => set({ on: true })} />
+          <Option active={!on} title="No" hint="El botón no sale." onClick={() => set({ on: false })} />
+        </Choice>
+        {on ? (
+          <StudioField label="¿A los cuántos segundos se activa?" hint={good ? `Antes sale apagado con su cuenta regresiva.${game === "domino" ? " La partida dura 10 segundos." : ""}` : `Pon un número del 1 al ${max}.`}>
+            <StudioInput type="number" inputMode="numeric" min={1} max={max} value={draft} aria-invalid={!good} className="w-28" onChange={(e) => setDraft(e.target.value)} />
+          </StudioField>
+        ) : null}
+      </div>
+    </StudioCard>
+  );
 }
 
 function Berries({ game, settings, save }: { game: GameKey; settings: ChestSettings; save: Save }) {

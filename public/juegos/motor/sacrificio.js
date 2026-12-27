@@ -1,5 +1,5 @@
 // El sacrificio en pantalla (dueño 2026-12-26), igual para todos los juegos de mesa: el botón (se MANTIENE, para que nadie se sacrifique sin
-// querer) y la animación: se enciende, el destino escoge a un rival al azar, brinca a abrazarlo, salen volando (cohete, remolino o pateando el aire)
+// querer; en la cuerda, un toque) y la animación: se enciende, el destino escoge a un rival al azar, brinca a abrazarlo, salen volando (cohete, remolino o pateando el aire)
 // y explotan en el cielo. Las reglas están en sacrificio-reglas.js; aquí no se decide nada. Todo dibujado con código.
 //   const sacri = crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, big, mira, mueve, suelta, esconde })
 //   now = () => sacri.hora(reloj)   el reloj del juego se queda quieto mientras vuelan   ·   sacri.activo() cuenta como pausa
@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { calm } from "./escena.js";
 import { crearSonido } from "./sonido.js";
-import { activos, ESPERA, puede, sale, volando } from "./sacrificio-reglas.js";
+import { activos, puede, sale, volando } from "./sacrificio-reglas.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1), INK = "#14110f";
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), suave = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
@@ -35,6 +35,9 @@ const CSS = `#sacri{position:fixed;z-index:3;right:calc(9px + env(safe-area-inse
 #sacri-dice{position:fixed;z-index:3;right:calc(70px + env(safe-area-inset-right));top:calc(var(--sacri-top,70px) + 5px + env(safe-area-inset-top));max-width:190px;padding:7px 11px;border-radius:11px;background:#1a0f14e6;color:#fff;font:700 13px/1.25 "Plus Jakarta Sans",sans-serif;pointer-events:none}#sacri-dice.corta{max-width:96px;font-size:12px;text-align:center}
 body.sacri #pad,body.sacri #cruz,body.sacri-fuera #pad,body.sacri-fuera #cruz,.sacri-ido{visibility:hidden!important}
 @media(max-height:480px){#sacri{top:calc(var(--sacri-top-bajo,56px) + env(safe-area-inset-top))}#sacri i{width:42px;height:42px}#sacri-dice{top:calc(var(--sacri-top-bajo,56px) + 4px + env(safe-area-inset-top))}}`;
+
+/** En la prueba (Studio): `&k=0` = sin kamikaze · `&k=15` = a los 15 s. */
+export const sacDePrueba = () => { const k = new URLSearchParams(location.hash.slice(1)).get("k"); return k === null ? undefined : { on: k !== "0", sec: Number(k) }; };
 
 /**
  * `room()`, `me()`, `guys()` y `tags()` (sus etiquetas en pantalla) = lo del juego · `real()` = la hora de la sala (o la de la pausa) · `mira` = OBS o muestra: sin
@@ -79,19 +82,20 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
   document.head.append(Object.assign(document.createElement("style"), { textContent: CSS }));
   const boton = Object.assign(document.createElement("button"), { id: "sacri", type: "button", hidden: true, innerHTML: `<i>${BOMBA}</i><span>${T("Sacrificio", "Sacrifice")}</span>` }), nota = Object.assign(document.createElement("div"), { id: "sacri-dice", hidden: true });
   boton.setAttribute("aria-label", T("Sacrificio: mantén presionado", "Sacrifice: press and hold")); document.body.append(boton, nota); const letra = boton.lastChild; let desde = 0, listo = 0, quita = 0, ofrecido = false;
-  const explica = (ms, corta = false) => { nota.textContent = corta ? T("Mantén presionado", "Press and hold") : T("Mantén presionado: agarras a un rival al azar y explotan juntos", "Press and hold: you grab a random rival and blow up together"); nota.classList.toggle("corta", corta); // al empezar, chiquita: no tapa el juego
+  const explica = (ms, corta = false) => { const uno = vista()?.toque; nota.textContent = corta ? (uno ? T("Un toque y explotas", "One tap and boom") : T("Mantén presionado", "Press and hold")) : uno ? T("Un toque: agarras a un rival al azar y explotan juntos", "One tap: you grab a random rival and blow up together") : T("Mantén presionado: agarras a un rival al azar y explotan juntos", "Press and hold: you grab a random rival and blow up together"); nota.classList.toggle("corta", corta); // al empezar, chiquita: no tapa el juego
     nota.hidden = false; clearTimeout(quita); quita = setTimeout(() => (nota.hidden = true), ms); };
-  const empieza = (e) => { e.preventDefault(); e.stopPropagation(); if (e.repeat || (e.pointerType === "mouse" && e.button)) return; if (!desde && !boton.classList.contains("aun")) desde = performance.now(); try { if (e.pointerId !== undefined) boton.setPointerCapture(e.pointerId); } catch { /* el dedo ya se fue */ } };
+  const lanza = (ms) => { desde = 0; listo = ms + 900; navigator.vibrate?.(40); jugada({ x: 1 }); };
+  const empieza = (e) => { e.preventDefault(); e.stopPropagation(); if (e.repeat || (e.pointerType === "mouse" && e.button)) return; if (!desde && !boton.classList.contains("aun")) { if (vista()?.toque) return lanza(performance.now()); desde = performance.now(); } try { if (e.pointerId !== undefined) boton.setPointerCapture(e.pointerId); } catch { /* el dedo ya se fue */ } };
   const deja = (e) => { e.stopPropagation(); if (boton.classList.contains("aun") || (desde && performance.now() - desde < MANTEN)) explica(3200); desde = 0; };
   boton.addEventListener("pointerdown", empieza); for (const t of ["pointerup", "pointercancel"]) boton.addEventListener(t, deja);
   for (const [t, fn] of [["keydown", empieza], ["keyup", deja]]) boton.addEventListener(t, (e) => (e.code === "Space" || e.code === "Enter") && fn(e));
   addEventListener("blur", () => (desde = 0));
   function pintaBoton() {
     const v = vista(), ms = performance.now(), t = real(), va = !mira && !room()?.pausedAt && ms > listo && Boolean(v) && v.libre !== null && sale(v, me(), t), aun = va && !puede(v, me(), t), falta = aun ? v.libre - t : 0; if (boton.hidden === va) { boton.hidden = !va; if (!va) { desde = 0; nota.hidden = true; } }
-    if (va && boton.classList.contains("aun") !== aun) { boton.classList.toggle("ya", !aun); boton.classList.toggle("aun", aun); boton.setAttribute("aria-disabled", String(aun)); }
+    if (va && boton.classList.contains("aun") !== aun) { boton.classList.toggle("ya", !aun); boton.classList.toggle("aun", aun); boton.setAttribute("aria-disabled", String(aun)); boton.setAttribute("aria-label", v.toque ? T("Sacrificio", "Sacrifice") : T("Sacrificio: mantén presionado", "Sacrifice: press and hold")); }
     if (va) { const txt = aun ? `${Math.ceil(falta / 1000)} s` : T("Sacrificio", "Sacrifice"); if (letra.textContent !== txt) letra.textContent = txt; }
     if (va && !aun && !ofrecido) { ofrecido = true; try { const n = Number(localStorage.getItem(VISTO)) || 0; if (n < 3) { explica(3000, true); localStorage.setItem(VISTO, String(n + 1)); } } catch { /* sin guardar */ } }
-    const k = aun ? 1 - clamp(falta / ESPERA) : desde ? clamp((ms - desde) / MANTEN) : 0; boton.style.setProperty("--k", k); boton.classList.toggle("on", !aun && k > 0); if (!aun && k >= 1) { desde = 0; listo = ms + 900; navigator.vibrate?.(40); jugada({ x: 1 }); }
+    const k = aun ? 1 - clamp(falta / v.espera) : desde ? clamp((ms - desde) / MANTEN) : 0; boton.style.setProperty("--k", k); boton.classList.toggle("on", !aun && k > 0); if (!aun && k >= 1) lanza(ms);
   }
 
   // ---------- La animación ----------

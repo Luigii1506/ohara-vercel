@@ -7,7 +7,7 @@ import * as REGLAS from "./dice-reglas.js";
 import * as audio from "./dice-audio.js";
 import { cargar, COLORES, PASOS } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
-import { crearSacrificio } from "../motor/sacrificio.js";
+import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { entrar } from "../motor/sala.js";
 import { crearPizarra } from "./pizarra.js";
@@ -208,7 +208,7 @@ const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** En este aparato, sin internet: las mismas reglas y tres que juegan solos (solo para ver el juego). */
 function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [30, 15, 10, 5], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
-  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { mode: HASH.get("modo"), lives: Number(HASH.get("vidas")) }), r0 = Number(HASH.get("ronda")) || 0, send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); }, bots = [];
+  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { mode: HASH.get("modo"), lives: Number(HASH.get("vidas")), sac: sacDePrueba() }), r0 = Number(HASH.get("ronda")) || 0, send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); }, bots = [];
   if (r0 > 1) s.level = r0 - 1; // para revisar una ronda larga
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => { const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; if (s.phase === "play") s.players.forEach((_, i) => (bots[i] = t + 500 + Math.random() * 500)); } if (s.phase === "play") s.players.forEach((p, i) => { if ((i !== own || HASH.has("solo")) && p.state === "ok" && t > bots[i]) { const good = Math.random() < 0.985 - s.level * 0.006; any = R.move(s, i, { r: s.round, i: p.step, m: good ? s.seq[p.step] : (s.seq[p.step] + 1) % 4 }, t) || any; bots[i] = t + 260 + Math.random() * 260; } }); if (sacri.prueba(R, s, t) || any) send(); }, 40);

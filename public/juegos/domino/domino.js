@@ -8,7 +8,7 @@ import * as audio from "./domino-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
-import { crearSacrificio } from "../motor/sacrificio.js";
+import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { entrar } from "../motor/sala.js";
 import { crearMundo, FRENTE, GAP, H as ALTO, LANES, MAXN, zDe } from "./mundo.js";
@@ -259,7 +259,7 @@ function sube(level) { juez = crew.crear({ color: COLORES[0], ropa: level > 1 ? 
 /** En este aparato, sin internet: las mismas reglas y tres que juegan solos (cada una con su velocidad). */
 function demo() {
   const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 1, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [30, 15, 10, 5], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
-  const s = R.create(4, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
+  const s = R.create(4, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
   const rate = [6.6, 8.1, 7.1, 5.4].map((r) => r * (0.92 + Math.random() * 0.16)), next = [0, 0, 0, 0], torpe = [0.25, 0.15, 0.35, 0.5].map((p) => () => Math.random() < p); let round = 0, plan = {};
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => {

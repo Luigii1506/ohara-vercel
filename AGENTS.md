@@ -936,6 +936,8 @@ live**; empate en primer lugar = partida de desempate.
   tarjeta «Tienes 1 partida por jugar» arriba del menú y «1 partida» en su renglón (`pending.chests` de `/api/perfil/pendientes`; vale
   aunque no haya vinculado). /juegos cambia según la persona: con partida = «Jugar» en grande sin pedir código; sin partida = cómo se
   consigue (o «no hay ninguno con el juego prendido»); sin cuenta = Entrar o escribir el código.
+- **El código va hasta arriba de /juegos** (dueño 2026-12-26: «para que la gente que entre rápido pueda escribir su código»), en celular y
+  computadora, con y sin live, también para quien tiene cuenta o es ADMIN; se quita solo cuando ya entró o ya lo llamaron.
 - **Vitrina «Todos los juegos»** (dueño 2026-12-26: «que la sección de juegos sea hermosa… mostrar todos nuestros juegos»;
   `components/juegos/GameShowcase.tsx`): los 4 con su portada (el del live primero, borde dorado, «En vivo ahora» / «Juego del live»),
   cuántos juegan y sus fichas. Cada tarjeta dice qué puede hacer ESA persona: sin ficha = candado «Necesitas una ficha»; con ficha =

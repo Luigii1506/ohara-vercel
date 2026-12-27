@@ -9,11 +9,10 @@ import { codeInText, formatCode, normalizeCode } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Poner el código que mandó Ohara: el mismo en /juegos y en el ícono de juego de arriba. `onEnter` avienta el error que se enseña. */
-export function CodeForm({ code = null, folded = false, onEnter }: { code?: string | null; /** Cerrado: primero va entrar desde el chat. */ folded?: boolean; onEnter: (code: string) => Promise<void> }) {
+export function CodeForm({ code = null, wide = false, onEnter }: { code?: string | null; /** A lo ancho de la página: en computadora el texto va a la izquierda y el campo a la derecha. */ wide?: boolean; onEnter: (code: string) => Promise<void> }) {
   const { tx } = useI18n();
   const id = useId();
   const [text, setText] = useState(code ? formatCode(code) : "");
-  const [shown, setShown] = useState(!folded);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,21 +31,15 @@ export function CodeForm({ code = null, folded = false, onEnter }: { code?: stri
     }
   };
 
-  if (!shown)
-    return (
-      <button type="button" onClick={() => setShown(true)} className="self-start text-[15px] font-semibold text-oh-heading underline underline-offset-4">
-        {tx("¿Te mandaron un código?", "Did you get a code?")}
-      </button>
-    );
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <label htmlFor={id} className="text-[15px] font-semibold text-oh-heading">
-        {code ? tx("Tu código ya está puesto", "Your code is ready") : tx("¿Te mandaron un código?", "Did you get a code?")}
+    <form onSubmit={submit} className={cn("flex flex-col gap-3", wide && "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:items-center md:gap-x-6")}>
+      <label htmlFor={id} className="flex flex-col gap-0.5">
+        <span className="text-lg font-semibold text-oh-heading">{code ? tx("Tu código ya está puesto", "Your code is ready") : tx("¿Te mandaron un código?", "Did you get a code?")}</span>
+        <span className="text-[15px] text-oh-subtle">{tx("Escríbelo y entras directo a tu juego.", "Type it and go straight into your game.")}</span>
       </label>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex gap-2">
         <input
           id={id}
-          autoFocus={folded}
           value={text}
           onChange={(e) => {
             const pasted = e.target.value.length > 12 ? codeInText(e.target.value) : null; // pegó el mensaje completo
@@ -60,15 +53,15 @@ export function CodeForm({ code = null, folded = false, onEnter }: { code?: stri
           spellCheck={false}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={cn(fieldCls, "h-12 min-w-0 shrink-0 text-center sm:shrink sm:flex-1 text-lg font-semibold tracking-[0.12em] sm:text-left")}
+          className={cn(fieldCls, "h-12 min-w-0 flex-1 text-lg font-semibold tracking-[0.12em]")}
         />
-        <Button type="submit" className="h-12 px-6" disabled={busy || !text.trim()}>
+        <Button type="submit" className="h-12 shrink-0 px-5" disabled={busy || !text.trim()}>
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Play className="mr-2 h-4 w-4 fill-current" aria-hidden />}
           {tx("Entrar", "Get in")}
         </Button>
       </div>
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-oh-live">
+        <p id={`${id}-error`} role="alert" className={cn("text-sm font-medium text-oh-live", wide && "md:col-start-2")}>
           {error}
         </p>
       ) : null}

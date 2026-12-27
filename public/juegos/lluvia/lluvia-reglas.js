@@ -5,7 +5,7 @@
 //   · A TODAS les cae lo mismo, a la misma hora y en el mismo lugar: nadie tiene más suerte.
 //   · NUNCA caen dos tesoros a la vez y nunca hay bomba donde hay que estar: siempre se puede atrapar TODO. Lo difícil es el ritmo.
 //   · Cae por FIGURAS que se leen de un vistazo (escalera, zigzag, túnel entre bombas, trampa…) con un respiro entre una y otra. Al
-//     principio de una en una; al final las figuras van pegadas (en Extremo, 6 tesoros por segundo, como el original).
+//     principio de una en una; al final las figuras van pegadas (en Extremo, 7 tesoros por segundo: más que el original).
 //   · 3 lugares: izquierda, en medio, derecha. El teléfono manda a cuál se movió y a qué hora (la de la sala).
 //   · Perdona un pelito (`ANTES`/`DESPUES`): llegar 70 ms tarde o irse 45 ms antes todavía atrapa; la bomba solo pega si de verdad
 //     estabas ahí (`ROCE`).
@@ -20,23 +20,24 @@ export const VALOR = [1, 1, 1, 0];
 export const ANTES = 45, DESPUES = 70, ROCE = 35;
 export const CASTIGO = 5, MAREO = 900, DESEMPATE = 25, SIGUE = 2600;
 /** Tesoros por partida según el nivel (las bombas aparte). */
-export const TOTAL = { 1: 55, 2: 70, 3: 85, 4: 100 };
+export const TOTAL = { 1: 70, 2: 90, 3: 120, 4: 150 };
 const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3, CAP = 240000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Cada nivel: [al empezar, al final]. paso = cada cuánto cae dentro de una figura (ms) · pausa = el respiro entre figuras · fall = cuánto
- *  tarda en caer · largo = tesoros por figura · bombas = qué tan seguido la figura trae bombas. Extremo = lo medido del original. */
+ *  tarda en caer · largo = tesoros por figura · bombas = qué tan seguido la figura trae bombas. Lo medido del original en «muy difícil» queda entre
+ *  Normal y Difícil (dueño 2026-12-26: lo pasó casi perfecto). varia = qué tanto cambia la caída entre figuras · trampa = su compás. */
 const NIVEL = {
-  1: { paso: [820, 480], pausa: [1500, 750], fall: [1800, 1300], largo: [2, 4], bombas: 0.25 },
-  2: { paso: [620, 320], pausa: [1450, 560], fall: [1450, 1000], largo: [3, 5], bombas: 0.38 },
-  3: { paso: [470, 230], pausa: [1350, 400], fall: [1150, 780], largo: [3, 7], bombas: 0.48 },
-  4: { paso: [360, 165], pausa: [1250, 240], fall: [950, 620], largo: [3, 9], bombas: 0.55 },
+  1: { paso: [620, 330], pausa: [1350, 540], fall: [1450, 1020], largo: [3, 5], bombas: 0.38, varia: 0, trampa: 1.5 },
+  2: { paso: [460, 235], pausa: [1100, 360], fall: [1130, 780], largo: [3, 7], bombas: 0.5, varia: 0.05, trampa: 1.4 },
+  3: { paso: [350, 175], pausa: [820, 220], fall: [920, 630], largo: [4, 9], bombas: 0.6, varia: 0.1, trampa: 1.2 },
+  4: { paso: [270, 140], pausa: [580, 130], fall: [760, 500], largo: [5, 12], bombas: 0.72, varia: 0.14, trampa: 1 },
 };
 const CALIENTA = 0.06;
 const mix = ([a, b], f) => a + (b - a) * f;
 export function ritmo(level, f) {
-  const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f));
-  return { paso: Math.round(mix(c.paso, k)), pausa: Math.round(mix(c.pausa, Math.min(1, k * 1.25))), fall: Math.round(mix(c.fall, k)), largo: Math.round(mix(c.largo, k)), bombas: c.bombas };
+  const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f)) ** 0.75; // se aprieta desde temprano
+  return { paso: Math.round(mix(c.paso, k)), pausa: Math.round(mix(c.pausa, Math.min(1, k * 1.25))), fall: Math.round(mix(c.fall, k)), largo: Math.round(mix(c.largo, k)), bombas: c.bombas, varia: c.varia, trampa: c.trampa };
 }
 /** Qué tanto va (por tesoros; el desempate empieza ya rápido). */
 const avance = (s) => (s.heat ? 0.6 + (0.4 * s.made) / s.total : s.made / s.total);
@@ -50,12 +51,14 @@ function figura(s, f) {
   if (!s.heat && f < CALIENTA) { s.spot = any3(s); return { out: [[0, s.spot, 0]], len: 1 }; } // para calentar: de uno en uno
   const n = Math.max(2, c.largo + Math.floor(next(s) * 3) - 1); let spot = from;
   if (next(s) < c.bombas) {
-    if (x < 0.42) { // túnel: tesoros seguidos de un lado y una cortina de bombas al lado; a la mitad puede cambiar
+    if (s.level > 2 && x < 0.24) { // columpio: de orilla a orilla con bombas en medio (si sueltas, te toca): hay que cambiar de lado directo
+      spot = next(s) < 0.5 ? 0 : 2; for (let i = 0; i < n; i++) { if (i) spot = 2 - spot; out.push([i, spot, 0], [i, 1, 1]); }
+    } else if (x < 0.48) { // túnel: tesoros seguidos de un lado y una cortina de bombas al lado; a la mitad puede cambiar
       spot = next(s) < 0.5 ? 0 : 2; const swap = n >= 4 && next(s) < 0.5 ? Math.ceil(n / 2) : 99;
       for (let i = 0; i < n; i++) { if (i === swap) spot = 2 - spot; out.push([i, spot, 0]); out.push([i, i % 2 && s.level < 3 ? 2 - spot : 1, 1]); }
     } else if (x < 0.75) { // trampa: bomba justo donde estás y el tesoro en otro lugar, varias veces
-      for (let i = 0; i < Math.ceil(n / 2); i++) { const to = other(s, spot); out.push([i * 1.5, spot, 1], [i * 1.5, to, 0]); spot = to; }
-      s.spot = spot; return { out, len: Math.ceil(n / 2) * 1.5 };
+      for (let i = 0; i < Math.ceil(n / 2); i++) { const to = other(s, spot); out.push([i * c.trampa, spot, 1], [i * c.trampa, to, 0]); spot = to; }
+      s.spot = spot; return { out, len: Math.ceil(n / 2) * c.trampa };
     } else if (x < 0.92) { // muro: solo un hueco, y ahí viene el tesoro
       const rows = Math.max(1, Math.floor(n / 3)); for (let i = 0; i < rows; i++) { spot = i ? other(s, spot) : any3(s); for (let k = 0; k < LUGARES; k++) out.push([i * 2, k, k === spot ? 0 : 1]); }
       s.spot = spot; return { out, len: rows * 2 - 1 };
@@ -69,11 +72,13 @@ function figura(s, f) {
 function spawn(s, now) {
   while (s.made < s.total && s.next <= now + VISTA) {
     const f = avance(s), c = ritmo(s.level, f), { out, len } = figura(s, f); let last = s.next;
+    const fall = Math.round(c.fall * (1 + (next(s) * 2 - 1) * c.varia)); // unas figuras caen más rápido que otras: hay que VERLAS
+    if (s.level > 2 && next(s) < 0.4) out.push([len, 1, 1]); // en el respiro, bomba en medio: ni soltar es seguro
     out.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
     for (const [b, spot, bomb] of out) {
       const at = Math.round(s.next + b * c.paso);
       if (!bomb) { if (s.made >= s.total) continue; s.made += 1; last = at; } else if (s.made >= s.total && at > last) continue;
-      s.drops.push({ id: ++s.id, at, f: c.fall, s: spot, k: bomb ? BOMBA : tesoro(s) });
+      s.drops.push({ id: ++s.id, at, f: fall, s: spot, k: bomb ? BOMBA : tesoro(s) });
     }
     s.next = Math.round(s.next + len * c.paso + c.pausa * (0.7 + next(s) * 0.6));
     if (s.made >= s.total) s.until = last + 160; // se acaba cuando cae el último tesoro

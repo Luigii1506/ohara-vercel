@@ -107,10 +107,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Garp voltea 4 veces, hay menos tiempo para parar y cada toque de más tira 8." },
   ],
   lluvia: [
-    { value: 1, label: "Fácil", hint: "55 tesoros. Caen despacio, con descansos largos y pocas bombas." },
-    { value: 2, label: "Normal", hint: "70 tesoros. Cada vez más rápido, con bombas a los lados." },
-    { value: 3, label: "Difícil", hint: "85 tesoros. Rápido: escaleras, zigzags y túneles entre bombas." },
-    { value: 4, label: "Extremo", hint: "100 tesoros y casi sin respiro: al final caen 6 por segundo entre bombas. Se puede hacer perfecto, pero es muy difícil." },
+    { value: 1, label: "Fácil", hint: "70 tesoros. Empieza tranquilo y termina a 3 por segundo, con algunas bombas." },
+    { value: 2, label: "Normal", hint: "90 tesoros. Hasta 4 por segundo, con bombas pegadas a los tesoros." },
+    { value: 3, label: "Difícil", hint: "120 tesoros, más que el «muy difícil» del original: 6 por segundo y bombas hasta en los descansos." },
+    { value: 4, label: "Extremo", hint: "150 tesoros y más de 100 bombas, sin respiro y hasta 7 por segundo. Se puede hacer perfecto, pero es dificilísimo." },
   ],
   haki: [
     { value: 1, label: "Fácil", hint: "Las balas tardan en caer y hay respiro entre una y otra. Casi nunca caen dos seguidas." },

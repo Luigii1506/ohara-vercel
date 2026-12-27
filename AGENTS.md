@@ -764,7 +764,10 @@ rojo se leen de un vistazo.
 - **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`): a todas les
   cae LO MISMO a la misma hora; nunca dos tesoros a la vez ni bomba donde hay que estar (siempre se puede hacer perfecto). Cae por
   FIGURAS (`figura`: escalera, zigzag, túnel entre bombas, trampa, muro…) con respiros; calienta de una en una y termina pegado.
-  `NIVEL` = [al empezar, al final] de paso, pausa y caída. Se acaba con el último de `TOTAL` (55 / 70 / 85 / 100, ~1 min).
+  `NIVEL` = [al empezar, al final] de paso, pausa y caída. Se acaba con el último de `TOTAL` (70 / 90 / 120 / 150, ~45 s).
+  **Más difícil en los 4 niveles** (dueño 2026-12-26: «en Extremo lo pasé casi perfecto»): cada nivel es más o menos el de arriba de antes y
+  Extremo es nuevo (hasta 7 por segundo, >100 bombas); en 3–4 además `columpio` (bombas en medio: hay que cambiar de lado directo), bomba en
+  los respiros y figuras que caen a distinta velocidad (`varia`). Comprobado: siempre se puede hacer perfecto con ≥ 110 ms entre cambios.
 - Perdona un pelito (`ANTES` 45 / `DESPUES` 70 ms; la bomba pide estar ahí ±`ROCE` 35): `toco()` la usan la sala y el teléfono, así el
   punto sube al instante (`pts` = sala + lo que aquí ya pasó) y la sala casi nunca corrige. El teléfono manda `{ s: lugar, t: hora }`
   (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).

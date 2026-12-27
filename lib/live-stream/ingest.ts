@@ -15,7 +15,7 @@ import { fireRankMoments, type RankCandidate } from "@/lib/ranking/momentsServer
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
-import { issuePlaysForOrders, voidCancelledPlays } from "@/lib/chests";
+import { queueChanged, voidCancelledPlays } from "@/lib/chests";
 import { claimDoorFromChat, parseDoorNumber } from "@/lib/chests/door";
 import { gamesOnline } from "@/lib/chests/onair";
 import { endLiveRoom, pushLiveChat } from "@/lib/chests/room";
@@ -614,11 +614,11 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     }
   }
 
-  // Juegos de Ohara chan: cada unidad del producto del juego = una partida con código (lib/chests).
+  // Juegos de Ohara chan: cada compra de la fila trae su turno, y la tanda que espera se pone al día (lib/chests).
   if (newOrderIds.length || result.platformOrders?.backfilled || parsed.orders) {
     try {
-      await issuePlaysForOrders();
       if (parsed.orders) await voidCancelledPlays();
+      await queueChanged();
     } catch (error) {
       console.error("[live-stream] chest plays failed:", error);
     }

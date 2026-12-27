@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { ensurePerson, personHint, personTitle, useFindPeople, type FoundPerson } from "@/components/customers/useFindPeople";
-import { LeaveOptions } from "@/components/juegos/studio/RemoveDrawer";
 import { turnNote } from "@/components/juegos/studio/shared";
+import type { Who } from "@/components/juegos/studio/useTanda";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
@@ -17,7 +17,7 @@ type Spot = { group: string; color: number | null; turn?: Turn };
 
 /**
  * Todo lo que se puede hacer con un lugar de la tanda, sin arrastrar (celular): cambiarlo con otro, poner a alguien de la fila, meter a
- * quien no está en ella (se le da 1 ficha) o dejarlo libre. Con `turn` es al revés: alguien de la fila quiere entrar y se elige por quién.
+ * quien no está en ella o quitarlo de esta tanda. Con `turn` es al revés: alguien de la fila quiere entrar y se elige por quién.
  */
 export function SeatDrawer({
   spot,
@@ -28,8 +28,6 @@ export function SeatDrawer({
   onSwap,
   onPlace,
   onRemove,
-  onExpel,
-  onGive,
 }: {
   spot: Spot | null;
   spots: SeatSpot[];
@@ -37,12 +35,9 @@ export function SeatDrawer({
   busy: boolean;
   onClose: () => void;
   onSwap: (from: number, to: number) => void;
-  onPlace: (color: number, customerId: number) => void;
+  /** Esté o no en la fila. */
+  onPlace: (color: number, who: Who) => void;
   onRemove: (color: number) => void;
-  /** Fuera de la fila: se queda sin fichas. */
-  onExpel: (who: { customerId: number; name: string }) => void;
-  /** No está en la fila: darle una ficha y sentarlo ahí. */
-  onGive: (color: number, customerId: number) => void;
 }) {
   const open = spot !== null;
   // Al cerrarse sigue enseñando lo mismo hasta que termina de irse.
@@ -72,11 +67,11 @@ export function SeatDrawer({
     onClose();
   };
   // Puede que solo haya entrado al live: primero se le crea su ficha.
-  const give = async (person: FoundPerson) => {
+  const pick = async (person: FoundPerson) => {
     setAdding(true);
     setError(null);
     try {
-      onGive(color!, await ensurePerson(person));
+      onPlace(color!, { customerId: await ensurePerson(person), name: person.name.replace(/^@+/, ""), avatarUrl: person.avatarUrl });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo");
@@ -107,7 +102,7 @@ export function SeatDrawer({
                     key={s.color}
                     type="button"
                     disabled={busy}
-                    onClick={done(() => (turn ? onPlace(s.color, turn.customerId) : onSwap(color!, s.color)))}
+                    onClick={done(() => (turn ? onPlace(s.color, turn) : onSwap(color!, s.color)))}
                     className="flex min-h-12 min-w-0 items-center gap-2 rounded-st-md border border-st-border px-2.5 py-1.5 text-left text-sm font-medium text-st-ink transition-colors hover:border-st-gold hover:bg-st-hover"
                   >
                     <i className="h-7 w-1.5 shrink-0 rounded-full" style={{ background: SEAT_COLORS[s.color] }} />
@@ -133,7 +128,7 @@ export function SeatDrawer({
                     <span className="truncate text-sm font-medium text-st-ink">@{t.name}</span>
                     <span className="truncate text-xs text-st-subtle">{turnNote(t)}</span>
                   </div>
-                  <StudioButton size="sm" disabled={busy} onClick={done(() => onPlace(color!, t.customerId))}>
+                  <StudioButton size="sm" disabled={busy} onClick={done(() => onPlace(color!, t))}>
                     Elegir
                   </StudioButton>
                 </li>
@@ -143,25 +138,27 @@ export function SeatDrawer({
                   <Avatar url={p.avatarUrl} name={p.name} size={28} />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium text-st-ink">{personTitle(p)}</span>
-                    <span className="truncate text-xs text-st-subtle">{personHint(p) || "No tiene ficha"}</span>
+                    <span className="truncate text-xs text-st-subtle">{personHint(p) || "No está en la fila"}</span>
                   </div>
-                  <StudioButton size="sm" disabled={busy || adding} onClick={() => void give(p)}>
-                    Darle ficha y elegir
+                  <StudioButton size="sm" disabled={busy || adding} onClick={() => void pick(p)}>
+                    Elegir
                   </StudioButton>
                 </li>
               ))}
             </ol>
             {inQueue.length || others.length ? null : (
-              <p className="px-5 text-[13px] text-st-subtle">{query.trim().length < 2 ? "No hay nadie más en la fila. Busca a quien quieras y le das su ficha aquí mismo." : failed ? "Sin conexión. Reintentando…" : ready ? "Nadie con ese nombre ha entrado al live." : "Buscando…"}</p>
+              <p className="px-5 text-[13px] text-st-subtle">{query.trim().length < 2 ? "No hay nadie más en la fila. Busca a quien quieras: no hace falta que haya comprado." : failed ? "Sin conexión. Reintentando…" : ready ? "Nadie con ese nombre ha entrado al live." : "Buscando…"}</p>
             )}
             {error ? <p className="px-5 text-[13px] text-st-live-ink">{error}</p> : null}
           </section>
         )}
 
         {who ? (
-          <section className="flex flex-col gap-2 border-t border-st-border-soft px-5 pt-4">
-            <h3 className="text-[13px] font-semibold text-st-text">Quitar a @{who.name}</h3>
-            <LeaveOptions busy={busy} onSkip={done(() => onRemove(color!))} onExpel={done(() => onExpel(who))} />
+          <section className="flex items-center justify-between gap-3 border-t border-st-border-soft px-5 pt-4">
+            <p className="min-w-0 text-[13px] text-st-subtle">Entra el que sigue en la fila; @{who.name} vuelve en la siguiente tanda.</p>
+            <StudioButton size="sm" variant="danger-ghost" className="shrink-0" disabled={busy} onClick={done(() => onRemove(color!))}>
+              Quitar de esta tanda
+            </StudioButton>
           </section>
         ) : null}
       </div>

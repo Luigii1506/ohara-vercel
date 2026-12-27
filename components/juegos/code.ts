@@ -2,7 +2,7 @@ import { normalizeCode } from "@/lib/chests/rules";
 
 /**
  * El código de quien juega sin cuenta, recordado en este navegador: así el ícono de juego de arriba y /juegos ya saben quién es. Uno solo
- * le sirve todo el live, aunque tenga más fichas (`playOfCode`).
+ * le sirve todo el live, aunque tenga más turnos (`playOfCode`).
  */
 const KEY = "ohara-juego-codigo";
 const CHANGED = "ohara-juego-codigo";

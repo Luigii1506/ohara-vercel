@@ -12,7 +12,7 @@ export type NameTarget = { tableId: number; color: number; name: string };
 
 /**
  * Mesa de prueba: de quién es cada lugar (dueño 2026-12-26: «elegir al usuario de mis clientes para que aparezca el nombre»). Solo cambia
- * lo que se ve, nombre y foto: no le da ficha ni cuenta como partida suya, y su link sigue siendo el mismo.
+ * lo que se ve, nombre y foto: no cuenta como partida suya, y su link sigue siendo el mismo.
  */
 export function NameDrawer({ target, busy, onClose, onPick }: { target: NameTarget | null; busy: boolean; onClose: () => void; onPick: (who: { customerId: number } | { name: string } | null) => void }) {
   const open = target !== null;
@@ -47,7 +47,7 @@ export function NameDrawer({ target, busy, onClose, onPick }: { target: NameTarg
               <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[seat?.color ?? 0] }} />
               <span className="truncate">¿Quién es {seat ? testName(seat.color) : ""}?</span>
             </h2>
-            <p className="text-[13px] text-st-subtle">Solo cambia el nombre y la foto. Su link es el mismo y no gasta ficha.</p>
+            <p className="text-[13px] text-st-subtle">Solo cambia el nombre y la foto. Su link es el mismo.</p>
           </div>
           <StudioIconButton label="Cerrar" onClick={onClose}>
             <X className="h-4 w-4" />

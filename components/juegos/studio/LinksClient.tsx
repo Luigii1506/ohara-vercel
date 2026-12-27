@@ -31,7 +31,7 @@ const when = (iso: string) => new Intl.DateTimeFormat("es-MX", { day: "numeric",
 
 /**
  * Studio → Juegos → Links (dueño 2026-12-26: «generar juegos sin necesidad de tener un usuario»): cada link es UNA partida que juega quien
- * lo tenga, a cualquier hora y sin prender el juego. No da Berries ni cartas físicas. lib/chests `createGameLinks`.
+ * lo tenga, a cualquier hora y sin importar qué juego está abierto. No da Berries ni cartas físicas. lib/chests `createGameLinks`.
  */
 export default function LinksClient() {
   const [links, setLinks] = useState<GameLink[] | null>(null);
@@ -95,7 +95,7 @@ export default function LinksClient() {
     <StudioPage>
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
       <StudioCard>
-        <StudioCardHeader title="Generar links" description="Quien tenga el link juega una partida, a cualquier hora y sin prender el juego. No da Berries ni cartas." />
+        <StudioCardHeader title="Generar links" description="Quien tenga el link juega una partida, a cualquier hora, aunque el juego abierto sea otro. No da Berries ni cartas." />
         <div className="flex flex-col gap-4 p-4">
           <StudioSegmented className="self-start" value={game} onChange={setGame} options={SOLO.map((value) => ({ value, label: GAMES[value].name.es }))} />
           <div className="grid gap-3 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-end">

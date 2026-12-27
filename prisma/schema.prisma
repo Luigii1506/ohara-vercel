@@ -3004,11 +3004,9 @@ model PushNotice {
 /// Juegos de Ohara chan (dueño 2026-12-25): ajustes (id=1). Ver lib/chests/.
 model ChestGameSettings {
   id           Int       @id @default(1)
-  /// Prendido = cada compra del producto da una partida.
+  /// OBSOLETAS desde 2026-12-27 (enabled, enabledAt, productMatch): ya no se prende nada, la fila de compras trae los turnos.
   enabled      Boolean   @default(false)
-  /// Desde cuándo cuentan las compras: el momento en que se prendió (o se cambió el producto).
   enabledAt    DateTime?
-  /// Texto que trae el nombre del producto en Palmstreet.
   productMatch String    @default("")
   /// Qué Ohara chan atiende (cofres): "nueva" | "primera".
   model        String    @default("nueva")
@@ -3024,7 +3022,8 @@ model ChestGameSettings {
   updatedAt    DateTime  @updatedAt
 }
 
-/// Una partida de un juego de Ohara chan: un código de un solo uso con todo lo que pasó (se repite igual).
+/// Una partida de un juego de Ohara chan: un código de un solo uso con todo lo que pasó (se repite igual). Sin jugar = un turno: lo trae
+/// cada compra de la fila del live (lib/chests/turns.ts).
 model ChestPlay {
   id         Int       @id @default(autoincrement())
   /// "cofres" | "tren" | "dice". Sin jugar = el juego abierto (cambia con él).
@@ -3034,9 +3033,9 @@ model ChestPlay {
   /// Cliente (lib/customers); se mueve al unir.
   customerId Int
   name       String
-  /// "purchase" (compra de Palmstreet) | "extra" (regalada) | "tiebreak" (desempate).
+  /// "purchase" (compra de Palmstreet) | "extra" (se la dio el dueño) | "tiebreak" (desempate).
   source     String
-  /// "order:<id>:<n>" o "gift:<uuid>": nunca dos partidas por lo mismo.
+  /// "order:<id>:<n>", "gift:<uuid>" o "seat:<uuid>" (lo sentó el dueño sin comprar: vive lo que esa tanda). Nunca dos por lo mismo.
   sourceKey  String    @unique
   orderId    Int?
   /// Live en el que cuenta (ganador por live).
@@ -3080,7 +3079,7 @@ model GameTable {
   liveId    String?
   /// "WAITING" (llamando a los jugadores) | "PLAYING" | "DONE" | "CANCELLED"
   status    String    @default("WAITING")
-  /// Mesa de prueba del dueño: sin fichas, Berries ni premios.
+  /// Mesa de prueba del dueño: sin turnos, Berries ni premios.
   test      Boolean   @default(false)
   /// [{ k, playId, customerId, name, avatarUrl, color, place, score }]
   seats     Json      @default("[]")
@@ -3105,7 +3104,7 @@ model GameDoor {
   number     String?   @unique
   /// De quién es el teléfono, cuando ya lo escribió.
   customerId Int?
-  /// El último que lo escribió sin tener ficha.
+  /// El último que lo escribió sin tener turno.
   tried      String?
   createdAt  DateTime  @default(now())
   expiresAt  DateTime

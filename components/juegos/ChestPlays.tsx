@@ -29,7 +29,7 @@ export function ChestPlays({ plays, limit = 60, locked = false }: { plays: MyChe
             <li key={play.code} className="flex items-center justify-between gap-3 px-4 py-3.5 md:px-5">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex items-center gap-2 text-[15px] font-semibold text-oh-heading">
-                  {done || play.status === "PLAYING" ? GAMES[play.game].score(play.keys)[lang] : tx("Ficha lista", "Token ready")}
+                  {done || play.status === "PLAYING" ? GAMES[play.game].score(play.keys)[lang] : tx("Partida lista", "Game ready")}
                   {play.source === "tiebreak" ? <Badge tone="gold">{tx("Desempate", "Tiebreaker")}</Badge> : null}
                 </span>
                 <span className="text-[13px] text-oh-subtle">
@@ -69,7 +69,7 @@ export function ChestPlays({ plays, limit = 60, locked = false }: { plays: MyChe
   );
 }
 
-/** Todavía no vincula su Palmstreet: las fichas que compre no le pueden salir solas. */
+/** Todavía no vincula su Palmstreet: lo que compre no le puede salir solo. */
 export function LinkHint() {
   const { tx } = useI18n();
   return (
@@ -80,7 +80,7 @@ export function LinkHint() {
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="font-semibold text-oh-heading">{tx("Vincula tu Palmstreet", "Link your Palmstreet")}</span>
         <span className="text-[13px] text-oh-subtle">
-          {tx("Así las fichas que ganes en el live te salen aquí solas.", "Then the tokens you get in the live show up here on their own.")}
+          {tx("Así, cuando compres en el live, tu lugar en la fila sale aquí solo.", "Then, when you buy in the live, your place in line shows up here on its own.")}
         </span>
       </span>
       <ArrowRight className="h-5 w-5 shrink-0 text-oh-subtle" aria-hidden />

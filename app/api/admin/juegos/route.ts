@@ -5,8 +5,8 @@ import { setNotice } from "@/lib/chests/notice";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
-import { callTable, cancelTable, freeSeat, moveSeat, nameSeat, newSeatLink, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
-import { ChestError, chestBoard, createGameLinks, expelPerson, gameLinks, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
+import { callTable, cancelTable, freeSeat, moveSeat, nameSeat, newSeatLink, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unskipPlayer } from "@/lib/chests/tables";
+import { ChestError, chestBoard, createGameLinks, expelPerson, gameLinks, getChestSettings, giftPlays, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
 
 /**
  * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
@@ -14,18 +14,17 @@ import { ChestError, chestBoard, createGameLinks, expelPerson, gameLinks, getChe
  *   GET ?setup=1         → solo los ajustes y cómo está en OBS (pestañas «Reglas» y «En el stream»)
  *   GET ?prizes=1        → cartas de premio: las que quedan y las que ya se ganaron
  *   GET ?people=1&live=<liveId|all>&game= → todas las personas del juego y cómo van (pestaña «Personas»)
- *   GET ?person=<cliente>&game= → una persona: sus fichas una por una
+ *   GET ?person=<cliente>&game= → una persona: sus turnos uno por uno
  *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
- *   GET ?product=<texto> → qué productos recientes atrapa ese texto
  *   GET ?links=1         → los links sin usuario que se generaron (pestaña «Links»)
  *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id } (también cancela un link)
  *           | link_create { game, count, name } → links para jugar sin cuenta (lib/chests `createGameLinks`)
- *           | take { customerId, game } (quitarle una ficha) | expel { customerId, game } (sacarla de la fila: todas) | restore { ids } (deshacer)
+ *           | take { customerId, game } (quitarle un turno) | expel { customerId } (todos: no juega) | restore { ids } (deshacer)
  *           | notice { show, auto } → el aviso «¡Les toca!» del stream (lib/chests/notice.ts)
  *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
  *           | prize_give { prizeId, playId } → premios físicos (lib/chests/prizes.ts)
- *           | table_call { game, customerIds } | table_test { game } | table_name { id, place, customerId | name } (mesa de prueba) | table_free { id, place } (que entre otro teléfono) | table_link { id, place } (link nuevo, mesa de prueba) | table_start { id } | table_pause { id, stop } | table_cancel { id }
- *           | table_skip { id, customerId } | table_seat { id, customerId, outId } | table_prize { id, prizeId, add } → mesas (lib/chests/tables.ts)
+ *           | table_call { places: [{ id, keep } | null], out } (sin nada: los 4 primeros de la fila) | table_test { game } | table_name { id, place, customerId | name } (mesa de prueba) | table_free { id, place } (que entre otro teléfono) | table_link { id, place } (link nuevo, mesa de prueba) | table_start { id } | table_pause { id, stop } | table_cancel { id }
+ *           | table_skip { id, customerId } (quitarlo: entra el que sigue) | table_back { id, customerId, place, fixed } (deshacerlo) | table_seat { id, customerId, place } | table_prize { id, prizeId, add } → mesas (lib/chests/tables.ts)
  *           | obs { playId | tableId | null, auto, sound, box } → qué sale en OBS, dónde y de qué tamaño (lib/chests/obs.ts)
  */
 
@@ -47,7 +46,6 @@ export async function GET(request: NextRequest) {
       const play = await watchPlay(Math.floor(Number(params.get("play"))) || 0);
       return play ? json({ play }) : json({ error: "Esa partida no existe" }, 404);
     }
-    if (params.has("product")) return json({ products: await previewProduct(params.get("product") ?? "") });
     if (params.has("people")) return json(await peopleBoard(params.get("live"), params.get("game")));
     if (params.has("person")) return json(await personBoard(Math.floor(Number(params.get("person"))) || 0, params.get("game")));
     if (params.has("prizes")) return json(await prizes());
@@ -78,7 +76,7 @@ export async function POST(request: NextRequest) {
         for (const id of Array.isArray(body.ids) ? body.ids.slice(0, 500) : [body.id]) await restorePlay(Math.floor(Number(id)) || 0);
         return json({ ok: true });
       case "expel":
-        return json({ ids: await expelPerson(body.customerId, body.game) });
+        return json({ ids: await expelPerson(body.customerId) });
       case "notice":
         return json({ notice: await setNotice({ show: body.show, auto: body.auto }) });
       case "prize_add":
@@ -94,7 +92,7 @@ export async function POST(request: NextRequest) {
         await givePrize(body.prizeId, body.playId);
         return json({ ok: true });
       case "table_call":
-        await callTable(body.game, body.customerIds);
+        await callTable({ places: body.places, out: body.out });
         return json({ ok: true });
       case "table_test":
         await testTable(body.game);
@@ -119,8 +117,8 @@ export async function POST(request: NextRequest) {
       case "table_move":
         await moveSeat(body.id, body.from, body.to);
         return json({ ok: true });
-      case "table_unseat":
-        await unseatPlayer(body.id, body.customerId);
+      case "table_back":
+        await unskipPlayer(body.id, body.customerId, body.place, body.fixed === true);
         return json({ ok: true });
       case "table_cancel":
         await cancelTable(body.id);

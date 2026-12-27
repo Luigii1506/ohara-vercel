@@ -16,7 +16,7 @@ import type { PendingReward, PendingRewards } from "@/lib/berries/pending";
  *   · Tarjeta arriba del menú: «+55 ฿ por reclamar», qué es y si algo se pierde pronto (los lives a las 48 h).
  *   · «+55 ฿» junto a «Mi perfil».
  * Sin Palmstreet vinculado: sin punto (no puede reclamar nada); la tarjeta le invita a vincular.
- * También avisa si tiene partidas de los juegos (dueño 2026-12-25): el mismo punto, su tarjeta y «1 ficha» en el menú.
+ * También avisa si tiene partidas de los juegos (dueño 2026-12-25): el mismo punto, su tarjeta y «1 turno» en el menú.
  * Una sola consulta para todos (TanStack Query): /perfil la refresca al reclamar.
  */
 
@@ -58,7 +58,7 @@ export function RewardDot({ tone = "bar", className }: { tone?: "bar" | "surface
     >
       <span className="sr-only">
         {pending.total ? tx(`Tienes ${pending.total} Berries por reclamar. `, `You have ${pending.total} Berries to claim. `) : null}
-        {pending.chests ? tx("Tienes fichas por usar.", "You have tokens to use.") : null}
+        {pending.chests ? tx("Tienes turnos para jugar.", "You have turns to play.") : null}
       </span>
     </span>
   );
@@ -81,9 +81,9 @@ export function RewardPill({ className }: { className?: string }) {
 }
 
 const gamesLabel = (n: number, tx: (es: string, en: string) => string) =>
-  n === 1 ? tx("1 ficha", "1 token") : tx(`${n} fichas`, `${n} tokens`);
+  n === 1 ? tx("1 turno", "1 turn") : tx(`${n} turnos`, `${n} turns`);
 
-/** «1 ficha» junto a «Juegos». */
+/** «1 turno» junto a «Juegos». */
 export function ChestPill({ className }: { className?: string }) {
   const pending = usePendingRewards();
   const { tx } = useI18n();
@@ -116,7 +116,7 @@ export const ChestsCallout = forwardRef<
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[14.5px] font-bold leading-tight text-oh-heading">
-          {tx(`Tienes ${gamesLabel(count, tx)} por jugar`, `You have ${gamesLabel(count, tx)} to play`)}
+          {tx(`Tienes ${gamesLabel(count, tx)} para jugar`, `You have ${gamesLabel(count, tx)} to play`)}
         </span>
         <span className="text-[12.5px] leading-snug text-oh-subtle">{tx("Juega con Ohara chan", "Play with Ohara chan")}</span>
       </span>

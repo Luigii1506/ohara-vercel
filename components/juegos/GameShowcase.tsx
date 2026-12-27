@@ -28,10 +28,10 @@ import { cn } from "@/lib/utils";
 /**
  * «Todos los juegos» de /juegos (dueño 2026-12-26: «que la sección de juegos sea hermosa, ahí mostrar todos nuestros juegos»).
  * Cada juego con su portada y lo que esta persona puede hacer con él:
- *   · Sin ficha → candado «Necesitas una ficha».
- *   · Con ficha → «Jugar» si se puede ahorita (live prendido, o regalada / link, que se juegan a cualquier hora); si no, candado «Se juega
+ *   · No ha comprado → candado «Compra en el live para jugar».
+ *   · Con turno → «Jugar» si se puede ahorita (live al aire, o dada por el dueño / link, a cualquier hora); si no, candado «Se juega
  *     durante el live». De mesa: su lugar en la fila arriba.
- *   · ADMIN → juega TODOS cuando quiera, sin ficha ni live y con la dificultad que elija: son las pruebas de siempre (no guardan nada ni
+ *   · ADMIN → juega TODOS cuando quiera, sin turno ni live y con la dificultad que elija: son las pruebas de siempre (no guardan nada ni
  *     cuentan en la tabla) y los de mesa los juega contra la computadora. Lo decide el servidor (`admin` de GET /api/juegos).
  */
 
@@ -63,7 +63,7 @@ export function GameShowcase({
         <p className="text-[15px] text-oh-subtle">
           {admin
             ? tx("Como admin juegas cualquiera, cuando quieras.", "As an admin you can play any of them, anytime.")
-            : tx("En cada live se abre uno. Con tu ficha lo juegas mientras dura el live.", "One opens in each live. With your token you play it while the live is on.")}
+            : tx("En cada live se abre uno. Lo juega quien compra mientras el live está al aire.", "One opens in each live. Anyone who buys gets to play while the live is on.")}
         </p>
       </div>
       <ul className="grid gap-4 sm:grid-cols-2 md:gap-5">
@@ -81,9 +81,9 @@ function GameCard({ game, open, plays, turn, admin }: { game: GameKey; open: Ope
   const { tx, lang } = useI18n();
   const info = GAMES[game];
   const table = isTableGame(game);
-  const today = game === open.game && open.active;
+  const today = game === open.game;
   const onAir = today && open.online;
-  // Sus fichas de este juego (las de compra siempre son del abierto; regaladas y links se quedan en el suyo).
+  // Sus turnos de este juego (los de compra siempre son del abierto; los links se quedan en el suyo).
   const mine = plays.filter((play) => play.game === game && play.status !== "DONE");
   const fichas = table && turn ? Math.max(turn.fichas, mine.length) : mine.length;
   return (
@@ -110,7 +110,7 @@ function GameCard({ game, open, plays, turn, admin }: { game: GameKey; open: Ope
             ) : null}
             {fichas ? (
               <Badge tone="ok" className="bg-oh-surface/95 shadow-oh-xs">
-                {fichas === 1 ? tx("1 ficha", "1 token") : tx(`${fichas} fichas`, `${fichas} tokens`)}
+                {fichas === 1 ? tx("1 turno", "1 turn") : tx(`${fichas} turnos`, `${fichas} turns`)}
               </Badge>
             ) : null}
           </div>
@@ -133,7 +133,7 @@ function GameCard({ game, open, plays, turn, admin }: { game: GameKey; open: Ope
   );
 }
 
-/** Lo que puede hacer quien no es admin: jugar con su ficha o por qué no. */
+/** Lo que puede hacer quien no es admin: jugar con su turno o por qué no. */
 function PlayerAction({ game, open, mine, turn, today }: { game: GameKey; open: OpenGame; mine: MyChestPlay[]; turn: MyTurn | null; today: boolean }) {
   const { tx } = useI18n();
   if (isTableGame(game)) {
@@ -146,13 +146,13 @@ function PlayerAction({ game, open, mine, turn, today }: { game: GameKey; open: 
       );
     if (turn && turn.ahead !== null && open.online)
       return (
-        <a href="#tu-ficha" className={cn(btnGhost, "h-12 w-full")}>
+        <a href="#tu-turno" className={cn(btnGhost, "h-12 w-full")}>
           <Radio className="h-4 w-4" aria-hidden />
           {tx(`Estás en la fila · #${turn.ahead + 1}`, `You’re in line · #${turn.ahead + 1}`)}
         </a>
       );
     if (turn || mine.length) return <Locked text={tx("Se juega durante el live", "Played during the live")} />;
-    return <Locked text={tx("Necesitas una ficha", "You need a token")} sub={today && open.online ? tx("Compra en el live para entrar a la fila.", "Buy in the live to get in line.") : null} />;
+    return <Locked text={tx("Se juega durante el live", "Played during the live")} sub={today && open.online ? tx("Compra algo y ya estás en la fila.", "Buy something and you’re in line.") : null} />;
   }
   // De una persona: la que va a la mitad primero, luego la que se puede jugar ya.
   const ready = mine.find((play) => play.status === "PLAYING") ?? mine.find((play) => playsAnytime(play.source)) ?? (open.online ? mine[0] : undefined);
@@ -163,8 +163,8 @@ function PlayerAction({ game, open, mine, turn, today }: { game: GameKey; open: 
         {ready.status === "PLAYING" ? tx("Seguir jugando", "Keep playing") : tx("Jugar", "Play")}
       </a>
     );
-  if (mine.length) return <Locked text={tx("Se juega durante el live", "Played during the live")} sub={tx("Tu ficha no se pierde: sirve para el próximo.", "Your token won’t expire: use it in the next one.")} />;
-  return <Locked text={tx("Necesitas una ficha", "You need a token")} sub={today && open.online ? tx("Cada sobre del live te da una.", "Every pack in the live gives you one.") : null} />;
+  if (mine.length) return <Locked text={tx("Se juega durante el live", "Played during the live")} />;
+  return <Locked text={tx("Se juega durante el live", "Played during the live")} sub={today && open.online ? tx("Cada compra te da una partida.", "Every purchase gives you a game.") : null} />;
 }
 
 function Locked({ text, sub }: { text: string; sub?: string | null }) {

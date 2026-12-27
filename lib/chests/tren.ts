@@ -93,8 +93,8 @@ export async function startTren(code: unknown) {
   await closeAbandoned();
   const play = await byCode(code);
   if (play.status !== "READY") throw new ChestError("started");
-  // Las de compra solo en el live; regaladas y links, a cualquier hora (dueño 2026-12-26).
-  if (!playsAnytime(play.source) && !(await gamesOnline())) throw new ChestError("offline");
+  // Los de compra solo en el live donde compró; lo que da el dueño y los links, a cualquier hora (dueño 2026-12-26).
+  if (!playsAnytime(play.source) && (!(await gamesOnline()) || (await liveNow()) !== play.liveId)) throw new ChestError("offline");
   const liveId = (await liveNow()) ?? play.liveId;
   const settings = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
   const options = readOptions(settings?.options);

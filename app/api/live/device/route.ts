@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getLiveOverlayState } from "@/lib/live-overlay/store";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { syncTanda } from "@/lib/chests/tables";
 import {
   executeLiveOverlayAction,
   type OverlayAction,
@@ -429,6 +430,8 @@ async function handleQueue(overlayToken: string, action: string, body: Record<st
   }
   const state = await getLiveOverlayState(overlayToken);
   await broadcastLiveOverlayState(overlayToken, state);
+  // La fila se movió: la tanda de los juegos se pone al día sola.
+  if (action === "queue_dispatch" || action === "queue_open_pack" || action === "queue_finish_order" || action === "queue_undo") await syncTanda();
   return NextResponse.json({ ok: true, result, state: compactState(state) });
 }
 

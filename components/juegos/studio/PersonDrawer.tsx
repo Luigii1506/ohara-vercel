@@ -17,10 +17,10 @@ import { cn } from "@/lib/utils";
 const LEVEL = ["", "VIP", "Yonko", "Rey de los Piratas"];
 
 /**
- * Todo lo de una persona en un juego (dueño 2026-12-25): dar y quitar fichas, su código, sus números y cada ficha con lo que pasó. Se abre
+ * Todo lo de una persona en un juego (dueño 2026-12-25): dar y quitar turnos, su código, sus números y cada turno con lo que pasó. Se abre
  * tocando su nombre en la fila, en una tanda, en la tabla o en Personas.
  */
-export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: number | null; game: GameKey; /** En qué live cuenta la ficha que se da. */ liveId: string | null; onClose: () => void; onChange: () => void }) {
+export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: number | null; game: GameKey; /** En qué live cuenta el turno que se da. */ liveId: string | null; onClose: () => void; onChange: () => void }) {
   const [data, setData] = useState<PersonBoard | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,17 +57,17 @@ export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: numb
   const give = () =>
     act(async () => {
       await chestApi("", { op: "gift", game, source: "extra", liveId, customerIds: [id] });
-      return { text: "Le diste 1 ficha." };
+      return { text: "Le diste 1 turno." };
     });
   const take = () =>
     act(async () => {
       const { id: play } = await chestApi<{ id: number }>("", { op: "take", customerId: id, game });
-      return { text: "Le quitaste 1 ficha.", undo: play };
+      return { text: "Le quitaste 1 turno.", undo: play };
     });
   const restore = (play: number) =>
     act(async () => {
       await chestApi("", { op: "restore", id: play });
-      return { text: "Ya tiene su ficha de regreso." };
+      return { text: "Ya tiene su turno de regreso." };
     });
 
   const person = data?.person ?? null;
@@ -95,18 +95,18 @@ export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: numb
           <>
             <section className="flex items-center justify-between gap-3 rounded-st-md border border-st-border px-4 py-3">
               <div className="flex min-w-0 flex-col">
-                <span className="text-sm font-semibold text-st-ink">Fichas sin usar</span>
+                <span className="text-sm font-semibold text-st-ink">Turnos sin usar</span>
                 <span className="text-xs text-st-subtle">
-                  {person?.gifted ? `${person.gifted} ${person.gifted === 1 ? "regalada" : "regaladas"} · ` : ""}
-                  {person?.now?.kind === "table" ? "Además de la que tiene en la tanda" : "Valen hasta que las use"}
+                  {person?.gifted ? `${person.gifted === 1 ? "1 se lo diste tú" : `${person.gifted} se los diste tú`} · ` : ""}
+                  {person?.now?.kind === "table" ? "Además del que tiene en la tanda" : "Uno por cada sobre que compró en este live"}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <StudioIconButton size="icon" variant="secondary" label="Quitarle una ficha" disabled={busy || !person?.free} onClick={() => void take()}>
+                <StudioIconButton size="icon" variant="secondary" label="Quitarle un turno" disabled={busy || !person?.free} onClick={() => void take()}>
                   <Minus className="h-4 w-4" />
                 </StudioIconButton>
                 <span className="w-9 text-center text-2xl font-semibold tabular-nums text-st-ink">{person?.free ?? 0}</span>
-                <StudioIconButton size="icon" variant="secondary" label="Darle una ficha" disabled={busy} onClick={() => void give()}>
+                <StudioIconButton size="icon" variant="secondary" label="Darle un turno" disabled={busy} onClick={() => void give()}>
                   <Plus className="h-4 w-4" />
                 </StudioIconButton>
               </div>
@@ -155,7 +155,7 @@ export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: numb
             ) : null}
 
             <section className="flex flex-col gap-1">
-              <h3 className="text-[13px] font-semibold text-st-text">Sus fichas</h3>
+              <h3 className="text-[13px] font-semibold text-st-text">Sus turnos</h3>
               {data.plays.length ? (
                 <ul className="divide-y divide-st-border-soft">
                   {data.plays.map((play) => (
@@ -163,7 +163,7 @@ export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: numb
                   ))}
                 </ul>
               ) : (
-                <p className="text-[13px] text-st-subtle">Todavía no ha tenido ninguna de este juego.</p>
+                <p className="text-[13px] text-st-subtle">Todavía no ha tenido ninguno de este juego.</p>
               )}
             </section>
             <Link href={customerHref(data.id)} className="inline-flex items-center gap-1 self-start text-[13px] font-semibold text-st-ink underline underline-offset-2">
@@ -190,9 +190,11 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 function PlayRow({ play, game, busy, onRestore }: { play: PersonPlay; game: GameKey; busy: boolean; onRestore: () => void }) {
   const result =
     play.off === "removed"
-      ? "La quitaste"
+      ? "Se lo quitaste"
       : play.off === "cancelled"
         ? "Compra cancelada"
+        : play.off === "expired"
+          ? "No lo usó en ese live"
         : play.status === "READY"
           ? play.inTable
             ? "En la tanda"
@@ -205,13 +207,13 @@ function PlayRow({ play, game, busy, onRestore }: { play: PersonPlay; game: Game
       <div className="flex min-w-0 flex-1 flex-col">
         <span className={cn("truncate font-medium", play.off ? "text-st-subtle" : play.place === 1 ? "text-st-gold-ink" : "text-st-ink")}>{result}</span>
         <span className="truncate text-xs text-st-subtle">
-          {play.product ?? (play.source === "tiebreak" ? "Desempate" : "Se la regalaste")} · {sinceLabel(play.at)}
+          {play.product ?? (play.source === "tiebreak" ? "Desempate" : "Se lo diste tú")} · {sinceLabel(play.at)}
         </span>
         {play.prize ? <span className="truncate text-xs font-semibold text-st-gold-ink">Ganó {[play.prize.name, play.prize.code].filter(Boolean).join(" ")}</span> : null}
       </div>
       {play.off === "removed" ? (
         <StudioButton size="sm" disabled={busy} onClick={onRestore}>
-          Regresarla
+          Regresárselo
         </StudioButton>
       ) : null}
     </li>

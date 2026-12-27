@@ -5,17 +5,16 @@ import { enteredByChat, newCode } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
 import { noticeOnAir } from "@/lib/chests/notice";
 import { chestsOnAir, chestsStarted } from "@/lib/chests/obs";
-import { gamesOnline } from "@/lib/chests/onair";
+import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { payPlays, takeBackBerries } from "@/lib/chests/pay";
 import { cardOf, prizeStock, takeBackPrizes } from "@/lib/chests/prizes";
 import { pingLobby } from "@/lib/chests/room";
-import { applyOptions, tablesBoard, turnOf, unseatPlayer } from "@/lib/chests/tables";
+import { applyOptions, moveWaitingTable, skipPlayer, syncTanda, tablesBoard, turnOf } from "@/lib/chests/tables";
+import { openPlays } from "@/lib/chests/turns";
 import { closeAbandoned, watchTren } from "@/lib/chests/tren";
 import { ensureCustomers, liveCustomerId } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
-import { matchesMysteryProduct } from "@/lib/live-overlay/mystery";
-import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
-import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
+import { getCurrentLiveId, loadOrderQueue } from "@/lib/live-stream/orderQueue";
 import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import {
   MAX_CHANCES,
@@ -55,32 +54,26 @@ import {
  * Juegos de Ohara chan en la web (dueño 2026-12-25): las partidas y sus códigos, para los dos juegos, y «Los dos cofres».
  * «El expreso del tesoro» se juega en lib/chests/tren.ts y sus cartas de premio están en lib/chests/prizes.ts.
  *
- *   1. Compra en Palmstreet el producto del juego → `issuePlaysForOrders` (lib/live-stream/ingest.ts) crea UNA partida por
- *      unidad, con un código de un solo uso, a nombre de su cliente. Sale en /perfil y /juegos si vinculó su Palmstreet; si
- *      no, el dueño le manda el link desde Studio → Juegos.
+ *   1. No hay fichas (dueño 2026-12-27: «la ficha está implícita en la fila de compra»): cada compra que está en la fila del live trae
+ *      su turno, sea del producto que sea, y sirve para el juego que esté abierto. `issuePlaysForOrders` lo crea por dentro (uno por
+ *      sobre, con un código de un solo uso) a nombre de su cliente. Sale en /perfil y /juegos si vinculó su Palmstreet; si no, el dueño
+ *      le manda su código desde Studio → Juegos. Vale en ese live (lib/chests/turns.ts).
  *   2. Juega en public/juegos/cofres. El teléfono NUNCA sabe dónde está la llave: `pickChest` lo sortea DESPUÉS de elegir y
  *      lo guarda. Si se le va el internet, vuelve a entrar y sigue en la misma ronda.
  *   3. Studio ve la partida en vivo o repetida: es el mismo juego leyendo `ChestPlay.log`.
  */
 
 const PALMSTREET = "palmstreet";
-const LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PER_ORDER = 60;
 const MAX_WAIT_S = 999;
 
 export { ChestError };
 
-/** El producto normal del dueño: «(1 Sobre) Sobre de One Piece TCG», «(3 Sobres) …». Se cambia en Ajustes. */
-const DEFAULT_PRODUCT = "Sobre de One Piece TCG";
-
 export const getChestSettings = async () => {
   const row = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
   return {
-    enabled: row?.enabled ?? false,
-    enabledAt: row?.enabledAt?.toISOString() ?? null,
-    productMatch: row?.productMatch || DEFAULT_PRODUCT,
     model: (isChestModel(row?.model) ? row!.model : "nueva") as ChestModel,
-    /** El juego abierto: el único que se puede jugar. */
+    /** El juego abierto: el que se juega en el live. */
     game: gameOf(row?.game),
     prizeLevel: (isPrizeLevel(row?.prizeLevel) ? row!.prizeLevel : 2) as PrizeLevel,
     prizeChances: row?.prizeChances ?? 1,
@@ -92,17 +85,8 @@ export type ChestSettings = Awaited<ReturnType<typeof getChestSettings>>;
 
 export async function saveChestSettings(input: Record<string, unknown>) {
   const current = await getChestSettings();
-  const productMatch = typeof input.productMatch === "string" ? input.productMatch.trim().slice(0, 80) : current.productMatch;
-  const enabled = typeof input.enabled === "boolean" ? input.enabled : current.enabled;
-  if (enabled && productMatch.length < 3) throw new ChestError("Escribe primero el nombre del producto (3 letras o más).");
   const game = isGameKey(input.game) ? input.game : current.game;
-  const changed = productMatch !== current.productMatch;
-  // Al apagar o cambiar de producto, lo que se compró antes todavía recibe la partida que le tocaba.
-  if (current.enabled && (!enabled || changed)) await issuePlaysForOrders();
-  if (game !== current.game && (await prisma.gameTable.count({ where: { status: "WAITING", test: false } }))) throw new ChestError("Hay una mesa esperando a sus jugadores: que empiece o cancélala antes de cambiar de juego.");
   const data = {
-    productMatch,
-    enabled,
     model: isChestModel(input.model) ? input.model : current.model,
     game,
     prizeLevel: isPrizeLevel(input.prizeLevel) ? input.prizeLevel : current.prizeLevel,
@@ -114,37 +98,16 @@ export async function saveChestSettings(input: Record<string, unknown>) {
       levels: { ...current.options.levels, ...((input.options as { levels?: object } | undefined)?.levels ?? {}) },
       kamikaze: { ...current.options.kamikaze, ...((input.options as { kamikaze?: object } | undefined)?.kamikaze ?? {}) },
     }),
-    // Solo cuentan las compras de aquí en adelante (dueño 2026-12-25): nunca las que ya se habían hecho.
-    ...(enabled && (!current.enabled || changed) ? { enabledAt: new Date() } : {}),
   };
+  if (game !== current.game) await moveWaitingTable(game, data.berries[game]);
   await prisma.chestGameSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
-  // Las fichas de COMPRA son para el juego abierto (dueño 2026-12-25: «no podrán jugar otro que no sea el que yo elija»). Las
-  // regaladas, los links y el desempate se quedan en el juego que el dueño eligió al darlas (dueño 2026-12-26).
+  // Un turno sirve para cualquier juego (dueño 2026-12-27): al cambiarlo, todos los que faltan pasan al nuevo. Links y desempates no.
   if (game !== current.game) {
-    await prisma.chestPlay.updateMany({ where: { status: "READY", source: "purchase", voidedAt: null, tableId: null }, data: { game } });
+    await prisma.chestPlay.updateMany({ where: { status: "READY", source: { in: ["purchase", "extra"] }, voidedAt: null, tableId: null }, data: { game } });
     await pingLobby();
   }
   if (input.options) await applyOptions(data.options);
   return getChestSettings();
-}
-
-/** Qué productos de los últimos 30 días atrapa ese texto (para no escribir uno que atrape de más). */
-export async function previewProduct(text: string) {
-  const match = text.trim();
-  if (match.length < 3) return [];
-  const rows = await prisma.liveStreamOrder.groupBy({
-    by: ["productName"],
-    where: {
-      platform: PALMSTREET,
-      createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
-      productName: { contains: match, mode: "insensitive" },
-      OR: [{ liveId: null }, { liveId: { not: LIVE_SANDBOX_LIVE_ID } }],
-    },
-    _count: { _all: true },
-    orderBy: { _count: { productName: "desc" } },
-    take: 5,
-  });
-  return rows.map((row) => ({ name: row.productName, orders: row._count._all, plays: playsPerUnit(row.productName) }));
 }
 
 type NewPlay = { game: GameKey; customerId: number; name: string; source: ChestSource; sourceKey: string; orderId?: number; liveId: string | null };
@@ -163,24 +126,10 @@ async function createPlay(input: NewPlay) {
   throw new ChestError("No se pudo crear el código. Intenta otra vez.");
 }
 
-/** Una partida por cada sobre comprado del producto del juego (`playsPerUnit`). Se puede repetir: nunca crea dos por lo mismo. */
+/** Cada compra de la fila del live trae su turno, uno por sobre (`playsPerUnit`). Se puede repetir: nunca crea dos por lo mismo. */
 export async function issuePlaysForOrders() {
-  const settings = await getChestSettings();
-  if (!settings.enabled || !settings.enabledAt || settings.productMatch.length < 3) return 0;
-  const orders = await prisma.liveStreamOrder.findMany({
-    where: {
-      platform: PALMSTREET,
-      createdAt: { gte: new Date(Math.max(new Date(settings.enabledAt).getTime(), Date.now() - LOOKBACK_MS)) },
-      productName: { contains: settings.productMatch, mode: "insensitive" },
-      OR: [{ liveId: null }, { liveId: { not: LIVE_SANDBOX_LIVE_ID } }],
-    },
-    select: { id: true, liveId: true, username: true, userId: true, avatarUrl: true, productName: true, quantity: true, platformStatus: true, paymentStatus: true },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: 5000,
-  });
-  const units = orders
-    .filter((o) => !isPlatformVoided(o) && matchesMysteryProduct(o.productName, settings.productMatch))
-    .flatMap((order) => Array.from({ length: Math.min(MAX_PER_ORDER, Math.max(1, order.quantity) * playsPerUnit(order.productName)) }, (_, n) => ({ order, sourceKey: `order:${order.id}:${n}` })));
+  const [{ game }, { liveId, rows }] = await Promise.all([getChestSettings(), loadOrderQueue()]);
+  const units = rows.flatMap((order) => Array.from({ length: Math.min(MAX_PER_ORDER, Math.max(1, order.quantity) * playsPerUnit(order.productName)) }, (_, n) => ({ order, sourceKey: `order:${order.id}:${n}` })));
   if (!units.length) return 0;
   const done = new Set(
     (await prisma.chestPlay.findMany({ where: { orderId: { in: Array.from(new Set(units.map((u) => u.order.id))) } }, select: { sourceKey: true } })).map((p) => p.sourceKey),
@@ -194,10 +143,15 @@ export async function issuePlaysForOrders() {
     const customerId = customers.get(`ps:${viewerKeyOf(order)}`);
     if (!customerId) continue;
     const name = order.username.replace(/^@+/, "");
-    if (await createPlay({ game: settings.game, customerId, name, source: "purchase", sourceKey, orderId: order.id, liveId: order.liveId })) made += 1;
+    if (await createPlay({ game, customerId, name, source: "purchase", sourceKey, orderId: order.id, liveId })) made += 1;
   }
-  if (made) await pingLobby();
   return made;
+}
+
+/** Llegó o cambió una compra: su turno y la tanda que espera. Nunca lanza. */
+export async function queueChanged() {
+  await issuePlaysForOrders().catch((error) => console.error("[juegos] compras", error));
+  await syncTanda();
 }
 
 /** Compra cancelada o reembolsada en Palmstreet: su partida ya no se juega ni cuenta. */
@@ -234,7 +188,8 @@ export type MyChestPlay = { game: GameKey; prize: PrizeCard | null; code: string
 export async function playsOfCustomer(customerId: number): Promise<MyChestPlay[]> {
   await closeAbandoned();
   await payPlays().catch((error) => console.error("[juegos] berries", error));
-  const plays = await prisma.chestPlay.findMany({ where: { customerId, voidedAt: null }, orderBy: { id: "desc" }, take: 60 });
+  const [done, open] = await Promise.all([prisma.chestPlay.findMany({ where: { customerId, voidedAt: null, status: "DONE" }, orderBy: { id: "desc" }, take: 60, omit: { log: true, setup: true } }), openPlays(customerId)]);
+  const plays = [...open.reverse(), ...done];
   const prizes = await prizesOf(plays.map((p) => p.id));
   return plays
     .map((p) => ({ game: gameOf(p.game), prize: prizes.get(p.id) ?? null, code: p.code, source: p.source as ChestSource, status: p.status as ChestStatus, keys: p.keys, place: p.place, berries: p.berries ?? 0, createdAt: p.createdAt.toISOString() }))
@@ -242,18 +197,19 @@ export async function playsOfCustomer(customerId: number): Promise<MyChestPlay[]
 }
 
 /** Cuántas le faltan (sin jugar o a medias): el aviso del menú. */
-export const pendingPlaysOf = (customerId: number) =>
-  prisma.chestPlay.count({ where: { customerId, voidedAt: null, status: { not: "DONE" } } });
+export const pendingPlaysOf = async (customerId: number) => (await openPlays(customerId)).length;
 
 /** Lo que ve quien entra con su código (sin cuenta); null = no existe o ya no sirve. */
 export async function playOfCode(raw: unknown) {
   const code = normalizeCode(raw);
-  const play = code ? await prisma.chestPlay.findFirst({ where: { code, voidedAt: null }, select: { game: true, status: true, name: true, customerId: true, endedAt: true, source: true } }) : null;
-  if (!play) return null;
+  const play = code ? await prisma.chestPlay.findFirst({ where: { code, voidedAt: null }, select: { game: true, status: true, name: true, customerId: true, endedAt: true, source: true, liveId: true } }) : null;
+  if (!play || (await isOldTurn(play))) return null;
   const game = gameOf(play.game);
   const mine = codeIsAlive(play);
   return { game, name: play.name, status: play.status as ChestStatus, anytime: playsAnytime(play.source), customerId: mine ? play.customerId : null, turn: mine && isTableGame(game) ? await turnOf(play.customerId, game) : null };
 }
+/** Una compra de otro live que nunca se jugó: ya no sirve. */
+const isOldTurn = async (play: { status: string; source: string; liveId: string | null }) => play.status === "READY" && play.source === "purchase" && play.liveId !== (await liveNow());
 /** Con un solo código sigue todo el live: si compró más sobres, el mismo le enseña su siguiente turno. */
 const CODE_ALIVE_MS = 24 * 3600_000;
 const codeIsAlive = (play: { status: string; endedAt: Date | null }) => play.status !== "DONE" || Date.now() - (play.endedAt?.getTime() ?? 0) < CODE_ALIVE_MS;
@@ -261,7 +217,7 @@ const codeIsAlive = (play: { status: string; endedAt: Date | null }) => play.sta
 /** Qué juego está abierto y si se puede jugar ahorita (público). */
 export async function openGame() {
   const [settings, online] = await Promise.all([getChestSettings(), gamesOnline()]);
-  return { game: settings.game, active: settings.enabled, online };
+  return { game: settings.game, online };
 }
 export type OpenGame = Awaited<ReturnType<typeof openGame>>;
 
@@ -273,7 +229,7 @@ export async function gameSign() {
   const open = await openGame();
   // Con una tanda en curso no se esconde aunque se pierda un momento la señal del live.
   const called = (await prisma.gameTable.count({ where: { status: { in: ["WAITING", "PLAYING"] }, test: false } })) > 0;
-  return { online: open.online || called, on: called || (open.online && open.active), game: open.game };
+  return { online: open.online || called, on: called || open.online, game: open.game };
 }
 export type GameSign = Awaited<ReturnType<typeof gameSign>>;
 
@@ -283,7 +239,8 @@ export async function gameNoticeOf(customerId: number, own = false): Promise<Gam
   if (turn.table) return { kind: "table", ...turn.table };
   if (!open.online) return null;
   if (isTableGame(open.game)) return turn.ahead === null ? null : { kind: "queue", ahead: turn.ahead };
-  const play = await prisma.chestPlay.findFirst({ where: { customerId, game: open.game, voidedAt: null, status: { not: "DONE" } }, orderBy: [{ status: "asc" }, { id: "asc" }], select: { code: true } });
+  const mine = (await openPlays(customerId)).filter((p) => p.game === open.game);
+  const play = mine.find((p) => p.status === "PLAYING") ?? mine[0];
   return play ? { kind: "play", href: playHref({ game: open.game, code: play.code }) } : null;
 }
 
@@ -346,7 +303,7 @@ export async function startPlay(rawCode: unknown): Promise<{ level: GameLevel } 
   if (!play) return null;
   if (play.status !== "READY") return { level: chestSetupOf(play).level };
   // Las de compra solo en el live; regaladas y links, a cualquier hora (dueño 2026-12-26).
-  if (!playsAnytime(play.source) && !(await gamesOnline())) throw new ChestError("offline");
+  if (!playsAnytime(play.source) && (!(await gamesOnline()) || (await isOldTurn(play)))) throw new ChestError("offline");
   const now = new Date();
   const setup: ChestSetup = { level: (await getChestSettings()).options.levels.cofres, seed: randomInt(2 ** 32), v: CHEST_VERSION };
   const started = await prisma.chestPlay.updateMany({
@@ -480,14 +437,14 @@ export async function livesOf(requested: string | null, requestedGame: string | 
   return { settings, game, currentLiveId, lives, liveId };
 }
 
-/** La tabla de un juego en un live. Sin elegir: el juego abierto. En el live actual salen también las fichas guardadas de antes. */
+/** La tabla de un juego en un live. Sin elegir: el juego abierto. En el live actual salen también los que dio el dueño y siguen sin jugar. */
 export async function chestBoard(requested: string | null, requestedGame: string | null = null) {
   await closeAbandoned().catch((error) => console.error("[juegos] abandonadas", error));
   await issuePlaysForOrders().catch((error) => console.error("[juegos] compras", error));
   await voidCancelledPlays().catch((error) => console.error("[juegos] canceladas", error));
   const { settings, game, currentLiveId, lives, liveId } = await livesOf(requested, requestedGame);
   // Sin `log` ni `setup`: son largos y aquí no se usan.
-  const saved = await prisma.chestPlay.findMany({ where: { game, voidedAt: null, OR: [{ liveId }, ...(liveId && liveId === currentLiveId ? [{ status: "READY" }] : [])] }, orderBy: { id: "asc" }, take: 2000, omit: { log: true, setup: true } });
+  const saved = await prisma.chestPlay.findMany({ where: { game, voidedAt: null, OR: [{ liveId }, ...(liveId && liveId === currentLiveId ? [{ status: "READY", source: { not: "purchase" } }] : [])] }, orderBy: { id: "asc" }, take: 2000, omit: { log: true, setup: true } });
   const prizes = await prizesOf(saved.map((p) => p.id));
   const plays = saved.map(
     (p): OwnerChestPlay => ({
@@ -522,11 +479,11 @@ export async function chestBoard(requested: string | null, requestedGame: string
       palmstreet: ps ? { userId: ps.key.slice(3), username: ps.label.replace(/^@+/, "") } : null,
     };
   });
-  return { settings, game, stock: await prizeStock(), tables: await tablesBoard(game, liveId), lives, liveId, people, onAir: await chestsOnAir(), notice: await noticeOnAir(), ...rankPlays(plays), serverNow: Date.now() };
+  return { settings, game, stock: await prizeStock(), tables: await tablesBoard(game, liveId), lives, liveId, /** El de ahorita: en otro solo se ve lo que pasó. */ currentLiveId, people, onAir: await chestsOnAir(), notice: await noticeOnAir(), ...rankPlays(plays), serverNow: Date.now() };
 }
 export type ChestBoard = Awaited<ReturnType<typeof chestBoard>>;
 
-/** Partidas regaladas a quien el dueño elija: extra (cuenta como cualquiera) o desempate. */
+/** Turnos para quien el dueño elija: extra (cuenta como cualquiera, para el juego abierto) o desempate. */
 export async function giftPlays(input: { game: unknown; customerIds: unknown; source: unknown; liveId: unknown }) {
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   if (!isGiftSource(input.source)) throw new ChestError("Elige si es partida extra o desempate.");
@@ -538,21 +495,22 @@ export async function giftPlays(input: { game: unknown; customerIds: unknown; so
     where: { id: { in: ids } },
     select: { id: true, name: true, identities: { where: { key: { startsWith: "ps:" } }, select: { label: true }, take: 1 } },
   });
+  const { game: open } = await getChestSettings();
   const made: { customerId: number; name: string; code: string }[] = [];
   for (const c of customers) {
     const name = (c.identities[0]?.label ?? c.name).replace(/^@+/, "");
-    const play = await createPlay({ game: input.game, customerId: c.id, name, source: input.source, sourceKey: `gift:${randomUUID()}`, liveId });
+    const play = await createPlay({ game: input.source === "extra" ? open : input.game, customerId: c.id, name, source: input.source, sourceKey: `gift:${randomUUID()}`, liveId });
     if (play) made.push({ customerId: c.id, name, code: play.code });
   }
-  await pingLobby();
+  await syncTanda();
   return made;
 }
 
 // ─── Links sin usuario (dueño 2026-12-26) ──────────────────────────────────
 
 /**
- * «Generar links»: cada link es una ficha de un juego de una persona, a nombre de un cliente SIN cuentas (no sale en Clientes) para que
- * cada quien cuente aparte en la tabla del live. Quien tenga el link juega, a cualquier hora y sin prender el juego. No dan Berries ni
+ * «Generar links»: cada link es un turno de un juego de una persona, a nombre de un cliente SIN cuentas (no sale en Clientes) para que
+ * cada quien cuente aparte en la tabla del live. Quien tenga el link juega, a cualquier hora. No dan Berries ni
  * cartas físicas (cualquiera podría tener el link): solo se juega y cuenta en la tabla.
  */
 export async function createGameLinks(input: { game: unknown; count: unknown; name: unknown }) {
@@ -593,49 +551,44 @@ export async function gameLinks() {
   return rows.map(linkOf);
 }
 
-/** Quitar una ficha que nadie ha usado, de compra o regalada. Se puede deshacer (`restorePlay`). */
+/** Quitar un turno que nadie ha usado, de compra o que dio el dueño. Se puede deshacer (`restorePlay`). */
 export async function removePlay(id: number) {
   const removed = await prisma.chestPlay.updateMany({ where: { id, status: "READY", tableId: null, voidedAt: null }, data: { voidedAt: new Date() } });
-  if (!removed.count) throw new ChestError("Esa ficha ya se usó o está en una tanda: no se puede quitar.");
-  await pingLobby();
+  if (!removed.count) throw new ChestError("Ese turno ya se usó o está en una tanda: no se puede quitar.");
+  await syncTanda();
 }
 
-/** Quitarle UNA ficha a alguien: primero las regaladas y luego la compra más nueva. */
-export async function takePlay(customerId: unknown, game: unknown) {
-  const free = await prisma.chestPlay.findMany({
-    where: { customerId: Math.floor(Number(customerId)) || 0, game: gameOf(game), status: "READY", tableId: null, voidedAt: null, source: { not: "tiebreak" } },
-    orderBy: { id: "desc" },
-    select: { id: true, source: true },
-  });
+/** Quitarle UN turno a alguien: primero los que dio el dueño y luego el de su compra más nueva. */
+export async function takePlay(rawId: unknown, game: unknown) {
+  const free = (await openPlays(Math.floor(Number(rawId)) || 0)).filter((p) => p.game === gameOf(game) && p.status === "READY" && p.tableId === null && p.source !== "tiebreak").reverse();
   const play = free.find((p) => p.source === "extra") ?? free[0];
-  if (!play) throw new ChestError("No tiene fichas libres. Si está en una tanda, primero sácalo de ella.");
+  if (!play) throw new ChestError("No tiene turnos libres. Si está en una tanda, primero sácalo de ella.");
   await removePlay(play.id);
   return play.id;
 }
 
 /**
- * Sacar a alguien de la fila: se le quitan TODAS sus fichas sin usar de este juego y, si estaba en la tanda que espera, también sale de
- * ella. Lo que ya está jugando no se toca. Regresa qué fichas eran, para «Deshacer».
+ * Que no juegue con lo que ya compró: se le quitan TODOS sus turnos y, si estaba en la tanda que espera, también sale de ella. Su compra sigue en
+ * la fila de compras y lo que ya está jugando no se toca. Regresa qué turnos eran, para «Deshacer».
  */
-export async function expelPerson(rawId: unknown, rawGame: unknown) {
+export async function expelPerson(rawId: unknown) {
   const customerId = Math.floor(Number(rawId)) || 0;
-  const mine = { customerId, game: gameOf(rawGame), status: "READY", voidedAt: null, source: { not: "tiebreak" } };
-  const seat = await prisma.chestPlay.findFirst({ where: { ...mine, tableId: { not: null } }, select: { tableId: true } });
-  if (seat) await unseatPlayer(seat.tableId, customerId);
-  const ids = (await prisma.chestPlay.findMany({ where: { ...mine, tableId: null }, select: { id: true } })).map((p) => p.id);
+  const seat = await prisma.chestPlay.findFirst({ where: { customerId, status: "READY", voidedAt: null, tableId: { not: null } }, select: { tableId: true } });
+  if (seat) await skipPlayer(seat.tableId, customerId);
+  const ids = (await openPlays(customerId)).filter((p) => p.status === "READY" && p.tableId === null && (p.source === "purchase" || p.source === "extra")).map((p) => p.id);
   const taken = await prisma.chestPlay.updateMany({ where: { id: { in: ids }, status: "READY", voidedAt: null, tableId: null }, data: { voidedAt: new Date() } });
-  if (!taken.count) throw new ChestError("Esa persona ya no está en la fila.");
-  await pingLobby();
+  if (!taken.count && !seat) throw new ChestError("Esa persona ya no está en la fila.");
+  await syncTanda();
   return ids;
 }
 
-/** Regresar una ficha que se quitó; la de una compra cancelada no vuelve. */
+/** Regresar un turno que se quitó; el de una compra cancelada no vuelve. */
 export async function restorePlay(id: number) {
   const play = await prisma.chestPlay.findFirst({ where: { id, status: "READY", voidedAt: { not: null } } });
-  if (!play) throw new ChestError("Esa ficha ya no se puede regresar.");
+  if (!play) throw new ChestError("Ese turno ya no se puede regresar.");
   const order = play.orderId ? await prisma.liveStreamOrder.findUnique({ where: { id: play.orderId }, select: { platformStatus: true, paymentStatus: true } }) : null;
-  if (order && isPlatformVoided(order)) throw new ChestError("Esa compra se canceló en Palmstreet: su ficha no puede regresar.");
+  if (order && isPlatformVoided(order)) throw new ChestError("Esa compra se canceló en Palmstreet: su turno no puede regresar.");
   const { game } = await getChestSettings();
-  await prisma.chestPlay.update({ where: { id }, data: { voidedAt: null, ...(play.source === "purchase" ? { game } : {}) } });
-  await pingLobby();
+  await prisma.chestPlay.update({ where: { id }, data: { voidedAt: null, ...(play.source === "purchase" || play.source === "extra" ? { game } : {}) } });
+  await syncTanda();
 }

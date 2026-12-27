@@ -12,7 +12,7 @@ import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
 /**
  * /juegos (público).
  *   GET            → { open: qué juego está abierto y si hay live, mine: mis partidas y mi turno (con sesión), admin }
- *                    admin = solo a un ADMIN: con qué se arman las pruebas (juega todo cuando quiera, sin ficha ni live; los de mesa contra la computadora)
+ *                    admin = solo a un ADMIN: con qué se arman las pruebas (juega todo cuando quiera, sin turno ni live; los de mesa contra la computadora)
  *   POST { code }  → { open, game, name, status, turn, anytime }: lo mismo para quien entra con su código, sin cuenta
  * Cada juego se juega en su propia ruta: /api/cofres, /api/juegos/tren y las mesas en Cloudflare (/api/juegos/sala).
  */
@@ -29,7 +29,7 @@ export async function GET() {
     customerId ? turnOf(customerId, open.game, true) : null,
     auth.user.role === "ADMIN" ? getChestSettings() : null,
   ]);
-  // Dueño 2026-12-26: el admin juega todos los juegos las veces que quiera, sin ficha ni live (pruebas: no guardan nada).
+  // Dueño 2026-12-26: el admin juega todos los juegos las veces que quiera, sin turno ni live (pruebas: no guardan nada).
   const admin = settings ? { model: settings.model, prizeLevel: settings.prizeLevel, options: settings.options } : null;
   return json({ open, mine: { plays, linked: linked.length > 0, turn }, admin });
 }

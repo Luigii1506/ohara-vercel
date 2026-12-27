@@ -3,7 +3,7 @@ import { award } from "@/lib/berries";
 import { GAMES, berriesFor, gameOf, isTableGame, readBerries } from "@/lib/chests/rules";
 
 /**
- * Berries por jugar (dueño 2026-12-25). Llegan al saldo AL INSTANTE de terminar, sin reclamar, y una sola vez por partida; las fichas
+ * Berries por jugar (dueño 2026-12-25). Llegan al saldo AL INSTANTE de terminar, sin reclamar, y una sola vez por partida; los turnos
  * regaladas pagan igual que las compradas (dueño 2026-12-26). Cuánto: `berriesFor`, siempre con tope. `ChestPlay.berries` guarda cuánto
  * dio (0 = nada que dar). El desempate y los links sin usuario no pagan (`givesBerries`).
  */

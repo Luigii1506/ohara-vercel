@@ -5,6 +5,7 @@ import { DOOR_KEEP_MS as KEEP_MS, newCode } from "@/lib/chests/codes";
 import { pingLobby } from "@/lib/chests/room";
 import { DOOR_CODE_RE } from "@/lib/chests/rules";
 import { rekeySeat } from "@/lib/chests/tables";
+import { openPlays } from "@/lib/chests/turns";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 
@@ -12,7 +13,7 @@ import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
  * Entrar a los juegos desde el chat, sin cuenta ni código (dueño 2026-12-25): el teléfono enseña un número y la persona escribe
  * «!jugar 4821» en Palmstreet. Palmstreet dice quién lo escribió, así que ese teléfono es de esa persona.
  *
- *   · El lugar es de la cuenta que compró: quien no tiene ficha escribe el número y no pasa nada (el teléfono se lo dice).
+ *   · El lugar es de la cuenta que compró: quien no tiene turno escribe el número y no pasa nada (el teléfono se lo dice).
  *   · El número va ligado al teléfono que lo enseña (`keyHash`): copiarlo del chat no sirve. Dura 10 minutos y se usa una vez.
  *   · Si alguien cayó y escribió el número de otro, escribe el suyo y RECUPERA su lugar: sus códigos y su asiento cambian y el
  *     teléfono de antes se queda sin nada.
@@ -22,7 +23,7 @@ const NUMBER_MS = 10 * 60_000;
 const hash = (key: string) => createHash("sha256").update(key).digest("hex");
 
 export type Door =
-  | { state: "waiting"; key: string; number: string; expiresAt: string; /** Lo escribió alguien que todavía no tiene ficha. */ tried: string | null }
+  | { state: "waiting"; key: string; number: string; expiresAt: string; /** Lo escribió alguien que todavía no tiene turno. */ tried: string | null }
   | { state: "in"; code: string };
 
 /** Con su llave: cómo va su número. Sin llave, o si ya venció: uno nuevo. */
@@ -50,9 +51,9 @@ export async function openDoor(rawKey: unknown): Promise<Door> {
   throw new Error("No quedan números libres");
 }
 
-/** La ficha con la que entra: la que está en una tanda, la que juega, o la primera sin usar. */
+/** El turno con el que entra: el que está en una tanda, el que juega, o el primero sin usar. */
 async function codeOf(customerId: number) {
-  const plays = await prisma.chestPlay.findMany({ where: { customerId, voidedAt: null, status: { not: "DONE" } }, orderBy: { id: "asc" }, select: { code: true, status: true, tableId: true } });
+  const plays = await openPlays(customerId);
   return (plays.find((p) => p.tableId !== null) ?? plays.find((p) => p.status === "PLAYING") ?? plays[0])?.code ?? null;
 }
 
@@ -68,7 +69,7 @@ export async function claimDoorFromChat(author: { userId: string | null; usernam
   const accounts = await prisma.customerIdentity.findMany({ where: { key: { in: [`ps:${viewerKeyOf(author)}`, `ps:${viewerKeyOf({ userId: null, username: name })}`] } }, select: { key: true, customerId: true } });
   // Primero su cuenta con id; la que solo tiene nombre es de una compra vieja.
   const customerId = accounts.sort((a, b) => Number(a.key.startsWith("ps:name:")) - Number(b.key.startsWith("ps:name:")))[0]?.customerId;
-  if (!customerId || !(await prisma.chestPlay.count({ where: { customerId, voidedAt: null, status: { not: "DONE" } } }))) {
+  if (!customerId || !(await openPlays(customerId)).length) {
     await prisma.gameDoor.updateMany({ where: { id: door.id, number }, data: { tried: name.slice(0, 60) } });
     await pingLobby();
     return false;

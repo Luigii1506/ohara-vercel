@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Gift, Users } from "lucide-react";
-import { GiftDrawer } from "@/components/juegos/studio/GiftDrawer";
+import { Bell, Users } from "lucide-react";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { foldName } from "@/lib/customers/names";
 import { chestApi, errorText, liveLabel, score, stateLabel } from "@/components/juegos/studio/shared";
@@ -11,7 +10,6 @@ import { useIsDesktopNow } from "@/components/oh/useMedia";
 import {
   StudioBadge,
   StudioBanner,
-  StudioButton,
   StudioCard,
   StudioChips,
   StudioEmpty,
@@ -32,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Studio → Juegos → Personas (dueño 2026-12-25: «ver las tablas de las personas, yo como dueño del lobby»): todos los que tienen o usaron
- * fichas de un juego, en un live o en todos. Tocar a alguien abre su cajón: dar o quitar fichas, su código y ficha por ficha.
+ * turnos de un juego, en un live o en todos. Tocar a alguien abre su cajón: dar o quitar turnos, su código y turno por turno.
  */
 
 const POLL_MS = 5000;
@@ -40,7 +38,7 @@ const LEVEL = ["", "VIP", "Yonko", "Rey"];
 
 const FILTERS = {
   all: { label: "Todos", is: () => true },
-  free: { label: "Con ficha", is: (p: GamePerson) => p.free > 0 },
+  free: { label: "Con turno", is: (p: GamePerson) => p.free > 0 },
   now: { label: "Jugando", is: (p: GamePerson) => p.now?.kind === "playing" || p.now?.kind === "table" },
   played: { label: "Ya jugaron", is: (p: GamePerson) => p.played > 0 },
   won: { label: "Ganaron", is: (p: GamePerson) => p.won > 0 || p.prizes.length > 0 },
@@ -51,7 +49,7 @@ type Filter = keyof typeof FILTERS;
 const nowRank = (p: GamePerson) => (p.now?.kind === "playing" ? 0 : p.now?.kind === "table" ? 1 : p.now?.kind === "queue" ? 1 + p.now.at : p.free ? 9_000 : 10_000);
 const SORTS = {
   now: { label: "Como va la fila", by: (a: GamePerson, b: GamePerson) => nowRank(a) - nowRank(b) || b.lastAt.localeCompare(a.lastAt) },
-  free: { label: "Más fichas", by: (a: GamePerson, b: GamePerson) => b.free - a.free },
+  free: { label: "Más turnos", by: (a: GamePerson, b: GamePerson) => b.free - a.free },
   won: { label: "Más ganadas", by: (a: GamePerson, b: GamePerson) => b.won - a.won || (b.best ?? -1) - (a.best ?? -1) },
   best: { label: "Mejor marcador", by: (a: GamePerson, b: GamePerson) => (b.best ?? -1) - (a.best ?? -1) },
   berries: { label: "Más Berries", by: (a: GamePerson, b: GamePerson) => b.berries - a.berries },
@@ -62,12 +60,10 @@ type Sort = keyof typeof SORTS;
 export default function PeopleClient() {
   const [board, setBoard] = useState<PeopleBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("now");
   const [person, setPerson] = useState<number | null>(null);
-  const [giving, setGiving] = useState(false);
   const wanted = useRef<{ live: string | null; game: GameKey | null }>({ live: null, game: null });
   const desktop = useIsDesktopNow();
 
@@ -142,22 +138,12 @@ export default function PeopleClient() {
             </StudioSelect>
           </>
         }
-        right={
-          <StudioButton variant="primary" disabled={board.open !== game} title={board.open !== game ? "Las fichas son para el juego que está abierto" : undefined} onClick={() => setGiving(true)}>
-            <Gift className="h-4 w-4" /> Dar fichas
-          </StudioButton>
-        }
       />
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
-      {notice ? (
-        <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
-          {notice}
-        </StudioBanner>
-      ) : null}
       <StudioStatStrip
         items={[
           { label: "Personas", value: people.length, sub: `${people.filter((p) => !p.hasAccount).length} sin cuenta` },
-          { label: "Fichas sin usar", value: sum((p) => p.free), sub: `de ${people.filter((p) => p.free).length} personas` },
+          { label: "Turnos sin usar", value: sum((p) => p.free), sub: `de ${people.filter((p) => p.free).length} personas` },
           { label: "Partidas jugadas", value: sum((p) => p.played), sub: `por ${people.filter((p) => p.played).length} personas` },
           { label: "Berries que ganaron", value: sum((p) => p.berries).toLocaleString("es-MX"), tone: "gold", sub: `${sum((p) => p.prizes.length)} premios` },
         ]}
@@ -183,7 +169,7 @@ export default function PeopleClient() {
 
       {!shown.length ? (
         <StudioCard>
-          <StudioEmpty icon={Users} title={people.length ? "Nadie con ese filtro" : "Todavía nadie tiene ficha"} description={people.length ? undefined : "Salen aquí al comprar el producto del juego o cuando les das una ficha."} />
+          <StudioEmpty icon={Users} title={people.length ? "Nadie con ese filtro" : "Todavía no hay nadie"} description={people.length ? undefined : "Salen aquí solos con cada compra del live."} />
         </StudioCard>
       ) : desktop ? (
         <StudioTable minWidth={860}>
@@ -191,7 +177,7 @@ export default function PeopleClient() {
             <tr>
               <th className={STUDIO_TH}>Persona</th>
               <th className={STUDIO_TH}>Ahorita</th>
-              <th className={cn(STUDIO_TH, "text-right")}>Fichas</th>
+              <th className={cn(STUDIO_TH, "text-right")}>Turnos</th>
               <th className={cn(STUDIO_TH, "text-right")}>Jugó</th>
               {table ? <th className={cn(STUDIO_TH, "text-right")}>Ganó</th> : null}
               <th className={cn(STUDIO_TH, "text-right")}>Su mejor</th>
@@ -206,7 +192,7 @@ export default function PeopleClient() {
                 <td className={STUDIO_TD}>{state(p)}</td>
                 <td className={cn(STUDIO_TD, "text-right tabular-nums")}>
                   <b className="font-semibold text-st-ink">{p.free}</b>
-                  {p.gifted ? <span className="block text-xs text-st-subtle">{p.gifted} de regalo</span> : null}
+                  {p.gifted ? <span className="block text-xs text-st-subtle">{p.gifted} se los diste</span> : null}
                 </td>
                 <td className={cn(STUDIO_TD, "text-right tabular-nums")}>{p.played}</td>
                 {table ? <td className={cn(STUDIO_TD, "text-right tabular-nums", p.won && "font-semibold text-st-gold-ink")}>{p.won}</td> : null}
@@ -227,7 +213,7 @@ export default function PeopleClient() {
               </div>
               <p className="text-[13px] tabular-nums text-st-text">
                 {[
-                  `${p.free} ${p.free === 1 ? "ficha" : "fichas"}`,
+                  `${p.free} ${p.free === 1 ? "turno" : "turnos"}`,
                   p.played ? `jugó ${p.played}` : "",
                   p.won ? `ganó ${p.won}` : "",
                   p.best === null ? "" : `mejor: ${score(game, p.best)}`,
@@ -243,18 +229,6 @@ export default function PeopleClient() {
       )}
 
       <PersonDrawer id={person} game={game} liveId={live?.id ?? null} onClose={() => setPerson(null)} onChange={() => void load()} />
-      <GiftDrawer
-        open={giving}
-        game={game}
-        liveId={live?.id ?? null}
-        liveName={live}
-        onClose={() => setGiving(false)}
-        onDone={(text) => {
-          setGiving(false);
-          setNotice(text);
-          void load();
-        }}
-      />
     </StudioPage>
   );
 }

@@ -94,14 +94,14 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
       const next = await askCode(code);
       setOpen(next.open);
       if (isTableGame(next.game)) {
-        if (next.status === "DONE" && !next.turn?.table && next.turn?.ahead == null) throw new Error(tx("Esa ficha ya se usó.", "That token was already used."));
+        if (next.status === "DONE" && !next.turn?.table && next.turn?.ahead == null) throw new Error(tx("Ese código ya se usó.", "That code was already used."));
         rememberCode(code);
         setGuest({ code, name: next.name, turn: next.turn });
         setLinkCode(null);
         if (next.turn?.table) go(next.turn.table.href, next.open.online);
         return;
       }
-      if (next.status === "READY" && !next.open.online && !next.anytime) throw new Error(tx("Se juega durante el live. Tu ficha queda guardada para el próximo.", "Games run during the live. Your token is saved for the next one."));
+      if (next.status === "READY" && !next.open.online && !next.anytime) throw new Error(tx("Se juega mientras el live esté al aire.", "Games run while the live is on."));
       rememberCode(code);
       go(playHref({ game: next.game, code }), next.open.online);
     },
@@ -180,7 +180,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
 
   const live = (turn: MyTurn | null | undefined) => (turn && (turn.table || turn.ahead !== null) ? turn : null);
   const turn = live(guest?.turn) ?? live(mine?.turn);
-  // Con el juego de mesa abierto también se entera quien todavía no tiene ficha: el dueño se la puede dar y meterlo de una vez.
+  // Con el juego de mesa abierto también se entera quien todavía no está en la fila: puede comprar, o el dueño meterlo, en cualquier momento.
   useLobby(Boolean(turn || (isTableGame(open.game) && (guest || (open.online && signedIn && mine?.linked)))), load);
 
   // Lo llamaron con esta página abierta: entra solo. Si ya lo habían llamado cuando llegó (o se salió de la sala), queda el botón.
@@ -233,7 +233,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   const fromLink = linkCode !== null;
 
   const plays = mine?.plays ?? [];
-  // Lo que puede jugar solo: su ficha del juego abierto o un desempate.
+  // Lo que puede jugar solo: la partida de su compra o un desempate.
   const pending = plays.filter((play) => play.status !== "DONE" && !isTableGame(play.game));
   // Sin live, primero la que sí se puede jugar (regalada o link).
   const playable = (play: MyChestPlay) => play.status === "PLAYING" || playsAnytime(play.source);
@@ -273,7 +273,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
             tx("Fuera del live", "Off air")
           )
         }
-        description={tx("Juegos de Ohara chan para la gente del live. Consigue una ficha comprando en el live y juega.", "Ohara chan’s games for everyone in the live. Get a token by buying in the live, then play.")}
+        description={tx("Juegos de Ohara chan para la gente del live. Compra en el live y ya estás en la fila para jugar.", "Ohara chan’s games for everyone in the live. Buy in the live and you’re in line to play.")}
       />
       <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start lg:gap-10">
         {/* Siempre hasta arriba (dueño 2026-12-26: «para que la gente que entre rápido pueda escribir su código»). Ya adentro no hace falta. */}
@@ -282,7 +282,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
             <CodeForm key={linkCode ?? ""} code={linkCode} wide onEnter={enter} />
           </div>
         )}
-        <div id="tu-ficha" className={cn("flex min-w-0 scroll-mt-24 flex-col gap-6 lg:sticky lg:top-24 lg:order-2", !urgent && "max-lg:order-2")}>
+        <div id="tu-turno" className={cn("flex min-w-0 scroll-mt-24 flex-col gap-6 lg:sticky lg:top-24 lg:order-2", !urgent && "max-lg:order-2")}>
           {admin ? <AdminNote /> : null}
           {loading ? (
             <Skeleton className="h-36 w-full rounded-oh-card" />
@@ -310,7 +310,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                 <section className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
                   <div className="flex flex-col gap-1">
                     <h2 className="text-lg font-semibold text-oh-heading">{tx("¿Tienes cuenta en Ohara?", "Have an Ohara account?")}</h2>
-                    <p className="text-[15px] text-oh-subtle">{tx("Con tu Palmstreet vinculado, tus fichas salen aquí solas.", "With your Palmstreet linked, your tokens show up here on their own.")}</p>
+                    <p className="text-[15px] text-oh-subtle">{tx("Con tu Palmstreet vinculado, tu lugar en la fila sale aquí solo.", "With your Palmstreet linked, your place in line shows up here on its own.")}</p>
                   </div>
                   <Link href="/login?callbackUrl=%2Fjuegos" className={cn(door ? btnGhost : btnInk, "h-12")}>
                     {tx("Entrar", "Sign in")}
@@ -352,8 +352,8 @@ function AdminNote() {
           <h2 className="font-oh-display text-lg text-oh-heading">{tx("Modo admin", "Admin mode")}</h2>
           <p className="text-[15px] leading-relaxed text-oh-subtle">
             {tx(
-              "Juegas todos los juegos las veces que quieras, sin ficha y sin live. Los de 4 jugadores, contra la computadora. Son pruebas: no se guardan ni cuentan en la tabla.",
-              "Play every game as often as you like, no token and no live needed. Four-player games are against the computer. They’re test runs: nothing is saved or counted on the leaderboard.",
+              "Juegas todos los juegos las veces que quieras, sin comprar y sin live. Los de 4 jugadores, contra la computadora. Son pruebas: no se guardan ni cuentan en la tabla.",
+              "Play every game as often as you like, no purchase and no live needed. Four-player games are against the computer. They’re test runs: nothing is saved or counted on the leaderboard.",
             )}
           </p>
         </div>
@@ -393,10 +393,10 @@ function TurnCard({ turn, online, code }: { turn: MyTurn; online: boolean; /** S
         <span className="grid h-16 min-w-16 place-items-center rounded-oh-card bg-oh-surface px-3 font-oh-display text-3xl text-oh-heading">{online ? `#${place}` : <Radio className="h-7 w-7" aria-hidden />}</span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="font-oh-display text-xl text-oh-heading">
-            {online ? tx("Estás en la fila", "You’re in line") : turn.fichas === 1 ? tx("Tienes 1 ficha guardada", "You have 1 token saved") : tx(`Tienes ${turn.fichas} fichas guardadas`, `You have ${turn.fichas} tokens saved`)}
+            {tx("Estás en la fila", "You’re in line")}
           </h2>
           <p className="text-[15px] text-oh-subtle">
-            {online ? tx("Deja esta página abierta y entras solo a la sala cuando te toque. Si sigues viendo Ohara, el control de arriba te avisa.", "Keep this page open and you’ll go straight into the room when it’s your turn. If you browse Ohara, the controller up top lets you know.") : tx("Se juega durante el live. No se pierde: sirve para el próximo.", "Games run during the live. It won’t expire: use it in the next one.")}
+            {online ? tx("Deja esta página abierta y entras solo a la sala cuando te toque. Si sigues viendo Ohara, el control de arriba te avisa.", "Keep this page open and you’ll go straight into the room when it’s your turn. If you browse Ohara, the controller up top lets you know.") : tx("Se juega mientras el live esté al aire.", "Games run while the live is on.")}
           </p>
         </div>
       </div>
@@ -404,7 +404,7 @@ function TurnCard({ turn, online, code }: { turn: MyTurn; online: boolean; /** S
         <p className="flex items-center gap-2 text-[13px] font-medium text-oh-subtle">
           <Users className="h-4 w-4" aria-hidden />
           {tx("Juegan de 4 en 4", "Four people play at a time")}
-          {turn.fichas > 1 ? tx(` · tienes ${turn.fichas} fichas`, ` · you have ${turn.fichas} tokens`) : ""}
+          {turn.fichas > 1 ? tx(` · te tocan ${turn.fichas} turnos`, ` · you get ${turn.fichas} turns`) : ""}
         </p>
       ) : null}
       {online ? <TurnAlert code={code} /> : null}
@@ -427,12 +427,12 @@ function NextPlay({ play, count, online }: { play: MyChestPlay; count: number; o
           {halfway
             ? tx("Tu partida sigue abierta", "Your game is still open")
             : count === 1
-              ? tx("Tienes 1 ficha lista", "You have 1 token ready")
-              : tx(`Tienes ${count} fichas por usar`, `You have ${count} tokens to use`)}
+              ? tx("Tienes 1 partida lista", "You have 1 game ready")
+              : tx(`Tienes ${count} partidas listas`, `You have ${count} games ready`)}
         </h2>
         <p className="text-[15px] text-oh-subtle">
           {locked
-            ? tx("Se juega durante el live. No se pierde: sirve para el próximo.", "Games run during the live. It won’t expire: use it in the next one.")
+            ? tx("Se juega mientras el live esté al aire.", "Games run while the live is on.")
             : halfway
             ? play.game === "tren"
               ? tx(`Llevas ${score}. Sigue antes de 15 minutos; al regresar se apaga un farol.`, `${score} so far. Resume within 15 minutes; coming back puts out one lantern.`)
@@ -453,27 +453,18 @@ function NextPlay({ play, count, online }: { play: MyChestPlay; count: number; o
   );
 }
 
-/** Sin partidas por jugar: cómo se consigue una. Con el juego apagado las compras no dan ficha, y se dice. */
+/** No está en la fila: cómo se entra (la compra la trae sola, dueño 2026-12-27). */
 function HowToGet({ open }: { open: OpenGame }) {
   const { tx, lang } = useI18n();
-  if (!open.active)
-    return (
-      <p className="text-[15px] leading-relaxed text-oh-subtle">
-        {tx(
-          "Las fichas se dan en algunos lives de Palmstreet. Ahorita no hay ninguno con juego abierto.",
-          "Tokens are given out in some of our Palmstreet lives. There isn’t one with a game on right now.",
-        )}
-      </p>
-    );
   const steps = [
-    tx("Compra en nuestro live de Palmstreet. Cada sobre participante te da 1 ficha.", "Buy in our Palmstreet live. Each participating pack gives you 1 token."),
-    tx("Tu ficha sale aquí si vinculaste tu Palmstreet. Si no, entra escribiendo tu número en el chat.", "Your token shows up here if you linked your Palmstreet. If not, get in by typing your number in the chat."),
+    tx("Compra lo que quieras en nuestro live de Palmstreet: con eso ya estás en la fila.", "Buy anything in our Palmstreet live: that puts you in line."),
+    tx("Tu lugar sale aquí si vinculaste tu Palmstreet. Si no, entra escribiendo tu número en el chat.", "Your place shows up here if you linked your Palmstreet. If not, get in by typing your number in the chat."),
     GAMES[open.game].goal[lang],
   ];
   return (
     <section className="flex flex-col gap-3" aria-labelledby="como">
       <h2 id="como" className="font-oh-display text-xl text-oh-heading">
-        {tx("Cómo consigo una ficha", "How to get a token")}
+        {tx("Cómo entro a jugar", "How to get in")}
       </h2>
       <ol className="flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-relaxed text-oh-ink marker:font-semibold marker:text-oh-gold-ink">
         {steps.map((step) => (

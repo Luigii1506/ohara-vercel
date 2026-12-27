@@ -4,28 +4,28 @@ import Link from "next/link";
 import { useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import QRCode from "react-qr-code";
-import { ArrowLeftRight, Check, Copy, Eye, FlaskConical, Gift, GripVertical, Heart, KeyRound, MonitorPlay, Pause, Pencil, Play, Plus, RefreshCw, SkipForward, Smartphone, Trophy, UserMinus, Users, X } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, Eye, FlaskConical, Gift, GripVertical, Heart, KeyRound, MonitorPlay, Pause, Pencil, Play, Plus, RefreshCw, Smartphone, Trophy, UserMinus, Users, X } from "lucide-react";
 import { CopyInvite } from "@/components/juegos/studio/CopyInvite";
 import { NameDrawer, type NameTarget } from "@/components/juegos/studio/NameDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
-import { RemoveDrawer } from "@/components/juegos/studio/RemoveDrawer";
 import { SeatDrawer, type SeatSpot } from "@/components/juegos/studio/SeatDrawer";
+import { useTanda, type Who } from "@/components/juegos/studio/useTanda";
 import { chestApi, score, sinceLabel, turnNote, type Done } from "@/components/juegos/studio/shared";
 import { PalmstreetIcon } from "@/components/live-stream/PlatformIcon";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBadge, StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioEmpty, StudioIconButton } from "@/components/studio/ui";
 import type { ChestBoard } from "@/lib/chests";
-import { GAMES, isTableGame, levelName, SEAT_COLORS, testName } from "@/lib/chests/rules";
+import { GAMES, isTableGame, levelName, SEAT_COLORS, testName, type GameKey } from "@/lib/chests/rules";
 import type { TablesBoard, Turn } from "@/lib/chests/tables";
 import { cn } from "@/lib/utils";
 
 /**
  * Las tandas de un juego de varios (dueño 2026-12-25: «separa todo súper bien, que sea muy fácil a la hora del stream»). Un paso a la vez y
  * un solo botón grande en cada uno:
- *   1 Elegir       los primeros de la fila ya vienen puestos; se cambia a quien sea → «Darles acceso»
+ *   1 Elegir       la fila de compras la llena sola y la mueve (useTanda); se cambia a quien sea → «Darles acceso»
  *   2 Que entren   quién ya está adentro, código para quien no tiene cuenta, cambiar lugares → «Empezar»
- *   En 1 y 2 se acomodan igual: arrastrar a alguien a otro lugar los intercambia, arrastrar a alguien de la fila lo mete ahí; ⇄ hace lo
- *   mismo con botones (celular) y deja meter a quien no está en la fila.
+ *   En 1 y 2 se acomodan igual: la ✕ quita a alguien de ESTA tanda y entra el que sigue; arrastrar a alguien a otro lugar los intercambia,
+ *   arrastrar a alguien de la fila lo mete ahí; ⇄ hace lo mismo con botones (celular) y deja meter a quien no está en la fila.
  *   3 Jugar        ronda y corazones → «Pausar» / «Seguir», terminar sin ganador. Aquí ya nadie cambia de lugar.
  */
 
@@ -41,7 +41,6 @@ const BIG = "h-12 px-6 text-base max-sm:w-full";
 export function TablesView({
   board,
   tables,
-  on,
   busy,
   act,
   onAirTable,
@@ -53,8 +52,6 @@ export function TablesView({
 }: {
   board: ChestBoard;
   tables: TablesBoard;
-  /** Las compras están dando ficha de este juego: el botón grande es el de la tanda, no el de prender. */
-  on: boolean;
   busy: boolean;
   act: Act;
   /** La mesa que está en OBS; undefined = no hay overlay configurado. */
@@ -68,13 +65,9 @@ export function TablesView({
   sent: Set<number>;
 }) {
   const [prizeFor, setPrizeFor] = useState<Table | null>(null);
-  /** Lugares elegidos a mano (null = los primeros de la fila). */
-  const [picked, setPicked] = useState<(number | null)[] | null>(null);
   const [preparing, setPreparing] = useState(false);
   /** El lugar que se está cambiando (⇄, un lugar vacío o alguien de la fila que quiere entrar). */
   const [spot, setSpot] = useState<{ group: string; color: number | null; turn?: Turn } | null>(null);
-  /** A quién se le tocó la ✕: ¿solo de esta tanda o de la fila? */
-  const [leaving, setLeaving] = useState<{ color: number; turn: Turn } | null>(null);
   /** El lugar de la mesa de prueba al que se le pone nombre. */
   const [naming, setNaming] = useState<NameTarget | null>(null);
   const [dragging, setDragging] = useState<{ name: string; avatarUrl: string | null } | null>(null);
@@ -91,8 +84,13 @@ export function TablesView({
 
   const picking = !waiting && (!real.length || preparing);
 
-  const slots = Array.from({ length: max }, (_, i) => queue.find((t) => t.customerId === (picked ? picked[i] : queue[i]?.customerId)) ?? null);
-  const slotIds = slots.map((t) => t?.customerId ?? null);
+  // Mientras una espera, la fila la mueve el servidor: esta empieza cuando aquella ya tiene acceso.
+  const tanda = useTanda(tables.live, waiting ? [] : queue.map((t) => t.customerId), max);
+  const slots = tanda.places.map((place) => {
+    const turn = place && queue.find((t) => t.customerId === place.id);
+    const who = place && (turn ?? tanda.hand.find((h) => h.customerId === place.id));
+    return who ? { customerId: who.customerId, name: who.name, avatarUrl: who.avatarUrl, note: [place!.keep ? "la pusiste tú" : "", turn ? turnNote(turn) : "no está en la fila"].filter(Boolean).join(" · ") } : null;
+  });
 
   /** La tanda que se puede acomodar: la que se está eligiendo o la que espera. Las de cada una se mueven solo entre sí. */
   const lobby = real.find((t) => t.status === "WAITING");
@@ -104,40 +102,59 @@ export function TablesView({
   const swap = (group: string, from: number, to: number) => {
     if (from === to) return;
     if (group !== PICK) return run({ op: "table_move", id: Number(group), from, to });
-    const next = [...slotIds];
-    [next[from], next[to]] = [next[to], next[from]];
-    setPicked(next);
+    tanda.swap(from, to);
   };
-  const place = (group: string, color: number, customerId: number) => {
-    if (group !== PICK) return run({ op: "table_seat", id: Number(group), customerId, place: color });
-    const at = slotIds.indexOf(customerId);
+  const place = (group: string, color: number, who: Who) => {
+    if (group !== PICK) return run({ op: "table_seat", id: Number(group), customerId: who.customerId, place: color });
+    const at = tanda.places.findIndex((p) => p?.id === who.customerId);
     if (at >= 0) return swap(PICK, at, color);
-    setPicked(slotIds.map((id, i) => (i === color ? customerId : id)));
+    tanda.put(color, who);
   };
+  /** Fuera de ESTA tanda: entra solo el que sigue y esta persona vuelve en la siguiente. */
   const remove = (group: string, color: number) => {
-    if (group === PICK) return setPicked(slotIds.map((id, i) => (i === color ? null : id)));
-    run({ op: "table_unseat", id: Number(group), customerId: spotsOf(group)[color].who?.customerId });
+    const who = spotsOf(group)[color].who;
+    if (!who) return;
+    const text = `@${who.name} no va en esta tanda. Vuelve a entrar en la siguiente.`;
+    if (group === PICK) {
+      const back = tanda.skip(color);
+      return void act(async () => ({ text, undo: async () => (back(), null) }));
+    }
+    const id = Number(group);
+    const fixed = tables.tables.find((t) => t.id === id)?.seats.find((s) => s.color === color)?.fixed ?? false;
+    void act(async () => {
+      await chestApi("", { op: "table_skip", id, customerId: who.customerId });
+      return { text, undo: async () => (await chestApi("", { op: "table_back", id, customerId: who.customerId, place: color, fixed }), null) };
+    });
   };
-  /** Fuera de la fila (y de la tanda que espera): se queda sin fichas. */
+  /** No quiere jugar: se queda sin turnos hasta que compre otra vez. Su compra sigue en la fila de compras. */
   const expel = (customerId: number, name: string) =>
     void act(async () => {
-      const { ids } = await chestApi<{ ids: number[] }>("", { op: "expel", customerId, game });
-      return { text: `@${name} ya no está en la fila: le quitaste ${ids.length === 1 ? "su ficha" : `sus ${ids.length} fichas`}.`, undo: ids };
+      const { ids } = await chestApi<{ ids: number[] }>("", { op: "expel", customerId });
+      return {
+        text: `@${name} ya no juega con lo que compró. Su compra sigue en tu fila.`,
+        undo: async () => {
+          await chestApi("", { op: "restore", ids });
+          // Si iba en la tanda que espera, vuelve a contar para ella.
+          if (lobby && seated.has(customerId)) await chestApi("", { op: "table_back", id: lobby.id, customerId });
+          return `@${name} ya está otra vez en la fila de los juegos.`;
+        },
+      };
     });
   /** Desde la fila: al primer lugar libre; si no hay, se pregunta por quién entra. */
   const target = picking ? PICK : lobby ? String(lobby.id) : null;
   const seated = new Set(target ? spotsOf(target).flatMap((s) => (s.who ? [s.who.customerId] : [])) : []);
+  const skipped = new Set(picking ? tanda.out : (lobby?.out ?? []));
   const bring = (turn: Turn) => {
     const free = spotsOf(target!).find((s) => !s.who);
-    if (free) place(target!, free.color, turn.customerId);
+    if (free) place(target!, free.color, turn);
     else setSpot({ group: target!, color: null, turn });
   };
   const onDrop = ({ active, over }: DragEndEvent) => {
     setDragging(null);
     const to = over?.data.current as { group: string; color: number } | undefined;
-    const from = active.data.current as { group?: string; color?: number; customerId: number };
+    const from = active.data.current as { group?: string; color?: number } & Who;
     if (!to || busy) return;
-    if (from.group === undefined) place(to.group, to.color, from.customerId);
+    if (from.group === undefined) place(to.group, to.color, from);
     else if (from.group === to.group) swap(to.group, from.color!, to.color);
   };
 
@@ -153,7 +170,7 @@ export function TablesView({
       min={min}
       max={max}
       busy={busy}
-      primary={on && !table.test}
+      primary={!table.test}
       inObs={onAirTable === undefined ? null : onAirTable === table.id}
       onObs={onObs}
       onWatch={() => onWatch(table.test ? "Mesa de prueba" : "Tanda en vivo", table.watch)}
@@ -162,6 +179,7 @@ export function TablesView({
       onPerson={onPerson}
       sent={sent}
       onChoose={(color) => setSpot({ group: String(table.id), color })}
+      onSkip={(color) => remove(String(table.id), color)}
       onName={(seat) => setNaming({ tableId: table.id, color: seat.color, name: seat.name })}
       onNewLink={(seat) =>
         void act(async () => {
@@ -190,18 +208,18 @@ export function TablesView({
             <div className="flex flex-col gap-4 px-4 pb-4">
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {slots.map((turn, i) => (
-                  <SeatRow key={i} group={PICK} color={i} who={turn}>
+                  <SeatRow key={turn?.customerId ?? `libre-${i}`} group={PICK} color={i} who={turn}>
                     {turn ? (
                       <>
                         <Avatar url={turn.avatarUrl} name={turn.name} size={32} />
                         <div className="flex min-w-0 flex-1 flex-col">
                           <Name id={turn.customerId} name={turn.name} onOpen={onPerson} />
-                          <span className="truncate text-xs text-st-subtle">{turnNote(turn)}</span>
+                          <span className="truncate text-xs text-st-subtle">{turn.note}</span>
                         </div>
                         <StudioIconButton label={`Mover o cambiar a @${turn.name}`} onClick={() => setSpot({ group: PICK, color: i })}>
                           <ArrowLeftRight className="h-4 w-4" />
                         </StudioIconButton>
-                        <StudioIconButton label={`Quitar a @${turn.name}`} onClick={() => setLeaving({ color: i, turn })}>
+                        <StudioIconButton label={`Quitar a @${turn.name} de esta tanda: entra el que sigue`} disabled={busy} onClick={() => remove(PICK, i)}>
                           <X className="h-4 w-4" />
                         </StudioIconButton>
                       </>
@@ -211,30 +229,33 @@ export function TablesView({
                   </SeatRow>
                 ))}
               </ul>
-              <Rules board={board} />
+              <Rules board={board} game={game} />
               <div className="flex flex-wrap items-center gap-2">
                 <StudioButton
-                  variant={on ? "primary" : "secondary"}
+                  variant={real.length ? "secondary" : "primary"}
                   className={BIG}
                   disabled={busy || !tables.online || slots.filter(Boolean).length < min}
-                  onClick={() => {
-                    run({ op: "table_call", game, customerIds: slotIds });
-                    setPicked(null);
-                    setPreparing(false);
-                  }}
+                  onClick={() =>
+                    void act(async () => {
+                      await chestApi("", { op: "table_call", places: tanda.places, out: tanda.out });
+                      tanda.reset();
+                      setPreparing(false);
+                      return null;
+                    })
+                  }
                 >
                   <KeyRound className="h-5 w-5" /> Darles acceso
                 </StudioButton>
-                {picked ? (
-                  <StudioButton variant="ghost" onClick={() => setPicked(null)}>
+                {tanda.touched ? (
+                  <StudioButton variant="ghost" onClick={tanda.reset}>
                     Volver al orden de la fila
                   </StudioButton>
                 ) : null}
                 <p className="min-w-[200px] flex-1 text-xs text-st-subtle">
                   {!tables.online ? (
-                    <b className="text-st-warn-ink">Se juega solo durante el live. Para practicar usa «Probar».</b>
-                  ) : queue.length < min ? (
-                    <b className="text-st-warn-ink">Faltan personas con ficha: se necesitan {min}.</b>
+                    <b className="text-st-warn-ink">Las tandas se juegan durante el live. Para practicar usa la mesa de prueba.</b>
+                  ) : slots.filter(Boolean).length < min ? (
+                    <b className="text-st-warn-ink">Se necesitan {min} personas. En cuanto compren, entran solas.</b>
                   ) : (
                     "Con cuenta, o si entraron por el chat, les sale «¡Te toca!». A los demás les mandas su código en el siguiente paso."
                   )}
@@ -254,7 +275,7 @@ export function TablesView({
               {done.map((table) => (
                 <div key={table.id} className="flex flex-col gap-2 px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="whitespace-nowrap text-xs text-st-subtle">Empezó a {sinceLabel(table.at).replace(/^el /, "")}</span>
+                    <span className="whitespace-nowrap text-xs text-st-subtle">{GAMES[table.game].name.es} · a {sinceLabel(table.at).replace(/^el /, "")}</span>
                     <StudioButton size="sm" variant="ghost" onClick={() => setPrizeFor(table)}>
                       <Gift className="h-3.5 w-3.5" /> Dar premio a @{table.seats[0]?.name}
                     </StudioButton>
@@ -266,7 +287,7 @@ export function TablesView({
                         <Avatar url={seat.avatarUrl} name={seat.name} size={24} />
                         <Name id={seat.customerId} name={seat.name} onOpen={onPerson} />
                         <span className="ml-auto shrink-0 text-xs tabular-nums text-st-subtle">
-                          {score(game, seat.score)}
+                          {score(table.game, seat.score)}
                           {seat.berries ? ` · +${seat.berries} ฿` : ""}
                         </span>
                       </li>
@@ -282,30 +303,30 @@ export function TablesView({
 
       <div className="flex min-w-0 flex-col gap-[18px]">
         <StudioCard>
-          <StudioCardHeader title={`Fila · ${queue.length}`} description={queue.length ? (target ? "Toca + para meterla, o arrástrala (en la compu)." : "La de las compras; quien ya jugó va detrás.") : undefined} />
+          <StudioCardHeader title={`Fila de compras · ${queue.length}`} description={queue.length ? "Llena la tanda sola. Quien ya jugó en este live va detrás." : undefined} />
           {queue.length ? (
             <ol className="max-h-[560px] divide-y divide-st-border-soft overflow-y-auto">
               {queue.map((turn, i) => (
-                <QueueRow key={turn.customerId} turn={turn} at={i + 1} marked={picking && seated.has(turn.customerId)} grip={target !== null && !seated.has(turn.customerId)} onPerson={onPerson}>
+                <QueueRow key={turn.customerId} turn={turn} at={i + 1} state={seated.has(turn.customerId) ? "in" : skipped.has(turn.customerId) ? "out" : null} grip={target !== null && !seated.has(turn.customerId)} onPerson={onPerson}>
                   {turn.hasAccount || turn.byChat ? null : <SendCode name={turn.name} account={false} sent={sent.has(turn.customerId)} busy={busy} onClick={() => onCall(turn)} />}
                   {target && !seated.has(turn.customerId) ? (
                     <StudioIconButton label={`Meter a @${turn.name} a la tanda`} disabled={busy} onClick={() => bring(turn)}>
                       <Plus className="h-4 w-4" />
                     </StudioIconButton>
                   ) : null}
-                  <StudioIconButton label={`Sacar a @${turn.name} de la fila y quitarle ${turn.fichas === 1 ? "su ficha" : "sus fichas"}`} disabled={busy} onClick={() => expel(turn.customerId, turn.name)}>
+                  <StudioIconButton label={`@${turn.name} no quiere jugar: sacarlo de la fila de los juegos`} disabled={busy} onClick={() => expel(turn.customerId, turn.name)}>
                     <UserMinus className="h-4 w-4" />
                   </StudioIconButton>
                 </QueueRow>
               ))}
             </ol>
           ) : (
-            <StudioEmpty icon={Users} title="Nadie en la fila" description="Cada sobre que compren da 1 ficha y los forma aquí." />
+            <StudioEmpty icon={Users} title="Nadie en la fila" description="Cada compra del live los forma aquí sola." />
           )}
         </StudioCard>
         {test ? null : (
           <StudioButton disabled={busy} onClick={() => run({ op: "table_test", game }, "Lista la mesa de prueba: abre un código en cada teléfono.")}>
-            <FlaskConical className="h-4 w-4" /> Probar sin gastar fichas
+            <FlaskConical className="h-4 w-4" /> Mesa de prueba
           </StudioButton>
         )}
       </div>
@@ -317,21 +338,10 @@ export function TablesView({
         busy={busy}
         onClose={() => setSpot(null)}
         onSwap={(from, to) => swap(spot!.group, from, to)}
-        onPlace={(color, id) => place(spot!.group, color, id)}
+        onPlace={(color, who) => place(spot!.group, color, who)}
         onRemove={(color) => remove(spot!.group, color)}
-        onExpel={(who) => expel(who.customerId, who.name)}
-        onGive={(color, person) => {
-          const { group } = spot!;
-          void act(async () => {
-            const { made } = await chestApi<{ made: { customerId: number; name: string }[] }>("", { op: "gift", game, source: "extra", liveId: board.liveId, customerIds: [person] });
-            if (group === PICK) setPicked(slotIds.map((id, i) => (i === color ? made[0].customerId : id)));
-            else await chestApi("", { op: "table_seat", id: Number(group), customerId: made[0].customerId, place: color });
-            return `@${made[0].name} ya tiene 1 ficha y su lugar.`;
-          });
-        }}
       />
       <NameDrawer target={naming} busy={busy} onClose={() => setNaming(null)} onPick={(who) => run({ op: "table_name", id: naming!.tableId, place: naming!.color, ...who })} />
-      <RemoveDrawer turn={leaving?.turn ?? null} busy={busy} onClose={() => setLeaving(null)} onSkip={() => remove(PICK, leaving!.color)} onExpel={() => expel(leaving!.turn.customerId, leaving!.turn.name)} />
       <PrizePicker
         title={prizeFor ? (prizeFor.status === "DONE" ? `Premio para @${prizeFor.seats[0]?.name}` : "Premio para el primer lugar") : null}
         stock={board.stock}
@@ -398,7 +408,8 @@ function Grip({ label, drag }: { label: string; drag: ReturnType<typeof useDragg
 function SendCode({ name, account, sent, busy, onClick }: { name: string; account: boolean; sent: boolean; busy: boolean; onClick: () => void }) {
   return (
     <StudioButton size="sm" variant={sent || account ? "ghost" : "gold"} title={`${sent ? "Ya se lo mandaste. Mandar otra vez" : "Escribe el mensaje"} en su chat de Palmstreet (@${name})`} disabled={busy} onClick={onClick}>
-      {sent ? <Check className="h-3.5 w-3.5 text-st-ok-ink" /> : <PalmstreetIcon className="h-3.5 w-3.5" />} {sent ? "Mandado" : account ? "Avisarle" : "Código"}
+      {sent ? <Check className="h-3.5 w-3.5 text-st-ok-ink" /> : <PalmstreetIcon className="h-3.5 w-3.5" />} {/* En celular, solo el ícono: el nombre es lo que hay que leer. */}
+      <span className="max-sm:sr-only">{sent ? "Mandado" : account ? "Avisarle" : "Código"}</span>
     </StudioButton>
   );
 }
@@ -422,15 +433,15 @@ function Steps({ now, title, children }: { now: 1 | 2 | 3; title: string; childr
 }
 
 /** Con qué reglas va a empezar; se cambian en su pestaña. */
-function Rules({ board }: { board: ChestBoard }) {
-  if (!isTableGame(board.game)) return null;
+function Rules({ board, game }: { board: ChestBoard; game: GameKey }) {
+  if (!isTableGame(game)) return null;
   const { lives, auto } = board.settings.options.dice;
-  const kamikaze = board.settings.options.kamikaze[board.game];
-  const berries = board.settings.berries[board.game];
+  const kamikaze = board.settings.options.kamikaze[game];
+  const berries = board.settings.berries[game];
   return (
     <p className="text-[13px] text-st-text">
-      <b className="font-semibold text-st-ink">{levelName(board.settings.options.levels[board.game])}</b>
-      {board.game === "dice" ? ` · ${lives === 1 ? "1 corazón" : `${lives} corazones`}` : ""} · {kamikaze.on ? `kamikaze a los ${kamikaze.sec} s` : "sin kamikaze"} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
+      <b className="font-semibold text-st-ink">{levelName(board.settings.options.levels[game])}</b>
+      {game === "dice" ? ` · ${lives === 1 ? "1 corazón" : `${lives} corazones`}` : ""} · {kamikaze.on ? `kamikaze a los ${kamikaze.sec} s` : "sin kamikaze"} · {auto ? "empieza sola al estar todos" : "la empiezas tú"} ·{" "}
       Berries por lugar {berries.join(" / ")} ·{" "}
       <Link href="/studio/juegos/reglas" className="font-semibold text-st-ink underline underline-offset-2">
         Cambiar reglas
@@ -439,10 +450,10 @@ function Rules({ board }: { board: ChestBoard }) {
   );
 }
 
-function QueueRow({ turn, at, marked, grip, onPerson, children }: { turn: Turn; at: number; marked?: boolean; grip: boolean; onPerson: (customerId: number) => void; children?: React.ReactNode }) {
+function QueueRow({ turn, at, state, grip, onPerson, children }: { turn: Turn; at: number; /** Va en la tanda, o el dueño lo quitó de ella. */ state: "in" | "out" | null; grip: boolean; onPerson: (customerId: number) => void; children?: React.ReactNode }) {
   const drag = useDraggable({ id: `fila:${turn.customerId}`, data: { customerId: turn.customerId, name: turn.name, avatarUrl: turn.avatarUrl }, disabled: !grip });
   return (
-    <li className={cn("flex items-center gap-2 py-2.5 pl-4 pr-3", marked && "bg-st-gold/[0.07]", drag.isDragging && "opacity-40")}>
+    <li className={cn("flex items-center gap-2 py-2.5 pl-4 pr-3", state === "in" && "bg-st-gold/[0.07]", drag.isDragging && "opacity-40")}>
       {/* En celular la fila queda debajo de los lugares: ahí se usa el +. */}
       {grip ? (
         <span className="hidden xl:block">
@@ -453,7 +464,7 @@ function QueueRow({ turn, at, marked, grip, onPerson, children }: { turn: Turn; 
       <Avatar url={turn.avatarUrl} name={turn.name} size={28} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Name id={turn.customerId} name={turn.name} onOpen={onPerson} />
-        <span className="truncate text-xs text-st-subtle">{turnNote(turn)}</span>
+        <span className="truncate text-xs text-st-subtle">{[state === "in" ? "en la tanda" : state === "out" ? "vuelve en la siguiente" : "", turnNote(turn)].filter(Boolean).join(" · ")}</span>
       </div>
       {children}
     </li>
@@ -581,6 +592,7 @@ function OpenTable({
   onCall,
   onPerson,
   onChoose,
+  onSkip,
   onName,
   onNewLink,
   onNext,
@@ -602,6 +614,8 @@ function OpenTable({
   onPerson: (customerId: number) => void;
   /** Mover, cambiar o llenar el lugar de ese color. */
   onChoose: (color: number) => void;
+  /** Quitarlo de esta tanda: entra el que sigue. */
+  onSkip: (color: number) => void;
   /** Mesa de prueba: quién se ve en ese lugar. */
   onName: (seat: Seat) => void;
   /** Mesa de prueba: link nuevo para ese lugar (queda copiado). */
@@ -613,16 +627,16 @@ function OpenTable({
   const [ending, setEnding] = useState(false);
   const playing = table.status === "PLAYING";
   const here = table.seats.filter((s) => s.here).length;
-  /** Ya habían entrado y se salieron un momento: si empieza, su lugar los espera. Los que nunca entraron se quedan con su ficha. */
+  /** Ya habían entrado y se salieron un momento: si empieza, su lugar los espera. Los que nunca entraron se quedan con su turno. */
   const away = table.seats.filter((s) => !s.here && s.taken);
   const missing = table.seats.filter((s) => !s.here && !s.taken);
   const inside = here + away.length;
   const names = (seats: Seat[]) => seats.map((s) => (s.customerId ? `@${s.name}` : s.name)).join(", ");
   const free = (place: number) => run({ op: "table_free", id: table.id, place }, "Listo: el lugar es del primer teléfono que abra ese link.");
   const title = table.test ? "Mesa de prueba" : playing ? (table.paused ? "En pausa" : "Jugando") : "Esperando a que entren";
-  /** Con qué código entra quien no tiene cuenta (cualquiera de sus fichas sirve). */
+  /** Con qué código entra quien no tiene cuenta (cualquiera de sus turnos sirve). */
   const targetOf = (seat: Seat): CallTarget | null => {
-    const code = board.rows.find((r) => r.customerId === seat.customerId)?.plays.find((p) => p.status === "READY")?.code;
+    const code = queue.find((t) => t.customerId === seat.customerId)?.code ?? board.rows.find((r) => r.customerId === seat.customerId)?.plays.find((p) => p.status === "READY")?.code;
     return code ? { customerId: seat.customerId, name: seat.name, code, palmstreet: board.people.find((p) => p.id === seat.customerId)?.palmstreet ?? null } : null;
   };
   /** Ya tiene cómo entrar solo: su cuenta o el teléfono con el que escribió en el chat. */
@@ -654,7 +668,7 @@ function OpenTable({
           ) : (
             <StudioBadge tone={here === table.seats.length ? "success" : "warning"}>{`${here} de ${table.seats.length} adentro`}</StudioBadge>
           )}
-          {table.test ? <span className="text-xs text-st-subtle">No gasta fichas ni da Berries.</span> : null}
+          {table.test ? <span className="text-xs text-st-subtle">No cuenta ni da Berries.</span> : null}
         </div>
 
         {table.test && !playing ? (
@@ -724,18 +738,16 @@ function OpenTable({
                       {target ? (
                         <SendCode name={seat.name} account={knows(seat)} sent={seat.customerId !== null && sent.has(seat.customerId)} busy={busy} onClick={() => onCall(target)} />
                       ) : null}
-                      {queue.length && !seat.here ? (
-                        <StudioIconButton className="max-sm:hidden" label={`Que pase el siguiente en lugar de @${seat.name}`} disabled={busy} onClick={() => run({ op: "table_skip", id: table.id, customerId: seat.customerId })}>
-                          <SkipForward className="h-4 w-4" />
-                        </StudioIconButton>
-                      ) : null}
                       {seat.taken ? <FreeSeat name={seat.name} busy={busy} onClick={() => free(color)} /> : null}
                       <StudioIconButton label={`Mover o cambiar a @${seat.name}`} disabled={busy} onClick={() => onChoose(color)}>
                         <ArrowLeftRight className="h-4 w-4" />
                       </StudioIconButton>
+                      <StudioIconButton label={`Quitar a @${seat.name} de esta tanda: entra el que sigue`} disabled={busy} onClick={() => onSkip(color)}>
+                        <X className="h-4 w-4" />
+                      </StudioIconButton>
                     </div>
                   )}
-                  {target ? <CopyInvite game={board.game} name={seat.name} code={target.code} className="w-full" /> : null}
+                  {target ? <CopyInvite game={table.game} name={seat.name} code={target.code} className="w-full" /> : null}
                 </SeatRow>
               );
             })}
@@ -743,7 +755,7 @@ function OpenTable({
         )}
 
         {table.test ? null : <Prizes table={table} busy={busy} onRemove={(prizeId) => run({ op: "table_prize", id: table.id, prizeId, add: false })} />}
-        {playing ? null : <Rules board={board} />}
+        {playing ? null : <Rules board={board} game={table.game} />}
 
         {ending ? (
           <StudioBanner
@@ -759,7 +771,7 @@ function OpenTable({
                   disabled={busy}
                   onClick={() => {
                     setEnding(false);
-                    run({ op: "table_cancel", id: table.id }, table.test ? null : "Listo: nadie ganó y cada quien conserva su ficha.");
+                    run({ op: "table_cancel", id: table.id }, table.test ? null : "Listo: nadie ganó y cada quien conserva su turno.");
                   }}
                 >
                   {playing ? "Sí, terminar" : "Sí, cancelar"}
@@ -767,7 +779,7 @@ function OpenTable({
               </span>
             }
           >
-            {table.test ? "¿Cerrar la mesa de prueba?" : playing ? "¿Terminar ahora? Nadie gana y cada quien conserva su ficha." : "¿Cancelar esta tanda? Cada quien conserva su ficha y su lugar en la fila."}
+            {table.test ? "¿Cerrar la mesa de prueba?" : playing ? "¿Terminar ahora? Nadie gana y cada quien conserva su turno." : "¿Cancelar esta tanda? Cada quien conserva su turno y su lugar en la fila."}
           </StudioBanner>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
@@ -781,7 +793,7 @@ function OpenTable({
               </StudioButton>
             )}
             {!playing && away.length ? <span className="text-xs font-semibold text-st-warn-ink">{away.length > 1 ? `${names(away)} se salieron un momento. Si empiezas, entran tarde.` : `${names(away)} se salió un momento. Si empiezas, entra tarde.`}</span> : null}
-            {!playing && missing.length ? <span className="text-xs text-st-subtle">{inside < min ? `Se necesitan ${min} adentro.` : `Sin ${names(missing)}: conserva su ficha.`}</span> : null}
+            {!playing && missing.length ? <span className="text-xs text-st-subtle">{inside < min ? `Se necesitan ${min} adentro.` : `Sin ${names(missing)}: conserva su turno.`}</span> : null}
             <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
               {table.test ? null : (
                 <StudioButton size="sm" variant="ghost" disabled={busy} onClick={onPrize}>

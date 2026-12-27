@@ -38,7 +38,7 @@ export function CopyInvite({ game, name, code, className }: { game: GameKey; nam
       >
         {copied === "code" ? <span className="text-st-ok-ink">Copiado</span> : text}
       </button>
-      <span role="status" className={cn("w-full text-xs text-st-warn-ink", copied !== "failed" && "sr-only")}>
+      <span role="status" className={copied === "failed" ? "w-full text-xs text-st-warn-ink" : "sr-only"}>
         {copied === "failed" ? "El navegador no dejó copiar: selecciona el código y cópialo." : copied ? "Copiado" : ""}
       </span>
     </div>

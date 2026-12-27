@@ -15,8 +15,8 @@ export async function chestApi<T>(query = "", body?: Record<string, unknown>): P
   return json as T;
 }
 
-/** Qué se dice al terminar algo; con `undo` (fichas que se quitaron) sale «Deshacer». */
-export type Done = string | { text: string; undo: number[] } | null;
+/** Qué se dice al terminar algo; con `undo` sale «Deshacer». */
+export type Done = string | { text: string; undo: () => Promise<Done> } | null;
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Algo falló");
 export const score = (game: GameKey, n: number) => GAMES[game].score(n).es;
@@ -39,7 +39,7 @@ export function sinceLabel(iso: string) {
 /** El puro código y cómo usarlo, sin ninguna dirección web (dueño 2026-12-26: «no le pegues el URL»). */
 const howToEnter = (code: string) => `TU CÓDIGO:\n${formatCode(code)}\n\n1. Entra a Ohara\n2. Abre el menú «Más» y toca «Juegos»\n3. Escribe tu código`;
 
-/** Ficha de un juego de una persona. */
+/** Turno de un juego de una persona. */
 export function codeMessage(play: OwnerChestPlay, name: string) {
   const game = GAMES[play.game].name.es;
   const intro =
@@ -70,4 +70,4 @@ export const stateLabel = (p: Pick<GamePerson, "now">) => (!p.now ? "" : p.now.k
 /** Lo que se dice de alguien en la fila. */
 const LEVEL = ["", "VIP", "Yonko", "Rey"];
 export const turnNote = (turn: Turn) =>
-  [LEVEL[turn.level], turn.fichas === 1 ? "1 ficha" : `${turn.fichas} fichas`, turn.seated ? "está jugando" : "", turn.played ? `ya jugó ${turn.played === 1 ? "1 vez" : `${turn.played} veces`}` : "", turn.hasAccount ? "" : turn.byChat ? "entró por el chat" : "sin cuenta"].filter(Boolean).join(" · ");
+  [LEVEL[turn.level], turn.fichas > 1 ? `${turn.fichas} turnos` : "", turn.seated ? "está jugando" : "", turn.played ? `ya jugó ${turn.played === 1 ? "1 vez" : `${turn.played} veces`}` : "", turn.hasAccount ? "" : turn.byChat ? "entró por el chat" : "sin cuenta"].filter(Boolean).join(" · ");

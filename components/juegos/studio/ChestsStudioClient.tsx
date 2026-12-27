@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Eye, Gamepad2, Gift, Megaphone, MonitorPlay, Power, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { Copy, Eye, Gamepad2, Gift, Megaphone, MonitorPlay, RotateCcw, Send, Trash2, X } from "lucide-react";
 import { GiftDrawer } from "@/components/juegos/studio/GiftDrawer";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { TablesView, type CallTarget } from "@/components/juegos/studio/TablesView";
-import { callMessage, chestApi, codeMessage, errorText, handle, liveLabel, messagePerson, score, sinceLabel, type Done } from "@/components/juegos/studio/shared";
+import { callMessage, chestApi, codeMessage, errorText, handle, liveLabel, messagePerson, score, type Done } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
 import {
@@ -33,9 +33,9 @@ import { GAMES, GAME_KEYS, isPlayingNow, isTableGame, watchHref, type GameKey } 
 import { cn } from "@/lib/utils";
 
 /**
- * Studio → Juegos → Jugar (dueño 2026-12-25): lo que se usa DURANTE el live. Prender el juego (las compras dan ficha), las tandas de
- * 4 (TablesView) o la tabla de los juegos de una persona, ver cada partida y dar fichas. Lo que se deja listo antes va en las otras
- * pestañas: RulesClient (reglas), StageClient (cómo se ve en OBS) y PrizesClient (premios).
+ * Studio → Juegos → Jugar (dueño 2026-12-25): lo que se usa DURANTE el live. Arriba se elige a qué se juega y ya: no hay que prender nada
+ * ni dar fichas (dueño 2026-12-27), la fila de compras llena las tandas de 4 (TablesView) y en los juegos de una persona cada compra trae
+ * su partida. Lo que se deja listo antes va en las otras pestañas: RulesClient (reglas), StageClient (cómo se ve en OBS) y PrizesClient.
  */
 
 /** Con una tanda abierta se mira más seguido: quién entró y cómo va. */
@@ -51,10 +51,12 @@ export default function ChestsStudioClient() {
   const [drawer, setDrawer] = useState<"gift" | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [busy, setBusy] = useState(false);
+  /** El juego que acaba de elegir: se marca de una vez, aunque el servidor todavía no conteste. */
+  const [choosing, setChoosing] = useState<GameKey | null>(null);
   const [prizing, setPrizing] = useState(false);
   /** De quién se ve todo (PersonDrawer). */
   const [person, setPerson] = useState<number | null>(null);
-  /** Lo que eligió el dueño; null = lo que diga el servidor (el juego de las compras, el live al aire). */
+  /** Lo que eligió el dueño; null = lo que diga el servidor (el juego abierto, el live al aire). */
   const wanted = useRef<{ live: string | null; game: GameKey | null }>({ live: null, game: null });
   const desktop = useIsDesktopNow();
   const [sent, markSent] = useSent(board?.liveId ?? null);
@@ -82,15 +84,9 @@ export default function ChestsStudioClient() {
   }, [load, open]);
 
   const pickLive = (id: string) => {
-    wanted.current = { ...wanted.current, live: id };
+    // El live de ahorita se ve con el juego abierto; en uno de antes se puede ver cualquiera.
+    wanted.current = { live: id, game: null };
     setLiveId(id);
-    setScreen(null);
-    void load();
-  };
-
-  const pickGame = (game: GameKey) => {
-    wanted.current = { live: null, game };
-    setLiveId(null);
     setScreen(null);
     void load();
   };
@@ -111,10 +107,22 @@ export default function ChestsStudioClient() {
 
   if (!board) return <StudioPage>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</StudioPage>;
 
-  const { settings, game, rows, tied, winner } = board;
-  const gameName = GAMES[game].name.es;
-  /** Las compras dan partida de ESTE juego. */
-  const on = settings.enabled && settings.game === game;
+  const { game, rows, tied, winner } = board;
+  /** Un live de antes: elegir otro juego solo enseña su tabla. En el de ahorita, es a lo que se juega. */
+  const past = liveId !== null && liveId !== board.currentLiveId;
+  const pickGame = (next: GameKey) => {
+    setScreen(null);
+    if (past) {
+      wanted.current = { live: liveId, game: next };
+      return void load();
+    }
+    setChoosing(next);
+    void act(async () => {
+      await chestApi("", { op: "settings", game: next });
+      wanted.current = { live: null, game: null };
+      return null;
+    }).finally(() => setChoosing(null));
+  };
   const personOf = new Map(board.people.map((p) => [p.id, p]));
   const nameOf = (row: ChestBoard["rows"][number]) => handle(personOf.get(row.customerId), row.plays);
   const plays = rows.flatMap((row) => row.plays);
@@ -195,7 +203,7 @@ export default function ChestsStudioClient() {
         className="max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch"
         left={
           <>
-            <StudioSegmented className="max-w-full overflow-x-auto" value={game} onChange={pickGame} options={GAME_KEYS.map((value) => ({ value, label: GAMES[value].name.es }))} />
+            <StudioSegmented className="max-w-full overflow-x-auto" value={choosing ?? game} onChange={(next) => next !== game && !busy && pickGame(next)} options={GAME_KEYS.map((value) => ({ value, label: GAMES[value].name.es }))} />
             {board.lives.length ? (
             <StudioSelect aria-label="Live" value={liveId ?? board.liveId ?? ""} onChange={(e) => pickLive(e.target.value)} className="w-full sm:w-auto sm:min-w-[190px]">
               {board.lives.map((live) => (
@@ -209,9 +217,12 @@ export default function ChestsStudioClient() {
           </>
         }
         right={
-          <StudioButton onClick={() => setDrawer("gift")} title="No hace falta prender el juego: las fichas regaladas se juegan a cualquier hora">
-            <Gift className="h-4 w-4" /> Dar fichas
-          </StudioButton>
+          // En los de mesa se sienta a quien sea directo en la tanda.
+          table || past ? undefined : (
+            <StudioButton onClick={() => setDrawer("gift")} title="Para quien no ha comprado, o para un desempate">
+              <Gift className="h-4 w-4" /> Dar una partida
+            </StudioButton>
+          )
         }
       />
 
@@ -271,50 +282,19 @@ export default function ChestsStudioClient() {
             : []),
         ]}
       />
-      <StudioCard className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-        <div className="flex min-w-[200px] flex-1 items-center gap-3">
-          <Power className={cn("h-5 w-5 shrink-0", on ? "text-st-ok-ink" : "text-st-subtle")} />
-          <div className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-2 text-sm font-semibold text-st-ink">
-              {on ? "Registrando compras" : `Abrir «${gameName}»`}
-              <StudioBadge tone={on ? "success" : "neutral"}>{on ? "Prendido" : "Apagado"}</StudioBadge>
-            </span>
-            <span className="text-xs text-st-subtle">
-              {on && settings.enabledAt
-                ? `Cada sobre de «${settings.productMatch}» da 1 ficha y forma a la persona, desde ${sinceLabel(settings.enabledAt)}`
-                : settings.enabled
-                  ? `Ahorita está abierto «${GAMES[settings.game].name.es}». Si prendes este, las fichas de compra sin usar pasan a este.`
-                  : `Solo para las compras: al prenderlo, cada sobre de «${settings.productMatch}» da ficha. Regalar fichas o links no lo necesita.`}
-            </span>
-          </div>
-        </div>
-        <StudioButton
-          variant={on ? "secondary" : "primary"}
-          className="h-12 px-6 text-base max-sm:w-full"
-          disabled={busy}
-          onClick={() =>
+      {board.notice ? (
+        <NoticeRow
+          notice={board.notice}
+          busy={busy}
+          table={table}
+          onChange={(change) =>
             void act(async () => {
-              await chestApi("", { op: "settings", enabled: !on, ...(on ? {} : { game }) });
-              return on ? "Apagado: las compras ya no dan ficha. Las que ya tienen siguen sirviendo." : null;
+              await chestApi("", { op: "notice", ...change });
+              return null;
             })
           }
-        >
-          {on ? "Apagar" : "Prender"}
-        </StudioButton>
-        {board.notice ? (
-          <NoticeRow
-            notice={board.notice}
-            busy={busy}
-            table={table}
-            onChange={(change) =>
-              void act(async () => {
-                await chestApi("", { op: "notice", ...change });
-                return null;
-              })
-            }
-          />
-        ) : null}
-      </StudioCard>
+        />
+      ) : null}
       {notice ? (
         <StudioBanner
           tone="success"
@@ -324,12 +304,7 @@ export default function ChestsStudioClient() {
               <StudioButton
                 size="sm"
                 disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    await chestApi("", { op: "restore", ids: notice.undo });
-                    return "Listo: ya tiene sus fichas de regreso y está en la fila.";
-                  })
-                }
+                onClick={() => void act(notice.undo)}
               >
                 Deshacer
               </StudioButton>
@@ -346,7 +321,6 @@ export default function ChestsStudioClient() {
             <TablesView
               board={board}
               tables={board.tables}
-              on={on}
               busy={busy}
               act={act}
               onAirTable={onAir ? onAir.tableId : undefined}
@@ -420,7 +394,7 @@ export default function ChestsStudioClient() {
               <StudioEmpty
                 icon={Gamepad2}
                 title={board.liveId ? "Nadie tiene partida en este live" : "Todavía no hay partidas de este juego"}
-                description={on ? "Cuando alguien compre el producto del juego, sale aquí solo." : "Préndelo arriba o dale una partida a quien quieras."}
+                description={past ? undefined : "Cada compra del live trae su partida: sale aquí sola."}
               />
             </StudioCard>
           )}
@@ -461,7 +435,7 @@ export default function ChestsStudioClient() {
 /** El aviso en grande del stream: se muestra y se quita cuando quieras (lib/chests/notice.ts). */
 function NoticeRow({ notice, busy, table, onChange }: { notice: NonNullable<ChestBoard["notice"]>; busy: boolean; table: boolean; onChange: (change: { show?: boolean; auto?: boolean }) => void }) {
   return (
-    <div className="-mx-4 -mb-3 flex basis-[calc(100%+2rem)] flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-st-border-soft px-4 py-2.5">
+    <StudioCard className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-2.5">
       <div className="flex min-w-[200px] flex-1 items-center gap-3">
         <Megaphone className={cn("h-5 w-5 shrink-0", notice.visible ? "text-st-gold-ink" : "text-st-subtle")} />
         <div className="flex min-w-0 flex-col">
@@ -494,7 +468,7 @@ function NoticeRow({ notice, busy, table, onChange }: { notice: NonNullable<Ches
           {notice.visible ? "Quitar" : "Mostrar"}
         </StudioButton>
       </div>
-    </div>
+    </StudioCard>
   );
 }
 

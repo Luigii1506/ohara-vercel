@@ -627,10 +627,13 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25). Cada sobre da **1 ficha** (`ChestPlay` `READY`) del juego que el dueño tiene abierto
-(`ChestGameSettings.game`: `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
-durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para otro. Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
+Juegos 3D para el live (dueño 2026-12-25). **El turno sale solo de la fila de compras** (dueño 2026-12-27: «las fichas son universales… la ficha está
+implícita en la fila de compra»): no hay fichas que dar ni juego que prender. Cada sobre comprado en el live, del producto que sea, es **1 turno**
+(`ChestPlay` `READY`) que sirve para CUALQUIER juego; se juega el que el dueño tiene escogido arriba de Studio → Juegos (`ChestGameSettings.game`: `dice` |
+`domino` | `lluvia` | `haki` | `cuerda` | `tren` | `cofres`). El turno de compra vale **solo en ese live** (`lib/chests/onair.ts`, `openPlays` de
+`lib/chests/turns.ts`). Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
+A la gente se le dice «turno» (mesas) o «partida» (cofres y tren), nunca «ficha».
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
 malos y personajes son Ohara chan con la ropa y rasgos de un personaje REAL (Buggy, Zoro, Garp…), nunca el personaje copiado; barcos, trenes
 y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/meshy/meshy.mjs`, ver su encabezado) + Blender; se cargan con
@@ -639,14 +642,14 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 
 ### ⚙️ Lo mismo en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… fácil»)
 
-- **Prender = solo compras.** «Prender» hace que cada sobre dé ficha (y las fichas de COMPRA sin usar siguen al juego abierto). Regalar
-  fichas («Dar fichas», de cualquier juego aunque no esté abierto) y generar links NO lo necesitan. Cambiar el juego abierto solo mueve
-  las de compra (`source: "purchase"`); regaladas, links y desempates se quedan en su juego.
-- **Cuándo se juega** (`playsAnytime` en `lib/chests/rules.ts`): las de compra solo durante el live; **regaladas y links a cualquier hora**
+- **Nada se prende** (dueño 2026-12-27). El selector de arriba de Studio → Juegos ES el juego que se está jugando: cambiarlo se guarda al instante y vale para
+  todos los turnos; con una tanda esperando, las mismas personas pasan al juego nuevo (`moveWaitingTable`). Links y desempates se quedan en su juego.
+  `ChestGameSettings.enabled / enabledAt / productMatch` ya no se usan. El control de la barra y /juegos salen en todos los lives.
+- **Cuándo se juega** (`playsAnytime` en `lib/chests/rules.ts`): las de compra solo en el live donde se compraron; **las que da el dueño y los links, a cualquier hora**
   (`startPlay` / `startTren` saltan `gamesOnline`; /juegos no las bloquea). Las mesas de «Ohara chan dice» se siguen llamando en el live.
 - **Dificultad** (`GAME_LEVELS`, `ChestGameSettings.options.levels`): 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo en todos, y «Los dos
   cofres» además 0 = Clásico (2 cofres, 50/50, el de siempre). Studio → Juegos → Reglas tiene la MISMA forma para todos: Dificultad →
-  Cómo se juega (lo propio) → Berries → Qué compra da ficha. Cada partida guarda la suya al empezar (`setup`).
+  Cómo se juega (lo propio) → Berries. Cada partida guarda la suya al empezar (`setup`).
   - Tren: dos formas de jugar, cada una con SU dificultad (`options.tren = { mode, libre }`; la del Clásico = `levels.tren`; `levelOf`/`withLevel`).
   - «Ohara chan dice»: `normal` (patrón que crece, más rápido) y `extremo` (nuevo cada ronda, más largo y rápido) en `dice-reglas.js`;
     `options.dice.mode` sale del nivel. **Hay que desplegar `cloudflare-juegos`** para que la sala los conozca (sin eso, juega Difícil).
@@ -664,9 +667,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   Berries, `readBerries` / `berriesFor`): mesas = por LUGAR, nunca por puntos, 50 / 25 / 15 / 10 (en Lluvia tampoco cuentan los tesoros) ·
   tren `[50]` = lo que juntó, máximo 50 por partida (alguien normal junta 24–50; sin tope, uno muy bueno más de 200) · cofres `[10, 50]` = 10 por
   cofre, máximo 50. Lo guardado sin `v: 2` son los valores de antes y no cuenta. **Al instante al terminar, sin reclamar** (`payPlays`, una vez
-  por partida). Las fichas regaladas pagan igual que las compradas; desempates, links y mesas de prueba no (`givesBerries`).
+  por partida). Los turnos que da el dueño pagan igual que los comprados; desempates, links y mesas de prueba no (`givesBerries`).
 - **Links sin usuario** (Studio → Juegos → **Links**, `createGameLinks` / `gameLinks`): solo juegos de una persona (cofres, tren). Cada link
-  = una ficha `source: "link"` a nombre de un cliente SIN cuentas (nombre escrito o «Invitado»; no sale en Clientes: `identities: { some: {} }`)
+  = un turno `source: "link"` a nombre de un cliente SIN cuentas (nombre escrito o «Invitado»; no sale en Clientes: `identities: { some: {} }`)
   y lleva directo al juego (`playHref`). Sirve una vez, cuenta en la tabla del live, **no da Berries ni juega por carta física** (cualquiera
   puede tener el link). Cancelar = `op: remove`.
 
@@ -706,25 +709,28 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   Normal 4, 6, 8… como el original; tope 30 (6 por renglón). Lo demás de los gráficos le encanta: no tocar.
 - **Empate** = los últimos caen en la misma ronda → SOLO ellos juegan otra vez desde el principio, con sus corazones, las veces que haga
   falta (`heat`). Siempre hay UN ganador; si en un desempate nadie acierta nada, se decide por pasos y tiempo para que no se quede colgado.
-- **Studio → Juegos** (`components/juegos/studio/`, una cosa por pestaña): **Jugar** (`TablesView`: prender/apagar «Registrando compras» y la
-  tanda en 3 pasos) · **Reglas** (dificultad con muestra jugándose sola, corazones, quién empieza, Berries por lugar) · **En el stream**
+- **Studio → Juegos** (`components/juegos/studio/`, una cosa por pestaña): **Jugar** (`TablesView`: el juego, la
+  tanda en 3 pasos y la fila de compras) · **Reglas** (dificultad con muestra jugándose sola, corazones, quién empieza, Berries por lugar) · **En el stream**
   (tamaño y lugar) · **Premios**.
-- **La tanda** (nada pasa sin el dueño): 1 **Elegir** — salen los 4 primeros de la fila; tocar a otro lo mete o lo saca → «Dar acceso»
-  (`table_call` con `customerIds`) → 2 **Que entren** — con cuenta entra solo desde /juegos («¡Te toca!»), sin cuenta «Mandar código»; se ve
+- **La tanda se llena sola con la fila de compras** (dueño 2026-12-27: «las primeras 4 órdenes llenan en automático la tanda… cada que se mueve la fila se
+  actualiza»; `fillTanda` en `lib/chests/tanda.ts`, puro, lo mismo en el navegador y el servidor): 1 **Elegir** — ya salen los 4 primeros
+  (borrador del navegador, `useTanda`, `localStorage["ohara-tanda"]`) → «Darles acceso» (`table_call` con `{ places, out }`) → 2 **Que entren** — con cuenta entra solo desde /juegos («¡Te toca!»), sin cuenta «Mandar código»; se ve
   quién ya entró → «Empezar con N» → 3 **Jugar** — «Pausar»/«Seguir» y
-  «Terminar» (nadie gana y cada quien conserva su ficha). Ya empezada nadie entra, sale ni se adelanta. «Siguiente tanda» regresa al paso 1.
+  «Terminar» (nadie gana y cada quien conserva su turno). Ya empezada nadie entra, sale ni se adelanta. «Siguiente tanda» regresa al paso 1.
   «Que empiece sola al estar los 4» (`auto`) existe en Reglas, apagado.
 - **Mover y cambiar jugadores** (dueño 2026-12-25; pasos 1 y 2, nunca ya empezada): arrastrar un lugar sobre otro = se intercambian (también
-  el color; quien ya entró no se sale) · arrastrar a alguien de la fila sobre un lugar = entra ahí y el otro regresa a la fila con su ficha ·
+  el color; quien ya entró no se sale) · arrastrar a alguien de la fila sobre un lugar = entra ahí y el otro regresa a la fila ·
   «+» en la fila = al primer lugar libre o «¿Por quién entra?» · ⇄ (`SeatDrawer`, lo mismo con botones para el celular) también mete a
-  CUALQUIERA de Clientes dándole 1 ficha. Ops `table_move` `{from,to}` · `table_seat` `{customerId, place}` ·
-  `table_unseat` · `table_skip`.
-- **Quitar a alguien** (dueño 2026-12-26: «la eliminé y le sigue diciendo que está en la fila»): quien tiene ficha está en la fila, así que
-  la ✕ de un lugar y ⇄ preguntan (`LeaveOptions` en `RemoveDrawer`): «Solo de esta tanda» (conserva su ficha) o «Sacar de la fila» = se le
-  quitan TODAS sus fichas sin usar (`op: expel` → `expelPerson`; también sale de la tanda que espera, con el mínimo de 2). En la fila, el
-  botón de persona con «−» hace lo segundo de una vez. Siempre sale «Deshacer» (`restore { ids }`). «Dar fichas» sirve con el juego apagado.
+  CUALQUIERA de Clientes aunque no haya comprado (se le hace un turno; si la tanda se cancela, se borra). Ops `table_move` `{from,to}` ·
+  `table_seat` `{customerId, place}` · `table_skip` · `table_back`.
+- **Quitar a alguien** (dueño 2026-12-27): la ✕ de un lugar lo saca SOLO de esta tanda («vuelve en la siguiente») y entra el que sigue; aunque la fila se mueva
+  no regresa hasta la próxima. «Deshacer» lo regresa a su lugar. En la fila, el botón de persona con «−» = «no quiere jugar»: se le quitan TODOS sus turnos
+  (`op: expel` → `expelPerson`; «Deshacer» = `restore`).
+- **Cuando la fila se mueve** (`syncTanda` en `lib/chests/tables.ts`, también con la tanda esperando): a quien ya despachaste y no ha entrado lo cambia el que sigue; quien ya
+  entró se queda, y a quien pusiste a mano no lo mueve nadie. La llaman las compras y cancelaciones (`queueChanged` en `ingest.ts`) y todo lo que mueve la fila: despachar /
+  deshacer (panel, pedal y duelo), arrastrar, mandar al final, orden automático y VIP. Algo nuevo que mueva la fila debe llamarla.
 - **El control de la barra de arriba** (toda la web pública; `components/oh/shell/GameButton.tsx`, `useGameTurn` una vez en `TopBars`): solo sale
-  con juego en el live. Llamado = «¡Te toca!» dorado, directo a su mesa (vibra y cambia el título) · en la fila = «#3» → /juegos · ficha de
+  con live al aire. Llamado = «¡Te toca!» dorado, directo a su mesa (vibra y cambia el título) · en la fila = «#3» → /juegos · partida de
   un juego de una persona = «Jugar» · no sabemos quién es = ventana con su número del chat, su cuenta o un código. Formado se entera al
   instante (`useLobby`). `GET /api/juegos/abierto` (igual para todos, CDN 15 s; lo pide cada minuto) y `POST /api/juegos/turno { code? }`
   (solo con sesión o código guardado).
@@ -733,8 +739,9 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   dirección web (dueño 2026-12-26: «no le pegues el URL»; igual en los juegos de una persona): lo pone en /juegos (también sirve pegar el mensaje completo) y entra DIRECTO a la sala, sin escoger nada. Si todavía no lo
   llaman, ve su lugar en la fila y, con la página abierta, entra solo cuando le toca. El link `/juegos#ABCD-EFGH` sigue sirviendo. El
   código se recuerda en su navegador (`ohara-juego-codigo`) y con UNO sigue todos sus turnos del live (`playOfCode`: hasta 24 h después de jugar).
-- **La fila = la de las compras** (`turnQueue` en `lib/chests/tables.ts`: Rey → Yonko → VIP → quien compró primero, o donde lo acomodaste a
-  mano). Un lugar por persona; quien ya jugó una mesa en este live va detrás. Al empezar se usan las fichas; quien no llegó conserva la suya.
+- **La fila = las órdenes sin despachar** (`turnQueue` en `lib/chests/tables.ts`, sale de la fila de compras: Rey → Yonko → VIP → quien compró primero, o donde lo
+  acomodaste a mano). Un lugar por persona aunque compre varios sobres; quien ya jugó una mesa en este live va detrás. Al empezar se usa su turno; quien no llegó
+  conserva el suyo.
 - **Tamaño y lugar en el stream** (`StageClient`, `GameBox` `{x,y,width,height}` en el lienzo de 710×1265): arrastrar el recuadro o jalar una
   esquina, o un tamaño hecho (`GAME_BOXES`); se guarda solo en la escena `chests` del overlay y OBS lo mueve al instante, también en plena
   partida (sin recargar el juego). Los contadores y la fila se esconden solo si el juego les cae encima.
@@ -745,14 +752,14 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Entrar desde el chat, sin cuenta ni código** (dueño 2026-12-25; `lib/chests/door.ts`, `GameDoor`, `ChatDoor`): /juegos y el control de
   arriba enseñan «!jugar 4821»; la persona lo escribe en Palmstreet (`ingest.ts` → `claimDoorFromChat`) y ESA página entra sola. El número
   es del teléfono que lo enseña (su llave, guardada como sha256), dura 10 min y se usa una vez: copiarlo del chat no sirve. El lugar es de
-  la cuenta que compró; sin ficha solo sale «@x todavía no tiene ficha». Si alguien la engañó, escribe el suyo y RECUPERA su lugar
+  la cuenta que compró; sin turno solo se le avisa que todavía no tiene. Si alguien la engañó, escribe el suyo y RECUPERA su lugar
   (`lockOut`: códigos y llave del asiento nuevos). `Turn.byChat` / `ChestPerson.byChat` = ya entró así: no hace falta mandarle código.
 - **Aviso en el stream** (`lib/chests/notice.ts`, escena `gamecall`, `scenes/GameNotice.tsx`): con una tanda esperando «¡Les toca! @a @b…»,
   si no, la invitación con «!jugar». Studio → Juegos → Jugar (y «En OBS»): Mostrar / Quitar y «Sale solo» (por defecto) o «Lo pongo yo».
   Los nombres siguen los cambios de lugar y se quita solo al empezar o cancelar.
-- **Personas** (`/studio/juegos/personas`, `lib/chests/people.ts`): todos los que tienen o usaron fichas, por live o «Todos los lives». Tocar
-  un nombre (ahí, en la fila o en una tanda) abre `PersonDrawer`: fichas − / + (`takePlay`, también las de compra; `restorePlay` las
-  regresa), código, si le llegan notificaciones y cada ficha con lo que pasó. Sin límite de fichas por persona (decisión del dueño).
+- **Personas** (`/studio/juegos/personas`, `lib/chests/people.ts`): todos los que tienen o usaron turnos, por live o «Todos los lives». Tocar
+  un nombre (ahí, en la fila o en una tanda) abre `PersonDrawer`: turnos − / + (`takePlay`, también las de compra; `restorePlay` las
+  regresa), código, si le llegan notificaciones y cada turno con lo que pasó. Sin límite de turnos por persona (decisión del dueño).
 - **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `JUEGOS_SECRET`; se despliega A
   MANO, ver su README; nunca con una partida en curso). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
@@ -775,8 +782,8 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   teléfono manda `d` = `localStorage["ohara-juego-telefono"]`). Solo está ocupado (4003) si en el otro sigue abierto (`AWAY_MS` 20 s sin dar
   señales = ya no está; ya jugando, `BLIP_MS` 8 s tras cortarse). Con su CUENTA se pasa de una vez (`o` en la llave).
   - **Si empiezas mientras alguien se salió un momento**, sigue en la partida y entra al regresar (`came`); Studio dice «Se salió · su lugar lo
-    espera» y avisa junto a «Empezar». Quien nunca entró se queda con su ficha. Quien había entrado y no estuvo ni un momento de la partida
-    (`played` → `out` en `places`) no ocupa lugar y recupera su ficha (`finishTable`). «Empezar sola» espera a que estén todos adentro.
+    espera» y avisa junto a «Empezar». Quien nunca entró se queda con su turno. Quien había entrado y no estuvo ni un momento de la partida
+    (`played` → `out` en `places`) no ocupa lugar y recupera su turno (`finishTable`). «Empezar sola» espera a que estén todos adentro.
   - El teléfono (`sala.js`): avisa al salirse (`pagehide`), si la conexión quedó muerta al desbloquear el celular abre otra (`viva`), quien ve
     «ocupado» entra solo en cuanto se libera (`espera`), y si cambió su lugar o se canceló la tanda va a `/juegos#entra`, que lo mete solo al
     que tenga ahora (`regresa`; si se repite enseguida, queda el botón: nunca da vueltas).
@@ -784,7 +791,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
     llegó a la sala se vuelve a mandar (`arm` insiste; `tidy` compara `keys`). El freno por IP solo cuenta códigos equivocados.
   - Studio → ícono de teléfono en el lugar = liberarlo (`table_free` → `/free`), casi nunca hace falta. Escribir su `!jugar` también le da
     llave nueva mientras la tanda espera. Pruebas: `cloudflare-juegos/prueba.mjs`.
-- **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
+- **Mesa de prueba**: 4 QR, sin live, sin turnos ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
   pone el nombre y la foto de un cliente, o un nombre escrito: solo es lo que se ve; el link no cambia. «Link nuevo»
   (`table_link` → `newSeatLink`) le cambia la llave a UN lugar: sale quien lo tenía, el link viejo dice «ya no sirve» y los demás siguen adentro. En OBS la mesa sale sola al dar acceso y se quita después del podio.
 
@@ -952,25 +959,24 @@ llave cuenta 1 y el primero vacío termina la partida. Sin puntos y sin vidas. *
 live**; empate en primer lugar = partida de desempate.
 
 - **Partidas** (`ChestPlay`, `ChestGameSettings` id=1; `lib/chests/rules.ts` puro, `lib/chests/index.ts` servidor): cada sobre
-  («(3 Sobres) …» = 3, `playsPerUnit`) comprado en Palmstreet del producto cuyo nombre contiene `productMatch` = una partida con código de un solo uso (`ABCD-EFGH`),
+  («(3 Sobres) …» = 3, `playsPerUnit`) comprado en Palmstreet, del producto que sea, = una partida con código de un solo uso (`ABCD-EFGH`),
   desde `ingest.ts` (`issuePlaysForOrders`, `sourceKey` único = nunca dos veces). Orden cancelada/reembolsada = el código deja de
-  servir si no la había jugado (`voidCancelledPlays`). **Solo cuentan las compras hechas DESPUÉS de prenderlo**
-  (`enabledAt` = ese momento; cambiar el producto también empieza de nuevo), nunca las de antes. El dueño regala
+  servir si no la había jugado (`voidCancelledPlays`). En cofres y tren sigue valiendo aunque ya se haya despachado su orden. El dueño regala
   partidas a quien elija (`extra` cuenta como cualquier otra: vale la mejor; `tiebreak` solo compara a los empatados).
 - **Dónde juega el cliente**: /perfil → «Tus partidas» y /juegos (con sesión salen solas) o con su código sin cuenta
   (`/juegos#ABCD-EFGH`: va tras el # para que no quede en registros). Al unir cuentas, `mergeCustomers` mueve sus partidas.
 - **En el menú** (dueño 2026-12-25): «Juegos» SIEMPRE en «Más» / menú de la foto (`MORE_NAV`). Con partidas por jugar: punto dorado,
   tarjeta «Tienes 1 partida por jugar» arriba del menú y «1 partida» en su renglón (`pending.chests` de `/api/perfil/pendientes`; vale
   aunque no haya vinculado). /juegos cambia según la persona: con partida = «Jugar» en grande sin pedir código; sin partida = cómo se
-  consigue (o «no hay ninguno con el juego prendido»); sin cuenta = Entrar o escribir el código.
+  consigue (comprar en el live); sin cuenta = Entrar o escribir el código.
 - **El código va hasta arriba de /juegos** (dueño 2026-12-26: «para que la gente que entre rápido pueda escribir su código»), en celular y
   computadora, con y sin live, también para quien tiene cuenta o es ADMIN; se quita solo cuando ya entró o ya lo llamaron.
 - **Vitrina «Todos los juegos»** (dueño 2026-12-26: «que la sección de juegos sea hermosa… mostrar todos nuestros juegos»;
   `components/juegos/GameShowcase.tsx`): los 4 con su portada (el del live primero, borde dorado, «En vivo ahora» / «Juego del live»),
-  cuántos juegan y sus fichas. Cada tarjeta dice qué puede hacer ESA persona: sin ficha = candado «Necesitas una ficha»; con ficha =
-  «Jugar» si se puede ahorita (live, o regalada/link) o «Se juega durante el live»; de mesa = «Entrar a la mesa» / su lugar en la fila.
-  En computadora la columna de su ficha va a la derecha (fija); en celular va primero solo si tiene algo que hacer.
-  **ADMIN juega TODO cuando quiera** (sin ficha ni live, las veces que quiera): GET `/api/juegos` manda `admin` (modelo, ruta del tren
+  cuántos juegan y sus turnos. Cada tarjeta dice qué puede hacer ESA persona: sin turno = candado; con turno =
+  «Jugar» si se puede ahorita (live, o si se la dio el dueño / link) o «Se juega durante el live»; de mesa = «Entrar a la mesa» / su lugar en la fila.
+  En computadora la columna de su turno va a la derecha (fija); en celular va primero solo si tiene algo que hacer.
+  **ADMIN juega TODO cuando quiera** (sin turno ni live, las veces que quiera): GET `/api/juegos` manda `admin` (modelo, ruta del tren
   y opciones) SOLO si `User.role === "ADMIN"`; cada tarjeta trae su dificultad y «Jugar» = las pruebas (`demoHref`; no guardan nada ni
   cuentan en la tabla) y los de mesa «Jugar contra la computadora» (`tableDemoHref`, tres que juegan solos).
 - **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
@@ -978,7 +984,7 @@ live**; empate en primer lugar = partida de desempate.
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego
   (`#ver=<id>`, solo ADMIN); en vivo se lee cada segundo. Nada de video. El cliente repite las suyas desde su perfil.
 - **Studio → Juegos → Partidas**: selector de juego, tabla por live (lugar, puntos, partidas), «Mandar código» (abre su chat de Palmstreet con el mensaje
-  escrito, nunca lo envía; sin extensión lo copia), «Dar partidas», «Dar desempate», **Prender / Apagar** en la tarjeta de arriba (siempre a la vista) y Ajustes (producto, qué Ohara chan
+  escrito, nunca lo envía; sin extensión lo copia), «Dar una partida» (solo el live de ahorita), «Dar desempate» y Ajustes (qué Ohara chan
   atiende —nueva u original— y «Probar el juego», que no guarda nada).
 - **En OBS** (dueño 2026-12-25; `lib/chests/obs.ts`, `scenes/Chests.tsx`): la partida se ve en el overlay, en una ventana dentro de la zona
   segura (mientras, el HUD se oculta; Mystery, ¡HIT!, Ranking y Ruleta pasan por encima). Es el mismo juego en un iframe

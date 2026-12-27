@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Heart, Play } from "lucide-react";
-import { chestApi } from "@/components/juegos/studio/shared";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput, StudioPage, StudioSegmented } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
@@ -12,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Studio → Juegos → Reglas (dueño 2026-12-25; misma forma para todos desde 2026-12-26): Dificultad → Cómo se juega (lo propio del juego) →
- * Kamikaze (los de mesa) → Berries → Qué compra da ficha. Todo se guarda solo.
+ * Kamikaze (los de mesa) → Berries. Todo se guarda solo.
  */
 export default function RulesClient() {
   const { setup, error, save } = useSetup();
@@ -156,7 +155,6 @@ export default function RulesClient() {
           </StudioCard>
           {isTableGame(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}
           <Berries key={game} game={game} settings={settings} save={save} />
-          <Product settings={settings} save={save} />
         </div>
 
         <StudioCard className="overflow-hidden lg:sticky lg:top-4">
@@ -276,55 +274,6 @@ function Berries({ game, settings, save }: { game: GameKey; settings: ChestSetti
             />
           </label>
         ))}
-      </div>
-    </StudioCard>
-  );
-}
-
-type Found = { name: string; orders: number; plays: number };
-function Product({ settings, save }: { settings: ChestSettings; save: Save }) {
-  const [draft, setDraft] = useState(settings.productMatch);
-  const [found, setFound] = useState<Found[] | null>(null);
-  const product = draft.trim();
-  useLater(product, settings.productMatch, () => void save({ productMatch: product }));
-  useEffect(() => {
-    if (product.length < 3) return setFound(null);
-    let alive = true;
-    const timer = window.setTimeout(() => {
-      chestApi<{ products: Found[] }>(`?product=${encodeURIComponent(product)}`)
-        .then((r) => alive && setFound(r.products))
-        .catch(() => alive && setFound(null));
-    }, 500);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [product]);
-  return (
-    <StudioCard>
-      <StudioCardHeader title="Qué compra da ficha" description="Con el juego prendido, cada sobre da 1 ficha («3 Sobres» = 3). Las fichas que regalas y los links no lo necesitan." />
-      <div className="flex flex-col gap-3 p-4">
-        <StudioField label="Producto en Palmstreet" hint="Escribe una parte del nombre. Vale para todos los juegos.">
-          <StudioInput value={draft} maxLength={80} placeholder="Ej. Sobre de One Piece TCG" onChange={(e) => setDraft(e.target.value)} />
-        </StudioField>
-        {found ? (
-          <div className="text-xs text-st-subtle">
-            {found.length ? (
-              <>
-                En los últimos 30 días coincide con:
-                <ul className="mt-1 flex flex-col gap-0.5">
-                  {found.map((p) => (
-                    <li key={p.name} className="text-st-text">
-                      {p.name} <span className="text-st-subtle">· {p.orders === 1 ? "1 compra" : `${p.orders} compras`} · da {p.plays === 1 ? "1 ficha" : `${p.plays} fichas`}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              "Nadie ha comprado algo con ese nombre todavía."
-            )}
-          </div>
-        ) : null}
       </div>
     </StudioCard>
   );

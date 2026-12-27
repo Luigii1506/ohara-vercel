@@ -23,7 +23,7 @@ export default function GameCodeModal({ game, onClose, onEntered, onLogin }: { g
     if (!res.ok) throw new Error(tx("Algo falló", "Something went wrong"));
     const { notice, codeOk } = (await res.json()) as { notice: GameNotice | null; codeOk: boolean };
     if (!codeOk) throw new Error(tx("Ese código no existe o ya no sirve.", "That code doesn’t exist or no longer works."));
-    if (!notice) throw new Error(tx("Esa ficha ya se usó.", "That token was already used."));
+    if (!notice) throw new Error(tx("Ese código ya se usó.", "That code was already used."));
     rememberCode(code);
     void onEntered();
     onClose();

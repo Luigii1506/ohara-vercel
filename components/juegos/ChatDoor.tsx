@@ -111,7 +111,7 @@ export function ChatDoor({ onEnter }: { /** Ya se sabe quién es. */ onEnter: (c
         ) : null}
         {door?.tried ? (
           <p className="text-[15px] font-medium text-oh-ink">
-            {tx(`@${door.tried} todavía no tiene ficha. Cuando compres, escríbelo otra vez.`, `@${door.tried} doesn’t have a token yet. Type it again after you buy.`)}
+            {tx(`@${door.tried} todavía no está en la fila. Cuando compres, escríbelo otra vez.`, `@${door.tried} isn’t in line yet. Type it again after you buy.`)}
           </p>
         ) : null}
       </div>

@@ -17,6 +17,7 @@ import {
   type DuelSide,
   type LiveOverlayDuel,
 } from "@/lib/live-overlay/duel";
+import { syncTanda } from "@/lib/chests/tables";
 import { dispatchOrderById, loadOrderQueue } from "./orderQueue";
 import { recordGameResult } from "./gameLog";
 import { packsOf } from "./types";
@@ -313,6 +314,7 @@ export async function finishDuel(token: string) {
       });
     }
   }
+  await syncTanda();
   const result = duel.result;
   if (result) {
     const players = (["a", "b"] as const)

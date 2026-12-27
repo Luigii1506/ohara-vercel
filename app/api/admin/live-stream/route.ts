@@ -3,6 +3,8 @@ import { sandboxLiveId } from "@/lib/live-stream/sandbox";
 import { getToken } from "next-auth/jwt";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { queueChanged } from "@/lib/chests";
+import { syncTanda } from "@/lib/chests/tables";
 import {
   EMOJI_RE,
   LIVE_STREAM_EXT_LATEST,
@@ -478,6 +480,9 @@ function sanitizeOptions(raw: unknown): LiveStreamPollOption[] | null {
   return options.length >= 2 ? options : null;
 }
 
+/** Lo que saca o regresa una orden a la fila: la tanda de los juegos se pone al día (lib/chests/tables.ts). */
+const QUEUE_MOVES = new Set(["queue_dispatch", "queue_open_pack", "queue_finish_order", "queue_undo"]);
+
 export async function POST(request: NextRequest) {
   let body: Body;
   try {
@@ -536,6 +541,7 @@ export async function POST(request: NextRequest) {
         });
       }
       await pushOverlayState();
+      await syncTanda();
       return NextResponse.json({ ok: true, order });
     }
 
@@ -578,6 +584,7 @@ export async function POST(request: NextRequest) {
           result = { view: await setQueueView(token, view as "off") };
         }
         await pushOverlayState();
+        if (QUEUE_MOVES.has(String(body.action))) await syncTanda();
         return NextResponse.json({ ok: true, result });
       } catch (error) {
         if (error instanceof OrderQueueError) return bad(error.message, error.status);
@@ -605,6 +612,7 @@ export async function POST(request: NextRequest) {
           result = await resetQueueOrder();
         }
         await pushOverlayState();
+        await syncTanda();
         return NextResponse.json({ ok: true, result });
       } catch (error) {
         if (error instanceof OrderQueueError) return bad(error.message, error.status);
@@ -649,6 +657,7 @@ export async function POST(request: NextRequest) {
           });
         }
         await pushOverlayState();
+        await syncTanda();
         return NextResponse.json({ ok: true, result });
       } catch (error) {
         if (error instanceof OrderQueueError) return bad(error.message, error.status);
@@ -682,6 +691,7 @@ export async function POST(request: NextRequest) {
         },
       });
       await pushOverlayState();
+      await queueChanged();
       return NextResponse.json({ ok: true, order });
     }
 
@@ -693,6 +703,7 @@ export async function POST(request: NextRequest) {
       if (target?.externalOrderId) return bad("Las órdenes de Palmstreet no se borran: márcala como Rechazada");
       await prisma.liveStreamOrder.delete({ where: { id } });
       await pushOverlayState();
+      await syncTanda();
       return NextResponse.json({ ok: true });
     }
 

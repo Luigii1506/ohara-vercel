@@ -1,9 +1,9 @@
 /**
  * Juegos de Ohara chan — lo que comparten el servidor, la web pública y Studio (puro).
  *
- * Una partida (`ChestPlay`) sin jugar es una FICHA: sirve para el juego que el dueño tenga abierto, solo durante el live. Hay
- * juegos de una persona («Los dos cofres», «El expreso del tesoro») y de mesa, para varios a la vez (`table`: «Ohara chan
- * dice»; lib/chests/tables.ts). La compra que da la ficha, OBS y los premios son iguales para todos.
+ * Una partida (`ChestPlay`) sin jugar es un TURNO: lo trae sola cada compra de la fila del live (dueño 2026-12-27: «no necesito prender
+ * ningún juego ni dar fichas») y sirve para el juego que esté abierto, en ese live (lib/chests/turns.ts). Hay juegos de una persona («Los
+ * dos cofres», «El expreso del tesoro») y de mesa, para varios a la vez (`table`: «Ohara chan dice»; lib/chests/tables.ts).
  *
  * «Los dos cofres»: cada ronda hay dos y uno trae la llave; el primero vacío termina la partida. Un juego de una persona lo gana
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
@@ -333,9 +333,9 @@ export const CHEST_MODELS: { value: ChestModel; label: string }[] = [
 ];
 export const isChestModel = (value: unknown): value is ChestModel => value === "nueva" || value === "primera";
 
-/** purchase = compra · extra = regalada · tiebreak = desempate · link = link sin usuario (dueño 2026-12-26). */
+/** purchase = compra · extra = la dio el dueño · tiebreak = desempate · link = link sin usuario (dueño 2026-12-26). */
 export type ChestSource = "purchase" | "extra" | "tiebreak" | "link";
-/** Regaladas y links se juegan a cualquier hora; las de compra, solo durante el live (dueño 2026-12-26). */
+/** Las que da el dueño y los links se juegan a cualquier hora; las de compra, solo durante el live (dueño 2026-12-26). */
 export const playsAnytime = (source: string) => source !== "purchase";
 export type ChestStatus = "READY" | "PLAYING" | "DONE";
 export const isGiftSource = (value: unknown): value is "extra" | "tiebreak" => value === "extra" || value === "tiebreak";

@@ -16,7 +16,7 @@ type Text = { es: string; en: string };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number } }> = {
   dice: {
     name: { es: "Ohara chan dice", en: "Ohara chan Says" },
-    hint: { es: "Ohara chan baila y los cuatro repiten sus pasos. Se queda el último que no se equivoque.", en: "Ohara chan dances and all four copy her moves. The last one standing wins." },
+    hint: { es: "Ohara chan baila y sus pasos quedan en el pizarrón: apréndetelos antes de que se borren y repítelos. Se queda el último que no se equivoque.", en: "Ohara chan dances and her moves stay on the board: learn them before they are wiped, then repeat them. The last one standing wins." },
     goal: { es: "Se juega entre 4 personas del live. Gana la última que quede en pie.", en: "Four people from the live play together. The last one standing wins." },
     cover: "/juegos/dice/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "paso" : "pasos"}`, en: `${n} ${n === 1 ? "move" : "moves"}` }),
@@ -40,10 +40,10 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   haki: {
     name: { es: "Haki de armadura", en: "Armament Haki" },
-    hint: { es: "Te caen piedras del cielo: mantén el haki para que se rompan en tu cabeza. Pero tenerlo prendido te gasta la vida y no se recupera: actívalo en el último segundo.", en: "Rocks fall from the sky: hold your haki so they shatter on your head. Keeping it on drains your life and it never comes back, so turn it on at the last second." },
-    goal: { es: "Se juega entre 4 personas del live, a todos les caen las mismas piedras. Gana la última que quede en pie.", en: "Four people from the live play together and the same rocks fall on everyone. The last one standing wins." },
+    hint: { es: "Un barco pirata te dispara sus cañones: ponte dura con haki y la bala se hace pedazos en tu cabeza. Tenerlo prendido gasta vida y no se recupera: actívalo en el último instante y la bala le regresa al barco.", en: "A pirate ship fires its cannons at you: harden with haki and the cannonball shatters on your head. Keeping it on drains life that never comes back, so turn it on at the last instant and the ball flies back at the ship." },
+    goal: { es: "Se juega entre 4 personas del live, a todos les disparan lo mismo. Gana la última que quede en pie.", en: "Four people from the live play together and everyone gets the same shots. The last one standing wins." },
     cover: "/juegos/haki/portada.webp",
-    score: (n) => ({ es: `${n} ${n === 1 ? "piedra parada" : "piedras paradas"}`, en: `${n} ${n === 1 ? "rock blocked" : "rocks blocked"}` }),
+    score: (n) => ({ es: `${n} ${n === 1 ? "bala parada" : "balas paradas"}`, en: `${n} ${n === 1 ? "ball blocked" : "balls blocked"}` }),
     table: { min: 2, max: 4 },
   },
   tren: {
@@ -95,10 +95,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Sube de nivel cada pocos segundos y casi sin faroles. Durar 3 minutos ya es mucho." },
   ],
   dice: [
-    { value: 1, label: "Fácil", hint: "Un solo patrón que crece un paso cada ronda, sin prisa." },
-    { value: 2, label: "Normal", hint: "El mismo patrón que crece, pero cada vez más rápido y con menos tiempo." },
-    { value: 3, label: "Difícil", hint: "Cada ronda es un patrón nuevo, cada vez más largo y más rápido." },
-    { value: 4, label: "Extremo", hint: "Patrones nuevos y largos desde el principio, muy rápidos y con poco tiempo." },
+    { value: 1, label: "Fácil", hint: "El mismo patrón, que crece un paso cada ronda. El pizarrón se queda un buen rato." },
+    { value: 2, label: "Normal", hint: "Como el original: el mismo patrón crece de 2 en 2 (4, 6, 8…) y cada vez más rápido." },
+    { value: 3, label: "Difícil", hint: "Cada ronda es un patrón nuevo, cada vez más largo, y el pizarrón se borra más pronto." },
+    { value: 4, label: "Extremo", hint: "Patrones nuevos y largos desde el principio, y casi no da tiempo de ver el pizarrón." },
   ],
   domino: [
     { value: 1, label: "Fácil", hint: "Puro tocar, como el original: 10 segundos y gana la fila más larga." },
@@ -113,10 +113,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "100 tesoros, como el «muy difícil» del original: la ráfaga final va a 5 por segundo." },
   ],
   haki: [
-    { value: 1, label: "Fácil", hint: "Las piedras tardan en caer y hay respiro entre una y otra. Casi nunca caen dos seguidas." },
+    { value: 1, label: "Fácil", hint: "Las balas tardan en caer y hay respiro entre una y otra. Casi nunca caen dos seguidas." },
     { value: 2, label: "Normal", hint: "Como el original: cada vez más seguido y más rápido, y a veces dos casi juntas." },
-    { value: 3, label: "Difícil", hint: "Rápidas desde el principio y seguido dos piedras casi juntas." },
-    { value: 4, label: "Extremo", hint: "Casi sin respiro: piedras muy rápidas y dobles todo el tiempo." },
+    { value: 3, label: "Difícil", hint: "Rápidas desde el principio y seguido dos o tres balas casi juntas." },
+    { value: 4, label: "Extremo", hint: "Casi sin respiro: balas muy rápidas, dobles y triples todo el tiempo." },
   ],
   cofres: [
     { value: 0, label: "Clásico", hint: "Dos cofres y uno trae la llave: 50/50, pura suerte." },

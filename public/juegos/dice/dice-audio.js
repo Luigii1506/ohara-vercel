@@ -11,6 +11,8 @@ s.melodia((at) => { // tambores de cubierta y una flauta
   return 0.165;
 });
 export function paso(m, mine = false) { if (!s.listo) return; const t = s.hora, f = hz(NOTA[m]); nota(f, t, 0.3, mine ? 0.26 : 0.2, "triangle"); nota(f * 2, t, 0.16, 0.07, "square"); nota(130, t, 0.12, 0.35, "sine", undefined, 55); }
+/** El gis en la pizarra. */
+export function gis() { if (!s.listo) return; const t = s.hora; soplo(t, 0.07, 0.16, 5200, 3600); soplo(t + 0.09, 0.09, 0.13, 4600, 6200); }
 export function efecto(name) {
   if (!s.listo) return; const t = s.hora, up = (list, gap, len, vol, type = "triangle", d = 0) => list.forEach((n, i) => n && nota(hz(n), t + d + i * gap, len, vol, type));
   if (name === "mal") { nota(190, t, 0.35, 0.3, "sawtooth", undefined, 70); soplo(t, 0.25, 0.25, 900, 200); }

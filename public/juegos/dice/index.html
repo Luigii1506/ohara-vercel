@@ -21,7 +21,6 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #say{min-height:50px;display:flex;align-items:center;gap:11px;padding:6px 14px;border-radius:14px;background:#0d2340e8;border:2px solid var(--gold);font:400 24px/1.05 var(--fat);position:relative;overflow:hidden}
 #say small{margin-left:auto;font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:pre;text-align:right}
 #say.tu{background:var(--gold);color:var(--ink);border-color:#fff}#say.tu small{color:var(--ink)}
-#say i{position:absolute;left:0;bottom:0;height:6px;width:100%;background:var(--red);transform-origin:left;transform:scaleX(var(--p,0))}
 #mute{grid-column:2;pointer-events:auto;width:50px;height:50px;border-radius:14px;background:#0d2340e8;border:2px solid #ffffff50;display:grid;place-items:center}#mute svg{width:23px}#mute.off .on,#mute:not(.off) .no{display:none}
 .tag{position:fixed;z-index:1;left:0;top:0;width:var(--w,88px);display:grid;justify-items:center;gap:3px;padding:5px 4px 6px;border-radius:12px;background:#0d2340e0;border:2px solid var(--c);pointer-events:none;text-align:center}
 .tag b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.2}
@@ -29,15 +28,13 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .tag .h{display:flex;gap:2px}.tag .h svg{width:17px;height:16px;fill:#ff5a62;stroke:#fff;stroke-width:1.500;transition:.3s}.tag .h svg.no{fill:#00000055;stroke:#ffffff60;transform:scale(.85)}
 .tag .d{width:86%;height:7px;border-radius:7px;background:#ffffff33;overflow:hidden}.tag .d i{display:block;height:100%;background:#fff;border-radius:7px;width:calc(var(--k,0)*100%);transition:width .12s}
 .tag.ok .d i{background:#6df09a}.tag.mal .d i{background:#ff5a62}.tag.out{opacity:.62;filter:grayscale(.8)}.tag.no{opacity:.75;border-style:dashed}
-#flecha{position:fixed;z-index:1;left:0;top:0;width:var(--f,92px);height:var(--f,92px);margin:calc(var(--f,92px)/-2);border-radius:26%;display:grid;place-items:center;border:4px solid #fff;box-shadow:0 5px 0 #0004;pointer-events:none}#flecha svg{width:66%;fill:#fff;stroke:#0003;stroke-width:.6}
-#flecha.va{animation:va .22s cubic-bezier(.2,1.9,.4,1)}@keyframes va{0%{transform:scale(.45)}}
 .r0 svg{transform:none}.r1 svg{transform:rotate(-90deg)}.r2 svg{transform:rotate(90deg)}.r3 svg{transform:rotate(180deg)}
 #cruz{position:fixed;z-index:2;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template:repeat(3,var(--cell))/repeat(3,var(--cell));gap:7px}
 #cruz button{border-radius:26%;display:grid;place-items:center;border:3px solid #fff;box-shadow:inset 0 3px 0 #ffffff66,0 6px 0 #0d234099;transition:transform .06s,filter .15s,opacity .15s}#cruz button svg{width:62%;fill:#fff}
 #cruz .r0{grid-area:1/2;background:var(--c0)}#cruz .r1{grid-area:2/1;background:var(--c1)}#cruz .r2{grid-area:2/3;background:var(--c2)}#cruz .r3{grid-area:3/2;background:var(--c3)}
 #cruz button.on{transform:translateY(5px) scale(.95);filter:brightness(1.25)}#cruz.no button{opacity:.42;filter:saturate(.5)}
 #paso{grid-area:2/2;display:grid;place-items:center;align-content:center;border-radius:50%;background:#0d2340e0;border:3px solid #ffffff70;font:400 calc(var(--cell)*.34)/1 var(--fat);font-variant-numeric:tabular-nums}
-#big{position:fixed;z-index:3;inset:21% 8px auto;text-align:center;pointer-events:none;font:400 clamp(38px,min(14vw,15vh),96px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.15em var(--ink);paint-order:stroke fill;text-wrap:balance}
+#big{position:fixed;z-index:3;inset:31% 8px auto;text-align:center;pointer-events:none;font:400 clamp(38px,min(14vw,15vh),96px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.15em var(--ink);paint-order:stroke fill;text-wrap:balance}
 #big.mal{color:#ff6a66}#big.show{animation:big var(--t,1.300s) both}@keyframes big{0%{transform:scale(.3);opacity:0}14%{transform:scale(1.1);opacity:1}24%,78%{transform:none;opacity:1}100%{opacity:0}}
 #panel{position:fixed;z-index:2;left:50%;bottom:0;transform:translateX(-50%);width:min(480px,100%);display:grid;gap:9px;padding:14px 16px calc(16px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#0d2340f2;border-top:3px solid var(--gold)}
 #panel h2{margin:0;font:400 27px/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance}#panel p{margin:0;text-align:center;font-size:15px;text-wrap:balance}
@@ -51,19 +48,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 var(--fat);color:var(--gold);text-wrap:balance}#load p{margin:0;font-size:18px;max-width:30ch;text-wrap:balance}#bar{width:210px;height:12px;border-radius:9px;background:#ffffff26;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
 #pausa{position:fixed;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0d2340b8;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
 .ver #mute{display:none}
-@media(min-aspect-ratio:1/1){:root{--cell:min(11.5vw,25vh,122px)}#cruz{left:auto;right:calc(22px + env(safe-area-inset-right));bottom:auto;top:54%;transform:translateY(-50%)}#panel{left:auto;right:0;bottom:0;transform:none;width:min(400px,44vw);max-height:calc(100% - 70px);border-radius:22px 0 0 0;border-left:3px solid var(--gold)}#big{right:36vw}.tag b{font-size:15px}#say{max-width:560px}#espera{right:38vw}.ver #big{right:8px}}
+@media(min-aspect-ratio:1/1){:root{--cell:min(11.5vw,25vh,122px)}#cruz{left:auto;right:calc(22px + env(safe-area-inset-right));bottom:auto;top:54%;transform:translateY(-50%)}#panel{left:auto;right:0;bottom:0;transform:none;width:min(400px,44vw);max-height:calc(100% - 70px);border-radius:22px 0 0 0;border-left:3px solid var(--gold)}#big{right:24vw;top:43%}.tag b{font-size:15px}#say{max-width:min(560px,34vw)}#espera{right:38vw}.ver #big{right:8px}}
 @media(max-height:480px){#say{min-height:44px;font-size:20px}#mute{width:44px;height:44px}.row{padding:3px 10px 3px 4px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:46px;padding:8px;font-size:20px}.premio img{height:40px}#espera{top:62px}}
 @media(min-aspect-ratio:1/1){.ver #say{min-height:42px;font-size:21px;max-width:none}.ver #espera{right:12px;top:60px;display:flex;justify-content:space-between;align-items:flex-start}.ver #espera .premio{max-width:27%;padding:6px 9px;overflow-wrap:anywhere}}
-@media(prefers-reduced-motion:reduce){#flecha.va{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
-<div id="top"><div id="say" aria-live="polite" hidden><span></span><small></small><i></i></div><button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
+<div id="top"><div id="say" aria-live="polite" hidden><span></span><small></small></div><button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
 <div id="espera" hidden></div>
 <div id="tags"></div>
-<div id="flecha" hidden><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 12.500H8V21h8v-8.500h5.500z"/></svg></div>
 <div id="big" hidden></div>
 <div id="cruz" hidden></div>
 <section id="panel" hidden></section>

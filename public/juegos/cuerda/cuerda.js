@@ -228,7 +228,7 @@ function move(dt, t, ms) {
     if (was > 0 && g.y === 0) { mundo.humo(V(laneX(i), 0.05, 0.1), 2, { size: 0.42, color: "arena", up: 0.4, spread: 1, vida: 0.35, alpha: 0.75 }); g.baja = 1; if (own) audio.efecto("cae"); }
     g.root.position.set(laneX(i), g.y, 0); g.root.rotation.set(0, yaw * 0.72, 0); if (!ended && v?.phase === "play") g.anima("idle"); if (j && g.y > 0 && v?.phase === "play") g.cara("happy", 0.12); g.update(dt);
     const air = Math.min(1, g.y / 0.4); g.sube += (air - g.sube) * Math.min(1, dt * 22); g.baja = Math.max(0, (g.baja ?? 0) - dt * 6); const k = g.sube;
-    if (k > 0.02) { turn(g, "upperL", Z, 1.35 * k); turn(g, "upperR", Z, -1.35 * k); turn(g, "foreL", Z, 0.4 * k); turn(g, "foreR", Z, -0.4 * k); turn(g, "thighL", Z, 0.55 * k); turn(g, "thighR", Z, -0.55 * k); turn(g, "shinL", Z, -0.5 * k); turn(g, "shinR", Z, 0.5 * k); turn(g, "thighL", X, -0.3 * k); turn(g, "shinL", X, 0.35 * k); }
+    if (k > 0.02) { turn(g, "upperL", Z, 0.7 * k); turn(g, "upperR", Z, -0.7 * k); } // salto sencillo: los pies derechitos, solo levanta los brazos
     if (g.baja > 0.02) { const b = Math.sin(g.baja * Math.PI); turn(g, "upperL", Z, 0.5 * b); turn(g, "upperR", Z, -0.5 * b); turn(g, "head", X, 0.14 * b); }
     sh.visible = true; sh.position.x = laneX(i); sh.scale.setScalar(1 - Math.min(0.5, g.y * 0.4)); sh.material.opacity = 0.42 - Math.min(0.22, g.y * 0.2);
     if (i === me()) { mio.visible = !ended && (!v || alive(p)); mio.position.set(laneX(i), 0.016, 0); }

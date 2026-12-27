@@ -53,8 +53,8 @@ export function crearMano({ grad, color, lado = 1 }) {
   const dedos = DEDOS.map(() => pon(tubo(lado))), pulgar = pon(tubo(lado));
   // Pulsera de gladiador: oro con su franja de color
   const oro = new THREE.MeshToonMaterial({ gradientMap: grad, color: "#f7c13a" }), franja = new THREE.MeshToonMaterial({ gradientMap: grad, color });
-  pon(new THREE.CylinderGeometry(0.4, 0.36, 0.42, 30).translate(0, -0.42, 0), franja); for (const [y, r] of [[-0.2, 0.41], [-0.62, 0.37]]) pon(new THREE.TorusGeometry(r, 0.06, 10, 34).rotateX(Math.PI / 2).translate(0, y, 0), oro);
-  pon(new THREE.OctahedronGeometry(0.13).scale(1, 1.25, 0.6).translate(0, -0.41, 0.4), oro);
+  pon(new THREE.CylinderGeometry(0.35, 0.31, 0.34, 30).translate(0, -0.42, 0), franja); for (const [y, r] of [[-0.24, 0.36], [-0.6, 0.32]]) pon(new THREE.TorusGeometry(r, 0.05, 10, 34).rotateX(Math.PI / 2).translate(0, y, 0), oro);
+  pon(new THREE.OctahedronGeometry(0.11).scale(1, 1.25, 0.6).translate(0, -0.41, 0.34), oro);
 
   const w = [1, 0, 0], v = [0, 0, 0], puntos = Array.from({ length: N + 1 }, () => V()), ctrl = Array.from({ length: 4 }, () => V()), curva = new THREE.CatmullRomCurve3(ctrl); let sena = 0, snip = 0, late = 0, puff = 0, vp = 0;
   const dato = (f) => w.reduce((t, k, i) => t + k * f(SENAS[i]), 0);
@@ -71,7 +71,7 @@ export function crearMano({ grad, color, lado = 1 }) {
     root, haki: 0, color: uRim.value, mallas,
     get sena() { return sena; },
     /** Cambia de seña: los dedos llegan con resorte. `golpe` = un brinquito de tamaño. */
-    haz(n, golpe = true) { if (n === sena) return false; sena = n; if (golpe) vp = 5; return true; },
+    haz(n, golpe = true) { if (n === sena) return false; sena = n; if (golpe) vp = 3.4; return true; },
     /** De golpe, sin animación (al volver a entrar). */
     pon(n) { sena = n; w.fill(0); w[n] = 1; v.fill(0); dibuja(); },
     tijeretea(k) { snip = k; }, late(k) { late = k; }, crece(k) { vp = Math.max(vp, k); },

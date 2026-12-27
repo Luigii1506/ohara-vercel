@@ -17,7 +17,7 @@ s.melodia((at) => {
   if (modo === "suave" && q % 2 === 0) nota(hz(CHORD[bar][(q / 2) % 3] + 12), at, paso * 3, 0.07, "sine", m);
   return paso;
 });
-export function efecto(name, v = 1) {
+export function efecto(name, v = 1, lleno = 0) {
   if (!s.listo) return; const t = s.hora, up = (list, gap, len, vol, type = "triangle", d = 0) => list.forEach((n, i) => n && nota(hz(n), t + d + i * gap, len, vol, type));
   const bum = (vol = 0.6, d = 0) => { nota(120, t + d, 0.6, vol, "sine", undefined, 32); nota(210, t + d, 0.16, vol * 0.5, "square", undefined, 50); soplo(t + d, 0.4, vol * 0.7, 1800, 160); };
   if (name === "pala") { soplo(t, 0.1, 0.3 * v, 1500, 500); nota(190, t, 0.07, 0.16 * v, "triangle", undefined, 90); soplo(t + 0.13, 0.22, 0.2 * v, 700, 2600); }
@@ -26,8 +26,9 @@ export function efecto(name, v = 1) {
   if (name === "caliente") up([69, 74, 78], 0.075, 0.26, 0.15 * v, "triangle");
   if (name === "arde") { up([69, 74, 78, 81, 86], 0.055, 0.3, 0.13 * v, "square"); soplo(t, 0.5, 0.2 * v, 500, 2600); }
   if (name === "cofre") { bum(0.4); up([62, 66, 69, 74, 78, 81, 86], 0.05, 0.7, 0.13, "square", 0.05); up([50, 57, 62], 0, 1.2, 0.08, "sawtooth"); }
-  if (name === "clava") { nota(230, t, 0.09, 0.22 * v, "square", undefined, 120); soplo(t, 0.08, 0.26 * v, 1200, 400); nota(hz(74 + Math.min(12, v * 2)), t + 0.02, 0.1, 0.07); }
-  if (name === "mia") up([74, 78], 0.05, 0.12, 0.13, "square");
+  if (name === "clava") { nota(230, t, 0.09, 0.22 * v, "square", undefined, 120); soplo(t, 0.08, 0.26 * v, 1200, 400); nota(hz(67 + Math.round(lleno * 19)), t + 0.02, 0.12, 0.09 * v); } // sube de tono conforme se llena
+  if (name === "mia") up([74, 78, 81], 0.05, 0.12, 0.13 * v, "square");
+  if (name === "mecha") { nota(300, t, 0.6, 0.08 * v, "sine", undefined, 900); soplo(t, 1, 0.12 * v, 7200, 5200); }
   if (name === "abanica") { soplo(t, 0.2, 0.22 * v, 700, 3200); soplo(t + 0.1, 0.16, 0.12 * v, 2800, 700); }
   if (name === "golpe") { nota(880, t, 0.5, 0.14 * v, "triangle", undefined, 700); nota(1320, t, 0.35, 0.07 * v, "sine"); nota(150, t, 0.24, 0.5 * v, "sine", undefined, 44); soplo(t, 0.1, 0.34 * v, 2600, 600); }
   if (name === "vuela") nota(420, t, 0.42, 0.09 * v, "sine", undefined, 1100);

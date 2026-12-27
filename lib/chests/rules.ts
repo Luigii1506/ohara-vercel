@@ -56,7 +56,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   carta: {
     name: { es: "La carta enterrada", en: "The Buried Card" },
-    hint: { es: "Hay una carta enterrada en la isla: corre, escarba y la bandera te dice qué tan cerca estás. O dale un palazo a quien se te adelante.", en: "There's a card buried on the island: run, dig, and the flag tells you how close you are. Or whack whoever gets ahead of you." },
+    hint: { es: "Hay una carta enterrada en la isla: corre, escarba y la bandera te dice qué tan cerca estás. Cuando sale el cofre empieza la batalla: llena tu barra, da palazos y avienta bombas.", en: "There's a card buried on the island: run, dig, and the flag tells you how close you are. Once the chest is out, the battle begins: fill your bar, swing your shovel and throw bombs." },
     goal: { es: "Se juega entre 4 personas del live en la misma isla. Gana quien saque más cartas.", en: "Four people from the live share the same island. Whoever digs up the most cards wins." },
     cover: "/juegos/carta/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "carta" : "cartas"}`, en: `${n} ${n === 1 ? "card" : "cards"}` }),
@@ -170,10 +170,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Dos vueltas para calentar y se vuelve loca: trucos todo el tiempo y casi dos vueltas por segundo." },
   ],
   carta: [
-    { value: 1, label: "Fácil", hint: "Isla chica, 4 paladas para sacar el cofre y casi sin bombas. Robin da la primera pista a los 24 segundos." },
-    { value: 2, label: "Normal", hint: "5 paladas al cofre y 4 bombas escondidas. Robin da la primera pista a los 34 segundos." },
-    { value: 3, label: "Difícil", hint: "Isla grande, 6 paladas y 8 bombas. Las banderas se borran a los 8 segundos: hay que acordarse." },
-    { value: 4, label: "Extremo", hint: "La isla más grande, 7 paladas y 14 bombas. Las banderas duran 3 segundos y medio y Robin tarda un minuto en ayudar." },
+    { value: 1, label: "Fácil", hint: "Isla chica. 10 paladas llenan la barra y se vacía despacio. Robin da la primera pista a los 30 segundos." },
+    { value: 2, label: "Normal", hint: "Isla grande. 12 paladas llenan la barra. Robin da la primera pista a los 40 segundos." },
+    { value: 3, label: "Difícil", hint: "Más isla, 14 paladas y la barra se vacía más rápido. Las banderas se borran a los 8 segundos: hay que acordarse." },
+    { value: 4, label: "Extremo", hint: "La isla más grande, 15 paladas y la barra se vacía volando. Las banderas duran 3 segundos y medio y Robin tarda casi un minuto en ayudar." },
   ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },

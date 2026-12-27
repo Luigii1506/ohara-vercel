@@ -108,6 +108,13 @@ export const PIEZAS = [
   { id: "doffy_lentes", ranura: "nariz", es: "Lentes de Doflamingo", en: "Doflamingo's glasses", tipo: "codigo", hueso: "head" },
   { id: "doffy_abrigo", ranura: "abrigo", es: "Abrigo de plumas rosas", en: "Pink feather coat", tipo: "codigo", hueso: "chest" },
   P("doffy_pantalon", "piernas", "Pantalón rosa", "Pink pants", { malla: "garp_pantalon", tono: "#ff9fc4" }),
+  // Buscador de tesoros
+  { id: "panuelo_pirata", ranura: "cabeza", es: "Pañoleta pirata", en: "Pirate bandana", tipo: "codigo", hueso: "head" },
+  // Nico Robin
+  { id: "pelo_robin", ranura: "pelo", es: "Pelo negro largo", en: "Long black hair", tipo: "codigo", hueso: "head" },
+  { id: "robin_sombrero", ranura: "cabeza", es: "Sombrero morado", en: "Purple hat", tipo: "codigo", hueso: "head" },
+  P("robin_abrigo", "abrigo", "Abrigo morado", "Purple coat", { malla: "garp_capa", tono: "#b98cf0" }),
+  P("robin_pantalon", "piernas", "Pantalón morado", "Purple pants", { malla: "garp_pantalon", tono: "#8f78d8" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -121,6 +128,8 @@ export const TRAJES = {
   sabo: { es: "Sabo", en: "Sabo", ropa: ["pelo_sabo", "sabo_sombrero", "sabo_cicatriz", "garp_traje", "sabo_saco", "sabo_corbata", "garp_cinturon", "garp_pantalon", "botas_negras"] },
   gladiador: { es: "Gladiador", en: "Gladiator", ropa: ["glad_casco", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   doflamingo: { es: "Doflamingo", en: "Doflamingo", ropa: ["pelo_doffy", "doffy_lentes", "doffy_abrigo", "faja_amarilla", "doffy_pantalon", "botas_negras"] },
+  explorador: { es: "Buscador de tesoros", en: "Treasure hunter", ropa: ["panuelo_pirata", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
+  robin: { es: "Nico Robin", en: "Nico Robin", ropa: ["pelo_robin", "robin_sombrero", "robin_abrigo", "garp_cinturon", "robin_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

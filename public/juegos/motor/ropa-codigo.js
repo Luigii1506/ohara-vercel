@@ -76,4 +76,28 @@ export const CODIGO = {
     const a1 = [], a2 = []; for (let r = 0; r < 6; r++) { const n = 13 + r, y = 0.5 - r * 0.15; for (let i = 0; i < n; i++) { const k = i / (n - 1), a = 0.62 + k * (6.283 - 1.24), w = 0.42 + r * 0.055; (((i + r) % 2) ? a1 : a2).push(mechon([Math.sin(a) * w * 0.8, y + 0.08, Math.cos(a) * w * 0.72], [Math.sin(a) * (w + 0.17), y + 0.04, Math.cos(a) * (w + 0.14)], [Math.sin(a + 0.12) * (w + 0.16), y - 0.24, Math.cos(a + 0.12) * (w + 0.13)], 0.125, 0.6)); } }
     pon(junta(a1), "#ff86b8", 0.024); pon(junta(a2), "#ffb1d2", 0.024);
   },
+  // ---------- Buscador de tesoros: la pañoleta del color de quien juega (desde arriba se sabe quién es quién) ----------
+  panuelo_pirata(pon) {
+    const t = -0.3, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), k = 1.075, cap = new THREE.SphereGeometry(1, 40, 22, 0, 6.2832, 0, 1.42).scale(0.69 * k, 0.54 * k, 0.6 * k).translate(0, HEAD[1], 0), a = 1.42, y = Math.cos(a) * 0.54 * k, r = Math.sin(a);
+    pon(gira(cap), "jugador", 0.032); pon(gira(new THREE.TorusGeometry(1, 0.062, 10, 48).rotateX(Math.PI / 2).scale(0.69 * k * r, 1, 0.6 * k * r).translate(0, HEAD[1] + y, 0)), "jugador", 0.022);
+const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto), n = V(q[0] / 0.476, (q[1] - HEAD[1]) / 0.29, q[2] / 0.36).normalize(), z = V(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize(), m = new THREE.Matrix4().makeBasis(V(0, 0, 0).crossVectors(z, n), z, n).setPosition(...q); return g.applyMatrix4(m); }; // pegado a la tela, viendo para afuera
+    // La calavera (enfrente, arriba) y los pliegues que van al nudo
+    const hueso = (r) => [new THREE.CapsuleGeometry(0.034, 0.44, 4, 10), ...[-1, 1].flatMap((s) => [-1, 1].map((x) => new THREE.SphereGeometry(0.05, 10, 8).translate(x * 0.036, s * 0.25, 0)))].map((g) => g.scale(1, 1, 0.5).rotateZ(r).translate(0, -0.03, 0));
+    pon(gira(junta([...hueso(1.05), ...hueso(-1.05)].map((g) => enDomo(g, 0, 33, 1.0)))), "#ffffff", 0.012);
+    pon(gira(junta([new THREE.SphereGeometry(0.155, 20, 14).scale(1, 0.92, 0.42).translate(0, 0.03, 0.02), new THREE.CapsuleGeometry(0.06, 0.08, 4, 10).rotateZ(Math.PI / 2).scale(1, 1, 0.5).translate(0, -0.12, 0.02)].map((g) => enDomo(g, 0, 33)))), "#ffffff", 0.014);
+    pon(gira(junta([-1, 1].map((x) => new THREE.SphereGeometry(0.042, 12, 8).scale(1, 1.12, 0.4).translate(x * 0.062, 0.02, 0.078)).concat(new THREE.SphereGeometry(0.018, 8, 6).scale(1, 1, 0.5).translate(0, -0.045, 0.08)).map((g) => enDomo(g, 0, 33)))), "#1b1720", 0);
+    pon(gira(junta([-62, -24, 24, 62].map((x) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[180 + x * 0.12, 14], [180 + x * 0.5, 34], [180 + x * 0.9, 52], [180 + x * 1.15, 62]].map(([az, el]) => V(...enCabeza(az, el, k * 1.004)))), 16, 0.013, 6)))), "#2a1220", 0);
+    const z = -0.6 * k * r - 0.03, Y = HEAD[1] + y; pon(gira(junta([new THREE.SphereGeometry(0.13, 14, 10).scale(1, 1, 0.8).translate(0, Y, z), mechon([0.03, Y, z], [0.3, Y + 0.06, z - 0.22], [0.4, Y - 0.38, z - 0.3], 0.15, 0.3), mechon([-0.03, Y, z], [-0.26, Y + 0.16, z - 0.26], [-0.52, Y - 0.16, z - 0.36], 0.15, 0.3)])), "jugador", 0.022);
+  },
+  // ---------- Nico Robin ----------
+  pelo_robin(pon) {
+    const list = [casco(1.05)]; for (const [az, x] of [[74, 1], [98, 0], [124, 1], [152, 0], [180, 1], [-152, 0], [-124, 1], [-98, 0], [-74, 1]]) { const a = enCabeza(az, 8, 0.98), b = enCabeza(az, -30, 1.22), c = enCabeza(az + (x ? 5 : -5), -40, 1.05); list.push(mechon(a, [b[0], 0.72, b[2] - 0.04], [c[0] * 0.98, 0.02 + (x ? 0 : 0.08), Math.min(c[2], -0.1) - 0.14], 0.19, 0.55)); }
+    for (const [az, to] of [[-38, -44], [-20, -23], [-3, -3], [14, 17], [32, 38]]) list.push(mechon(enCabeza(az, 58, 0.99), enCabeza((az + to) / 2, 42, 1.12), enCabeza(to, 15, 1.06), 0.125)); // fleco derechito
+    pon(junta(list), "#262238", 0.028);
+  },
+  robin_sombrero(pon) {
+    const tilt = -0.14, crown = new THREE.SphereGeometry(1, 36, 24, 0, 6.29, 0, 1.72), p = crown.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), dent = Math.max(0, y - 0.55) * Math.exp(-x * x * 9) * 0.6; p.setXYZ(i, x * 0.58 * (1 - Math.max(0, y) * 0.1), 1.46 + y * 0.5 - dent, z * 0.55); } crown.computeVertexNormals();
+    pon(giraX(crown, tilt), "#8a5cc9", 0.034); pon(giraX(ala(0.5, 1.0, 1.45, (a) => 0.4 * Math.sin(a) ** 2 - 0.04 * Math.cos(a), 0.92), tilt), "#8a5cc9", 0.03); pon(giraX(new THREE.CylinderGeometry(0.6, 0.625, 0.13, 40, 1, true).scale(1, 1, 0.945).translate(0, 1.55, 0), tilt), "#fff4e4", 0.014);
+    const flor = [new THREE.SphereGeometry(0.06, 10, 8).translate(0.3, 1.58, 0.53)]; for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; flor.push(new THREE.SphereGeometry(0.075, 10, 8).scale(1, 1, 0.45).translate(0.3 + Math.cos(a) * 0.1, 1.58 + Math.sin(a) * 0.1, 0.51)); } pon(giraX(junta(flor.slice(1)), tilt), "#ff8fc0", 0.014); pon(giraX(flor[0], tilt), "#ffd23a", 0.01);
+  },
 };

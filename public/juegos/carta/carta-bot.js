@@ -1,0 +1,29 @@
+// Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona: las banderas de todos, los rivales y el cofre.
+import * as R from "./carta-reglas.js";
+const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** `listo` 0–1: qué tan bien lee las banderas y qué tan rápido reacciona. Regresa `piensa(vista, hora)` → { d, e, g } o null (nada nuevo). */
+export function crearBot(seat, listo = 0.6, azar = Math.random) {
+  let meta = null, sig = 0, sabe = "", antes = -2, terco = 0;
+  /** Un punto que cuadra con las banderas que recuerda; si no hay, el que menos se equivoca. */
+  function busca(s, me) {
+    const c = R.NIVEL[s.level], hoyos = s.hoyos.filter((h) => h.k >= 0 && h.k < 4 && azar() < 0.55 + listo * 0.45), lim = [0, ...c.bandas, 99]; let best = null, cost = Infinity;
+    for (let i = 0; i < 70; i++) {
+      const a = azar() * 6.283, l = Math.sqrt(azar()) * (s.r - 0.6), q = { x: Math.cos(a) * l, z: Math.sin(a) * l }; let mal = 0;
+      for (const h of hoyos) { const d = lejos(h, q), k = 3 - h.k; mal += Math.max(0, lim[k] - d, d - lim[k + 1]); }
+      if (s.zona) mal += Math.max(0, lejos(s.zona, q) - s.zona.r) * 2; if (s.hoyos.some((h) => lejos(h, q) < R.SEPARA)) mal += 3;
+      const v = mal * (1.5 + listo * 3) + lejos(q, me) * 0.28 + azar() * (1.4 - listo); if (v < cost) { cost = v; best = q; }
+    }
+    return best;
+  }
+  return function piensa(s, t) {
+    const p = s.players[seat]; if (s.phase !== "play" || !R.vivo(p) || t < s.wait + 250 || t < sig) return null; if (t < p.t && !p.e) return null; if (p.e) return null;
+    const me = R.donde(p, t, s.r), key = `${s.carta}.${s.heat}.${s.hoyos.length}.${Boolean(s.f)}.${s.zona?.n}`;
+    if (key !== sabe) { sabe = key; meta = null; sig = t + 160 + azar() * (420 - listo * 260); return antes < 0 ? null : ((antes = -1), { d: -1 }); }
+    const rival = R.puedePegar(p, t) ? R.alcance(s, seat, t) : -1, prisa = Boolean(s.f);
+    if (rival >= 0 && azar() < (prisa ? 0.10 + listo * 0.12 : 0.012 + listo * 0.012)) { sig = t + 300; antes = -1; return { d: -1, g: 1 }; }
+    if (!meta || t > terco) { meta = s.f ? { x: s.f.x, z: s.f.z } : busca(s, me); terco = t + 4200; }
+    const d = lejos(meta, me), llega = s.f ? R.ALCANCE_COFRE - 0.35 : R.ADELANTE + 0.12;
+    if (d <= llega) { sig = t + (s.f ? 40 : 90) + azar() * (160 - listo * 100); const giro = R.rumbo(meta.x - me.x, meta.z - me.z); antes = -1; meta = s.f ? meta : null; return { d: -1, e: 1, f: giro }; }
+    const w = R.rumbo(meta.x - me.x, meta.z - me.z); if (w === antes) return null; antes = w; sig = t + 80; return { d: w };
+  };
+}

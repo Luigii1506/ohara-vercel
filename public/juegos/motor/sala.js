@@ -34,7 +34,8 @@ export const avisos = ({ T, stop, fuera }) => (what) => {
   document.getElementById("back").before(again);
 };
 
-export async function entrar(token, { estado, aviso }) {
+/** `ligero(d)` = llegó solo un pedacito (alguien caminó): lo usan los juegos cuyas reglas traen `ligero`. */
+export async function entrar(token, { estado, aviso, ligero }) {
   let base = null, ws = null, offset = 0, best = Infinity, tries = 0, seen = false, over = false, oido = 0;
   while (!base) { try { base = (await (await fetch("/api/juegos/sala", { cache: "no-store" })).json()).url; if (!base) return aviso("no-existe"); } catch { aviso("sin-internet"); await wait(2000); } }
   let room, prueba, lugar; try { ({ r: room, p: prueba, k: lugar } = JSON.parse(atob(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")))); } catch { return aviso("no-existe"); }
@@ -54,6 +55,7 @@ export async function entrar(token, { estado, aviso }) {
     mine.onmessage = (e) => {
       const m = JSON.parse(e.data), now = Date.now(); oido = now;
       if (m.t === "p") { const trip = now - m.c; if (trip < best) { best = trip; offset = m.s + trip / 2 - now; } return; }
+      if (m.t === "v") return ligero?.(m.d);
       if (m.t !== "s") return;
       if (lugar && m.me < 0) { over = true; mine.close(); return aviso(prueba ? "viejo" : "sin-lugar"); } // ese lugar ya tiene otra llave
       if (best === Infinity) offset = m.now - now; seen = true; estado(m);

@@ -125,6 +125,19 @@ export default function RulesClient() {
                     <b className="font-semibold text-st-text">Si caen a la vez:</b> los últimos juegan un desempate de 30 segundos solo ellos, hasta 3 veces. A los 90 segundos se acaba: gana quien tenga más vida.
                   </p>
                 </>
+              ) : game === "cuerda" ? (
+                <>
+                  <p className="text-sm text-st-text">
+                    Ace y Sabo giran la cuerda y a las cuatro les pasa a la misma hora. Un botón: tocar = brinquito, mantener = más alto y más tiempo en el aire. Una sola vida: a quien le toque el fuego sale volando al mar. Las primeras vueltas son lentas; después cada una dura distinto y el fuego cambia de color conforme se apura. Gana la última en pie.
+                  </p>
+                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
+                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
+                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
+                  </Choice>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si caen a la vez:</b> las últimas saltan un desempate solo ellas (empieza ya rápido), hasta 3 veces.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (

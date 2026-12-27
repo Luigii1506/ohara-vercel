@@ -1,0 +1,56 @@
+// Piezas de ropa hechas con código (sin bajar nada): sombreros, pelo y collares. Las pone motor/ropa.js con `tipo: "codigo"`.
+// Cada una recibe `pon(geometría, color, contorno)` y arma la pieza en las medidas del modelo: piso en y = −0.5, centro de la cabeza en
+// y = 1.08 (0.69 de ancho, 0.54 de alto, 0.6 de fondo), cuello en y = 0.58 y el frente hacia +z.
+import * as THREE from "three";
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z), HEAD = [0, 1.08, 0];
+/** Un mechón: un cono curvo que sale de `a` y termina en punta en `c`. */
+function mechon(a, b, c, r, flat = 0.6) {
+  const curve = new THREE.QuadraticBezierCurve3(V(...a), V(...b), V(...c)), N = 9, M = 9, pos = [], idx = [], p = V(0, 0, 0), t = V(0, 0, 0), s = V(0, 0, 0), u = V(0, 0, 0), out = V(a[0], a[1] - HEAD[1], a[2]).normalize();
+  for (let i = 0; i <= N; i++) { const k = i / N, w = r * Math.sin(Math.PI * Math.min(1, 0.32 + k * 0.68)); curve.getPoint(k, p); curve.getTangent(k, t); s.crossVectors(t, out).normalize(); u.crossVectors(s, t).normalize(); for (let j = 0; j < M; j++) { const q = (j / M) * 6.28319, x = Math.cos(q) * w, y = Math.sin(q) * w * flat; pos.push(p.x + s.x * x + u.x * y, p.y + s.y * x + u.y * y, p.z + s.z * x + u.z * y); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * M + j, w = i * M + ((j + 1) % M); idx.push(q, q + M, w, w, q + M, w + M); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const n = g.attributes.normal, c0 = curve.getPoint(0.4), d = V(pos[4 * M * 3] - c0.x, pos[4 * M * 3 + 1] - c0.y, pos[4 * M * 3 + 2] - c0.z); if (d.dot(V(n.getX(4 * M), n.getY(4 * M), n.getZ(4 * M))) < 0) { idx.reverse(); g.setIndex(idx); g.computeVertexNormals(); }
+  return g;
+}
+export function junta(list) {
+  const pos = [], nor = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; for (const v of g.attributes.position.array) pos.push(v); for (const v of g.attributes.normal.array) nor.push(v); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); return g;
+}
+const enCabeza = (az, el, k = 1) => { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return [Math.sin(a) * Math.cos(e) * 0.69 * k, HEAD[1] + Math.sin(e) * 0.54 * k, Math.cos(a) * Math.cos(e) * 0.6 * k]; };
+/** Casco de pelo: la parte de atrás y de arriba de la cabeza (deja libre la cara). */
+function casco(k = 1.045) { const g = new THREE.SphereGeometry(1, 40, 28), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), face = Math.min(1, Math.max(0, (z - 0.12) * 4)) * Math.min(1, Math.max(0, (0.62 - y) * 6)), low = Math.min(1, Math.max(0, (-0.35 - y) * 5)), f = k - Math.max(face, low) * 0.16; p.setXYZ(i, x * 0.69 * f, HEAD[1] + y * 0.54 * f, z * 0.6 * f); } g.computeVertexNormals(); return g; }
+/** Ala de sombrero: disco con grosor, `alza(ángulo)` = cuánto se levanta la orilla. */
+function ala(r0, r1, y, alza, hondo = 1) { const N = 56, M = 8, g = new THREE.BufferGeometry(), pos = [], idx = [], put = (side) => { const base = pos.length / 3; for (let i = 0; i <= M; i++) for (let j = 0; j < N; j++) { const a = (j / N) * 6.28319, k = i / M, r = r0 + (r1 - r0) * k; pos.push(Math.sin(a) * r, y + alza(a) * k * k + side * 0.022 * (1 - k * 0.5), Math.cos(a) * r * hondo); } for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = base + i * N + j, w = base + i * N + ((j + 1) % N); side > 0 ? idx.push(q, q + N, w, w, q + N, w + N) : idx.push(q, w, q + N, w, w + N, q + N); } return base + M * N; }, top = put(1), bot = put(-1); for (let j = 0; j < N; j++) { const a = top + j, b = top + ((j + 1) % N), c = bot + j, d = bot + ((j + 1) % N); idx.push(a, c, b, b, c, d); } g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+const giraX = (g, a) => g.translate(0, -1.4, 0).rotateX(a).translate(0, 1.4, 0);
+
+export const CODIGO = {
+  // ---------- Ace ----------
+  pelo_ace(pon) {
+    const list = [casco(1.05)]; for (const [az, w] of [[58, 0], [84, 1], [112, 0], [142, 1], [172, 0], [-160, 1], [-130, 0], [-100, 1], [-72, 0], [-54, 1]]) list.push(mechon(enCabeza(az, -2, 0.98), enCabeza(az + (w ? 6 : -6), -26, 1.24), enCabeza(az + (w ? 14 : -12), -52, 1.16), 0.17));
+    for (const [az, to] of [[-34, -44], [-14, -26], [10, 20], [32, 46]]) list.push(mechon(enCabeza(az, 52, 0.99), enCabeza((az + to) / 2, 38, 1.14), enCabeza(to, 17, 1.09), 0.125));
+    pon(junta(list), "#23202b", 0.028);
+  },
+  ace_sombrero(pon) { // vaquero naranja, con sus dos caritas (la feliz y la enojada) y las cuentas rojas
+    const tilt = -0.1, crown = new THREE.SphereGeometry(1, 36, 24, 0, 6.29, 0, 1.72), p = crown.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), dent = Math.max(0, y - 0.55) * Math.exp(-x * x * 9) * 0.55; p.setXYZ(i, x * 0.6 * (1 - Math.max(0, y) * 0.1), 1.44 + y * 0.52 - dent, z * 0.56); } crown.computeVertexNormals();
+    pon(giraX(crown, tilt), "#f0832b", 0.034); pon(giraX(ala(0.5, 1.02, 1.44, (a) => 0.36 * Math.sin(a) ** 2 - 0.05 * Math.cos(a), 0.92), tilt), "#f0832b", 0.03);
+    const beads = []; for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283; beads.push(new THREE.SphereGeometry(0.058, 10, 8).translate(Math.sin(a) * 0.625, 1.545, Math.cos(a) * 0.585)); } pon(giraX(junta(beads), tilt), "#d92f2b", 0.016);
+    for (const s of [-1, 1]) { const x = s * 0.17, at = (g, z) => giraX(g.rotateX(-0.12).translate(x, 1.7, 0.555 + z), tilt); pon(at(new THREE.CylinderGeometry(0.135, 0.135, 0.05, 22).rotateX(Math.PI / 2), 0), "#58b7ec", 0.02);
+      const ink = [-1, 1].map((k) => new THREE.SphereGeometry(0.021, 8, 6).translate(k * 0.047, 0.03, 0)); ink.push(new THREE.TorusGeometry(0.062, 0.013, 6, 14, Math.PI).rotateZ(s < 0 ? Math.PI : 0).translate(0, s < 0 ? -0.018 : -0.082, 0)); pon(at(junta(ink), 0.032), "#1b1720", 0); }
+  },
+  ace_collar(pon) { const b = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; b.push(new THREE.SphereGeometry(0.062, 10, 8).translate(Math.sin(a) * 0.32, 0.55 - Math.max(0, Math.cos(a)) * 0.13, Math.cos(a) * 0.3 + 0.02)); } pon(junta(b), "#d92f2b", 0.018); },
+  // ---------- Sabo ----------
+  pelo_sabo(pon) {
+    const list = [casco(1.05)]; for (const [az, w] of [[62, 1], [90, 0], [120, 1], [150, 0], [180, 1], [-150, 0], [-120, 1], [-90, 0], [-62, 1]]) list.push(mechon(enCabeza(az, 4, 0.98), enCabeza(az + (w ? 5 : -5), -24, 1.3), enCabeza(az + (w ? 18 : -18), -34, 1.36), 0.17));
+    for (const [az, to] of [[-30, -48], [-8, -30], [12, 30], [34, 50]]) list.push(mechon(enCabeza(az, 54, 0.99), enCabeza((az + to) / 2, 36, 1.17), enCabeza(to, 12, 1.12), 0.14));
+    pon(junta(list), "#f6cf4e", 0.028);
+  },
+  sabo_sombrero(pon) { // de copa, con los goggles azules
+    const t = -0.06, body = new THREE.LatheGeometry([[0, 2.16], [0.5, 2.16], [0.56, 2.12], [0.53, 1.9], [0.5, 1.66], [0.53, 1.42], [0.56, 1.36]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 40);
+    pon(giraX(body, t), "#26283a", 0.034); pon(giraX(ala(0.46, 0.93, 1.42, (a) => 0.16 * Math.sin(a) ** 2, 0.92), t), "#26283a", 0.03);
+    pon(giraX(new THREE.CylinderGeometry(0.535, 0.55, 0.13, 40, 1, true).translate(0, 1.56, 0), t), "#8a5a34", 0.014);
+    for (const s of [-1, 1]) { const at = (g, z) => giraX(g.rotateY(s * 0.32).translate(s * 0.2, 1.6, 0.5 + z), t); pon(at(new THREE.TorusGeometry(0.135, 0.045, 10, 26), 0), "#e0ad48", 0.018); pon(at(new THREE.SphereGeometry(0.125, 18, 12).scale(1, 1, 0.35), 0), "#6fd0ff", 0); }
+  },
+  sabo_corbata(pon) { pon(junta([[0, 0.5, 0.3, 0.13], [-0.09, 0.43, 0.3, 0.1], [0.1, 0.42, 0.3, 0.1], [0, 0.36, 0.33, 0.105], [0.01, 0.27, 0.335, 0.075]].map(([x, y, z, r]) => new THREE.SphereGeometry(r, 14, 10).scale(1, 1, 0.6).translate(x, y, z))), "#ffffff", 0.02); },
+};

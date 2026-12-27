@@ -628,7 +628,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
 Juegos 3D para el live (dueño 2026-12-25). Cada sobre da **1 ficha** (`ChestPlay` `READY`) del juego que el dueño tiene abierto
-(`ChestGameSettings.game`: `dice` | `domino` | `lluvia` | `haki` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
+(`ChestGameSettings.game`: `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
 durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para otro. Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -804,6 +804,23 @@ balas, humo, explosiones, rayos, metal); lo único cargado es el avatar por piez
 - Probar: `/juegos/haki/index.html#prueba=1&d=2` (tú contra 3 bots; `&ver=1` = los 4 solos). Para subirlo: volver a desplegar
   `ohara-juegos` (sin partida en curso).
 
+### 🔥 Cuerda de fuego (`cuerda`)
+
+Mesa de 4 en vivo (dueño 2026-12-26; solo la mecánica, medida de un video suyo; juego PROPIO). De noche en una playa, **Ohara chan de
+Ace y de Sabo** le dan vueltas a una cuerda de fuego y las cuatro la saltan. **Un toque y quedas fuera**: sales volando chamuscada al mar
+y miras desde ahí. Se queda la última en pie. El fuego dice la velocidad: naranja → dorado → morado → azul.
+
+- **Un botón** (TODA la pantalla; también Espacio/↑): tocar = brinquito (`CORTO` 400 ms), MANTENER = más alto (`LARGO` 680 ms). Con la
+  cuerda lenta conviene alto; con la rápida, bajito (si no, la siguiente te agarra bajando).
+- **Ritmo** (`NIVEL`): Normal (2) = el del video (5 vueltas de 2 s, luego 1.8 s y cada una distinta) y sigue apretando. En Normal, Difícil y
+  Extremo hace trucos (`TRUCOS`: se frena arriba y cae de golpe, o al revés). Una partida dura ~75 / 60 / 40 / 25 s. Tope 150 s.
+- **Reglas** `public/juegos/cuerda/cuerda-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-cuerda.mjs`): la misma cuerda
+  a la misma hora para todas; cada vuelta se enseña `VISTA` 550 ms antes de empezar (nunca antes: `rng` no sale en `view`). El teléfono
+  manda `{ j, a }` al saltar y `{ j, h }` al soltar; la sala decide `GRACIA` 320 ms después. En tu pantalla lo tuyo se ve al instante.
+- **Empate** (las últimas caen en la misma vuelta) = desempate solo de ellas (máx. 3), que empieza ya rápido.
+- `mundo.js` = playa, mar, luna, barco ballena, cuerda (tubo + 3 capas de fuego), luces, humo y chapuzón, todo en código; `cuerda.js` = control,
+  cámara (se acomoda sola: diagonal en el teléfono) y gente. Probar: `/juegos/cuerda/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -817,8 +834,8 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
   sin contorno) · `<pieza>_paja` (textura de paja). El rojo puro (`RED`) se vuelve el color del jugador; los demás rojos no.
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
-  un hueso, `public/juegos/piezas/*.glb` · `dibujo` = se pinta sobre la cara: cicatrices, maquillaje) y `TRAJES` (Luffy, Buggy,
-  Zoro, Garp). Los ids son los que guardará el perfil.
+  un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

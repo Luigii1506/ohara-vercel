@@ -9,8 +9,8 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number } }> = {
@@ -46,6 +46,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: `${n} ${n === 1 ? "bala parada" : "balas paradas"}`, en: `${n} ${n === 1 ? "ball blocked" : "balls blocked"}` }),
     table: { min: 2, max: 4 },
   },
+  cuerda: {
+    name: { es: "Cuerda de fuego", en: "Fire Rope" },
+    hint: { es: "Ace y Sabo giran una cuerda de fuego en la playa: salta justo antes de que llegue a tus pies. Cada vez va más rápido.", en: "Ace and Sabo swing a rope of fire on the beach: jump right before it reaches your feet. It keeps getting faster." },
+    goal: { es: "Se juega entre 4 personas del live y todas saltan la misma cuerda. Un toque y quedas fuera: gana la última en pie.", en: "Four people from the live play together and everyone jumps the same rope. One touch and you're out: the last one standing wins." },
+    cover: "/juegos/cuerda/portada.webp",
+    score: (n) => ({ es: `${n} ${n === 1 ? "salto" : "saltos"}`, en: `${n} ${n === 1 ? "jump" : "jumps"}` }),
+    table: { min: 2, max: 4 },
+  },
   tren: {
     name: { es: "El expreso del tesoro", en: "Treasure Express" },
     hint: { es: "Cambia de vía y junta monedas: cada 10 son 1 berry. La vía dorada lleva a una carta de verdad.", en: "Switch tracks and grab coins: every 10 make 1 berry. The golden track leads to a real card." },
@@ -67,7 +75,7 @@ export const isTableGame = (game: GameKey) => Boolean(GAMES[game].table);
 /** Berries por jugar (dueño 2026-12-25: «en cada juego yo puedo configurar»): de mesa = uno por lugar; los demás = por partida. */
 export type GameBerries = Record<GameKey, number[]>;
 export const MAX_BERRIES = 1000;
-const DEFAULT_BERRIES: GameBerries = { dice: [30, 15, 10, 5], domino: [30, 15, 10, 5], lluvia: [30, 15, 10, 5], haki: [30, 15, 10, 5], tren: [0], cofres: [0] };
+const DEFAULT_BERRIES: GameBerries = { dice: [30, 15, 10, 5], domino: [30, 15, 10, 5], lluvia: [30, 15, 10, 5], haki: [30, 15, 10, 5], cuerda: [30, 15, 10, 5], tren: [0], cofres: [0] };
 export function readBerries(raw: unknown): GameBerries {
   const saved = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const read = (game: GameKey) =>
@@ -75,7 +83,7 @@ export function readBerries(raw: unknown): GameBerries {
       const n = Array.isArray(saved[game]) ? (saved[game] as unknown[])[i] : undefined;
       return typeof n === "number" && Number.isFinite(n) ? Math.min(MAX_BERRIES, Math.max(0, Math.trunc(n))) : base;
     });
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), tren: read("tren"), cofres: read("cofres") };
 }
 /**
  * Dificultad: la MISMA forma en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… varios niveles»).
@@ -118,6 +126,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Rápidas desde el principio y seguido dos o tres balas casi juntas." },
     { value: 4, label: "Extremo", hint: "Casi sin respiro: balas muy rápidas, dobles y triples todo el tiempo." },
   ],
+  cuerda: [
+    { value: 1, label: "Fácil", hint: "La cuerda va despacio y casi pareja. Se tarda en apretar: cualquiera salta un buen rato." },
+    { value: 2, label: "Normal", hint: "Como el original: 5 vueltas lentas y luego cada vuelta dura distinto, cada vez más rápido." },
+    { value: 3, label: "Difícil", hint: "Rápida desde el principio y con trucos: se frena arriba y cae de golpe, o llega frenada." },
+    { value: 4, label: "Extremo", hint: "Dos vueltas para calentar y se vuelve loca: trucos todo el tiempo y casi dos vueltas por segundo." },
+  ],
   cofres: [
     { value: 0, label: "Clásico", hint: "Dos cofres y uno trae la llave: 50/50, pura suerte." },
     { value: 1, label: "Fácil", hint: "3 cofres que se revuelven despacio. Cada llave = un nivel: un poco más rápido." },
@@ -126,7 +140,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres rápidos y con movimientos dobles desde el principio. Cada llave: más cambios, más rápido y más dobles." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -250,6 +264,7 @@ export function readOptions(raw: unknown): GameOptions {
     domino: isLevelOf("domino", saved.domino) ? saved.domino : DEFAULT_LEVELS.domino,
     lluvia: isLevelOf("lluvia", saved.lluvia) ? saved.lluvia : DEFAULT_LEVELS.lluvia,
     haki: isLevelOf("haki", saved.haki) ? saved.haki : DEFAULT_LEVELS.haki,
+    cuerda: isLevelOf("cuerda", saved.cuerda) ? saved.cuerda : DEFAULT_LEVELS.cuerda,
     cofres: isLevelOf("cofres", saved.cofres) ? saved.cofres : DEFAULT_LEVELS.cofres,
   };
   return {

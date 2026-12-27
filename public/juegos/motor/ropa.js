@@ -1,6 +1,8 @@
 // Ropa de Ohara chan: ranuras, piezas y trajes. El cuerpo es UNO (ohara-avatar.glb) y todo se combina.
 //   tipo "malla"  = viene dentro de ohara-avatar.glb, ya pegada al esqueleto (se dobla con ella). La hace blender/avatar.py.
 //   tipo "pieza"  = un modelo aparte (Meshy) que se pega a un hueso con pieza.js (pelo, armas).
+//   tipo "codigo" = hecha con código en motor/ropa-codigo.js (sombreros, pelo, collares): no se baja nada.
+//   `malla` + `tono` = una malla de ohara-avatar.glb con otro nombre y otro color (el saco de Sabo es la capa blanca teñida de azul).
 //   tipo "dibujo" = se pinta sobre la cara (cicatrices, maquillaje, barba): `dibuja(g, on)` con on(x, y) de la cara (−1…1, y hacia arriba).
 // Una ranura lleva UNA pieza a la vez. Lo de los juegos (el malo, los jugadores) y el perfil usan los mismos ids.
 
@@ -81,6 +83,24 @@ export const PIEZAS = [
       g.beginPath(); [[0.52, 0.5], [0.6, 0.22], [0.58, -0.1]].forEach((p) => g.lineTo(...on(...p))); g.lineCap = "round"; g.strokeStyle = "#e58a98"; g.lineWidth = 9; g.stroke();
     },
   },
+  // Ace
+  { id: "pelo_ace", ranura: "pelo", es: "Pelo negro ondulado", en: "Wavy black hair", tipo: "codigo", hueso: "head" },
+  { id: "ace_sombrero", ranura: "cabeza", es: "Sombrero naranja", en: "Orange hat", tipo: "codigo", hueso: "head" },
+  { id: "ace_collar", ranura: "cuello", es: "Collar de cuentas", en: "Bead necklace", tipo: "codigo", hueso: "chest" },
+  P("ace_short", "piernas", "Short negro", "Black shorts", { malla: "luffy_short", tono: "#3a3644" }),
+  {
+    id: "ace_pecas", ranura: "cara", es: "Pecas", en: "Freckles", tipo: "dibujo",
+    dibuja(g, on) { g.fillStyle = "#b5643c"; for (const s of [-1, 1]) for (const [x, y] of [[0.36, -0.1], [0.46, -0.04], [0.56, -0.1], [0.41, -0.2], [0.51, -0.2]]) { const [a, b] = on(s * x, y); g.beginPath(); g.arc(a, b, 3.6, 0, 7); g.fill(); } },
+  },
+  // Sabo
+  { id: "pelo_sabo", ranura: "pelo", es: "Pelo rubio", en: "Blond hair", tipo: "codigo", hueso: "head" },
+  { id: "sabo_sombrero", ranura: "cabeza", es: "Sombrero de copa", en: "Top hat", tipo: "codigo", hueso: "head" },
+  { id: "sabo_corbata", ranura: "cuello", es: "Corbata de encaje", en: "Lace cravat", tipo: "codigo", hueso: "chest" },
+  P("sabo_saco", "abrigo", "Saco azul", "Blue coat", { malla: "garp_capa", tono: "#3f6fd6" }),
+  {
+    id: "sabo_cicatriz", ranura: "cara", es: "Cicatriz de quemadura", en: "Burn scar", tipo: "dibujo",
+    dibuja(g, on) { const pts = [[0.3, 0.42], [0.45, 0.5], [0.62, 0.42], [0.7, 0.2], [0.66, -0.06], [0.56, -0.2], [0.44, -0.14], [0.52, 0.06], [0.46, 0.28]]; g.save(); g.globalCompositeOperation = "multiply"; g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.closePath(); g.fillStyle = "#f0a08a"; g.fill(); g.restore(); },
+  },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -90,6 +110,8 @@ export const TRAJES = {
   buggy: { es: "Buggy", en: "Buggy", ropa: ["pelo_buggy", "buggy_maquillaje", "buggy_nariz", "buggy_camisa", "buggy_abrigo", "buggy_panuelo", "faja_amarilla", "buggy_pantalon", "buggy_zapatos"] },
   zoro: { es: "Zoro", en: "Zoro", ropa: ["pelo_zoro", "zoro_cicatriz_ojo", "zoro_cicatriz", "zoro_bata", "faja_roja", "zoro_pantalon", "botas_negras", "zoro_aretes", "zoro_espadas"] },
   garp: { es: "Garp", en: "Garp", ropa: ["pelo_garp", "garp_cicatriz", "garp_traje", "garp_capa", "garp_cinturon", "garp_pantalon", "zapatos_cafes"] },
+  ace: { es: "Ace", en: "Ace", ropa: ["pelo_ace", "ace_sombrero", "ace_pecas", "ace_collar", "garp_cinturon", "ace_short", "botas_negras"] },
+  sabo: { es: "Sabo", en: "Sabo", ropa: ["pelo_sabo", "sabo_sombrero", "sabo_cicatriz", "garp_traje", "sabo_saco", "sabo_corbata", "garp_cinturon", "garp_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

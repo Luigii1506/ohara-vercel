@@ -8,6 +8,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { drawFace2, straw2 } from "../cofres/chan.js";
 import { loadPiece, copyPiece, wear } from "./pieza.js";
 import { pieza, combina, TRAJES } from "./ropa.js";
+import { CODIGO } from "./ropa-codigo.js";
 
 export const AVATAR = new URL("./ohara-avatar.glb", import.meta.url).href;
 const BASE = new Set(["face", "cuerpo", "cuerpo_det"]);
@@ -44,6 +45,11 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
   }
   /** Un modelo aparte (pelo, espadas): se baja una vez y cada Ohara chan usa su copia. */
   const part = (p) => { if (!loaded.has(p.url)) loaded.set(p.url, loadPiece(new URL(p.url, import.meta.url).href, { gradientMap, size: p.size, turn: p.turn ?? 0, line: p.line ?? 0.03 })); return loaded.get(p.url); };
+  /** Una pieza hecha con código: ya viene en las medidas del modelo. */
+  const inks = new Map(), tinta = (w) => { if (!inks.has(w)) { const m = ink.clone(); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(4)};`); }; m.customProgramCacheKey = () => `ropa${w}`; inks.set(w, m); } return inks.get(w); };
+  const made = (id) => { if (!loaded.has(id)) { const g = new THREE.Group(); CODIGO[id]((geo, color, line) => { const m = new THREE.Mesh(geo, toon({ color, side: THREE.DoubleSide })); m.castShadow = true; g.add(m); if (line) g.add(new THREE.Mesh(geo, tinta(line))); }); g.traverse((o) => (o.frustumCulled = false)); g.userData = { size: new THREE.Vector3() }; loaded.set(id, Promise.resolve(g)); } return loaded.get(id); };
+  /** La misma ropa en otro color. */
+  const tonos = new Map(), tono = (c) => { if (!tonos.has(c)) tonos.set(c, toon({ vertexColors: true, color: c })); return tonos.get(c); };
   ink.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normalize(normal) * 0.036;"); };
   // Dónde quedan los pies parada: con eso el origen de cada una es el piso.
   const probe = clone(gltf.scene), pose = new THREE.AnimationMixer(probe); pose.clipAction(gltf.animations.find((a) => a.name === "stand")).play(); pose.setTime(0.01); probe.updateMatrixWorld(true);
@@ -75,12 +81,13 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     /** Pone la ropa: las mallas se prenden/apagan, lo pintado va a la cara y los modelos aparte se pegan a su hueso. */
     async function dress(ids) {
       const want = combina(ids), on = new Set(want); worn = want;
-      for (const [id, list] of meshes) for (const m of list) m.visible = on.has(id);
+      const dye = new Map(); for (const id of want) { const p = pieza(id); if (p.malla) { on.add(p.malla); dye.set(p.malla, p.tono); } }
+      for (const [id, list] of meshes) for (const m of list) { m.visible = on.has(id); if (m.material.vertexColors) m.material = dye.has(id) && !m.name.endsWith("_det") ? tono(dye.get(id)) : paint; }
       looks = facesWith(want.filter((id) => pieza(id).tipo === "dibujo"));
       for (const [id, objs] of extras) if (!on.has(id)) { objs.forEach((x) => x.removeFromParent()); extras.delete(id); }
       await Promise.all(want.map(async (id) => {
-        const p = pieza(id); if (p.tipo !== "pieza" || extras.has(id)) return; const slot = []; extras.set(id, slot);
-        const got = await Promise.all((p.partes ?? [p]).map((q) => part(q).then((src) => [q, src])));
+        const p = pieza(id); if ((p.tipo !== "pieza" && p.tipo !== "codigo") || extras.has(id)) return; const slot = []; extras.set(id, slot);
+        const got = await Promise.all(p.tipo === "codigo" ? [made(id).then((src) => [{ hueso: p.hueso, at: [0, 0, 0] }, src])] : (p.partes ?? [p]).map((q) => part(q).then((src) => [q, src])));
         if (extras.get(id) !== slot) return; // se la quitaron mientras bajaba
         // Se pega con ella en su pose de descanso (si no, la pieza queda chueca según la pose en que llegó). `at` = medidas del modelo.
         const saved = bonesList.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]), rp = root.position.clone(), rs = root.scale.clone();

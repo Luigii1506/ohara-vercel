@@ -9,6 +9,7 @@ import * as audio from "./tren-audio.js";
 import * as R from "./tren-reglas.js";
 import * as W from "./mundo.js";
 import { cargar, AVATAR } from "../motor/avatar.js";
+import { nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { TRAJES } from "../motor/ropa.js";
 
@@ -305,6 +306,8 @@ let last = 0; function frame(now) {
   eye.set(lerp(x * 0.7, Math.sin(swing) * R0, k) + azar(sh), lerp((tall ? 8.1 : 6.5) + y * 0.35 - zoomed * 0.5, tall ? 3.1 : 2.7, k) + azar(sh), lerp((tall ? 11.6 : 10.4) - zoomed * 0.7, Math.cos(swing) * R0, k)); aim.set(lerp(x * 0.8, 0, k), lerp((tall ? 0.6 : 1.2) + y * 0.2, tall ? 1.5 : 1.9, k), lerp(-9.5, -0.3, k)); camera.position.copy(eye); camera.up.set(lerp(lean * 0.22, 0, k), 1, 0); camera.lookAt(aim);
   const fov = lerp(baseFov + clamp((sp - 15) / 30) * 7 + zoomed * 11, tall ? 58 : 44, k); if (Math.abs(fov - camera.fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (camera.aspect > 1.1 && k > 0.002) camera.setViewOffset(innerWidth, innerHeight, -k * 0.2 * innerWidth, 0, innerWidth, innerHeight); else if (camera.view?.enabled) camera.clearViewOffset(); // pantalla ancha: el tren a la derecha y el menú a la izquierda
+  // Quién maneja: a quien la ve (stream, Studio) se lo dice una etiqueta detrás del tren, siempre
+  if (WATCH) { const q = $("quien"), on = mode === "play" && Boolean(game?.name); if (on && !q.firstChild) q.append(nombre(game.name)); q.hidden = !on; if (on) { camera.updateMatrixWorld(); P.set(x, y, 3.1).project(camera); q.style.setProperty("--at", `translate(${((P.x + 1) / 2) * innerWidth}px,${Math.min(((1 - P.y) / 2) * innerHeight, innerHeight - q.offsetHeight - 10)}px) translateX(-50%)`); } }
   sky.mesh.position.copy(camera.position); W.bend.value.set(menuing ? 0 : Math.sin(d * 0.0045) * 0.0011 * (1 - k), lerp(0.0011, 0.0006, k)); audio.setDrive(clamp((sp - 15) / 30)); paint(dt); fx.update(dt, sp, playing ? (turbo ? 0.75 : clamp((sp - 30) / 40) * 0.35) : 0); renderer.render(scene, camera);
 }
 let taughtBy = null;

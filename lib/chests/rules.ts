@@ -354,7 +354,8 @@ export function readLog(value: unknown): ChestPick[] {
     const pick: ChestPick = { i: slot(r.i), side: slot(r.side), wait: Number(r.wait) || 0 };
     if (Array.isArray(r.swaps)) {
       pick.start = slot(r.start);
-      pick.swaps = (r.swaps as unknown[]).filter((s): s is [number, number] => Array.isArray(s) && s.length === 2).map(([a, b]) => [slot(a), slot(b)]);
+      // 2 = se cambian dos · 3 = rotan tres · 4 = dos parejas a la vez (ver ChestSwap).
+      pick.swaps = (r.swaps as unknown[]).filter((s): s is unknown[] => Array.isArray(s) && s.length >= 2 && s.length <= 4).map((s) => s.map(slot));
       pick.dur = Number(r.dur) || 400;
     }
     return pick;

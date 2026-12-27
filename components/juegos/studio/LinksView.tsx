@@ -16,26 +16,21 @@ import {
   StudioField,
   StudioIconButton,
   StudioInput,
-  StudioPage,
-  StudioSegmented,
   StudioTable,
 } from "@/components/studio/ui";
 import type { GameLink } from "@/lib/chests";
-import { GAMES, GAME_KEYS, isTableGame, playHref, type GameKey } from "@/lib/chests/rules";
+import { GAMES, playHref, type GameKey } from "@/lib/chests/rules";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 
-/** Solo los juegos de una persona: las mesas se prueban con la mesa de prueba. */
-const SOLO = GAME_KEYS.filter((game) => !isTableGame(game));
 const hrefOf = (link: GameLink) => `${window.location.origin}${playHref(link)}`;
 const when = (iso: string) => new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: SHOP_TZ }).format(new Date(iso));
 
 /**
- * Studio → Juegos → Links (dueño 2026-12-26: «generar juegos sin necesidad de tener un usuario»): cada link es UNA partida que juega quien
- * lo tenga, a cualquier hora y sin prender el juego. No da Berries ni cartas físicas. lib/chests `createGameLinks`.
+ * Links de un juego de una persona (dueño 2026-12-26: «generar juegos sin necesidad de tener un usuario»): cada link es UNA partida que juega
+ * quien lo tenga, a cualquier hora. No da Berries ni cartas físicas. lib/chests `createGameLinks`.
  */
-export default function LinksClient() {
+export function LinksView({ game }: { game: GameKey }) {
   const [links, setLinks] = useState<GameLink[] | null>(null);
-  const [game, setGame] = useState<GameKey>(SOLO[0]);
   const [count, setCount] = useState(1);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,24 +75,24 @@ export default function LinksClient() {
   const cancel = async (link: GameLink) => {
     setError(null);
     try {
-      await chestApi("", { op: "remove", id: link.id });
+      await chestApi("", { op: "link_cancel", id: link.id });
       setLinks((prev) => prev?.map((l) => (l.id === link.id ? { ...l, voided: true } : l)) ?? null);
     } catch (e) {
       setError(errorText(e));
     }
   };
 
+  const mine = links?.filter((l) => l.game === game) ?? null;
   const made = (links ?? []).filter((l) => fresh.includes(l.id));
   // Ranking de los links del juego elegido (dueño 2026-12-26: «quiero que los links generen ranking»). Empate = mismo lugar.
   const ranked = (links ?? []).filter((l) => l.game === game && !l.voided && l.status !== "READY").sort((a, b) => b.keys - a.keys || a.createdAt.localeCompare(b.createdAt));
   const placeOf = (i: number) => ranked.findIndex((l) => l.keys === ranked[i].keys) + 1;
   return (
-    <StudioPage>
+    <>
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
       <StudioCard>
-        <StudioCardHeader title="Generar links" description="Quien tenga el link juega una partida, a cualquier hora y sin prender el juego. No da Berries ni cartas." />
+        <StudioCardHeader title="Generar links" description="Quien tenga el link juega una partida, a cualquier hora, sin cuenta ni ficha. No da Berries ni cartas." />
         <div className="flex flex-col gap-4 p-4">
-          <StudioSegmented className="self-start" value={game} onChange={setGame} options={SOLO.map((value) => ({ value, label: GAMES[value].name.es }))} />
           <div className="grid gap-3 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-end">
             <StudioField label="Cuántos">
               <StudioInput type="number" inputMode="numeric" min={1} max={20} value={count} onChange={(e) => setCount(Math.min(20, Math.max(1, Math.floor(Number(e.target.value)) || 1)))} />
@@ -119,7 +114,7 @@ export default function LinksClient() {
 
       {ranked.length ? (
         <StudioCard>
-          <StudioCardHeader title={`Ranking de los links · ${GAMES[game].name.es}`} description="Los que ya jugaron con un link. También cuentan en la tabla del live en «Jugar»." />
+          <StudioCardHeader title={`Ranking de los links · ${GAMES[game].name.es}`} description="Los que ya jugaron con un link. También cuentan en «Resultados»." />
           <ol className="flex flex-col divide-y divide-st-border-soft">
             {ranked.slice(0, 20).map((link, i) => {
               const place = placeOf(i);
@@ -138,27 +133,25 @@ export default function LinksClient() {
         </StudioCard>
       ) : null}
 
-      {links === null ? (
+      {mine === null ? (
         <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />
-      ) : links.length ? (
+      ) : mine.length ? (
         <StudioTable minWidth={640}>
           <thead>
             <tr>
               <th className={STUDIO_TH}>Link</th>
-              <th className={STUDIO_TH}>Juego</th>
               <th className={STUDIO_TH}>Cómo va</th>
               <th className={STUDIO_TH}>Hecho</th>
               <th className={STUDIO_TH} />
             </tr>
           </thead>
           <tbody>
-            {links.map((link) => (
+            {mine.map((link) => (
               <tr key={link.id} className={STUDIO_TR}>
                 <td className={STUDIO_TD}>
                   <span className="font-medium text-st-ink">{link.name}</span>
                   {fresh.includes(link.id) ? <StudioBadge tone="success" className="ml-2">Nuevo</StudioBadge> : null}
                 </td>
-                <td className={STUDIO_TD}>{GAMES[link.game].name.es}</td>
                 <td className={STUDIO_TD}>
                   {link.voided ? (
                     <StudioBadge>Cancelado</StudioBadge>
@@ -191,6 +184,6 @@ export default function LinksClient() {
       ) : (
         <StudioEmpty icon={Link2} title="Todavía no hay links" description="Genera uno y mándalo a quien quieras: no necesita cuenta." />
       )}
-    </StudioPage>
+    </>
   );
 }

@@ -6,8 +6,8 @@ import { deliver, pushConfigured, PUSH_TARGET_SELECT, type PushTarget } from "@/
 import { getPushSettings } from "@/lib/push/settings";
 
 /**
- * «¡Te toca!» (dueño 2026-12-25): al darle acceso a una tanda le llega a sus teléfonos y lo lleva a /juegos, donde entra. A quien tiene
- * cuenta con notificaciones y a quien tocó «Avísame cuando me toque» (`PushSubscription.customerId`). Una sola vez por persona y tanda
+ * «¡Te toca!» (dueño 2026-12-25): en cuanto tiene lugar en la mesa que sigue le llega a sus teléfonos y lo lleva a /juegos, donde entra. A quien tiene
+ * cuenta con notificaciones y a quien tocó «Avísame cuando me toque» (`PushSubscription.customerId`). Una sola vez por persona y mesa
  * (PushNotice). Se apaga en Studio → Notificaciones → Automáticas.
  */
 
@@ -26,7 +26,7 @@ export async function notifyTurn(table: Pick<GameTable, "id" | "game">, customer
     const who = customerOfUser.get(target.userId ?? 0) ?? customerId!;
     byCustomer.set(who, [...(byCustomer.get(who) ?? []), target]);
   }
-  // La llave se aparta primero: si lo sacan y lo regresan a la misma tanda, no se le repite.
+  // La llave se aparta primero: si lo sacan y lo regresan a la misma mesa, no se le repite.
   const targets: PushTarget[] = [];
   for (const [customerId, mine] of Array.from(byCustomer)) {
     const fresh = await prisma.pushNotice.createMany({ data: [{ key: `juego:${table.id}:${customerId}`, userId: mine[0].userId ?? 0 }], skipDuplicates: true });

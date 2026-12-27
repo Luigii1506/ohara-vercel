@@ -17,19 +17,19 @@ import {
   StudioField,
   StudioIconButton,
   StudioInput,
-  StudioPage,
   StudioSearchInput,
   StudioSegmented,
 } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ChestSettings } from "@/lib/chests";
 import type { PrizeBoard } from "@/lib/chests/prizes";
-import { GAMES, PRIZE_LEVELS, demoHref, watchHref } from "@/lib/chests/rules";
+import { GAMES, PRIZE_LEVELS, demoHref, watchHref, type GameKey } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
+import { cn } from "@/lib/utils";
 
 /**
- * Studio → Juegos → Premios (dueño 2026-12-25): las cartas y productos FÍSICOS que se pueden ganar. En «El expreso del tesoro» a cada
- * partida le toca uno al azar (aquí se elige qué tan difícil es su ruta); en las mesas y al ganador del live lo pone el dueño. Queda
+ * Los premios (dueño 2026-12-25), los mismos para todos los juegos: las cartas y productos FÍSICOS que se pueden ganar. En «El expreso del
+ * tesoro» a cada partida le toca uno al azar (ahí se elige qué tan difícil es su ruta); en los demás lo pone el dueño. Queda
  * el registro de quién ganó cada uno y se empacan en Pedidos → Empaque.
  */
 
@@ -42,7 +42,7 @@ const STAGE = {
   shipped: { label: "Enviado", tone: "success" },
 } as const;
 
-export default function PrizesClient() {
+export function PrizesView({ game }: { game: GameKey }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -92,14 +92,14 @@ export default function PrizesClient() {
     }
   };
 
-  if (!board) return <StudioPage>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</StudioPage>;
+  if (!board) return <>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</>;
 
   const { stock, won, settings } = board;
   const total = stock.reduce((sum, row) => sum + row.free.length + row.held, 0);
   const level = PRIZE_LEVELS.find((l) => l.value === settings.prizeLevel);
 
   return (
-    <StudioPage>
+    <>
       <StudioAlerts
         alerts={[
           ...(error ? [{ key: "error", tone: "danger" as const, content: error }] : []),
@@ -118,11 +118,11 @@ export default function PrizesClient() {
         </StudioBanner>
       ) : null}
 
-      <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={cn("grid items-start gap-[18px]", game === "tren" && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
         <StudioCard>
           <StudioCardHeader
             title="Se pueden ganar"
-            description={total ? `${total === 1 ? "1 premio" : `${total} premios`}. En el tren sale uno al azar; en las mesas y para el ganador del live lo eliges tú.` : undefined}
+            description={total ? `${total === 1 ? "1 premio" : `${total} premios`}. En el tren sale uno al azar; en los demás juegos lo eliges tú.` : undefined}
             actions={
               <StudioButton variant="primary" onClick={() => setAdding(true)}>
                 <Plus className="h-4 w-4" /> Agregar
@@ -156,6 +156,7 @@ export default function PrizesClient() {
           )}
         </StudioCard>
 
+        {game === "tren" ? (
         <StudioCard className="flex flex-col gap-4 p-4">
           <h2 className="text-sm font-semibold text-st-ink">Vía dorada de «{GAMES.tren.name.es}»</h2>
           <div className="flex flex-col gap-1.5">
@@ -181,6 +182,7 @@ export default function PrizesClient() {
             <Play className="h-4 w-4" /> Probar esta dificultad
           </a>
         </StudioCard>
+        ) : null}
       </div>
 
       <StudioCard>
@@ -230,7 +232,7 @@ export default function PrizesClient() {
       </StudioCard>
 
       <AddDrawer open={adding} onClose={() => setAdding(false)} onAdd={(prize) => act({ op: "prize_add", quantity: 1, ...prize })} stock={stock} busy={busy} />
-    </StudioPage>
+    </>
   );
 }
 

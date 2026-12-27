@@ -1,35 +1,38 @@
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
+import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChestSettings, saveChestSettings, watchPlay } from "@/lib/chests";
+import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, takeFicha } from "@/lib/chests/fichas";
 import { setNotice } from "@/lib/chests/notice";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
+import { addMesa, dropMesa, orderMesas, setMesa, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
-import { callTable, cancelTable, freeSeat, moveSeat, nameSeat, newSeatLink, pauseTable, seatPlayer, skipPlayer, startTable, tablePrize, testTable, unseatPlayer } from "@/lib/chests/tables";
-import { ChestError, chestBoard, createGameLinks, expelPerson, gameLinks, getChestSettings, giftPlays, previewProduct, removePlay, restorePlay, saveChestSettings, takePlay, watchPlay } from "@/lib/chests";
+import { productKey } from "@/lib/chests/rules";
+import { closeSala, endMesa, mesaFirst, openSala, putIn, quickGame, salaBoard, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, tablePrize, testTable } from "@/lib/chests/tables";
 
 /**
- * Studio → Juegos (solo ADMIN, lo cuida middleware.ts).
- *   GET ?live=<liveId>&game=<juego> → tabla del live, fila y mesas, ajustes y lives con partidas
- *   GET ?setup=1         → solo los ajustes y cómo está en OBS (pestañas «Reglas» y «En el stream»)
- *   GET ?prizes=1        → cartas de premio: las que quedan y las que ya se ganaron
- *   GET ?people=1&live=<liveId|all>&game= → todas las personas del juego y cómo van (pestaña «Personas»)
- *   GET ?person=<cliente>&game= → una persona: sus fichas una por una
- *   GET ?play=<id>       → una partida con todo lo que pasó (el juego la repite o la sigue en vivo)
- *   GET ?product=<texto> → qué productos recientes atrapa ese texto
- *   GET ?links=1         → los links sin usuario que se generaron (pestaña «Links»)
- *   POST op: settings | gift { game, customerIds, source, liveId } | remove { id } (también cancela un link)
- *           | link_create { game, count, name } → links para jugar sin cuenta (lib/chests `createGameLinks`)
- *           | take { customerId, game } (quitarle una ficha) | expel { customerId, game } (sacarla de la fila: todas) | restore { ids } (deshacer)
- *           | notice { show, auto } → el aviso «¡Les toca!» del stream (lib/chests/notice.ts)
- *           | prize_add { cardId | key | name, code, imageUrl, quantity } | prize_remove { key } | prize_return { id }
- *           | prize_give { prizeId, playId } → premios físicos (lib/chests/prizes.ts)
- *           | table_call { game, customerIds } | table_test { game } | table_name { id, place, customerId | name } (mesa de prueba) | table_free { id, place } (que entre otro teléfono) | table_link { id, place } (link nuevo, mesa de prueba) | table_start { id } | table_pause { id, stop } | table_cancel { id }
- *           | table_skip { id, customerId } | table_seat { id, customerId, outId } | table_prize { id, prizeId, add } → mesas (lib/chests/tables.ts)
- *           | obs { playId | tableId | null, auto, sound, box } → qué sale en OBS, dónde y de qué tamaño (lib/chests/obs.ts)
+ * Studio → Juegos y la Sala de En vivo (solo ADMIN, lo cuida middleware.ts).
+ *   GET                       → la sala: mesas, fila de juegos y quién está adentro (lib/chests/sala.ts)
+ *   GET ?game=<juego>&live=   → la tabla de un juego en un live
+ *   GET ?setup=1              → ajustes y cómo está en OBS            · ?products=1 → qué productos dan ficha
+ *   GET ?prizes=1 · ?links=1  → premios · links sin usuario           · ?play=<id>  → una partida, para verla
+ *   GET ?people=1&live=<id|all> · ?person=<cliente>                   → fichas de cada quien
+ *   POST, casi todo contesta { ok } y las que mueven la sala, { sala }:
+ *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { id, … } | mesa_drop { id } | mesa_order { ids }
+ *     mesa_first { id } (↑) | put { ref, customerId } | out { ref, customerId, back } (ref = "t12" una que espera, o el id de la lista)
+ *     quick { game, size, level, free, people } (juego rápido) | tiebreak { game, people }
+ *     table_start | table_pause { stop } | table_end | table_prize { prizeId, add } | table_free { place } ← { id }
+ *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
+ *     ficha_give { customerIds, count } | ficha_take { customerId } | ficha_back { ids } | product { name, on }
+ *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | obs { playId, tableId, follow, sound, box }
+ *     prize_add | prize_remove { key } | prize_return { id } | prize_give { prizeId, playId }
  */
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const int = (value: unknown) => Math.floor(Number(value)) || 0;
 const prizes = async () => {
   const [board, settings] = await Promise.all([prizeBoard(), getChestSettings()]);
   return { ...board, settings };
@@ -44,43 +47,90 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
     if (params.has("play")) {
-      const play = await watchPlay(Math.floor(Number(params.get("play"))) || 0);
+      const play = await watchPlay(int(params.get("play")));
       return play ? json({ play }) : json({ error: "Esa partida no existe" }, 404);
     }
-    if (params.has("product")) return json({ products: await previewProduct(params.get("product") ?? "") });
-    if (params.has("people")) return json(await peopleBoard(params.get("live"), params.get("game")));
-    if (params.has("person")) return json(await personBoard(Math.floor(Number(params.get("person"))) || 0, params.get("game")));
+    if (params.has("people")) return json(await peopleBoard(params.get("live")));
+    if (params.has("person")) return json(await personBoard(int(params.get("person"))));
+    if (params.has("products")) return json({ products: await fichaProducts() });
     if (params.has("prizes")) return json(await prizes());
     if (params.has("links")) return json({ links: await gameLinks() });
     if (params.has("setup")) return json({ settings: await getChestSettings(), onAir: await chestsOnAir() });
-    return json(await chestBoard(params.get("live"), params.get("game")));
+    if (params.has("game")) return json(await chestBoard(params.get("live"), params.get("game")));
+    return json({ sala: await salaBoard() });
   } catch (error) {
     return fail(error);
   }
 }
 
+type Body = Record<string, unknown>;
+/** Lo que mueve la sala: contesta cómo quedó, para verlo al instante. */
+const SALA: Record<string, (body: Body) => Promise<unknown>> = {
+  sala_open: openSala,
+  sala_close: closeSala,
+  mesa_add: async (body) => (await addMesa(body), syncSala()),
+  mesa_set: async (body) => (await setMesa(body.id, body), syncSala()),
+  mesa_drop: async (body) => (await dropMesa(body.id), syncSala()),
+  mesa_order: async (body) => (await orderMesas(body.ids), syncSala()),
+  mesa_first: (body) => mesaFirst(body.id),
+  put: (body) => putIn(body.ref, body.customerId),
+  out: (body) => takeOut(body.ref, body.customerId, body.back === true),
+  quick: quickGame,
+  tiebreak: (body) => tiebreak(body.game, body.people),
+  table_start: async (body) => (await startTable(body.id), syncSala()),
+  table_pause: (body) => pauseTable(body.id, body.stop === true),
+  table_end: (body) => endMesa(body.id),
+  table_prize: (body) => tablePrize(body.id, body.prizeId, body.add === true),
+  table_free: (body) => freeSeat(body.id, body.place),
+  notice: (body) => setNotice(body.show === true),
+};
+
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await request.json().catch(() => ({}))) as Body;
+    const move = SALA[String(body.op)];
+    if (move) {
+      await move(body);
+      return json({ sala: await salaBoard() });
+    }
     switch (body.op) {
+      case "test":
+        await testTable(body.game);
+        return json({ sala: await salaBoard() });
+      case "test_name":
+        await nameSeat(body.id, body.place, { customerId: body.customerId, name: body.name });
+        return json({ sala: await salaBoard() });
+      case "test_link":
+        return json({ href: await newSeatLink(body.id, body.place) });
+      case "test_end":
+        await cancelTable(body.id);
+        return json({ sala: await salaBoard() });
+      case "ficha_give":
+        await giftFichas(body.customerIds, body.count);
+        await syncSala();
+        return json({ ok: true });
+      case "ficha_take": {
+        const id = await takeFicha(body.customerId);
+        await syncSala();
+        return json({ id });
+      }
+      case "ficha_back":
+        for (const id of Array.isArray(body.ids) ? body.ids.slice(0, 100) : []) await restorePlay(int(id));
+        await syncSala();
+        return json({ ok: true });
+      case "product":
+        await setProduct(body.name, body.on === true);
+        if (body.on === true) await issueFichas();
+        else await dropFichasOf(productKey(String(body.name ?? "")));
+        await syncSala();
+        return json({ products: await fichaProducts() });
       case "settings":
         return json({ settings: await saveChestSettings(body) });
-      case "gift":
-        return json({ made: await giftPlays({ game: body.game, customerIds: body.customerIds, source: body.source, liveId: body.liveId }) });
       case "link_create":
         return json({ made: await createGameLinks({ game: body.game, count: body.count, name: body.name }) });
-      case "remove":
-        await removePlay(Math.floor(Number(body.id)));
+      case "link_cancel":
+        await cancelLink(int(body.id));
         return json({ ok: true });
-      case "take":
-        return json({ id: await takePlay(body.customerId, body.game) });
-      case "restore":
-        for (const id of Array.isArray(body.ids) ? body.ids.slice(0, 500) : [body.id]) await restorePlay(Math.floor(Number(id)) || 0);
-        return json({ ok: true });
-      case "expel":
-        return json({ ids: await expelPerson(body.customerId, body.game) });
-      case "notice":
-        return json({ notice: await setNotice({ show: body.show, auto: body.auto }) });
       case "prize_add":
         await addPrize(body);
         return json(await prizes());
@@ -88,51 +138,13 @@ export async function POST(request: NextRequest) {
         await removePrize(body.key);
         return json(await prizes());
       case "prize_return":
-        await returnPrize(Math.floor(Number(body.id)));
+        await returnPrize(int(body.id));
         return json(await prizes());
       case "prize_give":
         await givePrize(body.prizeId, body.playId);
         return json({ ok: true });
-      case "table_call":
-        await callTable(body.game, body.customerIds);
-        return json({ ok: true });
-      case "table_test":
-        await testTable(body.game);
-        return json({ ok: true });
-      case "table_name":
-        await nameSeat(body.id, body.place, { customerId: body.customerId, name: body.name });
-        return json({ ok: true });
-      case "table_free":
-        await freeSeat(body.id, body.place);
-        return json({ ok: true });
-      case "table_link":
-        return json({ href: await newSeatLink(body.id, body.place) });
-      case "table_start":
-        await startTable(body.id);
-        return json({ ok: true });
-      case "table_pause":
-        await pauseTable(body.id, body.stop === true);
-        return json({ ok: true });
-      case "table_seat":
-        await seatPlayer(body.id, body.customerId, body.place);
-        return json({ ok: true });
-      case "table_move":
-        await moveSeat(body.id, body.from, body.to);
-        return json({ ok: true });
-      case "table_unseat":
-        await unseatPlayer(body.id, body.customerId);
-        return json({ ok: true });
-      case "table_cancel":
-        await cancelTable(body.id);
-        return json({ ok: true });
-      case "table_skip":
-        await skipPlayer(body.id, body.customerId);
-        return json({ ok: true });
-      case "table_prize":
-        await tablePrize(body.id, body.prizeId, body.add === true);
-        return json({ ok: true });
       case "obs":
-        return json({ onAir: await setChestsOnAir({ playId: body.playId, tableId: body.tableId, auto: body.auto, sound: body.sound, box: body.box }) });
+        return json({ onAir: await setChestsOnAir(body) });
       default:
         return json({ error: "Operación desconocida" }, 400);
     }

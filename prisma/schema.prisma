@@ -3004,11 +3004,9 @@ model PushNotice {
 /// Juegos de Ohara chan (dueño 2026-12-25): ajustes (id=1). Ver lib/chests/.
 model ChestGameSettings {
   id           Int       @id @default(1)
-  /// Prendido = cada compra del producto da una partida.
+  /// OBSOLETAS desde 2026-12-27 (enabled, enabledAt, productMatch): ya no se prende nada, cada sobre trae su ficha.
   enabled      Boolean   @default(false)
-  /// Desde cuándo cuentan las compras: el momento en que se prendió (o se cambió el producto).
   enabledAt    DateTime?
-  /// Texto que trae el nombre del producto en Palmstreet.
   productMatch String    @default("")
   /// Qué Ohara chan atiende (cofres): "nueva" | "primera".
   model        String    @default("nueva")
@@ -3021,22 +3019,25 @@ model ChestGameSettings {
   berries      Json      @default("{}")
   /// Cómo se juega cada juego de mesa: { dice: { mode: "facil" | "dificil", lives: 1–3, auto: empieza sola } }.
   options      Json      @default("{}")
+  /// La sala: { open, mesas: [{ id, game, size, level, fixed, out }], products: { "<nombre>": da ficha } } (lib/chests/sala.ts).
+  sala         Json      @default("{}")
   updatedAt    DateTime  @updatedAt
 }
 
-/// Una partida de un juego de Ohara chan: un código de un solo uso con todo lo que pasó (se repite igual).
+/// Una partida de un juego de Ohara chan: un código de un solo uso con todo lo que pasó (se repite igual). Sin jugar = una
+/// ficha: la trae cada sobre que se compra en el live (lib/chests/fichas.ts).
 model ChestPlay {
   id         Int       @id @default(autoincrement())
-  /// "cofres" | "tren" | "dice". Sin jugar = el juego abierto (cambia con él).
+  /// A qué se jugó. Una ficha sin usar sirve para cualquiera: esto se llena al sentarse en una mesa.
   game       String    @default("cofres")
   /// 8 letras/números sin guion (se enseña ABCD-EFGH).
   code       String    @unique
   /// Cliente (lib/customers); se mueve al unir.
   customerId Int
   name       String
-  /// "purchase" (compra de Palmstreet) | "extra" (regalada) | "tiebreak" (desempate).
+  /// Fichas: "purchase" (una por sobre) | "extra" (la dio el dueño). Aparte: "gift" (juego rápido sin gastar ficha) | "tiebreak" | "link".
   source     String
-  /// "order:<id>:<n>" o "gift:<uuid>": nunca dos partidas por lo mismo.
+  /// "order:<id>:<n>", "gift:<uuid>" o "seat:<uuid>" (lo sentó el dueño sin ficha: vive lo que esa mesa). Nunca dos por lo mismo.
   sourceKey  String    @unique
   orderId    Int?
   /// Live en el que cuenta (ganador por live).
@@ -3082,6 +3083,16 @@ model GameTable {
   status    String    @default("WAITING")
   /// Mesa de prueba del dueño: sin fichas, Berries ni premios.
   test      Boolean   @default(false)
+  /// "fila" (de la lista, la llena la fila de juegos) | "elige" y "rapidos" (juego rápido).
+  mode      String    @default("fila")
+  /// De qué mesa de la lista salió (ChestGameSettings.sala).
+  mesaId    String?
+  /// Para cuántas personas es.
+  size      Int       @default(4)
+  /// Dificultad solo de esta vez; null = la de siempre.
+  level     Int?
+  /// Juego rápido que no gasta ficha (ni da Berries).
+  free      Boolean   @default(false)
   /// [{ k, playId, customerId, name, avatarUrl, color, place, score }]
   seats     Json      @default("[]")
   /// A quién quitó el dueño de esta mesa (clientes): no vuelve a entrar a esta.
@@ -3105,8 +3116,10 @@ model GameDoor {
   number     String?   @unique
   /// De quién es el teléfono, cuando ya lo escribió.
   customerId Int?
-  /// El último que lo escribió sin tener ficha.
+  /// El último que lo escribió y no es cliente.
   tried      String?
+  /// Lo comprobó Palmstreet (escribió su número en el chat); false = solo puso su nombre.
+  byChat     Boolean   @default(false)
   createdAt  DateTime  @default(now())
   expiresAt  DateTime
   usedAt     DateTime?

@@ -115,8 +115,8 @@ function podium() {
 // ---------- Lo que manda la sala ----------
 function estado(m) {
   const before = room; room = m; if (!crew) return; seats();
-  if (m.status === "cancelled") { sala?.salir(); if (OBS) return tell("done"); return stop(T("Esta partida se canceló. Tu ficha sigue guardada.", "This game was cancelled. Your token is safe.")); }
-  if (before?.me >= 0 && m.me < 0) { sala?.salir(); return stop(T("Ohara le dio tu lugar a otra persona. Tu ficha sigue guardada.", "Ohara gave your seat to someone else. Your token is safe.")); }
+  if (m.status === "cancelled") { sala?.salir(); if (OBS) return tell("done"); return stop(T("Esta partida se canceló. Tu turno sigue guardado.", "This game was cancelled. Your turn is safe.")); }
+  if (before?.me >= 0 && m.me < 0) { sala?.salir(); return stop(T("Ohara le dio tu lugar a otra persona. Tu turno sigue guardado.", "Ohara gave your seat to someone else. Your turn is safe.")); }
   $("pad").hidden = me() < 0 || MIRA || ended;
   if (!playing()) { if (before) m.seats.forEach((s, i) => { if (s.here && before.seats[i]?.here === false) { guys[i]?.gesto("arriba", 0.5); audio.efecto("entra"); } }); $("espera").hidden = false; waiting(); return paint(now()); }
   $("espera").hidden = true; if (paused() !== quieto) pausa(); const v = m.view, own = v.players[me()];

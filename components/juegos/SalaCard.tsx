@@ -1,0 +1,95 @@
+"use client";
+
+import { useState } from "react";
+import { Hourglass, Loader2, Play, Zap } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { TurnAlert } from "@/components/juegos/TurnAlert";
+import { Button } from "@/components/oh";
+import { btnInk } from "@/components/shop/kit";
+import type { MySala } from "@/lib/chests/sala";
+import { GAMES } from "@/lib/chests/rules";
+import { cn } from "@/lib/utils";
+
+const box = "flex flex-col gap-4 rounded-oh-card border p-5 shadow-oh-card md:p-6";
+
+/** Lo suyo en la sala, en una frase: le toca, qué mesa le toca, su lugar en la fila o qué hacer. */
+export function SalaCard({ sala }: { sala: MySala }) {
+  const { tx, lang } = useI18n();
+  const { table, soon, next, ahead, fichas } = sala;
+  if (table)
+    return (
+      <section className={cn(box, "border-oh-gold bg-oh-gold-soft")} aria-live="polite">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-oh-display text-3xl text-oh-heading">{table.playing ? tx("Tu juego ya empezó", "Your game has started") : tx("¡Te toca!", "Your turn!")}</h2>
+          <p className="text-[15px] text-oh-subtle">«{GAMES[table.game].name[lang]}»</p>
+        </div>
+        {/* <a>, no <Link>: el juego es una página aparte (public/juegos/). */}
+        <a href={table.href} className={cn(btnInk, "h-14 text-lg")}>
+          <Play className="h-5 w-5 fill-current" aria-hidden />
+          {table.playing ? tx("Seguir jugando", "Keep playing") : tx("Entrar a la mesa", "Join the table")}
+        </a>
+      </section>
+    );
+  const [title, text] = soon
+    ? [tx("¡Te toca!", "Your turn!"), tx(`«${GAMES[soon].name.es}» se abre aquí solo en cuanto Ohara lo empiece.`, `“${GAMES[soon].name.en}” opens right here as soon as Ohara starts it.`)]
+    : next
+      ? [tx(`Te toca en la Mesa ${next.number}`, `You’re at Table ${next.number}`), tx(`«${GAMES[next.game].name.es}». Quédate en esta página: entras solo.`, `“${GAMES[next.game].name.en}”. Stay on this page: you’ll go in automatically.`)]
+      : ahead !== null && sala.open
+        ? [tx(`Vas en el lugar ${ahead + 1}`, `You’re number ${ahead + 1}`), tx("Quédate en esta página: cuando te toque, entras solo.", "Stay on this page: when it’s your turn, you’ll go in automatically.")]
+        : fichas
+          ? [tx("La sala abre en el live", "The room opens during the live"), tx("Aquí mismo entras a jugar cuando Ohara la abra.", "You’ll play right here when Ohara opens it.")]
+          : [tx("Ya estás adentro", "You’re in"), tx("Te falta una ficha: cada sobre que compras en el live te da una y sale aquí sola.", "You need a ticket: every pack you buy in the live gives you one, and it shows up here.")];
+  const waiting = Boolean(soon || next || (ahead !== null && sala.open));
+  return (
+    <section className={cn(box, waiting ? "border-oh-gold/45 bg-oh-gold-soft" : "border-oh-border bg-oh-surface")} aria-live="polite">
+      <div className="flex items-center gap-4">
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-oh-surface text-oh-gold-ink shadow-oh-xs">
+          <Hourglass className="h-6 w-6" aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="font-oh-display text-2xl text-oh-heading">{title}</h2>
+          <p className="text-[15px] text-oh-subtle">{text}</p>
+        </div>
+      </div>
+      {waiting ? <TurnAlert /> : null}
+    </section>
+  );
+}
+
+/** «¿Quién juega?»: los más rápidos entran. */
+export function QuickCard({ quick, fichas, onJoin }: { quick: NonNullable<MySala["quick"]>; fichas: number; onJoin: () => Promise<void> }) {
+  const { tx, lang } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const can = quick.free || fichas > 0;
+  const join = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onJoin();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={cn(box, "oh-claim-glow border-oh-gold bg-oh-surface")} aria-live="polite">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-oh-display text-3xl text-oh-heading">{tx("¿Quién juega?", "Who’s in?")}</h2>
+        <p className="text-[15px] text-oh-subtle">
+          «{GAMES[quick.game].name[lang]}» · {quick.left === 1 ? tx("queda 1 lugar", "1 spot left") : tx(`quedan ${quick.left} lugares`, `${quick.left} spots left`)}
+        </p>
+      </div>
+      {can ? (
+        <Button variant="gold" className="h-14 text-lg" disabled={busy} onClick={() => void join()}>
+          {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden /> : <Zap className="mr-2 h-5 w-5 fill-current" aria-hidden />}
+          {quick.free ? tx("Yo juego · Gratis", "I’m in · Free") : tx("Yo juego · Usa 1 ficha", "I’m in · Uses 1 ticket")}
+        </Button>
+      ) : (
+        <p className="text-[15px] font-medium text-oh-ink">{tx("Necesitas una ficha: cada sobre que compras en el live te da una.", "You need a ticket: every pack you buy in the live gives you one.")}</p>
+      )}
+      {error ? <p className="text-sm font-medium text-oh-live">{error}</p> : null}
+    </section>
+  );
+}

@@ -1,0 +1,55 @@
+export const dynamic = "force-dynamic";
+
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth-helpers";
+import { ChestError } from "@/lib/chests/errors";
+import { enter, findPlayer, leave, whoPlays } from "@/lib/chests/door";
+import { roomsSocketUrl, salaToken } from "@/lib/chests/room";
+import { joinQuick, mySala } from "@/lib/chests/sala";
+import { langFromRequest } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/lang";
+import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
+
+/**
+ * Quién es este teléfono en los juegos y cómo va la sala para él (dueño 2026-12-27). Lo preguntan /juegos y el ícono de arriba.
+ * `key` = la llave que guarda el teléfono (lib/chests/door.ts); con su cuenta y Palmstreet vinculado no hace falta.
+ *   POST { key? }                  → { who, sala, lobby }: lobby = con qué se conecta para que se sepa que está adentro
+ *   POST { op: "find", name }      → { found: { name, avatarUrl } | null }: «¿Eres tú?»
+ *   POST { op: "enter", name, key} → { key, in } o { key, in: false, number }: que lo escriba en el chat
+ *   POST { op: "leave", key }      → «No soy yo»
+ *   POST { op: "quick", key, id }  → «Yo»: entra al juego rápido
+ */
+const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+
+export async function POST(request: NextRequest) {
+  const lang = langFromRequest(request);
+  const ip = clientIp(request.headers);
+  const wait = () => json({ error: tx(lang, "Muchos intentos seguidos: espera un minuto.", "Too many tries in a row: wait a minute.") }, 429);
+  // Muchos teléfonos salen por la misma dirección (datos del celular): el tope es alto.
+  if (rateLimited(`yo:${ip}`, 1500, 60_000)) return wait();
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  try {
+    if (body.op === "find" || body.op === "enter") {
+      if (rateLimited(`nombre:${ip}`, 90, 60_000)) return wait();
+      return json(body.op === "find" ? { found: await findPlayer(body.name) } : await enter(body.name, body.key));
+    }
+    if (body.op === "leave") {
+      await leave(body.key);
+      return json({ ok: true });
+    }
+    const auth = await getAuthenticatedUser();
+    const who = await whoPlays(auth.success && auth.user ? (auth.user.id as number) : null, body.key);
+    if (body.op === "quick") {
+      if (!who) return json({ error: tx(lang, "Escribe primero tu usuario.", "Enter your username first.") }, 401);
+      await joinQuick(Math.floor(Number(body.id)) || 0, who.id);
+    }
+    if (!who) return json({ who: null, sala: null, lobby: null });
+    const url = roomsSocketUrl();
+    return json({ who: { name: who.name, avatarUrl: who.avatarUrl, own: who.own }, sala: await mySala(who.id, who.own), lobby: url && `${url}/lobby/ws?t=${salaToken(who.id, who.door)}` });
+  } catch (error) {
+    if (error instanceof ChestError)
+      return json({ error: error.message === "not_found" ? tx(lang, "No conocemos ese usuario.", "We don’t know that username.") : tx(lang, "Se llenó antes. Sigues en la fila.", "It filled up first. You’re still in line."), full: body.op === "quick" }, 409);
+    console.error("[juegos/yo]", error);
+    return json({ error: tx(lang, "Algo falló. Intenta otra vez.", "Something went wrong. Try again.") }, 500);
+  }
+}

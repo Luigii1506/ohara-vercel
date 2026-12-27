@@ -8,7 +8,7 @@ import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 /**
  * Los juegos de Ohara chan en OBS (Studio → Juegos → En OBS): el mismo juego (public/juegos/) en una ventana dentro de
  * la zona segura (o donde la haya puesto el dueño: Studio → Juegos → En el stream), en vivo o repetido. El juego avisa cuando ya cargó (hasta entonces no se ve nada) y cuando terminó; solo la
- * página de OBS se lo dice al servidor, que mete la partida que sigue (lib/chests/obs.ts).
+ * página de OBS se lo dice al servidor, que la quita (lib/chests/obs.ts). Mientras la mesa espera (`hold`) ya está cargado, sin verse.
  */
 
 const ENTER = "chests-enter";
@@ -24,7 +24,7 @@ export default function ChestsScene({
 }: {
   scenes: LiveOverlayScene[];
   token: string;
-  /** Mystery, ¡HIT! o Ranking en pantalla: el juego sigue, pero no se ve. */
+  /** Mystery, ¡HIT! o Ranking en pantalla, o la mesa todavía no empieza: está ahí, pero no se ve. */
   hidden: boolean;
   onShowing: (showing: boolean) => void;
 }) {
@@ -38,7 +38,7 @@ export default function ChestsScene({
       key={shownAt}
       src={obsHref(token, onAir)}
       box={onAir.box}
-      hidden={hidden}
+      hidden={hidden || onAir.hold}
       onShowing={onShowing}
       onDone={() => {
         setOver(shownAt);

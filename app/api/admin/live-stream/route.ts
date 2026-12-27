@@ -3,6 +3,8 @@ import { sandboxLiveId } from "@/lib/live-stream/sandbox";
 import { getToken } from "next-auth/jwt";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { voidCancelledPlays } from "@/lib/chests/fichas";
+import { queueChanged, syncSala } from "@/lib/chests/sala";
 import {
   EMOJI_RE,
   LIVE_STREAM_EXT_LATEST,
@@ -605,6 +607,7 @@ export async function POST(request: NextRequest) {
           result = await resetQueueOrder();
         }
         await pushOverlayState();
+        await syncSala();
         return NextResponse.json({ ok: true, result });
       } catch (error) {
         if (error instanceof OrderQueueError) return bad(error.message, error.status);
@@ -649,6 +652,7 @@ export async function POST(request: NextRequest) {
           });
         }
         await pushOverlayState();
+        await syncSala();
         return NextResponse.json({ ok: true, result });
       } catch (error) {
         if (error instanceof OrderQueueError) return bad(error.message, error.status);
@@ -682,6 +686,7 @@ export async function POST(request: NextRequest) {
         },
       });
       await pushOverlayState();
+      await queueChanged();
       return NextResponse.json({ ok: true, order });
     }
 
@@ -693,6 +698,8 @@ export async function POST(request: NextRequest) {
       if (target?.externalOrderId) return bad("Las órdenes de Palmstreet no se borran: márcala como Rechazada");
       await prisma.liveStreamOrder.delete({ where: { id } });
       await pushOverlayState();
+      await voidCancelledPlays();
+      await syncSala();
       return NextResponse.json({ ok: true });
     }
 

@@ -215,7 +215,7 @@ function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | n
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
-        <GameButton turn={game} onLogin={onLogin} />
+        <GameButton turn={game} />
         <RP.Root>
           <RP.Trigger asChild>
             <button
@@ -384,7 +384,7 @@ function MobileTopBar({ onLogin, onMore, game }: { onLogin: () => void; onMore: 
     <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between bg-oh-bar px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] text-oh-on-bar md:hidden">
       <Wordmark size="sm" />
       <div className="flex items-center gap-2">
-        <GameButton turn={game} size="sm" onLogin={onLogin} />
+        <GameButton turn={game} size="sm" />
         <ThemeIconButton size="sm" />
         {loading ? (
           <span className="h-9 w-9 rounded-full bg-oh-bar-field" />

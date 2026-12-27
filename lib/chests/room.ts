@@ -103,10 +103,37 @@ export async function readRoom(key: string): Promise<RoomState | null | "down"> 
   }
 }
 
-/** «Algo cambió»: los teléfonos en /juegos vuelven a preguntar. Si no sale, preguntan solos cada rato. */
-export async function pingLobby() {
+/** Con qué entra un teléfono a la sala de juegos: quién es (cliente) y qué teléfono (`door`, vacío = con su cuenta). */
+export function salaToken(customerId: number, door = "", now = Date.now()) {
+  const c = config();
+  if (!c) return "";
+  const body = Buffer.from(JSON.stringify({ c: customerId, d: door, e: now + TOKEN_MS })).toString("base64url");
+  return `${body}.${createHmac("sha256", c.secret).update(`sala:${body}`).digest("hex")}`;
+}
+
+export type Presence = { /** La están viendo ahorita. */ here: Set<number>; /** Se salieron hace un momento: su lugar los espera. */ away: Set<number> };
+let presenceCache: { at: number; value: Promise<Presence | null> } | null = null;
+/** Quién está adentro; null = no contestó. */
+export function readPresence(fresh = false): Promise<Presence | null> {
+  if (!roomsReady()) return Promise.resolve(null);
+  if (fresh || !presenceCache || Date.now() - presenceCache.at > 500)
+    presenceCache = {
+      at: Date.now(),
+      value: call("/lobby", { method: "GET" }, 3000)
+        .then((res) => (res.ok ? { here: new Set((res.json as { here?: number[] }).here ?? []), away: new Set((res.json as { away?: number[] }).away ?? []) } : null))
+        .catch(() => null),
+    };
+  return presenceCache.value;
+}
+
+/** «Algo cambió»: los teléfonos en la sala vuelven a preguntar (con la misma `sig` de antes, nadie). Si no sale, preguntan solos cada rato. */
+export async function pingLobby(sig?: string) {
   if (!roomsReady()) return;
-  await call("/lobby", { method: "POST" }, 1500).catch(() => null);
+  await call("/lobby", { method: "POST", body: { hook: `${siteUrl()}/api/juegos/sala`, sig } }, 1500).catch(() => null);
+}
+/** Los demás teléfonos que entraron como esta persona ya no son ella. */
+export async function kickOut(customerId: number, exceptDoor: string) {
+  if (roomsReady()) await call("/lobby/fuera", { method: "POST", body: { c: customerId, d: exceptDoor } }, 1500).catch(() => null);
 }
 
 /**

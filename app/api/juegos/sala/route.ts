@@ -4,12 +4,14 @@ export const maxDuration = 30;
 import { NextRequest, NextResponse } from "next/server";
 import { ChestError } from "@/lib/chests/errors";
 import { isFromRoom, roomsSocketUrl, type RoomPlace } from "@/lib/chests/room";
+import { syncSala } from "@/lib/chests/sala";
 import { beginTable, finishTable } from "@/lib/chests/tables";
 
 /**
  * Las salas de los juegos de mesa (cloudflare-juegos/).
  *   GET  → { url } a dónde se conecta el teléfono
- *   POST → SOLO la sala (Bearer JUEGOS_SECRET): { op: "begin" | "finish", id, seats, places }. 409 = no insistas.
+ *   POST → SOLO la sala (Bearer JUEGOS_SECRET): { op: "begin" | "finish", id, seats, places } de una mesa, o { op: "gente" }: alguien entró o
+ *          se fue y hay que acomodar. 409 = no insistas.
  */
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -24,7 +26,8 @@ export async function POST(request: NextRequest) {
     const seats = Array.isArray(body.seats) ? body.seats.map(String) : [];
     if (body.op === "begin") await beginTable(id, seats);
     else if (body.op === "finish") await finishTable(id, seats, body.places ?? []);
-    else return json({ error: "Operación desconocida" }, 400);
+    else if (body.op !== "gente") return json({ error: "Operación desconocida" }, 400);
+    await syncSala();
     return json({ ok: true });
   } catch (error) {
     if (error instanceof ChestError) return json({ error: error.message }, 409);

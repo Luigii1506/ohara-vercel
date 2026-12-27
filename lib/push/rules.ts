@@ -43,7 +43,7 @@ export type PushSettings = {
     /** Mínimo de ฿ por reclamar para avisar. */
     minTotal: number;
   };
-  /** «¡Te toca!» al llamar a alguien a una tanda de los juegos (lib/push/gameTurn.ts). */
+  /** «¡Te toca!» al llamar a alguien a una mesa de los juegos (lib/push/gameTurn.ts). */
   game: { enabled: boolean };
   prompt: {
     /** Ofrecer «¿Te avisamos?» solo. */

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ChestsClient from "@/components/juegos/ChestsClient";
-import { openGame } from "@/lib/chests";
+import { gameSign } from "@/lib/chests";
 import { getRequestLang } from "@/lib/i18n/server";
 import { tx } from "@/lib/i18n/lang";
 
@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GamesPage() {
-  // Sin la base se ve como prendido: la página sigue sirviendo para jugar.
-  const open = await openGame().catch(() => ({ active: true, game: "tren" as const, online: true }));
-  return <ChestsClient initial={open} />;
+  const sign = await gameSign().catch(() => ({ on: false, online: false, game: null }));
+  return <ChestsClient initial={sign} />;
 }

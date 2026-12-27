@@ -10,7 +10,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 
 /**
- * El juego abierto DENTRO de /juegos mientras hay live (dueño 2026-12-26). Si fuera otra página, la voz de Ohara se cortaría al entrar y el
+ * El juego abierto DENTRO de /juegos (dueño 2026-12-26): así no se sale de la sala, y con el live (`live`) sigue oyendo y leyendo. Si fuera otra página, la voz de Ohara se cortaría al entrar y el
  * teléfono pediría otro toque. La barra del live tiene su propio espacio arriba (en computadora, una columna a la derecha): nunca tapa el
  * juego ni le quita toques. Los últimos comentarios se ven SIEMPRE; tocarlos abre el chat completo encima.
  *
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
  * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
  * public/juegos/motor/botonera.js).
  */
-export function GameFrame({ href, onClose }: { href: string; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
+export function GameFrame({ href, live: onAir, onClose }: { href: string; live: boolean; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
   const { tx } = useI18n();
   const { habla, oigo, quiero } = useLive();
   const listening = quiero && oigo !== "toca";
@@ -59,7 +59,7 @@ export function GameFrame({ href, onClose }: { href: string; /** `entra` = que e
     if (!page) return;
     // Se salió del juego por su cuenta: aquí ya está /juegos.
     if (!/^\/juegos\/[a-z]+\/(index\.html)?$/.test(page.location.pathname)) return close.current(false);
-    page.document.documentElement.style.setProperty("--sat", "0px");
+    if (onAir) page.document.documentElement.style.setProperty("--sat", "0px");
     // «Volver a Ohara», «Salir»: cierran esto en vez de abrir la web adentro.
     page.document.addEventListener(
       "click",
@@ -81,7 +81,7 @@ export function GameFrame({ href, onClose }: { href: string; /** `entra` = que e
 
   return createPortal(
     <div className="fixed inset-0 z-[9000] flex h-[100dvh] flex-col bg-[#0d2340] font-oh-sans text-white lg:flex-row-reverse" role="dialog" aria-modal="true" aria-label={tx("Juego", "Game")}>
-      <LiveBar />
+      {onAir ? <LiveBar /> : null}
       <iframe ref={frame} src={href} title={tx("Juego de Ohara chan", "Ohara chan’s game")} allow="autoplay; fullscreen; screen-wake-lock; vibrate" onLoad={loaded} className="min-h-0 w-full min-w-0 flex-1 border-0" />
     </div>,
     document.body,

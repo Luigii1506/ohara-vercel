@@ -1,0 +1,82 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { chestApi, errorText } from "@/components/juegos/studio/shared";
+import type { SalaBoard } from "@/lib/chests/sala";
+
+/** Lo que se dijo al terminar algo; con `undo` sale «Deshacer». */
+export type SalaNotice = { text: string; undo?: Record<string, unknown> } | null;
+
+/** Mientras haya mesas se mira seguido: quién entró y cómo va. */
+const BUSY_MS = 1500;
+const IDLE_MS = 6000;
+const NOTICE_MS = 9000;
+
+/** La sala para Studio. Una sola vez por pantalla: la comparten el panel, sus cajones y la franja de Despacho. */
+export function useSalaBoard() {
+  const [board, setBoard] = useState<SalaBoard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<SalaNotice>(null);
+  const [busy, setBusy] = useState(false);
+  /** Cada cosa que se hace trae cómo quedó: lo que se había preguntado antes ya es viejo. */
+  const turn = useRef(0);
+  const asking = useRef(false);
+
+  const load = useCallback(async () => {
+    if (asking.current) return;
+    asking.current = true;
+    const mine = turn.current;
+    try {
+      const { sala } = await chestApi<{ sala: SalaBoard }>();
+      if (mine === turn.current) {
+        setBoard(sala);
+        setError(null);
+      }
+    } catch (e) {
+      if (mine === turn.current) setError(errorText(e));
+    } finally {
+      asking.current = false;
+    }
+  }, []);
+
+  const fast = Boolean(board && (board.open || board.playing.length || board.waiting.length || board.test));
+  useEffect(() => {
+    const again = () => document.visibilityState === "visible" && void load();
+    again();
+    const timer = window.setInterval(again, fast ? BUSY_MS : IDLE_MS);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [load, fast]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  /** true = se pudo. */
+  const act = useCallback(async (body: Record<string, unknown>, done: SalaNotice = null) => {
+    setBusy(true);
+    turn.current += 1;
+    try {
+      const { sala } = await chestApi<{ sala?: SalaBoard }>("", body);
+      turn.current += 1;
+      if (sala) setBoard(sala);
+      setError(null);
+      setNotice(done);
+      return true;
+    } catch (e) {
+      setNotice(null);
+      setError(errorText(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { board, error, setError, notice, setNotice, busy, act, load };
+}
+export type SalaState = ReturnType<typeof useSalaBoard>;

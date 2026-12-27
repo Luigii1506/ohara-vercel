@@ -162,8 +162,14 @@ const nextConfig = {
       // /studio → En vivo aquí (no con redirect() en la página: Next lo manda dentro del HTML y el
       // router truena al hidratar con React #310).
       // «Los dos cofres» ahora es uno de los juegos (los códigos ya mandados son /cofres#ABCD-EFGH: el # se conserva).
+      // Lo que sale en el stream: «oharatcg.com/jugar».
+      { source: "/jugar", destination: "/juegos", permanent: false },
       { source: "/cofres", destination: "/juegos", permanent: false },
       { source: "/studio/cofres", destination: "/studio/juegos", permanent: false },
+      { source: "/studio/juegos/reglas", destination: "/studio/juegos/todos", permanent: false },
+      { source: "/studio/juegos/cartas", destination: "/studio/juegos/todos?ver=premios", permanent: false },
+      { source: "/studio/juegos/stream", destination: "/studio/juegos/todos?ver=stream", permanent: false },
+      { source: "/studio/juegos/links", destination: "/studio/juegos/todos?juego=cofres&ver=links", permanent: false },
       { source: "/studio", destination: "/studio/en-vivo", permanent: false },
       { source: "/admin/mistery", destination: "/studio/mystery", permanent: false },
       // Las herramientas del stream se mudaron a Ohara Studio (/studio). Los links

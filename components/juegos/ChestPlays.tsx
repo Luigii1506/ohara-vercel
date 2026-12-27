@@ -1,35 +1,56 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Play, RotateCcw } from "lucide-react";
+import { RotateCcw, Ticket } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { btnGhost, btnInk } from "@/components/shop/kit";
+import { btnGhost } from "@/components/shop/kit";
 import { Badge, Button } from "@/components/oh";
-import type { MyChestPlay } from "@/lib/chests";
-import { GAMES, isTableGame, playHref, playsAnytime } from "@/lib/chests/rules";
+import type { MyChestPlay, MyGames } from "@/lib/chests";
+import { GAMES, isTableGame, playHref } from "@/lib/chests/rules";
 import { browserTimeZone } from "@/lib/time/localZone";
 import { cn } from "@/lib/utils";
 
-/** Mis partidas de los juegos de Ohara chan (en /perfil y /juegos): jugar, seguir o ver la repetición. */
-export function ChestPlays({ plays, limit = 60, locked = false }: { plays: MyChestPlay[]; limit?: number; /** No hay live: solo se ven repeticiones. */ locked?: boolean }) {
-  const { tx, lang, locale } = useI18n();
+const useDay = () => {
+  const { locale } = useI18n();
+  return (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: browserTimeZone() }).format(new Date(iso)).replace(".", "");
+};
+
+/** «Tienes 3 fichas»: sirven para cualquier juego y vencen a los 30 días. */
+export function Fichas({ mine }: { mine: Pick<MyGames, "fichas" | "expiresAt"> }) {
+  const { tx } = useI18n();
+  const day = useDay();
+  return (
+    <div className="flex items-center gap-4 rounded-oh-card border border-oh-gold/45 bg-oh-gold-soft p-4 shadow-oh-card">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-oh-gold text-oh-on-gold">
+        <Ticket className="h-6 w-6" aria-hidden />
+      </span>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-oh-display text-xl text-oh-heading">{mine.fichas === 1 ? tx("Tienes 1 ficha", "You have 1 ticket") : tx(`Tienes ${mine.fichas} fichas`, `You have ${mine.fichas} tickets`)}</span>
+        <span className="text-[13px] text-oh-subtle">
+          {tx("Sirven para cualquier juego del live.", "Good for any game in the live.")}
+          {mine.expiresAt ? ` ${mine.fichas === 1 ? tx("Vence el", "Expires") : tx("La primera vence el", "The first one expires")} ${day(mine.expiresAt)}.` : ""}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Lo que ya jugué (en /perfil y /juegos), con su repetición. */
+export function ChestPlays({ plays, limit = 60 }: { plays: MyChestPlay[]; limit?: number }) {
+  const { tx, lang } = useI18n();
+  const day = useDay();
   const [all, setAll] = useState(false);
   const shown = all ? plays : plays.slice(0, limit);
-  const day = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: browserTimeZone() }).format(new Date(iso)).replace(".", "");
   return (
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-card">
         {shown.map((play) => {
-          const done = play.status === "DONE";
-          const table = isTableGame(play.game);
           const facts = [play.place ? tx(`${play.place}.º lugar`, `Place ${play.place}`) : "", play.berries ? `+${play.berries} ฿` : ""].filter(Boolean).join(" · ");
           return (
             <li key={play.code} className="flex items-center justify-between gap-3 px-4 py-3.5 md:px-5">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex items-center gap-2 text-[15px] font-semibold text-oh-heading">
-                  {done || play.status === "PLAYING" ? GAMES[play.game].score(play.keys)[lang] : tx("Ficha lista", "Token ready")}
+                  {GAMES[play.game].score(play.keys)[lang]}
                   {play.source === "tiebreak" ? <Badge tone="gold">{tx("Desempate", "Tiebreaker")}</Badge> : null}
                 </span>
                 <span className="text-[13px] text-oh-subtle">
@@ -37,7 +58,7 @@ export function ChestPlays({ plays, limit = 60, locked = false }: { plays: MyChe
                   {" · "}
                   {day(play.createdAt)}
                   {" · "}
-                  {done ? facts || tx("Terminada", "Finished") : play.status === "PLAYING" ? (play.game === "tren" ? tx("A medias: sigue antes de 15 min", "Halfway: resume within 15 min") : tx("Se quedó a medias", "Left halfway")) : tx("Sirve una vez", "Works once")}
+                  {facts || tx("Terminada", "Finished")}
                 </span>
                 {play.prize ? (
                   <span className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-oh-gold-ink">
@@ -50,11 +71,11 @@ export function ChestPlays({ plays, limit = 60, locked = false }: { plays: MyChe
                 ) : null}
               </div>
               {/* <a>, no <Link>: el juego es una página aparte (public/juegos/). */}
-              {table || (locked && !done && !playsAnytime(play.source)) ? null : (
-              <a href={playHref(play)} className={cn(done ? btnGhost : btnInk, "h-11 shrink-0")}>
-                {done ? <RotateCcw className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />}
-                {done ? tx("Repetición", "Replay") : play.status === "PLAYING" ? tx("Seguir", "Resume") : tx("Jugar", "Play")}
-              </a>
+              {isTableGame(play.game) ? null : (
+                <a href={playHref(play)} className={cn(btnGhost, "h-11 shrink-0")}>
+                  <RotateCcw className="h-4 w-4" aria-hidden />
+                  {tx("Repetición", "Replay")}
+                </a>
               )}
             </li>
           );
@@ -66,24 +87,5 @@ export function ChestPlays({ plays, limit = 60, locked = false }: { plays: MyChe
         </Button>
       ) : null}
     </div>
-  );
-}
-
-/** Todavía no vincula su Palmstreet: las fichas que compre no le pueden salir solas. */
-export function LinkHint() {
-  const { tx } = useI18n();
-  return (
-    <Link
-      href="/perfil#vincular"
-      className="flex items-center justify-between gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-4 py-3.5 text-[15px] text-oh-ink shadow-oh-card hover:bg-oh-muted md:px-5"
-    >
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-semibold text-oh-heading">{tx("Vincula tu Palmstreet", "Link your Palmstreet")}</span>
-        <span className="text-[13px] text-oh-subtle">
-          {tx("Así las fichas que ganes en el live te salen aquí solas.", "Then the tokens you get in the live show up here on their own.")}
-        </span>
-      </span>
-      <ArrowRight className="h-5 w-5 shrink-0 text-oh-subtle" aria-hidden />
-    </Link>
   );
 }

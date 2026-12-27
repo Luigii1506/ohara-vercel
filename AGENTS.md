@@ -880,9 +880,10 @@ y miras desde ahí. Se queda la última en pie. El fuego dice la velocidad: nara
 entrada (~17 s, como el evento principal): el coliseo desde el aire, **Ohara chan de Doflamingo** en su palco, se abre la reja y entra cada quien con
 capa, casco de gladiador y su nombre en grande, y se miden cara a cara con un choque de haki.
 
-- **Cada ronda** (`coliseo-reglas.js`, mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-coliseo.mjs`): `abre` 5 s = las manos gigantes se ven
+- **Cada ronda** (`coliseo-reglas.js`, mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-coliseo.mjs`): `abre` 5 s = las manos grandes se ven
   cambiar en vivo (se vale engañar) → `tapa` 3 s = puños cubiertos de haki con «?», TODAVÍA se puede cambiar en secreto → `choca` = se destapan a la
   vez, con la animación de lo que ganó. Empate = se repite sin contar. Quien no elige juega al azar (`suerte`).
+- **La mano nunca es más grande que su cabeza** (`MANO`; dueño 2026-12-27: «se ve un poco raro la mano súper gigante»; lo demás le encantó: no tocar).
 - **Lo tapado NUNCA sale en `view`**, ni si alguien cambió: ni el rival, ni el chat, ni OBS lo saben. Tu teléfono se acuerda de lo tuyo aunque recargue
   (`apunte`, sessionStorage) y lo vuelve a mandar cada segundo.
 - Reglas en Studio: Dificultad = los tiempos (`NIVEL`: 7+4 / 5+3 / 4+2.4 / 2.5+1.8 s) y **a cuántas rondas** (`options.coliseo.gana` 1–3, por defecto 2).
@@ -897,13 +898,19 @@ Mesa de 4 en vivo (dueño 2026-12-27: «4 jugadores en un área para buscar la c
 molestar a su enemigo… profesional, hermosa, premium»). En una isla con las ruinas de Shandora y su campana de oro, **Ohara chan de Robin** en su
 Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pañuelo con calavera de su color) y con pala.
 
-- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay dos botones: **Escarbar** (Espacio) y **Golpear** (J). Cada hoyo deja una
+- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay botones: **Escarbar** (Espacio), **Golpear** (J) y, si traes una, **Bomba** (K). Cada hoyo deja una
   bandera que ven TODOS: Frío · Tibio · Caliente · ¡Ardiendo! El palazo manda volando al rival (cerca de la orilla, al agua: tarda más en volver).
-- **Quien le atina destapa el cofre**: sale una luz y todos corren; cada quien da SUS paladas (4–7) y la primera persona que las completa se la lleva. Si
-  te pegan pierdes tiempo, no paladas. También hay carne (corres más) y bombas de Buggy. Si tardan, Robin enseña un círculo y luego otro más chico.
-- Reglas en Studio: Dificultad (`NIVEL`: tamaño de la isla, qué tan cerca hay que atinar, bombas; en Difícil y Extremo las banderas se borran) y
+- **Quien le atina destapa el cofre y empieza la batalla campal** (dueño 2026-12-27: «que no sea tan fácil cogerla… puntos que sean una barra y se baje
+  con el tiempo, así tienes más chance aunque llegues tarde»): cada quien llena SU barra a paladas (10–15; `co` 0–100, `lleva()`); aguanta `AGUANTA`
+  0.9 s y luego se vacía sola (`baja` %/s), y si te pegan pierdes un pedazo (`quita`) y sigue bajando mientras estás mareado. Quien la llena se la
+  lleva; si se acaba el tiempo (`pelea` 34–48 s), la más llena. A los demás les da un impulso para llegar. En la batalla ya nadie hace hoyos.
+- **Bombas de Buggy = arma, ya no trampa**: asoman en la arena (las ven todos), escarbas junto a una y la traes en la cabeza (una a la vez). Al aventarla
+  cae en el cofre si alcanza (`TIRO` 7), si no en el rival más cercano; avisa con un círculo rojo y a los `MECHA` 1.05 s marea `ATURDE` 2.1 s a TODOS
+  los del círculo, también a quien la aventó. En la batalla sale otra cada ~4 s, a unos pasos del cofre. También hay carne enterrada (corres más).
+- Si tardan, Robin enseña un círculo y luego otro más chico.
+- Reglas en Studio: Dificultad (`NIVEL`: tamaño de la isla, qué tan cerca hay que atinar, cuánto tarda la palada, la barra; en Difícil y Extremo las banderas se borran) y
   **cuántas cartas** (`options.carta.cartas` 1–3, por defecto 3). Gana quien junte más; empate = una carta más solo ellos, de noche (máx. 2).
-  Dura ~1 a 2 min. La carta es del juego: el premio son Berries por lugar, nada físico.
+  Con 3 cartas dura ~2 min en Fácil, 2.5 en Normal, 4 en Difícil y 5.5 en Extremo. La carta es del juego: el premio son Berries por lugar, nada físico.
 - **Dónde está la carta NUNCA sale en `view`** (`m`, `oc`, `rng`): ni el teléfono lo sabe hasta que alguien le atina.
 - **Nadie manda su posición**: el teléfono manda rumbo (0–31) y hora, y `donde()` saca la MISMA cuenta en la sala y en los teléfonos; lo tuyo se mueve
   al instante (`yo` + `pend` en `carta.js`). `ligero` (opcional en el contrato) = caminar manda un pedacito a los demás, no todo el estado (~5 KB/s).

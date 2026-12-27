@@ -7,6 +7,7 @@ import * as THREE from "three";
 import * as REGLAS from "./cuerda-reglas.js";
 import * as audio from "./cuerda-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
+import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -52,7 +53,7 @@ function seats() {
     g.piel = []; const own2 = new Map(); g.root.traverse((o) => { if (!o.isSkinnedMesh) return; if (o.material.side === THREE.BackSide) return; o.castShadow = true; if (!own2.has(o.material)) { const m = o.name === "face" ? o.material : o.material.clone(); own2.set(o.material, m); g.piel.push(m); } o.material = own2.get(o.material); });
     Object.assign(g, { y: 0, hollin: 0, vuelo: null, agua: false, puff: 0, lado: Math.random() < 0.5 ? 1 : -1, sube: 0 }); guys.push(g);
     const sh = new THREE.Mesh(shadowGeo, shadowMat.clone()); sh.position.set(laneX(i), 0.012, 0); scene.add(sh); shadows.push(sh);
-    const t = el("div", { className: `tag${own ? " me" : ""}` }, el("em"), el("b", { textContent: own ? T("TÚ", "YOU") : s.name.replace(/^@/, "") })); t.style.setProperty("--c", color); $("tags").append(t); tags.push(t);
+    const t = el("div", { className: `tag${own ? " me" : ""}` }, el("em"), nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
   });
   if (me() >= 0) mio.material.color.set(COLORES[room.seats[me()].color] ?? COLORES[0]).lerp(new THREE.Color("#ffffff"), 0.35);
 }
@@ -81,7 +82,7 @@ function waiting() {
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
-  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), el("b", { textContent: s.name }), el("small", { textContent: [T(`${p.score} ${p.score === 1 ? "salto" : "saltos"}`, `${p.score} ${p.score === 1 ? "jump" : "jumps"}`), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
+  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: [T(`${p.score} ${p.score === 1 ? "salto" : "saltos"}`, `${p.score} ${p.score === 1 ? "jump" : "jumps"}`), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${room.seats[won.seat].name} se lleva: `, `${room.seats[won.seat].name} takes home: `) + room.stakes.prizes[i].name));
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${room.seats[won.seat].name}!`, `${room.seats[won.seat].name} wins!`) }), list, ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
   $("panel").hidden = false; $("pad").hidden = $("say").hidden = $("cuenta").hidden = true; said = "";
@@ -198,7 +199,17 @@ function frameCamera(dt) {
   if (!view) view = { ...goal, ...free }; const e = 1 - Math.exp(-(calm ? 60 : 4) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * e; yaw = view.yaw; mundo.fondo.rotation.y = yaw;
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.12, ms = performance.now(), at = V(view.x, view.y, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: DIST }, view);
   camera.position.set(at.x + Math.sin(yaw) * Math.cos(view.tilt) * DIST, at.y + Math.sin(view.tilt) * DIST + Math.sin(ms / 17) * q, at.z + Math.cos(yaw) * Math.cos(view.tilt) * DIST); at.x += Math.sin(ms / 13) * q; camera.lookAt(at); camera.updateMatrixWorld();
-  tags.forEach((g, i) => { const w = guys[i], p = w.agua || w.vuelo ? w.root.position : a2.set(laneX(i), 0, 0), [x, y2] = project(a1.set(p.x + Math.sin(yaw) * 0.42, w.agua ? -0.1 : 0.02, p.z + Math.cos(yaw) * 0.42)); g.style.setProperty("--at", `translate(${x}px,${y2 + 3}px) translateX(-50%)`); g.hidden = ended || Boolean(w.vuelo); });
+  // Los nombres: el de quien juega, al frente de sus pies; el de quien cayó al mar, arriba de su cabeza. Nunca uno encima de otro (se recorren lo justo).
+  const puestos = [], frente = 0.62;
+  tags.map((g, i) => {
+    const w = guys[i]; g.hidden = !ended && Boolean(w.vuelo); if (g.hidden) return null; if (ended && w.agua) { g.hidden = true; return null; } // en el podio las del mar quedan atrás de quien ganó
+    const p = w.agua || w.vuelo ? w.root.position : a2.set(laneX(i), 0, 0), [x, y2] = w.agua ? project(a1.set(p.x, 1.62, p.z)) : project(a1.set(p.x + Math.sin(yaw) * frente, 0, p.z + Math.cos(yaw) * frente));
+    if (ended) { const q = enPodio(g, x, y2); return q && { g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true }; }
+    const a = g.offsetWidth, h = g.offsetHeight; return { g, x: Math.min(W - a / 2 - 4, Math.max(a / 2 + 4, x)), y: w.agua ? y2 - h : y2 + 3, w: a, h, mar: w.agua };
+  }).filter(Boolean).sort((a, b) => (a.mar ? b.mar ? b.y - a.y : 1 : b.mar ? -1 : a.y - b.y)).forEach((t) => {
+    if (!t.podio) for (let n = 0; n < 4; n++) { const o = puestos.find((q) => Math.abs(q.x - t.x) < (q.w + t.w) / 2 + 5 && t.y < q.y + q.h + 5 && q.y < t.y + t.h + 5); if (!o) break; t.y = t.mar ? o.y - t.h - 6 : o.y + o.h + 6; }
+    puestos.push(t); t.g.style.setProperty("--at", `translate(${t.x}px,${t.y}px) translateX(-50%)`);
+  });
 }
 function script(t0) {
   const v = playing() ? room.view : null; $("cuenta").hidden = !v || ended || v.phase === "intro"; if (!v || ended) return; const t = now(), own = v.players[me()], standing = v.players.filter(alive).length;

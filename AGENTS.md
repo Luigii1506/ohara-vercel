@@ -638,6 +638,11 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 
 ### ⚙️ Lo mismo en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… fácil»)
 
+- **Todo personaje lleva el nombre de quien lo juega** (dueño 2026-12-27: «debemos de poder saber quién está jugando»), siempre a la vista, completo
+  y sin taparse, también en OBS (caja de ~537×648) y en el podio. Pieza única `public/juegos/motor/nombre.js`: `nombre(s.name)` (parte en dos los
+  largos), `cuida(tag)` (achica la letra si no cabe) y `enPodio`. En la caída del Dominó el nombre flota sobre cada quien; en la cuerda las etiquetas
+  se separan solas (las del mar, arriba de su cabeza); el tren trae su placa (`#quien`) y los cofres su @ cuando se ven en OBS. En tu teléfono el
+  tuyo dice «TÚ». Un juego nuevo lo usa igual; probar con nombres de 18+ letras.
 - **Nada se prende** (dueño 2026-12-27): qué se juega lo dicen las mesas de la Sala. `ChestGameSettings.enabled / enabledAt / productMatch / game` ya no se usan.
 - **Cuándo se juega**: cuando su mesa empieza (`canStart` por la mesa); los links, a cualquier hora (`playsAnytime` en `lib/chests/rules.ts`).
 - **Dificultad** (`GAME_LEVELS`, `ChestGameSettings.options.levels`): 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo en todos, y «Los dos

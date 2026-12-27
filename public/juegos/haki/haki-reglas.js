@@ -4,7 +4,14 @@
 // pedazos; sin haki, le quita un pedazo de vida.
 //   · UNA sola barra: la vida. Mantener el haki la gasta poco a poco y NUNCA se recupera (dueño 2026-12-26, «como el original»).
 //     Un golpe quita lo de ~2 s de haki: lo mejor es ponerse dura en el último instante.
-//   · PERFECTO = ponerse dura en los últimos `PERFECTO` ms: la bala le regresa al barco. Desempata y se presume; no da vida.
+//   · Zonas (dueño 2026-12-26: «fallo, good y perfect, súper calibrados con el círculo»), según cuánto antes de la bala te pusiste dura:
+//       PERFECTO  de `PERFECTO` ms antes a `TARDE` ms después: no quita nada y la bala le regresa al barco.
+//       BIEN      hasta `BIEN` ms antes (el amarillo): quita `CUESTA[1]`.
+//       PRONTO    antes de eso (ya la traías puesta): aguanta, pero quita `CUESTA[4]` además de lo que gastó.
+//       FALLO     sin haki: `GOLPE`.
+//     El teléfono dibuja el blanco con ESTOS números; la cuenta perdona `MARGEN` ms más (un cuadro de pantalla): si lo viste verde, es verde.
+//   · Un toque basta: aunque sueltes luego luego, el haki dura `MINIMO` ms o hasta que llega la bala (`pulsa`). Picarle muchas veces no
+//     sirve: mientras sigue puesto cuenta desde el primer toque.
 //   · A TODOS les disparan lo mismo, a la misma hora: nadie tiene más suerte. A veces vienen dos o tres seguidas, y no todas vuelan igual
 //     de rápido: hay que ver la bala, no contar el compás.
 //   · Se queda la última en pie. Todo va subiendo (más rápido y más seguido). Si al tope (`TOPE`) quedan varias, gana la de más
@@ -16,8 +23,10 @@
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "haki", MIN = 2, MAX = 4;
-export const VIDA = 100, GOLPE = 13, GASTO = 7, ATURDE = 150, PERFECTO = 200;
-export const RAMPA = 40000, TOPE = 90000, DESEMPATE = 30000, SIGUE = 2600, MECHA = 300;
+export const VIDA = 100, GOLPE = 13, GASTO = 7, ATURDE = 150, PERFECTO = 120, TARDE = 60, BIEN = 320, MARGEN = 20, MINIMO = 360;
+/** Vida que quita cada resultado: 1 = bien · 2 = le pegó · 3 = perfecto · 4 = muy pronto. */
+export const CUESTA = { 1: 3, 2: GOLPE, 3: 0, 4: 7 };
+export const RAMPA = 30000, TOPE = 90000, DESEMPATE = 30000, SIGUE = 2600, MECHA = 300;
 const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3200, BORRA = 1600, HEATS = 3, LATE = 1000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -31,8 +40,8 @@ const NIVEL = {
 };
 const mix = ([a, b], f) => a + (b - a) * f;
 export function ritmo(level, f) {
-  const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f)), late = Math.max(0, f - 1); // después de RAMPA sigue apretando un poco
-  return { gap: Math.round(Math.max(700, mix(c.gap, k) * (1 - Math.min(0.3, late * 0.2)))), fly: Math.round(mix(c.fly, k)), two: mix(c.two, k), after: Math.round(mix(c.after, k)) };
+  const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f)), late = Math.max(0, f - 1); // después de RAMPA sigue apretando: los perfectos no quitan vida, así que lo que acaba la partida es el ritmo
+  return { gap: Math.round(Math.max(560, mix(c.gap, k) * (1 - Math.min(0.42, late * 0.42)))), fly: Math.round(mix(c.fly, k) * (1 - Math.min(0.15, late * 0.15))), two: mix(c.two, k) + Math.min(0.3, late * 0.3), after: Math.round(mix(c.after, k)) };
 }
 /** Qué tanto va (el desempate empieza ya rápido). Mayor que 1 = pasó RAMPA. */
 const avance = (s, t) => (s.heat ? 0.6 + (t - s.at) / RAMPA : (t - s.at) / RAMPA);
@@ -49,6 +58,21 @@ export function desde(hist, t) { for (let i = hist.length - 1; i >= 0; i--) if (
 /** ¿Tenía el haki puesto a esa hora? */
 export function hakiAt(p, t) { for (let i = p.hist.length - 1; i >= 0; i--) if (p.hist[i][0] <= t) return p.hist[i][1]; return p.hist[0][1]; }
 
+/** Se pone (`on`) o suelta el haki a la hora `t`: lo apunta en `hist`. Al soltar dura todavía hasta `MINIMO` desde que se puso, o hasta que
+ *  le llega la bala. La usan la sala y el teléfono. */
+export function pulsa(hist, on, t, shots) {
+  const last = hist[hist.length - 1];
+  if (on) { if (!last[1] && last[0] > t && hist.length > 1) hist.pop(); else if (!last[1]) hist.push([t, true]); return; } // todavía le duraba: sigue el mismo
+  if (!last[1]) return;
+  let fin = Math.max(t, last[0] + MINIMO); for (const d of shots) if (d.at + TARDE >= last[0] && d.at < fin) fin = Math.max(t, Math.min(fin, Math.max(d.at, last[0]) + 1));
+  hist.push([fin, false]);
+}
+/** Cómo le fue con la bala que llega a las `at`: 1 = bien · 2 = le pegó · 3 = perfecto · 4 = muy pronto. */
+export function veredicto(hist, at) {
+  const on = desde(hist, at); if (on === null) return hist.some((h) => h[1] && h[0] > at && h[0] <= at + TARDE) ? 3 : 2;
+  return at - on <= PERFECTO + MARGEN ? 3 : at - on <= BIEN + MARGEN ? 1 : 4;
+}
+
 export function wakeAt(s) {
   if (s.over) return null;
   if (s.phase !== "play") return s.until;
@@ -63,12 +87,12 @@ export function wakeAt(s) {
 /** `data` = { h: 1 | 0, t: a qué hora (la de la sala) }. Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
 export function move(s, seat, data, now) {
   const p = s.players[seat], on = data?.h === 1 || data?.h === true;
-  if (!p || s.phase !== "play" || !alive(p) || (data?.h !== 0 && data?.h !== 1 && typeof data?.h !== "boolean") || on === p.on) return false;
+  if (!p || s.phase !== "play" || !alive(p) || (data?.h !== 0 && data?.h !== 1 && typeof data?.h !== "boolean") || on === p.on || now < s.wait) return false; // en el 3, 2, 1 después de una pausa nadie se pone
   let t = Number(data.t); if (!Number.isFinite(t)) t = now;
   t = Math.min(now, Math.max(t, now - ATRAS, s.done + 1, p.last));
   if (t > s.cap) return false;
   if (on && t < p.stun) return false; // aturdida no se pone dura
-  p.on = on; p.last = t; p.hist.push([t, on]); s.played = true;
+  p.on = on; p.last = t; pulsa(p.hist, on, t, s.shots); s.played = true;
   return true;
 }
 
@@ -99,14 +123,14 @@ function spend(s, from, to) {
   }
 }
 function out(s, p, t) { p.out = t; p.end = t; p.on = false; p.vida = Math.max(0, p.vida); }
-/** Le llega la bala a todos a la misma hora: 1 = la paró con haki · 3 = la paró PERFECTO · 2 = le pegó · 0 = ya estaba fuera. */
+/** Le llega la bala a todos a la misma hora: `veredicto`, o 0 = ya estaba fuera. */
 function land(s, d) {
   d.r = s.players.map((p) => {
     if (!alive(p)) return 0;
-    const on = desde(p.hist, d.at); if (on !== null) { p.blocks += 1; s.played = true; if (d.at - on > PERFECTO) return 1; p.perf += 1; return 3; }
-    p.hits += 1; p.vida -= GOLPE; p.stun = d.at + ATURDE;
+    const r = veredicto(p.hist, d.at); p.vida -= CUESTA[r];
+    if (r === 2) { p.hits += 1; p.stun = d.at + ATURDE; } else { p.blocks += 1; s.played = true; if (r === 3) p.perf += 1; }
     if (p.vida <= 0) { p.vida = 0; out(s, p, d.at); }
-    return 2;
+    return r;
   });
 }
 /** Cuenta todo hasta `T`, en orden: cambios de haki, balas y quedarse sin vida. */
@@ -118,7 +142,7 @@ function settle(s, T) {
     spend(s, s.done, e); s.done = e;
     for (const d of s.shots) if (!d.r && d.at <= e) land(s, d);
   }
-  for (const p of s.players) { while (p.hist.length > 1 && p.hist[1][0] <= s.done) p.hist.shift(); p.vida = Math.round(p.vida * 10) / 10; }
+  for (const p of s.players) { while (p.hist.length > 1 && p.hist[1][0] <= s.done) p.hist.shift(); p.vida = Math.round(p.vida * 10) / 10; if (alive(p) && p.vida <= 0) out(s, p, s.done); }
 }
 function play(s, now) {
   s.phase = "play"; s.round += 1; s.at = now; s.cap = now + (s.heat ? DESEMPATE : TOPE); s.until = s.cap; s.shots = []; s.queue = []; s.done = now; s.wait = 0;
@@ -161,7 +185,7 @@ export function resume(s, now, pausedAt) {
   for (const p of s.players) { if (p.stun) p.stun += k; p.last += k; for (const h of p.hist) h[0] += k; if (p.on && alive(p)) { const t = Math.max(p.last, s.done + 1); p.on = false; p.hist.push([t, false]); p.last = t; } }
 }
 
-export const view = ({ rng, queue, ...s }) => ({ ...s, players: s.players.map(({ hist, ...p }) => ({ ...p, ya: p.on ? hist[hist.length - 1][0] : 0 })) }); // sin el azar, lo que viene ni el historial; `ya` = desde cuándo trae el haki (para ver su «perfecto»)
+export const view = ({ rng, queue, ...s }) => ({ ...s, players: s.players.map(({ hist, ...p }) => { const z = hist[hist.length - 1], y = z[1] ? z : hist[hist.length - 2]; return { ...p, ya: y?.[1] ? y[0] : 0, fin: y?.[1] && !z[1] ? z[0] : 0 }; }) }); // sin el azar, lo que viene ni el historial; `ya` = desde cuándo trae el haki · `fin` = hasta cuándo (0 = lo sigue apretando)
 
 /** Lugares: quien aguantó más (la última en pie primero); luego quien llegó más lejos en los desempates, vida, perfectas y paradas.
  *  `score` = balas que paró con haki. */

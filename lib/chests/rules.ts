@@ -40,7 +40,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   haki: {
     name: { es: "Haki de armadura", en: "Armament Haki" },
-    hint: { es: "Un barco pirata te dispara sus cañones: ponte dura con haki y la bala se hace pedazos en tu cabeza. Tenerlo prendido gasta vida y no se recupera: actívalo en el último instante y la bala le regresa al barco.", en: "A pirate ship fires its cannons at you: harden with haki and the cannonball shatters on your head. Keeping it on drains life that never comes back, so turn it on at the last instant and the ball flies back at the ship." },
+    hint: { es: "Un barco pirata te dispara sus cañones: toca cuando el aro llegue a lo verde y es ¡perfecto!, no pierdes nada y la bala le regresa al barco. En lo amarillo pierdes poquito, y muy pronto o sin haki, más. La vida no se recupera.", en: "A pirate ship fires its cannons at you: tap when the ring reaches green for a perfect: you lose nothing and the ball flies back at the ship. Yellow costs a little, too early or no haki costs more. Life never comes back." },
     goal: { es: "Se juega entre 4 personas del live, a todos les disparan lo mismo. Gana la última que quede en pie.", en: "Four people from the live play together and everyone gets the same shots. The last one standing wins." },
     cover: "/juegos/haki/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "bala parada" : "balas paradas"}`, en: `${n} ${n === 1 ? "ball blocked" : "balls blocked"}` }),

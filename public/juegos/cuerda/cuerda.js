@@ -4,11 +4,13 @@
 //   index.html#prueba=1[&ver=1][&d=2][&bucle=1]   en este aparato, sin guardar nada, contra tres que juegan solos (así se ve en Studio)
 // Ace y Sabo (Ohara chan disfrazada) hacen girar la cuerda. Toda la pantalla es el botón: tocar = brinquito, mantener = más alto.
 import * as THREE from "three";
-import * as R from "./cuerda-reglas.js";
+import * as REGLAS from "./cuerda-reglas.js";
 import * as audio from "./cuerda-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
+import { crearSacrificio } from "../motor/sacrificio.js";
+import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { entrar } from "../motor/sala.js";
 import { crearMundo, HY, L } from "./mundo.js";
 
@@ -34,10 +36,11 @@ function turn(g, bone, axis, angle) { const b = g.bones[bone]; if (!b || !angle)
 function apunta(g, bone, child, target) { const b = g.bones[bone], c = g.bones[child]; if (!b || !c) return; b.updateWorldMatrix(true, true); a0.setFromMatrixPosition(b.matrixWorld); a1.setFromMatrixPosition(c.matrixWorld).sub(a0).normalize(); a2.copy(target).sub(a0).normalize(); spin.setFromUnitVectors(a1, a2); b.parent.getWorldQuaternion(q0); b.quaternion.premultiply(q1.copy(q0).invert().multiply(spin).multiply(q0)); b.updateMatrixWorld(true); }
 
 // ---------- Estado ----------
-let room = null, sala = null, now = () => Date.now(), tags = [], ended = false, seenPhase = "", countdown = 9, passed = 0, nivelVoz = 0;
+const R = conSacrificio(REGLAS); // lo mismo que hace la sala
+let room = null, sala = null, real = () => Date.now(), now = () => sacri.hora(real()), tags = [], ended = false, seenPhase = "", countdown = 9, passed = 0, nivelVoz = 0;
 let saltos = [], jid = 0, pressAt = 0, apretado = false, myOut = false;
 const vistas = new Map(); // de cada vuelta, lo que ya se enseñó de cada quien
-const paused = () => Boolean(room?.pausedAt), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
+const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
 const alive = (p) => p && p.in && p.out === null, reloj = (v, t) => (v?.phase === "play" && t < v.wait ? v.wait : t);
 
 function seats() {
@@ -61,6 +64,8 @@ function paint() {
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
+/** El sacrificio: el botón y la animación (motor/sacrificio.js). */
+const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags.map((g) => g.t ?? g), real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, esconde: (i) => { shadows[i].visible = false; if (i === me()) mio.visible = false; } });
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
 function pop(at, text, k) { if (calm) return; const [x, y] = project(at), e = el("div", { className: `pop k${k}`, textContent: text }); e.style.setProperty("--x", `${x}px`); e.style.setProperty("--y", `${y}px`); $("pops").append(e); setTimeout(() => e.remove(), 950); }
@@ -99,7 +104,7 @@ function estado(m) {
   paint();
 }
 let quieto = false;
-function pausa() { quieto = paused(); $("pausa").hidden = !paused() || ended; $("big").hidden = true; audio.volumen(paused() ? 0.06 : 0.3); if (paused()) suelta(true); else { const d = room.view.wait - now(); if (d > 0 && saltos.length) saltos = []; } }
+function pausa() { quieto = paused(); $("pausa").hidden = !room.pausedAt || ended; $("big").hidden = true; audio.volumen(paused() ? 0.06 : 0.3); if (paused()) suelta(true); else { const d = room.view.wait - now(); if (d > 0 && saltos.length) saltos = []; } }
 const vuelve = (g, p) => { g.lugar = undefined; g.vuelo = null; g.agua = false; g.root.rotation.set(0, 0, 0); g.anima(p.in ? "idle" : "sit"); g.cara("open"); };
 function phase(v) {
   const own = v.players[me()]; if (v.phase === "intro" || v.phase === "empate" || (v.phase === "play" && !vistas.size)) { countdown = 9; audio.apura(0); }
@@ -198,14 +203,14 @@ function frameCamera(dt) {
 function script(t0) {
   const v = playing() ? room.view : null; $("cuenta").hidden = !v || ended || v.phase === "intro"; if (!v || ended) return; const t = now(), own = v.players[me()], standing = v.players.filter(alive).length;
   const extra = v.heat ? T(`Desempate ${v.heat}`, `Tiebreak ${v.heat}`) : "";
-  if (paused()) { say(T("Pausa", "Paused"), extra); $("pad").classList.add("no"); return; }
+  if (paused()) { say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), extra); $("pad").classList.add("no"); return; }
   if (v.phase === "intro" || v.phase === "empate") {
     const left = Math.ceil((v.until - t) / 1000); say(v.phase === "empate" ? tied(v) : T("Salta la cuerda sin quemarte", "Jump the rope, don't get burned"), extra);
     if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left;
   }
   if (v.phase === "play") {
     const left = Math.ceil((v.wait - t) / 1000); if (left > 0 && left !== countdown) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left;
-    say(own && !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : own && (myOut || !alive(own)) ? T("Fuera · mirando", "Out · watching") : v.heat ? T("¡Desempate!", "Tiebreak!") : T(`Quedan ${standing}`, `${standing} left`), own && (myOut || !alive(own)) ? T(`Quedan ${standing}`, `${standing} left`) : "");
+    say(own && !own.in ? sacri.mirando() ?? T("Mirando el desempate…", "Watching the tiebreak…") : own && (myOut || !alive(own)) ? T("Fuera · mirando", "Out · watching") : v.heat ? T("¡Desempate!", "Tiebreak!") : T(`Quedan ${standing}`, `${standing} left`), own && (myOut || !alive(own)) ? T(`Quedan ${standing}`, `${standing} left`) : "");
   }
   if (v.phase === "fin") say(T("¡Se acabó!", "That's it!"), extra);
   $("pad").classList.toggle("no", !puedo(v)); $("pad").classList.toggle("fue", me() >= 0 && !HASH.has("solo") && v.phase !== "intro" && !alive(v.players[me()]));
@@ -228,7 +233,7 @@ function move(dt, t, ms) {
     if (was > 0 && g.y === 0) { mundo.humo(V(laneX(i), 0.05, 0.1), 2, { size: 0.42, color: "arena", up: 0.4, spread: 1, vida: 0.35, alpha: 0.75 }); g.baja = 1; if (own) audio.efecto("cae"); }
     g.root.position.set(laneX(i), g.y, 0); g.root.rotation.set(0, yaw * 0.72, 0); if (!ended && v?.phase === "play") g.anima("idle"); if (j && g.y > 0 && v?.phase === "play") g.cara("happy", 0.12); g.update(dt);
     const air = Math.min(1, g.y / 0.4); g.sube += (air - g.sube) * Math.min(1, dt * 22); g.baja = Math.max(0, (g.baja ?? 0) - dt * 6); const k = g.sube;
-    if (k > 0.02) { turn(g, "upperL", Z, 1.35 * k); turn(g, "upperR", Z, -1.35 * k); turn(g, "foreL", Z, 0.4 * k); turn(g, "foreR", Z, -0.4 * k); turn(g, "thighL", Z, 0.55 * k); turn(g, "thighR", Z, -0.55 * k); turn(g, "shinL", Z, -0.5 * k); turn(g, "shinR", Z, 0.5 * k); turn(g, "thighL", X, -0.3 * k); turn(g, "shinL", X, 0.35 * k); }
+    if (k > 0.02) { turn(g, "upperL", Z, 0.7 * k); turn(g, "upperR", Z, -0.7 * k); } // salto sencillo: los pies derechitos, solo levanta los brazos
     if (g.baja > 0.02) { const b = Math.sin(g.baja * Math.PI); turn(g, "upperL", Z, 0.5 * b); turn(g, "upperR", Z, -0.5 * b); turn(g, "head", X, 0.14 * b); }
     sh.visible = true; sh.position.x = laneX(i); sh.scale.setScalar(1 - Math.min(0.5, g.y * 0.4)); sh.material.opacity = 0.42 - Math.min(0.22, g.y * 0.2);
     if (i === me()) { mio.visible = !ended && (!v || alive(p)); mio.position.set(laneX(i), 0.016, 0); }
@@ -237,7 +242,7 @@ function move(dt, t, ms) {
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const v = playing() ? room.view : null, t = reloj(v, now());
-  script(); juicio(v, t); frameCamera(dt); if (!paused() || !v) move(dt, t, ms); gira(t, dt, ms); mundo.mueve(paused() ? 0 : dt, ms); stage.pintar(dt);
+  script(); juicio(v, t); frameCamera(dt); if (!paused() || !v) move(dt, t, ms); gira(t, dt, ms); mundo.mueve(paused() ? 0 : dt, ms); sacri.pinta(dt); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------
@@ -257,11 +262,11 @@ function demo() {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
     if (s.phase === "play") s.players.forEach((p, i) => {
       if ((i === own && !HASH.has("solo")) || !p.in || p.out !== null) return;
-      for (const q of s.vueltas) { const key = `${q.n}:${s.round}`; if (q.r || plan[i].has(key)) continue; const prev = s.vueltas.find((x) => x.n === q.n - 1), err = Math.hypot(error[i], prev ? Math.abs(q.d - prev.d) * 0.16 : 0, q.b !== 1 ? 70 : 0) * gauss(), corto = q.d < 950; plan[i].set(key, { at: q.at - (corto ? 200 : 300) + err, h: corto ? 60 + Math.random() * 60 : R.AGARRA }); }
+      for (const q of s.vueltas) { const key = `${q.n}:${s.round}:${Boolean(s.sac?.fin)}`; /* tras un sacrificio cambian las horas */ if (q.r || plan[i].has(key)) continue; const prev = s.vueltas.find((x) => x.n === q.n - 1), err = Math.hypot(error[i], prev ? Math.abs(q.d - prev.d) * 0.16 : 0, q.b !== 1 ? 70 : 0) * gauss(), corto = q.d < 950; plan[i].set(key, { at: q.at - (corto ? 200 : 300) + err, h: corto ? 60 + Math.random() * 60 : R.AGARRA }); }
       for (const x of plan[i].values()) if (!x.done && t >= x.at) { x.done = true; if (R.move(s, i, { j: ++ids[i], a: x.at }, t)) { any = true; soltar.push({ i, j: ids[i], t: x.at + x.h, h: x.h }); } }
     });
     for (let k = soltar.length - 1; k >= 0; k--) if (t >= soltar[k].t) { const x = soltar.splice(k, 1)[0]; any = R.move(s, x.i, { j: x.j, h: x.h }, t) || any; }
-    if (any) send();
+    if (sacri.prueba(R, s, t) || any) send();
   }, 16);
   estado(m); send();
 }
@@ -270,7 +275,7 @@ function demo() {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); mundo = crearMundo(stage); c.listo(stage.renderer);
     [ace, sabo] = ["ace", "sabo"].map((k) => { const g = c.crear({ color: COLORES[0], ropa: TRAJES[k].ropa }); g.root.scale.setScalar(GIRA); g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); g.cara("cat"); scene.add(g.root); return g; });
     mio = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false })); mio.visible = false; scene.add(mio); progress(80);
-    if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; now = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
+    if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();

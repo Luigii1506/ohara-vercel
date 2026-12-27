@@ -724,6 +724,16 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+  MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; apagado con su cuenta los primeros 10 s de juego, `ESPERA`; en Dominó,
+  que dura 10 s, a los 5; se MANTIENE 0.65 s para que nadie lo haga sin querer; un toque corto lo
+  explica). Tu Ohara chan se enciende, el destino escoge a un rival AL AZAR, lo abraza, salen volando (una de 3 formas: cohete, remolino o
+  pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
+  - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
+    quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
+  - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
+    juego nuevo la trae con `crearSacrificio` (ver `cloudflare-juegos/README.md`). Probar: `#prueba=1&sacri=1` = ese lugar se sacrifica
+    solo en cuanto se puede. Pruebas: `prueba-sacrificio-reglas.mjs` (sin sala) y `prueba-sacrificio.mjs`.
 - **Un link, un teléfono** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo link»): la sala guarda qué teléfono entró
   primero a cada lugar (`locks`; el teléfono manda `d` = `localStorage["ohara-juego-telefono"]`) y a cualquier otro le cierra con 4003
   («Este lugar ya lo tiene otro teléfono»), aunque el primero se haya desconectado. Con su CUENTA sí puede pasarse a otro teléfono (`o` en
@@ -768,9 +778,11 @@ rojo se leen de un vistazo.
   **Más difícil en los 4 niveles** (dueño 2026-12-26: «en Extremo lo pasé casi perfecto»): cada nivel es más o menos el de arriba de antes y
   Extremo es nuevo (hasta 7 por segundo, >100 bombas); en 3–4 además `columpio` (bombas en medio: hay que cambiar de lado directo), bomba en
   los respiros y figuras que caen a distinta velocidad (`varia`). Comprobado: siempre se puede hacer perfecto con ≥ 110 ms entre cambios.
-- Perdona un pelito (`ANTES` 45 / `DESPUES` 70 ms; la bomba pide estar ahí ±`ROCE` 35): `toco()` la usan la sala y el teléfono, así el
-  punto sube al instante (`pts` = sala + lo que aquí ya pasó) y la sala casi nunca corrige. El teléfono manda `{ s: lugar, t: hora }`
-  (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).
+- **El tesoro entra por ARRIBA del cofre** (dueño 2026-12-26: «no que entre de lado o por los pies»): cuenta si estás ahí mientras sigue por
+  encima de la boca (`TARDE` 15 ms después / irse `ANTES` 30; la bomba pide estar ahí ±`ROCE` 35). Más tarde = pega en la orilla y rebota
+  afuera. `toco()` la usan la sala y el teléfono, así el punto sube al instante (`pts` = sala + lo que aquí ya pasó). A las rivales (y en OBS)
+  se les ve `DEMORA` 140 ms atrás, cuerpo y tesoros juntos (`rastro`), para que nunca atrapen algo que ya iba abajo. El teléfono manda
+  `{ s: lugar, t: hora }` (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).
 - Racha: el sonido sube de tono con cada seguido y cada 10 sale «¡10 seguidos!». La música se apura conforme se acaban (`apura`).
 - **Empate en primer lugar** = 25 tesoros más solo ellas (máx. 3; si nadie juega ya no se repite); luego lo atrapado y menos bombas.
   **Pausa**: todo sigue donde iba con 3, 2, 1 (`wait`). «Empezar sola» se guarda en `options.dice.auto`.
@@ -786,13 +798,20 @@ Las cuatro en un **muelle**; atrás, el barco de **Ohara chan de Buggy** les dis
 y CAE sobre la cabeza con su sombra creciendo. A todas les disparan LO MISMO a la misma hora. Todo en código (`mundo.js`: muelle, barco, mar,
 balas, humo, explosiones, rayos, metal); lo único cargado es el avatar por piezas.
 
-- **Controles = mantener** (TODA la pantalla es el botón; también Espacio/↑/H): el metal negro sube de los pies a la cabeza (`templar`,
-  sombreador sobre el avatar: brillo, filo morado, sombrero incluido) con pose firme y rayos. **UNA sola barra (la vida), amarilla sobre
-  azul** (dueño: «en el original no existen dos barras… no regeneras la vida»): tenerlo prendido la gasta (`GASTO` 7/s) y **nunca se
-  recupera**; un golpe quita `GOLPE` 13 (≈ 2 s de haki) y aturde `ATURDE` 150 ms (explota, la tumba y la deja tiznada).
-- **¡PERFECTO!** = ponerse dura en los últimos `PERFECTO` 200 ms: la bala regresa y le pega al barco. No da vida; desempata y se presume. El
-  aro del suelo que se cierra en tu lugar avisa cuándo. La vista manda `ya` (desde cuándo trae el haki) para verlo también en OBS.
-- **Ritmo** (`NIVEL`, [al empezar, a los `RAMPA` 40 s], luego aprieta un poco más): Normal (2) = el original medido (una tanda cada 2 s →
+- **Un botón** (TODA la pantalla; también Espacio/↑/H): el metal negro cubre a Ohara chan (`templar`, sombreador sobre el avatar: brillo, filo
+  morado, sombrero incluido) con pose firme y rayos. Un toque basta: dura `MINIMO` 360 ms o hasta que llega la bala (`pulsa`); mantener también
+  sirve, pero gasta (`GASTO` 7/s). **UNA sola barra (la vida), amarilla sobre azul, que nunca se recupera** (dueño: «en el original no
+  existen dos barras… no regeneras la vida»).
+- **Zonas** (dueño 2026-12-26: «fallo, good y perfect… súper calibrados respecto al timing»; `veredicto`, `CUESTA`), según cuánto antes de la bala
+  te pusiste dura: **¡Perfecto!** 120 ms antes a 60 ms después (`PERFECTO`/`TARDE`) = −0 y la bala le pega al barco · **¡Bien!** hasta 320 ms
+  (`BIEN`) = −3 · **¡Muy pronto!** (ya la traías) = −7 · **Fallo** = −13 y aturde `ATURDE` 150 ms. Picarle muchas veces cuenta desde el
+  primer toque: no sirve.
+- **El blanco** (`crearBlanco` en `haki.js`): en el piso, a los pies de TU Ohara chan, con líneas delgadas y colores tenues (dueño: «abajo de la
+  persona y no tan llamativo, sutil»; de frente alrededor del cuerpo NO le gustó), dibujado con los números de las reglas (verde = perfecto,
+  amarillo = bien); el aro cierra siempre a la misma velocidad en milisegundos, vuele como vuele la bala, y al tocar queda marcado dónde
+  ibas. La cuenta perdona `MARGEN` 20 ms más de lo dibujado: si lo viste verde, es verde. Nunca calcularlo como fracción del vuelo (así estaba antes y se veía dorado cuando todavía no era). El toque usa la hora real del
+  evento (`cuando`). La vista manda `ya` y `fin` (desde y hasta cuándo dura el haki) para ver igual a las demás y en OBS.
+- **Ritmo** (`NIVEL`, [al empezar, a los `RAMPA` 30 s], luego sigue apretando porque los perfectos no quitan vida): Normal (2) = el original medido (una tanda cada 2 s →
   1.4 s, vuelo 1.2 s → 0.8 s; ~40–60 s de juego). Cada tanda vuela distinto (×0.86–1.20) para que haya que VER la bala, y vienen hasta 3
   seguidas. A los `TOPE` 90 s gana quien tenga más vida.
 - **Reglas** `public/juegos/haki/haki-reglas.js` (mismo contrato que dice/lluvia; sala + teléfono + `cloudflare-juegos/prueba-haki.mjs`).
@@ -818,6 +837,8 @@ y miras desde ahí. Se queda la última en pie. El fuego dice la velocidad: nara
   a la misma hora para todas; cada vuelta se enseña `VISTA` 550 ms antes de empezar (nunca antes: `rng` no sale en `view`). El teléfono
   manda `{ j, a }` al saltar y `{ j, h }` al soltar; la sala decide `GRACIA` 320 ms después. En tu pantalla lo tuyo se ve al instante.
 - **Empate** (las últimas caen en la misma vuelta) = desempate solo de ellas (máx. 3), que empieza ya rápido.
+- **Lo que se ve es lo que quema** (dueño 2026-12-26): fuego delgado y la cuerda pasa pareja por el suelo de orilla a orilla (exponente 8 de
+  `radio`/`FORMA`: van juntos). El salto es sencillo, con los pies derechos: nada de poses de piernas.
 - `mundo.js` = playa, mar, luna, barco ballena, cuerda (tubo + 3 capas de fuego), luces, humo y chapuzón, todo en código; `cuerda.js` = control,
   cámara (se acomoda sola: diagonal en el teléfono) y gente. Probar: `/juegos/cuerda/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos).
 

@@ -3,11 +3,13 @@
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
 //   index.html#prueba=1[&ver=1][&d=2][&bucle=1]   en este aparato, sin guardar nada, contra tres que juegan solos (así se ve en Studio)
 import * as THREE from "three";
-import * as R from "./domino-reglas.js";
+import * as REGLAS from "./domino-reglas.js";
 import * as audio from "./domino-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
+import { crearSacrificio } from "../motor/sacrificio.js";
+import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { entrar } from "../motor/sala.js";
 import { crearMundo, FRENTE, GAP, H as ALTO, LANES, MAXN, zDe } from "./mundo.js";
 
@@ -27,9 +29,10 @@ const laneX = (i) => (LANES[room?.seats.length] ?? LANES[4])[i] ?? 0;
 const PREMIO = ["30,000,000", "50,000,000", "80,000,000", "100,000,000"]; // de mentiritas, uno por color
 
 // ---------- Estado ----------
-let room = null, sala = null, now = () => Date.now(), ended = false, seenPhase = "", countdown = 99, tags = [], cuenta = [];
+const R = conSacrificio(REGLAS); // lo mismo que hace la sala
+let room = null, sala = null, real = () => Date.now(), now = () => sacri.hora(real()), ended = false, seenPhase = "", countdown = 99, tags = [], cuenta = [];
 let taps = [], nTaps = 0, mine = null, lastSend = 0, sentTo = 0, heard = 0, clacs = -1, topes = new Set(), pateo = false, champion = -1, wasAlto = false;
-const paused = () => Boolean(room?.pausedAt), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
+const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
 const total = (v) => (v.heat ? R.DESEMPATE : R.TIEMPO);
 const altoAt = (v, t) => v.altos.find((a) => t >= a.at && t < a.end), falling = (v) => v && (v.phase === "caida" || v.phase === "over");
 
@@ -112,6 +115,8 @@ addEventListener("keydown", (e) => { if (e.repeat || e.metaKey || e.ctrlKey || e
 // ---------- Textos ----------
 let said = ""; function say(text, small = "", tu = false) { const k = text + small + tu; if (k === said) return; said = k; $("say").hidden = !text; $("say").classList.toggle("tu", tu); $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
+/** El sacrificio: el botón y la animación (motor/sacrificio.js). */
+const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags.map((g) => g.t ?? g), real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, esconde: (i) => { const g = guys[i]; g.bomba.g.visible = false; if (g.n) { for (let q = 0; q < g.n; q += 4) mundo.humo(V(g.x, 0.4, zDe(q)), 2, 1.1); g.n = 0; g.births = []; g.off = 0; g.dirty = true; } g.goal = 0; } });
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight, box.z]; };
 function pop(p, text) { if (calm) return; const [x, y] = project(p), e = el("div", { className: "pop", textContent: text }); e.style.setProperty("--x", `${x}px`); e.style.setProperty("--y", `${y}px`); $("pops").append(e); setTimeout(() => e.remove(), 950); }
@@ -152,7 +157,7 @@ function estado(m) {
   v.players.forEach((p, i) => { const g = guys[i]; if (!g || v.phase === "intro" || v.phase === "empate") return; g.goal = i === me() && v.phase === "play" ? mine.n : p.n; });
 }
 let quieto = false;
-function pausa() { quieto = paused(); $("pausa").hidden = !paused() || ended; $("big").hidden = true; audio.volumen(paused() ? 0.06 : 0.3); }
+function pausa() { quieto = paused(); $("pausa").hidden = !room.pausedAt || ended; $("big").hidden = true; audio.volumen(paused() ? 0.06 : 0.3); }
 function phase(v) {
   if (v.phase === "intro" || v.phase === "empate") { countdown = 99; vacia(); guys.forEach((g, i) => { g.anima(v.players[i].in ? "stand" : "sit"); g.root.position.set(g.x, 0, 0); g.cae = 0; g.gira = 0; }); audio.volumen(0.3); audio.correr(false); $("cuenta").hidden = true; }
   if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2.2); audio.efecto("gana"); }
@@ -223,7 +228,7 @@ function script(v, t) {
   const alto = v?.phase === "play" && !paused() ? altoAt(v, t) : null; $("alto").hidden = !alto; $("pad").classList.toggle("alto", Boolean(alto)); if (Boolean(alto) !== wasAlto) { const [b, small] = $("pad").firstElementChild.children; b.textContent = alto ? T("¡ALTO!", "STOP!") : T("¡DALE!", "TAP!"); small.textContent = alto ? T("Si tocas, se te caen carteles", "Tap now and you lose posters") : T("Toca donde sea, con los dos pulgares", "Tap anywhere, use both thumbs"); }
   if (alto && !wasAlto) { big(T("¡ALTO!", "STOP!"), (alto.end - alto.at) / 1000, true); audio.efecto("alto"); navigator.vibrate?.([40, 40, 40]); } if (!alto && wasAlto && v?.phase === "play") { big(T("¡Sigue!", "Go on!"), 0.6); audio.efecto("sigue"); } wasAlto = Boolean(alto);
   const clock = $("reloj"); clock.hidden = !v || v.phase !== "play" || ended; if (!v || ended) return; const own = v.players[me()], heat = v.heat ? T(`Desempate ${v.heat}`, `Tiebreak ${v.heat}`) : "";
-  if (paused()) { say(T("Pausa", "Paused"), heat); $("pad").classList.add("no"); return; }
+  if (paused()) { say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), heat); $("pad").classList.add("no"); return; }
   if (v.phase === "intro" || v.phase === "empate") {
     const left = Math.ceil((v.until - t) / 1000); say(v.phase === "empate" ? tied(v) : v.level > 1 ? T("Toca rapidísimo… y para si Garp voltea", "Tap like crazy… and stop if Garp turns around") : T("Toca lo más rápido que puedas", "Tap as fast as you can"), heat);
     if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; $("pad").classList.add("no");
@@ -231,7 +236,7 @@ function script(v, t) {
   if (v.phase === "play") {
     const wait = Math.ceil((v.wait - t) / 1000); if (wait > 0 && wait !== -countdown) { big(String(wait), 0.9); audio.efecto("cuenta"); countdown = -wait; }
     const left = Math.max(0, Math.ceil((total(v) - R.corrido(v, Math.max(t, v.wait))) / 1000 - 0.02)); clock.textContent = left; clock.classList.toggle("poco", left <= 5 && !alto); if (left !== countdown && wait <= 0) { if (left <= 5 && left > 0) audio.efecto("tic"); countdown = left; }
-    say(alto ? T("¡No toques!", "Don't tap!") : !own ? T("¡A plantar carteles!", "Plant those posters!") : own.in ? T("¡Más rápido!", "Faster!") : T("Mirando el desempate…", "Watching the tiebreak…"), heat, Boolean(own?.in && !alto)); $("pad").classList.toggle("no", !canTap(v, t));
+    say(alto && !sacri.mirando() ? T("¡No toques!", "Don't tap!") : !own ? T("¡A plantar carteles!", "Plant those posters!") : own.in ? T("¡Más rápido!", "Faster!") : sacri.mirando() ?? T("Mirando el desempate…", "Watching the tiebreak…"), heat, Boolean(own?.in && !alto)); $("pad").classList.toggle("no", !canTap(v, t));
   }
   if (v.phase === "caida") say(T("¿Quién puso más?", "Who planted the most?"), heat);
 }
@@ -239,7 +244,7 @@ function tied(v) { const names = v.players.flatMap((p, i) => (p.in ? [i === me()
 let last = performance.now();
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now(), v = playing() ? room.view : null;
-  manda(); script(v, t); const p = camara(dt, t, v); gente(dt, t, v); filas(dt, t, v); etiquetas(v, t); mundo.mueve(dt, performance.now(), V(p.x, 0, p.z - (falling(v) ? 1 : 5))); stage.pintar(dt);
+  manda(); script(v, t); const p = camara(dt, t, v); gente(dt, t, v); filas(dt, t, v); etiquetas(v, t); mundo.mueve(dt, performance.now(), V(p.x, 0, p.z - (falling(v) ? 1 : 5))); sacri.pinta(dt); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------
@@ -261,14 +266,14 @@ function demo() {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
     if (s.phase === "play") { if (round !== s.round) { round = s.round; next.fill(s.at + 250); plan = {}; }
       s.players.forEach((p, i) => { if ((i === own && !HASH.has("solo")) || !p.in || t > s.until || t < next[i]) return; const a = s.altos.find((x) => t >= x.at && t < x.end); if (a) { const key = `${a.at}:${i}`; plan[key] ??= a.at + (torpe[i]() ? 520 : 230); if (t > plan[key]) return; } any = R.move(s, i, { i: p.seq, t, d: [0] }, t) || any; next[i] = t + (1000 / rate[i]) * (0.75 + Math.random() * 0.5); }); }
-    if (any) send();
+    if (sacri.prueba(R, s, t) || any) send();
   }, 16);
   estado(m); send();
 }
 (async () => {
   try {
     progress(20); const [c] = await Promise.all([cargar(stage.grad, AVATAR), document.fonts.load('40px "Lilita One"', "¡ALTO! ฿").catch(() => {})]); progress(80); mundo = crearMundo(stage, { arco: T("DOMINÓ DE RECOMPENSAS", "BOUNTY DOMINOES"), busca: T("SE BUSCA", "WANTED") }); c.listo(stage.renderer);
-    if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; now = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
+    if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room);
     const nivel = () => { const l = room.view?.level; if (l && juez?.nivel !== l) { if (juez) mundo.arch.remove(juez.root); sube(l); } }; sube(1); setInterval(nivel, 300); nivel();
     requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);

@@ -62,7 +62,7 @@ export function hakiAt(p, t) { for (let i = p.hist.length - 1; i >= 0; i--) if (
  *  le llega la bala. La usan la sala y el teléfono. */
 export function pulsa(hist, on, t, shots) {
   const last = hist[hist.length - 1];
-  if (on) { if (!last[1] && last[0] > t) hist.pop(); else if (!last[1]) hist.push([t, true]); return; } // todavía le duraba: sigue el mismo
+  if (on) { if (!last[1] && last[0] > t && hist.length > 1) hist.pop(); else if (!last[1]) hist.push([t, true]); return; } // todavía le duraba: sigue el mismo
   if (!last[1]) return;
   let fin = Math.max(t, last[0] + MINIMO); for (const d of shots) if (d.at + TARDE >= last[0] && d.at < fin) fin = Math.max(t, Math.min(fin, Math.max(d.at, last[0]) + 1));
   hist.push([fin, false]);
@@ -87,7 +87,7 @@ export function wakeAt(s) {
 /** `data` = { h: 1 | 0, t: a qué hora (la de la sala) }. Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
 export function move(s, seat, data, now) {
   const p = s.players[seat], on = data?.h === 1 || data?.h === true;
-  if (!p || s.phase !== "play" || !alive(p) || (data?.h !== 0 && data?.h !== 1 && typeof data?.h !== "boolean") || on === p.on) return false;
+  if (!p || s.phase !== "play" || !alive(p) || (data?.h !== 0 && data?.h !== 1 && typeof data?.h !== "boolean") || on === p.on || now < s.wait) return false; // en el 3, 2, 1 después de una pausa nadie se pone
   let t = Number(data.t); if (!Number.isFinite(t)) t = now;
   t = Math.min(now, Math.max(t, now - ATRAS, s.done + 1, p.last));
   if (t > s.cap) return false;
@@ -142,7 +142,7 @@ function settle(s, T) {
     spend(s, s.done, e); s.done = e;
     for (const d of s.shots) if (!d.r && d.at <= e) land(s, d);
   }
-  for (const p of s.players) { while (p.hist.length > 1 && p.hist[1][0] <= s.done) p.hist.shift(); p.vida = Math.round(p.vida * 10) / 10; }
+  for (const p of s.players) { while (p.hist.length > 1 && p.hist[1][0] <= s.done) p.hist.shift(); p.vida = Math.round(p.vida * 10) / 10; if (alive(p) && p.vida <= 0) out(s, p, s.done); }
 }
 function play(s, now) {
   s.phase = "play"; s.round += 1; s.at = now; s.cap = now + (s.heat ? DESEMPATE : TOPE); s.until = s.cap; s.shots = []; s.queue = []; s.done = now; s.wait = 0;

@@ -19,6 +19,9 @@ Sin `JUEGOS_URL`, Studio → Juegos avisa «Falta conectar las mesas» y lo dem�
 `npm run dev` (puerto 8788, con `JUEGOS_SECRET=secreto-local` en `.dev.vars`) y `node prueba.mjs`: 4 jugadores por WebSocket,
 uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrla sola: cuenta los avisos de la sala de espera.
 
+Del sacrificio (todos los juegos): `node prueba-sacrificio-reglas.mjs` (solo reglas, sin sala; también juega «a lo loco» con pausas) y
+`node prueba-sacrificio.mjs` (5 juegos a la vez, con 4 y con 3 personas).
+
 ## Quién manda
 
 La sala NO empieza sola (a menos que `auto` sea true): Ohara le dice `/start` (con las opciones), `/pause`, `/resume`, `/end` (terminar sin
@@ -37,6 +40,9 @@ Cada lugar es del primer teléfono que entra (`locks`); Ohara lo suelta con `/fr
    - `resume(state, now, pausedAt)` → seguir después de una pausa sin que nadie pierda por ella
    - `view(state)` lo que se manda a TODOS (quitar aquí lo que nadie debe saber) · `places(state)` lugares, o null si no ha terminado
 2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
+   El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =
+   `sacri.hora(real())`, `sacri.activo()` cuenta como pausa y `sacri.pinta(dt)` antes de `stage.pintar(dt)` (ver `cuerda/cuerda.js`). En la
+   sala lo pone `mesa()` en `GAMES`. Pide que cada jugador tenga `in`/`out` (o `lives`) y que `resume` siga con 3, 2, 1.
 3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.
 
 Fila, fichas, Berries, premios, Studio y OBS ya son comunes.

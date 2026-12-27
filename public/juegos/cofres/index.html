@@ -18,7 +18,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#0b1424b0,#0b142400 13%),linear-gradient(0deg,#0b1424 2%,#0b1424e6 17%,#0b142400 37%)}
-#top{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
+#top{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(10px + var(--sat,env(safe-area-inset-top))) 12px 0;pointer-events:none}
 #top>*{pointer-events:auto}
 #purse{display:flex;align-items:center;gap:9px;padding:5px 14px 5px 6px;border-radius:14px;background:#0b1424d9;border:2px solid var(--gold);line-height:1.05}
 #purse b{display:block;font:400 23px/1 "Lilita One","Arial Black",sans-serif;font-variant-numeric:tabular-nums}
@@ -33,7 +33,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #say::before{content:"";position:absolute;left:50%;top:-13px;width:20px;height:20px;background:#fff;border:solid var(--ink);border-width:3px 0 0 3px;transform:translateX(-50%) rotate(45deg) skew(8deg,8deg);border-radius:4px 0 0}
 #say.pop{animation:pop .28s cubic-bezier(.2,1.7,.4,1)}@keyframes pop{0%{transform:scale(.8);opacity:.2}}
 #res{text-align:center}#pts{display:block;font:400 84px/.9 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}#det{display:block;margin-top:6px;font-size:17px;font-weight:800}
-#rep{position:fixed;top:calc(68px + env(safe-area-inset-top));left:12px;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:12px;background:#d3202c;font-size:15px}
+#rep{position:fixed;top:calc(68px + var(--sat,env(safe-area-inset-top)));left:12px;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:12px;background:#d3202c;font-size:15px}
 #tap{position:fixed;width:74px;height:74px;margin:-37px;border-radius:50%;border:5px solid #fff;background:#ffffff40;pointer-events:none;animation:tap .7s both}@keyframes tap{0%{transform:scale(1.7);opacity:0}70%{transform:none;opacity:1}100%{transform:scale(.8)}}
 .main{width:100%;min-height:60px;padding:10px 18px;border-radius:16px;background:linear-gradient(#ffd466,#f7b02a);color:var(--ink);font:400 25px/1.1 "Lilita One","Arial Black",sans-serif;box-shadow:inset 0 2px 0 #fff3c4,0 5px 0 var(--deep);transition:transform .08s,box-shadow .08s}
 .main:active{transform:translateY(4px);box-shadow:inset 0 2px 0 #fff3c4,0 1px 0 var(--deep)}

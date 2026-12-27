@@ -12,6 +12,9 @@ import { GameShowcase, type AdminDemo } from "@/components/juegos/GameShowcase";
 import { forgetCode, rememberCode, savedCode } from "@/components/juegos/code";
 import { TurnAlert, followTurnHere } from "@/components/juegos/TurnAlert";
 import { useLobby } from "@/components/juegos/useLobby";
+import { GameFrame } from "@/components/juegos/envivo/GameFrame";
+import { LivePanel } from "@/components/juegos/envivo/LivePanel";
+import { live as ohara, useLiveChannel } from "@/components/juegos/envivo/vivo";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { PageBand, Skeleton } from "@/components/oh";
 import { PENDING_REWARDS_KEY } from "@/components/oh/shell/PendingRewards";
@@ -31,6 +34,10 @@ import { cn } from "@/lib/utils";
  *     nada»): al poner su código, con el link, o si ya estaba en esta página. Si se sale de la sala, aquí queda «Entrar a la mesa».
  * Abajo (a la izquierda en computadora) TODOS los juegos con su portada (`GameShowcase`, dueño 2026-12-26). Un ADMIN los juega todos cuando
  * quiera, sin ficha ni live (las pruebas; los de mesa contra la computadora).
+ *
+ * Durante el live nadie se queda incomunicado (dueño 2026-12-26): aquí se lee el chat y se oye a Ohara (`envivo/`), y los juegos se abren
+ * DENTRO de esta página (`GameFrame`) para que la voz no se corte. Sin live, cada juego es su propia página, como siempre. `#vivo` = probar la
+ * voz sin live · `#ir=<juego>` = viene del control de arriba, directo a ese juego.
  */
 type Mine = { plays: MyChestPlay[]; linked: boolean; turn: MyTurn | null };
 
@@ -51,6 +58,20 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   /** ¿Ya lo habían llamado? null = todavía no se sabe (al llegar). */
   const calledBefore = useRef<boolean | null>(null);
   const signedIn = status === "authenticated";
+  /** El juego abierto aquí adentro. */
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  /** Se recargó a media partida o lo mandó la sala: también regresa solo a una mesa que ya juega. */
+  const wants = useRef(false);
+  const onAir = open.online || testing;
+  useLiveChannel(onAir);
+
+  /** Al juego: con live, aquí adentro (y se prende la voz, si no la había callado). */
+  const go = useCallback((href: string, live: boolean) => {
+    if (!live && !testing) return void (window.location.href = href);
+    ohara.oir();
+    setPlaying(href);
+  }, [testing]);
 
   const askCode = useCallback(
     async (code: string) => {
@@ -77,14 +98,14 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
         rememberCode(code);
         setGuest({ code, name: next.name, turn: next.turn });
         setLinkCode(null);
-        if (next.turn?.table) window.location.href = next.turn.table.href;
+        if (next.turn?.table) go(next.turn.table.href, next.open.online);
         return;
       }
       if (next.status === "READY" && !next.open.online && !next.anytime) throw new Error(tx("Se juega durante el live. Tu ficha queda guardada para el próximo.", "Games run during the live. Your token is saved for the next one."));
       rememberCode(code);
-      window.location.href = playHref({ game: next.game, code });
+      go(playHref({ game: next.game, code }), next.open.online);
     },
-    [askCode, tx],
+    [askCode, go, tx],
   );
 
   useEffect(() => {
@@ -102,15 +123,23 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
           if (!fromLink) return;
           // Sin el código en la dirección, regresar de la sala no lo vuelve a meter.
           window.history.replaceState(null, "", window.location.pathname);
-          if (next.turn?.table) window.location.href = next.turn.table.href;
+          if (next.turn?.table) go(next.turn.table.href, next.open.online);
         })
         .catch(() => null) // con el link, el formulario ya trae el código y ahí se ve qué pasó
         .finally(() => setAsked(true));
     };
-    if (window.location.hash === "#entra") {
-      // Lo mandó la sala (cambió su lugar o cancelaron la tanda): si tiene otro, entra solo.
+    const { hash, pathname } = window.location;
+    if (hash === "#entra" || hash === "#jugando") {
+      // Lo mandó la sala (cambió su lugar o cancelaron la tanda) o recargó a media partida: si tiene mesa, entra solo.
       calledBefore.current = false;
-      window.history.replaceState(null, "", window.location.pathname);
+      wants.current = true;
+      window.history.replaceState(null, "", pathname);
+    }
+    if (hash === "#vivo") setTesting(true);
+    if (hash.startsWith("#ir=")) {
+      const href = decodeURIComponent(hash.slice(4));
+      window.history.replaceState(null, "", pathname);
+      if (/^\/juegos\/[a-z]+\/index\.html#/.test(href)) go(href, initial.online);
     }
     read();
     window.addEventListener("hashchange", read);
@@ -159,11 +188,26 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   const room = turn?.table && !turn.table.playing ? turn.table.href : null;
   useEffect(() => {
     if (!ready) return;
+    // A media partida de uno solo no se le saca: al cerrarla se revisa otra vez.
+    if (playing && !playing.includes("#m=")) return;
     const now = room !== null;
-    if (now && calledBefore.current === false && document.visibilityState === "visible") window.location.href = room;
+    if (now && calledBefore.current === false && document.visibilityState === "visible") go(room, open.online);
+    else if (wants.current && turn?.table) go(turn.table.href, open.online);
+    wants.current = false;
     calledBefore.current = now;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- la llave del link cambia en cada pregunta; lo que importa es si ya lo llamaron
-  }, [ready, room !== null]);
+  }, [ready, room !== null, playing]);
+
+  /** Cerró el juego. `entra` = lo mandó la sala: si ya tiene otra mesa, entra solo. */
+  const leaveGame = async (entra: boolean) => {
+    if (entra) {
+      await load();
+      calledBefore.current = false;
+    }
+    setPlaying(null);
+    if (!entra) void load();
+    if (signedIn) void queryClient.invalidateQueries({ queryKey: PENDING_REWARDS_KEY });
+  };
 
   // «¡Te toca!»: vibra y cambia el título de la pestaña, por si está en otra cosa.
   const called = Boolean(turn?.table);
@@ -202,6 +246,20 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   // En celular, lo que hay que hacer va antes que los juegos; si no hay nada, primero los juegos.
   const urgent = !loading && (has || door || fromLink || Boolean(guest));
   return (
+    <div
+      className="contents"
+      onClickCapture={(event) => {
+        if (!onAir) return;
+        ohara.prepara();
+        // Los juegos son páginas aparte (public/juegos/): con live se abren aquí adentro.
+        const link = (event.target as Element).closest?.('a[href^="/juegos/"]');
+        if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        go(link.getAttribute("href")!, true);
+      }}
+    >
+    {playing ? <GameFrame key={playing} href={playing} onClose={leaveGame} /> : null}
     <ShopShell>
       <PageBand
         title={tx("Juegos", "Games")}
@@ -242,6 +300,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                 </p>
               ) : null}
               {pending.length ? <NextPlay play={pending[0]} count={pending.length} online={open.online} /> : null}
+              {onAir ? <LivePanel /> : null}
               {door ? (
                 <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
                   <ChatDoor onEnter={enter} />
@@ -276,6 +335,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
         </div>
       </main>
     </ShopShell>
+    </div>
   );
 }
 

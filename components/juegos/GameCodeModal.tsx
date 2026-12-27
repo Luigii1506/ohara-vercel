@@ -6,6 +6,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { ChatDoor } from "@/components/juegos/ChatDoor";
 import { CodeForm } from "@/components/juegos/CodeForm";
 import { rememberCode } from "@/components/juegos/code";
+import { gameInLive, live } from "@/components/juegos/envivo/vivo";
 import { Button, ResponsiveModal } from "@/components/oh";
 import type { GameNotice } from "@/lib/chests";
 import { GAMES, type GameKey } from "@/lib/chests/rules";
@@ -24,15 +25,14 @@ export default function GameCodeModal({ game, onClose, onEntered, onLogin }: { g
     if (!codeOk) throw new Error(tx("Ese código no existe o ya no sirve.", "That code doesn’t exist or no longer works."));
     if (!notice) throw new Error(tx("Esa ficha ya se usó.", "That token was already used."));
     rememberCode(code);
-    if (notice.kind !== "queue") return void (window.location.href = notice.href);
     void onEntered();
     onClose();
-    router.push("/juegos");
+    router.push(notice.kind === "queue" ? "/juegos" : gameInLive(notice.href));
   };
 
   return (
     <ResponsiveModal open onOpenChange={(open) => !open && onClose()} size="sm" title={GAMES[game].name[lang]} description={tx("Hay juego en el live.", "There’s a game in the live.")}>
-      <div className="flex flex-col gap-5 pt-1">
+      <div className="flex flex-col gap-5 pt-1" onClickCapture={live.prepara}>
         <CodeForm onEnter={enter} />
         <div className="flex flex-col border-t border-oh-border pt-4">
           <ChatDoor onEnter={enter} />

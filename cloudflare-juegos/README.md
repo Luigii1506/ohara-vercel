@@ -14,6 +14,16 @@ nunca toca el overlay del stream.
 Sin `JUEGOS_URL`, Studio → Juegos avisa «Falta conectar las mesas» y lo demás sigue igual. Vercel NO despliega este worker: si cambias
 `public/juegos/<juego>/<juego>-reglas.js`, hay que repetir el paso 3, o el teléfono y la sala jugarían con reglas distintas.
 
+## Tu voz y los comentarios dentro de los juegos (`src/vivo.ts`)
+
+Los comentarios funcionan con solo subir el worker. La voz necesita una app de Cloudflare Realtime (la crea el dueño, una vez):
+
+1. Panel de Cloudflare, en la MISMA cuenta de `ohara-juegos` → Realtime → Serverless SFU → crear una app («ohara-voz»).
+2. `npx wrangler secret put REALTIME_APP_ID` → pegar el App ID.
+3. `npx wrangler secret put REALTIME_APP_SECRET` → pegar el App Secret (solo se ve al crearla).
+
+Probar sin live: Studio → Ajustes → Voz → «Empezar a escuchar» y «Probar sin live»; en el teléfono, `/juegos#vivo`.
+
 ## Probarlo aquí
 
 `npm run dev` (puerto 8788, con `JUEGOS_SECRET=secreto-local` en `.dev.vars`) y `node prueba.mjs`: 4 jugadores por WebSocket,
@@ -44,6 +54,7 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
    El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =
    `sacri.hora(real())`, `sacri.activo()` cuenta como pausa y `sacri.pinta(dt)` antes de `stage.pintar(dt)` (ver `cuerda/cuerda.js`). En la
    sala lo pone `mesa()` en `GAMES`. Si existe y a los cuántos segundos: `options.sac` (Studio → Reglas → Kamikaze). Pide que cada jugador tenga `in`/`out` (o `lives`) y que `resume` siga con 3, 2, 1.
+   Si usa su propio sonido: la música va por `bajaMusica` de `motor/habla.js`. Lo pegado a la orilla de arriba usa `var(--sat, env(safe-area-inset-top))`.
 3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.
 
 Fila, fichas, Berries, premios, Studio y OBS ya son comunes.

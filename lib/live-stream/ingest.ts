@@ -17,6 +17,8 @@ import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
 import { issuePlaysForOrders, voidCancelledPlays } from "@/lib/chests";
 import { claimDoorFromChat, parseDoorNumber } from "@/lib/chests/door";
+import { gamesOnline } from "@/lib/chests/onair";
+import { endLiveRoom, pushLiveChat } from "@/lib/chests/room";
 import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
 import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
 import { parseTransferCommand } from "@/lib/transfers/command";
@@ -624,7 +626,9 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
 
   if (screenChat.length) {
     const token = getLiveOverlayToken();
-    if (token && (await appendChatMessages(token, "palmstreet", screenChat))) overlayDirty = true;
+    // Al chat en pantalla y al de los juegos (cloudflare-juegos/src/vivo.ts).
+    const [shown] = await Promise.all([token ? appendChatMessages(token, "palmstreet", screenChat) : 0, pushLiveChat("palmstreet", screenChat)]);
+    if (shown) overlayDirty = true;
   }
 
   if (overlayDirty) await pushOverlayState();
@@ -681,6 +685,8 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       where: { platform, liveId: liveEnd.liveId, endedAt: null },
       data: { endedAt: liveEnd.at },
     });
+    // En los juegos ya no se oye al dueño ni queda el chat (si sigue en TikTok, sí).
+    if (!(await gamesOnline())) await endLiveRoom();
   }
 
   return result;

@@ -169,12 +169,14 @@ function StatusPills({
   now,
   micOn,
   micStarting,
+  micHeard,
   onToggleMic,
 }: {
   status: Status | null;
   now: number;
   micOn: boolean;
   micStarting: boolean;
+  micHeard: number | null;
   onToggleMic: () => void;
 }) {
   const live = status?.live;
@@ -241,7 +243,7 @@ function StatusPills({
           type="button"
           disabled={micStarting}
           onClick={onToggleMic}
-          title={micOn ? "Voz prendida — clic para pausar" : "Prender voz del live (Ohara chan) en 1 clic"}
+          title={micOn ? `Voz prendida — clic para pausar${micHeard === null ? "" : ` · te oyen ${micHeard} en los juegos`}` : "Prender voz del live (Ohara chan y los juegos) en 1 clic"}
           aria-pressed={micOn}
           className={cn(
             "inline-flex h-full items-center gap-1.5 pl-2.5 pr-2 text-[13px] font-medium transition-colors disabled:opacity-60",
@@ -258,7 +260,7 @@ function StatusPills({
           ) : (
             <MicOff className="h-3.5 w-3.5 shrink-0 text-st-faint" />
           )}
-          <span className="hidden lg:inline">{micStarting ? "Voz…" : micOn ? "Voz encendida" : "Voz"}</span>
+          <span className="hidden lg:inline">{micStarting ? "Voz…" : micOn ? (micHeard === null ? "Voz encendida" : `Voz · te oyen ${micHeard}`) : "Voz"}</span>
         </button>
         <Link
           href={STUDIO_VOICE_PATH}
@@ -299,6 +301,8 @@ export default function StudioShell({ children }: { children: React.ReactNode })
   const { status, now } = useStudioStatus();
   const [micOn, setMicOn] = useState(false);
   const [micStarting, setMicStarting] = useState(false);
+  /** Cuántos lo oyen en los juegos (null = no va al aire ahí). */
+  const [micHeard, setMicHeard] = useState<number | null>(null);
   const [voiceAutoStart, setVoiceAutoStart] = useState(false);
   const voiceRef = useRef<LiveVoiceHandle>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -495,7 +499,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
             </>
           ) : null}
 
-          <StatusPills status={status} now={now} micOn={micOn} micStarting={micStarting} onToggleMic={handleToggleMic} />
+          <StatusPills status={status} now={now} micOn={micOn} micStarting={micStarting} micHeard={micHeard} onToggleMic={handleToggleMic} />
         </header>
 
         {/* Celular: las pestañas no caben junto al título → renglón propio, mismo estilo */}
@@ -511,9 +515,10 @@ export default function StudioShell({ children }: { children: React.ReactNode })
               <LiveVoiceClient
                 ref={voiceRef}
                 autoStart={voiceAutoStart}
-                onStateChange={({ running, starting }) => {
+                onStateChange={({ running, starting, oyen }) => {
                   setMicOn(running);
                   setMicStarting(starting);
+                  setMicHeard(oyen);
                 }}
               />
             </div>

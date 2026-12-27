@@ -18,6 +18,7 @@ import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import { appendChatMessages } from "@/lib/live-overlay/unifiedChatServer";
 import { recordTikTokEvent, type TikTokEventMeta, type TikTokLoggedEvent } from "@/lib/tiktok/liveLog";
 import { applyTikTokChat } from "@/lib/tiktok/chatGames";
+import { pushLiveChat } from "@/lib/chests/room";
 
 export const dynamic = "force-dynamic";
 
@@ -142,7 +143,8 @@ export async function POST(request: NextRequest) {
           });
       // Chat unificado en pantalla (lib/live-overlay/unifiedChat.ts): solo si está prendido; si no entró nada, no se
       // avisa al overlay (antes cada comentario reescribía la fila del overlay completa).
-      const shown = logged?.duplicate ? 0 : await appendChatMessages(overlayToken, "tiktok", [{ user, avatar, text }]);
+      const comment = [{ user, avatar, text }];
+      const [shown] = logged?.duplicate ? [0] : await Promise.all([appendChatMessages(overlayToken, "tiktok", comment), pushLiveChat("tiktok", comment)]);
       if (!shown && !played) return NextResponse.json({ ok: true, saved: !!logged });
       nextState = await getLiveOverlayState(overlayToken);
       break;

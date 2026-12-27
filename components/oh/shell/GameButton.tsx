@@ -9,6 +9,7 @@ import { Gamepad2 } from "lucide-react";
 import { useUser } from "@/app/context/UserContext";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { forgetCode, onCodeChange, savedCode } from "@/components/juegos/code";
+import { gameInLive, live } from "@/components/juegos/envivo/vivo";
 import { useLobby } from "@/components/juegos/useLobby";
 import type { GameNotice, GameSign } from "@/lib/chests";
 import type { GameKey } from "@/lib/chests/rules";
@@ -19,7 +20,7 @@ const GameCodeModal = dynamic(() => import("@/components/juegos/GameCodeModal"),
 /**
  * El control de la barra de arriba (dueño 2026-12-25: «un ícono de un juego para que los lleve a la sala directo, o para poner su código si
  * no tienen cuenta»). Solo sale mientras hay juego en el live:
- *   · Lo llamaron → «¡Te toca!» en dorado: entra directo a su mesa.   · Está en la fila → su lugar («#3»): abre /juegos.
+ *   · Lo llamaron → «¡Te toca!» en dorado: entra directo a su mesa (dentro de /juegos).   · Está en la fila → su lugar («#3»): abre /juegos.
  *   · Tiene partida de una persona → directo al juego.                 · No sabemos quién es → pone su código (o entra con su cuenta).
  * Quién es: su sesión o el código que ya puso en este navegador. Formado, se entera al instante (useLobby).
  */
@@ -102,11 +103,11 @@ export function GameButton({ turn, size = "md", onLogin }: { turn: GameTurn | nu
 
   if (notice?.kind === "table" || notice?.kind === "play")
     return (
-      // <a>, no <Link>: el juego es una página aparte (public/juegos/).
-      <a href={notice.href} className={cn(base, gold, "oh-claim-glow px-3")}>
+      // Por /juegos, que abre el juego adentro: así sigue oyendo a Ohara y leyendo el chat del live.
+      <Link href={gameInLive(notice.href)} onClick={live.prepara} className={cn(base, gold, "oh-claim-glow px-3")}>
         {icon}
         {notice.kind === "play" ? tx("Jugar", "Play") : notice.playing ? tx("Seguir", "Resume") : tx("¡Te toca!", "Your turn!")}
-      </a>
+      </Link>
     );
   if (notice)
     return (

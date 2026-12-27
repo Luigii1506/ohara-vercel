@@ -11,7 +11,9 @@ const CIERRES = { 4001: "movido", 4003: "ocupado", 4004: "libre" };
 /** A /juegos, que lo mete solo al lugar que tenga ahora. Si acaba de pasar lo mismo, ahí le queda el botón: nunca da vueltas. */
 const regresa = () => {
   let last = 0; try { last = Number(sessionStorage.getItem("ohara-juego-regresa")); sessionStorage.setItem("ohara-juego-regresa", Date.now()); } catch { last = Date.now(); }
-  location.replace(Date.now() - last > 20_000 ? "/juegos#entra" : "/juegos");
+  const entra = Date.now() - last > 20_000;
+  if (parent !== window) return parent.postMessage({ ohara: "salir", entra }, location.origin); // abierto dentro de /juegos (con el live): esa página lo cierra
+  location.replace(entra ? "/juegos#entra" : "/juegos");
 };
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 

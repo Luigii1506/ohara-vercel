@@ -10,9 +10,16 @@ class_name = "Mesa"
 [[durable_objects.bindings]]
 name = "LOBBY"
 class_name = "Lobby"
+# El chat del live y la voz de Ohara dentro de los juegos.
+[[durable_objects.bindings]]
+name = "VIVO"
+class_name = "EnVivo"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Mesa", "Lobby"]
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["EnVivo"]
 
-# Secreto (el mismo JUEGOS_SECRET que en Vercel): ver README.md. Nunca aquí.
+# Secretos: JUEGOS_SECRET (el mismo que en Vercel) y, para la voz, REALTIME_APP_ID y REALTIME_APP_SECRET. Ver README.md. Nunca aquí.

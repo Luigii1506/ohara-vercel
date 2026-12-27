@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 import { ChestError } from "@/lib/chests/errors";
 import { siteUrl } from "@/lib/lists/checkout";
+import { passesChatFilter, type ChatPlatform } from "@/lib/live-overlay/unifiedChat";
+import type { IncomingChat } from "@/lib/live-overlay/unifiedChatServer";
 
 /**
  * Hablar con las salas de los juegos de mesa (cloudflare-juegos/, dueño 2026-12-25). `JUEGOS_URL` = la dirección de ese worker;
@@ -28,6 +30,14 @@ export function roomToken(key: string, k = "", { own = false, test = false } = {
   if (!c) return "";
   const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS, ...(own ? { o: 1 } : {}), ...(test ? { p: 1 } : {}) })).toString("base64url");
   return `${body}.${createHmac("sha256", c.secret).update(`mesa:${body}`).digest("hex")}`;
+}
+
+/** La llave con la que Studio pone la voz del dueño en los juegos (cloudflare-juegos/src/vivo.ts). Dura poco: se pide al conectar. */
+export function voiceToken(now = Date.now()) {
+  const c = config();
+  if (!c) return "";
+  const body = Buffer.from(JSON.stringify({ e: now + 5 * 60_000 })).toString("base64url");
+  return `${body}.${createHmac("sha256", c.secret).update(`vivo:${body}`).digest("hex")}`;
 }
 
 export type RoomSeat = { k: string; name: string; avatar: string | null; color: number };
@@ -97,4 +107,26 @@ export async function readRoom(key: string): Promise<RoomState | null | "down"> 
 export async function pingLobby() {
   if (!roomsReady()) return;
   await call("/lobby", { method: "POST" }, 1500).catch(() => null);
+}
+
+/**
+ * El chat del live para quien está en /juegos o jugando (dueño 2026-12-26). Palmstreet y TikTok, sin votos sueltos ni comandos, los mismos
+ * filtros que el chat en pantalla pero sin depender de que esté prendido. Nunca lanza: los juegos no pueden tumbar la lectura del live.
+ */
+export async function pushLiveChat(platform: ChatPlatform, items: IncomingChat[]) {
+  if (!roomsReady()) return;
+  const rows = items
+    .map((item) => ({
+      user: String(item.user ?? "").replace(/^@+/, "").trim(),
+      avatar: typeof item.avatar === "string" && item.avatar.startsWith("https://") ? item.avatar : "",
+      text: String(item.text ?? ""),
+      platform,
+    }))
+    .filter((item) => passesChatFilter(item, { platforms: "both", hideNumbers: true, hideCommands: true }));
+  if (rows.length) await call("/vivo/chat", { method: "POST", body: { items: rows } }, 1500).catch(() => null);
+}
+
+/** Terminó el live: se corta la voz al instante y se limpia el chat. */
+export async function endLiveRoom() {
+  if (roomsReady()) await call("/vivo/fin", { method: "POST", body: {} }, 2500).catch(() => null);
 }

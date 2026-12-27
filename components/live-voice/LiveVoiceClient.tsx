@@ -2,6 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Cpu, Headphones, Loader2, Mic, Pause, Sparkles, Trash2 } from "lucide-react";
+import { useAire, type Aire } from "./useAire";
 import { encodeWav, VoiceCapture, type LevelInfo, type VoiceSegment } from "./audio";
 import { detectWhisperDevice, WhisperEngine, WHISPER_MODELS, type WhisperDevice, type WhisperModel } from "./whisper";
 import {
@@ -25,7 +26,7 @@ import {
  */
 
 type Engine = "gemini" | "whisper";
-type Settings = { engine: Engine; whisperModel: WhisperModel; deviceId: string; delaySec: number; sensitivity: number; save: boolean };
+type Settings = { engine: Engine; whisperModel: WhisperModel; deviceId: string; delaySec: number; sensitivity: number; save: boolean; /** Que lo oigan en los juegos durante el live. */ games: boolean };
 type Status = { target: { liveId: string | null; online: boolean; sandbox: boolean }; gemini: { available: boolean; model: string }; recent: SavedRow[] };
 type SavedRow = { id: number; text: string | null; createdAt: string; liveId: string | null; payload: { engine?: string } | null };
 type Item = {
@@ -43,7 +44,7 @@ type Item = {
 };
 
 const STORAGE = "ohara-live-voice";
-const DEFAULTS: Settings = { engine: "gemini", whisperModel: "small", deviceId: "", delaySec: 5, sensitivity: 6, save: true };
+const DEFAULTS: Settings = { engine: "gemini", whisperModel: "small", deviceId: "", delaySec: 5, sensitivity: 6, save: true, games: true };
 // gemini-3.5-flash-lite, precio oficial por millón de tokens (entrada audio+texto / salida).
 const GEMINI_PRICE = { input: 0.3, output: 2.5 };
 
@@ -66,7 +67,8 @@ const LiveVoiceClient = forwardRef<
   LiveVoiceHandle,
   {
     onRunningChange?: (running: boolean) => void;
-    onStateChange?: (state: { running: boolean; starting: boolean }) => void;
+    /** `oyen` = cuántos lo oyen en los juegos; null = su voz no va al aire ahí. */
+    onStateChange?: (state: { running: boolean; starting: boolean; oyen: number | null }) => void;
     autoStart?: boolean;
   }
 >(function LiveVoiceClient({ onRunningChange, onStateChange, autoStart = false }, ref) {
@@ -97,10 +99,16 @@ const LiveVoiceClient = forwardRef<
   settingsRef.current = settings;
   statusRef.current = status;
 
+  // La misma voz, en los juegos (dueño 2026-12-26): quien se sale de Palmstreet a jugar lo sigue oyendo.
+  const [mic, setMic] = useState<MediaStreamTrack | null>(null);
+  const [testAire, setTestAire] = useState(false);
+  const aire = useAire({ mic: running ? mic : null, speaking: level.speaking, on: settings.games, test: testAire });
+  const oyen = aire.state === "aire" ? aire.oyen : null;
+
   useEffect(() => {
     onRunningChange?.(running);
-    onStateChange?.({ running, starting });
-  }, [running, starting, onRunningChange, onStateChange]);
+    onStateChange?.({ running, starting, oyen });
+  }, [running, starting, oyen, onRunningChange, onStateChange]);
 
   const autoStartedRef = useRef(false);
   useEffect(() => {
@@ -291,6 +299,7 @@ const LiveVoiceClient = forwardRef<
       });
       await capture.start();
       captureRef.current = capture;
+      setMic(capture.track);
       setRunning(true);
       setSession((prev) => prev ?? { startedAt: Date.now() });
       navigator.mediaDevices.enumerateDevices().then((list) => setDevices(list.filter((d) => d.kind === "audioinput")));
@@ -311,6 +320,8 @@ const LiveVoiceClient = forwardRef<
   const stop = async () => {
     await captureRef.current?.stop();
     captureRef.current = null;
+    setMic(null);
+    setTestAire(false);
     setRunning(false);
     setLevel({ rms: 0, threshold: level.threshold, speaking: false });
     await wakeRef.current?.release().catch(() => {});
@@ -541,6 +552,8 @@ const LiveVoiceClient = forwardRef<
         </div>
 
         {/* Columna derecha: Ajustes */}
+        <div className="flex min-w-0 flex-col gap-4">
+        <AireCard aire={aire} running={running} on={settings.games} onToggle={(games) => update({ games })} test={testAire} onTest={setTestAire} />
         <StudioCard className="h-fit">
           <StudioCardHeader
             title="Ajustes de voz"
@@ -647,10 +660,52 @@ const LiveVoiceClient = forwardRef<
             </label>
           </StudioCardBody>
         </StudioCard>
+        </div>
       </div>
     </StudioPage>
   );
 });
+
+/** Tu voz en los juegos: si va al aire, cuántos te oyen y cómo probarlo antes del live. */
+function AireCard({ aire, running, on, onToggle, test, onTest }: { aire: Aire; running: boolean; on: boolean; onToggle: (on: boolean) => void; test: boolean; onTest: (on: boolean) => void }) {
+  const says: Record<Aire["state"], { tone: "neutral" | "success" | "warning" | "danger" | "info"; badge: string; text: string }> = {
+    off: { tone: "neutral", badge: "Apagada", text: on ? "Prende tu voz con «Empezar a escuchar» y sale sola durante el live." : "Quien esté jugando no te oye." },
+    espera: { tone: "neutral", badge: "Esperando el live", text: "Sale sola cuando empiece el live y se corta sola cuando termine." },
+    conectando: { tone: "info", badge: "Conectando", text: "Un momento…" },
+    aire: { tone: "success", badge: "Al aire", text: `${aire.oyen === 1 ? "1 persona te oye" : `${aire.oyen} personas te oyen`} · ${aire.leen} en Juegos viendo el chat.` },
+    otra: { tone: "warning", badge: "En otra pestaña", text: "Tu voz sale desde otra pestaña o computadora. Para traerla aquí, pausa y vuelve a prender." },
+    falta: { tone: "warning", badge: "Falta conectarla", text: "Faltan las llaves de Cloudflare Realtime en el servidor de los juegos. El chat sí funciona." },
+    falla: { tone: "danger", badge: "Sin conexión", text: "No se pudo mandar tu voz. Se sigue intentando sola." },
+  };
+  const now = says[aire.state];
+  return (
+    <StudioCard className="h-fit">
+      <StudioCardHeader title="Tu voz en los juegos" actions={<StudioBadge tone={now.tone}>{now.badge}</StudioBadge>} />
+      <StudioCardBody className="flex flex-col gap-3">
+        <p className="text-xs text-st-text" aria-live="polite">
+          {now.text}
+        </p>
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-st-ink">
+          <input type="checkbox" className="accent-st-ink" checked={on} onChange={(e) => onToggle(e.target.checked)} />
+          Que me oigan mientras juegan
+        </label>
+        {on && running ? (
+          <div className="flex flex-col gap-1.5">
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-st-ink">
+              <input type="checkbox" className="accent-st-ink" checked={test} onChange={(e) => onTest(e.target.checked)} />
+              Probar sin live
+            </label>
+            {test ? (
+              <span className="text-[11px] text-st-subtle">
+                Abre <b className="select-all text-st-ink">oharatcg.com/juegos#vivo</b> en tu teléfono y toca «Oír a Ohara». Apágalo al terminar.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </StudioCardBody>
+    </StudioCard>
+  );
+}
 
 export default LiveVoiceClient;
 

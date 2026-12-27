@@ -5,8 +5,9 @@ import { CLASICO, LIBRE, SALIDA, SALTO, replay } from "@/public/juegos/tren/tren
 import { ChestError } from "@/lib/chests/errors";
 import { chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline, liveNow } from "@/lib/chests/onair";
+import { payPlays } from "@/lib/chests/pay";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
-import { isPlayingNow, levelOf, normalizeCode, playsAnytime, readOptions, type PrizeCard } from "@/lib/chests/rules";
+import { givesBerries, isPlayingNow, levelOf, normalizeCode, playsAnytime, readBerries, readOptions, type PrizeCard } from "@/lib/chests/rules";
 
 /**
  * «El expreso del tesoro» (dueño 2026-12-25): el tren por tres vías que junta berries, con una ruta difícil hacia una carta
@@ -35,6 +36,9 @@ const readMoves = (value: unknown) => (Array.isArray(value) ? (value as Move[]) 
 const readSetup = (value: unknown) => value as Setup;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 
+/** Al saldo en cuanto termina. Si falla, `payPlays` lo vuelve a intentar al abrir /juegos o Studio: la partida ya quedó guardada. */
+const pay = (playId: number) => payPlays([playId]).catch((error) => console.error("[juegos] berries", error));
+
 /** Quien se fue a media partida y no volvió: se queda con lo que juntó y suelta la carta. */
 export async function closeAbandoned() {
   const gone = await prisma.chestPlay.findMany({
@@ -46,6 +50,7 @@ export async function closeAbandoned() {
       const closed = await tx.chestPlay.updateMany({ where: { id: play.id, status: "PLAYING", seenAt: play.seenAt }, data: { status: "DONE", endedAt: play.seenAt } });
       if (closed.count) await releasePrize(tx, [play.id]);
     });
+    await pay(play.id);
   }
 }
 
@@ -60,8 +65,12 @@ const wonBy = async (playId: number) => (await prisma.gamePrize.count({ where: {
 
 async function view(play: ChestPlay, seat?: string) {
   const setup = play.setup ? readSetup(play.setup) : null;
+  const saved = await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { berries: true } });
   return {
     name: play.name,
+    /** Berries que da esta partida como máximo, y los que ya dio (null = todavía no termina). */
+    tope: givesBerries(play.source) ? readBerries(saved?.berries).tren[0] : 0,
+    paid: play.berries,
     status: play.status,
     setup: setup && { seed: setup.seed, level: setup.level, chances: setup.chances, v: setup.v ?? 1, dif: setup.dif ?? 3 },
     prize: setup?.prize ?? null,
@@ -117,7 +126,7 @@ async function save(play: ChestPlay, log: Move[], ticks: number, setup: Setup) {
   const over = run.over as boolean;
   // Sin vía dorada por delante ni ruta en curso ya no se la puede ganar.
   const lost = !run.won && (over || (run.gate === Infinity && !run.route));
-  return prisma.$transaction(async (tx) => {
+  const kept = await prisma.$transaction(async (tx) => {
     const now = new Date();
     const saved = await tx.chestPlay.updateMany({
       where: { id: play.id, status: "PLAYING", picks: play.picks, ticks: play.ticks, voidedAt: null },
@@ -136,6 +145,8 @@ async function save(play: ChestPlay, log: Move[], ticks: number, setup: Setup) {
     else if (lost && setup.level) await releasePrize(tx, [play.id]);
     return true;
   });
+  if (kept && over) await pay(play.id);
+  return kept;
 }
 
 export async function resumeTren(code: unknown) {

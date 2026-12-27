@@ -11,7 +11,7 @@ import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
-import { entrar } from "../motor/sala.js";
+import { avisos, entrar } from "../motor/sala.js";
 import { ANCHO, COL, crearMundo, tiznar } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
@@ -286,7 +286,7 @@ const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 
 /** En este aparato, sin internet: las mismas reglas y tres que juegan solos. */
 function demo() {
-  const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [30, 15, 10, 5], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
+  const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
   const skill = [0.97, 0.9, 0.84, 0.74], plan = new Map(), next = [0, 0, 0, 0];
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
@@ -306,7 +306,7 @@ function demo() {
 (async () => {
   try {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); mundo = crearMundo(stage); c.listo(stage.renderer); progress(80);
-    if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
+    if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();

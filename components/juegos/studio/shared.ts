@@ -49,9 +49,9 @@ export function codeMessage(play: OwnerChestPlay, name: string) {
   return `Hola ${name} 👋\n\n${intro}\n\nLINK:\n${link}\n\nSirve una sola vez.`;
 }
 
-/** Para quien no ha entrado (o no tiene cuenta): el link lo lleva a su lugar; el código sirve todo el live, también en el ícono de juego de Ohara. */
+/** Para quien no tiene cuenta (dueño 2026-12-26: «no un link, si no el código»): lo pone en Juegos y entra directo a la sala. Sirve todo el live. */
 export const callMessage = (game: GameKey, name: string, code: string) =>
-  `Hola @${name} 👋\n\nTienes lugar para jugar «${GAMES[game].name.es}» en el live. Entra aquí, no necesitas cuenta:\n\nLINK:\n${window.location.origin}/juegos#${formatCode(code)}\n\nO entra a Ohara, toca el control de arriba y pon tu código: ${formatCode(code)}`;
+  `Hola @${name} 👋\n\nTienes lugar para jugar «${GAMES[game].name.es}» en el live. No necesitas cuenta.\n\nTU CÓDIGO:\n${formatCode(code)}\n\n1. Entra a oharatcg.com y abre Juegos\n2. Escribe tu código\n\nEntras directo a la sala y ahí esperas a que Ohara empiece. Si te sales, vuelve a poner el mismo código.`;
 
 /** Abre su chat de Palmstreet con el mensaje ya escrito (la extensión nunca lo envía) o, sin ella, lo copia. Regresa qué pasó. */
 export async function messagePerson(palmstreet: { userId: string; username: string } | null | undefined, name: string, text: string) {

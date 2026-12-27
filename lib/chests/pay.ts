@@ -1,15 +1,16 @@
 import prisma from "@/lib/prisma";
 import { award } from "@/lib/berries";
-import { GAMES, gameOf, isTableGame, readBerries } from "@/lib/chests/rules";
+import { GAMES, berriesFor, gameOf, isTableGame, readBerries } from "@/lib/chests/rules";
 
 /**
- * Berries por jugar (dueño 2026-12-25). Se pagan solas al terminar y una sola vez por partida: `ChestPlay.berries` guarda
- * cuánto dio (0 = nada que dar). El desempate no paga: solo decide. Los links sin usuario tampoco (cualquiera puede tener uno).
+ * Berries por jugar (dueño 2026-12-25). Llegan al saldo AL INSTANTE de terminar, sin reclamar, y una sola vez por partida; las fichas
+ * regaladas pagan igual que las compradas (dueño 2026-12-26). Cuánto: `berriesFor`, siempre con tope. `ChestPlay.berries` guarda cuánto
+ * dio (0 = nada que dar). El desempate y los links sin usuario no pagan (`givesBerries`).
  */
 export async function payPlays(ids?: number[]) {
   const plays = await prisma.chestPlay.findMany({
     where: { ...(ids ? { id: { in: ids } } : { endedAt: { gte: new Date(Date.now() - 24 * 3600_000) } }), status: "DONE", berries: null, voidedAt: null, source: { notIn: ["tiebreak", "link"] } },
-    select: { id: true, game: true, customerId: true, tableId: true, place: true },
+    select: { id: true, game: true, customerId: true, tableId: true, place: true, keys: true },
     take: 500,
   });
   if (!plays.length) return;
@@ -23,7 +24,7 @@ export async function payPlays(ids?: number[]) {
   for (const play of plays) {
     const game = gameOf(play.game);
     const list = isTableGame(game) ? tableOf.get(play.tableId ?? 0) : prices[game];
-    const amount = list?.[(play.place ?? 1) - 1] ?? 0;
+    const amount = berriesFor(game, list ?? [], play);
     const name = GAMES[game].name.es;
     if (amount > 0) await award(play.customerId, { amount, kind: "game", sourceKey: `game:${play.id}`, label: play.place ? `«${name}»: ${play.place}.º lugar` : `Jugaste «${name}»` });
     await prisma.chestPlay.updateMany({ where: { id: play.id, berries: null }, data: { berries: amount } });

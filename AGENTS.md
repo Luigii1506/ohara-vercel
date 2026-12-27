@@ -657,6 +657,11 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     330 ms → 110 ms) y movimientos dobles (`[a,b,c,d]` = dos parejas a la vez, `[a,b,c]` = tres que rotan; `chestMoves`). **Versión 3** (dueño 2026-12-26): solo Difícil, un escalón
     más (entre el de antes y Extremo; quien llega al nivel 5 gana premio). La copia de la prueba está en `juego.js` (`SHUFFLE`, `movesOf`):
     cambiar las dos.
+- **Berries: siempre con tope** (dueño 2026-12-26: «que en ningún juego puedas ganar infinitas berries… 50 el primer lugar»; Studio → Reglas →
+  Berries, `readBerries` / `berriesFor`): mesas = por LUGAR, nunca por puntos, 50 / 25 / 15 / 10 (en Lluvia tampoco cuentan los tesoros) ·
+  tren `[50]` = lo que juntó, máximo 50 por partida (alguien normal junta 24–50; sin tope, uno muy bueno más de 200) · cofres `[10, 50]` = 10 por
+  cofre, máximo 50. Lo guardado sin `v: 2` son los valores de antes y no cuenta. **Al instante al terminar, sin reclamar** (`payPlays`, una vez
+  por partida). Las fichas regaladas pagan igual que las compradas; desempates, links y mesas de prueba no (`givesBerries`).
 - **Links sin usuario** (Studio → Juegos → **Links**, `createGameLinks` / `gameLinks`): solo juegos de una persona (cofres, tren). Cada link
   = una ficha `source: "link"` a nombre de un cliente SIN cuentas (nombre escrito o «Invitado»; no sale en Clientes: `identities: { some: {} }`)
   y lleva directo al juego (`playHref`). Sirve una vez, cuenta en la tabla del live, **no da Berries ni juega por carta física** (cualquiera
@@ -699,7 +704,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   instante (`useLobby`). `GET /api/juegos/abierto` (igual para todos, CDN 15 s; lo pide cada minuto) y `POST /api/juegos/turno { code? }`
   (solo con sesión o código guardado).
 - **Sin cuenta: su código por Palmstreet** — botón de la palmera «Código» en la fila y en cada lugar: abre su chat con el mensaje escrito
-  (extensión; el dueño presiona Enter) o lo copia; queda «Mandado ✓» (en ese navegador, por live). El link `/juegos#ABCD-EFGH` entra solo. El
+  (extensión; el dueño presiona Enter) o lo copia; queda «Mandado ✓» (en ese navegador, por live). Lleva SOLO el código, sin link (dueño
+  2026-12-26): lo pone en /juegos (también sirve pegar el mensaje completo) y entra DIRECTO a la sala, sin escoger nada. Si todavía no lo
+  llaman, ve su lugar en la fila y, con la página abierta, entra solo cuando le toca. El link `/juegos#ABCD-EFGH` sigue sirviendo. El
   código se recuerda en su navegador (`ohara-juego-codigo`) y con UNO sigue todos sus turnos del live (`playOfCode`: hasta 24 h después de jugar).
 - **La fila = la de las compras** (`turnQueue` en `lib/chests/tables.ts`: Rey → Yonko → VIP → quien compró primero, o donde lo acomodaste a
   mano). Un lugar por persona; quien ya jugó una mesa en este live va detrás. Al empezar se usan las fichas; quien no llegó conserva la suya.
@@ -707,7 +714,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   esquina, o un tamaño hecho (`GAME_BOXES`); se guarda solo en la escena `chests` del overlay y OBS lo mueve al instante, también en plena
   partida (sin recargar el juego). Los contadores y la fila se esconden solo si el juego les cae encima.
 - **Qué se gana**: Berries por lugar (Reglas; llegan solos, sin reclamar) y premios que el dueño le pone al 1.º (cartas o productos de
-  Premios), antes o después de jugar. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
+  Premios), antes o después de jugar. «Tabla del live» (`Leaderboard`) suma las tandas de verdad: ganadas, jugadas y Berries. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
 - **Entrar desde el chat, sin cuenta ni código** (dueño 2026-12-25; `lib/chests/door.ts`, `GameDoor`, `ChatDoor`): /juegos y el control de
   arriba enseñan «!jugar 4821»; la persona lo escribe en Palmstreet (`ingest.ts` → `claimDoorFromChat`) y ESA página entra sola. El número
   es del teléfono que lo enseña (su llave, guardada como sha256), dura 10 min y se usa una vez: copiarlo del chat no sirve. El lugar es de
@@ -737,8 +744,10 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     juego nuevo la trae con `crearSacrificio` (ver `cloudflare-juegos/README.md`). Probar: `#prueba=1&sacri=1` = ese lugar se sacrifica
     solo en cuanto se puede. Pruebas: `prueba-sacrificio-reglas.mjs` (sin sala) y `prueba-sacrificio.mjs`.
 - **Un link, un teléfono** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo link»): la sala guarda qué teléfono entró
-  primero a cada lugar (`locks`; el teléfono manda `d` = `localStorage["ohara-juego-telefono"]`) y a cualquier otro le cierra con 4003
-  («Este lugar ya lo tiene otro teléfono»), aunque el primero se haya desconectado. Con su CUENTA sí puede pasarse a otro teléfono (`o` en
+  a cada lugar (`locks`; el teléfono manda `d` = `localStorage["ohara-juego-telefono"]`) y YA JUGANDO a cualquier otro le cierra con 4003,
+  aunque el primero se haya desconectado. **Mientras se espera** (dueño 2026-12-26: «si se salen y entran que no les dé error») se puede salir
+  y entrar las veces que sea, también desde otro navegador: solo está ocupado si en el de antes sigue abierto (`AWAY_MS` 20 s sin dar
+  señales = ya no está; la página avisa al salirse, `pagehide`). Quien ve «ocupado» entra solo en cuanto se libera (`espera` en `sala.js`). Con su CUENTA sí puede pasarse a otro teléfono (`o` en
   la llave). Studio → ícono de teléfono en el lugar = liberarlo (`table_free` → `/free`), también a media partida. Escribir su `!jugar`
   también le da llave nueva mientras la tanda espera.
 - **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
@@ -869,7 +878,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 Rehecho completo (dueño 2026-12-26: «los cambios hicieron que el juego se vea más horrible… vuelve a hacerlo hermoso, súper jugable,
 profesional»; antes: trenes y monstruos de Meshy y Buggy flotando solo). Ohara chan maneja el **Rocketman** (el tren tiburón) por tres vías:
 **Water 7 → Little Garden → La boca de Laboon** (cada cambio de zona = un nivel), sin final. 3 faroles = 3 vidas. Gana el live quien junte
-más **berries** (10 monedas = 1; son los puntos de la partida, NO los Berries de /perfil) y la **vía dorada** lleva a una **carta FÍSICA**.
+más **berries** (10 monedas = 1; son los puntos de la partida y, hasta el tope de Reglas, Berries de verdad) y la **vía dorada** lleva a una **carta FÍSICA**.
 
 - **Dos formas de jugar** (dueño 2026-12-26: «deja las dos formas y cada uno con su dificultad»). La elige el dueño en Studio → Juegos →
   Reglas; todos en el live juegan la misma (tabla pareja). La partida la guarda al empezar (`setup.v`, `setup.dif`):
@@ -905,7 +914,7 @@ más **berries** (10 monedas = 1; son los puntos de la partida, NO los Berries d
 ### 🗝️ Los dos cofres (`cofres`)
 
 Dos cofres, uno trae la llave. **Infinito y a la primera**: cada cofre con
-llave cuenta 1 y el primero vacío termina la partida. Sin puntos, sin vidas y sin Berries. **Gana quien abra más cofres en ESE
+llave cuenta 1 y el primero vacío termina la partida. Sin puntos y sin vidas. **Gana quien abra más cofres en ESE
 live**; empate en primer lugar = partida de desempate.
 
 - **Partidas** (`ChestPlay`, `ChestGameSettings` id=1; `lib/chests/rules.ts` puro, `lib/chests/index.ts` servidor): cada sobre

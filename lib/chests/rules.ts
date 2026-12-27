@@ -72,12 +72,20 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
 export const GAME_KEYS = Object.keys(GAMES) as GameKey[];
 export const isTableGame = (game: GameKey): game is TableGameKey => Boolean(GAMES[game].table);
 
-/** Berries por jugar (dueño 2026-12-25: «en cada juego yo puedo configurar»): de mesa = uno por lugar; los demás = por partida. */
+/**
+ * Berries por jugar, los de verdad (dueño 2026-12-26: «que en ningún juego puedas ganar infinitas», 50 el primer lugar). Todos con tope:
+ *   de mesa → uno por lugar · tren → [máximo]: lo que juntó, hasta ahí · cofres → [por cada cofre, máximo]
+ * El tope del tren sale de simular partidas: alguien normal junta 24–50; sin tope, uno muy bueno más de 200.
+ */
 export type GameBerries = Record<GameKey, number[]>;
 export const MAX_BERRIES = 1000;
-const DEFAULT_BERRIES: GameBerries = { dice: [30, 15, 10, 5], domino: [30, 15, 10, 5], lluvia: [30, 15, 10, 5], haki: [30, 15, 10, 5], cuerda: [30, 15, 10, 5], tren: [0], cofres: [0] };
+const BY_PLACE = [50, 25, 15, 10];
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, tren: [50], cofres: [10, 50] };
+/** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
+export const BERRIES_V = 2;
 export function readBerries(raw: unknown): GameBerries {
-  const saved = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const saved = all.v === BERRIES_V ? all : {};
   const read = (game: GameKey) =>
     DEFAULT_BERRIES[game].map((base, i) => {
       const n = Array.isArray(saved[game]) ? (saved[game] as unknown[])[i] : undefined;
@@ -85,6 +93,13 @@ export function readBerries(raw: unknown): GameBerries {
     });
   return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), tren: read("tren"), cofres: read("cofres") };
 }
+/** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
+export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
+  if (isTableGame(game)) return place ? (list[place - 1] ?? 0) : 0;
+  return game === "tren" ? Math.min(keys, list[0] ?? 0) : Math.min(keys * (list[0] ?? 0), list[1] ?? 0);
+}
+/** El desempate solo decide y un link sin usuario lo puede tener cualquiera: esos no dan Berries. */
+export const givesBerries = (source: string) => source !== "tiebreak" && source !== "link";
 /**
  * Dificultad: la MISMA forma en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… varios niveles»).
  * 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo, y «Los dos cofres» además 0 = Clásico (2 cofres, 50/50). Cada partida guarda la suya
@@ -353,6 +368,8 @@ export const normalizeCode = (raw: unknown) => {
   const code = String(raw ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   return code.length === CODE_LENGTH ? code : null;
 };
+/** Lo que se pegó en el campo: solo el código o el mensaje completo de Palmstreet, que lo trae adentro. */
+export const codeInText = (text: string) => normalizeCode(text) ?? normalizeCode(text.toUpperCase().match(/\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/)?.[0]);
 export const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
 /** Entrar desde el chat de Palmstreet (lib/chests/door.ts). */

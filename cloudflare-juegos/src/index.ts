@@ -15,7 +15,8 @@
  *   POST /mesa/:key/cancel   se quita una mesa que no ha empezado
  *   GET  /mesa/:key          quién está, en qué va                       (todas estas: Authorization: Bearer <secreto>)
  *   GET  /mesa/:key/ws?t=…   WebSocket del jugador o de quien solo mira. t = <datos>.<HMAC>, lo firma lib/chests/room.ts;
- *                            d = qué teléfono es. El primero que entra a un lugar se lo queda: otro recibe el cierre 4003
+ *                            d = qué teléfono es. Ya jugando, el lugar es del teléfono que entró: otro recibe el cierre 4003. Mientras se
+ *                            espera, otro entra si el de antes ya no está
  *   GET  /lobby/ws           WebSocket público: «algo cambió, vuelve a preguntar» (sin datos)
  *   POST /lobby              Ohara avisa que algo cambió (Bearer)
  *
@@ -76,10 +77,13 @@ type Room = {
   /** Qué teléfono tiene cada lugar (llave del lugar → teléfono). Nunca sale de aquí. */
   locks?: Record<string, string>;
 };
-type Who = { k: string };
+/** `at` = la última vez que dijo que sigue ahí (manda su reloj cada 8 s mientras se ve). */
+type Who = { k: string; at?: number };
 
 const MAX_SOCKETS = 60;
 const RETRY_MS = 3000;
+/** Sin dar señales este rato = ya no lo está viendo, aunque la conexión parezca abierta. */
+const AWAY_MS = 20_000;
 const FORGET_MS = 2 * 3600_000;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -277,11 +281,13 @@ export class Mesa {
     const k = request.headers.get("x-seat") ?? "";
     const sockets = this.ctx.getWebSockets();
     if (sockets.length >= MAX_SOCKETS) return new Response("Full", { status: 503 });
-    // Un link, un teléfono (dueño 2026-12-26): el primero que entra se queda con el lugar, también si se le va el internet. Otro solo
-    // entra si el dueño lo libera en Studio o si es la misma persona con su cuenta.
+    // Un link, un teléfono (dueño 2026-12-26): ya jugando, el lugar es del que entró, también si se le va el internet; otro solo entra si
+    // el dueño lo libera en Studio o si es la misma persona con su cuenta. Antes de empezar, salirse y entrar desde otro navegador no da
+    // error (mismo día: «si se salen puedan entrar»): basta que en el de antes ya no esté abierto.
     const phone = (new URL(request.url).searchParams.get("d") ?? "").slice(0, 40);
     const holder = k ? this.room.locks?.[k] : undefined;
-    if (holder && holder !== phone && !request.headers.get("x-own")) {
+    const inUse = sockets.some((ws) => this.keyOf(ws) === k && ws.readyState === WebSocket.OPEN && Date.now() - ((ws.deserializeAttachment() as Who).at ?? 0) < AWAY_MS);
+    if (holder && holder !== phone && !request.headers.get("x-own") && (this.room.status !== "waiting" || inUse)) {
       const no = new WebSocketPair();
       no[1].accept();
       no[1].close(4003, "taken");
@@ -295,7 +301,7 @@ export class Mesa {
     if (k) for (const ws of sockets) if (this.keyOf(ws) === k) ws.close(4001, "moved");
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    pair[1].serializeAttachment({ k } satisfies Who);
+    pair[1].serializeAttachment({ k, at: Date.now() } satisfies Who);
     this.tellAll();
     await this.start(false);
     return new Response(null, { status: 101, webSocket: pair[0] });
@@ -430,7 +436,10 @@ export class Mesa {
     } catch {
       return;
     }
-    if (msg?.t === "p") return ws.send(JSON.stringify({ t: "p", c: msg.c, s: now }));
+    if (msg?.t === "p") {
+      if (this.room?.status === "waiting") ws.serializeAttachment({ k: this.keyOf(ws), at: now } satisfies Who);
+      return ws.send(JSON.stringify({ t: "p", c: msg.c, s: now }));
+    }
     if (msg?.t !== "m" || this.room?.status !== "playing" || this.room.pausedAt) return;
     const seat = this.seatOf(ws);
     if (seat < 0 || !this.rules.move(this.state, seat, msg.d, now)) return;

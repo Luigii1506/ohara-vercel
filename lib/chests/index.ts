@@ -35,6 +35,9 @@ import {
   playsPerUnit,
   isTableGame,
   rankPlays,
+  BERRIES_V,
+  berriesFor,
+  givesBerries,
   readBerries,
   readLog,
   type ChestModel,
@@ -104,7 +107,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
     game,
     prizeLevel: isPrizeLevel(input.prizeLevel) ? input.prizeLevel : current.prizeLevel,
     prizeChances: Number.isInteger(input.prizeChances) ? Math.min(MAX_CHANCES, Math.max(1, input.prizeChances as number)) : current.prizeChances,
-    berries: readBerries({ ...current.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}) }),
+    berries: { v: BERRIES_V, ...readBerries({ ...current.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}), v: BERRIES_V }) },
     options: readOptions({
       dice: { ...current.options.dice, ...((input.options as { dice?: object } | undefined)?.dice ?? {}) },
       tren: { ...current.options.tren, ...((input.options as { tren?: object } | undefined)?.tren ?? {}) },
@@ -320,7 +323,9 @@ export async function openPlay(rawCode: unknown) {
   if (!play) return null;
   // Antes de empezar se enseña la dificultad que tendrá; ya empezada, la suya.
   const level = play.status === "READY" ? settings.options.levels.cofres : chestSetupOf(play).level;
-  return { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, level, count: chestCount(level) };
+  // Para decirle al final cuántos Berries le dio: [por cofre, máximo]; null = esta partida no da.
+  const berries = givesBerries(play.source) && berriesFor("cofres", settings.berries.cofres, { place: null, keys: 1 }) ? settings.berries.cofres : null;
+  return { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, level, count: chestCount(level), berries, paid: play.berries };
 }
 
 /** «Jugar»: desde aquí el código está usado (se puede seguir la partida, no empezar otra). */

@@ -252,15 +252,17 @@ function KamikazeCard({ game, settings, save }: { game: TableGameKey; settings: 
 
 function Berries({ game, settings, save }: { game: GameKey; settings: ChestSettings; save: Save }) {
   const [draft, setDraft] = useState(settings.berries[game]);
-  const table = Boolean(GAMES[game].table);
+  const table = isTableGame(game);
+  const labels = table ? draft.map((_, i) => `${i + 1}.º lugar`) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
+  const how = table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
   useLater(draft.join(), settings.berries[game].join(), () => void save({ berries: { ...settings.berries, [game]: draft } }));
   return (
     <StudioCard>
-      <StudioCardHeader title={table ? "Berries por lugar" : "Berries por partida"} description="Se dan solos al terminar. 0 = sin Berries." />
+      <StudioCardHeader title="Berries" description={`${how} Llegan a su saldo al terminar. 0 = sin Berries.`} />
       <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
         {draft.map((amount, i) => (
           <label key={i} className="flex flex-col gap-1 text-xs text-st-subtle">
-            {table ? `${i + 1}.º lugar` : "Berries"}
+            {labels[i]}
             <StudioInput
               type="number"
               inputMode="numeric"

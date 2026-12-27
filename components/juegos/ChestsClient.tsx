@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Play, Radio, Settings2, ShieldCheck, Users } from "lucide-react";
 import { ChestPlays, LinkHint } from "@/components/juegos/ChestPlays";
@@ -27,7 +27,8 @@ import { cn } from "@/lib/utils";
  * /juegos#ABCD-EFGH: ya trae el código (va después del # para que no quede en ningún registro) y, si es de mesa, entra solo. El navegador
  * lo recuerda (`code.ts`): si cierra la página, aquí y en el ícono de arriba (`GameButton`) sigue su turno.
  *   · De una persona: «Jugar» en grande.
- *   · De mesa: su lugar en la fila y, cuando el dueño lo llama, «¡Te toca!» (la página se entera sola).
+ *   · De mesa: su lugar en la fila y, cuando el dueño lo llama, entra SOLO a la sala de espera (dueño 2026-12-26: «no tendrán que escoger
+ *     nada»): al poner su código, con el link, o si ya estaba en esta página. Si se sale de la sala, aquí queda «Entrar a la mesa».
  * Abajo (a la izquierda en computadora) TODOS los juegos con su portada (`GameShowcase`, dueño 2026-12-26). Un ADMIN los juega todos cuando
  * quiera, sin ficha ni live (las pruebas; los de mesa contra la computadora).
  */
@@ -72,6 +73,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
         rememberCode(code);
         setGuest({ code, name: next.name, turn: next.turn });
         setLinkCode(null);
+        if (next.turn?.table) window.location.href = next.turn.table.href;
         return;
       }
       if (next.status === "READY" && !next.open.online && !next.anytime) throw new Error(tx("Se juega durante el live. Tu ficha queda guardada para el próximo.", "Games run during the live. Your token is saved for the next one."));
@@ -93,6 +95,10 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
           rememberCode(code);
           setGuest({ code, name: next.name, turn: next.turn });
           setLinkCode(null);
+          if (!fromLink) return;
+          // Sin el código en la dirección, regresar de la sala no lo vuelve a meter.
+          window.history.replaceState(null, "", window.location.pathname);
+          if (next.turn?.table) window.location.href = next.turn.table.href;
         })
         .catch(() => null); // con el link, el formulario ya trae el código y ahí se ve qué pasó
     };
@@ -135,7 +141,20 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
 
   const live = (turn: MyTurn | null | undefined) => (turn && (turn.table || turn.ahead !== null) ? turn : null);
   const turn = live(guest?.turn) ?? live(mine?.turn);
-  useLobby(Boolean(turn || (guest && isTableGame(open.game))), load);
+  // Con el juego de mesa abierto también se entera quien todavía no tiene ficha: el dueño se la puede dar y meterlo de una vez.
+  useLobby(Boolean(turn || (isTableGame(open.game) && (guest || (open.online && signedIn && mine?.linked)))), load);
+
+  // Lo llamaron con esta página abierta: entra solo. Si ya lo habían llamado cuando llegó (o se salió de la sala), queda el botón.
+  const ready = Boolean(signedIn ? mine : guest);
+  const calledBefore = useRef<boolean | null>(null);
+  const room = turn?.table && !turn.table.playing ? turn.table.href : null;
+  useEffect(() => {
+    if (!ready) return;
+    const now = room !== null;
+    if (now && calledBefore.current === false && document.visibilityState === "visible") window.location.href = room;
+    calledBefore.current = now;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la llave del link cambia en cada pregunta; lo que importa es si ya lo llamaron
+  }, [ready, room !== null]);
 
   // «¡Te toca!»: vibra y cambia el título de la pestaña, por si está en otra cosa.
   const called = Boolean(turn?.table);
@@ -214,6 +233,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                 </p>
               ) : null}
               {pending.length ? <NextPlay play={pending[0]} count={pending.length} online={open.online} /> : null}
+              {fromLink || has || guest || admin ? null : codeForm(false)}
               {door ? (
                 <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
                   <ChatDoor onEnter={enter} />
@@ -230,7 +250,6 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                   </Link>
                 </section>
               ) : null}
-              {fromLink || has || guest || admin ? null : codeForm(door)}
               {has || admin ? null : <HowToGet open={open} />}
               {mine && !mine.linked && !admin ? <LinkHint /> : null}
               {rest.length ? (
@@ -310,7 +329,7 @@ function TurnCard({ turn, online, code }: { turn: MyTurn; online: boolean; /** S
             {online ? tx("Estás en la fila", "You’re in line") : turn.fichas === 1 ? tx("Tienes 1 ficha guardada", "You have 1 token saved") : tx(`Tienes ${turn.fichas} fichas guardadas`, `You have ${turn.fichas} tokens saved`)}
           </h2>
           <p className="text-[15px] text-oh-subtle">
-            {online ? tx("Puedes seguir viendo Ohara: el control de arriba te avisa cuando te toque.", "Keep browsing Ohara: the controller up top tells you when it’s your turn.") : tx("Se juega durante el live. No se pierde: sirve para el próximo.", "Games run during the live. It won’t expire: use it in the next one.")}
+            {online ? tx("Deja esta página abierta y entras solo a la sala cuando te toque. Si sigues viendo Ohara, el control de arriba te avisa.", "Keep this page open and you’ll go straight into the room when it’s your turn. If you browse Ohara, the controller up top lets you know.") : tx("Se juega durante el live. No se pierde: sirve para el próximo.", "Games run during the live. It won’t expire: use it in the next one.")}
           </p>
         </div>
       </div>

@@ -49,6 +49,8 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
      en Studio → Juegos → Reglas
    - `move(state, seat, data, now)` → ¿valió la jugada? · `advance(state, now)` lo que pasa con el tiempo · `wakeAt(state)` cuándo despertar
    - `resume(state, now, pausedAt)` → seguir después de una pausa sin que nadie pierda por ella
+   - `ligero(state, seat, data)` (opcional) → el pedacito que basta mandar cuando esa jugada fue solo caminar (`{ t: "v", d }`), o null = mandar todo.
+     Lo usa `carta`, donde los cuatro se mueven todo el tiempo
    - `view(state)` lo que se manda a TODOS (quitar aquí lo que nadie debe saber) · `places(state)` lugares, o null si no ha terminado
 2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
    El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =

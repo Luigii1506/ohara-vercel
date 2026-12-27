@@ -24,7 +24,8 @@
  *   POST /lobby/fuera        { c, d } saca los teléfonos de esa persona, menos `d` (Bearer)
  *   /vivo/…                  el chat del live y la voz de Ohara para quien está en /juegos o jugando: ver vivo.ts
  *
- * Mensajes: teléfono → { t: "m", d } jugada · { t: "p", c } reloj.   Sala → { t: "s", … } todo lo que se ve · { t: "p", c, s }.
+ * Mensajes: teléfono → { t: "m", d } jugada · { t: "p", c } reloj.   Sala → { t: "s", … } todo lo que se ve ·
+ * { t: "v", d } solo el pedacito que cambió (juegos donde la gente camina: `ligero`) · { t: "p", c, s }.
  */
 import * as dice from "../../public/juegos/dice/dice-reglas.js";
 import * as lluvia from "../../public/juegos/lluvia/lluvia-reglas.js";
@@ -32,6 +33,7 @@ import * as haki from "../../public/juegos/haki/haki-reglas.js";
 import * as domino from "../../public/juegos/domino/domino-reglas.js";
 import * as cuerda from "../../public/juegos/cuerda/cuerda-reglas.js";
 import * as coliseo from "../../public/juegos/coliseo/coliseo-reglas.js";
+import * as carta from "../../public/juegos/carta/carta-reglas.js";
 import { conSacrificio } from "../../public/juegos/motor/sacrificio-reglas.js";
 import { EnVivo, type VivoEnv } from "./vivo";
 export { EnVivo };
@@ -55,11 +57,13 @@ interface Rules {
   advance(state: any, now: number): void;
   resume(state: any, now: number, pausedAt: number): void;
   view(state: any): unknown;
+  /** De una jugada que no cambia nada más (solo caminó): el pedacito que basta mandar. null = se manda todo. */
+  ligero?(state: any, seat: number, data: any): unknown;
   places(state: any): Place[] | null;
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), coliseo: coliseo as unknown as Rules }; // coliseo: 1 contra 1, sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), coliseo: coliseo as unknown as Rules }; // coliseo: 1 contra 1, sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
@@ -568,6 +572,18 @@ export class Mesa {
     if (msg?.t !== "m" || this.room?.status !== "playing" || this.room.pausedAt) return;
     const seat = this.seatOf(ws);
     if (seat < 0 || !this.rules.move(this.state, seat, msg.d, now)) return;
+    const bit = this.rules.ligero?.(this.state, seat, msg.d);
+    if (bit) {
+      const text = JSON.stringify({ t: "v", d: bit });
+      for (const other of this.ctx.getWebSockets()) {
+        try {
+          other.send(text);
+        } catch {
+          // Se fue.
+        }
+      }
+      return;
+    }
     this.tellAll();
     await this.schedule();
   }

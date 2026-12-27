@@ -118,6 +118,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Si caen a la vez:</b> las últimas saltan un desempate solo ellas (empieza ya rápido), hasta 3 veces.
                   </p>
                 </>
+              ) : game === "carta" ? (
+                <>
+                  <Choice label="¿Cuántas cartas se buscan?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((cartas) => (
+                      <Option
+                        key={cartas}
+                        active={settings.options.carta.cartas === cartas}
+                        title={cartas === 1 ? "Una sola" : `${cartas} cartas`}
+                        hint={cartas === 1 ? "Todo o nada. Menos de 1 minuto." : cartas === 2 ? "De día y de noche. Como 1 minuto." : "De día, al atardecer y de noche. De 1 a 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, carta: { cartas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Los cuatro corren por la misma isla. Al escarbar sale una bandera que ven todos: Frío, Tibio, Caliente o ¡Ardiendo! También hay carne (corres más rápido) y bombas. Quien encuentra la carta destapa el cofre y ahí todos se pelean: se la lleva quien complete primero sus paladas. Con «Golpear» mandas volando a un rival, y si está en la orilla cae al agua.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si nadie la encuentra:</b> Robin marca la zona con un círculo y luego otro más chico. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos.
+                  </p>
+                </>
               ) : game === "coliseo" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">

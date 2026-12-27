@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` (mesas de 2 a 4), `coliseo` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` (mesas de 2 a 4), `coliseo` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -891,6 +891,26 @@ capa, casco de gladiador y su nombre en grande, y se miden cara a cara con un ch
   `capa.js` · `coliseo-audio.js`. Todo en código. Los nombres nunca bajan detrás de los botones (`piso`).
 - Probar: `/juegos/coliseo/index.html#prueba=1&d=2&g=2` (`&ver=1` = los dos solos, `&a=@uno&b=@dos` = nombres).
 
+### 🃏 La carta enterrada (`carta`)
+
+Mesa de 4 en vivo (dueño 2026-12-27: «4 jugadores en un área para buscar la carta enterrada; podrán escarbar para ver si están en el lugar correcto o
+molestar a su enemigo… profesional, hermosa, premium»). En una isla con las ruinas de Shandora y su campana de oro, **Ohara chan de Robin** en su
+Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pañuelo con calavera de su color) y con pala.
+
+- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay dos botones: **Escarbar** (Espacio) y **Golpear** (J). Cada hoyo deja una
+  bandera que ven TODOS: Frío · Tibio · Caliente · ¡Ardiendo! El palazo manda volando al rival (cerca de la orilla, al agua: tarda más en volver).
+- **Quien le atina destapa el cofre**: sale una luz y todos corren; cada quien da SUS paladas (4–7) y la primera persona que las completa se la lleva. Si
+  te pegan pierdes tiempo, no paladas. También hay carne (corres más) y bombas de Buggy. Si tardan, Robin enseña un círculo y luego otro más chico.
+- Reglas en Studio: Dificultad (`NIVEL`: tamaño de la isla, qué tan cerca hay que atinar, bombas; en Difícil y Extremo las banderas se borran) y
+  **cuántas cartas** (`options.carta.cartas` 1–3, por defecto 3). Gana quien junte más; empate = una carta más solo ellos, de noche (máx. 2).
+  Dura ~1 a 2 min. La carta es del juego: el premio son Berries por lugar, nada físico.
+- **Dónde está la carta NUNCA sale en `view`** (`m`, `oc`, `rng`): ni el teléfono lo sabe hasta que alguien le atina.
+- **Nadie manda su posición**: el teléfono manda rumbo (0–31) y hora, y `donde()` saca la MISMA cuenta en la sala y en los teléfonos; lo tuyo se mueve
+  al instante (`yo` + `pend` en `carta.js`). `ligero` (opcional en el contrato) = caminar manda un pedacito a los demás, no todo el estado (~5 KB/s).
+- `carta.js` = control, cámara y gente · `mundo.js` = isla, ruinas, mar, cofre, hoyos, luces, todo en código · `carta-bot.js` · `carta-audio.js`. Los
+  nombres nunca se meten detrás de los letreros de arriba (`techo`). Pruebas: `cloudflare-juegos/prueba-carta.mjs [--sim]`.
+- Probar: `/juegos/carta/index.html#prueba=1&d=2&c=3` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&lag=120` = como con internet).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -905,7 +925,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

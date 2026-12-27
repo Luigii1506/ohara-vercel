@@ -9,8 +9,8 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "coliseo" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "coliseo" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "bombas" | "coliseo" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "bombas" || value === "coliseo" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number } }> = {
@@ -62,6 +62,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: `${n} ${n === 1 ? "carta" : "cartas"}`, en: `${n} ${n === 1 ? "card" : "cards"}` }),
     table: { min: 2, max: 4 },
   },
+  bombas: {
+    name: { es: "Bombazo en Alabasta", en: "Alabasta Blast" },
+    hint: { es: "Deja bombas, rompe barriles y junta poderes. Truenan en cruz: quítate a tiempo y encierra a los demás.", en: "Drop bombs, break barrels and grab powers. They blast in a cross: get out in time and trap the others." },
+    goal: { es: "Se juega entre 4 personas del live en el mismo patio. Gana la ronda quien quede en pie.", en: "Four people from the live share the same courtyard. The last one standing wins the round." },
+    cover: "/juegos/bombas/portada.webp",
+    score: (n) => ({ es: `${n} ${n === 1 ? "ronda" : "rondas"}`, en: `${n} ${n === 1 ? "round" : "rounds"}` }),
+    table: { min: 2, max: 4 },
+  },
   coliseo: {
     name: { es: "Duelo en el Coliseo", en: "Colosseum Duel" },
     hint: { es: "Piedra, papel o tijera en el Coliseo Corrida. Primero todos ven tu mano: ¡engaña! Luego se cubre de haki y todavía puedes cambiar en secreto.", en: "Rock, paper, scissors at the Corrida Colosseum. First everyone sees your hand: bluff! Then haki covers it and you can still switch in secret." },
@@ -101,7 +109,7 @@ export const sizesOf = (game: GameKey) => {
 export type GameBerries = Record<GameKey, number[]>;
 export const MAX_BERRIES = 1000;
 const BY_PLACE = [50, 25, 15, 10];
-const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, coliseo: [50, 25], tren: [50], cofres: [10, 50] };
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, bombas: BY_PLACE, coliseo: [50, 25], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
 export function readBerries(raw: unknown): GameBerries {
@@ -112,7 +120,7 @@ export function readBerries(raw: unknown): GameBerries {
       const n = Array.isArray(saved[game]) ? (saved[game] as unknown[])[i] : undefined;
       return typeof n === "number" && Number.isFinite(n) ? Math.min(MAX_BERRIES, Math.max(0, Math.trunc(n))) : base;
     });
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), coliseo: read("coliseo"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), bombas: read("bombas"), coliseo: read("coliseo"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
 export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
@@ -175,6 +183,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Isla grande, 6 paladas y 8 bombas. Las banderas se borran a los 8 segundos: hay que acordarse." },
     { value: 4, label: "Extremo", hint: "La isla más grande, 7 paladas y 14 bombas. Las banderas duran 3 segundos y medio y Robin tarda un minuto en ayudar." },
   ],
+  bombas: [
+    { value: 1, label: "Fácil", hint: "Pocos barriles, muchos poderes y la mecha dura 3 segundos. Sin fantasmas." },
+    { value: 2, label: "Normal", hint: "El clásico: mecha de 2 segundos y medio, y de vez en cuando sale un fantasma con algo malo." },
+    { value: 3, label: "Difícil", hint: "Corren más rápido, la mecha es más corta y el fuego empieza más largo. Más fantasmas." },
+    { value: 4, label: "Extremo", hint: "Empiezan con 2 bombas, la mecha dura segundo y medio y las piedras caen antes y más rápido." },
+  ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
     { value: 2, label: "Normal", hint: "5 segundos para elegir a la vista y 3 tapados." },
@@ -189,7 +203,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres rápidos y con movimientos dobles desde el principio. Cada llave: más cambios, más rápido y más dobles." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, coliseo: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, bombas: 2, coliseo: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -319,12 +333,15 @@ const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
 export type DuelOptions = { gana: 1 | 2 | 3 };
 /** «La carta enterrada»: cuántas cartas se buscan en una partida. */
 export type CartaOptions = { cartas: 1 | 2 | 3 };
-export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; coliseo: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze> };
+/** «Bombazo en Alabasta»: a cuántas rondas ganadas es la partida. */
+export type BombasOptions = { gana: 1 | 2 | 3 };
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; bombas: BombasOptions; coliseo: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze> };
 export function readOptions(raw: unknown): GameOptions {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const dice = (r.dice ?? {}) as Record<string, unknown>;
   const tren = (r.tren ?? {}) as Record<string, unknown>;
   const carta = (r.carta ?? {}) as Record<string, unknown>;
+  const bombas = (r.bombas ?? {}) as Record<string, unknown>;
   const coliseo = (r.coliseo ?? {}) as Record<string, unknown>;
   const saved = (r.levels ?? {}) as Record<string, unknown>;
   // Antes de los niveles, «Ohara chan dice» guardaba solo fácil/difícil.
@@ -337,6 +354,7 @@ export function readOptions(raw: unknown): GameOptions {
     haki: isLevelOf("haki", saved.haki) ? saved.haki : DEFAULT_LEVELS.haki,
     cuerda: isLevelOf("cuerda", saved.cuerda) ? saved.cuerda : DEFAULT_LEVELS.cuerda,
     carta: isLevelOf("carta", saved.carta) ? saved.carta : DEFAULT_LEVELS.carta,
+    bombas: isLevelOf("bombas", saved.bombas) ? saved.bombas : DEFAULT_LEVELS.bombas,
     coliseo: isLevelOf("coliseo", saved.coliseo) ? saved.coliseo : DEFAULT_LEVELS.coliseo,
     cofres: isLevelOf("cofres", saved.cofres) ? saved.cofres : DEFAULT_LEVELS.cofres,
   };
@@ -350,9 +368,11 @@ export function readOptions(raw: unknown): GameOptions {
       haki: readKamikaze("haki", kamikaze.haki),
       cuerda: readKamikaze("cuerda", kamikaze.cuerda),
       carta: readKamikaze("carta", kamikaze.carta),
+      bombas: readKamikaze("bombas", kamikaze.bombas),
     },
     tren: { mode: tren.mode === "libre" ? "libre" : "clasico", libre: LIBRE_LEVELS.some((l) => l.value === tren.libre) ? (tren.libre as GameLevel) : 2 },
     carta: { cartas: carta.cartas === 1 || carta.cartas === 2 ? carta.cartas : 3 },
+    bombas: { gana: bombas.gana === 1 || bombas.gana === 3 ? bombas.gana : 2 },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true },
   };
@@ -430,7 +450,7 @@ export const watchHref = (play: { game: GameKey; id: number }) => `${page(play.g
 export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("dice")}#prueba=1&modo=${options.mode}&vidas=${options.lives}${watch ? "&ver=1&bucle=1" : ""}`;
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" ? `&g=${options.coliseo.gana}` : game === "carta" ? `&c=${options.carta.cartas}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" ? `&g=${options.coliseo.gana}` : game === "bombas" ? `&g=${options.bombas.gana}` : game === "carta" ? `&c=${options.carta.cartas}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "");
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */
 export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>

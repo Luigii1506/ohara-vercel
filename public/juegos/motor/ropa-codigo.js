@@ -100,4 +100,15 @@ const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto
     pon(giraX(crown, tilt), "#8a5cc9", 0.034); pon(giraX(ala(0.5, 1.0, 1.45, (a) => 0.4 * Math.sin(a) ** 2 - 0.04 * Math.cos(a), 0.92), tilt), "#8a5cc9", 0.03); pon(giraX(new THREE.CylinderGeometry(0.6, 0.625, 0.13, 40, 1, true).scale(1, 1, 0.945).translate(0, 1.55, 0), tilt), "#fff4e4", 0.014);
     const flor = [new THREE.SphereGeometry(0.06, 10, 8).translate(0.3, 1.58, 0.53)]; for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; flor.push(new THREE.SphereGeometry(0.075, 10, 8).scale(1, 1, 0.45).translate(0.3 + Math.cos(a) * 0.1, 1.58 + Math.sin(a) * 0.1, 0.51)); } pon(giraX(junta(flor.slice(1)), tilt), "#ff8fc0", 0.014); pon(giraX(flor[0], tilt), "#ffd23a", 0.01);
   },
+  // ---------- Alabasta: el manto del desierto, del color de quien juega, con su cordón dorado ----------
+  alabasta_manto(pon) {
+    const k = 1.09, dome = new THREE.SphereGeometry(1, 44, 30), p = dome.attributes.position; // cubre arriba, los lados y la nuca; deja libre la cara
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), cara = Math.min(1, Math.max(0, (z - 0.05) * 3.2)) * Math.min(1, Math.max(0, (0.6 - y) * 5)), f = k - cara * 0.24; p.setXYZ(i, x * 0.69 * f, HEAD[1] + y * 0.54 * f + 0.01, z * 0.6 * f); } dome.computeVertexNormals(); pon(dome, "jugador", 0.032);
+    const cae = []; for (const [az, w] of [[72, 0], [98, 1], [124, 0], [152, 1], [180, 0], [-152, 1], [-124, 0], [-98, 1], [-72, 0]]) { const a = enCabeza(az, 6, 1.0), b = enCabeza(az, -24, 1.34), c = enCabeza(az, -36, 1.3); cae.push(mechon(a, [b[0], 0.78, b[2]], [c[0], 0.3 - w * 0.07, c[2] - 0.02], 0.215, 0.42)); } pon(junta(cae), "jugador", 0.026);
+    for (const d of [0, 0.1]) pon(giraX(new THREE.TorusGeometry(1, 0.052, 10, 52).rotateX(Math.PI / 2).scale(0.69 * k * 0.9, 1, 0.6 * k * 0.9).translate(0, HEAD[1] + 0.25 + d, 0), -0.12), "#ffc93c", 0.016);
+    pon(giraX(junta([new THREE.SphereGeometry(0.075, 14, 10).scale(1, 1.25, 0.6).translate(0, HEAD[1] + 0.3, 0.63)]), -0.12), "#4fd0f0", 0.014);
+  },
+  // ---------- Mr. 5 ----------
+  pelo_mr5(pon) { const list = [casco(1.045)]; for (let r = 0; r < 5; r++) { const n = [14, 13, 11, 8, 4][r], el = [6, 26, 45, 63, 80][r]; for (let i = 0; i < n; i++) { const az = r < 2 ? 62 + (i / (n - 1)) * 236 : (i / n) * 360 + r * 17; list.push(mechon(enCabeza(az, el, 0.97), enCabeza(az + 7, el + 4, 1.17), enCabeza(az + 3, el + 9, 1.31), 0.115, 0.95)); } } pon(junta(list), "#2a2430", 0.026); },
+  mr5_lentes(pon) { for (const s of [-1, 1]) { const at = (g) => g.rotateY(s * 0.42).translate(s * 0.27, 1.12, 0.56); pon(at(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 30).rotateX(Math.PI / 2)), "#211c2b", 0.02); pon(at(new THREE.SphereGeometry(0.05, 10, 8).scale(1.5, 0.7, 0.3).rotateZ(0.6).translate(-0.07, 0.09, 0.035)), "#ffffff", 0); } pon(junta([new THREE.CylinderGeometry(0.024, 0.024, 0.2, 8).rotateZ(Math.PI / 2).translate(0, 1.14, 0.62)]), "#d9b05a", 0.012); },
 };

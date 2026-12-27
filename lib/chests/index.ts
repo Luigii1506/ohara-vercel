@@ -81,6 +81,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
       dice: { ...current.options.dice, ...((input.options as { dice?: object } | undefined)?.dice ?? {}) },
       tren: { ...current.options.tren, ...((input.options as { tren?: object } | undefined)?.tren ?? {}) },
       carta: { ...current.options.carta, ...((input.options as { carta?: object } | undefined)?.carta ?? {}) },
+      bombas: { ...current.options.bombas, ...((input.options as { bombas?: object } | undefined)?.bombas ?? {}) },
       coliseo: { ...current.options.coliseo, ...((input.options as { coliseo?: object } | undefined)?.coliseo ?? {}) },
       levels: { ...current.options.levels, ...((input.options as { levels?: object } | undefined)?.levels ?? {}) },
       kamikaze: { ...current.options.kamikaze, ...((input.options as { kamikaze?: object } | undefined)?.kamikaze ?? {}) },

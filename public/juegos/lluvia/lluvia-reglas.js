@@ -7,8 +7,8 @@
 //   · Cae por FIGURAS que se leen de un vistazo (escalera, zigzag, túnel entre bombas, trampa…) con un respiro entre una y otra. Al
 //     principio de una en una; al final las figuras van pegadas (en Extremo, 7 tesoros por segundo: más que el original).
 //   · 3 lugares: izquierda, en medio, derecha. El teléfono manda a cuál se movió y a qué hora (la de la sala).
-//   · Perdona un pelito (`ANTES`/`DESPUES`): llegar 70 ms tarde o irse 45 ms antes todavía atrapa; la bomba solo pega si de verdad
-//     estabas ahí (`ROCE`).
+//   · El tesoro entra por ARRIBA del cofre (dueño 2026-12-26: «no que entre de lado o por los pies»): cuenta si estás ahí
+//     mientras sigue por encima de la boca (llegar `TARDE` ms después o irse `ANTES`). Más tarde = pega afuera y se te va. La bomba solo pega si de verdad estabas ahí (`ROCE`).
 //   · Empate en primer lugar = desempate de `DESEMPATE` tesoros SOLO para ellas, las veces que haga falta (máx. 3; si nadie juega,
 //     ya no se repite).
 //
@@ -17,7 +17,7 @@ export const KEY = "lluvia", MIN = 2, MAX = 4;
 export const LUGARES = 3; // 0 izquierda · 1 en medio · 2 derecha
 export const MONEDA = 0, GEMA = 1, CORONA = 2, BOMBA = 3; // moneda, gema y corona valen lo mismo: solo se ven distinto
 export const VALOR = [1, 1, 1, 0];
-export const ANTES = 45, DESPUES = 70, ROCE = 35;
+export const ANTES = 30, TARDE = 15, ROCE = 35;
 export const CASTIGO = 5, MAREO = 900, DESEMPATE = 25, SIGUE = 2600;
 /** Tesoros por partida según el nivel (las bombas aparte). */
 export const TOTAL = { 1: 70, 2: 90, 3: 120, 4: 150 };
@@ -95,8 +95,7 @@ export function lugarA(hist, t) { for (let i = hist.length - 1; i >= 0; i--) if 
 /** ¿Le tocó? 1 = lo atrapó · 2 = le pegó la bomba · 0 = no. La usan la sala y el teléfono (que adivina con lo suyo). */
 export function toco(hist, d) {
   if (d.k === BOMBA) return [d.at - ROCE, d.at, d.at + ROCE].every((t) => lugarA(hist, t) === d.s) ? 2 : 0;
-  if (lugarA(hist, d.at - ANTES) === d.s) return 1;
-  return hist.some(([t, k]) => k === d.s && t > d.at - ANTES && t <= d.at + DESPUES) ? 1 : 0;
+  return lugarA(hist, d.at - ANTES) === d.s || lugarA(hist, d.at + TARDE) === d.s ? 1 : 0;
 }
 
 export function wakeAt(s) {

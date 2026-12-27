@@ -768,9 +768,11 @@ rojo se leen de un vistazo.
   **Más difícil en los 4 niveles** (dueño 2026-12-26: «en Extremo lo pasé casi perfecto»): cada nivel es más o menos el de arriba de antes y
   Extremo es nuevo (hasta 7 por segundo, >100 bombas); en 3–4 además `columpio` (bombas en medio: hay que cambiar de lado directo), bomba en
   los respiros y figuras que caen a distinta velocidad (`varia`). Comprobado: siempre se puede hacer perfecto con ≥ 110 ms entre cambios.
-- Perdona un pelito (`ANTES` 45 / `DESPUES` 70 ms; la bomba pide estar ahí ±`ROCE` 35): `toco()` la usan la sala y el teléfono, así el
-  punto sube al instante (`pts` = sala + lo que aquí ya pasó) y la sala casi nunca corrige. El teléfono manda `{ s: lugar, t: hora }`
-  (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).
+- **El tesoro entra por ARRIBA del cofre** (dueño 2026-12-26: «no que entre de lado o por los pies»): cuenta si estás ahí mientras sigue por
+  encima de la boca (`TARDE` 15 ms después / irse `ANTES` 30; la bomba pide estar ahí ±`ROCE` 35). Más tarde = pega en la orilla y rebota
+  afuera. `toco()` la usan la sala y el teléfono, así el punto sube al instante (`pts` = sala + lo que aquí ya pasó). A las rivales (y en OBS)
+  se les ve `DEMORA` 140 ms atrás, cuerpo y tesoros juntos (`rastro`), para que nunca atrapen algo que ya iba abajo. El teléfono manda
+  `{ s: lugar, t: hora }` (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).
 - Racha: el sonido sube de tono con cada seguido y cada 10 sale «¡10 seguidos!». La música se apura conforme se acaban (`apura`).
 - **Empate en primer lugar** = 25 tesoros más solo ellas (máx. 3; si nadie juega ya no se repite); luego lo atrapado y menos bombas.
   **Pausa**: todo sigue donde iba con 3, 2, 1 (`wait`). «Empezar sola» se guarda en `options.dice.auto`.
@@ -818,6 +820,8 @@ y miras desde ahí. Se queda la última en pie. El fuego dice la velocidad: nara
   a la misma hora para todas; cada vuelta se enseña `VISTA` 550 ms antes de empezar (nunca antes: `rng` no sale en `view`). El teléfono
   manda `{ j, a }` al saltar y `{ j, h }` al soltar; la sala decide `GRACIA` 320 ms después. En tu pantalla lo tuyo se ve al instante.
 - **Empate** (las últimas caen en la misma vuelta) = desempate solo de ellas (máx. 3), que empieza ya rápido.
+- **Lo que se ve es lo que quema** (dueño 2026-12-26): fuego delgado y la cuerda pasa pareja por el suelo de orilla a orilla (exponente 8 de
+  `radio`/`FORMA`: van juntos). El salto es sencillo, con los pies derechos: nada de poses de piernas.
 - `mundo.js` = playa, mar, luna, barco ballena, cuerda (tubo + 3 capas de fuego), luces, humo y chapuzón, todo en código; `cuerda.js` = control,
   cámara (se acomoda sola: diagonal en el teléfono) y gente. Probar: `/juegos/cuerda/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos).
 

@@ -26,7 +26,7 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 const stage = crearEscena($("c")), { scene, camera, renderer, brillos } = stage, X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
 /** Cómo se para: tamaño, dónde va el cofre y qué tanto se mueve a los lados. */
 const POSE = { size: 0.78, cofre: [0, 0.4, 0.5], paso: 0.4, ladea: 0.15, gira: 0.3, brazo: [1.05, 0.34], ante: [0.5, 0.35] };
-let mundo, crew, guys = [], APEX = 5, CAE = 1, shake = 0, solo = false, fondo = 1; // APEX = de dónde caen (arriba de lo que se ve) · CAE = la boca del cofre
+let mundo, crew, guys = [], APEX = 5, CAE = 1, shake = 0, solo = false, fondo = 1; // APEX = de dónde caen (arriba de lo que se ve) · CAE = justo encima de la boca del cofre
 const TAM = 0.82, LEJOS = 40, strip = new THREE.PerspectiveCamera(20, 1, 1, 200); // las rivales, en el teléfono parado, están aparte y las ve esta cámara
 const laneX = (i) => { const n = room?.seats.length ?? 4; if (!solo) return (i - (n - 1) / 2) * ANCHO; if (i === me()) return 0; const k = i > me() ? i - 1 : i; return LEJOS + (k - (n - 2) / 2) * ANCHO; };
 /** Gira un hueso visto de frente (se suma a la animación; va después de `update`). */
@@ -37,6 +37,9 @@ const estrella = (() => { const c = Object.assign(document.createElement("canvas
 // ---------- Estado ----------
 let room = null, sala = null, now = () => Date.now(), tags = [], ended = false, seenPhase = "", countdown = 9, lastTick = 0;
 let mySlot = 1, myHist = [[0, 1]], myDizzy = 0, lastSend = 0;
+/** A las demás se les ve `DEMORA` ms atrás (lo que tarda el internet): así su cofre y lo que les cae van juntos, y nunca atrapan algo que ya
+ *  se veía por los pies. `rastro` = por dónde ha andado cada una. */
+const DEMORA = HASH.has("prueba") ? 60 : 140, SOLA = HASH.has("solo"), mia = (i) => i === me() && !SOLA, reloj = (i, t) => (mia(i) ? t : t - DEMORA); let rastro = [];
 const items = new Map();
 const paused = () => Boolean(room?.pausedAt), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
 /** Los puntos que se ven: los de la sala + lo que acaba de pasar aquí y la sala todavía no cuenta (así suben al instante). */
@@ -100,6 +103,7 @@ function estado(m) {
   if (!playing()) { if (before) m.seats.forEach((s, i) => { if (s.here && before.seats[i]?.here === false) { guys[i]?.gesto("arriba", 0.5); audio.efecto("entra"); } }); $("espera").hidden = false; waiting(); return paint(); }
   $("espera").hidden = true; if (paused() !== quieto) pausa(); const v = m.view, own = v.players[me()];
   if (own && own.dizzy > myDizzy) myDizzy = own.dizzy;
+  v.players.forEach((p, i) => { const h = (rastro[i] ??= [[0, p.slot]]); if (h.at(-1)[1] !== p.slot) h.push([p.last, p.slot]); if (h.length > 60) h.shift(); });
   if (seenPhase !== `${v.phase}${v.round}`) { seenPhase = `${v.phase}${v.round}`; phase(v); }
   paint();
 }
@@ -109,7 +113,7 @@ function phase(v) {
   const own = v.players[me()];
   if (v.phase === "intro" || v.phase === "empate") { countdown = 9; guys.forEach((g, i) => { g.anima(v.players[i].in ? "idle" : "chin"); g.racha = 0; }); audio.volumen(0.3); audio.apura(0); }
   if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2.2); audio.efecto("gana"); }
-  if (v.phase === "play") { if (own) { mySlot = own.slot; myHist = [[v.at, own.slot]]; myDizzy = 0; } guys.forEach((g, i) => { g.anima(v.players[i].in ? "idle" : "chin"); g.abraza = v.players[i].in ? 1 : 0; g.racha = 0; }); big(T("¡Ya!", "Go!"), 0.9); audio.efecto("turno"); audio.volumen(0.26); }
+  if (v.phase === "play") { rastro = v.players.map((p) => [[v.at, p.slot]]); if (own) { mySlot = own.slot; myHist = [[v.at, own.slot]]; myDizzy = 0; } guys.forEach((g, i) => { g.anima(v.players[i].in ? "idle" : "chin"); g.abraza = v.players[i].in ? 1 : 0; g.racha = 0; }); big(T("¡Ya!", "Go!"), 0.9); audio.efecto("turno"); audio.volumen(0.26); }
   if (v.phase === "fin") {
     const full = v.players.flatMap((p, i) => (!v.heat && p.caught >= v.total && !p.bombs ? [i] : [])); audio.efecto("fin"); guys.forEach((g) => g.anima("stand"));
     big(full.includes(me()) || (me() < 0 && full.length) ? T("¡PERFECTO!", "PERFECT!") : T("¡Se acabó!", "That's it!"), 2); for (const i of full) { guys[i].cara("happy", 3); mundo.monedas(V(laneX(i), CAE, 0.6), 24, { up: 6, spread: 1.6 }); }
@@ -147,18 +151,18 @@ addEventListener("blur", letGo); document.addEventListener("visibilitychange", (
 // ---------- Lo que cae ----------
 const caida = (p) => APEX - (APEX - CAE) * (0.5 * p + 0.5 * p * p), boca = (g, out = V()) => g.chest.root.localToWorld(out.set(0, g.chest.boca + 0.06, 0));
 /** Qué le pasó a esa cosa en ese carril (null = todavía no se sabe): lo dice la sala; mientras no contesta se adivina con la MISMA cuenta
- *  (tú: tu historial; las demás: el último lugar que se supo). Lo que perdona la regla (llegar un pelito tarde) también cuenta aquí. */
+ *  (tú: tu historial; las demás: su rastro). */
 function guess(v, d, seat, t) {
-  if (d.r) return d.r[seat]; const p = v.players[seat], own = seat === me(), bomb = d.k === R.BOMBA; if (!p.in || d.at < (own ? myDizzy : p.dizzy)) return 0;
-  if (bomb && t < d.at + R.ROCE) return null; const r = own ? R.toco(myHist, d) : p.slot === d.s ? (bomb ? 2 : 1) : 0;
-  return r || t >= d.at + R.DESPUES ? r : null;
+  if (d.r) return d.r[seat]; const p = v.players[seat], own = mia(seat); if (!p.in || d.at < (own ? myDizzy : p.dizzy)) return 0;
+  if (d.k === R.BOMBA && t < d.at + R.ROCE) return null;
+  return R.toco(own ? myHist : rastro[seat], d) || (d.k === R.BOMBA || t >= d.at + R.TARDE ? 0 : null);
 }
 const FIESTA = ["#ffe27a", "#ffb81f", "#ffffff"];
 function happen(it, r) {
   const g = guys[it.seat], own = it.seat === me(), here = !solo || own, loud = own || me() < 0, at = boca(g);
   if (r === 1) {
     it.cae = performance.now(); it.from = it.m.root.position.clone(); g.racha += 1; g.cara("happy", 0.45); g.vh = -2.6; g.chest.cae();
-    mundo.dibujo("aro", at, { de: 0.3, a: it.k === R.CORONA ? 1.5 : 0.95, vida: 0.15, color: it.m.color, alpha: 0.8, suma: true, detras: false }); mundo.monedas(at, it.k === R.CORONA ? 5 : 2, { up: 2.6, spread: 0.8, size: 0.7 }); if (here) brillos(at, it.k === R.CORONA ? 14 : 5, [it.m.color, "#fff6c4", "#ffffff"], { up: 2.4, spread: 1.3, size: 0.2, life: 0.45 });
+    mundo.dibujo("aro", at, { de: 0.3, a: it.k === R.CORONA ? 1.5 : 0.95, vida: 0.15, color: it.m.color, alpha: 0.8, suma: true, detras: false }); if (here) brillos(at, it.k === R.CORONA ? 14 : 5, [it.m.color, "#fff6c4", "#ffffff"], { up: 2.4, spread: 1.3, size: 0.2, life: 0.45 });
     if (loud) audio.atrapa(it.k, own, own ? g.racha : 0); if (own) { navigator.vibrate?.(12); if (g.racha % 10 === 0) { pop(V(laneX(it.seat), CAE + 1.45, 0.5), T(`¡${g.racha} seguidos!`, `${g.racha} in a row!`), 2); audio.efecto("racha"); brillos(V(at.x, at.y + 0.3, at.z), 18, FIESTA, { up: 4, spread: 2.2, size: 0.26, life: 0.7 }); } }
   }
   if (r === 2) {
@@ -168,19 +172,22 @@ function happen(it, r) {
   if (r === 0 && it.k !== R.BOMBA) { if (g.racha >= 5 || own) g.cara("ouch", 0.35); g.racha = 0; if (own) audio.efecto("falla"); }
 }
 const AVISO = [new THREE.Color("#ffd23a"), new THREE.Color("#ff3b2e")], quieta = new THREE.Color("#ffffff"), dest = V();
-function rain(t) {
+function rain(hora) {
   const v = playing() ? room.view : null, seen = new Set(), stop = paused(), ms = performance.now();
   for (const g of guys) { g.sigue = null; g.avisa = [null, null, null]; }
   if (v && v.phase !== "over") for (const d of v.drops) for (let seat = 0; seat < v.players.length; seat++) {
-    const g = guys[seat]; if (!v.players[seat].in || !g) continue; const key = `${v.round}:${d.id}:${seat}`; let p = (t - (d.at - d.f)) / d.f; if (d.o != null) p = Math.max(p, d.o); if (p < 0) continue;
+    const g = guys[seat], t = reloj(seat, hora); if (!v.players[seat].in || !g) continue; const key = `${v.round}:${d.id}:${seat}`; let p = (t - (d.at - d.f)) / d.f; if (d.o != null) p = Math.max(p, d.o); if (p < 0) continue;
     let it = items.get(key); if (!it) { if (p > 1.2) continue; it = { k: d.k, d, seat, m: mundo.saca(d.k, d.id), r: null, spin: d.id * 1.7 }; items.set(key, it); }
     it.d = d; seen.add(key);
     if (it.r === null && t >= d.at && !stop) { it.r = guess(v, d, seat, t); if (it.r !== null) happen(it, it.r); }
-    else if (it.r !== null && d.r && !it.fixed) { it.fixed = true; if (d.r[seat] !== it.r) { it.r = d.r[seat]; if (it.r) happen(it, it.r); if (seat === me()) myDizzy = v.players[seat].dizzy; } } // la sala dijo otra cosa
+    else if (it.r !== null && d.r && !it.fixed) { it.fixed = true; if (d.r[seat] !== it.r) { it.r = d.r[seat]; if (it.r === 2) happen(it, 2); if (seat === me()) myDizzy = v.players[seat].dizzy; } } // la sala dijo otra cosa
     if (it.r === null && p <= 1) { if (!g.sigue && d.k !== R.BOMBA) g.sigue = d; if (!g.avisa[d.s]) g.avisa[d.s] = [d.k === R.BOMBA ? 1 : 0, p]; }
     const o = it.m.root; if (!o.visible) continue; const x = laneX(seat) + (d.s - 1) * COL;
-    if (it.cae) { const k = (ms - it.cae) / 75; if (k >= 1) { o.visible = false; continue; } boca(g, dest); dest.y -= 0.22 * k; o.position.lerpVectors(it.from, dest, Math.min(1, k * 1.25)); o.scale.setScalar(TAM * (1 - k * 0.35)); it.m.cola.visible = it.m.halo.visible = false; continue; } // se mete al cofre
-    const y = caida(p); if (y < -3.4) { o.visible = false; continue; } const v0 = Math.min(1, p * 1.2); o.position.set(x, y, 1.15); o.scale.setScalar(TAM); it.m.cola.visible = it.m.halo.visible = true; it.m.cola.scale.set(d.k === R.BOMBA ? 0.5 : 0.42, stop ? 0.01 : 0.7 + v0 * 1.5, 1);
+    if (it.cae) { const k = (ms - it.cae) / 105; if (k >= 1) { o.visible = false; continue; } boca(g, dest); o.position.set(it.from.x + (dest.x - it.from.x) * Math.min(1, k * 2.2), it.from.y + (dest.y - 0.36 - it.from.y) * k, dest.z); o.scale.setScalar(TAM * (1 - k * 0.12)); it.m.cola.visible = it.m.halo.visible = false; continue; } // entra derechito por la boca y se pierde atrás del frente del cofre
+    const y = caida(p); if (y < -3.4) { o.visible = false; continue; } const v0 = Math.min(1, p * 1.2);
+    // Llegaste tarde: le pega al cofre por fuera y sale botando (se nota que no entró)
+    if (it.r === 0 && !it.bota && d.k !== R.BOMBA && y < CAE - 0.18 && y > 0.1 && Math.abs(x - boca(g, dest).x) < 0.5) it.bota = { ms, y, lado: d.s - 1 || (dest.x > x ? -1 : 1) };
+    const b = it.bota, bt = b ? (ms - b.ms) / 1000 : 0; if (bt > 0.7) { o.visible = false; continue; } o.position.set(b ? x + b.lado * 1.5 * bt : x, b ? b.y + 1.9 * bt - 13 * bt * bt : y, 1.15); o.scale.setScalar(TAM); it.m.cola.visible = it.m.halo.visible = true; it.m.cola.scale.set(d.k === R.BOMBA ? 0.5 : 0.42, stop ? 0.01 : 0.7 + v0 * 1.5, 1);
     const c = it.m.cuerpo, s = ms / 1000 + it.spin; if (d.k === R.MONEDA) c.rotation.set(0.12, Math.sin(s * 5) * 0.75, 0.1); else if (d.k === R.BOMBA) { c.rotation.set(0.06, Math.sin(s * 3) * 0.22, Math.sin(s * 4.2) * 0.12); c.chispa.scale.setScalar(0.24 + Math.random() * 0.26); it.m.halo.material.opacity = 0.42 + Math.sin(ms / 60) * 0.16; } else c.rotation.set(0.18, s * 2.6, 0.12);
   }
   for (const [key, it] of items) if (!seen.has(key)) { mundo.guarda(it.m); items.delete(key); }
@@ -223,7 +230,7 @@ function script() {
     if (left !== lastTick) { c.style.setProperty("--p", (left / v.total).toFixed(3)); c.querySelector("b").textContent = left; c.classList.toggle("poco", left <= 10); audio.apura(1 - left / v.total); if (left === 10) big(T("¡Los últimos 10!", "Last 10!"), 0.9); } lastTick = left;
     say(heat || (own && !own.in) ? (own && !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : heat) : "");
     // Una jugada que se perdió en el camino: se vuelve a mandar dónde estás.
-    if (own?.in && own.slot !== mySlot && Date.now() - lastSend > 600 && canMove(v)) { lastSend = Date.now(); const at = now(); myHist.push([at, mySlot]); sala.jugada({ s: mySlot, t: at }); }
+    if (own?.in && !SOLA && own.slot !== mySlot && Date.now() - lastSend > 600 && canMove(v)) { lastSend = Date.now(); const at = now(); myHist.push([at, mySlot]); sala.jugada({ s: mySlot, t: at }); }
   }
   if (v.phase === "fin") say("");
 }
@@ -235,7 +242,7 @@ const suave = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 
 function move(dt, t) {
   const v = playing() ? room.view : null;
   guys.forEach((g, i) => {
-    const p = v?.players[i], own = i === me(), dizzy = Boolean(v?.phase === "play" && p.in && (own ? t < myDizzy : t < p.dizzy)), dir = ended || v?.phase === "fin" ? 0 : (own ? mySlot : (p?.slot ?? 1)) - 1;
+    const p = v?.players[i], own = mia(i), dizzy = Boolean(v?.phase === "play" && p.in && (own ? t < myDizzy : t < p.dizzy)), dir = ended || v?.phase === "fin" ? 0 : (own ? mySlot : v?.phase === "play" && rastro[i] ? R.lugarA(rastro[i], reloj(i, t)) : (p?.slot ?? 1)) - 1;
     // Resorte: se avienta con todo el cuerpo (~60 ms), se pasa un pelito y se acomoda.
     const steps = Math.ceil(dt / 0.008), h = dt / steps; for (let s = 0; s < steps; s++) { g.vx += ((dir - g.x) * 1500 - g.vx * 58) * h; g.x += g.vx * h; g.vh += (-g.hunde * 520 - g.vh * 24) * h; g.hunde += g.vh * h; }
     const a = g.x, hug = (g.hug = (g.hug ?? 1) + (g.abraza - (g.hug ?? 1)) * Math.min(1, dt * 7)), mareo = dizzy ? Math.sin(t / 85) : 0;
@@ -252,7 +259,7 @@ function move(dt, t) {
     g.sucia = dizzy ? 1 : Math.max(0, g.sucia - dt * 1.8); g.tizne.value = g.sucia * 0.85; tags[i]?.t.classList.toggle("mareo", dizzy);
     g.stars.forEach((q, k) => { q.visible = dizzy; if (dizzy) { const w = t / 190 + k * 2.094; q.position.set(g.root.position.x + a * 0.15 + Math.cos(w) * 0.62, POSE.alto + 0.1 + Math.sin(w * 2) * 0.05, Math.sin(w) * 0.45); } });
   });
-  if (guys[0] && !ended) { const g = guys[0]; CAE = POSE.cofre[1] * POSE.size + (g.chest.boca + 0.1) * POSE.size; POSE.alto ??= new THREE.Box3().setFromObject(g.root, true).max.y; }
+  if (guys[0] && !ended) { const g = guys[0]; CAE = (POSE.cofre[1] + g.chest.boca) * POSE.size + 0.3; POSE.alto ??= new THREE.Box3().setFromObject(g.root, true).max.y; }
 }
 const size = new THREE.Vector2();
 function rivales() { // la segunda vista: solo la franja de arriba

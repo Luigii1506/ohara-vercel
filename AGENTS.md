@@ -737,8 +737,8 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 
 Mesa de 4 en vivo (dueño 2026-12-26, medido de un video suyo; juego PROPIO: solo la mecánica). 10 segundos, cada toque (toda la
 pantalla cuenta, dos pulgares) planta un cartel de SE BUSCA con SU Ohara chan, nombre y color; al acabar los patean, las filas caen
-como dominó a la vez, la cámara sigue la ola contando y gana la más larga. El número NO se enseña mientras tocan. Lluvia está
-en pausa (dueño: «los más feos»; Haki ya se rehízo); este es el nivel de gráficos que se busca: todo en código, con sombras reales.
+como dominó a la vez, la cámara sigue la ola contando y gana la más larga. El número NO se enseña mientras tocan. Este
+es el nivel de gráficos que se busca: todo en código, con sombras reales.
 
 - **Reglas** `public/juegos/domino/domino-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-domino.mjs`). El
   teléfono manda los toques NUMERADOS por tandas (`{ i, t, d: [ms] }`): lo perdido se vuelve a mandar y nunca cuenta doble. `toca()` la
@@ -751,32 +751,29 @@ en pausa (dueño: «los más feos»; Haki ya se rehízo); este es el nivel de gr
 
 ### 🌧️ Lluvia de tesoros (`lluvia`)
 
-Mesa de 4 en vivo (dueño 2026-12-26: «un juego de atrapar de 4, multijugador»; juego PROPIO, sin personajes ni nada de otros juegos).
-Cada Ohara chan, con su color, está en su tambor de la cubierta con una canasta en la cabeza (en lugar del sombrero); del cielo caen
-monedas (1), gemas (3) y estrellas (5) y bombas (−4 y se marea 1 s: ni se mueve ni atrapa). Caen `TOTAL` tesoros (Fácil 55 · Normal
-70 · Difícil 85 · Extremo 100) y se acaba con el último (~1 min; el teléfono dice «Quedan N»); gana quien junte más.
-**Como el original** (dueño 2026-12-26, medido cuadro por cuadro de un video en «muy difícil»): nunca caen dos tesoros a la vez (se puede
-atrapar TODO); lo difícil son los PATRONES (`patron` en las reglas): chorros que brincan de lado a lado o en escalera, muros
-bomba-tesoro-bomba (1–3 filas), bomba en tu lugar con el tesoro en otro, respiros; empieza tranquilo (de uno en uno), se pone denso y el
-último 18 % es una ráfaga (compás × 0.8). Extremo = lo medido: cae en 0.95 → 0.62 s y al final ~5 tesoros por segundo.
-**Controles = mantener** (dueño 2026-12-26): mantener ← = izquierda, mantener → = derecha, soltar = regresa al centro (las dos = la
-última que presionó; mareada se queda y al pasar se acomoda según lo presionado; cambiar de app suelta todo). `held`/`steer` en
-`lluvia.js`; las reglas ya aceptaban brincar de un lado al otro. Los bots de la prueba hacen lo mismo. **Se inclina, no camina** (dueño 2026-12-26, como el original): los pies se quedan en medio del tambor y el cuerpo
-se ladea hasta que la canasta queda sobre el lugar (`g.lean`). Solo es como se ve: dos que caen a la vez siempre caen en lugares distintos
-y la sala cuenta el lugar de ESE instante, así que nunca se atrapan las dos.
+Mesa de 4 en vivo (dueño 2026-12-26; juego PROPIO: solo la mecánica, medida de un video suyo). Rehecho completo ese día: «lo odié como
+quedó… visualmente, la jugabilidad, las animaciones, el lugar… necesito que sea premium». En una **gruta del tesoro** (luz turquesa,
+barco pirata hundido, montones de oro) cada Ohara chan, en su bloque de piedra, **abraza un cofre abierto** que se va llenando; del techo
+caen monedas, gemas y coronas (**todas valen 1**) y bombas (−`CASTIGO` 5 y `MAREO` 900 ms). El fondo es frío a propósito: lo dorado y lo
+rojo se leen de un vistazo.
 
-- **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato que dice; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`):
-  3 lugares por carril; **a todos les cae LO MISMO** a la misma hora (nadie tiene un carril con más suerte). El teléfono manda
-  `{ s: lugar, t: hora de la sala }`; la sala acepta hasta 360 ms atrás (internet) pero nunca antes de lo ya contado, y decide cada
-  cosa 320 ms después de caer con dónde estaba cada quien a esa hora (`hist`, nunca sale en `view`). La pantalla adivina al instante
-  y la sala corrige. Niveles 1–4 (`ChestGameSettings.options.levels.lluvia`, la sala recibe `{ level }`): cuántos tesoros,
-  el compás, qué tan rápido cae y qué tanto brinca (`NIVEL`); el avance es por tesoros, no por tiempo.
-- **Empate en primer lugar** = desempate de 25 tesoros solo ellos (máx. 3; si nadie juega ya no se repite); después decide quien llegó
-  más lejos en los desempates, lo atrapado y menos bombas. **Pausa**: todo sigue donde iba con 3, 2, 1 (`wait`).
-- «Empezar sola» es el mismo interruptor para las dos mesas (se guarda en `options.dice.auto`). Berries por lugar como dice.
-- Pantalla `lluvia.js` (usa la cubierta de `../dice/` y el motor; lo que cae y la canasta son de código, sin descargas). Probar:
-  `/juegos/lluvia/index.html#prueba=1&d=2` (tú contra 3 bots; `&ver=1` = los 4 solos).
-- Para subirlo: el worker `ohara-juegos` se vuelve a desplegar (sin una partida en curso), ver `cloudflare-juegos/README.md`.
+- **Mantener** media pantalla (o ←/→): se avienta a ese lado; al soltar regresa al centro (`held`/`steer`). Se puede cruzar el dedo sin
+  levantarlo. Los pies no salen de su bloque: se inclina, gira y estira la pierna (`POSE`, resorte de ~60 ms). Nunca aplastar la cabeza.
+- **Teléfono parado** (`solo`): TU carril llena la pantalla y las rivales salen en vivo en una franja de arriba (segunda cámara `strip`,
+  están en `LEJOS`). Acostado, computadora u OBS: los cuatro en fila.
+- **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`): a todas les
+  cae LO MISMO a la misma hora; nunca dos tesoros a la vez ni bomba donde hay que estar (siempre se puede hacer perfecto). Cae por
+  FIGURAS (`figura`: escalera, zigzag, túnel entre bombas, trampa, muro…) con respiros; calienta de una en una y termina pegado.
+  `NIVEL` = [al empezar, al final] de paso, pausa y caída. Se acaba con el último de `TOTAL` (55 / 70 / 85 / 100, ~1 min).
+- Perdona un pelito (`ANTES` 45 / `DESPUES` 70 ms; la bomba pide estar ahí ±`ROCE` 35): `toco()` la usan la sala y el teléfono, así el
+  punto sube al instante (`pts` = sala + lo que aquí ya pasó) y la sala casi nunca corrige. El teléfono manda `{ s: lugar, t: hora }`
+  (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).
+- Racha: el sonido sube de tono con cada seguido y cada 10 sale «¡10 seguidos!». La música se apura conforme se acaban (`apura`).
+- **Empate en primer lugar** = 25 tesoros más solo ellas (máx. 3; si nadie juega ya no se repite); luego lo atrapado y menos bombas.
+  **Pausa**: todo sigue donde iba con 3, 2, 1 (`wait`). «Empezar sola» se guarda en `options.dice.auto`.
+- `mundo.js` = gruta, barco, agua, oro, bloques, cofres, lo que cae, golpes y monedas (todo en código); `lluvia.js` = control, cámara y
+  gente. Probar: `/juegos/lluvia/index.html#prueba=1&d=4` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo).
+- Cambiar las reglas = volver a desplegar `ohara-juegos` (sin una partida en curso), ver `cloudflare-juegos/README.md`.
 
 ### 🛡️ Haki de armadura (`haki`)
 

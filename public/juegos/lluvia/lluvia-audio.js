@@ -1,23 +1,24 @@
-// «Lluvia de tesoros»: música de cubierta y efectos, todo hecho con código.
+// «Lluvia de tesoros»: música de la gruta y efectos, todo hecho con código. La música se apura conforme se acaban los tesoros.
 import { crearSonido } from "../motor/sonido.js";
 const s = crearSonido(), { hz, nota, soplo } = s;
 export const abrir = s.abrir, callar = s.callar, volumen = s.volumen;
-const BASS = [45, 45, 52, 52, 50, 50, 52, 47], TUNE = [76, 0, 79, 81, 0, 79, 76, 0, 74, 0, 76, 79, 0, 76, 72, 0, 76, 0, 79, 81, 0, 84, 81, 0, 79, 81, 79, 76, 0, 74, 76, 0];
-let beat = 0;
-s.melodia((at) => { // marimba alegre con bajo saltón
-  const i = beat++ % 64, n = TUNE[i % 32], m = s.musica;
-  if (n && (i < 32 || i % 2 === 0)) { nota(hz(n), at, 0.16, 0.08, "sine", m); nota(hz(n + 12), at, 0.08, 0.03, "triangle", m); }
-  if (i % 4 === 0) { nota(hz(BASS[(i >> 3) % 8]), at, 0.26, 0.22, "triangle", m); nota(110, at, 0.12, 0.34, "sine", m, 45); }
-  if (i % 4 === 2) { nota(hz(BASS[(i >> 3) % 8] + 7), at, 0.14, 0.12, "triangle", m); soplo(at, 0.08, 0.14, 2000, 900, m); }
-  if (i % 2) soplo(at, 0.025, 0.05, 7000, 6000, m);
-  return 0.15;
+// Aventura en re menor: arpegio de marimba, bajo pizzicato y campanitas de gota de agua.
+const ACORDES = [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [48, 55, 60, 64, 67], [45, 52, 57, 61, 64]], ARP = [0, 2, 3, 4, 3, 2, 1, 2], TUNE = [81, 0, 0, 77, 0, 76, 74, 0, 74, 0, 77, 0, 82, 0, 81, 0, 79, 0, 0, 76, 0, 79, 84, 0, 81, 0, 79, 76, 73, 0, 76, 0];
+let beat = 0, prisa = 0;
+export const apura = (k) => (prisa = Math.min(1, Math.max(0, k)));
+s.melodia((at) => {
+  const i = beat++ % 64, c = ACORDES[(i >> 3) % 4], m = s.musica, n = TUNE[i % 32];
+  nota(hz(c[ARP[i % 8]] + 12), at, 0.2, 0.055, "triangle", m); if (i % 8 === 0 || i % 8 === 3 || i % 8 === 6) nota(hz(c[0] - 12), at, 0.3, 0.24, "triangle", m);
+  if (n && i >= 32) { nota(hz(n), at, 0.3, 0.075, "sine", m); nota(hz(n + 12), at + 0.01, 0.16, 0.022, "triangle", m); }
+  if (i % 4 === 0) nota(95, at, 0.13, 0.32, "sine", m, 42); if (i % 8 === 4) soplo(at, 0.09, 0.13, 1900, 900, m); if (i % 2) soplo(at, 0.02, 0.035 + prisa * 0.03, 8000, 6500, m); if (prisa > 0.6 && i % 4 === 2) nota(95, at, 0.1, 0.22, "sine", m, 45);
+  return 0.158 - prisa * 0.038;
 });
-/** Atrapó algo: más brillante mientras más vale. */
-export function atrapa(k, mine = true) {
-  if (!s.listo) return; const t = s.hora, v = mine ? 1 : 0.45;
-  if (k === 0) { nota(hz(88), t, 0.12, 0.12 * v, "square"); nota(hz(95), t + 0.05, 0.22, 0.1 * v, "square"); }
-  if (k === 1) [84, 88, 91].forEach((n, i) => nota(hz(n), t + i * 0.045, 0.25, 0.12 * v, "triangle"));
-  if (k === 2) { [84, 88, 91, 96].forEach((n, i) => nota(hz(n), t + i * 0.05, 0.4, 0.13 * v, "triangle")); for (let i = 0; i < 6; i++) nota(hz(100 + [0, 3, 7][i % 3]), t + 0.25 + i * 0.05, 0.2, 0.04 * v); }
+const ESCALA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+/** Cayó al cofre: monedas. Mientras más seguidos (`racha`), más agudo; se oye que vas bien sin ver nada. */
+export function atrapa(k, mine = true, racha = 0) {
+  if (!s.listo) return; const t = s.hora, v = mine ? 1 : 0.4, up = ESCALA[Math.min(ESCALA.length - 1, Math.floor(Math.max(0, racha - 1) / 2))], b = 79 + up;
+  nota(hz(b), t, 0.09, 0.11 * v, "square"); nota(hz(b + 5), t + 0.045, 0.2, 0.09 * v, "square"); soplo(t, 0.05, 0.07 * v, 6500, 9000);
+  if (k === 1) nota(hz(b + 12), t + 0.09, 0.3, 0.08 * v, "triangle"); if (k === 2) [12, 16, 19, 24].forEach((n, i) => nota(hz(b + n), t + 0.08 + i * 0.045, 0.35, 0.08 * v, "triangle"));
 }
 export function efecto(name) {
   if (!s.listo) return; const t = s.hora, up = (list, gap, len, vol, type = "triangle") => list.forEach((n, i) => n && nota(hz(n), t + i * gap, len, vol, type));
@@ -25,6 +26,7 @@ export function efecto(name) {
   if (name === "boom") soplo(t, 0.3, 0.12, 900, 150);
   if (name === "falla") nota(160, t, 0.16, 0.1, "sine", undefined, 80);
   if (name === "mueve") soplo(t, 0.06, 0.05, 2600, 1500);
+  if (name === "racha") up([88, 91, 95, 100], 0.05, 0.35, 0.1);
   if (name === "turno") { up([79, 84, 91], 0.08, 0.3, 0.16); soplo(t, 0.25, 0.1, 1200, 4000); }
   if (name === "cuenta") nota(hz(72), t, 0.16, 0.2, "square");
   if (name === "tic") nota(1500, t, 0.04, 0.08, "square");

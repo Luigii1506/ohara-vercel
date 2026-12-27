@@ -32,7 +32,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   lluvia: {
     name: { es: "Lluvia de tesoros", en: "Treasure Rain" },
-    hint: { es: "Del cielo caen monedas, gemas y estrellas: muévete y atrápalas con tu canasta. Esquiva las bombas.", en: "Coins, gems and stars fall from the sky: move and catch them in your basket. Dodge the bombs." },
+    hint: { es: "Del techo de la gruta caen monedas, gemas y coronas: inclínate y atrápalas con tu cofre. Esquiva las bombas.", en: "Coins, gems and crowns fall from the cave ceiling: lean over and catch them in your chest. Dodge the bombs." },
     goal: { es: "Se juega entre 4 personas del live, a todos les cae lo mismo. Gana quien junte más cuando cae el último tesoro.", en: "Four people from the live play together and everyone gets the same drops. Whoever collects the most by the last treasure wins." },
     cover: "/juegos/lluvia/portada.webp",
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} ${n === 1 ? "punto" : "puntos"}`, en: `${n.toLocaleString("en-US")} ${n === 1 ? "point" : "points"}` }),
@@ -107,10 +107,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Garp voltea 4 veces, hay menos tiempo para parar y cada toque de más tira 8." },
   ],
   lluvia: [
-    { value: 1, label: "Fácil", hint: "55 tesoros. Caen despacio y casi no brincan de lado a lado." },
-    { value: 2, label: "Normal", hint: "70 tesoros. Cada vez más rápido, con muros de bombas y una ráfaga al final." },
-    { value: 3, label: "Difícil", hint: "85 tesoros. Rápido, brincan mucho de lado a lado y los muros de bombas vienen seguidos." },
-    { value: 4, label: "Extremo", hint: "100 tesoros, como el «muy difícil» del original: la ráfaga final va a 5 por segundo." },
+    { value: 1, label: "Fácil", hint: "55 tesoros. Caen despacio, con descansos largos y pocas bombas." },
+    { value: 2, label: "Normal", hint: "70 tesoros. Cada vez más rápido, con bombas a los lados." },
+    { value: 3, label: "Difícil", hint: "85 tesoros. Rápido: escaleras, zigzags y túneles entre bombas." },
+    { value: 4, label: "Extremo", hint: "100 tesoros y casi sin respiro: al final caen 6 por segundo entre bombas. Se puede hacer perfecto, pero es muy difícil." },
   ],
   haki: [
     { value: 1, label: "Fácil", hint: "Las balas tardan en caer y hay respiro entre una y otra. Casi nunca caen dos seguidas." },

@@ -92,6 +92,19 @@ export default function RulesClient() {
                     <b className="font-semibold text-st-text">Si empatan:</b> los que cayeron en la misma ronda juegan otra vez solo ellos, desde el principio y con sus corazones completos, hasta que quede uno.
                   </p>
                 </>
+              ) : game === "domino" ? (
+                <>
+                  <p className="text-sm text-st-text">
+                    10 segundos: cada toque planta un cartel de SE BUSCA. Nadie ve los números mientras toca; al final las filas caen como dominó, se cuentan y gana la más larga. Hay un tope de 16 toques por segundo para que un botón turbo no gane por mucho.
+                  </p>
+                  <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
+                    <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
+                    <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
+                  </Choice>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> juegan 5 segundos más solo ellos, hasta 3 veces.
+                  </p>
+                </>
               ) : game === "lluvia" ? (
                 <>
                   <p className="text-sm text-st-text">

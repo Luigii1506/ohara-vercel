@@ -628,7 +628,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
 Juegos 3D para el live (dueño 2026-12-25). Cada sobre da **1 ficha** (`ChestPlay` `READY`) del juego que el dueño tiene abierto
-(`ChestGameSettings.game`: `dice` | `lluvia` | `haki` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
+(`ChestGameSettings.game`: `dice` | `domino` | `lluvia` | `haki` | `tren` | `cofres`): solo se juega ESE, y si abre otro las fichas sin usar cambian a él. **Solo se juega
 durante el live** (`lib/chests/onair.ts`); la que no se usó queda guardada para otro. Todo lo de partidas, códigos, menú, Studio y OBS es común (abajo, en «Los dos cofres»); un
 juego nuevo = su nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -728,6 +728,22 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Mesa de prueba**: 4 QR, sin live, sin fichas ni premios. «Elegir quién» en cada lugar (`table_name` → `nameSeat`, dueño 2026-12-26) le
   pone el nombre y la foto de un cliente, o un nombre escrito: solo es lo que se ve; el link no cambia. «Link nuevo»
   (`table_link` → `newSeatLink`) le cambia la llave a UN lugar: sale quien lo tenía, el link viejo dice «ya no sirve» y los demás siguen adentro. En OBS la mesa sale sola al dar acceso y se quita después del podio.
+
+### 🁫 Dominó de recompensas (`domino`)
+
+Mesa de 4 en vivo (dueño 2026-12-26, medido de un video suyo; juego PROPIO: solo la mecánica). 10 segundos, cada toque (toda la
+pantalla cuenta, dos pulgares) planta un cartel de SE BUSCA con SU Ohara chan, nombre y color; al acabar los patean, las filas caen
+como dominó a la vez, la cámara sigue la ola contando y gana la más larga. El número NO se enseña mientras tocan. Haki y Lluvia están
+en pausa (dueño: «los más feos»); este es el nivel de gráficos que se busca: todo en código, con sombras reales.
+
+- **Reglas** `public/juegos/domino/domino-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-domino.mjs`). El
+  teléfono manda los toques NUMERADOS por tandas (`{ i, t, d: [ms] }`): lo perdido se vuelve a mandar y nunca cuenta doble. `toca()` la
+  usan los dos (la pantalla adivina con la misma cuenta). Tope 16 por segundo + 3 de colchón contra botones turbo.
+- **Niveles**: 1 Fácil (por defecto) = puro tocar. 2–4 = Ohara chan de Garp, en el arco, voltea («¡ALTO!») 1 / 2 / 4 veces: tocar mientras
+  mira tira 3 / 5 / 8 carteles; el reloj se detiene. Los altos que vienen (`queue`) nunca salen en `view`.
+- **Empate en primer lugar** = 5 s más solo ellos (máx. 3). Récord personal en el teléfono (`ohara-domino-record`).
+- `mundo.js` = muelle, islas, barcos, arco, carteles (InstancedMesh, hasta 200 por fila); `domino.js` = toques, cámara, gente, caída. La
+  foto del cartel se toma de la misma Ohara chan al cargar (`foto`). Probar: `/juegos/domino/index.html#prueba=1&d=1` (`&ver=1` = los 4 solos).
 
 ### 🌧️ Lluvia de tesoros (`lluvia`)
 

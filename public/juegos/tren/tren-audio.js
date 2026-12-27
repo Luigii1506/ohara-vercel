@@ -6,7 +6,7 @@ const CH = [[45, 57, 60, 64], [45, 57, 60, 64], [43, 55, 59, 62], [43, 55, 59, 6
 const TUNE = [69, 0, 71, 72, 0, 69, 76, 0, 74, 72, 71, 69, 71, 0, 67, 74, 0, 71, 79, 0, 77, 74, 0, 71, 72, 0, 69, 77, 0, 76, 76, 0, 72, 67, 0, 72, 71, 0, 68, 76, 0, 74, 69, 0, 0, 81, 0, 0];
 export function unlock() {
   if (ctx) return ctx.resume();
-  ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(ctx.destination); music = ctx.createGain(); music.gain.value = 0.42; music.connect(bajaMusica(ctx, master));
+  ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(ctx.destination); music = ctx.createGain(); music.gain.value = 0.42; music.connect(bajaMusica(ctx, lim));
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; nextAt = ctx.currentTime + 0.1; setInterval(schedule, 60);
 }
 export const setMuted = (m) => { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); };

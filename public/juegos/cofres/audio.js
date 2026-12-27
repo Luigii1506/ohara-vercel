@@ -8,7 +8,7 @@ export function unlock() {
   if (ctx) return ctx.resume();
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain(); master.connect(ctx.destination);
-  music = ctx.createGain(); music.gain.value = 0.5; music.connect(bajaMusica(ctx, master));
+  music = ctx.createGain(); music.gain.value = 0.5; music.connect(bajaMusica(ctx, ctx.destination));
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   nextAt = ctx.currentTime + 0.1; timer = setInterval(schedule, 60);

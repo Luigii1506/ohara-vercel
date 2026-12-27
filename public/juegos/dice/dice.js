@@ -6,6 +6,7 @@ import * as THREE from "three";
 import * as REGLAS from "./dice-reglas.js";
 import * as audio from "./dice-audio.js";
 import { cargar, COLORES, PASOS } from "../motor/avatar.js";
+import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
@@ -17,7 +18,6 @@ if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) loc
 const EN = !OBS && (/(?:^|; )ohara-lang=(es|en)/.exec(document.cookie)?.[1] ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en")) === "en", T = (es, en) => (EN ? en : es);
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; }
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin);
-const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin guardar */ } } };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), COL = ["#f7b733", "#2f8df0", "#e8413a", "#22a862"], HEART = '<svg viewBox="0 0 24 22"><path d="M12 20.500C5 15 2 11.500 2 7.500A5.300 5.300 0 0 1 12 5a5.300 5.300 0 0 1 10 2.500c0 4-3 7.500-10 13z"/></svg>';
 addEventListener("contextmenu", (e) => e.preventDefault());
@@ -200,9 +200,8 @@ function loop(t) {
 
 // ---------- Arranque ----------
 function stop(text) { ended = true; $("load").classList.remove("bye"); $("bar").hidden = true; $("lt").textContent = text; $("back").hidden = Boolean(OBS); }
-function setMute(off) { $("mute").classList.toggle("off", off); $("mute").setAttribute("aria-pressed", String(off)); audio.callar(off); }
-setMute(OBS ? !HASH.has("s") : store.get("ohara-juegos-mudo") === "1"); if (OBS && HASH.has("s")) audio.abrir();
-$("mute").addEventListener("click", () => { const off = !$("mute").classList.contains("off"); store.set("ohara-juegos-mudo", off ? "1" : ""); setMute(off); audio.abrir(); }); addEventListener("pointerdown", () => !OBS && audio.abrir(), { passive: true });
+if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }); else if (HASH.has("s")) audio.abrir(); else audio.callar(true);
+addEventListener("pointerdown", () => !OBS && audio.abrir(), { passive: true });
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 
 /** En este aparato, sin internet: las mismas reglas y tres que juegan solos (solo para ver el juego). */

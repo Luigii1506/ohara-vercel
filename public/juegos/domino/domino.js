@@ -6,6 +6,7 @@ import * as THREE from "three";
 import * as REGLAS from "./domino-reglas.js";
 import * as audio from "./domino-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
+import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -249,9 +250,8 @@ function loop(ms) {
 
 // ---------- Arranque ----------
 function stop(text) { ended = true; $("load").classList.remove("bye"); $("bar").hidden = true; $("lt").textContent = text; $("back").hidden = Boolean(OBS); }
-function setMute(off) { $("mute").classList.toggle("off", off); $("mute").setAttribute("aria-pressed", String(off)); audio.callar(off); }
-setMute(OBS ? !HASH.has("s") : store.get("ohara-juegos-mudo") === "1"); if (OBS && HASH.has("s")) audio.abrir();
-$("mute").addEventListener("click", () => { const off = !$("mute").classList.contains("off"); store.set("ohara-juegos-mudo", off ? "1" : ""); setMute(off); audio.abrir(); });
+if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }); else if (HASH.has("s")) audio.abrir(); else audio.callar(true);
+
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** Quien está en el arco: en Fácil, Ohara chan de capitana echando porras; con «¡ALTO!», vestida de Garp. */
 function sube(level) { juez = crew.crear({ color: COLORES[0], ropa: level > 1 ? TRAJES.garp.ropa : TRAJES.luffy.ropa }); juez.nivel = level; juez.root.scale.setScalar(0.95); juez.root.position.set(0, 4.44, 0.1); juez.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide) o.castShadow = true; }); mundo.arch.add(juez.root); }

@@ -682,6 +682,10 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   **Cloudflare Realtime (Serverless SFU)**, secretos del worker `REALTIME_APP_ID` y `REALTIME_APP_SECRET` (los pone el dueño; 1,000 GB al mes gratis). Sin
   ellos hay comentarios pero no voz, y Studio dice «Falta conectarla». `ingest.ts` y `tiktok-event` le mandan cada comentario (`pushLiveChat`; nunca comandos
   privados) y al terminar el live se corta todo (`endLiveRoom`).
+- **Botón de sonido, igual en todos los juegos** (dueño 2026-12-26: «silenciar la música y silenciar el stream, pero siempre poder ver el chat»;
+  `motor/botonera.js`, `botonera({ T, abrir, efectos })`): abre Música · Efectos · Voz de Ohara (esta solo durante el live), cada uno aparte; lo elegido
+  vale para todos los juegos (`ohara-juegos-musica`, `ohara-juegos-efectos`). La voz también se calla con los audífonos de la barra del live. Los
+  comentarios de la barra NO se pueden quitar.
 - **En cada juego**: la música pasa por `bajaMusica` (`motor/habla.js`): baja a 22 % mientras él habla, los efectos no. La orilla de arriba es
   `var(--sat, env(safe-area-inset-top))`: la barra del live ya la cuida.
 

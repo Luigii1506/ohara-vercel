@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Palmtree, Volume2, VolumeX } from "lucide-react";
+import { HeadphoneOff, Headphones, Palmtree } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { live, useLive, type LiveComment } from "@/components/juegos/envivo/vivo";
 import { TikTokGlyph } from "@/components/live-stream/PlatformIcon";
@@ -81,7 +81,7 @@ export function useVoiceButton() {
     /** Hay que tocarlo para que suene. */
     asks: !quiero || oigo === "toca",
     on: quiero,
-    Icon: quiero && oigo !== "toca" ? Volume2 : VolumeX,
+    Icon: quiero && oigo !== "toca" ? Headphones : HeadphoneOff,
     toggle: () => (oigo === "toca" ? live.prepara() : quiero ? live.callar() : live.oir(true)),
   };
 }

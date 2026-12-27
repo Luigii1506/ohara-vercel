@@ -6,6 +6,7 @@ import * as THREE from "three";
 import * as REGLAS from "./dice-reglas.js";
 import * as audio from "./dice-audio.js";
 import { cargar, COLORES, PASOS } from "../motor/avatar.js";
+import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -42,7 +43,7 @@ function seats() {
   for (const g of guys) scene.remove(g.root); $("tags").replaceChildren(); guys = []; tags = [];
   room.seats.forEach((s, i) => {
     const g = crew.crear({ color: COLORES[s.color] ?? COLORES[0] }), mineTag = i === me(); g.root.position.set(spotOf(i, room.seats.length), TOP, 0); g.root.scale.setScalar(0.58); scene.add(g.root); guys.push(g);
-    const h = el("span", { className: "h", innerHTML: HEART.repeat(vidas()) }), d = el("span", { className: "d" }, el("i")), t = el("div", { className: `tag${mineTag ? " me" : ""}` }, el("b", { textContent: mineTag ? T("TÚ", "YOU") : s.name.replace(/^@/, "") }), h, d); t.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); $("tags").append(t); tags.push({ t, h, d, step: 0, state: "ok", lives: vidas() });
+    const h = el("span", { className: "h", innerHTML: HEART.repeat(vidas()) }), d = el("span", { className: "d" }, el("i")), t = el("div", { className: `tag${mineTag ? " me" : ""}` }, nombre(mineTag ? T("TÚ", "YOU") : s.name), h, d); t.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); $("tags").append(cuida(t)); tags.push({ t, h, d, step: 0, state: "ok", lives: vidas() });
   });
   glow.visible = me() >= 0; if (glow.visible) { glow.position.set(spotOf(me(), room.seats.length), TOP + 0.015, 0); glow.material.color.set("#fff"); } placed = "";
 }
@@ -74,7 +75,7 @@ function waiting() {
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
-  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), el("b", { textContent: s.name }), el("small", { textContent: b[p.place - 1] ? `+${b[p.place - 1]} ฿` : "" })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
+  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: b[p.place - 1] ? `+${b[p.place - 1]} ฿` : "" })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w) => (w.lastChild.textContent = T(`${room.seats[won.seat].name} se lleva: `, `${room.seats[won.seat].name} takes home: `) + room.stakes.prizes[win.indexOf(w)].name));
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${room.seats[won.seat].name}!`, `${room.seats[won.seat].name} wins!`) }), list, ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
   $("panel").hidden = false; $("cruz").hidden = true; $("say").hidden = true; said = ""; placed = "";
@@ -151,8 +152,9 @@ function frameCamera(dt) {
   const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.35, w: 2.7, h: 2.7 } : { x: 0, y: 2.86, w: 5.75, h: 5.75 };
   if (!view) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [n, v] of Object.entries({ ...goal, ...free })) view[n] += (v - view[n]) * k;
   stage.encuadre({ at: V(view.x, view.y, 0), width: view.w, height: view.h }, view); camera.updateMatrixWorld();
-  const key = `${W}×${H}`; const colW = Math.min(150, (project(V(1.4, 0, 0.6))[0] - project(V(0, 0, 0.6))[0]) - 5); if (key !== placed) placed = key;
-  tags.forEach((g, i) => { const [x, y] = project(V(guys[i].root.position.x, -0.02, 0.62)); g.t.style.setProperty("--w", `${colW}px`); g.t.style.transform = `translate(${x - colW / 2}px,${y}px)`; g.t.hidden = ended; });
+  const key = `${W}×${H}`; const colW = Math.min(ended ? innerWidth / 3 - 10 : 150, 150, (project(V(1.4, 0, 0.6))[0] - project(V(0, 0, 0.6))[0]) - 5); if (key !== placed) placed = key;
+  const piso = !wide && block ? block.top : H; // la etiqueta nunca se sale por abajo ni se mete en los botones
+  tags.forEach((g, i) => { let [x, y] = project(V(guys[i].root.position.x, -0.02, 0.62)); if (ended) { const q = enPodio(g.t, x, y); if (!q) return; [x, y] = q; } else g.t.hidden = false; g.t.style.setProperty("--w", `${colW}px`); g.t.style.transform = `translate(${x - colW / 2}px,${Math.min(y, piso - g.t.offsetHeight - 4)}px)`; });
 }
 let countdown = 9;
 /** Lo que dice la pizarra en este momento. */

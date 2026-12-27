@@ -7,6 +7,7 @@ import * as THREE from "three";
 import * as REGLAS from "./haki-reglas.js";
 import * as audio from "./haki-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
+import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -64,7 +65,7 @@ function seats() {
     const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
     g.update(0.001); g.root.updateMatrixWorld(true); g.h = new THREE.Box3().setFromObject(g.root, true).max.y - TOP; g.metal = templar(g, g.h); Object.assign(g, { duro: false, k: 0, fuerza: 0, hunde: 0, cae: 9, luz: 0, rayo: 0, mira: 0 }); guys.push(g);
     const sh = new THREE.Mesh(shadowGeo, shadowMat.clone()); sh.position.set(laneX(i), TOP + 0.02, 0.05); sh.visible = false; scene.add(sh); shadows.push(sh);
-    const t = el("div", { className: `tag${own ? " me" : ""}` }, el("b", { textContent: own ? T("TÚ", "YOU") : s.name.replace(/^@/, "") }), el("div", { className: "vida" }, el("i"))); t.style.setProperty("--c", color); $("tags").append(t); tags.push({ t, bar: t.lastChild });
+    const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name), el("div", { className: "vida" }, el("i"))); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push({ t, bar: t.lastChild });
   });
   if (me() >= 0) document.documentElement.style.setProperty("--me", COLORES[room.seats[me()].color] ?? COLORES[0]);
   for (const it of items.values()) mundo.guarda(it.m); items.clear();
@@ -101,7 +102,7 @@ function waiting() {
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
-  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), el("b", { textContent: s.name }), el("small", { textContent: [T(`${p.score} ${p.score === 1 ? "parada" : "paradas"}`, `${p.score} ${p.score === 1 ? "block" : "blocks"}`), (room.view?.players[p.seat]?.perf ?? 0) ? T(`${room.view.players[p.seat].perf} perf.`, `${room.view.players[p.seat].perf} perf.`) : "", b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
+  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: [T(`${p.score} ${p.score === 1 ? "parada" : "paradas"}`, `${p.score} ${p.score === 1 ? "block" : "blocks"}`), (room.view?.players[p.seat]?.perf ?? 0) ? T(`${room.view.players[p.seat].perf} perf.`, `${room.view.players[p.seat].perf} perf.`) : "", b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${room.seats[won.seat].name} se lleva: `, `${room.seats[won.seat].name} takes home: `) + room.stakes.prizes[i].name));
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${room.seats[won.seat].name}!`, `${room.seats[won.seat].name} wins!`) }), list, ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
   $("panel").hidden = false; $("pad").hidden = true; $("say").hidden = true; said = "";
@@ -262,8 +263,8 @@ function frameCamera(dt) {
   shake = Math.max(0, shake - dt * 3.2); const q = calm ? 0 : shake * shake * 0.16, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, 0.2), width: view.w, height: view.h, tilt: 0.012 }, view); camera.updateMatrixWorld();
   sky.set(0, 1, 0.5).unproject(camera).sub(camera.position); APEX = Math.max(7.5, camera.position.y + (sky.y * (0.05 - camera.position.z)) / sky.z + 1.4); // la bala sale de cuadro arriba
   const tope = $("pad").hidden ? innerHeight : $("pad").offsetTop; // las etiquetas nunca se meten debajo del botón
-  const gap = n > 1 ? laneX(1) - laneX(0) : 1.5, colW = Math.min(150, project(V(gap, 0, 0))[0] - project(V(0, 0, 0))[0] - 8);
-  tags.forEach((g, i) => { const [x] = project(V(laneX(i), TOP - 0.02, 0.62)), y = Math.min(project(V(laneX(i), TOP - 0.02, 1.55))[1], tope - g.t.offsetHeight - 6); g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* a sus pies: arriba de la cabeza va la bala */ g.t.hidden = ended; });
+  const gap = n > 1 ? laneX(1) - laneX(0) : 1.5, colW = Math.min(ended ? innerWidth / 3 - 10 : 150, 150, project(V(gap, 0, 0))[0] - project(V(0, 0, 0))[0] - 8);
+  tags.forEach((g, i) => { let [x] = project(V(laneX(i), TOP - 0.02, 0.62)), y = project(V(laneX(i), TOP - 0.02, 1.55))[1]; if (ended) { const q = enPodio(g.t, x, y); if (!q) return; [x, y] = q; } else { g.t.hidden = false; y = Math.min(y, tope - g.t.offsetHeight - 6); } g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* a sus pies: arriba de la cabeza va la bala */ });
 }
 function script() {
   const v = playing() ? room.view : null; if (!v || ended) return; const t = now(), own = v.players[me()];

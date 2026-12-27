@@ -6,6 +6,7 @@ import * as THREE from "three";
 import * as REGLAS from "./domino-reglas.js";
 import * as audio from "./domino-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
+import { cuida, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -59,8 +60,8 @@ function seats() {
     const color = COLORES[s.color] ?? COLORES[0], own = i === me(), g = crew.crear({ color }), x = laneX(i); g.root.scale.setScalar(SIZE); g.root.position.set(x, 0, 0); g.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide) o.castShadow = true; }); scene.add(g.root);
     g.color = color; g.bomba = mundo.bomba(x, color); g.fila = mundo.fila(x, mundo.cartel({ color, name: own && s.name === "@tu" ? T("TÚ", "YOU") : short(s.name), face: foto(color), bounty: `฿ ${PREMIO[s.color % 4]}` }), color);
     Object.assign(g, { n: 0, goal: 0, off: 0, births: [], pump: 0, vol: [], dirty: true, wait: 0, x }); guys.push(g);
-    const t = el("div", { className: `tag${own ? " me" : ""}` }, el("b", { textContent: own ? T("TÚ", "YOU") : short(s.name) })); t.style.setProperty("--c", color); $("tags").append(t); tags.push(t);
-    const c = el("div", {}, el("b", { textContent: own ? T("TÚ", "YOU") : short(s.name) }), el("em", { textContent: "0" })); c.style.setProperty("--c", color); $("cuenta").append(c); cuenta.push(c);
+    const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
+    const c = el("div", {}, nombre(own ? T("TÚ", "YOU") : s.name), el("em", { textContent: "0" })); c.style.setProperty("--c", color); $("cuenta").append(c); cuenta.push(c);
   });
   if (me() >= 0) document.documentElement.style.setProperty("--me", COLORES[room.seats[me()].color] ?? COLORES[0]);
 }
@@ -133,7 +134,7 @@ function waiting() {
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
-  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), el("b", { textContent: s.name }), el("small", { textContent: [T(`${p.score} ${p.score === 1 ? "cartel" : "carteles"}`, `${p.score} ${p.score === 1 ? "poster" : "posters"}`), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
+  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: [T(`${p.score} ${p.score === 1 ? "cartel" : "carteles"}`, `${p.score} ${p.score === 1 ? "poster" : "posters"}`), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${room.seats[won.seat].name} se lleva: `, `${room.seats[won.seat].name} takes home: `) + room.stakes.prizes[i].name));
   const best = Number(store.get(RECORD)) || 0, record = own && !MIRA && own.score > 0 ? el("p", { className: "record", textContent: own.score > best ? T(`¡Récord tuyo! ${own.score} carteles`, `New personal best! ${own.score} posters`) : T(`Tu récord: ${best}`, `Your best: ${best}`) }) : null; if (own && !MIRA && own.score > best) store.set(RECORD, String(own.score));
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${room.seats[won.seat].name}!`, `${room.seats[won.seat].name} wins!`) }), list, ...(record ? [record] : []), ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
@@ -212,8 +213,14 @@ function camara(dt, t, v) {
   mundo.arch.visible = Math.cos(view.yaw) > 0.55 && !falling(v); return p;
 }
 function etiquetas(v, t) {
-  const show = !ended && !falling(v), n = room.seats.length, gap = n > 1 ? project(V(laneX(1), 0, 0.9))[0] - project(V(laneX(0), 0, 0.9))[0] - 8 : 150, w = Math.min(150, gap);
-  tags.forEach((g, i) => { g.hidden = !show; if (!show) return; const [x, y] = project(V(laneX(i), 0, 1.05)); g.style.setProperty("--w", `${w}px`); g.style.setProperty("--at", `translate(${x - w / 2}px,${y + 4}px)`); g.classList.toggle("out", v ? !v.players[i].in : !room.seats[i].here); });
+  const cae = falling(v), n = room.seats.length, gap = n > 1 ? project(V(laneX(1), 0, 0.9))[0] - project(V(laneX(0), 0, 0.9))[0] - 8 : 150, w = Math.min(150, gap);
+  // A sus pies y nunca fuera de la pantalla (en vertical quedaban abajo de la orilla: en el stream no se veía ninguno); al caer las filas, arriba de cada quien mientras salga en cuadro.
+  const pad = !$("pad").hidden && innerWidth < innerHeight ? $("pad").firstElementChild.getBoundingClientRect().top : innerHeight;
+  const lista = cae && !$("cuenta").hidden ? $("cuenta").getBoundingClientRect() : null; // la lista ya dice los nombres: uno que quede a medias debajo solo estorba
+  tags.forEach((g, i) => {
+    const p = guys[i].root.position, [x, y, z] = project(cae ? V(p.x, p.y + 2.35, p.z) : V(laneX(i), 0, 1.05)), fuera = ended || (cae && (topes.has(i) || z > 1 || x < 0 || x > innerWidth || y < 60 || y > innerHeight || (lista && x - 60 < lista.right && y - 30 < lista.bottom))); g.hidden = fuera; if (fuera) return;
+    g.style.setProperty("--w", cae ? "max-content" : `${w}px`); g.style.setProperty("--at", cae ? `translate(${Math.min(innerWidth - 4 - g.offsetWidth / 2, Math.max(4 + g.offsetWidth / 2, x))}px,${y}px) translate(-50%,-100%)` : `translate(${x - w / 2}px,${Math.min(y + 4, pad - g.offsetHeight - 6)}px)`); g.classList.toggle("out", v ? !v.players[i].in : !room.seats[i].here);
+  });
   if (v?.phase !== "caida") return; const ms = t - v.at - R.EMPUJE; $("cuenta").hidden = ms < -400 || ended;
   if (!pateo && ms >= 0) { pateo = true; shake = 1; audio.efecto("patada"); navigator.vibrate?.(60); guys.forEach((g, i) => v.players[i].in && mundo.humo(V(g.x, 0.5, FRENTE), 5, 1.2)); }
   const top = Math.max(0, ...v.players.map((p) => p.n)), f = R.caidos(top, ms) - 1; if (f > clacs) { clacs = f; audio.clac(f, v.players.filter((p) => p.n > f).length); }
@@ -221,8 +228,8 @@ function etiquetas(v, t) {
   v.players.forEach((p, i) => {
     if (!p.in) return; const k = R.caidos(p.n, ms), c = cuenta[i], done = ms > R.caida(Math.max(0, p.n - 1)) + 260; c.lastElementChild.textContent = k; c.classList.toggle("va", !done && ms > 0); c.classList.toggle("fin", done);
     const at = V(guys[i].x, 0.75, zDe(Math.max(0, p.n - 1)) - 0.7); let b = $(`t${i}`);
-    if (done && !topes.has(i)) { topes.add(i); const place = order.indexOf(p.n) + 1; b = el("div", { className: "tope", id: `t${i}` }, el("span", { textContent: p.n })); b.style.setProperty("--c", guys[i].color); $("topes").append(b); c.firstElementChild.after(el("i", { className: "lugar", textContent: T(`${place}.º`, ["1st", "2nd", "3rd", "4th"][place - 1]) })); audio.efecto("tope"); shake = 0.6; brillos(at, 16, [guys[i].color, "#ffffff", "#f7b733"], { up: 4, spread: 2.6, size: 0.36, life: 0.9 }); if (place === 1 && order[1] !== p.n) setTimeout(() => aparece(i), 500); }
-    if (b) { const [x, y, z] = project(champion === i ? at.clone().add(V(0, 1.6, 0)) : at); b.style.setProperty("--x", `${x}px`); b.style.setProperty("--y", `${y}px`); b.hidden = z > 1; }
+    if (done && !topes.has(i)) { topes.add(i); const place = order.indexOf(p.n) + 1; b = el("div", { className: "tope", id: `t${i}` }, el("span", { textContent: p.n }), nombre(i === me() ? T("TÚ", "YOU") : room.seats[i].name)); b.style.setProperty("--c", guys[i].color); $("topes").append(b); c.firstElementChild.after(el("i", { className: "lugar", textContent: T(`${place}.º`, ["1st", "2nd", "3rd", "4th"][place - 1]) })); audio.efecto("tope"); shake = 0.6; brillos(at, 16, [guys[i].color, "#ffffff", "#f7b733"], { up: 4, spread: 2.6, size: 0.36, life: 0.9 }); if (place === 1 && order[1] !== p.n) setTimeout(() => aparece(i), 500); }
+    if (b) { const [x, y, z] = project(champion === i ? at.clone().add(V(0, 2.1, 0)) : at); b.style.setProperty("--x", `${x}px`); b.style.setProperty("--y", `${y}px`); b.hidden = z > 1; }
   });
 }
 function script(v, t) {

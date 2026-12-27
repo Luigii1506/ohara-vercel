@@ -8,6 +8,7 @@ import * as THREE from "three";
 import * as REGLAS from "./lluvia-reglas.js";
 import * as audio from "./lluvia-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
+import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -56,7 +57,7 @@ function seats() {
     g.tizne = tiznar(g); g.chest = mundo.cofre(color); g.chest.root.position.set(...POSE.cofre); g.root.add(g.chest.root); g.block = mundo.bloque(color);
     g.stars = [0, 1, 2].map(() => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: estrella, transparent: true })); q.scale.setScalar(0.3); q.visible = false; scene.add(q); return q; });
     Object.assign(g, { x: 0, vx: 0, hunde: 0, vh: 0, abraza: 1, sucia: 0, mira: 0, sube: 0, racha: 0 }); guys.push(g);
-    const t = el("div", { className: `tag${own ? " me" : ""}` }, el("b", { textContent: own ? T("TÚ", "YOU") : s.name.replace(/^@/, "") }), el("em", { textContent: "0" })); t.style.setProperty("--c", color); $("tags").append(t); tags.push({ t, em: t.lastChild, score: 0 });
+    const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name), el("em", { textContent: "0" })); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push({ t, em: t.lastChild, score: 0 });
   });
   if (me() >= 0) document.documentElement.style.setProperty("--me", COLORES[room.seats[me()].color] ?? COLORES[0]);
   for (const it of items.values()) mundo.guarda(it.m); items.clear();
@@ -89,7 +90,7 @@ function waiting() {
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
-  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), el("b", { textContent: s.name }), el("small", { textContent: [T(`${p.score} pts`, `${p.score} pts`), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
+  for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: [T(`${p.score} pts`, `${p.score} pts`), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${room.seats[won.seat].name} se lleva: `, `${room.seats[won.seat].name} takes home: `) + room.stakes.prizes[i].name));
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${room.seats[won.seat].name}!`, `${room.seats[won.seat].name} wins!`) }), list, ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
   $("panel").hidden = false; $("pad").hidden = true; $("say").hidden = true; said = "";
@@ -214,10 +215,11 @@ function frameCamera(dt) {
   if (franja) { // las rivales
     const m = n - 1, aw = m * ANCHO + 0.1, ah = Math.max(2.3, (aw * franja.height) / franja.width), y = -0.42 + ah / 2; strip.aspect = franja.width / franja.height; strip.fov = (2 * Math.atan(ah / 2 / 21) * 180) / Math.PI; strip.position.set(LEJOS, y + 1.2, 21.4); strip.lookAt(LEJOS, y, 0.4); strip.updateProjectionMatrix(); strip.updateMatrixWorld();
   }
-  const colW = franja ? franja.width / (n - 1) - 8 : Math.min(190, project(V(ANCHO, 0, 0.95))[0] - project(V(0, 0, 0.95))[0] - 12);
+  const colW = franja ? franja.width / (n - 1) - 8 : Math.min(ended ? innerWidth / 3 - 10 : 190, 190, project(V(ANCHO, 0, 0.95))[0] - project(V(0, 0, 0.95))[0] - 12);
   tags.forEach((g, i) => {
     let x, y, wide = colW; if (franja && i !== me()) { box.set(laneX(i), 0, 0.95).project(strip); x = franja.left + ((box.x + 1) / 2) * franja.width; y = franja.bottom - 27; } else { [x, y] = project(V(laneX(i), -0.36, 0.95)); if (franja) wide = 150; }
-    g.t.style.setProperty("--w", `${wide}px`); g.t.style.setProperty("--at", `translate(${x - wide / 2}px,${y}px)`); g.t.hidden = ended;
+    if (ended && !franja) { const q = enPodio(g.t, x, y); if (!q) return; [x, y] = q; } else g.t.hidden = ended;
+    g.t.style.setProperty("--w", `${wide}px`); g.t.style.setProperty("--at", `translate(${x - wide / 2}px,${Math.min(y, innerHeight - g.t.offsetHeight - 4)}px)`);
   });
 }
 function script() {

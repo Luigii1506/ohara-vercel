@@ -704,8 +704,8 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   instante (`useLobby`). `GET /api/juegos/abierto` (igual para todos, CDN 15 s; lo pide cada minuto) y `POST /api/juegos/turno { code? }`
   (solo con sesión o código guardado).
 - **Sin cuenta: su código por Palmstreet** — botón de la palmera «Código» en la fila y en cada lugar: abre su chat con el mensaje escrito
-  (extensión; el dueño presiona Enter) o lo copia; queda «Mandado ✓» (en ese navegador, por live). Lleva SOLO el código, sin link (dueño
-  2026-12-26): lo pone en /juegos (también sirve pegar el mensaje completo) y entra DIRECTO a la sala, sin escoger nada. Si todavía no lo
+  (extensión; el dueño presiona Enter) o lo copia; queda «Mandado ✓» (en ese navegador, por live). Lleva SOLO el código y los pasos («Más» → Juegos), sin link ni
+  dirección web (dueño 2026-12-26: «no le pegues el URL»; igual en los juegos de una persona): lo pone en /juegos (también sirve pegar el mensaje completo) y entra DIRECTO a la sala, sin escoger nada. Si todavía no lo
   llaman, ve su lugar en la fila y, con la página abierta, entra solo cuando le toca. El link `/juegos#ABCD-EFGH` sigue sirviendo. El
   código se recuerda en su navegador (`ohara-juego-codigo`) y con UNO sigue todos sus turnos del live (`playOfCode`: hasta 24 h después de jugar).
 - **La fila = la de las compras** (`turnQueue` en `lib/chests/tables.ts`: Rey → Yonko → VIP → quien compró primero, o donde lo acomodaste a

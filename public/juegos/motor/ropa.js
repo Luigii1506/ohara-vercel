@@ -115,6 +115,13 @@ export const PIEZAS = [
   { id: "robin_sombrero", ranura: "cabeza", es: "Sombrero morado", en: "Purple hat", tipo: "codigo", hueso: "head" },
   P("robin_abrigo", "abrigo", "Abrigo morado", "Purple coat", { malla: "garp_capa", tono: "#b98cf0" }),
   P("robin_pantalon", "piernas", "Pantalón morado", "Purple pants", { malla: "garp_pantalon", tono: "#8f78d8" }),
+  // Alabasta: el manto del desierto (del color de quien juega: desde arriba se sabe quién es quién)
+  { id: "alabasta_manto", ranura: "cabeza", es: "Manto del desierto", en: "Desert headscarf", tipo: "codigo", hueso: "head" },
+  // Mr. 5
+  { id: "pelo_mr5", ranura: "pelo", es: "Pelo negro de picos", en: "Spiky black hair", tipo: "codigo", hueso: "head" },
+  { id: "mr5_lentes", ranura: "nariz", es: "Lentes redondos", en: "Round sunglasses", tipo: "codigo", hueso: "head" },
+  P("mr5_abrigo", "abrigo", "Gabardina café", "Brown trench coat", { malla: "garp_capa", tono: "#a8693a" }),
+  P("mr5_pantalon", "piernas", "Pantalón café", "Brown pants", { malla: "garp_pantalon", tono: "#7a5236" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -130,6 +137,8 @@ export const TRAJES = {
   doflamingo: { es: "Doflamingo", en: "Doflamingo", ropa: ["pelo_doffy", "doffy_lentes", "doffy_abrigo", "faja_amarilla", "doffy_pantalon", "botas_negras"] },
   explorador: { es: "Buscador de tesoros", en: "Treasure hunter", ropa: ["panuelo_pirata", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   robin: { es: "Nico Robin", en: "Nico Robin", ropa: ["pelo_robin", "robin_sombrero", "robin_abrigo", "garp_cinturon", "robin_pantalon", "botas_negras"] },
+  alabasta: { es: "Viajera de Alabasta", en: "Alabasta traveler", ropa: ["alabasta_manto", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
+  mr5: { es: "Mr. 5", en: "Mr. 5", ropa: ["pelo_mr5", "mr5_lentes", "garp_traje", "mr5_abrigo", "garp_cinturon", "mr5_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

@@ -49,7 +49,7 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. «Empezar sola» es uno para todas las mesas. */
 const rulesOf = (options: GameOptions, game: string): RoomRules => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" ? options.coliseo : game === "carta" ? options.carta : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" ? options.coliseo : game === "carta" ? options.carta : game === "bombas" ? options.bombas : {}) };
   return { options: hasKamikaze(game) ? { ...own, sac: options.kamikaze[game] } : own, auto: options.dice.auto };
 };
 const currentRules = async (table: Pick<GameTable, "game" | "level">) => rulesOf(withOwnLevel(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table), table.game);

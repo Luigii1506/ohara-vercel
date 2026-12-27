@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` (mesas de 2 a 4), `coliseo` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` (mesas de 2 a 4), `coliseo` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -638,7 +638,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 
 ### ⚙️ Lo mismo en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… fácil»)
 
-- **Todo personaje lleva el nombre de quien lo juega** (dueño 2026-12-27: «debemos de poder saber quién está jugando»), siempre a la vista, completo
+- **Todo personaje lleva el nombre de quien lo juega** (en `bombas`, en una lista con su color; dueño 2026-12-27: «debemos de poder saber quién está jugando»), siempre a la vista, completo
   y sin taparse, también en OBS (caja de ~537×648) y en el podio. Pieza única `public/juegos/motor/nombre.js`: `nombre(s.name)` (parte en dos los
   largos), `cuida(tag)` (achica la letra si no cabe) y `enPodio`. En la caída del Dominó el nombre flota sobre cada quien; en la cuerda las etiquetas
   se separan solas (las del mar, arriba de su cabeza); el tren trae su placa (`#quien`) y los cofres su @ cuando se ven en OBS. En tu teléfono el
@@ -925,6 +925,29 @@ Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pa�
   nombres nunca se meten detrás de los letreros de arriba (`techo`). Pruebas: `cloudflare-juegos/prueba-carta.mjs [--sim]`.
 - Probar: `/juegos/carta/index.html#prueba=1&d=2&c=3` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&lag=120` = como con internet).
 
+### 💣 Bombazo en Alabasta (`bombas`)
+
+Mesa de 4 en vivo (dueño 2026-12-27, `docs/boomberman.md`: el juego clásico de bombas). En un patio del palacio de Alabasta, con la torre del reloj y
+**Ohara chan de Mr. 5** burlándose desde su balcón; los cuatro van vestidos de Alabasta con su color. **Solo lo clásico** (dueño: «no quiero agregar
+funcionalidades extras… las mejores y más clásicas»): un toque de fuego y quedas fuera, sin vidas.
+
+- **Se juega** con palanca (también cruceta del teclado) y un botón **Bomba** (Espacio); sale **Aventar** (J) solo si traes el puño. Truenan en cruz, el
+  fuego se para en pilares y en el primer barril, y una bomba prende a otra. La esquina perdona: te acomoda solo en el carril.
+- **Poderes** en los barriles: bomba (+1) · Mera Mera (más fuego) · carne (más rápido) · bota (patea) · puño de goma (avienta) · fantasma de Perona (algo
+  malo 10 s y se pega al tocar; en Fácil no sale). Quien pierde se sube a un pato y avienta bombas desde la barda.
+- **Las piedras** (revisado contra los clásicos): cierran dos anillos en espiral y **PARAN** (`PARA`), queda un centro para pelear; solo si en `centro`
+  segundos nadie gana, siguen hasta llenar todo. Así siempre hay ganador.
+- **Los nombres van en una lista** (arriba en el teléfono, al lado acostado y en la computadora) con el color de cada quien, porque encima tapaban el patio
+  (dueño); sobre el personaje solo «TÚ», y los de todos al empezar, al ganar y en el podio. Quien cae sale tachado.
+- Reglas en Studio: Dificultad (`NIVEL`: velocidad, mecha, barriles, fantasmas, piedras) y **a cuántas rondas** (`options.bombas.gana` 1–3, por
+  defecto 2). Si los últimos caen juntos, una ronda corta solo ellos. Con 2 rondas dura ~1.5 a 3.5 min.
+- **Lo que hay en los barriles NUNCA sale en `view`** (`oc`, `rng`). Nadie manda su posición: rumbo y hora, y `donde()` saca la misma cuenta en la sala y
+  en los teléfonos; `eco()` hace tronar a su hora lo que ya se sabe. `ligero` = caminar no manda todo el estado (~7 KB/s); la sala usa `schedule(true)`
+  para no reescribir su despertador con cada paso.
+- `bombas.js` = control, cámara y gente · `mundo.js` = patio, palacio, bombas, fuego, patos, todo en código · `bombas-bot.js` · `bombas-audio.js`. Se
+  practica solo mientras llegan los demás. Pruebas: `cloudflare-juegos/prueba-bombas.mjs`.
+- Probar: `/juegos/bombas/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&lag=160` = como con internet).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -939,7 +962,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

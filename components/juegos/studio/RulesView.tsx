@@ -142,6 +142,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Si nadie la encuentra:</b> Robin marca la zona con un círculo y luego otro más chico. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos.
                   </p>
                 </>
+              ) : game === "bombas" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.bombas.gana === gana}
+                        title={gana === 1 ? "Una sola" : `A ${gana} ganadas`}
+                        hint={gana === 1 ? "Quien quede en pie, gana. Como 1 minuto." : gana === 2 ? "Gana quien junte 2 rondas. De 2 a 4 minutos." : "Gana quien junte 3 rondas. De 3 a 7 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, bombas: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Cada quien empieza en una esquina. La bomba truena en cruz, rompe barriles y prende a las demás bombas. De los barriles salen poderes: más bombas, más fuego, más rápido, patear y aventar bombas; el fantasma te da algo malo 10 segundos y se pega al tocar a alguien. Un toque del fuego y quedas fuera, pero en tu pato sigues aventando bombas desde la barda.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si tardan:</b> caen piedras por la orilla y paran, dejando el centro abierto para pelear; si aun así nadie gana, se cierra todo. <b className="font-semibold text-st-text">Si los últimos caen juntos:</b> una ronda de desempate, solo ellos.
+                  </p>
+                </>
               ) : game === "coliseo" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">

@@ -3,7 +3,7 @@ import { conSacrificio, activos, puede, sale, DURA } from "../public/juegos/moto
 const ok = (name, v) => { if (!v) { console.log("✗ FALLA", name); process.exitCode = 1; } return v; };
 // Hasta la hora `to`; en la cuerda todos saltan (si no, a los 10 s ya no queda nadie).
 const corre = (R, s, to, t) => { for (; t <= to; t += 20) { let w, n = 0; while ((w = R.wakeAt(s)) !== null && w <= t && n++ < 500) R.advance(s, w); if (s.vueltas) for (const v of s.vueltas) if (!v.r && t >= v.at - 220 && t < v.at - 200) s.players.forEach((p, i) => { p.jj = (p.jj ?? 0) + 1; R.move(s, i, { j: p.jj, a: t }, t); R.move(s, i, { j: p.jj, h: 260 }, t); }); } };
-for (const name of ["dice", "domino", "lluvia", "haki", "cuerda"]) {
+for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas"]) {
   const G = await import(`../public/juegos/${name}/${name}-reglas.js`), R = conSacrificio(G); let bien = 0; const victimas = new Set(), vistas = new Set();
   for (let seed = 1; seed <= 120; seed++) {
     let t = 1e6; const s = R.create(4, seed, t, { level: 1 + (seed % 4), lives: 3, mode: "normal" });
@@ -36,7 +36,7 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda"]) {
 }
 
 // A lo loco: todos tocan sin parar (también en el 3, 2, 1), el dueño pausa y alguien se sacrifica: nunca truena, nunca se cicla y siempre termina.
-const loco = { dice: (s, p) => ({ r: s.round, i: p.step, m: Math.random() < 0.9 ? s.seq[p.step] : 0 }), domino: (s, p, t) => ({ i: p.seq, t, d: [0] }), lluvia: (s, p, t) => ({ s: Math.floor(Math.random() * 3), t: t - Math.random() * 300 }), haki: (s, p, t) => ({ h: p.on ? 0 : 1, t: t - Math.random() * 300 }), cuerda: (s, p, t) => { p.jj = p.jj ?? 0; return Math.random() < 0.5 ? { j: ++p.jj, a: t - Math.random() * 200 } : { j: p.jj, h: Math.random() * 400 }; } };
+const loco = { dice: (s, p) => ({ r: s.round, i: p.step, m: Math.random() < 0.9 ? s.seq[p.step] : 0 }), domino: (s, p, t) => ({ i: p.seq, t, d: [0] }), lluvia: (s, p, t) => ({ s: Math.floor(Math.random() * 3), t: t - Math.random() * 300 }), haki: (s, p, t) => ({ h: p.on ? 0 : 1, t: t - Math.random() * 300 }), cuerda: (s, p, t) => { p.jj = p.jj ?? 0; return Math.random() < 0.5 ? { j: ++p.jj, a: t - Math.random() * 200 } : { j: p.jj, h: Math.random() * 400 }; }, bombas: (s, p, t) => ({ q: p.q + 1, t, d: Math.floor(Math.random() * 5) - 1, ...(Math.random() < 0.15 ? { b: 1 } : {}), ...(Math.random() < 0.1 ? { g: 1 } : {}) }) };
 for (const name of Object.keys(loco)) {
   const R = conSacrificio(await import(`../public/juegos/${name}/${name}-reglas.js`)); let conSac = 0;
   for (let seed = 1; seed <= 250; seed++) {

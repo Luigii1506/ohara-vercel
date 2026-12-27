@@ -922,11 +922,11 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       nextState = await showGalleryItem(overlayToken, body.itemId);
       break;
     case "chests_auto":
-      await setChestsOnAir(body.auto === true ? { auto: true } : { auto: false, playId: null });
+      await setChestsOnAir(body.auto === true ? { follow: true } : { follow: false, playId: null });
       nextState = await getLiveOverlayState(overlayToken);
       break;
     case "game_notice":
-      await setNotice({ show: body.show === true });
+      await setNotice(body.show === true);
       nextState = await getLiveOverlayState(overlayToken);
       break;
     case "chat_visible":

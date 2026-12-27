@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { confirmFromChat, parseShippingCode } from "@/lib/shipping/links";
 import prisma from "@/lib/prisma";
-import { queueChanged } from "@/lib/chests";
-import { syncTanda } from "@/lib/chests/tables";
+import { voidCancelledPlays } from "@/lib/chests/fichas";
+import { queueChanged, syncSala } from "@/lib/chests/sala";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { getLiveOverlayState } from "@/lib/live-overlay/store";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
@@ -117,7 +117,8 @@ export async function POST(request: NextRequest) {
     case "clear": {
       await resetSandboxMysteryDraws();
       await prisma.liveStreamOrder.deleteMany({ where: { platform: PLATFORM, liveId: LIVE_SANDBOX_LIVE_ID } });
-      await syncTanda();
+      await voidCancelledPlays();
+      await syncSala();
       break;
     }
     default:

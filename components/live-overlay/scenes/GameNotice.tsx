@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
-import { CHESTS_SCENE_ID, DOOR_COMMAND, GAMES, GAME_NOTICE_SCENE_ID, OVERLAY_SIZE, readNotice, readOnAir, type GameNoticeOnAir } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, GAMES, GAME_NOTICE_SCENE_ID, OVERLAY_SIZE, SALA_URL, readNotice, readOnAir, type GameNoticeOnAir } from "@/lib/chests/rules";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 
 /**
- * El aviso de los juegos (lib/chests/notice.ts): «¡Les toca! @a @b…» o la invitación a jugar. Va pegado abajo de la zona segura, encima de
- * lo que haya: mientras se llama a una tanda el juego todavía no empieza. La invitación no tapa una partida: se pone debajo de su ventana.
+ * El aviso de los juegos (lib/chests/notice.ts): por dónde se entra («oharatcg.com/jugar») o «¿Quién juega?» mientras un juego rápido tenga lugar.
+ * Va pegado abajo de la zona segura; con una partida en pantalla se pone debajo de su ventana para no taparla.
  */
 
 const WIDTH = 526;
@@ -35,7 +35,9 @@ export default function GameNoticeScene({ scenes, hidden, className }: { scenes:
   const notice = last.current;
   if (!mounted || !notice) return null;
   const game = scenes.find((s) => s.id === CHESTS_SCENE_ID);
-  const box = game?.visible && !notice.people.length ? readOnAir(game.props).box : null;
+  const onAir = game?.visible ? readOnAir(game.props) : null;
+  const box = onAir && !onAir.hold ? onAir.box : null;
+  const { offer } = notice;
   const safeBottom = OVERLAY_SIZE.height - (SAFE_ZONE.top + SAFE_ZONE.height);
   const below = box ? box.y + box.height + 22 : null;
   return (
@@ -60,34 +62,11 @@ export default function GameNoticeScene({ scenes, hidden, className }: { scenes:
         textAlign: "center",
       }}
     >
-      <div style={{ background: PALM.yellow, borderBottom: `5px solid ${PALM.ink}`, padding: "8px 14px 9px", fontSize: notice.people.length ? 44 : 38, lineHeight: 1 }}>
-        {notice.people.length ? (notice.people.length === 1 ? "¡Te toca!" : "¡Les toca!") : "¡Juega con Ohara chan!"}
+      <div style={{ background: PALM.yellow, borderBottom: `5px solid ${PALM.ink}`, padding: "8px 14px 9px", fontSize: offer ? 44 : 38, lineHeight: 1 }}>{offer ? "¿Quién juega?" : "¡Juega con Ohara chan!"}</div>
+      <div style={{ padding: "12px 16px 13px", fontSize: 25, lineHeight: 1.2 }}>
+        {offer ? `«${GAMES[offer.game].name.es}» · ${offer.left === 1 ? "queda 1 lugar" : `quedan ${offer.left} lugares`}` : "Entra y escribe tu usuario de Palmstreet"}
       </div>
-      {notice.people.length ? (
-        <div style={{ display: "grid", gridTemplateColumns: notice.people.length === 1 ? "1fr" : "1fr 1fr", gap: "10px 14px", padding: "13px 16px" }}>
-          {notice.people.map((person) => (
-            <div key={person.name} style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-              <Face name={person.name} avatar={person.avatar} />
-              <span style={{ fontSize: 26, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{person.name}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ padding: "12px 16px 13px", fontSize: 25, lineHeight: 1.2 }}>
-          «{GAMES[notice.game].name.es}»: entra al link y escribe en este chat{" "}
-          <span style={{ whiteSpace: "nowrap", background: PALM.yellow, borderRadius: 8, padding: "0 8px" }}>{DOOR_COMMAND} + tu número</span>
-        </div>
-      )}
-      <div style={{ background: PALM.ink, color: PALM.white, fontSize: 31, lineHeight: 1, padding: "9px 14px 11px" }}>oharatcg.com/juegos</div>
+      <div style={{ background: PALM.ink, color: PALM.white, fontSize: 37, lineHeight: 1, padding: "10px 14px 13px" }}>{SALA_URL}</div>
     </div>
   );
-}
-
-function Face({ name, avatar }: { name: string; avatar: string | null }) {
-  const [broken, setBroken] = useState(false);
-  const style = { width: 44, height: 44, flexShrink: 0, borderRadius: "50%", border: `3px solid ${PALM.ink}` } as const;
-  if (avatar && !broken)
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={avatar} alt="" onError={() => setBroken(true)} style={{ ...style, objectFit: "cover" }} />;
-  return <span style={{ ...style, display: "grid", placeItems: "center", background: PALM.yellow, fontSize: 22 }}>{name.slice(0, 1).toUpperCase()}</span>;
 }

@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Minus, MonitorPlay, Plus, X } from "lucide-react";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { SAFE_ZONE } from "@/components/live-overlay/overlayTheme";
-import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton, StudioPage, StudioSegmented } from "@/components/studio/ui";
-import { GAMES, GAME_BOXES, GAME_BOX_MIN, OVERLAY_SIZE, fitGameBox, isTableGame, tableDemoHref, type GameBox } from "@/lib/chests/rules";
+import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
+import { GAMES, GAME_BOXES, GAME_BOX_MIN, OVERLAY_SIZE, fitGameBox, isTableGame, tableDemoHref, type GameBox, type GameKey } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
- * Studio → Juegos → En el stream (dueño 2026-12-25: «elegir de qué tamaño se verá… y un drag para mover esa zona»): el lienzo de OBS en
+ * Dónde y de qué tamaño salen los juegos en OBS, igual para todos (dueño 2026-12-25: «elegir de qué tamaño se verá… y un drag para mover esa zona»): el lienzo de OBS en
  * chico; la ventana del juego se arrastra y se estira de las esquinas. Al soltar se guarda, y si hay una partida en OBS se mueve ahí mismo
  * sin volver a empezar.
  */
@@ -40,7 +40,7 @@ const zoom = (box: GameBox, by: number) => {
   return fitGameBox({ width, height, x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2 });
 };
 
-export default function StageClient() {
+export function StageView({ game }: { game: GameKey }) {
   const { setup, error, obs } = useSetup();
   const canvas = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
@@ -68,13 +68,13 @@ export default function StageClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
-  if (!setup) return <StudioPage>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</StudioPage>;
+  if (!setup) return <>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</>;
   const { onAir, settings } = setup;
   if (!onAir)
     return (
-      <StudioPage>
+      <>
         <StudioBanner tone="warning">Falta configurar el overlay (LIVE_OVERLAY_TOKEN).</StudioBanner>
-      </StudioPage>
+      </>
     );
 
   const box = draft ?? onAir.box;
@@ -107,11 +107,11 @@ export default function StageClient() {
   const px = (n: number) => n * scale;
 
   return (
-    <StudioPage>
+    <>
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <StudioCard>
-          <StudioCardHeader title="Tamaño y lugar" description="Arrástrala o jala una esquina. Se guarda sola." />
+          <StudioCardHeader title="Tamaño y lugar" description="Igual para todos los juegos. Arrástrala o jala una esquina: se guarda sola." />
           <div className="flex flex-col items-center gap-4 p-4">
             <div
               ref={canvas}
@@ -144,16 +144,16 @@ export default function StageClient() {
                   style={{ left: px(box.x), top: px(box.y), width: px(box.width), height: px(box.height) }}
                 >
                   <div className="pointer-events-none absolute inset-0 overflow-hidden bg-black">
-                    {isTableGame(settings.game) ? (
+                    {isTableGame(game) ? (
                       <iframe
-                        src={tableDemoHref(settings.game, settings.options, true)}
+                        src={tableDemoHref(game, settings.options, true)}
                         title="Así se ve el juego"
                         tabIndex={-1}
                         style={{ width: box.width, height: box.height, border: 0, transform: `scale(${scale})`, transformOrigin: "0 0" }}
                       />
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={GAMES[settings.game].cover} alt="" className="h-full w-full object-cover" />
+                      <img src={GAMES[game].cover} alt="" className="h-full w-full object-cover" />
                     )}
                   </div>
                   {CORNERS.map((corner) => (
@@ -181,7 +181,7 @@ export default function StageClient() {
         <div className="flex min-w-0 flex-col gap-[18px]">
           <StudioCard className="flex items-center gap-3 px-4 py-3">
             <MonitorPlay className={cn("h-5 w-5 shrink-0", showing ? "text-st-live-ink" : "text-st-subtle")} />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-st-ink">{onAir.playId ? `En OBS: @${onAir.name}` : onAir.tableId ? "En OBS: una tanda" : "En OBS: nada"}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-st-ink">{onAir.playId ? `En OBS: @${onAir.name}` : onAir.tableId ? "En OBS: una mesa" : "En OBS: nada"}</span>
             {showing ? (
               <StudioButton size="sm" onClick={() => void obs({ playId: null })}>
                 <X className="h-3.5 w-3.5" /> Quitar
@@ -205,14 +205,14 @@ export default function StageClient() {
               <div className="flex flex-col gap-1.5">
                 <StudioSegmented
                   fullWidth
-                  value={onAir.auto ? "auto" : "manual"}
-                  onChange={(v) => void obs({ auto: v === "auto" })}
+                  value={onAir.follow ? "auto" : "manual"}
+                  onChange={(v) => void obs({ follow: v === "auto" })}
                   options={[
                     { value: "auto", label: "Sale sola" },
                     { value: "manual", label: "La pongo yo" },
                   ]}
                 />
-                <p className="text-xs text-st-subtle">{onAir.auto ? "Aparece al darles acceso (o al empezar una partida de uno) y se quita sola al terminar." : "Con el botón «Poner en OBS» de cada tanda o partida, en «Jugar»."}</p>
+                <p className="text-xs text-st-subtle">{onAir.follow ? "Aparece al empezar cada mesa y se quita al terminar." : "Con el botón «Poner en OBS» de cada partida, en Resultados."}</p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-medium text-st-text">Sonido del juego en OBS</span>
@@ -231,6 +231,6 @@ export default function StageClient() {
           </StudioCard>
         </div>
       </div>
-    </StudioPage>
+    </>
   );
 }

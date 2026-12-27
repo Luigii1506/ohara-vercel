@@ -2,25 +2,25 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Bell, BellOff, Minus, Plus, X } from "lucide-react";
-import { CopyInvite } from "@/components/juegos/studio/CopyInvite";
-import { callMessage, chestApi, errorText, messagePerson, score, sinceLabel, stateLabel } from "@/components/juegos/studio/shared";
-import { PalmstreetIcon } from "@/components/live-stream/PlatformIcon";
+import { ArrowUpRight, Minus, Plus, UserMinus, Zap } from "lucide-react";
+import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
+import { chestApi, dayLabel, errorText, score, sinceLabel } from "@/components/juegos/studio/shared";
+import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBadge, StudioBanner, StudioButton, StudioIconButton } from "@/components/studio/ui";
-import BaseDrawer from "@/components/ui/BaseDrawer";
-import type { PersonBoard, PersonPlay } from "@/lib/chests/people";
+import type { PersonBoard, PersonFicha } from "@/lib/chests/people";
 import { GAMES, type GameKey } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
 const LEVEL = ["", "VIP", "Yonko", "Rey de los Piratas"];
+type Spot = { ref: string; number: number; game: GameKey; test?: boolean };
 
 /**
- * Todo lo de una persona en un juego (dueño 2026-12-25): dar y quitar turnos, su código, sus números y cada turno con lo que pasó. Se abre
- * tocando su nombre en la fila, en una tanda, en la tabla o en Personas.
+ * Una persona de los juegos (dueño 2026-12-27): lo que se hace con ella en pleno live (juego rápido, cambiarla o quitarla de su mesa), sus
+ * fichas y qué pasó con cada una. Se abre tocando su nombre en la sala, en los resultados o en Personas.
  */
-export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: number | null; game: GameKey; /** En qué live cuenta el turno que se da. */ liveId: string | null; onClose: () => void; onChange: () => void }) {
+export function PersonDrawer({ id, sala, onQuick, onClose, onChange }: { id: number | null; /** Con la sala enfrente salen sus mesas. */ sala?: SalaState; onQuick?: (id: number) => void; onClose: () => void; onChange?: () => void }) {
   const [data, setData] = useState<PersonBoard | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,9 +30,9 @@ export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: numb
 
   const load = useCallback(async () => {
     if (!id) return;
-    const next = await chestApi<PersonBoard>(`?person=${id}&game=${game}`);
+    const next = await chestApi<PersonBoard>(`?person=${id}`);
     if (asked.current === id) setData(next);
-  }, [id, game]);
+  }, [id]);
   useEffect(() => {
     if (!id) return;
     setData(null);
@@ -41,179 +41,202 @@ export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: numb
     load().catch((e) => setError(errorText(e)));
   }, [id, load]);
 
-  const act = async (run: () => Promise<{ text: string; undo?: number } | null>) => {
+  const act = async (run: () => Promise<{ text: string; undo?: number }>) => {
     setBusy(true);
     setError(null);
     try {
       setNotice(await run());
-      await load();
-      onChange();
+      await Promise.all([load(), sala?.load()]);
+      onChange?.();
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
-  const give = () =>
+  const back = (ficha: number) =>
     act(async () => {
-      await chestApi("", { op: "gift", game, source: "extra", liveId, customerIds: [id] });
-      return { text: "Le diste 1 turno." };
+      await chestApi("", { op: "ficha_back", ids: [ficha] });
+      return { text: "Ya tiene su ficha de regreso." };
     });
-  const take = () =>
-    act(async () => {
-      const { id: play } = await chestApi<{ id: number }>("", { op: "take", customerId: id, game });
-      return { text: "Le quitaste 1 turno.", undo: play };
-    });
-  const restore = (play: number) =>
-    act(async () => {
-      await chestApi("", { op: "restore", id: play });
-      return { text: "Ya tiene su turno de regreso." };
-    });
+  /** Lo que mueve la sala cierra el cajón: el resultado se ve ahí. */
+  const move = async (body: Record<string, unknown>, text: string, undo?: Record<string, unknown>) => {
+    if (!sala) return;
+    setBusy(true);
+    const ok = await sala.act(body, { text, undo });
+    setBusy(false);
+    if (ok) onClose();
+    else setError("No se pudo mover. Revisa la mesa e intenta otra vez.");
+  };
 
   const person = data?.person ?? null;
-  const how = person ? (person.hasAccount ? "Entra con su cuenta" : person.byChat ? "Entró por el chat" : "Sin cuenta: entra por el chat o con su código") : null;
-  return (
-    <BaseDrawer isOpen={id !== null} onClose={onClose} desktopModal desktopMaxWidth="max-w-lg">
-      <div className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-5">
-        <div className="flex items-start gap-3">
-          <Avatar url={data?.avatarUrl ?? null} name={data?.name ?? ""} size={44} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="truncate text-lg font-semibold text-st-ink">{data ? `@${data.name}` : "…"}</h2>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {person?.level ? <StudioBadge tone="gold">{LEVEL[person.level]}</StudioBadge> : null}
-              {person?.now ? <StudioBadge tone={person.now.kind === "playing" ? "live" : "neutral"}>{stateLabel(person)}</StudioBadge> : null}
-              <span className="text-[13px] text-st-subtle">{GAMES[game].name.es}</span>
-            </div>
-          </div>
-          <StudioIconButton label="Cerrar" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </StudioIconButton>
-        </div>
+  const name = person ? `@${person.name}` : "…";
+  const board = sala?.board ?? null;
+  const waiting: (Spot & { in: boolean })[] = board ? [...board.waiting.map((t) => ({ ref: t.ref, number: t.number, game: t.game, in: t.seats.some((s) => s.customerId === id) })), ...board.next.map((m) => ({ ref: m.id, number: m.number, game: m.game, in: m.people.some((p) => p.customerId === id) }))] : [];
+  const playing = board?.playing.find((t) => t.seats.some((s) => s.customerId === id));
+  const mine = waiting.find((s) => s.in);
+  const others = waiting.filter((s) => !s.in).slice(0, 8);
+  const where = (s: Spot) => `Mesa ${s.number} · ${GAMES[s.game].name.es}`;
 
-        {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
-        {data ? (
-          <>
-            <section className="flex items-center justify-between gap-3 rounded-st-md border border-st-border px-4 py-3">
-              <div className="flex min-w-0 flex-col">
-                <span className="text-sm font-semibold text-st-ink">Turnos sin usar</span>
-                <span className="text-xs text-st-subtle">
-                  {person?.gifted ? `${person.gifted === 1 ? "1 se lo diste tú" : `${person.gifted} se los diste tú`} · ` : ""}
-                  {person?.now?.kind === "table" ? "Además del que tiene en la tanda" : "Uno por cada sobre que compró en este live"}
-                </span>
+  return (
+    <DrawerFrame
+      open={id !== null}
+      onClose={onClose}
+      lead={<Avatar url={person?.avatarUrl ?? null} name={person?.name ?? ""} size={44} />}
+      title={
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="truncate">{name}</span>
+          {person ? (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {person.level ? <StudioBadge tone="gold">{LEVEL[person.level]}</StudioBadge> : null}
+              <StudioBadge tone={playing ? "live" : person.here ? "success" : "neutral"}>{playing ? "Jugando" : person.here ? "Adentro" : "No está en la sala"}</StudioBadge>
+              {mine ? <StudioBadge tone="gold">{where(mine)}</StudioBadge> : null}
+            </span>
+          ) : null}
+        </span>
+      }
+    >
+      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+      {sala && id !== null && !playing ? (
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <StudioButton size="lg" disabled={busy} onClick={() => onQuick?.(id)}>
+              <Zap className="h-4 w-4" /> Juego rápido
+            </StudioButton>
+            {mine ? (
+              <StudioButton size="lg" disabled={busy} onClick={() => void move({ op: "out", ref: mine.ref, customerId: id }, `${name} salió de la Mesa ${mine.number}: pasa a la que sigue.`, { op: "out", ref: mine.ref, customerId: id, back: true })}>
+                <UserMinus className="h-4 w-4" /> Quitar de la Mesa {mine.number}
+              </StudioButton>
+            ) : null}
+          </div>
+          {others.length ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-st-text">{mine ? "Pasarlo a" : "Ponerlo en"}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {others.map((s) => (
+                  <StudioButton key={s.ref} size="sm" disabled={busy} onClick={() => void move({ op: "put", ref: s.ref, customerId: id }, `${name} va en la Mesa ${s.number}.`)}>
+                    {where(s)}
+                  </StudioButton>
+                ))}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <StudioIconButton size="icon" variant="secondary" label="Quitarle un turno" disabled={busy || !person?.free} onClick={() => void take()}>
-                  <Minus className="h-4 w-4" />
-                </StudioIconButton>
-                <span className="w-9 text-center text-2xl font-semibold tabular-nums text-st-ink">{person?.free ?? 0}</span>
-                <StudioIconButton size="icon" variant="secondary" label="Darle un turno" disabled={busy} onClick={() => void give()}>
-                  <Plus className="h-4 w-4" />
-                </StudioIconButton>
-              </div>
-            </section>
-            {notice ? (
-              <StudioBanner
-                tone="success"
-                action={
-                  notice.undo ? (
-                    <StudioButton size="sm" disabled={busy} onClick={() => void restore(notice.undo!)}>
-                      Deshacer
-                    </StudioButton>
-                  ) : undefined
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {person ? (
+        <>
+          <section className="flex items-center justify-between gap-3 rounded-st-md border border-st-border px-4 py-3">
+            <div className="flex min-w-0 flex-col">
+              <span className="text-sm font-semibold text-st-ink">Fichas</span>
+              <span className="text-xs text-st-subtle">{person.expiresAt ? `La primera vence el ${dayLabel(person.expiresAt)}` : "No le queda ninguna"}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <StudioIconButton
+                size="icon"
+                variant="secondary"
+                label="Quitarle una ficha"
+                disabled={busy || !person.fichas}
+                onClick={() =>
+                  void act(async () => {
+                    const { id: ficha } = await chestApi<{ id: number }>("", { op: "ficha_take", customerId: person.id });
+                    return { text: "Le quitaste 1 ficha.", undo: ficha };
+                  })
                 }
               >
-                {notice.text}
-              </StudioBanner>
-            ) : null}
-
-            {person ? (
-              <>
-                <dl className="grid grid-cols-4 gap-2 text-center">
-                  <Fact label={person.played === 1 ? "Partida" : "Partidas"} value={person.played} />
-                  <Fact label="Ganó" value={GAMES[game].table ? person.won : person.prizes.length} />
-                  <Fact label="Su mejor" value={person.best ?? "—"} />
-                  <Fact label="Berries" value={person.berries ? `+${person.berries}` : 0} />
-                </dl>
-                <section className="flex flex-col gap-2.5 text-[13px] text-st-text">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1">{how}</span>
-                    {person.code ? (
-                      <>
-                        <CopyInvite game={game} name={person.name} code={person.code} />
-                        <StudioButton size="sm" disabled={busy} onClick={() => void act(async () => ({ text: await messagePerson(person.palmstreet, person.name, callMessage(game, person.name, person.code!)) }))}>
-                          <PalmstreetIcon className="h-3.5 w-3.5" /> Mandárselo
-                        </StudioButton>
-                      </>
-                    ) : null}
-                  </div>
-                  <span className="flex items-center gap-2 text-st-subtle">
-                    {person.notified ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-                    {person.notified ? "Le llega «¡Te toca!» a su teléfono" : "No tiene notificaciones: se entera por el stream o en la página"}
-                  </span>
-                </section>
-              </>
-            ) : null}
-
-            <section className="flex flex-col gap-1">
-              <h3 className="text-[13px] font-semibold text-st-text">Sus turnos</h3>
-              {data.plays.length ? (
-                <ul className="divide-y divide-st-border-soft">
-                  {data.plays.map((play) => (
-                    <PlayRow key={play.id} play={play} game={game} busy={busy} onRestore={() => void restore(play.id)} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13px] text-st-subtle">Todavía no ha tenido ninguno de este juego.</p>
-              )}
-            </section>
-            <Link href={customerHref(data.id)} className="inline-flex items-center gap-1 self-start text-[13px] font-semibold text-st-ink underline underline-offset-2">
-              Ver su ficha de cliente <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </>
-        ) : error ? null : (
-          <div className="h-48 animate-pulse rounded-st-md bg-st-muted" />
-        )}
-      </div>
-    </BaseDrawer>
+                <Minus className="h-4 w-4" />
+              </StudioIconButton>
+              <span className="w-9 text-center text-2xl font-semibold tabular-nums text-st-ink">{person.fichas}</span>
+              <StudioIconButton
+                size="icon"
+                variant="secondary"
+                label="Darle una ficha"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    await chestApi("", { op: "ficha_give", customerIds: [person.id], count: 1 });
+                    return { text: "Le diste 1 ficha." };
+                  })
+                }
+              >
+                <Plus className="h-4 w-4" />
+              </StudioIconButton>
+            </div>
+          </section>
+          {notice ? (
+            <StudioBanner
+              tone="success"
+              action={
+                notice.undo ? (
+                  <StudioButton size="sm" disabled={busy} onClick={() => void back(notice.undo!)}>
+                    Deshacer
+                  </StudioButton>
+                ) : undefined
+              }
+            >
+              {notice.text}
+            </StudioBanner>
+          ) : null}
+          <dl className="grid grid-cols-4 gap-2 text-center">
+            <Fact label="Jugó" value={person.played} />
+            <Fact label="Ganó" value={person.won} />
+            <Fact label="Premios" value={person.prizes.length} />
+            <Fact label="Berries" value={person.berries} />
+          </dl>
+          <section className="flex flex-col gap-1">
+            <h3 className="text-[13px] font-semibold text-st-text">Qué pasó con cada ficha</h3>
+            {data!.fichas.length ? (
+              <ul className="divide-y divide-st-border-soft">
+                {data!.fichas.map((ficha) => (
+                  <FichaRow key={ficha.id} ficha={ficha} busy={busy} onBack={() => void back(ficha.id)} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-st-subtle">Todavía no ha tenido ninguna.</p>
+            )}
+          </section>
+          <Link href={customerHref(person.id)} className="inline-flex items-center gap-1 self-start text-[13px] font-semibold text-st-ink underline underline-offset-2">
+            Ver su ficha de cliente <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </>
+      ) : error ? null : (
+        <div className="h-48 animate-pulse rounded-st-md bg-st-muted" />
+      )}
+    </DrawerFrame>
   );
 }
 
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+function Fact({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex min-w-0 flex-col-reverse rounded-st-md bg-st-muted px-1 py-2">
       <dt className="truncate text-xs text-st-subtle">{label}</dt>
-      <dd className="truncate text-lg font-semibold tabular-nums text-st-ink">{value}</dd>
+      <dd className="truncate text-lg font-semibold tabular-nums text-st-ink">{value.toLocaleString("es-MX")}</dd>
     </div>
   );
 }
 
-function PlayRow({ play, game, busy, onRestore }: { play: PersonPlay; game: GameKey; busy: boolean; onRestore: () => void }) {
-  const result =
-    play.off === "removed"
-      ? "Se lo quitaste"
-      : play.off === "cancelled"
-        ? "Compra cancelada"
-        : play.off === "expired"
-          ? "No lo usó en ese live"
-        : play.status === "READY"
-          ? play.inTable
-            ? "En la tanda"
-            : "Sin usar"
-          : play.status === "PLAYING"
-            ? "Jugando"
-            : [play.place ? `${play.place}.º lugar` : "", score(game, play.score), play.berries ? `+${play.berries} ฿` : ""].filter(Boolean).join(" · ");
+const STATE = { free: "Sin usar", table: "Apartada en su mesa", playing: "Jugando", expired: "Venció sin usarse", removed: "Se la quitaste", cancelled: "Compra cancelada" } as const;
+const FROM = { purchase: "Compra", extra: "Se la diste tú", gift: "Juego regalado", tiebreak: "Desempate", link: "Link" } as const;
+
+function FichaRow({ ficha, busy, onBack }: { ficha: PersonFicha; busy: boolean; onBack: () => void }) {
+  const { game, state } = ficha;
+  const used = state === "used" && game;
+  const title = used ? GAMES[game].name.es : state === "table" || state === "playing" ? `${STATE[state]}${game ? ` · ${GAMES[game].name.es}` : ""}` : state === "used" ? "Usada" : STATE[state];
+  const result = used ? [ficha.place ? `${ficha.place}.º lugar` : "", score(game, ficha.score), ficha.berries ? `+${ficha.berries} ฿` : ""].filter(Boolean).join(" · ") : ficha.expiresAt ? `Vence el ${dayLabel(ficha.expiresAt)}` : "";
+  const off = state === "removed" || state === "cancelled" || state === "expired";
   return (
     <li className="flex items-center gap-3 py-2.5 text-[13px]">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className={cn("truncate font-medium", play.off ? "text-st-subtle" : play.place === 1 ? "text-st-gold-ink" : "text-st-ink")}>{result}</span>
+        <span className={cn("truncate font-medium", off ? "text-st-subtle" : ficha.place === 1 ? "text-st-gold-ink" : "text-st-ink")}>{title}</span>
+        {result ? <span className="truncate text-st-text">{result}</span> : null}
         <span className="truncate text-xs text-st-subtle">
-          {play.product ?? (play.source === "tiebreak" ? "Desempate" : "Se lo diste tú")} · {sinceLabel(play.at)}
+          {ficha.product ?? FROM[ficha.source]} · {sinceLabel(ficha.at)}
         </span>
-        {play.prize ? <span className="truncate text-xs font-semibold text-st-gold-ink">Ganó {[play.prize.name, play.prize.code].filter(Boolean).join(" ")}</span> : null}
+        {ficha.prize ? <span className="truncate text-xs font-semibold text-st-gold-ink">Ganó {[ficha.prize.name, ficha.prize.code].filter(Boolean).join(" ")}</span> : null}
       </div>
-      {play.off === "removed" ? (
-        <StudioButton size="sm" disabled={busy} onClick={onRestore}>
-          Regresárselo
+      {state === "removed" ? (
+        <StudioButton size="sm" disabled={busy} onClick={onBack}>
+          Regresársela
         </StudioButton>
       ) : null}
     </li>

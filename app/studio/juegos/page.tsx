@@ -1,8 +1,8 @@
-import ChestsStudioClient from "@/components/juegos/studio/ChestsStudioClient";
+import SalaClient from "@/components/juegos/studio/SalaClient";
 
 export const dynamic = "force-dynamic";
 
-/** Studio → Juegos (lib/chests). */
-export default function StudioGamesPage() {
-  return <ChestsStudioClient />;
+/** Studio → Juegos → Sala (lib/chests/sala.ts). */
+export default function StudioSalaPage() {
+  return <SalaClient />;
 }

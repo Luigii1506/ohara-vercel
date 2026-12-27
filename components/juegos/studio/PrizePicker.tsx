@@ -44,7 +44,7 @@ export function PrizePicker({ title, stock, busy, onPick, onClose }: { title: st
             title="No hay premios libres"
             description="Agrega cartas o productos primero."
             action={
-              <Link href="/studio/juegos/cartas" className="font-semibold text-st-ink underline underline-offset-2">
+              <Link href="/studio/juegos/todos?ver=premios" className="font-semibold text-st-ink underline underline-offset-2">
                 Ir a Premios
               </Link>
             }

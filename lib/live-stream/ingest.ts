@@ -15,7 +15,8 @@ import { fireRankMoments, type RankCandidate } from "@/lib/ranking/momentsServer
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
-import { queueChanged, voidCancelledPlays } from "@/lib/chests";
+import { voidCancelledPlays } from "@/lib/chests/fichas";
+import { closeSala, queueChanged } from "@/lib/chests/sala";
 import { claimDoorFromChat, parseDoorNumber } from "@/lib/chests/door";
 import { gamesOnline } from "@/lib/chests/onair";
 import { endLiveRoom, pushLiveChat } from "@/lib/chests/room";
@@ -614,7 +615,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     }
   }
 
-  // Juegos de Ohara chan: cada compra de la fila trae su turno, y la tanda que espera se pone al día (lib/chests).
+  // Juegos de Ohara chan: cada sobre comprado da su ficha y la sala se acomoda (lib/chests/sala.ts).
   if (newOrderIds.length || result.platformOrders?.backfilled || parsed.orders) {
     try {
       if (parsed.orders) await voidCancelledPlays();
@@ -685,8 +686,11 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       where: { platform, liveId: liveEnd.liveId, endedAt: null },
       data: { endedAt: liveEnd.at },
     });
-    // En los juegos ya no se oye al dueño ni queda el chat (si sigue en TikTok, sí).
-    if (!(await gamesOnline())) await endLiveRoom();
+    // Se cierra la sala de juegos y ya no se oye al dueño ni queda el chat (si sigue en TikTok, sí).
+    if (!(await gamesOnline())) {
+      await closeSala().catch((error) => console.error("[live-stream] close game room failed:", error));
+      await endLiveRoom();
+    }
   }
 
   return result;

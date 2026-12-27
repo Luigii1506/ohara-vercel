@@ -3,11 +3,12 @@ import type { ChestPlay, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { CLASICO, LIBRE, SALIDA, SALTO, replay } from "@/public/juegos/tren/tren-reglas.js";
 import { ChestError } from "@/lib/chests/errors";
-import { chestsStarted } from "@/lib/chests/obs";
-import { gamesOnline, liveNow } from "@/lib/chests/onair";
+import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
-import { givesBerries, isPlayingNow, levelOf, normalizeCode, playsAnytime, readBerries, readOptions, type PrizeCard } from "@/lib/chests/rules";
+import { FICHA_SOURCES, givesBerries, isPlayingNow, levelOf, normalizeCode, readBerries, type ChestSource, type PrizeCard } from "@/lib/chests/rules";
+import { soloDone } from "@/lib/chests/sala";
+import { canStart, optionsOfPlay } from "@/lib/chests/tables";
 
 /**
  * «El expreso del tesoro» (dueño 2026-12-25): el tren por tres vías que junta berries, con una ruta difícil hacia una carta
@@ -36,8 +37,11 @@ const readMoves = (value: unknown) => (Array.isArray(value) ? (value as Move[]) 
 const readSetup = (value: unknown) => value as Setup;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 
-/** Al saldo en cuanto termina. Si falla, `payPlays` lo vuelve a intentar al abrir /juegos o Studio: la partida ya quedó guardada. */
-const pay = (playId: number) => payPlays([playId]).catch((error) => console.error("[juegos] berries", error));
+/** Terminó: los Berries al saldo (si falla, `payPlays` lo vuelve a intentar al abrir /juegos: la partida ya quedó guardada) y sigue la próxima mesa. */
+async function done(playId: number) {
+  await payPlays([playId]).catch((error) => console.error("[juegos] berries", error));
+  await soloDone(playId);
+}
 
 /** Quien se fue a media partida y no volvió: se queda con lo que juntó y suelta la carta. */
 export async function closeAbandoned() {
@@ -50,7 +54,7 @@ export async function closeAbandoned() {
       const closed = await tx.chestPlay.updateMany({ where: { id: play.id, status: "PLAYING", seenAt: play.seenAt }, data: { status: "DONE", endedAt: play.seenAt } });
       if (closed.count) await releasePrize(tx, [play.id]);
     });
-    await pay(play.id);
+    await done(play.id);
   }
 }
 
@@ -85,7 +89,7 @@ export async function openTren(code: unknown) {
   await closeAbandoned();
   const play = await byCode(code);
   // Antes de empezar, la página enseña cómo se juega la forma que está puesta.
-  const mode = play.setup ? null : readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options).tren.mode;
+  const mode = play.setup ? null : (await optionsOfPlay(play)).tren.mode;
   return { ...(await view(play)), mode };
 }
 
@@ -93,18 +97,17 @@ export async function startTren(code: unknown) {
   await closeAbandoned();
   const play = await byCode(code);
   if (play.status !== "READY") throw new ChestError("started");
-  // Los de compra solo en el live donde compró; lo que da el dueño y los links, a cualquier hora (dueño 2026-12-26).
-  if (!playsAnytime(play.source) && (!(await gamesOnline()) || (await liveNow()) !== play.liveId)) throw new ChestError("offline");
+  if (!(await canStart(play))) throw new ChestError("offline");
   const liveId = (await liveNow()) ?? play.liveId;
   const settings = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
-  const options = readOptions(settings?.options);
+  const options = await optionsOfPlay(play);
   const started = await prisma.$transaction(async (tx) => {
     const now = new Date();
     // Primero la partida: si dos pestañas tocan «Jugar», solo una aparta carta.
     const mine = await tx.chestPlay.updateMany({ where: { id: play.id, status: "READY", voidedAt: null }, data: { status: "PLAYING", startedAt: now, seenAt: now, liveId } });
     if (!mine.count) throw new ChestError("started");
-    // Un link sin usuario nunca juega por una carta física: cualquiera puede tenerlo.
-    const prize = play.source === "link" ? null : await holdPrize(tx, play.id);
+    // Por la carta física solo se juega con ficha: un link sin usuario lo puede tener cualquiera.
+    const prize = !FICHA_SOURCES.includes(play.source as ChestSource) ? null : await holdPrize(tx, play.id);
     const setup: Setup = {
       seed: randomInt(2 ** 32),
       level: prize ? (settings?.prizeLevel ?? 2) : 0,
@@ -116,7 +119,6 @@ export async function startTren(code: unknown) {
     };
     return tx.chestPlay.update({ where: { id: play.id }, data: { setup: json(setup) } });
   });
-  await chestsStarted().catch((error) => console.error("[juegos] OBS", error));
   return view(started, readSetup(started.setup).seat.id);
 }
 
@@ -145,7 +147,7 @@ async function save(play: ChestPlay, log: Move[], ticks: number, setup: Setup) {
     else if (lost && setup.level) await releasePrize(tx, [play.id]);
     return true;
   });
-  if (kept && over) await pay(play.id);
+  if (kept && over) await done(play.id);
   return kept;
 }
 

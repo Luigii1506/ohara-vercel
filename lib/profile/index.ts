@@ -1,5 +1,5 @@
 import { isPurchase } from "@/lib/sales/packing";
-import { playsOfCustomer, type MyChestPlay } from "@/lib/chests";
+import { gamesOfCustomer, type MyGames } from "@/lib/chests";
 import prisma from "@/lib/prisma";
 import { isUploadedAvatar } from "./avatar";
 import { ensureCustomers } from "@/lib/customers";
@@ -75,8 +75,8 @@ export type MyProfile = {
   /** Todo lo que se llevó, por día y sin dinero (lib/profile/purchases.ts). */
   purchases: PurchaseHistory;
   redemptions: MyRedemption[];
-  /** Mis partidas de los juegos (lib/chests). */
-  chests: MyChestPlay[];
+  /** Mis fichas y lo que ya jugué (lib/chests). */
+  chests: MyGames | null;
 };
 
 const weekOf = (today: string, days: Set<string>) => {
@@ -149,7 +149,7 @@ export async function getMyProfile(user: WebUser, timeZone?: string | null): Pro
     customer ? dailyState(customer.id, new Date(), timeZone) : Promise.resolve(null),
     linkedIdentity ? addressCheck(ps) : Promise.resolve({ complete: false, missing: [] as LinkMissing[] }),
     customer ? redemptionsOf(customer.id) : Promise.resolve([] as MyRedemption[]),
-    customer ? playsOfCustomer(customer.id).catch(() => [] as MyChestPlay[]) : Promise.resolve([] as MyChestPlay[]),
+    customer ? gamesOfCustomer(customer.id).catch(() => null) : Promise.resolve(null),
   ]);
 
   const purchases = await purchaseHistoryOf(sales, ps, timeZone).catch((error) => {

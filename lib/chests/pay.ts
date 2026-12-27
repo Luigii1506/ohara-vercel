@@ -1,15 +1,15 @@
 import prisma from "@/lib/prisma";
 import { award } from "@/lib/berries";
-import { GAMES, berriesFor, gameOf, isTableGame, readBerries } from "@/lib/chests/rules";
+import { FICHA_SOURCES, GAMES, berriesFor, gameOf, isTableGame, readBerries } from "@/lib/chests/rules";
 
 /**
- * Berries por jugar (dueño 2026-12-25). Llegan al saldo AL INSTANTE de terminar, sin reclamar, y una sola vez por partida; los turnos
- * regaladas pagan igual que las compradas (dueño 2026-12-26). Cuánto: `berriesFor`, siempre con tope. `ChestPlay.berries` guarda cuánto
- * dio (0 = nada que dar). El desempate y los links sin usuario no pagan (`givesBerries`).
+ * Berries por jugar (dueño 2026-12-25). Llegan al saldo AL INSTANTE de terminar, sin reclamar, y una sola vez por partida; la
+ * ficha regalada paga igual que la comprada (dueño 2026-12-26). Cuánto: `berriesFor`, siempre con tope. `ChestPlay.berries` guarda cuánto
+ * dio (0 = nada que dar). Lo que no gastó ficha (juego regalado, desempate, link sin usuario) no paga (`givesBerries`).
  */
 export async function payPlays(ids?: number[]) {
   const plays = await prisma.chestPlay.findMany({
-    where: { ...(ids ? { id: { in: ids } } : { endedAt: { gte: new Date(Date.now() - 24 * 3600_000) } }), status: "DONE", berries: null, voidedAt: null, source: { notIn: ["tiebreak", "link"] } },
+    where: { ...(ids ? { id: { in: ids } } : { endedAt: { gte: new Date(Date.now() - 24 * 3600_000) } }), status: "DONE", berries: null, voidedAt: null, source: { in: FICHA_SOURCES } },
     select: { id: true, game: true, customerId: true, tableId: true, place: true, keys: true },
     take: 500,
   });

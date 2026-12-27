@@ -17,8 +17,11 @@
  *   GET  /mesa/:key/ws?t=…   WebSocket del jugador o de quien solo mira. t = <datos>.<HMAC>, lo firma lib/chests/room.ts;
  *                            d = qué teléfono es. Un teléfono a la vez por lugar: si en otro sigue abierto, el nuevo recibe el cierre 4003;
  *                            si ya no está, entra
- *   GET  /lobby/ws           WebSocket público: «algo cambió, vuelve a preguntar» (sin datos)
- *   POST /lobby              Ohara avisa que algo cambió (Bearer)
+ *   GET  /lobby/ws?t=…      WebSocket de quien está en la sala de juegos: «algo cambió, vuelve a preguntar» (sin datos). t dice quién es (lo firma
+ *                            lib/chests/room.ts); sin él solo oye. Manda «p» cada 8 s: así se sabe que sigue ahí
+ *   GET  /lobby              { here: [clientes], away: [se salieron hace menos de 3 minutos] } (Bearer)
+ *   POST /lobby              { hook, sig } Ohara avisa que algo cambió; si `sig` es la misma de antes no molesta a nadie (Bearer)
+ *   POST /lobby/fuera        { c, d } saca los teléfonos de esa persona, menos `d` (Bearer)
  *   /vivo/…                  el chat del live y la voz de Ohara para quien está en /juegos o jugando: ver vivo.ts
  *
  * Mensajes: teléfono → { t: "m", d } jugada · { t: "p", c } reloj.   Sala → { t: "s", … } todo lo que se ve · { t: "p", c, s }.
@@ -104,7 +107,7 @@ const sameText = (a: string, b: string) => {
   return diff === 0;
 };
 
-async function readToken(token: string, secret: string, use = "mesa"): Promise<{ r: string; k: string; e: number; o?: number } | null> {
+async function readToken(token: string, secret: string, use = "mesa"): Promise<{ r: string; k: string; e: number; o?: number; c?: number; d?: string } | null> {
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -126,7 +129,13 @@ export default {
     const isSocket = request.headers.get("Upgrade") === "websocket";
     const trusted = Boolean(env.JUEGOS_SECRET) && sameText(request.headers.get("Authorization") ?? "", `Bearer ${env.JUEGOS_SECRET}`);
     if (area === "health") return new Response("OK");
-    if (area === "lobby" && (key === "ws" ? isSocket : trusted && request.method === "POST")) return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch(request);
+    if (area === "lobby" && (key === "ws" ? isSocket : trusted)) {
+      const token = key === "ws" ? await readToken(url.searchParams.get("t") ?? "", env.JUEGOS_SECRET, "sala") : null;
+      const headers = new Headers(request.headers);
+      headers.set("x-who", String(token?.c ?? ""));
+      headers.set("x-door", token?.d ?? "");
+      return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch(new Request(request, { headers }));
+    }
     if (area === "vivo" && key) {
       const stub = env.VIVO.get(env.VIVO.idFromName("vivo"));
       if (key !== "ws") return trusted && request.method === "POST" ? stub.fetch(request) : new Response("Forbidden", { status: 403 });
@@ -154,17 +163,68 @@ export default {
   },
 };
 
-/** Un canal público sin datos: quien lo oye le vuelve a preguntar a Ohara. */
+/** Quién es (cliente) y con qué teléfono entró. Sin `c`, solo oye. */
+type Guest = { c?: number; d?: string; at: number };
+/** Sin mandar «p» este rato ya no lo está viendo (cambió de app o bloqueó el celular). */
+const LOBBY_BLIP_MS = 25_000;
+/** Y este rato se le guarda su lugar: mucha gente va y viene de la app de Palmstreet. */
+const LOBBY_AWAY_MS = 3 * 60_000;
+
+/**
+ * La sala de juegos (dueño 2026-12-27: las mesas se llenan «con los primeros que ya están adentro»): sabe quién está y le avisa a Ohara cuando
+ * alguien entra o se va. A los teléfonos solo les dice «algo cambió»; cada quien le vuelve a preguntar a Ohara.
+ */
 export class Lobby {
-  constructor(private ctx: DurableObjectState) {}
+  constructor(private ctx: DurableObjectState, private env: Env) {
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("p", "p"));
+  }
+  private who = (ws: WebSocket) => (ws.deserializeAttachment() as Guest | null) ?? { at: 0 };
+  private open = () => this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+  private seenAt = (ws: WebSocket) => Math.max(this.who(ws).at, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0);
+
+  /** Cuándo se vio por última vez a cada quien. */
+  private async seen(except?: WebSocket) {
+    const last = new Map(Object.entries((await this.ctx.storage.get<Record<string, number>>("gone")) ?? {}).map(([c, at]) => [Number(c), at] as const));
+    for (const ws of this.open()) {
+      const { c } = this.who(ws);
+      if (c && ws !== except) last.set(c, Math.max(last.get(c) ?? 0, this.seenAt(ws)));
+    }
+    return last;
+  }
+  private async people() {
+    const now = Date.now();
+    const all = Array.from(await this.seen());
+    return { here: all.filter(([, at]) => now - at < LOBBY_BLIP_MS).map(([c]) => c), away: all.filter(([, at]) => now - at >= LOBBY_BLIP_MS && now - at < LOBBY_AWAY_MS).map(([c]) => c) };
+  }
+  private async soon(ms: number) {
+    const at = Date.now() + ms;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > at) await this.ctx.storage.setAlarm(at);
+  }
+
   async fetch(request: Request): Promise<Response> {
-    if (request.headers.get("Upgrade") === "websocket") {
+    const action = new URL(request.url).pathname.split("/").filter(Boolean)[1];
+    if (action === "ws") {
       if (this.ctx.getWebSockets().length > 2000) return new Response("Full", { status: 503 });
+      const c = Number(request.headers.get("x-who")) || undefined;
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment({ c, d: request.headers.get("x-door") || undefined, at: Date.now() } satisfies Guest);
+      if (c) await this.soon(700);
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
-    for (const ws of this.ctx.getWebSockets()) {
+    if (request.method === "GET") return json(await this.people());
+    const body = (await request.json().catch(() => ({}))) as { hook?: string; sig?: string; c?: number; d?: string };
+    if (action === "fuera") {
+      for (const ws of this.open()) if (this.who(ws).c === body.c && this.who(ws).d !== body.d) ws.close(4005, "out");
+      return json({ ok: true });
+    }
+    if (body.hook && body.hook !== (await this.ctx.storage.get("hook"))) await this.ctx.storage.put("hook", body.hook);
+    if (body.sig) {
+      if (body.sig === (await this.ctx.storage.get("sig"))) return json({ ok: true, same: true });
+      await this.ctx.storage.put("sig", body.sig);
+    }
+    for (const ws of this.open()) {
       try {
         ws.send("changed");
       } catch {
@@ -173,9 +233,33 @@ export class Lobby {
     }
     return json({ ok: true });
   }
+
+  /** Alguien entró, se fue o se le acabó la espera: Ohara acomoda las mesas. */
+  async alarm() {
+    const now = Date.now();
+    const gone = Object.fromEntries(Array.from(await this.seen()).filter(([, at]) => now - at < LOBBY_AWAY_MS));
+    await this.ctx.storage.put("gone", gone);
+    const next = Math.min(...Object.values(gone).filter((at) => now - at >= LOBBY_BLIP_MS).map((at) => at + LOBBY_AWAY_MS));
+    if (Number.isFinite(next)) await this.ctx.storage.setAlarm(Math.max(next, now + 1000));
+    const hook = await this.ctx.storage.get<string>("hook");
+    if (!hook) return;
+    await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.env.JUEGOS_SECRET}` }, body: JSON.stringify({ op: "gente" }), signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  }
+
   webSocketMessage() {}
-  webSocketClose(ws: WebSocket) {
+  private async left(ws: WebSocket) {
+    const { c } = this.who(ws);
+    if (!c) return;
+    const gone = (await this.ctx.storage.get<Record<string, number>>("gone")) ?? {};
+    await this.ctx.storage.put("gone", { ...gone, [c]: Math.max(gone[c] ?? 0, this.seenAt(ws)) });
+    await this.soon(LOBBY_BLIP_MS);
+  }
+  async webSocketClose(ws: WebSocket) {
     ws.close();
+    await this.left(ws);
+  }
+  async webSocketError(ws: WebSocket) {
+    await this.left(ws);
   }
 }
 
@@ -289,10 +373,10 @@ export class Mesa {
     return json({ ...this.summary(), keys: this.room.seats.map((s) => s.k) });
   }
 
-  /** Arma la mesa o le cambia lugares, solo antes de empezar. */
+  /** Arma la mesa o le cambia lugares, solo antes de empezar. Puede estar vacía: se va llenando con quien entra a la sala. */
   private async setup(body: any): Promise<Response> {
     const rules = GAMES[body?.game];
-    if (!rules || !Array.isArray(body.seats) || body.seats.length < rules.MIN || body.seats.length > rules.MAX) return json({ error: "Mesa inválida." }, 400);
+    if (!rules || !Array.isArray(body.seats) || body.seats.length > rules.MAX) return json({ error: "Mesa inválida." }, 400);
     if (this.room && this.room.status !== "waiting") return json({ error: "La partida ya empezó." }, 409);
     const keep = <T>(all: Record<string, T> = {}) => Object.fromEntries(Object.entries(all).filter(([k]) => body.seats.some((s: Seat) => s.k === k)));
     this.room = { locks: keep(this.room?.locks), came: keep(this.room?.came), id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, options: body.options, auto: body.auto === true, status: "waiting", places: null, saved: false, tries: 0, error: null };

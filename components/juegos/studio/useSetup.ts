@@ -6,7 +6,7 @@ import type { chestsOnAir } from "@/lib/chests/obs";
 export type GamesOnAir = NonNullable<Awaited<ReturnType<typeof chestsOnAir>>>;
 type Setup = { settings: ChestSettings; onAir: GamesOnAir | null };
 
-/** Ajustes de los juegos y cómo salen en OBS: «Reglas» y «En el stream». Se ve el cambio al instante y se guarda solo. */
+/** Ajustes de los juegos y cómo salen en OBS. Se ve el cambio al instante y se guarda solo. */
 export function useSetup() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export function useSetup() {
     setup,
     error,
     save: (patch: Partial<ChestSettings>) => send((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }), { op: "settings", ...patch }),
-    obs: (patch: Partial<Pick<GamesOnAir, "auto" | "sound" | "box">> & { playId?: null }) =>
+    obs: (patch: Partial<Pick<GamesOnAir, "follow" | "sound" | "box">> & { playId?: null }) =>
       send((prev) => ({ ...prev, onAir: prev.onAir && { ...prev.onAir, ...patch, ...("playId" in patch ? { tableId: null } : {}) } }), { op: "obs", ...patch }),
   };
 }

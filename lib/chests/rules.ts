@@ -1,9 +1,9 @@
 /**
  * Juegos de Ohara chan — lo que comparten el servidor, la web pública y Studio (puro).
  *
- * Una partida (`ChestPlay`) sin jugar es un TURNO: lo trae sola cada compra de la fila del live (dueño 2026-12-27: «no necesito prender
- * ningún juego ni dar fichas») y sirve para el juego que esté abierto, en ese live (lib/chests/turns.ts). Hay juegos de una persona («Los
- * dos cofres», «El expreso del tesoro») y de mesa, para varios a la vez (`table`: «Ohara chan dice»; lib/chests/tables.ts).
+ * Una FICHA = una partida (`ChestPlay`) sin jugar (dueño 2026-12-27): la trae cada sobre que se compra en el live, sirve para cualquier juego,
+ * se guarda para otros lives y vence a los 30 días. Se gasta cuando empieza el juego. Hay juegos de una persona («Los dos cofres», «El
+ * expreso del tesoro») y de mesa, para varios a la vez (`table`). Quién juega y cuándo: lib/chests/sala.ts.
  *
  * «Los dos cofres»: cada ronda hay dos y uno trae la llave; el primero vacío termina la partida. Un juego de una persona lo gana
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
@@ -71,6 +71,11 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
 };
 export const GAME_KEYS = Object.keys(GAMES) as GameKey[];
 export const isTableGame = (game: GameKey): game is TableGameKey => Boolean(GAMES[game].table);
+/** Para cuántas personas puede ser una mesa. */
+export const sizesOf = (game: GameKey) => {
+  const table = GAMES[game].table;
+  return table ? Array.from({ length: table.max - table.min + 1 }, (_, i) => table.min + i) : [1];
+};
 
 /**
  * Berries por jugar, los de verdad (dueño 2026-12-26: «que en ningún juego puedas ganar infinitas», 50 el primer lugar). Todos con tope:
@@ -98,8 +103,9 @@ export function berriesFor(game: GameKey, list: number[], { place, keys }: { pla
   if (isTableGame(game)) return place ? (list[place - 1] ?? 0) : 0;
   return game === "tren" ? Math.min(keys, list[0] ?? 0) : Math.min(keys * (list[0] ?? 0), list[1] ?? 0);
 }
-/** El desempate solo decide y un link sin usuario lo puede tener cualquiera: esos no dan Berries. */
-export const givesBerries = (source: string) => source !== "tiebreak" && source !== "link";
+/** Solo lo que gastó una ficha da Berries: ni desempates, ni links sin usuario, ni juegos rápidos regalados. */
+export const FICHA_SOURCES = ["purchase", "extra"];
+export const givesBerries = (source: string) => FICHA_SOURCES.includes(source);
 /**
  * Dificultad: la MISMA forma en todos los juegos (dueño 2026-12-26: «que todos tengan una estructura similar… varios niveles»).
  * 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo, y «Los dos cofres» además 0 = Clásico (2 cofres, 50/50). Cada partida guarda la suya
@@ -333,12 +339,11 @@ export const CHEST_MODELS: { value: ChestModel; label: string }[] = [
 ];
 export const isChestModel = (value: unknown): value is ChestModel => value === "nueva" || value === "primera";
 
-/** purchase = compra · extra = la dio el dueño · tiebreak = desempate · link = link sin usuario (dueño 2026-12-26). */
-export type ChestSource = "purchase" | "extra" | "tiebreak" | "link";
-/** Las que da el dueño y los links se juegan a cualquier hora; las de compra, solo durante el live (dueño 2026-12-26). */
-export const playsAnytime = (source: string) => source !== "purchase";
+/** purchase = la trajo una compra · extra = la dio el dueño · gift = juego rápido sin gastar ficha · tiebreak = desempate · link = link sin usuario. */
+export type ChestSource = "purchase" | "extra" | "gift" | "tiebreak" | "link";
+/** Se abren cuando sea, sin que la sala las llame. Una ficha se juega cuando a su mesa le toca. */
+export const playsAnytime = (source: string) => source === "link" || source === "tiebreak";
 export type ChestStatus = "READY" | "PLAYING" | "DONE";
-export const isGiftSource = (value: unknown): value is "extra" | "tiebreak" => value === "extra" || value === "tiebreak";
 
 /**
  * Una ronda: qué cofre tocó (0 = el de la izquierda), dónde estaba la llave y cuántos segundos lo pensó. Con cofres que se revuelven,
@@ -369,9 +374,6 @@ export const normalizeCode = (raw: unknown) => {
   const code = String(raw ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   return code.length === CODE_LENGTH ? code : null;
 };
-/** Lo que se pegó en el campo: solo el código o el mensaje completo de Palmstreet, que lo trae adentro. */
-export const codeInText = (text: string) => normalizeCode(text) ?? normalizeCode(text.toUpperCase().match(/\b[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}\b/)?.[0]);
-export const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
 /** Entrar desde el chat de Palmstreet (lib/chests/door.ts). */
 export const DOOR_COMMAND = "!jugar";
@@ -392,10 +394,23 @@ export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false
 export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>
   `${page(game)}#prueba=1&d=${levelOf(game, options)}${game === "tren" ? `&n=${route}&modo=${options.tren.mode}` : game === "cofres" ? `&m=${model}` : ""}`;
 
-/** Partidas por unidad: el paquete da una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
+/** Fichas por unidad: una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
 export function playsPerUnit(productName: string) {
   const packs = Number(/(?:^|\()\s*(\d{1,2})\s*sobres?\b/i.exec(productName)?.[1] ?? 1);
   return Math.min(10, Math.max(1, packs));
+}
+/** Cuánto dura guardada una ficha. */
+export const FICHA_DAYS = 30;
+export const fichaEnds = (createdAt: Date) => new Date(createdAt.getTime() + FICHA_DAYS * 24 * 3600_000);
+/** El mismo producto aunque cambien mayúsculas o espacios. */
+export const productKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+/**
+ * ¿Este producto da ficha? (dueño 2026-12-27): los que dicen «sobre» o «ficha»; los demás («EB05», «OP18»…) si él los prende en
+ * Studio → Juegos → Fichas (`products`). Mystery Pack nunca, salvo que lo prenda.
+ */
+export function givesFicha(productName: string, products: Record<string, boolean> = {}) {
+  const key = productKey(productName);
+  return products[key] ?? (/sobre|ficha/.test(key) && !/m[iy]ster/.test(key));
 }
 
 /** Sigue con la página abierta (los cofres laten cada 15 s; el tren, cada segundo). */
@@ -487,10 +502,10 @@ export function fitGameBox(raw: unknown): GameBox {
   const height = Math.min(OVERLAY_SIZE.height, Math.max(GAME_BOX_MIN.height, read("height")));
   return { width, height, x: Math.min(OVERLAY_SIZE.width - width, Math.max(0, read("x"))), y: Math.min(OVERLAY_SIZE.height - height, Math.max(0, read("y"))) };
 }
-/** Lo que guarda la escena "chests" del overlay (`visible` = hay una partida en pantalla). */
+/** Lo que guarda la escena "chests" del overlay (`visible` = hay una partida puesta). */
 export type ChestsOnAir = {
-  /** Cada partida que empieza sale sola, una tras otra. */
-  auto: boolean;
+  /** Sigue a la sala: el juego sale solo al empezar y se quita al terminar. */
+  follow: boolean;
   sound: boolean;
   box: GameBox;
   playId: number | null;
@@ -499,16 +514,14 @@ export type ChestsOnAir = {
   watch: string | null;
   game: GameKey;
   name: string;
-  /** Salió sola: si la persona se va a media partida, deja su lugar a la que sigue. */
-  queued: boolean;
-  /** Hasta qué inicio de partida ya salieron: la siguiente es la primera que empezó después. */
-  cursor: string | null;
+  /** Ya se está cargando, pero no se ve: la mesa todavía no empieza. */
+  hold: boolean;
 };
 export function readOnAir(raw: unknown): ChestsOnAir {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const id = (value: unknown) => (Number.isInteger(value) && (value as number) > 0 ? (value as number) : null);
   return {
-    auto: r.auto === true,
+    follow: r.follow !== false,
     sound: r.sound !== false,
     box: fitGameBox(r.box),
     playId: id(r.playId),
@@ -516,27 +529,23 @@ export function readOnAir(raw: unknown): ChestsOnAir {
     watch: typeof r.watch === "string" ? r.watch : null,
     game: gameOf(r.game),
     name: typeof r.name === "string" ? r.name : "",
-    queued: r.queued === true,
-    cursor: typeof r.cursor === "string" ? r.cursor : null,
+    hold: r.hold === true,
   };
 }
-/** El aviso «¡Les toca!» (lib/chests/notice.ts): a quién se llama o, sin nadie, la invitación a jugar. */
+/** El aviso de los juegos en el stream (lib/chests/notice.ts): la invitación a entrar o «¿Quién juega?». */
 export const GAME_NOTICE_SCENE_ID = "gamecall";
+export const SALA_URL = "oharatcg.com/jugar";
 export type GameNoticeOnAir = {
-  /** Sale solo al darles acceso. */
-  auto: boolean;
-  game: GameKey;
-  people: { name: string; avatar: string | null }[];
+  /** El dueño lo dejó puesto. */
+  pinned: boolean;
+  /** Un juego rápido para los más rápidos: cuántos lugares quedan. Sale solo mientras haya. */
+  offer: { game: GameKey; left: number; size: number } | null;
 };
 export function readNotice(raw: unknown): GameNoticeOnAir {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const people = Array.isArray(r.people) ? (r.people as Record<string, unknown>[]) : [];
-  return {
-    auto: r.auto !== false,
-    game: gameOf(r.game),
-    people: people.slice(0, 8).flatMap((p) => (typeof p?.name === "string" ? [{ name: p.name, avatar: typeof p.avatar === "string" ? p.avatar : null }] : [])),
-  };
+  const offer = (r.offer && typeof r.offer === "object" ? r.offer : null) as Record<string, unknown> | null;
+  return { pinned: r.pinned === true, offer: offer && isGameKey(offer.game) ? { game: offer.game, left: Number(offer.left) || 0, size: Number(offer.size) || 1 } : null };
 }
 /** El juego dentro del overlay: sin botones, avisa cuando está listo y cuando terminó. */
-export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "tableId" | "watch" | "game" | "sound" | "queued">) =>
-  `${onAir.tableId ? tableHref(onAir.game, onAir.watch ?? "") : `${page(onAir.game)}#ver=${onAir.playId}`}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}${onAir.queued ? "&q=1" : ""}`;
+export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "tableId" | "watch" | "game" | "sound">) =>
+  `${onAir.tableId ? tableHref(onAir.game, onAir.watch ?? "") : `${page(onAir.game)}#ver=${onAir.playId}`}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}`;

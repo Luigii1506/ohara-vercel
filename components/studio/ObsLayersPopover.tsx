@@ -133,7 +133,7 @@ export default function ObsLayersPopover({
   chatOnScreen?: boolean;
   onToggleChat?: () => void;
   /** Juegos de Ohara chan: salen solas al jugar, y de quién es la que se ve ahora. */
-  chests?: { auto: boolean; name: string };
+  chests?: { follow: boolean; on: boolean };
   onToggleChests?: () => void;
   /** El aviso «¡Les toca!» / la invitación a jugar. */
   gameNotice?: boolean;
@@ -158,7 +158,7 @@ export default function ObsLayersPopover({
     (colorBreakActive ? 1 : 0) +
     (wordGameActive ? 1 : 0) +
     (chatOnScreen ? 1 : 0) +
-    (chests?.name ? 1 : 0) +
+    (chests?.on ? 1 : 0) +
     (gameNotice ? 1 : 0);
 
   const position =
@@ -412,8 +412,8 @@ export default function ObsLayersPopover({
             <SwitchRow
               icon={Gamepad2}
               label="Juego de Ohara chan"
-              sub={chests.name ? `Se ve la partida de @${chests.name}` : chests.auto ? "Sale sola cuando alguien juegue" : "Oculto"}
-              checked={chests.auto || Boolean(chests.name)}
+              sub={chests.on ? "Se ve ahorita" : chests.follow ? "Sale solo al empezar cada mesa" : "Oculto"}
+              checked={chests.follow || chests.on}
               disabled={actionLoading === "chests-auto"}
               onToggle={onToggleChests}
             />
@@ -421,8 +421,8 @@ export default function ObsLayersPopover({
           {onToggleGameNotice ? (
             <SwitchRow
               icon={Megaphone}
-              label="Aviso del juego"
-              sub={gameNotice ? "Se ve a quién le toca y cómo entrar" : "Oculto"}
+              label="Cómo entrar a jugar"
+              sub={gameNotice ? "Se ve «oharatcg.com/jugar»" : "Oculto"}
               checked={gameNotice}
               disabled={actionLoading === "game-notice"}
               onToggle={onToggleGameNotice}

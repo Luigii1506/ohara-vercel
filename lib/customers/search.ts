@@ -5,7 +5,7 @@ import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { foldName, nameRank } from "./names";
 
 /**
- * Buscar a CUALQUIER persona por su nombre, directo en la base con cada letra (etiqueta del live, fichas y tandas de los juegos, Berries,
+ * Buscar a CUALQUIER persona por su nombre, directo en la base con cada letra (etiqueta del live, fichas y mesas de los juegos, Berries,
  * «Vendida a…»). Encuentra por el @ de hoy, por los que tuvo antes, por el nombre de su ficha o de su cuenta web, y también a quien solo
  * ha entrado al live (todavía sin ficha: `customerId` null; se crea al elegirlo, POST /api/admin/customers).
  */

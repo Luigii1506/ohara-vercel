@@ -3,25 +3,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { ask } from "@/components/juegos/useSala";
 import { Button } from "@/components/oh";
 import { usePush } from "@/lib/push/pushStore";
 
-/** Liga este teléfono a quien va a jugar (con su cuenta o con su código). `code: null` sin cuenta = lo desliga. */
-export async function followTurnHere(code: string | null) {
+/** Liga este teléfono a quien juega en él; si ya no es nadie, lo desliga. */
+export async function followTurnHere() {
   if (!("serviceWorker" in navigator)) return false;
   const reg = await navigator.serviceWorker.getRegistration();
   const endpoint = (await reg?.pushManager?.getSubscription())?.endpoint;
   if (!endpoint) return false;
-  const res = await fetch("/api/juegos/avisar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, endpoint }) });
-  return res.ok && ((await res.json()) as { ok: boolean }).ok;
+  return (await ask<{ ok: boolean }>({ endpoint }, "/api/juegos/avisar")).ok;
 }
 
 /** En la fila: «Avísame cuando me toque». Solo pide lo del juego: las novedades siguen siendo aparte, en su perfil. */
-export function TurnAlert({ code }: { code: string | null }) {
+export function TurnAlert() {
   const { tx } = useI18n();
   const { support, subscribed, busy, error, enable } = usePush();
   const [on, setOn] = useState(false);
-  const follow = useCallback(() => followTurnHere(code).then(setOn, () => setOn(false)), [code]);
+  const follow = useCallback(() => followTurnHere().then(setOn, () => setOn(false)), []);
   useEffect(() => {
     if (support === "ready" && subscribed) void follow();
   }, [support, subscribed, follow]);

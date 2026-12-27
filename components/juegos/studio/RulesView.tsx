@@ -4,23 +4,21 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Heart, Play } from "lucide-react";
 import { useSetup } from "@/components/juegos/studio/useSetup";
-import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput, StudioPage, StudioSegmented } from "@/components/studio/ui";
+import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
 import { CHEST_MODELS, GAMES, GAME_KEYS, MAX_BERRIES, TREN_MODES, demoHref, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type TableGameKey } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
- * Studio → Juegos → Reglas (dueño 2026-12-25; misma forma para todos desde 2026-12-26): Dificultad → Cómo se juega (lo propio del juego) →
+ * Las reglas de un juego (dueño 2026-12-25; misma forma para todos desde 2026-12-26): Dificultad → Cómo se juega (lo propio del juego) →
  * Kamikaze (los de mesa) → Berries. Todo se guarda solo.
  */
-export default function RulesClient() {
+export function RulesView({ game }: { game: GameKey }) {
   const { setup, error, save } = useSetup();
-  const [chosen, setChosen] = useState<GameKey | null>(null);
   const [demo, setDemo] = useState<string | null>(null);
-  if (!setup) return <StudioPage>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</StudioPage>;
+  if (!setup) return error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />;
 
   const { settings } = setup;
-  const game = chosen ?? settings.game;
   const dice = settings.options.dice;
   const setDice = (patch: Partial<DiceOptions>) => void save({ options: { ...settings.options, dice: { ...dice, ...patch } } });
   const level = levelOf(game, settings.options);
@@ -31,26 +29,17 @@ export default function RulesClient() {
   const start = (
     <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
       <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
-      <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
+      <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la mesa." onClick={() => setDice({ auto: true })} />
     </Choice>
   );
 
   return (
-    <StudioPage>
-      <StudioSegmented
-        className="max-w-full self-start overflow-x-auto"
-        value={game}
-        onChange={(next) => {
-          setChosen(next);
-          setDemo(null);
-        }}
-        options={GAME_KEYS.map((value) => ({ value, label: GAMES[value].name.es }))}
-      />
+    <>
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[18px]">
           <StudioCard>
-            <StudioCardHeader title={game === "tren" ? `Dificultad · ${TREN_MODES.find((m) => m.value === tren.mode)?.label}` : "Dificultad"} description={isTableGame(game) ? "Vale desde la siguiente tanda." : "Vale para las partidas que empiecen después."} />
+            <StudioCardHeader title={game === "tren" ? `Dificultad · ${TREN_MODES.find((m) => m.value === tren.mode)?.label}` : "Dificultad"} description={isTableGame(game) ? "La que usan tus mesas, salvo la que tenga la suya." : "Vale para las partidas que empiecen después."} />
             <div className="p-4">
               <Choice label="Qué tan difícil" columns={levels.length > 4 ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"}>
                 {levels.map((option) => (
@@ -144,7 +133,7 @@ export default function RulesClient() {
                   </Choice>
                   <p className="text-sm text-st-text">
                     {GAMES.tren.hint.es} Qué tan difícil es la vía dorada se elige junto a las cartas, en{" "}
-                    <Link href="/studio/juegos/cartas" className="font-semibold text-st-ink underline underline-offset-2">
+                    <Link href="/studio/juegos/todos?juego=tren&ver=premios" className="font-semibold text-st-ink underline underline-offset-2">
                       Premios
                     </Link>
                     .
@@ -173,7 +162,7 @@ export default function RulesClient() {
           </div>
         </StudioCard>
       </div>
-    </StudioPage>
+    </>
   );
 }
 

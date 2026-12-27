@@ -2645,7 +2645,7 @@ export default function LiveDeskClient({
   const chestsScene = state.scenes.find((s) => s.id === CHESTS_SCENE_ID);
   const chestsOnAir = readOnAir(chestsScene?.props);
   const gameNotice = state.scenes.some((s) => s.id === GAME_NOTICE_SCENE_ID && s.visible);
-  const chestsLayer = { auto: chestsOnAir.auto, name: chestsScene?.visible ? chestsOnAir.name : "" };
+  const chestsOn = Boolean(chestsScene?.visible) && !chestsOnAir.hold;
   const obsLayersControl = (
     <ObsLayersPopover
       liveCard={liveCard}
@@ -2669,8 +2669,8 @@ export default function LiveDeskClient({
       onToggleWordGame={() => void runAction({ action: "word_active", active: !state.wordGame?.active }, "word-active")}
       chatOnScreen={chatOnScreen}
       onToggleChat={() => void runAction({ action: "chat_visible", visible: !chatOnScreen }, "chat-visible")}
-      chests={chestsLayer}
-      onToggleChests={() => void runAction({ action: "chests_auto", auto: !(chestsLayer.auto || chestsLayer.name) }, "chests-auto")}
+      chests={{ follow: chestsOnAir.follow, on: chestsOn }}
+      onToggleChests={() => void runAction({ action: "chests_auto", auto: !(chestsOnAir.follow || chestsOn) }, "chests-auto")}
       gameNotice={gameNotice}
       onToggleGameNotice={() => void runAction({ action: "game_notice", show: !gameNotice }, "game-notice")}
       queue={streamQueue}

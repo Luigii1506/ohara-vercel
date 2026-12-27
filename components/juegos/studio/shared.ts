@@ -58,7 +58,9 @@ export const callMessage = (game: GameKey, name: string, code: string) =>
 /** Abre su chat de Palmstreet con el mensaje ya escrito (la extensión nunca lo envía) o, sin ella, lo copia. Regresa qué pasó. */
 export async function messagePerson(palmstreet: { userId: string; username: string } | null | undefined, name: string, text: string) {
   if (palmstreet && extensionCanMessage(extensionVersion()) && (await sendPalmstreetMessage({ ...palmstreet, text }))) return `Se abrió el chat de @${name} con el mensaje escrito: revísalo y presiona Enter.`;
-  await navigator.clipboard.writeText(text);
+  await navigator.clipboard.writeText(text).catch(() => {
+    throw new Error("El navegador no dejó copiar el mensaje. Toca el código para copiarlo.");
+  });
   return `Mensaje para @${name} copiado: pégalo en su chat.`;
 }
 

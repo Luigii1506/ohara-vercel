@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import QRCode from "react-qr-code";
 import { ArrowLeftRight, Check, Copy, Eye, FlaskConical, Gift, GripVertical, Heart, KeyRound, MonitorPlay, Pause, Pencil, Play, Plus, RefreshCw, SkipForward, Smartphone, Trophy, UserMinus, Users, X } from "lucide-react";
+import { CopyInvite } from "@/components/juegos/studio/CopyInvite";
 import { NameDrawer, type NameTarget } from "@/components/juegos/studio/NameDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { RemoveDrawer } from "@/components/juegos/studio/RemoveDrawer";
@@ -734,6 +735,7 @@ function OpenTable({
                       </StudioIconButton>
                     </div>
                   )}
+                  {target ? <CopyInvite game={board.game} name={seat.name} code={target.code} className="w-full" /> : null}
                 </SeatRow>
               );
             })}

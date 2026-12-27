@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Bell, BellOff, Copy, Minus, Plus, X } from "lucide-react";
+import { ArrowUpRight, Bell, BellOff, Minus, Plus, X } from "lucide-react";
+import { CopyInvite } from "@/components/juegos/studio/CopyInvite";
 import { callMessage, chestApi, errorText, messagePerson, score, sinceLabel, stateLabel } from "@/components/juegos/studio/shared";
 import { PalmstreetIcon } from "@/components/live-stream/PlatformIcon";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBadge, StudioBanner, StudioButton, StudioIconButton } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { PersonBoard, PersonPlay } from "@/lib/chests/people";
-import { GAMES, formatCode, type GameKey } from "@/lib/chests/rules";
+import { GAMES, type GameKey } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
@@ -136,21 +137,9 @@ export function PersonDrawer({ id, game, liveId, onClose, onChange }: { id: numb
                 <section className="flex flex-col gap-2.5 text-[13px] text-st-text">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1">{how}</span>
-                    {person.code && !person.hasAccount ? (
+                    {person.code ? (
                       <>
-                        <button
-                          type="button"
-                          title="Copiar su código"
-                          onClick={() =>
-                            void act(async () => {
-                              await navigator.clipboard.writeText(formatCode(person.code!));
-                              return { text: "Código copiado." };
-                            })
-                          }
-                          className="inline-flex h-8 items-center gap-1.5 rounded-st-sm border border-st-border px-2.5 font-st-mono text-[13px] font-semibold text-st-ink hover:bg-st-hover"
-                        >
-                          {formatCode(person.code)} <Copy className="h-3.5 w-3.5 text-st-subtle" />
-                        </button>
+                        <CopyInvite game={game} name={person.name} code={person.code} />
                         <StudioButton size="sm" disabled={busy} onClick={() => void act(async () => ({ text: await messagePerson(person.palmstreet, person.name, callMessage(game, person.name, person.code!)) }))}>
                           <PalmstreetIcon className="h-3.5 w-3.5" /> Mandárselo
                         </StudioButton>

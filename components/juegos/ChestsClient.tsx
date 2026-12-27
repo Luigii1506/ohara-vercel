@@ -187,11 +187,6 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   };
 
   const fromLink = linkCode !== null;
-  const codeForm = (folded: boolean) => (
-    <div className="flex flex-col rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
-      <CodeForm key={linkCode ?? ""} code={linkCode} folded={folded} onEnter={enter} />
-    </div>
-  );
 
   const plays = mine?.plays ?? [];
   // Lo que puede jugar solo: su ficha del juego abierto o un desempate.
@@ -223,9 +218,14 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
         description={tx("Juegos de Ohara chan para la gente del live. Consigue una ficha comprando en el live y juega.", "Ohara chan’s games for everyone in the live. Get a token by buying in the live, then play.")}
       />
       <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start lg:gap-10">
+        {/* Siempre hasta arriba (dueño 2026-12-26: «para que la gente que entre rápido pueda escribir su código»). Ya adentro no hace falta. */}
+        {guest || turn?.table ? null : (
+          <div className="rounded-oh-card border border-oh-gold bg-oh-surface p-4 shadow-oh-card md:px-6 md:py-5 lg:col-span-2">
+            <CodeForm key={linkCode ?? ""} code={linkCode} wide onEnter={enter} />
+          </div>
+        )}
         <div id="tu-ficha" className={cn("flex min-w-0 scroll-mt-24 flex-col gap-6 lg:sticky lg:top-24 lg:order-2", !urgent && "max-lg:order-2")}>
           {admin ? <AdminNote /> : null}
-          {fromLink ? codeForm(false) : null}
           {loading ? (
             <Skeleton className="h-36 w-full rounded-oh-card" />
           ) : (
@@ -242,7 +242,6 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                 </p>
               ) : null}
               {pending.length ? <NextPlay play={pending[0]} count={pending.length} online={open.online} /> : null}
-              {fromLink || has || guest || admin ? null : codeForm(false)}
               {door ? (
                 <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-card md:p-5">
                   <ChatDoor onEnter={enter} />
@@ -269,7 +268,6 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
                   <ChestPlays plays={rest} limit={6} locked={!open.online} />
                 </section>
               ) : null}
-              {!fromLink && has && !guest ? codeForm(true) : null}
             </>
           )}
         </div>

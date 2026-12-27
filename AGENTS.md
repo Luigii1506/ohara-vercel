@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Dificultad** (`GAME_LEVELS`, `ChestGameSettings.options.levels`): 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo en todos, y «Los dos
   cofres» además 0 = Clásico (2 cofres, 50/50, el de siempre). Studio → Juegos → Reglas tiene la MISMA forma para todos: Dificultad →
   Cómo se juega (lo propio) → Berries → Qué compra da ficha. Cada partida guarda la suya al empezar (`setup`).
-  - Tren: reglas v4 (`setup.v = 4`, `setup.dif`): la v3 con la curva que se elige (`DIF[41–44]` en `tren-reglas.js`; Difícil = la v3).
+  - Tren: dos formas de jugar, cada una con SU dificultad (`options.tren = { mode, libre }`; la del Clásico = `levels.tren`; `levelOf`/`withLevel`).
   - «Ohara chan dice»: `normal` (patrón que crece, más rápido) y `extremo` (nuevo cada ronda, más largo y rápido) en `dice-reglas.js`;
     `options.dice.mode` sale del nivel. **Hay que desplegar `cloudflare-juegos`** para que la sala los conozca (sin eso, juega Difícil).
   - Cofres 1–4: 3 cofres (Fácil/Normal) o 4 (Difícil/Extremo). La llave entra en uno y se revuelven: `op: deal` de `/api/cofres` da
@@ -822,46 +822,45 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).
-- Pendiente: pasar el malo del tren a este avatar, guardar el avatar en el perfil y vender piezas en el canje de Berries.
+- Pendiente: guardar el avatar en el perfil y vender piezas en el canje de Berries.
 
 ### 🚂 El expreso del tesoro (`tren`)
 
-El **Puffing Tom** (el tren marino de Water 7; antes una ballena-tren) por tres vías: junta **berries** (son solo los puntos de la partida, NO los Berries de /perfil), 3 faroles = 3 vidas,
-zonas puerto → selva → cueva, sin final. Gana el live quien junte más berries. Y la **vía dorada** lleva a una **carta FÍSICA**.
+Rehecho completo (dueño 2026-12-26: «los cambios hicieron que el juego se vea más horrible… vuelve a hacerlo hermoso, súper jugable,
+profesional»; antes: trenes y monstruos de Meshy y Buggy flotando solo). Ohara chan maneja el **Rocketman** (el tren tiburón) por tres vías:
+**Water 7 → Little Garden → La boca de Laboon** (cada cambio de zona = un nivel), sin final. 3 faroles = 3 vidas. Gana el live quien junte
+más **berries** (10 monedas = 1; son los puntos de la partida, NO los Berries de /perfil) y la **vía dorada** lleva a una **carta FÍSICA**.
 
+- **Dos formas de jugar** (dueño 2026-12-26: «deja las dos formas y cada uno con su dificultad»). La elige el dueño en Studio → Juegos →
+  Reglas; todos en el live juegan la misma (tabla pareja). La partida la guarda al empezar (`setup.v`, `setup.dif`):
+  - **Clásico** (`v = 4`, por defecto; `tren-clasico.js`) = la jugabilidad de siempre: la vía se elige ANTES de cada cruce (cada `TRAMO` 36 m)
+    y ahí cambia; NO se salta. Lo elegido se ve: botón dorado y la franja del piso por donde va a pasar (`raya`).
+  - **Libre** (`v = 5`; `tren-reglas.js`) = cambia de vía AL INSTANTE (`HOP` 10 cuadros) y **salta** (`SALTO`; `AIRE` 38 cuadros) el Den Den
+    Mushi (flechas amarillas en el piso). «¡Por un pelo!» = +2 monedas. **Cola de Franky** = `TURBO` 4.2 s rompiendo todo y jalando monedas.
+- **Todo es de One Piece** (nada que no tenga que ver): **Den Den Mushi** dormido en la vía, **Yokozuna** (la rana de Water 7, brinca del
+  agua a la vía), el **tren de la Marina** (viene de frente, pita) y las **bombas** que Ohara chan de Buggy tira desde su **globo**. Botones,
+  deslizar, tocar un lado o flechas/espacio.
+- **Reglas**: las usan el teléfono y el servidor; `tren-reglas.js` reparte (v < 5 → `tren-clasico.js`, que también repite las partidas v1–v3
+  de antes: NO tocar). En Libre la vía se arma por filas separadas por TIEMPO y siempre hay un camino; `DIF` 1–4 (un jugador normal dura
+  ~3 / 2 / 1.5 / 1 min). Cambiar las reglas de una versión ya jugada cambia sus repeticiones: se hace una nueva.
 - **Cartas de premio** (`/studio/juegos/cartas`, `lib/chests/prizes.ts`, modelo `GamePrize` = una copia en la mano del dueño): el dueño
   las elige del catálogo; `AVAILABLE` → empieza una partida y se aparta una al azar (`HELD`; nadie más juega por esa copia) → la gana
   (`WON`, a su nombre) o regresa. Sin cartas libres la vía dorada no sale (`level` 0). «Cartas ganadas» = el registro (quién, cuándo,
   «Ver cómo la ganó»); el dueño puede anular el premio antes de empacarlo. Avisa si esa carta está a la venta en una carpeta.
-- **La ruta es más difícil** (`RUTA` en `tren-reglas.js`): 7 / 9 / 12 tramos seguidos SIN chocar, más rápido y con menos vista; un choque
-  la pierde. El dueño elige Fácil · Normal · Difícil e intentos por partida (1–3).
-- **Versión 2 de las reglas** (dueño 2026-12-26: «llega un punto donde no sube la velocidad y se hace monótono… no des tantas berries»;
-  `setup.v`, sin `v` = versión 1 y se repite igual): **niveles sin límite** (`levelOf`, cada `NIVEL` = 24 tramos: «¡Nivel N!»), la velocidad
-  sigue subiendo (`speedAt(d, 2)` suma `d / 900`), más peligros y bombardeos de Coralia, faroles más raros; la ruta suma como máximo
-  `RUTA_EXTRA`. **10 monedas = 1 berry** (`MONEDAS`; el cofre = 10 monedas; el HUD dice «7/10 · Nivel 3»). La vía dorada **vuelve aunque
-  pierda la ruta** (cada vez más lejos y 2 tramos más larga) mientras le queden faroles; ganada = ya no (una carta por partida). En v2 ya no
-  hay «Intentos por partida» en Studio (`prizeChances` se guarda pero no se usa).
-- **Versión 3** (dueño 2026-12-26: «debe ser difícil, no jugar eternamente»; la de las partidas nuevas): misma idea con la curva
-  empinada de `DIF[3]` en `tren-reglas.js` (nivel cada 16 tramos, velocidad `d / 420`: ~46 a los 3 min, ~65 a los 5 min; casi siempre 2
-  peligros por tramo, más trenes de frente, Coralia casi sin descanso, faroles cada vez más raros). Para ajustar: una versión NUEVA en
-  `DIF` + `VERSION` (cambiar una que ya se jugó cambia sus repeticiones).
+- **La ruta de la carta** (`RUTA`; Clásico 7 / 9 / 12 tramos, Libre 22 / 32 / 44 filas): tormenta, bombas y Buggy con la carta; un choque la
+  pierde y la vía dorada vuelve más adelante, un poco más larga, mientras queden faroles. Una carta por partida.
 - **La ganada va a Pedidos → Empaque** como venta `game:<GamePrize.id>` (canal «Juego», sin monto). NO es compra (`isPurchase` en
   `lib/sales/packing.ts`): no da Berries, no cuenta en números ni en «Tus compras». Orden cancelada = la carta regresa si no se empacó.
 - **El servidor decide** (`lib/chests/tren.ts`, `POST /api/juegos/tren`): da la semilla, el teléfono solo manda QUÉ movió y CUÁNDO, y aquí
-  se repite la partida entera con el MISMO `public/juegos/tren/tren-reglas.js`. **Ese archivo es de los dos**: solo sumas, restas,
-  multiplicar, dividir, `floor/abs/min/max/imul` (nada de `sin`/`pow`: cambian entre navegadores); cambiar las reglas cambia las
-  repeticiones viejas. No se puede ir más rápido que el reloj; una partida abierta en otro lado pierde su lugar (`seat`); recargar cuesta
-  un farol; 15 min sin volver = se cierra. Límite: el teléfono conoce la semilla, así que alguien técnico podría hacer un bot; por eso
-  está «Ver cómo la ganó» antes de mandar la carta.
-- Escenarios y piezas: Blender en `ohara-juego-prototipo/blender/tren.py` (`.glb` + luz horneada en `.webp`). Usa `chan.js` y `chan2.glb` de
-  `public/juegos/cofres/`.
-- **Lo de One Piece** (dueño 2026-12-26, modelos de Meshy, SOLO se ven: reglas, servidor y repeticiones iguales; los nombres internos siguen
-  siendo `cangrejo`/`roca`/`bruja`/`coralia`): el tren es el **Puffing Tom** (`op-tren.glb`, Ohara chan en la plataforma de atrás); los
-  trenes de frente son el mismo Puffing Tom con los colores de la Marina (`repaint`); las rocas son **Reyes Marinos** que salen del agua
-  (`op-rey.glb`); la bruja Coralia ahora es **Ohara chan disfrazada de Buggy** (segunda `chan2.glb` sin el sombrero de paja + `piezas/pelo_buggy.glb`
-  + nariz roja), vuela (fruta Bara Bara) y lanza las bombas; su barco, el **Big Top** (`op-barco.glb`), la sigue a lo lejos (no en la cueva).
-  Dónde va cada cosa: constantes `TOM`, `SEAT`, `LAMPS`, `SHIP`, `WIG`, `NOSE`… arriba de `tren.js`. Las piezas nuevas pasan por `bendAll`
-  (si no, a lo lejos flotan sobre la vía curva).
+  se repite la partida entera con el MISMO `tren-reglas.js`: solo sumas, restas, multiplicar, dividir, `floor/abs/min/max/imul` (nada de
+  `sin`/`pow`: cambian entre navegadores). No se puede ir más rápido que el reloj; una partida abierta en otro lado pierde su lugar (`seat`);
+  recargar cuesta un farol; 15 min sin volver = se cierra. Límite: el teléfono conoce la semilla, así que alguien técnico podría hacer un
+  bot; por eso está «Ver cómo la ganó» antes de mandar la carta.
+- **Lo que se ve**: `mundo.js` = TODO en código (Rocketman, tren de la Marina, Yokozuna, Den Den Mushi, bomba, globo, monedas, cielo, mar, fondos,
+  humo y golpes; `pinta` = pintura de caricatura, `contorno` = tinta negra, `bend` = la vía curva). `tren.js` = control, cámara y partida. Los
+  escenarios (`tren-puerto/selva/cueva.glb` + luz horneada `.webp`) son de Blender (`ohara-juego-prototipo/blender/tren.py`). Ohara chan y
+  Buggy salen de `motor/avatar.js` (avatar por piezas). El humo se encoge cerca de la cámara: nunca tapa la vía.
+- Probar: `/juegos/tren/index.html#prueba=1&modo=clasico&d=2&n=1` (`modo` clasico | libre, `d` dificultad, `n` ruta de la carta, `&seed=` la misma vía).
 
 ### 🗝️ Los dos cofres (`cofres`)
 

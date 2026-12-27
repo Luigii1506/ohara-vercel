@@ -1,122 +1,189 @@
-// Reglas de «El expreso del tesoro», sin nada de dibujo. Misma semilla + mismos movimientos = misma partida: el servidor
-// la repite para saber cuántos berries juntó y si de verdad se ganó la carta, y el live la ve igual.
-// Versión 2 (dueño 2026-12-26: «llega un punto donde no sube la velocidad y se hace monótono… y no des tantas berries»):
-// niveles sin límite (cada NIVEL tramos: más rápido, más peligros, menos faroles), 10 monedas = 1 berry y la vía dorada
-// vuelve aunque pierdas la ruta (más larga cada vez). Una partida guardada sin `v` es de la versión 1 y se repite igual.
-// Versión 3 (dueño 2026-12-26: «debe ser difícil, no jugar eternamente»): lo mismo con la curva mucho más empinada (DIF[3]).
-// Versión 4 (dueño 2026-12-26: «todos con varios niveles de dificultad»): las reglas de la 3 y el dueño elige la curva en Studio
-// (`dif` 1 Fácil · 2 Normal · 3 Difícil = la de la v3 · 4 Extremo). Va en `setup.dif`.
-export const DT = 1 / 60, LANE = 2.5, TRAMO = 36, CRUCE = 10, CHOQUE = 24, VIDAS = 3, ZONA = 12; // tramos por zona
-export const NOMBRES = ["puerto", "selva", "cueva"];
+// Reglas de «El expreso del tesoro», sin nada de dibujo. Misma semilla + mismos movimientos = misma partida: el servidor la repite para
+// saber cuántos berries juntó y si de verdad se ganó la carta, y el live la ve igual. SOLO sumas, restas, multiplicar, dividir y
+// floor/abs/min/max/imul (sin/pow/sqrt cambian entre navegadores). Cambiar algo aquí cambia las repeticiones: se hace una versión nueva.
+//
+// Dos formas de jugar (dueño 2026-12-26: «deja las dos formas y cada una con su dificultad»):
+//   CLASICO (versión 4, tren-clasico.js): la vía se elige antes de cada cruce y ahí cambia. Ahí mismo viven las versiones 1 a 3, de antes.
+//   LIBRE (versión 5, este archivo): el tren cambia de vía AL INSTANTE con un brinco y también salta.
+//   · Movimientos: −1 izquierda · 1 derecha · SALTO brinca · SALIDA se salió de la página a media partida (cuesta un farol).
+//   · La distancia se arma por FILAS de tres vías. Siempre hay un camino (`path`) que se mueve máximo una vía entre fila y fila; en él solo
+//     puede haber algo bajo (`tope`) que se brinca, y nunca dos brincos más seguidos de lo que tarda uno.
+//   · Lo que separa una fila de otra es TIEMPO, no distancia: así la velocidad se siente y la dificultad la decide la curva (`DIF`).
+//   · Cola (Rocketman): TURBO segundos rompiendo todo lo que estorba y jalando las monedas de las tres vías.
+import * as V from "./tren-clasico.js";
+export const DT = 1 / 60, LANE = 2.5, VIDAS = 3, SALIDA = 9, SALTO = 2, CLASICO = 4, LIBRE = 5, MONEDAS = 10;
+/** Cuadros: cambiar de vía · en el aire · qué tan antes vale pedir el siguiente brinco. ALTO = lo más alto (metros). */
+export const HOP = 10, AIRE = 38, ANTES = 10, ALTO = 2.2, TURBO = 4.2;
+const CABE = 1.15, BAJO = 0.8; // de cerca de cuánto pega (metros a los lados) y qué tan alto hay que ir para librar lo bajo
+/** Qué tan largo es cada estorbo sobre la vía (antes de `at`, después de `at`). */
+const LARGO = { tope: [0.5, 0.5], roca: [1, 1], cangrejo: [0.6, 2.6], bomba: [0.7, 0.7] };
 /**
- * La ruta de la carta (lleva un premio de verdad). len: tramos seguidos sin chocar · boost: cuánto más rápido · see: hasta
- * dónde se ve en la tormenta · late: qué tantos peligros caen a última hora.
- */
-export const RUTA = { 1: { len: 7, boost: 1.45, see: 92, late: 0.2 }, 2: { len: 9, boost: 1.75, see: 68, late: 0.45 }, 3: { len: 12, boost: 2, see: 56, late: 0.7 } };
-const PRIMERA = 9, OTRA = 14; // en qué tramo sale la primera vía dorada y cada cuántos vuelve
-export const SALIDA = 9; // en el registro: salió de la página a media partida
-/** Versión de las reglas para las partidas nuevas (va en su `setup.v`). */
-export const VERSION = 4;
-/** Monedas por berry · cuánto más rápido va la ruta como máximo (v2 en adelante). */
-export const MONEDAS = 10, RUTA_EXTRA = 16;
-/**
- * Cómo se pone difícil cada versión (L = nivel − 1). nivel: tramos por nivel · vel: la velocidad suma d / vel · two/zero: más
- * tramos con 2 peligros y menos sin ninguno · crab: más trenes de frente · rest/restRand/witch: Coralia descansa menos y bombardea
- * más · heal: los faroles salen cada vez más separados y menos seguido.
+ * Dificultad que elige el dueño: vel = [al salir, cuánto sube, qué tan lejos llega, sin límite] · gap = segundos entre filas [al salir, al
+ * final, qué tan lejos] · lleno = qué tan seguido se tapan las otras dos vías [al salir, al final] · mueve = qué tan seguido cambia el camino
+ * · salta = brincos obligados · farol/cola = metros entre uno y otro.
  */
 const DIF = {
-  2: { nivel: 24, vel: 900, two: 0.025, twoMax: 0.85, zero: 0.01, crab: 0.01, crabMax: 0.75, rest: 4, restRand: 5, witch: 4, witchMax: 4, heal: 2, healMaxL: 13, healDrop: 0.02, healMin: 0.15 },
-  3: { nivel: 16, vel: 420, two: 0.05, twoMax: 0.92, zero: 0.02, crab: 0.025, crabMax: 0.85, rest: 2, restRand: 3, witch: 2, witchMax: 7, heal: 4, healMaxL: 25, healDrop: 0.035, healMin: 0.05 },
-  // v4: la curva que elige el dueño (41 Fácil · 42 Normal · 43 Difícil · 44 Extremo).
-  41: { nivel: 24, vel: 900, two: 0.025, twoMax: 0.85, zero: 0.01, crab: 0.01, crabMax: 0.75, rest: 4, restRand: 5, witch: 4, witchMax: 4, heal: 2, healMaxL: 13, healDrop: 0.02, healMin: 0.15 },
-  42: { nivel: 20, vel: 600, two: 0.035, twoMax: 0.88, zero: 0.015, crab: 0.015, crabMax: 0.8, rest: 3, restRand: 4, witch: 3, witchMax: 5, heal: 3, healMaxL: 18, healDrop: 0.025, healMin: 0.1 },
-  43: { nivel: 16, vel: 420, two: 0.05, twoMax: 0.92, zero: 0.02, crab: 0.025, crabMax: 0.85, rest: 2, restRand: 3, witch: 2, witchMax: 7, heal: 4, healMaxL: 25, healDrop: 0.035, healMin: 0.05 },
-  44: { nivel: 12, vel: 300, two: 0.07, twoMax: 0.95, zero: 0.03, crab: 0.035, crabMax: 0.9, rest: 1, restRand: 2, witch: 1, witchMax: 8, heal: 5, healMaxL: 30, healDrop: 0.05, healMin: 0.03 },
+  1: { vel: [16, 17, 1300, 700], gap: [1.05, 0.5, 900], lleno: [0.45, 0.92], mueve: [0.5, 0.75], salta: 0.2, farol: 850, cola: 620 },
+  2: { vel: [18, 20, 1050, 480], gap: [0.88, 0.4, 720], lleno: [0.55, 0.95], mueve: [0.58, 0.82], salta: 0.24, farol: 1150, cola: 760 },
+  3: { vel: [20, 23, 850, 340], gap: [0.74, 0.33, 560], lleno: [0.65, 0.98], mueve: [0.64, 0.88], salta: 0.28, farol: 1600, cola: 900 },
+  4: { vel: [22, 27, 700, 250], gap: [0.62, 0.28, 420], lleno: [0.75, 1], mueve: [0.7, 0.92], salta: 0.32, farol: 2300, cola: 1100 },
 };
-const difOf = (v) => DIF[v] ?? DIF[2];
-/** Qué curva usa una partida: la de su versión o, desde la v4, la que eligió el dueño (`dif` 1–4). La guarda `createRun` en `s.curve`. */
-export const curveOf = (v, dif = 3) => (v >= 4 ? 40 + (dif >= 1 && dif <= 4 ? dif : 3) : v);
-export const zoneOf = (k) => Math.floor(Math.max(0, k) / ZONA) % 3;
-/** Cada cuántos tramos sube el nivel (v2 en adelante). */
-export const nivelEvery = (v) => difOf(v).nivel;
-/** v2 en adelante: nivel 1, 2, 3… sin tope. */
-export const levelOf = (k, v = 2) => 1 + Math.floor(Math.max(0, k) / difOf(v).nivel);
-/** v1 se queda casi quieta después del primer minuto; desde v2 sigue subiendo sin límite (v3 mucho más rápido). */
-export const speedAt = (d, v = 1) => 13 + (26 * d) / (d + 1700) + (v >= 2 ? d / difOf(v).vel : 0);
-const soft = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** La ruta de la carta (un premio de verdad): filas seguidas sin chocar · segundos entre filas · cuántos segundos adelante se ve. */
+export const RUTA = { 1: { filas: 22, gap: 0.48, ve: 1.5 }, 2: { filas: 32, gap: 0.38, ve: 1.15 }, 3: { filas: 44, gap: 0.31, ve: 0.95 } };
+const PRIMERA = 420, OTRA = 620, HORIZONTE = 200;
+
+/** Dónde empieza la zona (= nivel) n: 0, 432, 960, 1584… cada una más larga, porque se va más rápido. Siempre múltiplo de 48. */
+export const inicioZona = (n) => 48 * n * (n + 8);
+export const zonaEn = (d) => { let n = 0; while (inicioZona(n + 1) <= d) n++; return n; };
+const mix = ([a, b], f) => a + (b - a) * f, soft = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+export const velocidad = (d, dif = 3) => { const [a, b, c, e] = DIF[dif].vel; return a + (b * d) / (d + c) + d / e; };
+const separa = (d, dif) => { const [a, b, c] = DIF[dif].gap; return Math.max(0.23, b + ((a - b) * c) / (d + c) - d / 60000); };
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-/** level: 1–3 = hay una carta de verdad en juego; 0 = no hay (nunca sale la vía dorada). chances: veces que puede entrar a la ruta. */
-export function createRun(seed, level = 0, chances = 1, v = 1, dif = 3) {
-  const vv = v >= 4 ? 4 : v >= 3 ? 3 : v >= 2 ? 2 : 1;
-  const s = { seed, level: RUTA[level] ? level : 0, chances, v: vv, curve: curveOf(vv, dif), nivel: 1, coins: 0, rand: rng(seed), tick: 0, dist: 0, speed: 0, from: 0, to: 0, k: 0, pick: 0, lives: VIDAS, berries: 0, hurt: 0, over: false, tramos: [], witch: 0, rest: 7, open: [0, 1, 2], busy: [0, 0, 0], last: -1, calm: 0, gate: Infinity, route: null, won: false, tries: 0, events: [], log: [] };
-  if (s.level) s.gate = PRIMERA + Math.floor(s.rand() * 3); return s;
+/** level: 1–3 = hay una carta de verdad en juego; 0 = no hay (nunca sale la vía dorada). `chances` solo lo usa la versión 1. */
+export function createRun(seed, level = 0, chances = 1, v = LIBRE, dif = 3) {
+  if (!(v >= 5)) return V.createRun(seed, level, chances, v, dif);
+  const s = {
+    v: 5, seed, level: RUTA[level] ? level : 0, dif: DIF[dif] ? dif : 3, rand: rng(seed), tick: 0, dist: 0, speed: 8, over: false, events: [], log: [],
+    lane: 0, x: 0, from: 0, hop: HOP, air: -1, y: 0, wish: 0, // dónde va
+    lives: VIDAS, coins: 0, berries: 0, hurt: 0, turbo: 0, nivel: 1,
+    rows: [], next: 40, path: 1, left: 3, fig: null, since: 9, busy: [0, 0, 0], attack: 3, lamp: 500, cola: 330, // cómo se arma la vía
+    gate: Infinity, route: null, won: false, tries: 0,
+  };
+  if (s.level) s.gate = PRIMERA + Math.floor(s.rand() * 90);
+  return s;
 }
-/** Un tramo: el cambio de vía (primeros 10) y luego tres vías con berries, premios o peligros. Siempre hay salida. */
-function build(s, k) {
-  const r = s.rand, t = { k, zone: zoneOf(k), block: [null, null, null], items: [], witch: false, gate: -1, route: false }, hard = Math.min(1, k / 40); s.tramos.push(t);
-  const L = s.v >= 2 ? levelOf(k, s.curve) - 1 : 0, D = difOf(s.curve); // cuánto más difícil por nivel (0 en v1: todo queda como antes)
-  const row = (l, n, last) => { for (let i = 0; i < n; i++) t.items.push({ type: last && i === n - 1 ? last : "berry", lane: l, at: k * TRAMO + 13 + i * 3.1, got: false }); };
-  if (s.route) { // tormenta: una sola vía libre por tramo, y casi nunca la misma
-    t.route = t.witch = true; if (k === s.route.from) return t; const cfg = RUTA[s.level], f = s.route.free, moves = [f - 1, f + 1].filter((l) => l >= 0 && l < 3); s.route.free = r() < 0.2 ? f : moves[Math.floor(r() * moves.length)];
-    for (let l = 0; l < 3; l++) if (l !== s.route.free) t.block[l] = { type: r() < cfg.late ? "bomba" : r() < 0.5 ? "tope" : "roca", hit: false };
-    if (k === s.route.last) t.items.push({ type: "premio", lane: s.route.free, at: k * TRAMO + 31, got: false }); return t;
-  }
-  if (k === s.gate) { // el desvío: la vía dorada lleva a la carta; las otras, un buen montón de berries
-    t.gate = Math.floor(r() * 3); t.witch = true; s.witch = 0; s.rest = 7; s.open = [0, 1, 2]; s.busy = [0, 0, 0]; const rich = (t.gate + 1 + Math.floor(r() * 2)) % 3; row(rich, 6, "tesoro"); return t;
-  }
-  if (s.calm > 0) { s.calm--; row(1, 5); return t; }
-  let open = [0, 1, 2]; const near = s.gate - k;
-  if (k > 1) {
-    // Coralia: con cada nivel descansa menos entre bombardeos y bombardea más tramos.
-    if (s.witch > 0) { s.witch--; t.witch = true; if (!s.witch) s.rest = Math.max(3, 6 - Math.floor(L / D.rest)) + Math.floor(r() * Math.max(2, 5 - Math.floor(L / D.restRand))); } else if (--s.rest <= 0 && k % ZONA > 1 && k % ZONA < ZONA - 4 && !(near < 6)) s.witch = 4 + Math.min(D.witchMax, Math.floor(L / D.witch));
-    const two = r() < Math.min(D.twoMax, 0.25 + 0.5 * hard + D.two * L), n = k < 4 ? 1 : two ? 2 : r() < Math.max(0.02, 0.12 - D.zero * L) ? 0 : 1;
-    // Combinaciones donde, desde cualquier vía libre del tramo anterior, se llega a una libre de este.
-    const all = [[], [0], [1], [2], [0, 1], [0, 2], [1, 2]].filter((b) => b.length === n && s.open.every((a) => [0, 1, 2].some((j) => !b.includes(j) && Math.abs(a - j) < 2)));
-    const free = all.filter((b) => b.every((l) => !s.busy[l])), from = free.length ? free : all, b = from.length ? from[Math.floor(r() * from.length)] : []; open = open.filter((l) => !b.includes(l));
-    for (const l of b) {
-      let type = t.witch ? "bomba" : r() < Math.min(D.crabMax, 0.45 + 0.15 * hard + D.crab * L) ? "cangrejo" : r() < 0.5 ? "tope" : "roca";
-      if (s.busy[l] > 0 && type !== "bomba") type = "cangrejo"; // por esa vía viene un tren: ahí no puede haber algo tirado
-      if (type === "cangrejo" && near < 4) type = "roca"; // un tren no puede venir por el arco dorado
-      if (type === "cangrejo") s.busy[l] = 3; t.block[l] = { type, hit: false };
-    }
-  }
-  s.busy = s.busy.map((v) => Math.max(0, v - 1));
-  // Berries: una vía libre lleva la fila buena y las demás poquitos.
-  // Faroles: con cada nivel salen menos seguido.
-  const best = open[Math.floor(r() * open.length)], prize = k > 5 && r() < 0.14, heal = k > 8 && k - s.last > 14 + D.heal * Math.min(L, D.healMaxL) && r() < Math.max(D.healMin, 0.35 - D.healDrop * L);
-  for (const l of open) { const n = k === 0 ? 0 : l === best ? 5 + Math.floor(r() * 3) : r() < 0.5 ? 2 : 0, special = l === best ? (heal ? "farol" : prize ? "tesoro" : null) : null; if (special === "farol") s.last = k; row(l, n, special); }
-  s.open = open; return t;
-}
-/** Lo que sigue se vuelve a armar desde el tramo que viene (empieza o acaba la tormenta). */
-function rebuild(s) { s.tramos.length = s.k + 1; s.open = [0, 1, 2]; s.busy = [0, 0, 0]; s.witch = 0; s.rest = Math.max(s.rest, 5); }
-/** v1: la vía dorada vuelve solo si le quedan intentos. v2: vuelve siempre que la pierda (más lejos y más larga cada vez); ganada = ya no. */
-function endRoute(s, won) { s.route = null; s.won = won; s.gate = won ? Infinity : s.v >= 2 ? s.k + OTRA + 4 * s.tries : s.tries >= s.chances ? Infinity : s.k + OTRA; s.calm = 1; rebuild(s); s.events.push({ type: "ruta-fin", won }); }
-function lose(s) { s.lives--; s.hurt = 2.4; if (s.route) endRoute(s, false); if (s.lives <= 0) { s.over = true; s.events.push({ type: "fin" }); } }
 
-/** dir: −1 izquierda, 1 derecha. Se aplica en el siguiente cambio de vía. Volver a tocar el mismo lado lo quita. */
-export function steer(s, dir) { if (s.over) return; if (dir === SALIDA) { s.log.push([s.tick, dir]); s.events.push({ type: "salida" }); return lose(s); } if (dir && Math.abs(s.to + dir) > 1) { s.events.push({ type: "tope-lado", dir }); return; } s.pick = s.pick === dir ? 0 : dir; s.log.push([s.tick, dir]); s.events.push({ type: "palanca", dir: s.pick }); }
-export const xAt = (s, d) => { const q = d - s.k * TRAMO; return LANE * (q < CRUCE ? s.from + (s.to - s.from) * soft(q / CRUCE) : s.to); };
-/** Por dónde va a pasar, contando lo que ya eligió para el siguiente cambio. */
-export const routeAt = (s, d) => { const n = (s.k + 1) * TRAMO; return d < n ? xAt(s, d) : LANE * (s.to + s.pick * soft((d - n) / CRUCE)); };
+// ---------- Armar la vía ----------
+/** Monedas en una vía, terminando en `to`. */
+const fila = (row, s, lane, n, to, step) => { for (let i = 0; i < n; i++) row.items.push({ type: "berry", lane, at: to - (n - 1 - i) * step, y: 0, got: false }); };
+/** La figura que sigue: cuántas filas y con qué humor. */
+function figura(s, f) {
+  const r = s.rand, L = s.nivel;
+  if (--s.attack <= 0) { s.attack = Math.max(2, 5 - Math.floor(L / 3)) + Math.floor(r() * 2); return { tipo: "bombas", n: 5 + Math.min(7, L) }; }
+  const x = r();
+  if (x < 0.2) return { tipo: "zigzag", n: 4 + Math.floor(r() * (2 + f * 4)) };
+  if (x < 0.38) return { tipo: "trenes", n: 3 + Math.floor(r() * 3) };
+  if (x < 0.55) return { tipo: "brincos", n: 3 + Math.floor(r() * (1 + f * 3)) };
+  return { tipo: "suelta", n: 4 + Math.floor(r() * 3) };
+}
+function arma(s) {
+  const r = s.rand, c = DIF[s.dif], at = s.next, sp = velocidad(at, s.dif), f = at / (at + 1400), row = { at, block: [null, null, null], items: [], witch: false, gate: -1, route: false, seen: false };
+  const tapa = (l, type) => { row.block[l] = { type, hit: false }; };
+  const tira = Math.max(1.9, sp * 0.1);
+  s.rows.push(row);
+  if (s.route) { // la tormenta: una sola vía libre por fila y hay que brincar de vez en cuando
+    const q = RUTA[s.level], R = s.route; row.route = row.witch = true; R.made++; const last = R.made >= R.filas;
+    const near = [s.path - 1, s.path + 1].filter((l) => l >= 0 && l < 3); if (r() < 0.82) s.path = near[Math.floor(r() * near.length)];
+    for (let l = 0; l < 3; l++) if (l !== s.path) tapa(l, r() < 0.55 ? "bomba" : "roca");
+    s.since += q.gap; if (!last && s.since > 1 && r() < 0.28) { tapa(s.path, "tope"); s.since = 0; }
+    if (last) { row.items.push({ type: "premio", lane: s.path, at: at + 5, y: 0, got: false }); R.last = at; s.next = Infinity; return; }
+    s.next += R.sp * q.gap; return;
+  }
+  if (at >= s.gate) { // el desvío: la vía dorada lleva a la carta; otra, un cofre
+    row.gate = Math.floor(r() * 3); row.witch = true; const rich = (row.gate + 1 + Math.floor(r() * 2)) % 3; fila(row, s, rich, 5, at - tira, tira); row.items.push({ type: "tesoro", lane: rich, at, y: 0, got: false });
+    s.gate = at + OTRA; s.left = 0; s.fig = null; s.next += sp * 2; s.since = 9; return;
+  }
+  if (!s.fig || s.left <= 0) { s.fig = figura(s, f); s.left = s.fig.n; row.start = s.fig.tipo; }
+  const tipo = s.fig.tipo, gap = separa(at, s.dif); s.left--; row.witch = tipo === "bombas";
+  // El camino
+  const move = tipo === "zigzag" ? 0.95 : tipo === "brincos" ? 0.25 : mix(c.mueve, f);
+  if (r() < move) { const near = [s.path - 1, s.path + 1].filter((l) => l >= 0 && l < 3); s.path = near[Math.floor(r() * near.length)]; }
+  const lleno = tipo === "zigzag" || tipo === "brincos" ? 0.95 : mix(c.lleno, f); s.since += gap;
+  const jump = s.since > 1.05 && s.busy[s.path] <= at && r() < (tipo === "brincos" ? 0.9 : c.salta * (0.4 + f)); if (jump) { tapa(s.path, "tope"); s.since = 0; }
+  const full = jump && r() < 0.4; // de lado a lado: a fuerza se brinca
+  let any = jump;
+  for (let l = 0; l < 3; l++) if (l !== s.path) {
+    if (full) { if (s.busy[l] <= at) tapa(l, "tope"); continue; }
+    if (!(r() < lleno)) continue; any = true;
+    if (s.busy[l] > at) { if (tipo === "bombas") tapa(l, "bomba"); continue; } // por ahí viene un tren: no puede haber algo tirado
+    const x = r(), type = tipo === "bombas" ? "bomba" : x < (tipo === "trenes" ? 0.85 : 0.22 + 0.2 * f) && s.gate - at > 90 ? "cangrejo" : x < 0.72 ? "roca" : "tope";
+    if (type === "cangrejo") s.busy[l] = at + 58; tapa(l, type);
+  }
+  if (!any) { const l = (s.path + 1 + Math.floor(r() * 2)) % 3; if (s.busy[l] <= at) tapa(l, tipo === "bombas" ? "bomba" : "roca"); } // ninguna fila vacía
+  // Monedas: van por el camino y enseñan por dónde; las de una vía tapada son la tentación.
+  const n = Math.max(3, Math.min(6, Math.floor((sp * gap * 0.62) / tira)));
+  if (jump) { const w = (sp * AIRE) / 60; for (let i = 0; i < 5; i++) { const p = 0.18 + i * 0.16; row.items.push({ type: "berry", lane: s.path, at: at + (p - 0.5) * w, y: 4 * ALTO * p * (1 - p), got: false }); } }
+  else if (r() < 0.62) fila(row, s, s.path, n, at + tira, tira);
+  s.next += sp * gap * (0.94 + r() * 0.16);
+  if (s.left <= 0) { // fin de la figura: un respiro, y ahí salen los premios
+    const w = sp * (0.55 + 0.5 * (1 - f)), mid = s.next - sp * gap * 0.4 + w * 0.5, put = (type) => row.items.push({ type, lane: Math.floor(r() * 3), at: mid, y: 0, got: false });
+    s.next += w;
+    if (at > s.lamp) { put("farol"); s.lamp = at + c.farol * (1 + 0.12 * s.nivel); } else if (at > s.cola && s.gate - at > 260) { put("cola"); s.cola = at + c.cola * (0.9 + r() * 0.4); } else if (r() < 0.3) put("tesoro");
+  }
+}
+/** Lo que sigue se vuelve a armar desde más adelante (empieza o acaba la tormenta). */
+function rebuild(s, secs) { s.rows = s.rows.filter((row) => row.at <= s.dist); s.next = s.dist + s.speed * secs; s.path = s.lane + 1; s.fig = null; s.left = 0; s.since = 9; s.busy = [0, 0, 0]; s.attack = Math.max(s.attack, 2); }
+function endRoute(s, won) { s.route = null; s.won = won; s.gate = won ? Infinity : s.dist + OTRA + 160 * s.tries; rebuild(s, 2.2); s.cola = Math.max(s.cola, s.dist + 200); s.events.push({ type: "ruta-fin", won }); }
+function lose(s) { s.lives--; s.hurt = 1.9; s.turbo = 0; if (s.route) endRoute(s, false); if (s.lives <= 0) { s.over = true; s.events.push({ type: "fin" }); } }
+const gana = (s, n) => { s.coins += n; s.berries = Math.floor(s.coins / MONEDAS); };
+
+// ---------- Mover ----------
+export function steer(s, dir) {
+  if (s.v < 5) return V.steer(s, dir); if (s.over) return;
+  s.log.push([s.tick, dir]);
+  if (dir === SALIDA) { s.events.push({ type: "salida" }); return lose(s); }
+  if (dir === SALTO) { if (s.air < 0) brinca(s); else s.wish = AIRE - s.air <= ANTES ? 1 : 0; return; }
+  if (Math.abs(s.lane + dir) > 1) { s.events.push({ type: "tope-lado", dir }); return; }
+  // Por un pelo: se quitó cuando ya casi lo tenía encima.
+  if (s.hurt <= 0 && s.turbo <= 0) for (const row of s.rows) { const b = row.block[s.lane + 1], far = row.at - s.dist; if (far > 0 && far < s.speed * 0.3 && b && !b.hit && b.type !== "tope") { b.near = true; } }
+  s.from = s.x; s.lane += dir; s.hop = 0; s.events.push({ type: "cambio", dir });
+}
+function brinca(s) { s.air = 0; s.wish = 0; s.events.push({ type: "salto" }); }
+/** Metros a los lados en la distancia d (solo sirve cerca de donde va). */
+export const xAt = (s, d) => (s.v < 5 ? V.xAt(s, d) : s.x * LANE);
+export const routeAt = (s, d) => (s.v < 5 ? V.routeAt(s, d) : s.lane * LANE);
 
 export function step(s) {
-  s.events.length = 0; if (s.over) return s;
-  const slow = s.hurt > 1.5; s.tick++; const base = speedAt(s.dist, s.curve);
-  // v2: la ruta suma como máximo RUTA_EXTRA (a velocidad alta, el doble sería imposible).
-  const want = slow ? base * 0.45 : s.route ? (s.v >= 2 ? base + Math.min(base * (RUTA[s.level].boost - 1), RUTA_EXTRA) : base * RUTA[s.level].boost) : base; s.speed += (want - s.speed) * (slow ? 0.2 : 0.035); s.hurt = Math.max(0, s.hurt - DT);
-  const before = s.dist; s.dist += s.speed * DT; const k = Math.floor(s.dist / TRAMO);
-  while (s.tramos.length < k + 5) build(s, s.tramos.length);
-  if (k !== s.k) { s.k = k; s.from = s.to; s.to += s.pick; if (s.pick) s.events.push({ type: "cambio", dir: s.pick }); s.pick = 0; if (k % ZONA === 0) s.events.push({ type: "zona", zone: zoneOf(k) }); if (s.tramos[k].witch && !s.tramos[k - 1]?.witch && !s.route && s.gate !== k) s.events.push({ type: "bruja" }); if (k === s.gate - 2) s.events.push({ type: "aviso", lane: s.tramos[k + 2].gate }); if (s.v >= 2 && levelOf(k, s.curve) > s.nivel) { s.nivel = levelOf(k, s.curve); s.events.push({ type: "nivel", n: s.nivel }); } }
-  const t = s.tramos[k], l = s.to + 1;
-  for (const it of t.items) if (!it.got && it.lane === l && s.dist >= it.at) { it.got = true; if (it.type === "farol") s.lives = Math.min(VIDAS, s.lives + 1); else if (it.type !== "premio") { const n = it.type === "tesoro" ? 10 : 1; if (s.v >= 2) { s.coins += n; s.berries = Math.floor(s.coins / MONEDAS); } else s.berries += n; } s.events.push({ type: it.type, item: it }); if (it.type === "premio") { endRoute(s, true); return s; } }
-  const hit = k * TRAMO + CHOQUE, b = t.block[l], now = before < hit && s.dist >= hit;
-  if (now && t.gate >= 0) {
-    if (t.gate === l) { s.tries++; s.gate = Infinity; s.route = { from: k + 1, last: k + 1 + RUTA[s.level].len + (s.v >= 2 ? 2 * (s.tries - 1) : 0), free: l }; rebuild(s); while (s.tramos.length < k + 5) build(s, s.tramos.length); s.events.push({ type: "ruta" }); }
-    else { s.gate = k + OTRA; s.events.push({ type: "paso" }); }
+  if (s.v < 5) return V.step(s);
+  s.events.length = 0; if (s.over) return s; s.tick++;
+  // Velocidad
+  const base = velocidad(s.dist, s.dif), want = s.hurt > 1 ? base * 0.45 : s.turbo > 0 ? base * 1.4 : s.route ? s.route.sp : base;
+  s.speed += (want - s.speed) * (s.hurt > 1 ? 0.2 : s.turbo > 0 ? 0.12 : 0.05); s.hurt = Math.max(0, s.hurt - DT);
+  if (s.turbo > 0 && (s.turbo -= DT) <= 0) { s.turbo = 0; s.hurt = Math.max(s.hurt, 0.7); s.events.push({ type: "turbo-fin" }); }
+  const before = s.dist; s.dist += s.speed * DT; const d = s.dist;
+  if (s.hop < HOP) { s.hop++; s.x = s.from + (s.lane - s.from) * soft(s.hop / HOP); }
+  if (s.air >= 0) { s.air++; const p = s.air / AIRE; s.y = 4 * ALTO * p * (1 - p); if (s.air >= AIRE) { s.air = -1; s.y = 0; s.events.push({ type: "cae" }); if (s.wish) brinca(s); } }
+  // Vía
+  while (s.next < d + HORIZONTE) arma(s);
+  while (s.rows.length && s.rows[0].at < d - 40) s.rows.shift();
+  while (inicioZona(s.nivel) <= d) { s.events.push({ type: "zona", zone: s.nivel % 3 }); s.nivel++; s.events.push({ type: "nivel", n: s.nivel }); }
+  const X = s.x * LANE;
+  for (let i = 0; i < s.rows.length; i++) {
+    const row = s.rows[i]; if (row.at > d + s.speed * 3 + 30) break;
+    if (!row.seen && row.at - d < s.speed * 2.6) { row.seen = true; if (row.gate >= 0) s.events.push({ type: "aviso", lane: row.gate }); else if (row.start === "bombas") s.events.push({ type: "bruja" }); }
+    for (const it of row.items) {
+      if (it.got || d < it.at || before > it.at + 1) continue; const mag = s.turbo > 0 && it.type !== "premio";
+      if (!mag && (Math.abs(X - (it.lane - 1) * LANE) > 1.3 || Math.abs(s.y - it.y) > (it.type === "berry" ? 1.25 : 2.4))) continue; it.got = true;
+      if (it.type === "farol") s.lives = Math.min(VIDAS, s.lives + 1); else if (it.type === "cola") { s.turbo = TURBO; } else if (it.type !== "premio") gana(s, it.type === "tesoro" ? 10 : 1);
+      s.events.push({ type: it.type, item: it }); if (it.type === "premio") { endRoute(s, true); return s; }
+    }
+    if (row.gate >= 0 && before < row.at && d >= row.at) {
+      if (Math.abs(X - (row.gate - 1) * LANE) < 1.3) { const q = RUTA[s.level], sp = Math.min(base * 1.25, base + 9); s.tries++; s.turbo = 0; s.route = { filas: q.filas + 3 * (s.tries - 1), made: 0, sp, from: d }; rebuild(s, 0); s.next = d + sp * 1.9; s.events.push({ type: "ruta" }); }
+      else s.events.push({ type: "paso" }); break;
+    }
+    for (let l = 0; l < 3; l++) {
+      const b = row.block[l]; if (!b || b.hit) continue; const [a, z] = LARGO[b.type];
+      if (d < row.at - a || before > row.at + z) { if (b.near && before > row.at + z) { b.near = false; gana(s, 2); s.events.push({ type: "pelo" }); } continue; }
+      if (Math.abs(X - (l - 1) * LANE) > CABE || (b.type === "tope" && s.y > BAJO)) continue;
+      if (s.turbo > 0) { b.hit = b.smash = true; gana(s, 2); s.events.push({ type: "rompe", block: b, lane: l, at: row.at }); continue; }
+      if (s.hurt > 0) continue;
+      b.hit = true; s.events.push({ type: "choque", block: b, lane: l, at: row.at }); lose(s); return s;
+    }
   }
-  if (b && !b.hit && now) { b.hit = true; s.events.push({ type: "choque", block: b, lane: l, at: hit }); lose(s); while (!s.over && s.tramos.length < k + 5) build(s, s.tramos.length); }
   return s;
 }
 /** Repite una partida guardada hasta el cuadro `ticks` (o hasta que se acabe). */
 export function replay({ seed, level, chances, v = 1, dif = 3 }, log, ticks) { const s = createRun(seed, level, chances, v, dif); let i = 0; for (;;) { while (i < log.length && log[i][0] === s.tick) steer(s, log[i++][1]); if (s.over || s.tick >= ticks) return s; step(s); } }
+
+// ---------- Para dibujar cualquier versión igual ----------
+/** Lo que hay en la vía: [{ at, block, items, witch, gate, route }]. */
+export const filas = (s) => (s.v >= 5 ? s.rows : (s.tramos.forEach((t) => (t.at ??= t.k * V.TRAMO + V.CHOQUE)), s.tramos));
+export const zona = (s, d) => (s.v >= 5 ? zonaEn(Math.max(0, d)) % 3 : V.zoneOf(d / V.TRAMO));
+/** Dónde empiezan las zonas que se ven entre `a` y `b`: [[distancia, zona]]. */
+export function puertas(s, a, b) { const out = []; for (let n = 1; ; n++) { const d = s.v >= 5 ? inicioZona(n) : n * V.ZONA * V.TRAMO; if (d >= b) return out; if (d > a) out.push([d, n % 3]); } }
+export const avanceRuta = (s) => { const r = s.route; if (!r) return 0; if (s.v < 5) return (s.k + 1 - r.from) / (r.last - r.from + 1); const len = r.sp * (1.9 + (r.filas - 1) * RUTA[s.level].gap); return (s.dist - r.from) / len; };
+/** Hasta dónde se ve en la tormenta (metros). */
+export const veRuta = (s) => (s.v >= 5 ? RUTA[s.level].ve * (s.route?.sp ?? s.speed) : V.RUTA[s.level].see);
+/** Clásico: dónde está el siguiente cruce y dónde termina de cambiar. */
+export const cruce = (s) => { const a = (s.k + 1) * V.TRAMO; return [a, a + V.CRUCE]; };

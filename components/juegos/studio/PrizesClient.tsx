@@ -169,11 +169,11 @@ export default function PrizesClient() {
             <p className="text-xs text-st-subtle">{level?.hint}</p>
           </div>
           <p className="text-xs text-st-subtle">
-            Si choca en la ruta, se le va la carta, pero la vía dorada vuelve más adelante, con la ruta 2 tramos más larga cada vez, mientras le queden
+            Si choca en la ruta, se le va la carta, pero la vía dorada vuelve más adelante, con la ruta un poco más larga cada vez, mientras le queden
             faroles. Una partida gana como máximo una carta.
           </p>
           <a
-            href={demoHref("tren", settings.model, settings.prizeLevel, settings.options.levels.tren)}
+            href={demoHref("tren", settings.model, settings.prizeLevel, settings.options)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-st border border-st-border bg-st-surface text-sm font-medium text-st-ink hover:bg-st-hover"

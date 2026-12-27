@@ -107,6 +107,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
     berries: readBerries({ ...current.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}) }),
     options: readOptions({
       dice: { ...current.options.dice, ...((input.options as { dice?: object } | undefined)?.dice ?? {}) },
+      tren: { ...current.options.tren, ...((input.options as { tren?: object } | undefined)?.tren ?? {}) },
       levels: { ...current.options.levels, ...((input.options as { levels?: object } | undefined)?.levels ?? {}) },
     }),
     // Solo cuentan las compras de aquí en adelante (dueño 2026-12-25): nunca las que ya se habían hecho.

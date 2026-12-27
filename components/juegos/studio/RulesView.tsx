@@ -6,7 +6,7 @@ import { Check, Heart, Play } from "lucide-react";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MAX_BERRIES, TREN_MODES, demoHref, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type TableGameKey } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MAX_BERRIES, TREN_MODES, demoHref, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -118,6 +118,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Si caen a la vez:</b> las últimas saltan un desempate solo ellas (empieza ya rápido), hasta 3 veces.
                   </p>
                 </>
+              ) : game === "coliseo" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.coliseo.gana === gana}
+                        title={gana === 1 ? "Una sola" : `Gana quien llegue a ${gana}`}
+                        hint={gana === 1 ? "Todo o nada. Menos de 1 minuto." : gana === 2 ? "2 o 3 rondas. Como 1 minuto." : "De 3 a 5 rondas. Como 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, coliseo: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Entran los dos al coliseo y luego es piedra, papel o tijera. Primero se ven las manos y cómo cambian (se vale engañar); después se cubren de haki y nadie ve nada, pero todavía pueden cambiar. Al final se destapan a la vez.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si sacan lo mismo:</b> esa ronda se repite. A quien no elija le toca una mano al azar.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (
@@ -142,7 +163,7 @@ export function RulesView({ game }: { game: GameKey }) {
               )}
             </div>
           </StudioCard>
-          {isTableGame(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}
+          {hasKamikaze(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}
           <Berries key={game} game={game} settings={settings} save={save} />
         </div>
 
@@ -158,7 +179,7 @@ export function RulesView({ game }: { game: GameKey }) {
             <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{isTableGame(game) ? "Juegas tú contra tres que juegan solos. No guarda nada." : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : "tres que juegan solos"}. No guarda nada.` : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>
@@ -211,7 +232,7 @@ function useLater(value: string, saved: string, save: () => void) {
 }
 
 /** Si el juego tiene el botón «Sacrificio» y a los cuántos segundos se prende (dueño 2026-12-26). */
-function KamikazeCard({ game, settings, save }: { game: TableGameKey; settings: ChestSettings; save: Save }) {
+function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: ChestSettings; save: Save }) {
   const { on, sec } = settings.options.kamikaze[game];
   const [draft, setDraft] = useState(String(sec));
   const max = kamikazeMax(game);

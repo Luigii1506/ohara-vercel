@@ -7,7 +7,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, gameOf, isGameKey, isTableGame, playsAnytime, readOptions, tableHref, testName, withLevel, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, gameOf, isGameKey, hasKamikaze, isTableGame, playsAnytime, readOptions, tableHref, testName, withLevel, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { liveCustomerId } from "@/lib/customers";
 import { notifyTurn } from "@/lib/push/gameTurn";
 
@@ -48,8 +48,8 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. «Empezar sola» es uno para todas las mesas. */
 const rulesOf = (options: GameOptions, game: string): RoomRules => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game] };
-  return { options: { ...own, sac: options.kamikaze[game] }, auto: options.dice.auto };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" ? options.coliseo : {}) };
+  return { options: hasKamikaze(game) ? { ...own, sac: options.kamikaze[game] } : own, auto: options.dice.auto };
 };
 const currentRules = async (table: Pick<GameTable, "game" | "level">) => rulesOf(withOwnLevel(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table), table.game);
 /** La dificultad que se le puso solo a esta mesa. */

@@ -11,7 +11,7 @@ import { GAMES, SEAT_COLORS, testName, type GameKey } from "@/lib/chests/rules";
 
 const linkOf = (href: string) => `${window.location.origin}${href}`;
 
-/** Mesa de prueba: 4 QR para probar un juego con teléfonos, sin live, sin fichas ni premios. Cada quien puede salir con el nombre que quieras. */
+/** Mesa de prueba: un QR por lugar para probar un juego con teléfonos, sin live, sin fichas ni premios. Cada quien puede salir con el nombre que quieras. */
 export function TestMesa({ game }: { game: GameKey }) {
   const { board, error, setError, busy, act, load } = useSalaBoard();
   const [naming, setNaming] = useState<NameTarget | null>(null);

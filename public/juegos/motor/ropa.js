@@ -101,6 +101,13 @@ export const PIEZAS = [
     id: "sabo_cicatriz", ranura: "cara", es: "Cicatriz de quemadura", en: "Burn scar", tipo: "dibujo",
     dibuja(g, on) { const pts = [[0.3, 0.42], [0.45, 0.5], [0.62, 0.42], [0.7, 0.2], [0.66, -0.06], [0.56, -0.2], [0.44, -0.14], [0.52, 0.06], [0.46, 0.28]]; g.save(); g.globalCompositeOperation = "multiply"; g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.closePath(); g.fillStyle = "#f0a08a"; g.fill(); g.restore(); },
   },
+  // Gladiador del Coliseo Corrida
+  { id: "glad_casco", ranura: "cabeza", es: "Casco de gladiador", en: "Gladiator helmet", tipo: "codigo", hueso: "head" },
+  // Doflamingo
+  { id: "pelo_doffy", ranura: "pelo", es: "Pelo rubio corto", en: "Short blond hair", tipo: "codigo", hueso: "head" },
+  { id: "doffy_lentes", ranura: "nariz", es: "Lentes de Doflamingo", en: "Doflamingo's glasses", tipo: "codigo", hueso: "head" },
+  { id: "doffy_abrigo", ranura: "abrigo", es: "Abrigo de plumas rosas", en: "Pink feather coat", tipo: "codigo", hueso: "chest" },
+  P("doffy_pantalon", "piernas", "Pantalón rosa", "Pink pants", { malla: "garp_pantalon", tono: "#ff9fc4" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -112,6 +119,8 @@ export const TRAJES = {
   garp: { es: "Garp", en: "Garp", ropa: ["pelo_garp", "garp_cicatriz", "garp_traje", "garp_capa", "garp_cinturon", "garp_pantalon", "zapatos_cafes"] },
   ace: { es: "Ace", en: "Ace", ropa: ["pelo_ace", "ace_sombrero", "ace_pecas", "ace_collar", "garp_cinturon", "ace_short", "botas_negras"] },
   sabo: { es: "Sabo", en: "Sabo", ropa: ["pelo_sabo", "sabo_sombrero", "sabo_cicatriz", "garp_traje", "sabo_saco", "sabo_corbata", "garp_cinturon", "garp_pantalon", "botas_negras"] },
+  gladiador: { es: "Gladiador", en: "Gladiator", ropa: ["glad_casco", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
+  doflamingo: { es: "Doflamingo", en: "Doflamingo", ropa: ["pelo_doffy", "doffy_lentes", "doffy_abrigo", "faja_amarilla", "doffy_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

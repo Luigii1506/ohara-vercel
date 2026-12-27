@@ -53,4 +53,27 @@ export const CODIGO = {
     for (const s of [-1, 1]) { const at = (g, z) => giraX(g.rotateY(s * 0.32).translate(s * 0.2, 1.6, 0.5 + z), t); pon(at(new THREE.TorusGeometry(0.135, 0.045, 10, 26), 0), "#e0ad48", 0.018); pon(at(new THREE.SphereGeometry(0.125, 18, 12).scale(1, 1, 0.35), 0), "#6fd0ff", 0); }
   },
   sabo_corbata(pon) { pon(junta([[0, 0.5, 0.3, 0.13], [-0.09, 0.43, 0.3, 0.1], [0.1, 0.42, 0.3, 0.1], [0, 0.36, 0.33, 0.105], [0.01, 0.27, 0.335, 0.075]].map(([x, y, z, r]) => new THREE.SphereGeometry(r, 14, 10).scale(1, 1, 0.6).translate(x, y, z))), "#ffffff", 0.02); },
+  // ---------- Gladiador del Coliseo (el disfraz de Luffy en Dressrosa) ----------
+  glad_casco(pon) {
+    const t = -0.17, Y = 1.3, dome = new THREE.SphereGeometry(1, 40, 24, 0, 6.29, 0, 1.7), p = dome.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 0.745, Y + p.getY(i) * 0.5, p.getZ(i) * 0.66 - 0.02); dome.computeVertexNormals(); pon(giraX(dome, t), "#f6b93c", 0.034);
+    pon(giraX(ala(0.71, 0.95, Y - 0.03, (a) => -0.12 * Math.max(0, -Math.cos(a)), 0.92), t), "#f6b93c", 0.03);
+    pon(giraX(new THREE.TorusGeometry(0.75, 0.055, 10, 48).rotateX(Math.PI / 2).scale(1, 1, 0.89).translate(0, Y + 0.03, -0.02), t), "#fff0c0", 0.018);
+    const gemas = []; for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; gemas.push(new THREE.SphereGeometry(0.062, 12, 10).translate(Math.sin(a) * 0.78, Y + 0.03, Math.cos(a) * 0.695 - 0.02)); } pon(giraX(junta(gemas), t), "jugador", 0.014);
+    // Cresta: plumas de su color, de la frente a la nuca
+    const riel = []; for (let i = 0; i <= 16; i++) { const a = -0.5 + (i / 16) * 2.2; riel.push(V(0, Y + Math.cos(a) * 0.51, -Math.sin(a) * 0.67 - 0.02)); } pon(giraX(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(riel), 30, 0.075, 10), t), "#fff0c0", 0.018);
+    const plumas = []; for (let i = 0; i < 15; i++) { const k = i / 14, a = -0.42 + k * 2.1, c = Math.cos(a), s = Math.sin(a), l = 0.36 + Math.sin(k * 2.6 + 0.35) * 0.2, q = a + 0.38, x = i % 2 ? 0.02 : -0.02; plumas.push(mechon([x, Y + c * 0.5, -s * 0.66 - 0.02], [x, Y + c * 0.5 + Math.cos(q) * l * 0.6, -s * 0.66 - Math.sin(q) * l * 0.6], [x, Y + c * 0.5 + Math.cos(q + 0.25) * l, -s * 0.66 - Math.sin(q + 0.25) * l], 0.105, 1.25)); } pon(giraX(junta(plumas), t), "jugador", 0.024);
+    // Alitas a los lados
+    for (const s of [-1, 1]) pon(giraX(junta([[0.42, 0.2, 0.11], [0.3, 0.32, 0.095], [0.16, 0.4, 0.08]].map(([y, z, r]) => mechon([s * 0.72, Y + 0.05, 0.02], [s * 0.86, Y + 0.05 + y * 0.6, -z * 0.5], [s * 0.86, Y + 0.05 + y, -z], r, 0.45))), t), "#ffffff", 0.022);
+  },
+  // ---------- Doflamingo ----------
+  pelo_doffy(pon) { const list = [casco(1.045)]; for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r; i++) { const az = -90 + (i / (8 - r)) * 180 + (r % 2) * 9 + (r > 1 ? 180 : 0), el = [44, 62, 58, 28][r]; list.push(mechon(enCabeza(az, el, 0.98), enCabeza(az + 5, el + 9, 1.17), enCabeza(az + 9, el + 20, 1.34), 0.14)); } pon(junta(list), "#f7d65c", 0.026); },
+  doffy_lentes(pon) {
+    for (const s of [-1, 1]) { const at = (g) => g.rotateY(s * 0.5).translate(s * 0.3, 1.13, 0.545), f = new THREE.Shape(); f.moveTo(s * -0.23, 0.06); f.lineTo(s * 0.27, 0.17); f.quadraticCurveTo(s * 0.31, 0, s * 0.17, -0.12); f.quadraticCurveTo(s * -0.08, -0.17, s * -0.23, 0.06); pon(at(new THREE.ExtrudeGeometry(f, { depth: 0.05, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 2 })), "#ff5a7e", 0.018); }
+    pon(junta([new THREE.CylinderGeometry(0.03, 0.03, 0.22, 10).rotateZ(Math.PI / 2).translate(0, 1.16, 0.6)]), "#ffcf4a", 0.014);
+  },
+  doffy_abrigo(pon) { // el abrigo de plumas rosas
+    const a1 = [], a2 = []; for (let r = 0; r < 6; r++) { const n = 13 + r, y = 0.5 - r * 0.15; for (let i = 0; i < n; i++) { const k = i / (n - 1), a = 0.62 + k * (6.283 - 1.24), w = 0.42 + r * 0.055; (((i + r) % 2) ? a1 : a2).push(mechon([Math.sin(a) * w * 0.8, y + 0.08, Math.cos(a) * w * 0.72], [Math.sin(a) * (w + 0.17), y + 0.04, Math.cos(a) * (w + 0.14)], [Math.sin(a + 0.12) * (w + 0.16), y - 0.24, Math.cos(a + 0.12) * (w + 0.13)], 0.125, 0.6)); } }
+    pon(junta(a1), "#ff86b8", 0.024); pon(junta(a2), "#ffb1d2", 0.024);
+  },
 };

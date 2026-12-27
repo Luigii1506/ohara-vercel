@@ -47,7 +47,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
   const part = (p) => { if (!loaded.has(p.url)) loaded.set(p.url, loadPiece(new URL(p.url, import.meta.url).href, { gradientMap, size: p.size, turn: p.turn ?? 0, line: p.line ?? 0.03 })); return loaded.get(p.url); };
   /** Una pieza hecha con código: ya viene en las medidas del modelo. */
   const inks = new Map(), tinta = (w) => { if (!inks.has(w)) { const m = ink.clone(); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(4)};`); }; m.customProgramCacheKey = () => `ropa${w}`; inks.set(w, m); } return inks.get(w); };
-  const made = (id) => { if (!loaded.has(id)) { const g = new THREE.Group(); CODIGO[id]((geo, color, line) => { const m = new THREE.Mesh(geo, toon({ color, side: THREE.DoubleSide })); m.castShadow = true; g.add(m); if (line) g.add(new THREE.Mesh(geo, tinta(line))); }); g.traverse((o) => (o.frustumCulled = false)); g.userData = { size: new THREE.Vector3() }; loaded.set(id, Promise.resolve(g)); } return loaded.get(id); };
+  const made = (id) => { if (!loaded.has(id)) { const g = new THREE.Group(); CODIGO[id]((geo, color, line) => { const m = new THREE.Mesh(geo, toon({ color: color === "jugador" ? "#ffffff" : color, side: THREE.DoubleSide })); if (color === "jugador") m.userData.jugador = true; m.castShadow = true; g.add(m); if (line) g.add(new THREE.Mesh(geo, tinta(line))); }); g.traverse((o) => (o.frustumCulled = false)); g.userData = { size: new THREE.Vector3() }; loaded.set(id, Promise.resolve(g)); } return loaded.get(id); };
   /** La misma ropa en otro color. */
   const tonos = new Map(), tono = (c) => { if (!tonos.has(c)) tonos.set(c, toon({ vertexColors: true, color: c })); return tonos.get(c); };
   ink.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normalize(normal) * 0.036;"); };
@@ -68,7 +68,9 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
 
   function crear({ color = COLORES[0], line = true, ropa = TRAJES.luffy.ropa } = {}) {
     const root = clone(gltf.scene), body = new THREE.Group(), bones = {}, skins = [], tinted = [], face = toon({ map: faces.open }), meshes = new Map(); body.add(root);
-    let looks = faces, worn = [], extras = new Map();
+    let looks = faces, worn = [], extras = new Map(), suyo = null;
+    /** Lo que en `ropa-codigo.js` es de color «jugador» lleva el suyo. */
+    const deSuColor = (x) => x.traverse((o) => { if (o.userData.jugador) o.material = suyo; });
     const bonesList = []; root.traverse((o) => { if (o.isBone) { bones[o.name.replace(".", "")] = o; bonesList.push(o); } if (o.isSkinnedMesh) skins.push(o); });
     for (const o of skins) {
       const n = o.name, own = piezas ? (BASE.has(n) ? null : pieceOf(n)) : null; o.frustumCulled = false;
@@ -92,7 +94,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
         // Se pega con ella en su pose de descanso (si no, la pieza queda chueca según la pose en que llegó). `at` = medidas del modelo.
         const saved = bonesList.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]), rp = root.position.clone(), rs = root.scale.clone();
         skins[0].skeleton.pose(); root.position.set(0, PISO, 0); root.scale.set(1, 1, 1);
-        for (const [q, src] of got) { const x = copyPiece(src); if (q.rot) x.rotation.set(...q.rot); wear(me, x, { bone: q.hueso ?? "head", at: [q.at[0], q.at[1] + PISO, q.at[2]] }); slot.push(x); }
+        for (const [q, src] of got) { const x = copyPiece(src); if (q.rot) x.rotation.set(...q.rot); wear(me, x, { bone: q.hueso ?? "head", at: [q.at[0], q.at[1] + PISO, q.at[2]] }); deSuColor(x); slot.push(x); }
         bonesList.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); }); root.position.copy(rp); root.scale.copy(rs); body.updateMatrixWorld(true);
       }));
     }
@@ -103,6 +105,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     const me = {
       root: body, bones,
       viste(look) {
+        if (look.color) { suyo = toon({ color: look.color, side: THREE.DoubleSide }); for (const list of extras.values()) list.forEach(deSuColor); }
         if (look.color) for (const [o, g] of tinted) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = tint(g, look.color); }
         return piezas && look.ropa ? dress(look.ropa) : Promise.resolve();
       },

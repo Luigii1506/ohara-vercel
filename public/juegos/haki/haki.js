@@ -158,34 +158,33 @@ const letGo = () => { held.length = 0; lit(); steer(); };
 addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 
 // ---------- El blanco ----------
-/** Está alrededor de tu Ohara chan, de frente, y hecho con los MISMOS números de las reglas: `radio(ms)` = dónde va el aro cuando a la bala le
- *  faltan `ms`. Cierra siempre a la misma velocidad, venga rápido o lento la bala. Verde = perfecto · amarillo = bien · afuera = muy pronto.
- *  Al tocar se queda pintado dónde te pusiste dura. */
+/** En el piso, a los pies de TU Ohara chan, delgado y tenue (dueño 2026-12-26: «abajo de la persona y no tan llamativo, sutil»). Está hecho con
+ *  los MISMOS números de las reglas: `radio(ms)` = dónde va el aro cuando a la bala le faltan `ms`. Cierra siempre a la misma velocidad, venga
+ *  rápido o lento la bala. Verde = perfecto · amarillo = bien · afuera = muy pronto. Al tocar se queda un momento donde te pusiste dura. */
 function crearBlanco() {
-  const CIERRA = 0.6, PASO = 0.0014, LEJOS = 660, LADO = 3.6, ADELANTO = 18; // ADELANTO = lo que tarda la pantalla en enseñar el cuadro
-  const radio = (ms) => Math.max(0.2, CIERRA + ms * PASO), c = (x) => ({ value: new THREE.Color(x) });
-  const u = { uF: { value: [9, 9, 9] }, uSello: { value: new THREE.Vector2(9, 0) }, uTono: c("#fff"), uVer: { value: 0 }, uZona: { value: 0 }, uV: c("#2ff08a"), uA: c("#ffcf2b"), uT: c("#15102b") };
-  const quad = (frente) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(LADO, LADO), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: !frente, vertexShader: "varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec2 p;uniform float uF[3],uVer,uZona;uniform vec2 uSello;uniform vec3 uTono,uV,uA,uT;
-    const float R0=${radio(-R.TARDE).toFixed(4)},R1=${radio(R.PERFECTO).toFixed(4)},R2=${radio(R.BIEN).toFixed(4)};
-    float b;float aro(float d,float r,float w){return 1.-smoothstep(w-b,w+b,abs(d-r));}
+  const CIERRA = 0.44, PASO = 0.00115, LEJOS = 620, ADELANTO = 18, HONDO = 1.9; // ADELANTO = lo que tarda la pantalla en enseñar el cuadro · HONDO = estirado hacia la cámara: tan de lado, un círculo de verdad se ve como una raya
+  const radio = (ms) => Math.max(0.15, CIERRA + ms * PASO), c = (x) => ({ value: new THREE.Color(x) });
+  const u = { uF: { value: [9, 9, 9] }, uSello: { value: new THREE.Vector2(9, 0) }, uTono: c("#fff"), uVer: { value: 0 }, uZona: { value: 0 }, uPx: { value: 1 }, uV: c("#35e08a"), uA: c("#ffd34a"), uT: c("#2a1608") };
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: "varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec2 p;uniform float uF[3],uVer,uZona,uPx;uniform vec2 uSello;uniform vec3 uTono,uV,uA,uT;
+    const float R0=${radio(R.MARGEN - R.TARDE).toFixed(4)},R1=${radio(R.PERFECTO).toFixed(4)},R2=${radio(R.BIEN).toFixed(4)};
+    float b;float aro(float d,float r,float px){float w=b*px*uPx;return 1.-smoothstep(w,w+b*1.2,abs(d-r));}
     void pon(inout vec4 o,vec3 c,float a){o.rgb=mix(o.rgb*o.a,c,a)/max(.0001,a+o.a*(1.-a));o.a=a+o.a*(1.-a);}
-    void main(){float d=length(p);b=fwidth(d)*.8;vec4 o=vec4(0.);
-      ${frente ? `for(int i=0;i<3;i++){float r=uF[i];if(r>8.)continue;float e=1.-smoothstep(1.2,1.5,r);vec3 c=r<R1?uV:r<R2?uA:vec3(1.);pon(o,uT,aro(d,r,.052)*e*.9);pon(o,mix(c,vec3(1.),.35),aro(d,r,.03)*e);}
-      pon(o,uT,aro(d,uSello.x,.06)*uSello.y);pon(o,uTono,aro(d,uSello.x,.04)*uSello.y);`
-      : `float g=smoothstep(R1-b,R1+b,d)*(1.-smoothstep(R2-b,R2+b,d)),v=smoothstep(R0-b,R0+b,d)*(1.-smoothstep(R1-b,R1+b,d));
-      pon(o,uA,g*(.42+.3*step(.5,uZona)*step(uZona,1.5)));pon(o,uV,v*(.62+.38*step(1.5,uZona)));pon(o,uT,max(aro(d,R2,.014),max(aro(d,R1,.014),aro(d,R0,.014)))*.75);o.a*=uVer;`}
+    void main(){float d=length(p);b=fwidth(d);vec4 o=vec4(0.);
+      float g=smoothstep(R1-b,R1+b,d)*(1.-smoothstep(R2-b,R2+b,d)),v=smoothstep(R0-b,R0+b,d)*(1.-smoothstep(R1-b,R1+b,d));
+      pon(o,uA,g*(.16+.14*step(.5,uZona)*step(uZona,1.5)));pon(o,uV,v*(.3+.25*step(1.5,uZona)));pon(o,uT,max(aro(d,R2,.9),aro(d,R1,.9))*.14);pon(o,mix(uA,vec3(1.),.35),aro(d,R2,.35)*.75);pon(o,uV,aro(d,R1,.35)*.75);o.a*=uVer;
+      for(int i=0;i<3;i++){float r=uF[i];if(r>8.)continue;float e=1.-smoothstep(.95,1.14,r);vec3 c=r<R1?uV:r<R2?uA:vec3(1.);pon(o,uT,aro(d,r,1.7)*e*.4);pon(o,mix(c,vec3(1.),.3),aro(d,r,.8)*e*.95);}
+      pon(o,uTono,aro(d,uSello.x,1.)*uSello.y*.9);
       if(o.a<.004)discard;gl_FragColor=o;
       #include <colorspace_fragment>
-    }` })); m.renderOrder = frente ? 6 : 1; m.frustumCulled = false; m.visible = false; scene.add(m); return m; };
-  const fondo = quad(false), arriba = quad(true); let sello = 0, antes = performance.now();
+    }` })); piso.rotation.x = -Math.PI / 2; piso.scale.y = HONDO; piso.renderOrder = 1; piso.frustumCulled = false; piso.visible = false; scene.add(piso); let sello = 0, antes = performance.now();
   return {
     radio, get faltan() { return u.uF.value; },
     /** `faltan` = cuántos ms le faltan a cada bala que te viene. */
     pinta(faltan, x) {
-      const ms = performance.now(), dt = Math.min(0.05, (ms - antes) / 1000); antes = ms; const l = faltan.map((f) => f - ADELANTO).filter((f) => f < LEJOS).sort((a, b) => a - b).slice(0, 3), y = me() >= 0 && guys[me()] ? guys[me()].h * 0.5 : 0.6;
-      for (let i = 0; i < 3; i++) u.uF.value[i] = i < l.length ? radio(l[i]) : 9; const f = l[0] ?? 999; u.uZona.value = f <= R.PERFECTO ? 2 : f <= R.BIEN ? 1 : 0;
-      u.uVer.value += ((l.length ? 1 : 0) - u.uVer.value) * Math.min(1, dt * (l.length ? 14 : 7)); sello = Math.max(0, sello - dt / 0.5); u.uSello.value.y = Math.min(1, sello * 2);
-      fondo.visible = u.uVer.value > 0.01 && !ended; arriba.visible = (l.length > 0 || sello > 0) && !ended; fondo.position.set(x, TOP + y, -0.55); arriba.position.set(x, TOP + y, 0.7);
+      const ms = performance.now(), dt = Math.min(0.05, (ms - antes) / 1000); antes = ms; const l = faltan.map((f) => f - ADELANTO).filter((f) => f < LEJOS).sort((a, b) => a - b).slice(0, 3);
+      for (let i = 0; i < 3; i++) u.uF.value[i] = i < l.length ? radio(l[i]) : 9; const f = l[0] ?? 999; u.uZona.value = f <= R.PERFECTO ? 2 : f <= R.BIEN ? 1 : 0; u.uPx.value = stage.renderer.getPixelRatio();
+      u.uVer.value += ((l.length ? 1 : 0) - u.uVer.value) * Math.min(1, dt * (l.length ? 14 : 7)); sello = Math.max(0, sello - dt / 0.4); u.uSello.value.y = Math.min(1, sello * 2);
+      piso.visible = (u.uVer.value > 0.01 || sello > 0) && !ended; piso.position.set(x, TOP + 0.02, 0.05);
     },
     /** Tocaste: se queda marcado dónde iba el aro y de qué zona fue. */
     sella(v, t) { const d = v.shots.filter((q) => !q.r && q.at + R.TARDE >= t).sort((a, b) => a.at - b.at)[0]; if (!d || d.at - t > LEJOS) return; const f = d.at - t; sello = 1; u.uSello.value.x = radio(f); u.uTono.value.copy(f <= R.PERFECTO ? u.uV.value : f <= R.BIEN ? u.uA.value : new THREE.Color("#ff6a5a")); },
@@ -257,8 +256,9 @@ function frameCamera(dt) {
   if (!view) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
   shake = Math.max(0, shake - dt * 3.2); const q = calm ? 0 : shake * shake * 0.16, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, 0.2), width: view.w, height: view.h, tilt: 0.012 }, view); camera.updateMatrixWorld();
   sky.set(0, 1, 0.5).unproject(camera).sub(camera.position); APEX = Math.max(7.5, camera.position.y + (sky.y * (0.05 - camera.position.z)) / sky.z + 1.4); // la bala sale de cuadro arriba
+  const tope = $("pad").hidden ? innerHeight : $("pad").offsetTop; // las etiquetas nunca se meten debajo del botón
   const gap = n > 1 ? laneX(1) - laneX(0) : 1.5, colW = Math.min(150, project(V(gap, 0, 0))[0] - project(V(0, 0, 0))[0] - 8);
-  tags.forEach((g, i) => { const [x, y] = project(V(laneX(i), TOP - 0.02, 0.62)); g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* a sus pies: arriba de la cabeza va la bala */ g.t.hidden = ended; });
+  tags.forEach((g, i) => { const [x] = project(V(laneX(i), TOP - 0.02, 0.62)), y = Math.min(project(V(laneX(i), TOP - 0.02, 1.55))[1], tope - g.t.offsetHeight - 6); g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* a sus pies: arriba de la cabeza va la bala */ g.t.hidden = ended; });
 }
 function script() {
   const v = playing() ? room.view : null; if (!v || ended) return; const t = now(), own = v.players[me()];

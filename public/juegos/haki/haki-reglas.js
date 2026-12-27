@@ -9,7 +9,7 @@
 //       BIEN      hasta `BIEN` ms antes (el amarillo): quita `CUESTA[1]`.
 //       PRONTO    antes de eso (ya la traías puesta): aguanta, pero quita `CUESTA[4]` además de lo que gastó.
 //       FALLO     sin haki: `GOLPE`.
-//     El teléfono dibuja el blanco con ESTOS números: lo que se ve es lo que cuenta.
+//     El teléfono dibuja el blanco con ESTOS números; la cuenta perdona `MARGEN` ms más (un cuadro de pantalla): si lo viste verde, es verde.
 //   · Un toque basta: aunque sueltes luego luego, el haki dura `MINIMO` ms o hasta que llega la bala (`pulsa`). Picarle muchas veces no
 //     sirve: mientras sigue puesto cuenta desde el primer toque.
 //   · A TODOS les disparan lo mismo, a la misma hora: nadie tiene más suerte. A veces vienen dos o tres seguidas, y no todas vuelan igual
@@ -23,7 +23,7 @@
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "haki", MIN = 2, MAX = 4;
-export const VIDA = 100, GOLPE = 13, GASTO = 7, ATURDE = 150, PERFECTO = 120, TARDE = 60, BIEN = 320, MINIMO = 340;
+export const VIDA = 100, GOLPE = 13, GASTO = 7, ATURDE = 150, PERFECTO = 120, TARDE = 60, BIEN = 320, MARGEN = 20, MINIMO = 360;
 /** Vida que quita cada resultado: 1 = bien · 2 = le pegó · 3 = perfecto · 4 = muy pronto. */
 export const CUESTA = { 1: 3, 2: GOLPE, 3: 0, 4: 7 };
 export const RAMPA = 30000, TOPE = 90000, DESEMPATE = 30000, SIGUE = 2600, MECHA = 300;
@@ -70,7 +70,7 @@ export function pulsa(hist, on, t, shots) {
 /** Cómo le fue con la bala que llega a las `at`: 1 = bien · 2 = le pegó · 3 = perfecto · 4 = muy pronto. */
 export function veredicto(hist, at) {
   const on = desde(hist, at); if (on === null) return hist.some((h) => h[1] && h[0] > at && h[0] <= at + TARDE) ? 3 : 2;
-  return at - on <= PERFECTO ? 3 : at - on <= BIEN ? 1 : 4;
+  return at - on <= PERFECTO + MARGEN ? 3 : at - on <= BIEN + MARGEN ? 1 : 4;
 }
 
 export function wakeAt(s) {

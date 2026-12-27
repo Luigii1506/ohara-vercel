@@ -737,6 +737,8 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   partida (sin recargar el juego). Los contadores y la fila se esconden solo si el juego les cae encima.
 - **Qué se gana**: Berries por lugar (Reglas; llegan solos, sin reclamar) y premios que el dueño le pone al 1.º (cartas o productos de
   Premios), antes o después de jugar. «Tabla del live» (`Leaderboard`) suma las tandas de verdad: ganadas, jugadas y Berries. El premio va a Pedidos → Empaque. Compra cancelada = todo regresa.
+- **Copiar mensaje** (dueño 2026-12-26: «necesito un botón para copiarle el texto y mandárselo»; `CopyInvite`): en la tanda que espera, cada quien que no
+  ha entrado (con o sin cuenta) trae «Copiar mensaje» = el texto completo con su código, y al lado el código (tocarlo copia solo el código). Igual en `PersonDrawer`.
 - **Entrar desde el chat, sin cuenta ni código** (dueño 2026-12-25; `lib/chests/door.ts`, `GameDoor`, `ChatDoor`): /juegos y el control de
   arriba enseñan «!jugar 4821»; la persona lo escribe en Palmstreet (`ingest.ts` → `claimDoorFromChat`) y ESA página entra sola. El número
   es del teléfono que lo enseña (su llave, guardada como sha256), dura 10 min y se usa una vez: copiarlo del chat no sirve. El lugar es de

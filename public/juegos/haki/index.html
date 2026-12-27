@@ -52,7 +52,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #pad .haki.on{transform:translateY(6px) scale(.97);background:radial-gradient(circle at 50% 35%,#7b5cff,#24124f);box-shadow:0 0 0 4px #8f6bff88,0 0 34px #8f6bffcc,0 2px 0 #0d234099}
 #pad.no .haki{opacity:.42;filter:saturate(.3)}
 #pad .mid{align-self:center;display:grid;justify-items:center;gap:4px;width:88px;padding:7px 10px;border-radius:14px;background:#0d2340d8;border:2px solid #ffffff55;font:400 15px/1.1 var(--fat);text-align:center}#pad .mid b{font:400 30px/1 var(--fat);color:var(--gold);font-variant-numeric:tabular-nums}
-.pop{position:fixed;z-index:2;left:0;top:0;pointer-events:none;font:400 30px/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;animation:pop .9s ease-out forwards}.pop.k1{color:#c7b6ff;font-size:34px}.pop.k2{color:#ff5a52;font-size:36px}.pop.k3{color:#fff;font-size:26px}
+.pop{position:fixed;z-index:2;left:0;top:0;pointer-events:none;font:400 30px/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;animation:pop .9s ease-out forwards}.pop.k1{color:#ffcf2b;font-size:28px}.pop.k2{color:#ff5a52;font-size:36px}.pop.k3{color:#2ff08a;font-size:34px}.pop.k4{color:#ff9a4a;font-size:24px}
 @keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-80%) scale(1.15);opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-260%) scale(1);opacity:0}}
 @media(min-aspect-ratio:1/1){#pad{bottom:calc(20px + env(safe-area-inset-bottom));padding:0 calc(22px + env(safe-area-inset-right)) 0 calc(22px + env(safe-area-inset-left))}:root{--cell:min(13vw,24vh,140px)}}
 @media(prefers-reduced-motion:reduce){.tag.golpe,.pop{animation:none}}
@@ -67,7 +67,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="tags"></div>
 <div id="pops"></div>
 <div id="big" hidden></div>
-<div id="pad" hidden><div class="mid"><span data-en="Life">Vida</span><b>100</b><div class="vida"><i></i></div></div><button class="haki" type="button" aria-label="Haki: mantén presionado" data-en-label="Haki: hold"><b data-en="HAKI!">¡HAKI!</b><small data-en="Hold it">Mantén presionado</small></button></div>
+<div id="pad" hidden><div class="mid"><span data-en="Life">Vida</span><b>100</b><div class="vida"><i></i></div></div><button class="haki" type="button" aria-label="Haki: toca en lo verde" data-en-label="Haki: tap on green"><b data-en="HAKI!">¡HAKI!</b><small data-en="Tap on green">Toca en lo verde</small></button></div>
 <section id="panel" hidden></section>
 <div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
 <div id="net" hidden></div>

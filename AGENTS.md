@@ -786,13 +786,19 @@ Las cuatro en un **muelle**; atrás, el barco de **Ohara chan de Buggy** les dis
 y CAE sobre la cabeza con su sombra creciendo. A todas les disparan LO MISMO a la misma hora. Todo en código (`mundo.js`: muelle, barco, mar,
 balas, humo, explosiones, rayos, metal); lo único cargado es el avatar por piezas.
 
-- **Controles = mantener** (TODA la pantalla es el botón; también Espacio/↑/H): el metal negro sube de los pies a la cabeza (`templar`,
-  sombreador sobre el avatar: brillo, filo morado, sombrero incluido) con pose firme y rayos. **UNA sola barra (la vida), amarilla sobre
-  azul** (dueño: «en el original no existen dos barras… no regeneras la vida»): tenerlo prendido la gasta (`GASTO` 7/s) y **nunca se
-  recupera**; un golpe quita `GOLPE` 13 (≈ 2 s de haki) y aturde `ATURDE` 150 ms (explota, la tumba y la deja tiznada).
-- **¡PERFECTO!** = ponerse dura en los últimos `PERFECTO` 200 ms: la bala regresa y le pega al barco. No da vida; desempata y se presume. El
-  aro del suelo que se cierra en tu lugar avisa cuándo. La vista manda `ya` (desde cuándo trae el haki) para verlo también en OBS.
-- **Ritmo** (`NIVEL`, [al empezar, a los `RAMPA` 40 s], luego aprieta un poco más): Normal (2) = el original medido (una tanda cada 2 s →
+- **Un botón** (TODA la pantalla; también Espacio/↑/H): el metal negro cubre a Ohara chan (`templar`, sombreador sobre el avatar: brillo, filo
+  morado, sombrero incluido) con pose firme y rayos. Un toque basta: dura `MINIMO` 340 ms o hasta que llega la bala (`pulsa`); mantener también
+  sirve, pero gasta (`GASTO` 7/s). **UNA sola barra (la vida), amarilla sobre azul, que nunca se recupera** (dueño: «en el original no
+  existen dos barras… no regeneras la vida»).
+- **Zonas** (dueño 2026-12-26: «fallo, good y perfect… súper calibrados respecto al timing»; `veredicto`, `CUESTA`), según cuánto antes de la bala
+  te pusiste dura: **¡Perfecto!** 120 ms antes a 60 ms después (`PERFECTO`/`TARDE`) = −0 y la bala le pega al barco · **¡Bien!** hasta 320 ms
+  (`BIEN`) = −3 · **¡Muy pronto!** (ya la traías) = −7 · **Fallo** = −13 y aturde `ATURDE` 150 ms. Picarle muchas veces cuenta desde el
+  primer toque: no sirve.
+- **El blanco** (`crearBlanco` en `haki.js`): alrededor de TU Ohara chan, de frente y dibujado con los números de las reglas (verde = perfecto,
+  amarillo = bien); el aro cierra siempre a la misma velocidad en milisegundos, vuele como vuele la bala, y al tocar queda marcado dónde
+  ibas. Nunca calcularlo como fracción del vuelo (así estaba antes y se veía dorado cuando todavía no era). El toque usa la hora real del
+  evento (`cuando`). La vista manda `ya` y `fin` (desde y hasta cuándo dura el haki) para ver igual a las demás y en OBS.
+- **Ritmo** (`NIVEL`, [al empezar, a los `RAMPA` 30 s], luego sigue apretando porque los perfectos no quitan vida): Normal (2) = el original medido (una tanda cada 2 s →
   1.4 s, vuelo 1.2 s → 0.8 s; ~40–60 s de juego). Cada tanda vuela distinto (×0.86–1.20) para que haya que VER la bala, y vienen hasta 3
   seguidas. A los `TOPE` 90 s gana quien tenga más vida.
 - **Reglas** `public/juegos/haki/haki-reglas.js` (mismo contrato que dice/lluvia; sala + teléfono + `cloudflare-juegos/prueba-haki.mjs`).

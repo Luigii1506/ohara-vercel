@@ -115,7 +115,7 @@ export default function RulesClient() {
               ) : game === "haki" ? (
                 <>
                   <p className="text-sm text-st-text">
-                    El barco pirata les dispara lo mismo a las cuatro, a la misma hora. Con haki la bala se hace pedazos, pero tenerlo prendido gasta vida y la vida NUNCA se recupera (una sola barra, como el original). Cada golpe quita lo de casi 2 segundos de haki. Ponerse dura en el último instante es «¡Perfecto!»: la bala le regresa al barco y desempata. Gana la última en pie.
+                    El barco pirata les dispara lo mismo a las cuatro, a la misma hora. Alrededor de cada quien se cierra un aro: tocar en lo verde es «¡Perfecto!» (no quita nada y la bala le regresa al barco), en lo amarillo «¡Bien!» (quita 3), antes de eso «¡Muy pronto!» (quita 7) y sin haki el golpe quita 13. Dejarlo prendido también gasta vida, y la vida nunca se recupera. Gana la última en pie.
                   </p>
                   <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
                     <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />

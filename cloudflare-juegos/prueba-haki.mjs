@@ -10,8 +10,8 @@ const auth = { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/j
 const ok = (name, v) => { console.log(v ? "✓" : "✗ FALLA", name); if (!v) process.exitCode = 1; };
 const seats = ["a", "b", "c", "d"].map((k, i) => ({ k, name: `@${k}`, avatar: null, color: i }));
 ok("arma la mesa", (await fetch(`${BASE}/mesa/${key}`, { method: "PUT", headers: auth, body: JSON.stringify({ id: 1, game: "haki", seats, seed: 7, hook: `http://127.0.0.1:${PORT}/hook`, options: { level: 3 }, auto: false }) })).ok);
-// 0 = haki justo antes de cada bala · 1 = un poco antes · 2 = siempre prendido · 3 = nunca
-const style = [{ lead: 160 }, { lead: 320 }, "always", "never"];
+// 0 = perfecto (en lo verde) · 1 = bien (en lo amarillo) · 2 = siempre prendido · 3 = nunca
+const style = [{ lead: 80 }, { lead: 240 }, "always", "never"];
 let last = null, offset = 0;
 const ws = seats.map((s, i) => {
   const w = new WebSocket(`${BASE.replace("http", "ws")}/mesa/${key}/ws?t=${sign({ r: key, k: s.k, e: Date.now() + 6e5 })}&d=tel${i}`);
@@ -40,6 +40,7 @@ await fetch(`${BASE}/mesa/${key}/resume`, { method: "POST", headers: auth });
 await new Promise((r) => setTimeout(r, 500)); ok("sigue con cuenta 3, 2, 1", last.view.wait > last.now);
 const deadline = Date.now() + 150000; while (!result && Date.now() < deadline) await new Promise((r) => setTimeout(r, 500));
 ok("terminó y Ohara recibió los lugares", result?.places?.length === 4);
+ok("los del verde son perfectos y los del amarillo no", last.view.players[0].perf > last.view.players[0].blocks * 0.8 && last.view.players[1].perf < last.view.players[1].blocks * 0.3);
 console.log("lugares", JSON.stringify(result?.places), "vida/paradas/golpes", last.view.players.map((p) => `${Math.round(p.vida)}/${p.blocks}/${p.hits}`).join(" "));
 ok("gana quien se endurece al último segundo", result?.places?.[0]?.seat === 0);
 ok("siempre prendido y nunca quedan al final", [2, 3].every((s) => result?.places?.findIndex((p) => p.seat === s) >= 2));

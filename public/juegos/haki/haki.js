@@ -26,7 +26,7 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 // Un muelle, el mar y el barco de la capitana Buggy (Ohara chan disfrazada) con un cañón para cada una. Las balas salen del barco, suben
 // fuera de cuadro y le CAEN encima a cada quien, con su sombra creciendo en las tablas.
 const stage = crearEscena($("c")), { scene, camera, brillos } = stage, TOP = 0, SIZE = 0.62, X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
-let APEX = 7.5, mundo, buggy, crew, guys = [], shadows = [], anillo, shake = 0; // APEX: siempre un poco arriba de lo que se ve
+let APEX = 7.5, mundo, buggy, crew, guys = [], shadows = [], blanco, shake = 0; // APEX: siempre un poco arriba de lo que se ve
 const LANES = { 2: [-0.8, 0.8], 3: [-1.5, 0, 1.5], 4: [-2.1, -0.7, 0.7, 2.1] };
 const laneX = (i) => (LANES[room?.seats.length] ?? LANES[4])[i] ?? 0, canonDe = (i) => ({ 2: [1, 2], 3: [0, 1, 3] })[room?.seats.length]?.[i] ?? i;
 const shadowGeo = new THREE.CircleGeometry(0.42, 32).rotateX(-Math.PI / 2), shadowMat = new THREE.MeshBasicMaterial({ color: "#1a0f08", transparent: true, opacity: 0, depthWrite: false });
@@ -42,13 +42,15 @@ function armor(g, on) {
 // ---------- Estado ----------
 let room = null, sala = null, now = () => Date.now(), tags = [], ended = false, seenPhase = "", countdown = 9;
 let myOn = false, myHist = [[0, false]], myStun = 0, lastSend = 0, myOut = false;
-const items = new Map(), fired = new Set();
+const SOLA = HASH.has("solo"), items = new Map(), fired = new Set();
 const paused = () => Boolean(room?.pausedAt), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
 const alive = (p) => p && p.in && p.out === null;
+/** El historial de haki de esa persona: el tuyo, o lo que la sala dijo de las demás. */
+const historia = (p, i) => (i === me() && !SOLA ? myHist : [[0, false], ...(p.ya ? [[p.ya, true]] : []), ...(p.fin ? [[p.fin, false]] : [])]), puesto = (p, i, t) => R.desde(historia(p, i), t) !== null;
 /** La vida que se ve: la de la sala y, desde que la contó, lo que se va gastando con el haki (nunca sube). */
 function vidaOf(v, i, t) {
   const p = v.players[i]; if (!alive(p) || v.phase !== "play" || paused()) return p.vida;
-  const on = i === me() ? myOn : p.on, dt = Math.max(0, Math.min(t, v.until) - v.done) / 1000;
+  const on = puesto(p, i, t), dt = Math.max(0, Math.min(t, v.until) - v.done) / 1000;
   return Math.max(0, p.vida - (on ? R.GASTO * dt : 0));
 }
 
@@ -81,7 +83,7 @@ let said = ""; function say(text, small = "", tu = false) { const k = text + sma
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 const box = new THREE.Vector3(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
-function pop(at, text, k) { if (calm) return; const [x, y] = project(at), e = el("div", { className: `pop k${k}`, textContent: text }); e.style.setProperty("--x", `${x}px`); e.style.setProperty("--y", `${y}px`); $("pops").append(e); setTimeout(() => e.remove(), 950); }
+function pop(at, text, k) { if (calm) return; const [x, y] = project(at), e = el("div", { className: `pop k${k}`, textContent: text }); e.style.setProperty("--y", `${y}px`); $("pops").append(e); const m = e.offsetWidth * 0.6 + 6; e.style.setProperty("--x", `${Math.max(m, Math.min(innerWidth - m, x))}px`); setTimeout(() => e.remove(), 950); }
 
 function waiting() {
   const missing = room.seats.filter((s) => !s.here), names = missing.map((s) => s.name), wait = $("espera");
@@ -90,7 +92,7 @@ function waiting() {
   const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: T("Entra a oharatcg.com\u200b/juegos", "Go to oharatcg.com\u200b/juegos") })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén presionado justo cuando te caiga la bala y suelta en cuanto pase: el haki gasta vida y no se recupera. En el último instante es ¡PERFECTO! y la bala regresa al barco.", "Hold right as the cannonball lands and let go as soon as it breaks: haki drains life that never comes back. At the very last instant it\u2019s PERFECT and the ball flies back to the ship.") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Un aro se cierra sobre ti: toca cuando llegue a lo VERDE y es ¡PERFECTO!, no pierdes nada. En lo AMARILLO, ¡bien!, pierdes poquito. Muy pronto pierdes más, y sin haki te pega.", "A ring closes in on you: tap when it reaches GREEN for a PERFECT, no life lost. YELLOW is good and costs a little. Too early costs more, and without haki you get hit.") })] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
@@ -132,26 +134,63 @@ function phase(v) {
 /** Con el botón (o la tecla) presionado tiene el haki puesto; al soltar se lo quita. Aturdida, fuera o en pausa no se puede. */
 const held = [];
 const canHaki = (v) => v && v.phase === "play" && !paused() && alive(v.players[me()]) && !myOut && now() < v.until && now() >= myStun && now() >= v.wait;
-function steer() {
+function steer(t = now()) {
   if (me() < 0 || !guys[me()] || ended) return; const v = playing() ? room.view : null, live = v?.phase === "play";
   const want = held.length > 0 && (!live || canHaki(v)); // esperando: se vale practicar
   if (want === myOn) return;
-  myOn = want; armor(guys[me()], want); audio.efecto(want ? "haki" : "suelta"); if (want) navigator.vibrate?.(12);
+  myOn = want; if (want || !live) armor(guys[me()], want); audio.efecto(want ? "haki" : "suelta"); if (want) navigator.vibrate?.(12);
   if (!live) return;
-  const t = now(); myHist.push([t, want]); if (myHist.length > 60) myHist.shift(); lastSend = Date.now(); sala.jugada({ h: want ? 1 : 0, t });
+  if (want) blanco.sella(v, t); R.pulsa(myHist, want, t, v.shots); if (myHist.length > 60) myHist.shift(); lastSend = Date.now(); sala.jugada({ h: want ? 1 : 0, t });
 }
-function hold(id) { audio.abrir(); release(id, false); held.push(id); lit(); steer(); }
-function release(id, go = true) { const i = held.indexOf(id); if (i >= 0) held.splice(i, 1); if (go) { lit(); steer(); } }
+/** La hora en que de verdad tocaste (el navegador avisa un poco después si estaba dibujando). */
+const cuando = (e) => now() - (e?.timeStamp ? Math.min(80, Math.max(0, performance.now() - e.timeStamp)) : 0);
+function hold(id, e) { audio.abrir(); release(id, null, false); held.push(id); lit(); steer(cuando(e)); }
+function release(id, e, go = true) { const i = held.indexOf(id); if (i >= 0) held.splice(i, 1); if (go) { lit(); steer(cuando(e)); } }
 const button = $("pad").querySelector(".haki"), lit = () => button.classList.toggle("on", held.length > 0);
 // Toda la pantalla es el botón (menos el sonido, los links y el resultado).
-addEventListener("pointerdown", (e) => { if (e.target.closest?.("#mute,a,#panel,#load") || (e.pointerType === "mouse" && e.button)) return; e.preventDefault(); hold(`p${e.pointerId}`); }, { passive: false });
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => release(`p${e.pointerId}`));
+addEventListener("pointerdown", (e) => { if (e.target.closest?.("#mute,a,#panel,#load") || (e.pointerType === "mouse" && e.button)) return; e.preventDefault(); hold(`p${e.pointerId}`, e); }, { passive: false });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => release(`p${e.pointerId}`, e));
 const KEYS = new Set(["Space", "ArrowUp", "ArrowDown", "KeyH", "Enter", "KeyW", "KeyS"]);
-addEventListener("keydown", (e) => { if (!KEYS.has(e.code)) return; e.preventDefault(); if (!e.repeat) hold(e.code); });
-addEventListener("keyup", (e) => { if (KEYS.has(e.code)) release(e.code); });
+addEventListener("keydown", (e) => { if (!KEYS.has(e.code)) return; e.preventDefault(); if (!e.repeat) hold(e.code, e); });
+addEventListener("keyup", (e) => { if (KEYS.has(e.code)) release(e.code, e); });
 // Cambió de app o de pestaña: nunca se queda con el haki «pegado».
 const letGo = () => { held.length = 0; lit(); steer(); };
 addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
+
+// ---------- El blanco ----------
+/** Está alrededor de tu Ohara chan, de frente, y hecho con los MISMOS números de las reglas: `radio(ms)` = dónde va el aro cuando a la bala le
+ *  faltan `ms`. Cierra siempre a la misma velocidad, venga rápido o lento la bala. Verde = perfecto · amarillo = bien · afuera = muy pronto.
+ *  Al tocar se queda pintado dónde te pusiste dura. */
+function crearBlanco() {
+  const CIERRA = 0.6, PASO = 0.0014, LEJOS = 660, LADO = 3.6, ADELANTO = 18; // ADELANTO = lo que tarda la pantalla en enseñar el cuadro
+  const radio = (ms) => Math.max(0.2, CIERRA + ms * PASO), c = (x) => ({ value: new THREE.Color(x) });
+  const u = { uF: { value: [9, 9, 9] }, uSello: { value: new THREE.Vector2(9, 0) }, uTono: c("#fff"), uVer: { value: 0 }, uZona: { value: 0 }, uV: c("#2ff08a"), uA: c("#ffcf2b"), uT: c("#15102b") };
+  const quad = (frente) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(LADO, LADO), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: !frente, vertexShader: "varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec2 p;uniform float uF[3],uVer,uZona;uniform vec2 uSello;uniform vec3 uTono,uV,uA,uT;
+    const float R0=${radio(-R.TARDE).toFixed(4)},R1=${radio(R.PERFECTO).toFixed(4)},R2=${radio(R.BIEN).toFixed(4)};
+    float b;float aro(float d,float r,float w){return 1.-smoothstep(w-b,w+b,abs(d-r));}
+    void pon(inout vec4 o,vec3 c,float a){o.rgb=mix(o.rgb*o.a,c,a)/max(.0001,a+o.a*(1.-a));o.a=a+o.a*(1.-a);}
+    void main(){float d=length(p);b=fwidth(d)*.8;vec4 o=vec4(0.);
+      ${frente ? `for(int i=0;i<3;i++){float r=uF[i];if(r>8.)continue;float e=1.-smoothstep(1.2,1.5,r);vec3 c=r<R1?uV:r<R2?uA:vec3(1.);pon(o,uT,aro(d,r,.052)*e*.9);pon(o,mix(c,vec3(1.),.35),aro(d,r,.03)*e);}
+      pon(o,uT,aro(d,uSello.x,.06)*uSello.y);pon(o,uTono,aro(d,uSello.x,.04)*uSello.y);`
+      : `float g=smoothstep(R1-b,R1+b,d)*(1.-smoothstep(R2-b,R2+b,d)),v=smoothstep(R0-b,R0+b,d)*(1.-smoothstep(R1-b,R1+b,d));
+      pon(o,uA,g*(.42+.3*step(.5,uZona)*step(uZona,1.5)));pon(o,uV,v*(.62+.38*step(1.5,uZona)));pon(o,uT,max(aro(d,R2,.014),max(aro(d,R1,.014),aro(d,R0,.014)))*.75);o.a*=uVer;`}
+      if(o.a<.004)discard;gl_FragColor=o;
+      #include <colorspace_fragment>
+    }` })); m.renderOrder = frente ? 6 : 1; m.frustumCulled = false; m.visible = false; scene.add(m); return m; };
+  const fondo = quad(false), arriba = quad(true); let sello = 0, antes = performance.now();
+  return {
+    radio, get faltan() { return u.uF.value; },
+    /** `faltan` = cuántos ms le faltan a cada bala que te viene. */
+    pinta(faltan, x) {
+      const ms = performance.now(), dt = Math.min(0.05, (ms - antes) / 1000); antes = ms; const l = faltan.map((f) => f - ADELANTO).filter((f) => f < LEJOS).sort((a, b) => a - b).slice(0, 3), y = me() >= 0 && guys[me()] ? guys[me()].h * 0.5 : 0.6;
+      for (let i = 0; i < 3; i++) u.uF.value[i] = i < l.length ? radio(l[i]) : 9; const f = l[0] ?? 999; u.uZona.value = f <= R.PERFECTO ? 2 : f <= R.BIEN ? 1 : 0;
+      u.uVer.value += ((l.length ? 1 : 0) - u.uVer.value) * Math.min(1, dt * (l.length ? 14 : 7)); sello = Math.max(0, sello - dt / 0.5); u.uSello.value.y = Math.min(1, sello * 2);
+      fondo.visible = u.uVer.value > 0.01 && !ended; arriba.visible = (l.length > 0 || sello > 0) && !ended; fondo.position.set(x, TOP + y, -0.55); arriba.position.set(x, TOP + y, 0.7);
+    },
+    /** Tocaste: se queda marcado dónde iba el aro y de qué zona fue. */
+    sella(v, t) { const d = v.shots.filter((q) => !q.r && q.at + R.TARDE >= t).sort((a, b) => a.at - b.at)[0]; if (!d || d.at - t > LEJOS) return; const f = d.at - t; sello = 1; u.uSello.value.x = radio(f); u.uTono.value.copy(f <= R.PERFECTO ? u.uV.value : f <= R.BIEN ? u.uA.value : new THREE.Color("#ff6a5a")); },
+  };
+}
 
 // ---------- Las balas ----------
 const target = (i) => V(laneX(i), TOP + guys[i].h + mundo.R * 0.7, 0.05), regreso = V();
@@ -161,20 +200,20 @@ function flight(a, b, u, out) {
   if (u < 0.5) { const k = 1 - 2 * u; out.y = APEX - (APEX - a.y) * k * k; } else { const k = 2 * u - 1; out.y = APEX - (APEX - b.y) * k ** 1.7; }
   return out;
 }
-/** Qué le pasó con esa bala: lo dice la sala; mientras no contesta, se adivina (tú: tu botón; los demás: lo último que se supo). */
-function guess(v, d, seat) {
+/** Qué le pasó con esa bala (null = todavía puede salvarse): lo dice la sala; mientras no contesta, se adivina con la MISMA cuenta. */
+function guess(v, d, seat, t) {
   if (d.r) return d.r[seat]; const p = v.players[seat]; if (!alive(p)) return 0;
-  if (seat !== me()) return !p.on ? 2 : p.ya && d.at - p.ya <= R.PERFECTO ? 3 : 1; const on = R.desde(myHist, d.at); return on === null ? 2 : d.at - on <= R.PERFECTO ? 3 : 1;
+  const r = R.veredicto(historia(p, seat), d.at); return r === 2 && t < d.at + R.TARDE ? null : r;
 }
 function happen(it, r, v, t) {
   const g = guys[it.seat], own = it.seat === me(), loud = own || me() < 0, at = target(it.seat), head = V(at.x, g.h * 0.98, 0.25);
   // Con haki: choca contra el metal. Se hace pedazos, o si fue en el último instante, regresa entera al barco.
-  if (r === 1 || r === 3) {
-    const oro = r === 3; g.luz = 1; g.hunde = 1; g.cara("cat", 0.5); g.k = Math.max(g.k, 0.9);
+  if (r === 1 || r === 3 || r === 4) {
+    const oro = r === 3, tarde = r === 4; g.luz = 1; g.hunde = 1; g.cara("cat", 0.5); g.k = Math.max(g.k, 0.9);
     mundo.dibujo(oro ? "oro" : "golpe", head, { de: 0.7, a: oro ? 2.2 : 1.6, vida: 0.16, detras: false }); mundo.dibujo("aro", head, { de: 0.5, a: oro ? 3 : 1.9, vida: 0.26, color: oro ? "#ffd23a" : "#c7a6ff", alpha: 0.8, detras: !oro });
     brillos(at, oro ? 22 : 14, oro ? ["#fff6c4", "#ffc933", "#ffffff"] : ["#fff6c4", "#a98bff", "#ffffff"], { up: 4.4, spread: 4.2, size: 0.3, life: 0.5 }); for (const s of [-1, 1]) mundo.humo(V(at.x + s * 0.4, 0.08, 0.25), 2, { size: 0.5, up: 0.4, spread: 1.6, vida: 0.45 });
     if (oro) { it.back = t; audio.efecto("perfecto", loud); } else { it.m.visible = false; mundo.rompe(at, 9); audio.efecto("clang", loud); }
-    if (own || (loud && oro)) pop(at.clone().add(V(0, 0.5, 0)), oro ? T("¡PERFECTO!", "PERFECT!") : T("¡CLANG!", "CLANG!"), oro ? 3 : 1); if (own) { shake = oro ? 0.8 : 0.5; navigator.vibrate?.(oro ? [18, 30, 30] : 20); }
+    if (own || (loud && oro)) pop(at.clone().add(V(0, 0.5, 0)), oro ? T("¡PERFECTO!", "PERFECT!") : `${tarde ? T("¡Muy pronto!", "Too early!") : T("¡Bien!", "Good!")} −${R.CUESTA[r]}`, oro ? 3 : tarde ? 4 : 1); if (own) { shake = oro ? 0.8 : 0.5; navigator.vibrate?.(oro ? [18, 30, 30] : 20); }
   }
   // Sin haki: explota en su cabeza, la tumba y la deja tiznada.
   if (r === 2) {
@@ -184,7 +223,7 @@ function happen(it, r, v, t) {
 }
 const place = V();
 function shots(t) {
-  const v = playing() ? room.view : null, seen = new Set(), stop = paused(); let near = 9;
+  const v = playing() ? room.view : null, seen = new Set(), stop = paused(), faltan = [];
   if (v && v.phase === "play") for (const d of v.shots) {
     const fire = d.at - d.f, k = `${d.id}`;
     if (t >= fire && !fired.has(k) && !stop && t - fire < 400) { fired.add(k); v.players.forEach((p, i) => p.in && mundo.dispara(canonDe(i))); buggy.orden = 1; audio.efecto("cañon", me() < 0); shake = Math.max(shake, 0.18); }
@@ -192,10 +231,10 @@ function shots(t) {
       const p = v.players[seat]; if (!guys[seat] || !p.in) continue; const key = `${d.id}:${seat}`; let q = (t - fire) / d.f; if (d.o != null) q = Math.max(q, d.o); if (q < 0) continue;
       let it = items.get(key); if (!it) { if (!alive(p) && !d.r?.[seat]) continue; it = { d, seat, m: mundo.saca(), r: null, back: 0, from: mundo.boca(canonDe(seat)), puff: 0 }; items.set(key, it); }
       it.d = d; seen.add(key);
-      if (it.r === null && t >= d.at && !stop) { it.r = guess(v, d, seat); if (!it.r) it.m.visible = false; happen(it, it.r, v, t); }
+      if (it.r === null && t >= d.at && !stop) { it.r = guess(v, d, seat, t); if (it.r === 0) it.m.visible = false; if (it.r) happen(it, it.r, v, t); }
       else if (it.r !== null && d.r && !it.fixed && d.r[seat]) { it.fixed = true; if ((d.r[seat] === 2) !== (it.r === 2)) { it.r = d.r[seat]; if (it.r === 3) it.m.visible = true; happen(it, it.r, v, t); } } // la sala dijo otra cosa
       const sh = shadows[seat], fall = Math.max(0, Math.min(1, q) * 2 - 1);
-      if (sh && it.r === null) { sh.visible = true; sh.scale.setScalar(1.5 - fall * 0.5); sh.material.opacity = 0.06 + fall * 0.5; sh.userData.t = t; if (seat === me()) near = Math.min(near, 1 - q); }
+      if (sh && it.r === null) { sh.visible = true; sh.scale.setScalar(1.5 - fall * 0.5); sh.material.opacity = 0.06 + fall * 0.5; sh.userData.t = t; if (seat === me() && alive(p)) faltan.push(d.o != null && t < v.wait ? (1 - q) * d.f : d.at - t); }
       if (!it.m.visible) continue;
       const b = target(seat);
       if (it.back) { const u = (t - it.back) / 620, to = mundo.boca(canonDe(seat)); if (u >= 1) { it.m.visible = false; mundo.pegaBarco(to); buggy.uy = 1; audio.efecto("lejos", it.seat === me() || me() < 0); continue; } it.m.position.lerpVectors(b, to, u); it.m.position.y += Math.sin(u * Math.PI) * 3.2; if (t - it.puff > 45) { it.puff = t; mundo.dibujo("aro", it.m.position, { de: 0.5, a: 1.1, vida: 0.25, color: "#ffd23a" }); } continue; }
@@ -204,8 +243,7 @@ function shots(t) {
       const stretch = q > 0.5 && !stop ? Math.min(0.16, fall * 0.2) : 0; it.m.scale.set(mundo.R * (1 - stretch * 0.4), mundo.R * (1 + stretch), mundo.R * (1 - stretch * 0.4));
     }
   }
-  // El aro de tu piso se cierra mientras cae la bala: cuando toca tus pies, ¡haki!
-  anillo.visible = near < 0.55 && !ended; if (anillo.visible) { const k = near / 0.55; anillo.position.set(laneX(me()), TOP + 0.03, 0.05); anillo.scale.setScalar(1 + k * 1.7); anillo.material.opacity = 0.95 - k * 0.7; anillo.material.color.set(near * 1000 < 200 ? "#ffd23a" : "#ffffff"); }
+  blanco.pinta(ended || me() < 0 ? [] : faltan, me() < 0 ? 0 : laneX(me()));
   for (const sh of shadows) if (sh.visible && sh.userData.t !== t) sh.visible = false; // ninguna bala cayendo ahí
   for (const [key, it] of items) if (!seen.has(key)) { mundo.guarda(it.m); items.delete(key); }
 }
@@ -228,16 +266,16 @@ function script() {
   if (paused()) { say(T("Pausa", "Paused"), heat); $("pad").classList.add("no"); return; }
   if (v.phase === "intro" || v.phase === "empate") {
     const left = Math.ceil((v.until - t) / 1000);
-    say(v.phase === "empate" ? tied(v) : T("Ponte dura justo cuando te caiga la bala", "Harden right as the cannonball lands"), heat);
+    say(v.phase === "empate" ? tied(v) : T("Toca cuando el aro llegue a lo verde", "Tap when the ring reaches green"), heat);
     if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left;
   }
   if (v.phase === "play") {
     const waitLeft = Math.ceil((v.wait - t) / 1000), standing = v.players.filter(alive).length, gone = Math.max(0, t - v.at), sec = Math.floor(gone / 1000);
     if (waitLeft > 0 && waitLeft !== countdown) { big(String(waitLeft), 0.9); audio.efecto("cuenta"); } countdown = waitLeft;
     const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`, left = T(`Quedan ${standing}`, `${standing} left`);
-    say(!own ? (v.heat ? T("¡Desempate!", "Tiebreak!") : T("¡Fuego!", "Fire!")) : !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : !alive(own) ? T("Fuera · mirando", "Out · watching") : t < myStun ? T("¡Auch!", "Ouch!") : T("¡Haki en el último segundo!", "Haki at the last second!"), heat ? `${heat}\n${left}` : `${left}\n${clock}`, alive(own) && t >= myStun);
+    say(!own ? (v.heat ? T("¡Desempate!", "Tiebreak!") : T("¡Fuego!", "Fire!")) : !own.in ? T("Mirando el desempate…", "Watching the tiebreak…") : !alive(own) ? T("Fuera · mirando", "Out · watching") : t < myStun ? T("¡Auch!", "Ouch!") : T("¡Toca en lo verde!", "Tap on green!"), heat ? `${heat}\n${left}` : `${left}\n${clock}`, alive(own) && t >= myStun);
     // Un cambio que se perdió en el camino: se vuelve a mandar cómo estás.
-    if (alive(own) && own.on !== myOn && Date.now() - lastSend > 600 && canHaki(v)) { lastSend = Date.now(); const at = now(); myHist.push([at, myOn]); sala.jugada({ h: myOn ? 1 : 0, t: at }); }
+    if (alive(own) && !SOLA && own.on !== myOn && Date.now() - lastSend > 600 && canHaki(v)) { lastSend = Date.now(); const at = now(); R.pulsa(myHist, myOn, at, v.shots); sala.jugada({ h: myOn ? 1 : 0, t: at }); }
   }
   if (v.phase === "fin") say(T("¡Se acabó!", "That's it!"), heat);
   $("pad").classList.toggle("no", !canHaki(v));
@@ -250,7 +288,7 @@ const suave = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 
 function move(dt, t) {
   const v = playing() ? room.view : null;
   guys.forEach((g, i) => {
-    const p = v?.players[i], on = Boolean(v && v.phase === "play" && alive(p) && (i === me() ? myOn : p.on) && !paused());
+    const p = v?.players[i], on = Boolean(v && v.phase === "play" && alive(p) && puesto(p, i, t) && !paused());
     if (i !== me() || (v && v.phase !== "play") || v?.phase === "play") armor(g, (on || (i === me() && !v && myOn)) && !ended);
     g.k = Math.min(1, Math.max(0, g.k + (g.duro ? dt / 0.1 : -dt / 0.17))); g.fuerza += ((g.duro ? 1 : 0) - g.fuerza) * Math.min(1, dt * 22);
     g.hunde = Math.max(0, g.hunde - dt * 5); g.luz = Math.max(0, g.luz - dt * 6); g.cae += dt; if (g.duro && g.cae < 0.45) g.cae = 0.45;
@@ -285,7 +323,7 @@ function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [30, 15, 10, 5], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
   // Antes de cada bala: cuándo se pone dura (`lead` ms antes, ± `err`) y cuánto después se la quita.
-  const aim = [{ lead: 210, err: 90 }, { lead: 250, err: 120 }, { lead: 290, err: 160 }, { lead: 340, err: 220 }], plan = new Map();
+  const aim = [{ lead: 90, err: 90 }, { lead: 120, err: 130 }, { lead: 160, err: 190 }, { lead: 200, err: 260 }], plan = new Map();
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
@@ -304,9 +342,9 @@ function demo() {
   try {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); mundo = crearMundo(stage); c.listo(stage.renderer);
     buggy = c.crear({ color: COLORES[0], ropa: TRAJES.buggy.ropa }); Object.assign(buggy, { orden: 0, uy: 0 }); buggy.root.position.set(-6, 6.16, 0.6); buggy.root.scale.setScalar(1.5); buggy.root.rotation.y = 0.12; mundo.mece.add(buggy.root);
-    anillo = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); anillo.visible = false; scene.add(anillo); progress(80);
+    blanco = crearBlanco(); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; now = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
-if (DEMO || location.hostname === "localhost") globalThis.__haki = { get room() { return room; }, get guys() { return guys; }, stage, hold, release, get mundo() { return mundo; }, get buggy() { return buggy; } };
+if (DEMO || location.hostname === "localhost") globalThis.__haki = { get room() { return room; }, get blanco() { return blanco; }, get guys() { return guys; }, stage, hold, release, get mundo() { return mundo; }, get buggy() { return buggy; } };

@@ -184,7 +184,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "La isla más grande, 15 paladas y la barra se vacía volando. Las banderas duran 3 segundos y medio y Robin tarda casi un minuto en ayudar." },
   ],
   bombas: [
-    { value: 1, label: "Fácil", hint: "Pocos barriles, muchos poderes y la mecha dura 3 segundos. Sin fantasmas." },
+    { value: 1, label: "Fácil", hint: "Menos barriles, más poderes y la mecha dura 3 segundos. Sin fantasmas." },
     { value: 2, label: "Normal", hint: "El clásico: mecha de 2 segundos y medio, y de vez en cuando sale un fantasma con algo malo." },
     { value: 3, label: "Difícil", hint: "Corren más rápido, la mecha es más corta y el fuego empieza más largo. Más fantasmas." },
     { value: 4, label: "Extremo", hint: "Empiezan con 2 bombas, la mecha dura segundo y medio y las piedras caen antes y más rápido." },

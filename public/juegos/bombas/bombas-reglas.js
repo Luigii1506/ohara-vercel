@@ -28,10 +28,10 @@ const ATRAS = 220, HEATS = 1, FIN = 350, YA = 16; // YA = segundos para que caig
 /** vel = casillas por segundo · mecha = ms · lleno = cuántos barriles · sale = cuántos traen algo · mal = de esos, cuántos son fantasma · sube = segundos para que
  *  caigan piedras · cae = cada cuántos ms · centro = segundos que paran al cerrar dos anillos · bombas/fuego = con lo que empiezas. */
 export const NIVEL = {
-  1: { vel: 3, mecha: 3000, lleno: 0.5, sale: 0.55, mal: 0, sube: 36, cae: 320, centro: 14, bombas: 1, fuego: 1 },
-  2: { vel: 3.3, mecha: 2600, lleno: 0.66, sale: 0.45, mal: 0.08, sube: 44, cae: 320, centro: 14, bombas: 1, fuego: 1 },
-  3: { vel: 3.7, mecha: 2200, lleno: 0.7, sale: 0.45, mal: 0.14, sube: 40, cae: 260, centro: 12, bombas: 1, fuego: 2 },
-  4: { vel: 4.2, mecha: 1650, lleno: 0.68, sale: 0.5, mal: 0.18, sube: 30, cae: 180, centro: 8, bombas: 2, fuego: 2 },
+  1: { vel: 3, mecha: 3000, lleno: 0.72, sale: 0.34, mal: 0, sube: 36, cae: 320, centro: 14, bombas: 1, fuego: 1 },
+  2: { vel: 3.3, mecha: 2600, lleno: 0.88, sale: 0.24, mal: 0.08, sube: 44, cae: 320, centro: 14, bombas: 1, fuego: 1 },
+  3: { vel: 3.7, mecha: 2200, lleno: 0.78, sale: 0.3, mal: 0.14, sube: 40, cae: 260, centro: 12, bombas: 1, fuego: 2 },
+  4: { vel: 4.2, mecha: 1650, lleno: 0.72, sale: 0.34, mal: 0.18, sube: 30, cae: 180, centro: 8, bombas: 2, fuego: 2 },
 };
 /** 0 bomba · 1 fruta · 2 carne · 3 bota · 4 puño · 5 fantasma */
 export const POR = { bomba: 0, fruta: 1, carne: 2, bota: 3, puno: 4, fantasma: 5 };

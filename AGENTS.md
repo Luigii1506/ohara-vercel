@@ -935,9 +935,10 @@ funcionalidades extras… las mejores y más clásicas»): un toque de fuego y q
   fuego se para en pilares y en el primer barril, y una bomba prende a otra. La esquina perdona: te acomoda solo en el carril.
 - **Poderes** en los barriles: bomba (+1) · Mera Mera (más fuego) · carne (más rápido) · bota (patea) · puño de goma (avienta) · fantasma de Perona (algo
   malo 10 s y se pega al tocar; en Fácil no sale). Quien pierde se sube a un pato y avienta bombas desde la barda.
-- **Alcance** (dueño 2026-12-27: «desde un principio las bombas tenían mucha área y muy rápido… llenan casi toda la pantalla»): el patio tiene solo 9
-  casillas de ancho (el clásico ~13), así que se empieza en 1 casilla por lado (2 en Difícil y Extremo), máximo 5 de fuego y 5 bombas (`TOPE_FUEGO`,
-  `TOPE_BOMBAS`) y la fruta sale menos (`PESO`). El pato avienta con el fuego del inicio.
+- **Balance medido de Super Bomberman 2** (video del dueño, 2026-12-27; se quejó de que «las bombas tenían mucha área y llenan casi toda la pantalla»): allá el
+  patio empieza ~88 % lleno de cajas y cada tronido tapa 3 % al inicio y ~10–15 % ya avanzado; mecha 2.5 s, 3.75 casillas/s, rondas de ~1 min, ~12
+  poderes. El nuestro tiene 9 casillas de ancho (allá 13), así que en Normal: `lleno` 0.88, `sale` 0.24, 1 casilla de alcance (2 en Difícil y Extremo),
+  tope de 5 de fuego y 5 bombas (`TOPE_FUEGO`, `TOPE_BOMBAS`) y menos fruta (`PESO`). El pato avienta con el alcance del inicio.
 - **Las piedras** (revisado contra los clásicos): cierran dos anillos en espiral y **PARAN** (`PARA`), queda un centro para pelear; solo si en `centro`
   segundos nadie gana, siguen hasta llenar todo. Así siempre hay ganador.
 - **Los nombres van en una lista** (arriba en el teléfono, al lado acostado y en la computadora) con el color de cada quien, porque encima tapaban el patio

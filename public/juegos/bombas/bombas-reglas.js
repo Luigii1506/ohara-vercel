@@ -18,8 +18,8 @@
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md). `ligero` = quien solo camina no manda todo el estado.
 export const KEY = "bombas", MIN = 2, MAX = 4;
 export const W = 11, H = 13, PASO = 50, DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
-/** Hasta dónde perdona una esquina · velocidad máxima · lo que dura el fuego · lo que tarda en decidir la sala (por el internet). */
-export const CHUECO = 0.72, TOPE_VEL = 6.2, TOPE = 8, LLAMA = 500, GRACIA = 200;
+/** Hasta dónde perdona una esquina · velocidad máxima · cuántas bombas a la vez y cuánto fuego como máximo (el patio tiene 9 casillas de ancho) · lo que dura el fuego · lo que tarda en decidir la sala (por el internet). */
+export const CHUECO = 0.72, TOPE_VEL = 6.2, TOPE_BOMBAS = 5, TOPE_FUEGO = 5, LLAMA = 500, GRACIA = 200;
 /** Patada: ms por casilla · tiro: casillas, cuánto vuela, cada rebote · mareo · cada cuánto puede aventar quien va en pato · lo que dura lo malo. */
 export const PATEA = 150, LEJOS = 3, VUELA = 450, REBOTE = 200, MAREO = 1000, CADA = 2600, MALO = 10000, PATO = 4.6;
 export const INTRO = 5400, LISTOS = 3400, GANA = 4200, SIGUE = 2600;
@@ -28,14 +28,14 @@ const ATRAS = 220, HEATS = 1, FIN = 350, YA = 16; // YA = segundos para que caig
 /** vel = casillas por segundo · mecha = ms · lleno = cuántos barriles · sale = cuántos traen algo · mal = de esos, cuántos son fantasma · sube = segundos para que
  *  caigan piedras · cae = cada cuántos ms · centro = segundos que paran al cerrar dos anillos · bombas/fuego = con lo que empiezas. */
 export const NIVEL = {
-  1: { vel: 3, mecha: 3000, lleno: 0.5, sale: 0.55, mal: 0, sube: 36, cae: 320, centro: 14, bombas: 1, fuego: 2 },
-  2: { vel: 3.3, mecha: 2600, lleno: 0.66, sale: 0.45, mal: 0.08, sube: 44, cae: 320, centro: 14, bombas: 1, fuego: 2 },
-  3: { vel: 3.7, mecha: 2200, lleno: 0.7, sale: 0.45, mal: 0.14, sube: 40, cae: 260, centro: 12, bombas: 1, fuego: 3 },
-  4: { vel: 4.2, mecha: 1650, lleno: 0.68, sale: 0.5, mal: 0.18, sube: 30, cae: 180, centro: 8, bombas: 2, fuego: 3 },
+  1: { vel: 3, mecha: 3000, lleno: 0.5, sale: 0.55, mal: 0, sube: 36, cae: 320, centro: 14, bombas: 1, fuego: 1 },
+  2: { vel: 3.3, mecha: 2600, lleno: 0.66, sale: 0.45, mal: 0.08, sube: 44, cae: 320, centro: 14, bombas: 1, fuego: 1 },
+  3: { vel: 3.7, mecha: 2200, lleno: 0.7, sale: 0.45, mal: 0.14, sube: 40, cae: 260, centro: 12, bombas: 1, fuego: 2 },
+  4: { vel: 4.2, mecha: 1650, lleno: 0.68, sale: 0.5, mal: 0.18, sube: 30, cae: 180, centro: 8, bombas: 2, fuego: 2 },
 };
 /** 0 bomba · 1 fruta · 2 carne · 3 bota · 4 puño · 5 fantasma */
 export const POR = { bomba: 0, fruta: 1, carne: 2, bota: 3, puno: 4, fantasma: 5 };
-const PESO = [30, 30, 20, 11, 9];
+const PESO = [27, 20, 24, 16, 13];
 /** Lo malo: 1 deja bombas solo · 2 corre de más · 3 al revés · 4 mecha corta · 5 lento. */
 export const MAL = 5;
 
@@ -116,7 +116,7 @@ export function agarra(s, seat, t) {
 export function avienta(s, seat, t, id) {
   const p = s.players[seat], q = agarra(s, seat, t); if (!q) return false; const pato = enPato(p), l = pato ? corre2(s, p, t) : 0, f = pato ? adentro(l) : p.f, w = donde(s, p, t), o = pato ? { x: Math.min(W - 1, Math.max(0, Math.round(w.x))), z: Math.round(w.z) } : celda(w);
   if (pato) { if (f % 2) o.x = Math.min(W - 2, Math.max(1, o.x)); else o.z = Math.min(H - 2, Math.max(1, o.z)); p.g = t + CADA; }
-  let b = q.b; if (!b) { b = { id, by: seat, x: o.x, z: o.z, r: pato ? 2 : p.r, a: t, u: t + mecha(s, p), ...(pato ? { pato: 1 } : {}) }; s.bo.push(b); b.v = 1; } else cambia(s, Math.max(t, s.tk), () => (b.v = 1)); lanza(b, f, LEJOS, t, VUELA); return true;
+  let b = q.b; if (!b) { b = { id, by: seat, x: o.x, z: o.z, r: pato ? NIVEL[s.level].fuego : p.r, a: t, u: t + mecha(s, p), ...(pato ? { pato: 1 } : {}) }; s.bo.push(b); b.v = 1; } else cambia(s, Math.max(t, s.tk), () => (b.v = 1)); lanza(b, f, LEJOS, t, VUELA); return true;
 }
 const corre2 = (s, p, t) => (p.d < 0 || t <= p.t ? p.x : corre(p, (velocidad(s, p) / 1000) * (t - p.t)));
 function lanza(b, d, n, t, dura) { const x0 = b.x, z0 = b.z; b.x = (b.x + DX[d] * n + W) % W; b.z = (b.z + DZ[d] * n + H) % H; b.v = 1; b.m = { x0, z0, d, a: t, u: t + dura, n }; b.u = Math.max(b.u, t + dura + 700); }
@@ -162,7 +162,7 @@ const poder = (s, p, t) => { const o = celda(donde(s, p, t)); return s.it.findIn
 const voltea = (p) => { if (p.c?.k === 3 && p.d >= 0) p.d = p.f = (p.d + 2) % 4; };
 function recoge(s, i, t) {
   const p = s.players[i], n = poder(s, p, t); if (n < 0) return false; const [q] = s.it.splice(n, 1); fija(s, p, t); p.ult = { k: q.k, a: t };
-  if (q.k === 0) p.b = Math.min(TOPE, p.b + 1); if (q.k === 1) p.r = Math.min(TOPE, p.r + 1); if (q.k === 2) p.v = Math.min(TOPE_VEL, corta(p.v + 0.45)); if (q.k === 3) p.bota = true; if (q.k === 4) p.puno = true; if (q.k === 5) { voltea(p); p.c = { k: 1 + dado(s, MAL), a: t, u: t + MALO }; voltea(p); } return true;
+  if (q.k === 0) p.b = Math.min(TOPE_BOMBAS, p.b + 1); if (q.k === 1) p.r = Math.min(TOPE_FUEGO, p.r + 1); if (q.k === 2) p.v = Math.min(TOPE_VEL, corta(p.v + 0.45)); if (q.k === 3) p.bota = true; if (q.k === 4) p.puno = true; if (q.k === 5) { voltea(p); p.c = { k: 1 + dado(s, MAL), a: t, u: t + MALO }; voltea(p); } return true;
 }
 /** La bomba contra la que está empujando (con la bota puesta). */
 function empuja(s, p, t) { if (!p.bota || p.d < 0 || t < p.t) return null; const o = donde(s, p, t), c = celda(o); if (Math.abs(o.x - c.x) + Math.abs(o.z - c.z) > 0.01) return null; const b = bombaEn(s, c.x + DX[p.d], c.z + DZ[p.d]); return b && !b.m && cabe(s, b.x + DX[p.d], b.z + DZ[p.d], t) ? b : null; }

@@ -935,12 +935,15 @@ funcionalidades extras… las mejores y más clásicas»): un toque de fuego y q
   fuego se para en pilares y en el primer barril, y una bomba prende a otra. La esquina perdona: te acomoda solo en el carril.
 - **Poderes** en los barriles: bomba (+1) · Mera Mera (más fuego) · carne (más rápido) · bota (patea) · puño de goma (avienta) · fantasma de Perona (algo
   malo 10 s y se pega al tocar; en Fácil no sale). Quien pierde se sube a un pato y avienta bombas desde la barda.
+- **Alcance** (dueño 2026-12-27: «desde un principio las bombas tenían mucha área y muy rápido… llenan casi toda la pantalla»): el patio tiene solo 9
+  casillas de ancho (el clásico ~13), así que se empieza en 1 casilla por lado (2 en Difícil y Extremo), máximo 5 de fuego y 5 bombas (`TOPE_FUEGO`,
+  `TOPE_BOMBAS`) y la fruta sale menos (`PESO`). El pato avienta con el fuego del inicio.
 - **Las piedras** (revisado contra los clásicos): cierran dos anillos en espiral y **PARAN** (`PARA`), queda un centro para pelear; solo si en `centro`
   segundos nadie gana, siguen hasta llenar todo. Así siempre hay ganador.
 - **Los nombres van en una lista** (arriba en el teléfono, al lado acostado y en la computadora) con el color de cada quien, porque encima tapaban el patio
   (dueño); sobre el personaje solo «TÚ», y los de todos al empezar, al ganar y en el podio. Quien cae sale tachado.
 - Reglas en Studio: Dificultad (`NIVEL`: velocidad, mecha, barriles, fantasmas, piedras) y **a cuántas rondas** (`options.bombas.gana` 1–3, por
-  defecto 2). Si los últimos caen juntos, una ronda corta solo ellos. Con 2 rondas dura ~1.5 a 3.5 min.
+  defecto 2). Si los últimos caen juntos, una ronda corta solo ellos. Con 2 rondas dura ~2.5 a 4 min en Normal.
 - **Lo que hay en los barriles NUNCA sale en `view`** (`oc`, `rng`). Nadie manda su posición: rumbo y hora, y `donde()` saca la misma cuenta en la sala y
   en los teléfonos; `eco()` hace tronar a su hora lo que ya se sabe. `ligero` = caminar no manda todo el estado (~7 KB/s); la sala usa `schedule(true)`
   para no reescribir su despertador con cada paso.

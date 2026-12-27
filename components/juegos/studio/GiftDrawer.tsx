@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { findPeople, personName as nameOf, usePeople, type Person } from "@/components/juegos/studio/people";
+import { ensurePerson, personHint, personTitle, useFindPeople, type FoundPerson } from "@/components/customers/useFindPeople";
 import { chestApi, errorText, liveLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBanner, StudioButton, StudioField, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
@@ -26,10 +26,9 @@ export function GiftDrawer({
   onClose: () => void;
   onDone: (notice: string) => void;
 }) {
-  const { people, failed } = usePeople(open);
   const [source, setSource] = useState<"extra" | "tiebreak">("extra");
   const [query, setQuery] = useState("");
-  const [chosen, setChosen] = useState<Person[]>([]);
+  const [chosen, setChosen] = useState<FoundPerson[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,13 +40,15 @@ export function GiftDrawer({
     setError(null);
   }, [open]);
 
-  const found = useMemo(() => findPeople(people, query, new Set(chosen.map((p) => p.id))), [people, query, chosen]);
+  const { people, ready, failed } = useFindPeople(query, open);
+  const found = people.filter((p) => !chosen.some((c) => c.key === p.key)).slice(0, 8);
 
   const give = async () => {
     setBusy(true);
     setError(null);
     try {
-      const { made } = await chestApi<{ made: { name: string }[] }>("", { op: "gift", game, source, liveId, customerIds: chosen.map((p) => p.id) });
+      const customerIds = await Promise.all(chosen.map(ensurePerson));
+      const { made } = await chestApi<{ made: { name: string }[] }>("", { op: "gift", game, source, liveId, customerIds });
       onDone(`Listo: ${made.map((m) => `@${m.name}`).join(", ")} ya ${made.length === 1 ? "tiene su ficha" : "tienen su ficha"}.${GAMES[game].table ? " Ya están en la fila." : " Mándales su código desde la tabla."}`);
     } catch (e) {
       setError(errorText(e));
@@ -92,7 +93,7 @@ export function GiftDrawer({
             {found.length ? (
               found.map((p) => (
                 <button
-                  key={p.id}
+                  key={p.key}
                   type="button"
                   onClick={() => {
                     setChosen((prev) => [...prev, p]);
@@ -100,25 +101,28 @@ export function GiftDrawer({
                   }}
                   className="flex items-center gap-2.5 border-b border-st-border-soft px-3 py-2 text-left last:border-b-0 hover:bg-st-hover"
                 >
-                  <Avatar url={p.avatarUrl} name={nameOf(p)} size={26} />
-                  <span className="truncate text-sm font-medium text-st-ink">{nameOf(p)}</span>
+                  <Avatar url={p.avatarUrl} name={p.name} size={26} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium text-st-ink">{personTitle(p)}</span>
+                    <span className="truncate text-xs text-st-subtle">{personHint(p)}</span>
+                  </span>
                 </button>
               ))
             ) : (
-              <span className="px-3 py-2.5 text-xs text-st-subtle">{failed ? "No se pudieron cargar los clientes" : people ? "Nadie con ese nombre en Clientes" : "Buscando…"}</span>
+              <span className="px-3 py-2.5 text-xs text-st-subtle">{failed ? "Sin conexión. Reintentando…" : ready ? "Nadie con ese nombre ha entrado al live" : "Buscando…"}</span>
             )}
           </div>
         ) : null}
         {chosen.length ? (
           <ul className="flex flex-wrap gap-1.5">
             {chosen.map((p) => (
-              <li key={p.id} className="flex items-center gap-1.5 rounded-st-sm border border-st-border bg-st-surface py-1 pl-1.5 pr-1 text-[13px] text-st-ink">
-                <Avatar url={p.avatarUrl} name={nameOf(p)} size={20} />
-                {nameOf(p)}
+              <li key={p.key} className="flex items-center gap-1.5 rounded-st-sm border border-st-border bg-st-surface py-1 pl-1.5 pr-1 text-[13px] text-st-ink">
+                <Avatar url={p.avatarUrl} name={p.name} size={20} />
+                {p.name}
                 <button
                   type="button"
-                  aria-label={`Quitar a ${nameOf(p)}`}
-                  onClick={() => setChosen((prev) => prev.filter((x) => x.id !== p.id))}
+                  aria-label={`Quitar a ${p.name}`}
+                  onClick={() => setChosen((prev) => prev.filter((x) => x.key !== p.key))}
                   className="grid h-6 w-6 place-items-center rounded text-st-subtle hover:bg-st-hover hover:text-st-ink"
                 >
                   <X className="h-3.5 w-3.5" />

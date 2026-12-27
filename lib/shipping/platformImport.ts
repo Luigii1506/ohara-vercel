@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { ensureCustomers } from "@/lib/customers";
+import { syncPalmstreetNames } from "@/lib/customers/palmstreetNames";
 import { applyPendingExtras, buyerKeyOf, PLATFORM } from "./links";
 import { lookupPostalCode } from "./postal";
 import { foldColonia, matchColonia } from "./colonia";
@@ -158,6 +159,8 @@ export async function savePlatformAddresses(platform: string, data: { complete?:
 
   // Cada comprador queda como cliente (lib/customers) para el panel y su ficha.
   await ensureCustomers(rows.map((row) => ({ key: `ps:${row.buyerKey}`, label: row.username }))).catch(() => null);
+  // Trae el @ de hoy de cada comprador, aunque no haya live: quien lo cambió sale con el nuevo.
+  await syncPalmstreetNames().catch((error) => console.error("[clientes] nombres", error));
   // Quien ya dio su teléfono en /envio (y confirmó con !envio) sin que tuviéramos su dirección: se junta ahora.
   await applyPendingExtras(rows.map((row) => ({ buyerKey: row.buyerKey, userId: row.userId, username: row.username }))).catch((error) => console.error("[shipping] extras:", error));
   return { saved: rows.length };

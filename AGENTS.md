@@ -1174,6 +1174,9 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   /api/admin/live-stream/labels { customerIds }` → `customerLabelsFor`: su @ de Palmstreet (la cuenta con id antes que la
   `name:`) o el nombre de la ficha, nombre corto igual que la fila y fecha/hora de AHORA. Ya impresa = `c<id>` en
   `ohara-label-printed`.
+  **Buscador de etiquetas en el live** (dueño 2026-12-26; `LabelSearch`, hasta arriba del riel de la fila en /studio/en-vivo): escribes a quien sea,
+  tocas (o Enter / flechas) y sale su etiqueta, sin compra. Enter solo imprime si la lista ya es de lo que está escrito. La impresora la pone
+  `LiveQueueRail` y la comparte con la fila; el aviso va encima para no mover «Despachar».
 - Agradecimientos en el overlay (`announceShoutout` → `LiveOverlayState.orderQueue.shoutouts`,
   `ShoutoutCard` en `scenes/OrderQueue.tsx`): suscripción (con confeti) y propina (`send_tip`,
   monto en `ext.amount`; sin aviso del sistema que la confirme, así que solo se usa para el
@@ -1514,8 +1517,19 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
   cada carga), `mergeCustomers` (mueve las cuentas; el viejo queda con `mergedIntoId`), `splitIdentity`,
   `siblingKeys`, `resolveCustomerRef` (id o cuenta → cliente), `unifyPalmstreetNames` (única unión automática:
   `ps:name:x` + `ps:<id>` del mismo usuario de Palmstreet). Backfill idempotente: `npm run customers:backfill [-- --dry]`.
-- **Cambió su usuario en Palmstreet** (dueño 2026-12-26): `syncPalmstreetNames` (en `syncViewerStats`, cada minuto con live) pone el nuevo
-  en su cuenta, en sus fichas de juego y en el cliente (si su nombre era el usuario de antes).
+- **Quién es quién aunque cambie de nombre** (dueño 2026-12-26: «necesitamos tener blindado este tema»; `lib/customers/palmstreetNames.ts`): lo que
+  nunca cambia es el id de su cuenta (`ps:<userId>`); el @ es solo cómo se llama hoy (Palmstreet crea nombres tipo «card_lucky_grove_01» y la gente
+  luego pone el suyo).
+  - **Al instante** `registerPalmstreetPeople`, con cada lote de `ingest.ts`: quien escribe o compra por primera vez ya es cliente; quien escribe,
+    compra o solo ENTRA con otro nombre cambia en su cuenta, su cliente (si no lo puso el dueño a mano), sus fichas y `LiveViewer` (el viejo queda
+    en `aliases`). Quien solo entra y no conocíamos NO se crea. Un aviso de hace > 10 min no renombra.
+  - **De respaldo** `syncPalmstreetNames`: el último nombre POR HORA entre chat, entradas, compras y la lista de envíos. Corre cada minuto con live y
+    al leer los envíos (también sin live). Junta las fichas `ps:name:x` con su cuenta solo si ese nombre ha sido de UNA cuenta.
+- **Buscar a una persona = `searchPeople`** (`lib/customers/search.ts`, `GET /api/admin/customers?mode=find&q=`; en pantalla `useFindPeople` +
+  `ensurePerson` + `personHint` de `components/customers/useFindPeople.ts`): directo en la base con cada letra y se repite sola cada 2.5 s, nada de listas
+  guardadas. Encuentra por el @ de hoy, por los de antes («Antes @x»), por el nombre de la ficha o cuenta web, y a quien solo ha entrado al live (su
+  ficha se crea al elegirlo). Ignora mayúsculas, acentos, `_`, puntos y espacios. Lo usan el buscador de etiquetas del live, las fichas y tandas de
+  los juegos, Dar/quitar Berries y «Vendida a…». Un buscador nuevo de personas en Studio = este.
 - Conectado: **Ventas** agrupa por cliente; **VIP** (`getVipMatcher`) también vale para las otras cuentas de Palmstreet
   del cliente; **Envíos** (`addressesFor`) usa la dirección de cualquiera de sus cuentas.
 - **Lista** (`listCustomers` → `GET /api/admin/customers` = `{ customers, vips }`): también crea el cliente de cada

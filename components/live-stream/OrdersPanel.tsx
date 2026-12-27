@@ -204,7 +204,10 @@ export function OrdersTab({
   }, [isCurrentLive]);
 
   // Etiquetas (Zebra 2 × 1 in): la fila en su orden y la impresión sola, solo en el live actual.
-  const printer = useLabelPrinterState();
+  // En el riel del live la impresora la pone el riel (la comparte con el buscador de etiquetas de arriba).
+  const shared = useLabelPrinter();
+  const own = useLabelPrinterState();
+  const printer = shared ?? own;
   const queueIds = useMemo(
     () => orders.filter((order) => order.queuePosition !== null).sort(byQueue).map((order) => order.id),
     [orders]
@@ -274,7 +277,7 @@ export function OrdersTab({
         </div>
       </div>
 
-      <LabelNoticeLine printer={printer} />
+      {shared ? null : <LabelNoticeLine printer={printer} />}
 
       {showAdd && <AddOrderForm act={act} busy={busy} liveId={liveId} onDone={() => setShowAdd(false)} />}
 

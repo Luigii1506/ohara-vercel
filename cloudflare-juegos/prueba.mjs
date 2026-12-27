@@ -3,13 +3,13 @@
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 const BASE = "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = 8799;
-const key = `t${Date.now()}`, calls = [];
+const key = `t${Date.now()}`, calls = [], ends = {};
 let failFinish = 1; // La primera vez Ohara «se cae»: el resultado no se pierde.
 createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c)).on("end", () => {
     const b = JSON.parse(body);
-    calls.push(b.op);
+    calls.push(b.op); if (b.op === "finish") ends[b.id] = b;
     const bad = req.headers.authorization !== `Bearer ${SECRET}` || (b.op === "finish" && failFinish-- > 0);
     if (b.op === "finish" && !bad) console.log("resultado", JSON.stringify(b.places), b.seats);
     res.writeHead(bad ? 500 : 200, { "content-type": "application/json" }).end("{}");
@@ -104,4 +104,22 @@ ok("liberar saca al que estaba", !(await seatA()).taken && !(await seatA()).here
 const next = await phone("a", "tel2"); ok("y entra el primero que abra el link", !next.closed && (await phone("a", "tel1")).closed === 4003);
 const rival = await phone("b", "tel9"); await at("/start", {}); await new Promise((r) => setTimeout(r, 500)); next.close(); await new Promise((r) => setTimeout(r, 400));
 ok("ya jugando, el lugar es del teléfono que entró aunque se le vaya el internet", !rival.closed && (await (await at("", null, "GET")).json()).status === "playing" && (await phone("a", "tel1")).closed === 4003 && !(await phone("a", "tel2")).closed);
+const juega = await phone("a", "tel2"); juega.close(); await new Promise((r) => setTimeout(r, 8600));
+ok("y si de plano ya no está ahí, entra desde otro navegador a media partida", !(await phone("a", "tel1")).closed);
+// Salirse un momento nunca deja fuera a quien ya había entrado (dueño 2026-12-26).
+const mesa = (id) => { const room = `${key}m${id}`, to = (what, body, method = "POST") => fetch(`${BASE}/mesa/${room}${what}`, { method, headers: auth, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) }); return { to, see: async () => (await to("", null, "GET")).json(), in: (k, d = k) => new Promise((r) => { const w = new WebSocket(`${BASE.replace("http", "ws")}/mesa/${room}/ws?t=${sign({ r: room, k, e: Date.now() + 6e5 })}&d=${d}`); w.closed = 0; w.onclose = (e) => (w.closed = e.code); w.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "s") w.last = m; }; setTimeout(() => r(w), 400); }) }; };
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const m1 = mesa(11); await m1.to("", { ...setup, id: 11, game: "domino", options: { level: 1 }, seats: seats.slice(0, 3) }, "PUT");
+await m1.in("a"); const b1 = await m1.in("b"); b1.close(); await pause(300);
+ok("se ve que se salió pero su lugar lo espera", await m1.see().then((r) => !r.seats[1].here && r.seats[1].taken && !r.seats[2].taken));
+ok("Ohara puede comparar los lugares", (await m1.see()).keys.join() === "a,b,c" && !JSON.stringify((await m1.in("a")).last).includes("keys"));
+await m1.to("/start", {}); await pause(300);
+ok("si empieza mientras está afuera, sigue en la partida; quien nunca entró, no", await m1.see().then((r) => r.status === "playing" && r.seats.map((s) => s.name).join() === "@a,@b"));
+const b2 = await m1.in("b", "otro"); ok("regresa a media partida, también desde otro navegador, a su mismo lugar", !b2.closed || (await pause(8000), !(await m1.in("b", "otro")).closed));
+const m2 = mesa(12); await m2.to("", { ...setup, id: 12, game: "domino", options: { level: 1 }, seats: seats.slice(0, 3) }, "PUT");
+await m2.in("a"); await m2.in("b"); (await m2.in("c")).close(); await pause(300); await m2.to("/start", {});
+const m3 = mesa(13); await m3.to("", { ...setup, id: 13, seats: seats.slice(0, 2) }, "PUT"); const [x, y] = [await m3.in("a"), await m3.in("b")]; x.close(); y.close(); await pause(300);
+ok("con todos afuera no empieza, y sigue esperando", (await m3.to("/start", {})).status === 409 && (await m3.see()).status === "waiting" && !(await m3.in("a")).closed);
+for (let i = 0; i < 200 && !(ends[11] && ends[12]); i++) await pause(500);
+ok("quien regresó cuenta; quien no estuvo ni un momento se avisa para regresarle su ficha", ends[11]?.places.every((p) => !p.out) && ends[12]?.places.filter((p) => p.out).map((p) => ends[12].seats[p.seat]).join() === "c");
 process.exit();

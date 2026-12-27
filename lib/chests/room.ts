@@ -31,11 +31,13 @@ export function roomToken(key: string, k = "", { own = false, test = false } = {
 }
 
 export type RoomSeat = { k: string; name: string; avatar: string | null; color: number };
-export type RoomPlace = { seat: number; place: number; score: number };
+export type RoomPlace = { seat: number; place: number; score: number; /** Había entrado a la sala, pero no estuvo en la partida. */ out?: boolean };
 export type RoomState = {
   status: "waiting" | "starting" | "playing" | "done" | "cancelled";
   error: string | null;
-  seats: { name: string; here: boolean; /** Un teléfono ya se quedó con este lugar. */ taken?: boolean }[];
+  seats: { name: string; here: boolean; /** Ya entró alguna vez: aunque se salga, su lugar lo espera. */ taken?: boolean }[];
+  /** Las llaves de los lugares que tiene la sala. */
+  keys?: string[];
   places: RoomPlace[] | null;
   pausedAt: number | null;
   /** Lo que se ve de la partida; cada juego trae lo suyo. */

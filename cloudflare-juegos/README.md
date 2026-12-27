@@ -28,8 +28,8 @@ La sala NO empieza sola (a menos que `auto` sea true): Ohara le dice `/start` (c
 ganador) y `/cancel`. En pausa nadie puede jugar y el reloj no corre; una pausa olvidada 2 horas termina la partida. No subas el worker con
 una partida en curso.
 
-Ya jugando, cada lugar es del teléfono que entró (`locks`); Ohara lo suelta con `/free`. Mientras se espera, otro teléfono puede entrar si en el de
-antes ya no está abierto.
+Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes ya no está, otro puede entrar, también a media partida. Quien ya entró
+(`came`) sigue en la partida aunque se haya salido al empezar; quien no estuvo nunca llega a Ohara con `out` y recupera su ficha. `/free` suelta un lugar.
 
 ## Un juego nuevo
 

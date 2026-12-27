@@ -612,7 +612,11 @@ function OpenTable({
   const [ending, setEnding] = useState(false);
   const playing = table.status === "PLAYING";
   const here = table.seats.filter((s) => s.here).length;
-  const missing = table.seats.filter((s) => !s.here);
+  /** Ya habían entrado y se salieron un momento: si empieza, su lugar los espera. Los que nunca entraron se quedan con su ficha. */
+  const away = table.seats.filter((s) => !s.here && s.taken);
+  const missing = table.seats.filter((s) => !s.here && !s.taken);
+  const inside = here + away.length;
+  const names = (seats: Seat[]) => seats.map((s) => (s.customerId ? `@${s.name}` : s.name)).join(", ");
   const free = (place: number) => run({ op: "table_free", id: table.id, place }, "Listo: el lugar es del primer teléfono que abra ese link.");
   const title = table.test ? "Mesa de prueba" : playing ? (table.paused ? "En pausa" : "Jugando") : "Esperando a que entren";
   /** Con qué código entra quien no tiene cuenta (cualquiera de sus fichas sirve). */
@@ -704,7 +708,7 @@ function OpenTable({
                   <Avatar url={seat.avatarUrl} name={seat.name} size={32} />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <Name id={seat.customerId} name={seat.name} onOpen={onPerson} />
-                    <span className={cn("truncate text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se desconectó" : knows(seat) ? "No ha entrado" : "Sin cuenta"}</span>
+                    <span className={cn("truncate text-xs", seat.here ? "text-st-ok-ink" : "text-st-warn-ink")}>{out ? "Quedó fuera" : seat.here ? (playing ? "En juego" : "Ya entró") : playing ? "Se salió · puede volver" : seat.taken ? "Se salió · su lugar lo espera" : knows(seat) ? "No ha entrado" : "Sin cuenta"}</span>
                   </div>
                   {playing && seat.lives !== null ? (
                     <span className="flex shrink-0 gap-0.5" role="img" aria-label={seat.lives === 1 ? "Le queda 1 corazón" : `Le quedan ${seat.lives} corazones`}>
@@ -770,13 +774,12 @@ function OpenTable({
                 {table.paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />} {table.paused ? "Seguir" : "Pausar"}
               </StudioButton>
             ) : (
-              <StudioButton variant={primary ? "primary" : "secondary"} className={BIG} disabled={busy || here < min} onClick={() => run({ op: "table_start", id: table.id })}>
-                <Play className="h-5 w-5" /> {here >= min && missing.length ? `Empezar con ${here}` : "Empezar"}
+              <StudioButton variant={primary ? "primary" : "secondary"} className={BIG} disabled={busy || !here || inside < min} onClick={() => run({ op: "table_start", id: table.id })}>
+                <Play className="h-5 w-5" /> {inside >= min && missing.length ? `Empezar con ${inside}` : "Empezar"}
               </StudioButton>
             )}
-            {!playing && missing.length ? (
-              <span className="text-xs text-st-subtle">{here < min ? `Se necesitan ${min} adentro.` : `Sin ${missing.map((s) => (s.customerId ? `@${s.name}` : s.name)).join(", ")}: conserva su ficha.`}</span>
-            ) : null}
+            {!playing && away.length ? <span className="text-xs font-semibold text-st-warn-ink">{away.length > 1 ? `${names(away)} se salieron un momento. Si empiezas, entran tarde.` : `${names(away)} se salió un momento. Si empiezas, entra tarde.`}</span> : null}
+            {!playing && missing.length ? <span className="text-xs text-st-subtle">{inside < min ? `Se necesitan ${min} adentro.` : `Sin ${names(missing)}: conserva su ficha.`}</span> : null}
             <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
               {table.test ? null : (
                 <StudioButton size="sm" variant="ghost" disabled={busy} onClick={onPrize}>

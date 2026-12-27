@@ -35,6 +35,8 @@ const newKey = () => randomBytes(9).toString("base64url");
 const TEST_MS = 2 * 3600_000;
 /** Una sala que se perdió (Cloudflare se quedó sin ella) no deja las fichas atoradas. */
 const STUCK_MS = 10 * 60_000;
+/** Recién creada, su sala todavía se está armando. */
+const ARMING_MS = 60_000;
 
 // ─── La fila ──────────────────────────────────────────────────────────────
 
@@ -128,7 +130,18 @@ const rulesOf = (options: GameOptions, game: string): RoomRules => {
   return { options: { ...own, sac: options.kamikaze[game] }, auto: options.dice.auto };
 };
 const currentRules = async (game: string) => rulesOf(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), game);
-const arm = async (table: GameTable, seats: Seat[]) => setupRoom(table, roomSeats(seats), randomInt(2 ** 32), table.test ? null : await stakesOf(table), await currentRules(table.game));
+/** Le pasa los lugares a la sala. Si no contesta insiste: si se quedara con los de antes, alguien no podría entrar. Repetirlo no hace nada. */
+async function arm(table: GameTable, seats: Seat[]) {
+  const [stakes, rules] = [table.test ? null : await stakesOf(table), await currentRules(table.game)];
+  for (let left = 2; ; left -= 1) {
+    try {
+      return await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), stakes, rules);
+    } catch (error) {
+      if (!left) throw error;
+      await new Promise((done) => setTimeout(done, 400));
+    }
+  }
+}
 
 /** Cambiaron las reglas en Studio: valen para la mesa que está esperando (la que ya empezó sigue con las suyas). */
 export async function applyOptions(options: GameOptions) {
@@ -415,13 +428,17 @@ export async function finishTable(id: number, present: string[], places: RoomPla
     if (!table || table.status === "CANCELLED") throw new ChestError("Esa mesa se canceló.");
     const now = new Date();
     if (table.status !== "DONE") {
+      // Quien entró a la sala pero no estuvo en la partida no ocupa lugar y recupera su ficha.
+      const played = places.filter((p) => !p.out);
       const seats = readSeats(table.seats).map((s) => {
-        const mine = places.find((p) => present[p.seat] === s.k);
-        return { ...s, place: mine?.place ?? null, score: mine?.score ?? 0 };
+        const mine = played.find((p) => present[p.seat] === s.k);
+        return { ...s, place: mine ? 1 + played.filter((p) => p.place < mine.place).length : null, score: mine?.score ?? 0 };
       });
+      const absent = seats.flatMap((s) => (s.playId && places.some((p) => p.out && present[p.seat] === s.k) ? [s.playId] : []));
       const mine = await tx.gameTable.updateMany({ where: { id, status: "PLAYING" }, data: { status: "DONE", endedAt: now, seats: json(seats) } });
       if (!mine.count) throw new Error("La mesa todavía no empieza");
-      for (const seat of seats) if (seat.playId) await tx.chestPlay.updateMany({ where: { id: seat.playId, tableId: id }, data: { status: "DONE", endedAt: now, seenAt: now, place: seat.place, keys: seat.score } });
+      await tx.chestPlay.updateMany({ where: { id: { in: absent }, tableId: id }, data: { status: "READY", tableId: null, startedAt: null, seenAt: null } });
+      for (const seat of seats) if (seat.playId && !absent.includes(seat.playId)) await tx.chestPlay.updateMany({ where: { id: seat.playId, tableId: id }, data: { status: "DONE", endedAt: now, seenAt: now, place: seat.place, keys: seat.score } });
       await givePrizes(tx, id);
     }
     return tx.chestPlay.findMany({ where: { tableId: id, status: "DONE" }, select: { id: true } });
@@ -468,8 +485,13 @@ async function tidy(table: GameTable, room: Awaited<ReturnType<typeof readRoom>>
     else if (room ? room.status === "cancelled" : Date.now() - (table.startedAt ?? table.createdAt).getTime() > STUCK_MS) await drop(table);
     return;
   }
-  if (!room || room.status === "cancelled") await drop(table);
+  if (room?.status === "cancelled" || (!room && Date.now() - table.createdAt.getTime() > ARMING_MS)) return drop(table);
+  // Un cambio de lugares no llegó a la sala: se le vuelve a mandar, o a alguien le diría que ese lugar no es suyo.
+  if (room?.status !== "waiting" || !room.keys || sameSeats(table, room.keys)) return;
+  const [now, again] = [await prisma.gameTable.findUnique({ where: { id: table.id } }), await readRoom(table.key)];
+  if (now?.status === "WAITING" && again && again !== "down" && again.status === "waiting" && again.keys && !sameSeats(now, again.keys)) await arm(now, readSeats(now.seats));
 }
+const sameSeats = (table: GameTable, keys: string[]) => readSeats(table.seats).map((s) => s.k).sort().join() === [...keys].sort().join();
 
 /** Studio: la fila y las mesas de este juego en este live. */
 export async function tablesBoard(game: GameKey, liveId: string | null) {
@@ -555,13 +577,14 @@ async function queueFor(customerId: number, game: GameKey) {
 
 /** Lo que ve cada quien en /juegos. `own` = entró con su cuenta (no con un código): puede pasarse de un teléfono a otro. */
 export async function turnOf(customerId: number, game: GameKey, own = false): Promise<MyTurn> {
-  const play = await prisma.chestPlay.findFirst({ where: { customerId, tableId: { not: null }, status: { in: ["READY", "PLAYING"] }, voidedAt: null }, orderBy: { id: "desc" }, select: { id: true, tableId: true } });
-  const table = play && (await prisma.gameTable.findFirst({ where: { id: play.tableId!, status: { in: ["WAITING", "PLAYING"] } } }));
-  const seat = table && readSeats(table.seats).find((s) => s.playId === play.id);
+  // Su lugar no depende de qué juego está abierto ni de si se perdió la señal del live: si ya lo llamaron, entra.
+  const plays = await prisma.chestPlay.findMany({ where: { customerId, tableId: { not: null }, status: { in: ["READY", "PLAYING"] }, voidedAt: null }, select: { id: true, tableId: true } });
+  const tables = plays.length ? await prisma.gameTable.findMany({ where: { id: { in: plays.map((p) => p.tableId!) }, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "desc" } }) : [];
+  const [table, seat] = tables.flatMap((t) => readSeats(t.seats).filter((s) => plays.some((p) => p.id === s.playId)).map((s) => [t, s] as const))[0] ?? [];
   const queue = isTableGame(game) ? await queueFor(customerId, game) : [];
   const at = queue.findIndex((t) => t.customerId === customerId);
   return {
-    table: seat ? { href: tableHref(gameOf(table.game), roomToken(table.key, seat.k, { own })), playing: table.status === "PLAYING" } : null,
+    table: table && seat ? { href: tableHref(gameOf(table.game), roomToken(table.key, seat.k, { own })), playing: table.status === "PLAYING" } : null,
     ahead: at < 0 ? null : at,
     fichas: at < 0 ? 0 : queue[at].fichas,
   };

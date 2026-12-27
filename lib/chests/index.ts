@@ -271,18 +271,18 @@ export type GameNotice = { kind: "table"; href: string; playing: boolean } | { k
 /** Lo mismo para todos (se guarda en el CDN): ¿hay live?, ¿se enseña el ícono a quien no sabemos quién es? */
 export async function gameSign() {
   const open = await openGame();
-  const on = open.online && (open.active || (await prisma.gameTable.count({ where: { status: { in: ["WAITING", "PLAYING"] }, test: false } })) > 0);
-  return { online: open.online, on, game: open.game };
+  // Con una tanda en curso no se esconde aunque se pierda un momento la señal del live.
+  const called = (await prisma.gameTable.count({ where: { status: { in: ["WAITING", "PLAYING"] }, test: false } })) > 0;
+  return { online: open.online || called, on: called || (open.online && open.active), game: open.game };
 }
 export type GameSign = Awaited<ReturnType<typeof gameSign>>;
 
 export async function gameNoticeOf(customerId: number, own = false): Promise<GameNotice | null> {
   const open = await openGame();
+  const turn = await turnOf(customerId, open.game, own);
+  if (turn.table) return { kind: "table", ...turn.table };
   if (!open.online) return null;
-  if (isTableGame(open.game)) {
-    const turn = await turnOf(customerId, open.game, own);
-    return turn.table ? { kind: "table", ...turn.table } : turn.ahead === null ? null : { kind: "queue", ahead: turn.ahead };
-  }
+  if (isTableGame(open.game)) return turn.ahead === null ? null : { kind: "queue", ahead: turn.ahead };
   const play = await prisma.chestPlay.findFirst({ where: { customerId, game: open.game, voidedAt: null, status: { not: "DONE" } }, orderBy: [{ status: "asc" }, { id: "asc" }], select: { code: true } });
   return play ? { kind: "play", href: playHref({ game: open.game, code: play.code }) } : null;
 }

@@ -46,6 +46,10 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   const [guest, setGuest] = useState<{ code: string; name: string; turn: MyTurn | null } | null>(null);
   /** El código que traía el link, si no se pudo entrar solo con él. */
   const [linkCode, setLinkCode] = useState<string | null>(null);
+  /** Ya se preguntó por el código que recuerda este navegador. */
+  const [asked, setAsked] = useState(false);
+  /** ¿Ya lo habían llamado? null = todavía no se sabe (al llegar). */
+  const calledBefore = useRef<boolean | null>(null);
   const signedIn = status === "authenticated";
 
   const askCode = useCallback(
@@ -87,7 +91,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
     const read = () => {
       const fromLink = normalizeCode(window.location.hash);
       const code = fromLink ?? savedCode();
-      if (!code) return;
+      if (!code) return setAsked(true);
       if (fromLink) setLinkCode(fromLink);
       void askCode(code)
         .then((next) => {
@@ -100,8 +104,14 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
           window.history.replaceState(null, "", window.location.pathname);
           if (next.turn?.table) window.location.href = next.turn.table.href;
         })
-        .catch(() => null); // con el link, el formulario ya trae el código y ahí se ve qué pasó
+        .catch(() => null) // con el link, el formulario ya trae el código y ahí se ve qué pasó
+        .finally(() => setAsked(true));
     };
+    if (window.location.hash === "#entra") {
+      // Lo mandó la sala (cambió su lugar o cancelaron la tanda): si tiene otro, entra solo.
+      calledBefore.current = false;
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
@@ -145,8 +155,7 @@ export default function ChestsClient({ initial }: { initial: OpenGame }) {
   useLobby(Boolean(turn || (isTableGame(open.game) && (guest || (open.online && signedIn && mine?.linked)))), load);
 
   // Lo llamaron con esta página abierta: entra solo. Si ya lo habían llamado cuando llegó (o se salió de la sala), queda el botón.
-  const ready = Boolean(signedIn ? mine : guest);
-  const calledBefore = useRef<boolean | null>(null);
+  const ready = asked && Boolean(signedIn ? mine : guest);
   const room = turn?.table && !turn.table.playing ? turn.table.href : null;
   useEffect(() => {
     if (!ready) return;

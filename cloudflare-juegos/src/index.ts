@@ -15,8 +15,8 @@
  *   POST /mesa/:key/cancel   se quita una mesa que no ha empezado
  *   GET  /mesa/:key          quién está, en qué va                       (todas estas: Authorization: Bearer <secreto>)
  *   GET  /mesa/:key/ws?t=…   WebSocket del jugador o de quien solo mira. t = <datos>.<HMAC>, lo firma lib/chests/room.ts;
- *                            d = qué teléfono es. Ya jugando, el lugar es del teléfono que entró: otro recibe el cierre 4003. Mientras se
- *                            espera, otro entra si el de antes ya no está
+ *                            d = qué teléfono es. Un teléfono a la vez por lugar: si en otro sigue abierto, el nuevo recibe el cierre 4003;
+ *                            si ya no está, entra
  *   GET  /lobby/ws           WebSocket público: «algo cambió, vuelve a preguntar» (sin datos)
  *   POST /lobby              Ohara avisa que algo cambió (Bearer)
  *
@@ -35,7 +35,8 @@ export interface Env {
   JUEGOS_SECRET: string;
 }
 
-type Place = { seat: number; place: number; score: number };
+/** `out` = ya había entrado, pero no estuvo ni un momento de la partida: Ohara le regresa su ficha. */
+type Place = { seat: number; place: number; score: number; out?: true };
 /** Lo que cumple cada juego. `state` es JSON puro: si la sala se reinicia, sigue donde iba. */
 interface Rules {
   MIN: number;
@@ -76,6 +77,10 @@ type Room = {
   error: string | null;
   /** Qué teléfono tiene cada lugar (llave del lugar → teléfono). Nunca sale de aquí. */
   locks?: Record<string, string>;
+  /** Quién ya entró alguna vez a la sala: si se sale un momento, su lugar lo espera aunque la partida empiece. */
+  came?: Record<string, true>;
+  /** Quién estuvo en la partida. */
+  played?: Record<string, true>;
 };
 /** `at` = la última vez que dijo que sigue ahí (manda su reloj cada 8 s mientras se ve). */
 type Who = { k: string; at?: number };
@@ -84,6 +89,8 @@ const MAX_SOCKETS = 60;
 const RETRY_MS = 3000;
 /** Sin dar señales este rato = ya no lo está viendo, aunque la conexión parezca abierta. */
 const AWAY_MS = 20_000;
+/** Ya jugando, a quien se le va el internet se le guarda su lugar este rato antes de que otro teléfono pueda entrar con su link. */
+const BLIP_MS = 8000;
 const FORGET_MS = 2 * 3600_000;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -162,6 +169,8 @@ export class Mesa {
   private room: Room | null = null;
   private state: any = null;
   private pace = new WeakMap<WebSocket, { at: number; n: number }>();
+  /** Cuándo se cerró la última conexión de cada lugar. */
+  private gone = new Map<string, number>();
 
   constructor(private ctx: DurableObjectState, private env: Env) {
     ctx.blockConcurrencyWhile(async () => {
@@ -191,7 +200,7 @@ export class Mesa {
       status: room.status,
       game: room.game,
       error: room.error,
-      seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k]) })),
+      seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k] || room.came?.[k]) })),
       view: this.state ? this.rules.view(this.state) : null,
       places: room.places,
       stakes: room.stakes,
@@ -227,6 +236,8 @@ export class Mesa {
     if (action === "free") {
       const k = String(body?.k ?? "");
       if (this.room.locks) delete this.room.locks[k];
+      if (this.room.came) delete this.room.came[k];
+      this.gone.delete(k);
       await this.save();
       if (k) for (const ws of this.ctx.getWebSockets()) if (this.keyOf(ws) === k) ws.close(4004, "freed");
       this.tellAll();
@@ -260,7 +271,8 @@ export class Mesa {
       }
       return json({ ok: true });
     }
-    return json(this.summary());
+    // `keys` solo va aquí (lo pide Ohara con su llave): compara los lugares y, si un cambio no llegó, los vuelve a mandar.
+    return json({ ...this.summary(), keys: this.room.seats.map((s) => s.k) });
   }
 
   /** Arma la mesa o le cambia lugares, solo antes de empezar. */
@@ -268,8 +280,8 @@ export class Mesa {
     const rules = GAMES[body?.game];
     if (!rules || !Array.isArray(body.seats) || body.seats.length < rules.MIN || body.seats.length > rules.MAX) return json({ error: "Mesa inválida." }, 400);
     if (this.room && this.room.status !== "waiting") return json({ error: "La partida ya empezó." }, 409);
-    const locks = Object.fromEntries(Object.entries(this.room?.locks ?? {}).filter(([k]) => body.seats.some((s: Seat) => s.k === k)));
-    this.room = { locks, id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, options: body.options, auto: body.auto === true, status: "waiting", places: null, saved: false, tries: 0, error: null };
+    const keep = <T>(all: Record<string, T> = {}) => Object.fromEntries(Object.entries(all).filter(([k]) => body.seats.some((s: Seat) => s.k === k)));
+    this.room = { locks: keep(this.room?.locks), came: keep(this.room?.came), id: body.id, game: body.game, seats: body.seats, seed: body.seed >>> 0, hook: body.hook, stakes: body.stakes ?? null, options: body.options, auto: body.auto === true, status: "waiting", places: null, saved: false, tries: 0, error: null };
     await this.save();
     await this.ctx.storage.setAlarm(Date.now() + FORGET_MS);
     this.tellAll();
@@ -280,22 +292,30 @@ export class Mesa {
     if (!this.room) return new Response("Not found", { status: 404 });
     const k = request.headers.get("x-seat") ?? "";
     const sockets = this.ctx.getWebSockets();
-    if (sockets.length >= MAX_SOCKETS) return new Response("Full", { status: 503 });
-    // Un link, un teléfono (dueño 2026-12-26): ya jugando, el lugar es del que entró, también si se le va el internet; otro solo entra si
-    // el dueño lo libera en Studio o si es la misma persona con su cuenta. Antes de empezar, salirse y entrar desde otro navegador no da
-    // error (mismo día: «si se salen puedan entrar»): basta que en el de antes ya no esté abierto.
+    // El tope es para quien solo mira: a un jugador nunca se le niega la entrada por eso.
+    if (!this.room.seats.some((s) => s.k === k) && sockets.length >= MAX_SOCKETS) return new Response("Full", { status: 503 });
+    // Un link, UN teléfono a la vez (dueño 2026-12-26), pero salirse y volver, también desde otro navegador, nunca deja a nadie fuera
+    // (mismo día: «quiero tener eso súper blindado»): basta que en el de antes ya no esté abierto. Con su cuenta se pasa de una vez.
     const phone = (new URL(request.url).searchParams.get("d") ?? "").slice(0, 40);
     const holder = k ? this.room.locks?.[k] : undefined;
     const inUse = sockets.some((ws) => this.keyOf(ws) === k && ws.readyState === WebSocket.OPEN && Date.now() - ((ws.deserializeAttachment() as Who).at ?? 0) < AWAY_MS);
-    if (holder && holder !== phone && !request.headers.get("x-own") && (this.room.status !== "waiting" || inUse)) {
+    const blip = this.room.status === "playing" && Date.now() - (this.gone.get(k) ?? 0) < BLIP_MS;
+    if (holder && holder !== phone && !request.headers.get("x-own") && (inUse || blip)) {
       const no = new WebSocketPair();
       no[1].accept();
       no[1].close(4003, "taken");
       return new Response(null, { status: 101, webSocket: no[0] });
     }
-    if (k && phone && holder !== phone) {
-      this.room.locks = { ...this.room.locks, [k]: phone };
-      await this.save();
+    if (this.room.seats.some((s) => s.k === k)) {
+      const room = this.room, late = room.status === "playing" && !room.played?.[k];
+      if ((phone && holder !== phone) || !room.came?.[k] || late) {
+        if (phone) room.locks = { ...room.locks, [k]: phone };
+        room.came = { ...room.came, [k]: true };
+        if (late) room.played = { ...room.played, [k]: true };
+        await this.save();
+      }
+      // Mientras alguien siga entrando, la sala de espera no caduca.
+      if (room.status === "waiting") await this.ctx.storage.setAlarm(Date.now() + FORGET_MS);
     }
     // El mismo teléfono en otra pestaña (o su cuenta en otro teléfono): manda la nueva.
     if (k) for (const ws of sockets) if (this.keyOf(ws) === k) ws.close(4001, "moved");
@@ -307,14 +327,18 @@ export class Mesa {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
-  /** La empieza el dueño con los que ya entraron. Sola, únicamente si así lo pidió (`auto`) y ya están todos. */
+  /**
+   * La empieza el dueño con los que ya entraron, también quien se salió un momento: su lugar lo espera y entra cuando regrese. Sola,
+   * únicamente si así lo pidió (`auto`) y están todos.
+   */
   private async start(force: boolean, body?: any): Promise<Response> {
     const room = this.room!;
     if (room.status !== "waiting") return json(force ? { error: "La partida ya empezó." } : { ok: true }, force ? 409 : 200);
     const here = this.here();
-    const present = room.seats.filter((_, i) => here[i]);
-    if (!force && (!room.auto || present.length < room.seats.length)) return json({ ok: true });
+    const present = room.seats.filter((s, i) => here[i] || room.came?.[s.k]);
+    if (!force && (!room.auto || !here.every(Boolean))) return json({ ok: true });
     if (present.length < this.rules.MIN) return json({ error: `Faltan jugadores: se necesitan ${this.rules.MIN}.` }, 409);
+    if (!here.some(Boolean)) return json({ error: "Todos se salieron un momento. Espera a que regrese alguien." }, 409);
     if (body?.options) room.options = body.options;
     room.seats = present;
     room.status = "starting";
@@ -334,6 +358,8 @@ export class Mesa {
     if (room.status !== "starting") return;
     if (answer.ok) {
       room.status = "playing";
+      const here = this.here();
+      room.played = Object.fromEntries(room.seats.flatMap((s, i) => (here[i] ? [[s.k, true as const]] : [])));
       this.state = this.rules.create(room.seats.length, room.seed, Date.now(), room.options);
       await this.save();
       await this.schedule();
@@ -403,7 +429,7 @@ export class Mesa {
         if (at === null || at > now) break;
         this.rules.advance(this.state, now);
       }
-      room.places = this.rules.places(this.state);
+      room.places = this.rules.places(this.state)?.map((p) => (room.played?.[room.seats[p.seat].k] ? p : { ...p, out: true as const })) ?? null;
       if (room.places) room.status = "done";
       await this.save();
       this.tellAll();
@@ -437,7 +463,7 @@ export class Mesa {
       return;
     }
     if (msg?.t === "p") {
-      if (this.room?.status === "waiting") ws.serializeAttachment({ k: this.keyOf(ws), at: now } satisfies Who);
+      ws.serializeAttachment({ k: this.keyOf(ws), at: now } satisfies Who);
       return ws.send(JSON.stringify({ t: "p", c: msg.c, s: now }));
     }
     if (msg?.t !== "m" || this.room?.status !== "playing" || this.room.pausedAt) return;
@@ -449,9 +475,11 @@ export class Mesa {
 
   webSocketClose(ws: WebSocket) {
     ws.close();
+    this.gone.set(this.keyOf(ws), Date.now());
     this.tellAll(ws);
   }
   webSocketError(ws: WebSocket) {
+    this.gone.set(this.keyOf(ws), Date.now());
     this.tellAll(ws);
   }
 }

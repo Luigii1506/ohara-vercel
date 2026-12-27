@@ -20,22 +20,29 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #top{position:fixed;z-index:2;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
 .pill{display:flex;align-items:center;gap:9px;min-height:50px;padding:5px 15px 5px 9px;border-radius:14px;background:#0d2340e0;border:2px solid var(--gold)}
 #num{font:400 29px/1 "Lilita One","Arial Black",sans-serif;font-variant-numeric:tabular-nums;min-width:1.2ch}
-.sc{display:flex;flex-direction:column;gap:2px}#sub{font-size:12px;line-height:1;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc{display:flex;flex-direction:column;gap:2px}#sub{width:64px;height:7px;border-radius:7px;background:#ffffff2e;overflow:hidden}#sub:before{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--gold);border-radius:7px;transition:width .15s}
+#lvl{position:fixed;left:12px;top:calc(66px + env(safe-area-inset-top));padding:4px 11px;border-radius:9px;background:#0d2340b8;font-size:14px;font-weight:800;pointer-events:none}
+#lives.hit{animation:no .35s}
+#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden}#pops b{position:absolute;font:400 clamp(24px,6.500vw,38px)/1 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;white-space:nowrap;animation:sube .85s both}#pops .blue{color:#7fe3ff}@keyframes sube{0%{transform:translate(-50%,0) scale(.4);opacity:0}18%{transform:translate(-50%,-14px) scale(1.12);opacity:1}30%{transform:translate(-50%,-18px)}75%{opacity:1}100%{transform:translate(-50%,-74px);opacity:0}}
+#turbo{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);width:min(230px,56vw);height:20px;padding:4px;border-radius:12px;background:var(--ink);border:2px solid #fff;pointer-events:none}#turbo i{display:block;height:100%;width:calc(var(--p,1)*100%);border-radius:7px;background:linear-gradient(90deg,#ff3b2f,#ffd23a)}
 .pill svg{width:28px;height:30px;flex:none}
 #cards.bump svg{animation:bump .2s}@keyframes bump{50%{transform:scale(1.3) rotate(-8deg)}}
 #lives{padding:5px 11px;gap:3px}#lives svg{width:26px;height:34px;transition:.3s}#lives svg.off{filter:grayscale(1) brightness(.45);transform:scale(.82)}
 #mute{pointer-events:auto;width:50px;height:50px;border-radius:14px;background:#0d2340e0;border:2px solid #ffffff50;display:grid;place-items:center;padding:0}#mute svg{width:23px}
 .off .on,#mute:not(.off) .no{display:none}
-.steer{position:fixed;bottom:0;width:50%;height:62%;display:flex;align-items:flex-end;padding:0 16px calc(20px + env(safe-area-inset-bottom));outline-offset:-6px!important}
-#left{left:0;justify-content:flex-start}#right{right:0;justify-content:flex-end}
-.steer span{display:grid;place-items:center;width:min(31vw,126px);aspect-ratio:1;border-radius:26px;background:#0d2340b8;border:3px solid #ffffff90;transition:transform .1s,background .1s}
-.steer svg{width:58%;fill:#fff}
-.steer.on span{background:linear-gradient(#ffd466,#f7b02a);border-color:#fff;transform:scale(1.09)}.steer.on svg{fill:var(--ink)}
-.steer.no span{animation:no .25s}@keyframes no{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
-#say{position:fixed;left:50%;top:calc(78px + env(safe-area-inset-top));width:max-content;max-width:min(92vw,430px);transform:translateX(-50%);padding:10px 18px;border-radius:16px;background:#fff;color:var(--ink);font-size:17px;font-weight:800;text-align:center;text-wrap:balance;border:3px solid var(--ink);pointer-events:none}
+#hud{position:fixed;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:0 14px calc(18px + env(safe-area-inset-bottom));pointer-events:none}
+.steer{pointer-events:auto;display:grid;place-items:center;width:min(29vw,118px);aspect-ratio:1;border-radius:26px;background:#0d2340a8;border:3px solid #ffffffa0;transition:transform .07s,background .07s;padding:0}
+#jump{border-radius:50%;width:min(27vw,108px)}
+@media(hover:hover) and (pointer:fine){body:not(.clasico) #hud .steer{display:none}}
+.clasico #jump{display:none}.steer.on{background:linear-gradient(#ffd466,#f7b02a);border-color:#fff}.steer.on svg{fill:var(--ink)}
+.steer svg{width:56%;fill:#fff}
+.steer.on{background:linear-gradient(#ffd466,#f7b02a);border-color:#fff;transform:scale(.93)}.steer.on svg{fill:var(--ink)}
+.steer.no{animation:no .25s}@keyframes no{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#keys{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}#keys span{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:11px;background:#0d2340e0;font-size:14px}#keys svg{width:17px;fill:var(--gold)}
+#say{position:fixed;left:50%;top:calc(68px + env(safe-area-inset-top));width:max-content;max-width:min(92vw,760px);transform:translateX(-50%);padding:9px 16px;border-radius:14px;background:#fff;color:var(--ink);font-size:17px;font-weight:800;text-align:center;text-wrap:balance;border:3px solid var(--ink);pointer-events:none}
 #say.pop{animation:pop .28s cubic-bezier(.2,1.7,.4,1)}@keyframes pop{0%{transform:translateX(-50%) scale(.8);opacity:.2}}
-#big{position:fixed;inset:27% 8px auto;text-align:center;pointer-events:none;font:400 clamp(42px,12.5vw,88px)/.95 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:.15em var(--ink);paint-order:stroke fill;text-wrap:balance}
-#big.show{animation:big 2.2s both}@keyframes big{0%{transform:scale(.3);opacity:0}12%{transform:scale(1.08);opacity:1}20%,80%{transform:none;opacity:1}100%{opacity:0}}
+#big{position:fixed;inset:27% 8px auto;text-align:center;pointer-events:none;font:400 clamp(42px,12.5vw,88px)/.95 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:.15em var(--ink);paint-order:stroke fill;text-wrap:balance}#big small{display:block;margin-top:.25em;font-size:.42em;color:#fff}
+#big.show{animation:big 1.7s both}@keyframes big{0%{transform:scale(.3);opacity:0}12%{transform:scale(1.08);opacity:1}20%,80%{transform:none;opacity:1}100%{opacity:0}}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(76px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(0deg,#0d2340f2,#0d234000 42%)}
 #menu>div{width:min(430px,100%);display:grid;gap:11px;text-align:center;pointer-events:auto}
 h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-align:center;text-wrap:balance}
@@ -46,7 +53,7 @@ h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 "Lilita One","Arial Black",sans-se
 .main:active{transform:translateY(4px);box-shadow:inset 0 2px 0 #fff3c4,0 1px 0 var(--deep)}
 .main.soft{background:#0d2340;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold);min-height:52px;font-size:20px}
 #ruta{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);width:min(270px,70vw);padding:7px 12px 9px;border-radius:12px;background:#1b1440e8;border:2px solid var(--gold);text-align:center;font-weight:800;font-size:15px;color:var(--gold);pointer-events:none}#ruta i{display:block;height:9px;margin-top:5px;border-radius:9px;background:#ffffff26;overflow:hidden}#ruta i:before{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--gold);border-radius:9px;transition:width .3s}
-#ruta:not([hidden])~#say,body:has(#ruta:not([hidden])) #say{top:calc(142px + env(safe-area-inset-top))}
+#ruta:not([hidden])~#say,body:has(#turbo:not([hidden])) #say{top:calc(104px + env(safe-area-inset-top))}body:has(#ruta:not([hidden])) #say{top:calc(142px + env(safe-area-inset-top))}
 #premio{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;pointer-events:none;background:radial-gradient(circle,#f7b73366,#0d2340e6 70%);animation:fade .25s}#premio b{font:400 clamp(34px,9.500vw,62px)/1 "Lilita One","Arial Black",sans-serif;color:var(--gold);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-wrap:balance}#premio img{height:min(46vh,400px);max-width:80vw;object-fit:contain;border-radius:14px;box-shadow:0 0 0 5px var(--gold),0 18px 60px #000a;margin:12px 0;animation:gana .7s cubic-bezier(.2,1.500,.4,1)}#premio span{font-size:21px;font-weight:800}#premio small{font-size:16px}#premio p{margin:0;max-width:34ch;text-wrap:balance}@keyframes gana{0%{transform:scale(.2) rotateY(540deg)}}@keyframes fade{0%{opacity:0}}
 #got{display:flex;align-items:center;justify-content:center;gap:12px;justify-self:center;max-width:100%;padding:10px 16px 10px 10px;border-radius:14px;background:#0d2340e8;border:2px solid var(--gold);text-align:left}#got img{height:84px;border-radius:6px}
 #back{color:var(--gold)}.obs #mute,.obs #rep{display:none}
@@ -55,27 +62,29 @@ h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 "Lilita One","Arial Black",sans-se
 #load.bye{opacity:0;pointer-events:none}#bar{width:210px;height:12px;border-radius:9px;background:#ffffff26;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load p{margin:0}
 #curtain{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff6e4}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,#d3202c00 45%,#d3202cc0)}
-@media(min-width:900px){.steer{height:50%}.steer span{width:110px}}
-@media(max-height:560px){h1{font-size:44px}#pts{font-size:62px}#menu{padding-top:56px}.steer span{width:88px}#big{inset:46% 8px auto;font-size:clamp(38px,6vw,60px)}#say{top:66px}#ruta{top:60px;padding:4px 12px 7px}body:has(#ruta:not([hidden])) #say{top:114px}#premio{padding-top:62px;gap:4px}#premio b{font-size:34px}#premio img{height:42vh;margin:8px 0}#premio span{font-size:18px}#premio small{font-size:14px}}
+@media(max-width:640px){#say{top:calc(104px + env(safe-area-inset-top))}}
+@media(max-height:560px){h1{font-size:44px}#pts{font-size:62px}#menu{padding-top:56px}.steer,#jump{width:84px}#lvl{top:58px}#turbo{top:60px}#big{inset:46% 8px auto;font-size:clamp(38px,6vw,60px)}#say{top:66px}#ruta{top:60px;padding:4px 12px 7px}body:has(#ruta:not([hidden])) #say{top:114px}#premio{padding-top:62px;gap:4px}#premio b{font-size:34px}#premio img{height:42vh;margin:8px 0}#premio span{font-size:18px}#premio small{font-size:14px}}
 @media(min-aspect-ratio:11/10){#menu{right:auto;width:46%;justify-content:center;gap:22px;padding:20px 12px 20px calc(24px + env(safe-area-inset-left));background:linear-gradient(90deg,#0d2340d9,#0d234000)}h1{font-size:clamp(40px,6.4vw,82px)}}
-@media(prefers-reduced-motion:reduce){#say.pop,#cards.bump svg,.steer.no span{animation:none}}
+@media(prefers-reduced-motion:reduce){#say.pop,#cards.bump svg,.steer.no,#lives.hit{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas><div id="hurt"></div><div id="curtain"></div>
+<div id="pops"></div>
 <div id="hud" hidden>
-  <button class="steer" id="left" aria-label="Izquierda"><span><svg viewBox="0 0 24 24"><path d="M11 3 2 12l9 9v-5.500h11v-7H11z"/></svg></span></button>
-  <button class="steer" id="right" aria-label="Derecha"><span><svg viewBox="0 0 24 24"><path d="m13 3 9 9-9 9v-5.500H2v-7h11z"/></svg></span></button>
+  <button class="steer" id="left" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M11 3 2 12l9 9v-5.500h11v-7H11z"/></svg></button>
+  <button class="steer" id="jump" aria-label="Saltar"><svg viewBox="0 0 24 24"><path d="m3 11 9-9 9 9h-5.500v7h-7v-7zM8.500 20h7v2.500h-7z"/></svg></button>
+  <button class="steer" id="right" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="m13 3 9 9-9 9v-5.500H2v-7h11z"/></svg></button>
 </div>
-<div id="big" hidden></div><div id="say" aria-live="polite" hidden></div>
-<div id="top"><div class="pill" id="cards" hidden><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ffc22e" stroke="#fff" stroke-width="2"/><circle cx="16" cy="16" r="10" fill="#f0a41a"/><path d="M13 10h4.200a3 3 0 0 1 0 6H13zm0 6h5a3.100 3.100 0 0 1 0 6.200h-5zM15.500 7.500V10m0 12.200v2.500" fill="none" stroke="#fff6dc" stroke-width="2.200" stroke-linejoin="round"/></svg><span class="sc"><b id="num">0</b><small id="sub" hidden></small></span></div><div class="pill" id="lives" role="img" hidden></div>
+<div id="big" hidden></div><div id="say" aria-live="polite" hidden></div><div id="lvl" hidden></div><div id="turbo" hidden><i></i></div>
+<div id="top"><div class="pill" id="cards" hidden><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ffc22e" stroke="#fff" stroke-width="2"/><circle cx="16" cy="16" r="10" fill="#f0a41a"/><path d="M13 10h4.200a3 3 0 0 1 0 6H13zm0 6h5a3.100 3.100 0 0 1 0 6.200h-5zM15.500 7.500V10m0 12.200v2.500" fill="none" stroke="#fff6dc" stroke-width="2.200" stroke-linejoin="round"/></svg><span class="sc"><b id="num">0</b><i id="sub" hidden></i></span></div><div class="pill" id="lives" role="img" hidden></div>
 <button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
 <div id="ruta" hidden><span data-en="Card route">Ruta de la carta</span><i></i></div>
 <div id="premio" hidden><b id="pt"></b><img id="pi" alt=""><span id="pn"></span><small id="pc"></small><p id="pd"></p></div>
 <section id="menu" hidden>
   <div><h1 id="title">El expreso del tesoro</h1><div id="res" hidden><b id="pts">0</b><p id="det"></p></div></div>
-  <div><div id="got" hidden><img id="gi" alt=""><span id="gn"></span></div><p id="tip"></p><button class="main" id="go">Jugar</button><button class="main soft" id="again" hidden>Ver repetición</button></div>
+  <div><div id="got" hidden><img id="gi" alt=""><span id="gn"></span></div><p id="tip"></p><div id="keys"><span><svg viewBox="0 0 24 24"><path d="M9 5 2 12l7 7v-4h6v4l7-7-7-7v4H9z"/></svg><b data-en="Swipe or tap">Desliza o toca</b></span><span id="kj"><svg viewBox="0 0 24 24"><path d="m3 11 9-9 9 9h-5.500v10h-7V11z"/></svg><b data-en="Swipe up: jump">Hacia arriba: salta</b></span></div><button class="main" id="go">Jugar</button><button class="main soft" id="again" hidden>Ver repetición</button></div>
 </section>
 <button id="rep" hidden>Repetición · Salir</button>
 <div id="load"><h1>El expreso del tesoro</h1><div id="bar"><i></i></div><p id="lt" data-en="Heating up the boiler…">Calentando la caldera…</p><a id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>

@@ -3,22 +3,22 @@
 import { useState } from "react";
 import { Bot, Lock, Play, Radio, User, Users } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { Badge } from "@/components/oh";
+import { Badge, Segmented } from "@/components/oh";
 import { btnGhost, btnInk } from "@/components/shop/kit";
 import type { MyChestPlay, OpenGame } from "@/lib/chests";
 import {
   GAME_KEYS,
-  GAME_LEVELS,
   GAMES,
   demoHref,
-  diceModeOf,
   isTableGame,
+  levelOf,
+  levelsOf,
   playHref,
   playsAnytime,
   tableDemoHref,
+  withLevel,
   type ChestModel,
   type GameKey,
-  type GameLevel,
   type GameOptions,
   type PrizeLevel,
 } from "@/lib/chests/rules";
@@ -182,15 +182,26 @@ function Locked({ text, sub }: { text: string; sub?: string | null }) {
 /** Admin: elige la dificultad y juega. Son las pruebas (no guardan nada); los de mesa, contra tres que juegan solos. */
 function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
   const { tx, lang } = useI18n();
-  const [level, setLevel] = useState<GameLevel>(admin.options.levels[game]);
+  const [options, setOptions] = useState<GameOptions>(admin.options);
+  const level = levelOf(game, options);
   const table = isTableGame(game);
-  // «Ohara chan dice» saca su modo del nivel (como en Studio); los demás, el nivel tal cual.
-  const options: GameOptions = { levels: { ...admin.options.levels, [game]: level }, dice: game === "dice" ? { ...admin.options.dice, mode: diceModeOf(level) } : admin.options.dice };
-  const href = table ? tableDemoHref(game, options) : demoHref(game, admin.model, admin.prizeLevel, level);
+  const href = table ? tableDemoHref(game, options) : demoHref(game, admin.model, admin.prizeLevel, options);
   return (
     <div className="flex flex-col gap-3">
+      {game === "tren" ? (
+        <Segmented
+          full
+          ariaLabel={tx("Cómo se maneja", "How it drives")}
+          value={options.tren.mode}
+          onChange={(mode) => setOptions({ ...options, tren: { ...options.tren, mode } })}
+          options={[
+            { value: "clasico", label: tx("Clásico", "Classic") },
+            { value: "libre", label: tx("Libre", "Free") },
+          ]}
+        />
+      ) : null}
       <div role="radiogroup" aria-label={tx("Dificultad", "Difficulty")} className="flex flex-wrap gap-1.5">
-        {GAME_LEVELS[game].map((option) => {
+        {levelsOf(game, options).map((option) => {
           const on = option.value === level;
           return (
             <button
@@ -199,7 +210,7 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
               role="radio"
               aria-checked={on}
               title={lang === "es" ? option.hint : undefined}
-              onClick={() => setLevel(option.value)}
+              onClick={() => setOptions(withLevel(game, options, option.value))}
               className={cn(
                 "oh-press h-8 rounded-oh-control border px-2.5 text-[13px] font-semibold transition-colors",
                 on ? "border-oh-primary bg-oh-primary text-oh-on-primary" : "border-oh-border-strong bg-oh-surface text-oh-ink hover:border-oh-heading",

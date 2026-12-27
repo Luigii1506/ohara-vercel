@@ -48,7 +48,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   tren: {
     name: { es: "El expreso del tesoro", en: "Treasure Express" },
-    hint: { es: "Maneja el tren y junta monedas: cada 10 son 1 berry. La vía dorada lleva a una carta de verdad.", en: "Drive the train and grab coins: every 10 make 1 berry. The golden track leads to a real card." },
+    hint: { es: "Cambia de vía y junta monedas: cada 10 son 1 berry. La vía dorada lleva a una carta de verdad.", en: "Switch tracks and grab coins: every 10 make 1 berry. The golden track leads to a real card." },
     goal: { es: "Gana quien junte más berries en ese live. Cada nivel va más rápido, sin final. Y si terminas la ruta dorada sin chocar, la carta es tuya.", en: "Whoever grabs the most berries in that live wins. Every level gets faster, with no end. And if you finish the golden track without crashing, the card is yours." },
     cover: "/juegos/tren/portada.webp",
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} ${n === 1 ? "berry" : "berries"}`, en: `${n.toLocaleString("en-US")} ${n === 1 ? "berry" : "berries"}` }),
@@ -201,6 +201,30 @@ export function chestShuffle(level: GameLevel, round: number, rand: () => number
 export const chestKeyAt = (shuffle: ChestShuffle) =>
   shuffle.swaps.reduce((at, step) => chestMoves(step).find(([from]) => from === at)?.[1] ?? at, shuffle.start);
 
+/**
+ * «El expreso del tesoro» tiene dos formas de jugarse (dueño 2026-12-26), cada una con su dificultad: `clasico` = eliges la vía ANTES de
+ * cada cruce (reglas v4, su nivel es `levels.tren`) · `libre` = cambias de vía cuando quieras y saltas (reglas v5, su nivel es `tren.libre`).
+ */
+export type TrenMode = "clasico" | "libre";
+export type TrenOptions = { mode: TrenMode; libre: GameLevel };
+export const TREN_MODES: { value: TrenMode; label: string; hint: string }[] = [
+  { value: "clasico", label: "Clásico", hint: "La vía se elige antes de cada cruce y ahí cambia. Es de pensar con tiempo." },
+  { value: "libre", label: "Libre", hint: "Cambias de vía cuando quieras y saltas. Las ranas y las bombas salen de la nada: es de reflejos." },
+];
+const LIBRE_LEVELS: LevelInfo[] = [
+  { value: 1, label: "Fácil", hint: "Arranca tranquilo, con espacio para reaccionar. Un jugador normal dura unos 3 minutos." },
+  { value: 2, label: "Normal", hint: "Se siente rápido desde el primer minuto. Un jugador normal dura unos 2 minutos." },
+  { value: 3, label: "Difícil", hint: "Casi siempre hay 2 vías tapadas y no hay respiro. Un jugador normal dura minuto y medio." },
+  { value: 4, label: "Extremo", hint: "Sale a toda velocidad. Pasar del minuto ya es de presumir." },
+];
+/** Las dificultades de un juego y la elegida, según cómo se juega. */
+export const levelsOf = (game: GameKey, options: GameOptions) => (game === "tren" && options.tren.mode === "libre" ? LIBRE_LEVELS : GAME_LEVELS[game]);
+export const levelOf = (game: GameKey, options: GameOptions): GameLevel => (game === "tren" && options.tren.mode === "libre" ? options.tren.libre : options.levels[game]);
+export const withLevel = (game: GameKey, options: GameOptions, level: GameLevel): GameOptions =>
+  game === "tren" && options.tren.mode === "libre"
+    ? { ...options, tren: { ...options.tren, libre: level } }
+    : { ...options, levels: { ...options.levels, [game]: level }, ...(game === "dice" ? { dice: { ...options.dice, mode: diceModeOf(level) } } : {}) };
+
 /** Cómo se juega «Ohara chan dice» (dueño 2026-12-25). El juego lo entiende en public/juegos/dice/dice-reglas.js. */
 export type DiceMode = "facil" | "normal" | "dificil" | "extremo";
 const DICE_MODE_OF: Record<1 | 2 | 3 | 4, DiceMode> = { 1: "facil", 2: "normal", 3: "dificil", 4: "extremo" };
@@ -212,10 +236,11 @@ export type DiceOptions = {
   /** Empieza sola cuando ya entraron todos; apagado = la empieza el dueño. Vale para TODOS los juegos de mesa (se guarda aquí desde antes). */
   auto: boolean;
 };
-export type GameOptions = { dice: DiceOptions; levels: GameLevels };
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; levels: GameLevels };
 export function readOptions(raw: unknown): GameOptions {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const dice = (r.dice ?? {}) as Record<string, unknown>;
+  const tren = (r.tren ?? {}) as Record<string, unknown>;
   const saved = (r.levels ?? {}) as Record<string, unknown>;
   // Antes de los niveles, «Ohara chan dice» guardaba solo fácil/difícil.
   const oldDice: GameLevel = dice.mode === "facil" ? 1 : dice.mode === "normal" ? 2 : dice.mode === "extremo" ? 4 : 3;
@@ -227,19 +252,23 @@ export function readOptions(raw: unknown): GameOptions {
     haki: isLevelOf("haki", saved.haki) ? saved.haki : DEFAULT_LEVELS.haki,
     cofres: isLevelOf("cofres", saved.cofres) ? saved.cofres : DEFAULT_LEVELS.cofres,
   };
-  return { levels, dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true } };
+  return {
+    levels,
+    tren: { mode: tren.mode === "libre" ? "libre" : "clasico", libre: LIBRE_LEVELS.some((l) => l.value === tren.libre) ? (tren.libre as GameLevel) : 2 },
+    dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true },
+  };
 }
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
 export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"] as const;
 /** Cómo se llama un lugar de la mesa de prueba mientras no se elija a nadie. */
 export const testName = (color: number) => `Jugador ${color + 1}`;
 
-/** La ruta de la carta en el tren: qué tan difícil (lo que cambia está en RUTA de tren-reglas.js). */
+/** La ruta de la carta en el tren: qué tan difícil (lo que cambia está en RUTA de tren-clasico.js y tren-reglas.js). */
 export type PrizeLevel = 1 | 2 | 3;
 export const PRIZE_LEVELS: { value: PrizeLevel; label: string; hint: string }[] = [
-  { value: 1, label: "Fácil", hint: "7 tramos sin chocar. La gana casi cualquiera que ya le agarró la onda." },
-  { value: 2, label: "Normal", hint: "9 tramos, más rápido y con menos vista. Hay que ser bueno." },
-  { value: 3, label: "Difícil", hint: "12 tramos, mucho más rápido. Solo los más rápidos." },
+  { value: 1, label: "Fácil", hint: "7 cruces sin chocar (Libre: 22 estorbos). La gana casi cualquiera que ya le agarró la onda." },
+  { value: 2, label: "Normal", hint: "9 cruces (Libre: 32 estorbos), más rápido y con menos vista. Hay que ser bueno." },
+  { value: 3, label: "Difícil", hint: "12 cruces (Libre: 44 estorbos), mucho más rápido. Solo los más rápidos." },
 ];
 export const isPrizeLevel = (value: unknown): value is PrizeLevel => value === 1 || value === 2 || value === 3;
 export const MAX_CHANCES = 3;
@@ -304,9 +333,9 @@ export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("di
 /** Un juego de mesa en este aparato, contra tres que juegan solos (`watch` = juegan los cuatro solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false) =>
   game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${watch ? "&ver=1&bucle=1" : ""}`;
-/** Probar sin guardar: `level` = la dificultad del juego; `route` = la de la vía dorada del tren. */
-export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, level: GameLevel) =>
-  `${page(game)}#prueba=1&d=${level}${game === "tren" ? `&n=${route}` : game === "cofres" ? `&m=${model}` : ""}`;
+/** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */
+export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>
+  `${page(game)}#prueba=1&d=${levelOf(game, options)}${game === "tren" ? `&n=${route}&modo=${options.tren.mode}` : game === "cofres" ? `&m=${model}` : ""}`;
 
 /** Partidas por unidad: el paquete da una por sobre («(3 Sobres) …» = 3); lo demás, 1. «OP18 Sobre» no son 18. */
 export function playsPerUnit(productName: string) {

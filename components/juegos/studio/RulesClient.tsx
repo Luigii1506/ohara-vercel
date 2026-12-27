@@ -7,7 +7,7 @@ import { chestApi } from "@/components/juegos/studio/shared";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput, StudioPage, StudioSegmented } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, GAME_LEVELS, MAX_BERRIES, demoHref, diceModeOf, isTableGame, tableDemoHref, type DiceOptions, type GameKey, type GameLevel } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MAX_BERRIES, TREN_MODES, demoHref, isTableGame, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,16 +24,10 @@ export default function RulesClient() {
   const game = chosen ?? settings.game;
   const dice = settings.options.dice;
   const setDice = (patch: Partial<DiceOptions>) => void save({ options: { ...settings.options, dice: { ...dice, ...patch } } });
-  const level = settings.options.levels[game];
-  const setLevel = (next: GameLevel) =>
-    void save({
-      options: {
-        ...settings.options,
-        levels: { ...settings.options.levels, [game]: next },
-        ...(game === "dice" ? { dice: { ...dice, mode: diceModeOf(next) } } : {}),
-      },
-    });
-  const levels = GAME_LEVELS[game];
+  const level = levelOf(game, settings.options);
+  const setLevel = (next: GameLevel) => void save({ options: withLevel(game, settings.options, next) });
+  const levels = levelsOf(game, settings.options);
+  const tren = settings.options.tren;
 
   return (
     <StudioPage>
@@ -50,7 +44,7 @@ export default function RulesClient() {
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[18px]">
           <StudioCard>
-            <StudioCardHeader title="Dificultad" description={isTableGame(game) ? "Vale desde la siguiente tanda." : "Vale para las partidas que empiecen después."} />
+            <StudioCardHeader title={game === "tren" ? `Dificultad · ${TREN_MODES.find((m) => m.value === tren.mode)?.label}` : "Dificultad"} description={isTableGame(game) ? "Vale desde la siguiente tanda." : "Vale para las partidas que empiecen después."} />
             <div className="p-4">
               <Choice label="Qué tan difícil" columns={levels.length > 4 ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"}>
                 {levels.map((option) => (
@@ -138,13 +132,20 @@ export default function RulesClient() {
                   ))}
                 </Choice>
               ) : (
-                <p className="text-sm text-st-text">
-                  {GAMES.tren.hint.es} Qué tan difícil es la vía dorada se elige junto a las cartas, en{" "}
-                  <Link href="/studio/juegos/cartas" className="font-semibold text-st-ink underline underline-offset-2">
-                    Premios
-                  </Link>
-                  .
-                </p>
+                <>
+                  <Choice label="Cómo se maneja (cada forma guarda su dificultad)" columns="grid-cols-1 sm:grid-cols-2">
+                    {TREN_MODES.map((option) => (
+                      <Option key={option.value} active={tren.mode === option.value} title={option.label} hint={option.hint} onClick={() => void save({ options: { ...settings.options, tren: { ...tren, mode: option.value } } })} />
+                    ))}
+                  </Choice>
+                  <p className="text-sm text-st-text">
+                    {GAMES.tren.hint.es} Qué tan difícil es la vía dorada se elige junto a las cartas, en{" "}
+                    <Link href="/studio/juegos/cartas" className="font-semibold text-st-ink underline underline-offset-2">
+                      Premios
+                    </Link>
+                    .
+                  </p>
+                </>
               )}
             </div>
           </StudioCard>
@@ -161,7 +162,7 @@ export default function RulesClient() {
             <img src={GAMES[game].cover} alt="" className="block aspect-[4/3] w-full bg-st-muted object-cover" />
           )}
           <div className="flex flex-col gap-2 p-4">
-            <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, level)}&t=${Date.now()}`)}>
+            <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
             <p className="text-xs text-st-subtle">{isTableGame(game) ? "Juegas tú contra tres que juegan solos. No guarda nada." : "No guarda nada."}</p>

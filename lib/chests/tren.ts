@@ -1,12 +1,12 @@
 import { randomInt, randomUUID } from "crypto";
 import type { ChestPlay, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { SALIDA, VERSION, replay } from "@/public/juegos/tren/tren-reglas.js";
+import { CLASICO, LIBRE, SALIDA, SALTO, replay } from "@/public/juegos/tren/tren-reglas.js";
 import { ChestError } from "@/lib/chests/errors";
 import { chestsStarted } from "@/lib/chests/obs";
 import { gamesOnline, liveNow } from "@/lib/chests/onair";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
-import { isPlayingNow, normalizeCode, playsAnytime, readOptions, type PrizeCard } from "@/lib/chests/rules";
+import { isPlayingNow, levelOf, normalizeCode, playsAnytime, readOptions, type PrizeCard } from "@/lib/chests/rules";
 
 /**
  * «El expreso del tesoro» (dueño 2026-12-25): el tren por tres vías que junta berries, con una ruta difícil hacia una carta
@@ -21,7 +21,7 @@ import { isPlayingNow, normalizeCode, playsAnytime, readOptions, type PrizeCard 
 
 type Move = [tick: number, dir: number];
 type Seat = { id: string; at: number; tick: number };
-/** `v`: versión de las reglas (sin `v` = 1, las partidas de antes del 2026-12-26). */
+/** `v`: versión de las reglas (4 = Clásico, 5 = Libre; sin `v` = 1, las partidas de antes del 2026-12-26). */
 /** `dif`: dificultad que eligió el dueño (v4 en adelante, 1–4). */
 type Setup = { seed: number; level: number; chances: number; v?: number; dif?: number; prize: PrizeCard | null; seat: Seat };
 
@@ -74,7 +74,10 @@ async function view(play: ChestPlay, seat?: string) {
 
 export async function openTren(code: unknown) {
   await closeAbandoned();
-  return view(await byCode(code));
+  const play = await byCode(code);
+  // Antes de empezar, la página enseña cómo se juega la forma que está puesta.
+  const mode = play.setup ? null : readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options).tren.mode;
+  return { ...(await view(play)), mode };
 }
 
 export async function startTren(code: unknown) {
@@ -85,7 +88,7 @@ export async function startTren(code: unknown) {
   if (!playsAnytime(play.source) && !(await gamesOnline())) throw new ChestError("offline");
   const liveId = (await liveNow()) ?? play.liveId;
   const settings = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
-  const dif = readOptions(settings?.options).levels.tren;
+  const options = readOptions(settings?.options);
   const started = await prisma.$transaction(async (tx) => {
     const now = new Date();
     // Primero la partida: si dos pestañas tocan «Jugar», solo una aparta carta.
@@ -97,8 +100,8 @@ export async function startTren(code: unknown) {
       seed: randomInt(2 ** 32),
       level: prize ? (settings?.prizeLevel ?? 2) : 0,
       chances: settings?.prizeChances ?? 1,
-      v: VERSION,
-      dif,
+      v: options.tren.mode === "libre" ? LIBRE : CLASICO,
+      dif: levelOf("tren", options),
       prize: prize && cardOf(prize),
       seat: { id: randomUUID(), at: now.getTime(), tick: 0 },
     };
@@ -147,7 +150,9 @@ export async function resumeTren(code: unknown) {
   throw new ChestError("started");
 }
 
-const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 2 && Number.isInteger(value[0]) && (value[1] === 1 || value[1] === -1);
+/** ±1 = cambiar de vía; saltar solo existe desde la versión 5 de las reglas. */
+const isMove = (value: unknown, v: number): value is Move =>
+  Array.isArray(value) && value.length === 2 && Number.isInteger(value[0]) && (value[1] === 1 || value[1] === -1 || (v >= 5 && value[1] === SALTO));
 
 /** Lo que se movió desde el movimiento `from`, hasta el cuadro `ticks`. `have` = manda desde ese movimiento. */
 export async function driveTren(input: { code?: unknown; seat?: unknown; from?: unknown; moves?: unknown; ticks?: unknown }): Promise<{ won: boolean } | { have: number }> {
@@ -166,7 +171,7 @@ export async function driveTren(input: { code?: unknown; seat?: unknown; from?: 
   const fresh = moves.slice(log.length - from);
   let last = play.ticks;
   for (const move of fresh) {
-    if (!isMove(move) || move[0] < last || move[0] > ticks) return { have: log.length };
+    if (!isMove(move, setup.v ?? 1) || move[0] < last || move[0] > ticks) return { have: log.length };
     last = move[0];
   }
   const clock = setup.seat.tick + ((Date.now() - setup.seat.at) / 1000) * FPS + SLACK;

@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` (mesas de 2 a 4) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` (mesas de 2 a 4), `coliseo` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -747,7 +747,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, que es de dos, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -874,6 +874,23 @@ y miras desde ahí. Se queda la última en pie. El fuego dice la velocidad: nara
 - `mundo.js` = playa, mar, luna, barco ballena, cuerda (tubo + 3 capas de fuego), luces, humo y chapuzón, todo en código; `cuerda.js` = control,
   cámara (se acomoda sola: diagonal en el teléfono) y gente. Probar: `/juegos/cuerda/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos).
 
+### 🏟️ Duelo en el Coliseo (`coliseo`)
+
+1 contra 1 en vivo (dueño 2026-12-27: «piedra, papel o tijera en el coliseo de One Piece… que sea de mucho show… tenso, emocionante»). Primero la
+entrada (~17 s, como el evento principal): el coliseo desde el aire, **Ohara chan de Doflamingo** en su palco, se abre la reja y entra cada quien con
+capa, casco de gladiador y su nombre en grande, y se miden cara a cara con un choque de haki.
+
+- **Cada ronda** (`coliseo-reglas.js`, mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-coliseo.mjs`): `abre` 5 s = las manos gigantes se ven
+  cambiar en vivo (se vale engañar) → `tapa` 3 s = puños cubiertos de haki con «?», TODAVÍA se puede cambiar en secreto → `choca` = se destapan a la
+  vez, con la animación de lo que ganó. Empate = se repite sin contar. Quien no elige juega al azar (`suerte`).
+- **Lo tapado NUNCA sale en `view`**, ni si alguien cambió: ni el rival, ni el chat, ni OBS lo saben. Tu teléfono se acuerda de lo tuyo aunque recargue
+  (`apunte`, sessionStorage) y lo vuelve a mandar cada segundo.
+- Reglas en Studio: Dificultad = los tiempos (`NIVEL`: 7+4 / 5+3 / 4+2.4 / 2.5+1.8 s) y **a cuántas rondas** (`options.coliseo.gana` 1–3, por defecto 2).
+  Berries 50 / 25. **Sin Kamikaze** (`hasKamikaze`): entre dos no tiene sentido.
+- `coliseo.js` = el director (tomas de cámara, rondas, podio) · `mano.js` = mano y brazo que se estira · `mundo.js` = coliseo, público, palco, reja, agua ·
+  `capa.js` · `coliseo-audio.js`. Todo en código. Los nombres nunca bajan detrás de los botones (`piso`).
+- Probar: `/juegos/coliseo/index.html#prueba=1&d=2&g=2` (`&ver=1` = los dos solos, `&a=@uno&b=@dos` = nombres).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -888,7 +905,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

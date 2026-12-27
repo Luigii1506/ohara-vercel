@@ -31,6 +31,7 @@ import * as lluvia from "../../public/juegos/lluvia/lluvia-reglas.js";
 import * as haki from "../../public/juegos/haki/haki-reglas.js";
 import * as domino from "../../public/juegos/domino/domino-reglas.js";
 import * as cuerda from "../../public/juegos/cuerda/cuerda-reglas.js";
+import * as coliseo from "../../public/juegos/coliseo/coliseo-reglas.js";
 import { conSacrificio } from "../../public/juegos/motor/sacrificio-reglas.js";
 import { EnVivo, type VivoEnv } from "./vivo";
 export { EnVivo };
@@ -58,7 +59,7 @@ interface Rules {
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda) };
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), coliseo: coliseo as unknown as Rules }; // coliseo: 1 contra 1, sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";

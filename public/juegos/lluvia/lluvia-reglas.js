@@ -1,84 +1,82 @@
 // Reglas de «Lluvia de tesoros» (dueño 2026-12-26), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-// Cuatro Ohara chan en la cubierta, cada una en su carril con una canasta en la cabeza. Del cielo caen monedas (1), gemas (3),
-// estrellas (5) y bombas: la bomba quita 4 y marea un momento (no se puede mover ni atrapar).
-//   · Copiado del original en ritmo y forma (dueño 2026-12-26, medido de un video en «muy difícil»): caen `TOTAL` tesoros y se acaba
-//     cuando cae el último (el teléfono enseña cuántos quedan). Gana quien junte más.
-//   · A TODOS les cae lo mismo, a la misma hora y en el mismo lugar de su carril: nadie tiene un carril con más suerte.
-//   · NUNCA caen dos tesoros a la vez: siempre se puede atrapar TODO (como el 100 % del original). Lo difícil son los PATRONES:
-//     chorros que brincan de lado a lado, muros bomba-tesoro-bomba, una bomba justo donde estás, respiros, y al final una ráfaga.
-//   · Cada carril tiene 3 lugares (izquierda, en medio, derecha). El teléfono manda a cuál se movió y a qué hora (la de la sala).
-//   · Los niveles (1 Fácil … 4 Extremo = el «muy difícil» del original) cambian el compás, qué tan rápido caen y qué tanto brincan.
-//   · Empate en primer lugar = desempate de `DESEMPATE` tesoros SOLO para ellos, las veces que haga falta (máx. 3; si nadie juega,
+// Cuatro Ohara chan en la gruta del tesoro, cada una en su bloque de piedra abrazando un cofre abierto. Del techo caen tesoros y bombas.
+//   · Medido del original en «muy difícil» (qué cae, dónde y cuándo): caen `TOTAL` tesoros, CADA UNO VALE 1, y se acaba con el último.
+//     Atraparlos todos = «¡Perfecto!». La bomba quita `CASTIGO` y marea un momento (ni se mueve ni atrapa).
+//   · A TODAS les cae lo mismo, a la misma hora y en el mismo lugar: nadie tiene más suerte.
+//   · NUNCA caen dos tesoros a la vez y nunca hay bomba donde hay que estar: siempre se puede atrapar TODO. Lo difícil es el ritmo.
+//   · Cae por FIGURAS que se leen de un vistazo (escalera, zigzag, túnel entre bombas, trampa…) con un respiro entre una y otra. Al
+//     principio de una en una; al final las figuras van pegadas (en Extremo, 6 tesoros por segundo, como el original).
+//   · 3 lugares: izquierda, en medio, derecha. El teléfono manda a cuál se movió y a qué hora (la de la sala).
+//   · Perdona un pelito (`ANTES`/`DESPUES`): llegar 70 ms tarde o irse 45 ms antes todavía atrapa; la bomba solo pega si de verdad
+//     estabas ahí (`ROCE`).
+//   · Empate en primer lugar = desempate de `DESEMPATE` tesoros SOLO para ellas, las veces que haga falta (máx. 3; si nadie juega,
 //     ya no se repite).
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "lluvia", MIN = 2, MAX = 4;
 export const LUGARES = 3; // 0 izquierda · 1 en medio · 2 derecha
-export const MONEDA = 0, GEMA = 1, ESTRELLA = 2, BOMBA = 3;
-export const VALOR = [1, 3, 5, 0];
-export const CASTIGO = 4, MAREO = 1000, DESEMPATE = 25, SIGUE = 2600;
+export const MONEDA = 0, GEMA = 1, CORONA = 2, BOMBA = 3; // moneda, gema y corona valen lo mismo: solo se ven distinto
+export const VALOR = [1, 1, 1, 0];
+export const ANTES = 45, DESPUES = 70, ROCE = 35;
+export const CASTIGO = 5, MAREO = 900, DESEMPATE = 25, SIGUE = 2600;
 /** Tesoros por partida según el nivel (las bombas aparte). */
 export const TOTAL = { 1: 55, 2: 70, 3: 85, 4: 100 };
 const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3, CAP = 240000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-/** Cada nivel: [al empezar, al final]. beat = el compás de los patrones (ms) · fall = cuánto tarda en caer · zig = qué tanto brinca
- *  de un lado al otro en los chorros. Extremo = lo medido en el original («muy difícil»): cae en 0.95 → 0.62 s y la ráfaga final va a
- *  ~5 por segundo. El avance es por tesoros (no por tiempo): empieza tranquilo, se pone denso y al final viene la ráfaga (`RAFAGA`). */
+/** Cada nivel: [al empezar, al final]. paso = cada cuánto cae dentro de una figura (ms) · pausa = el respiro entre figuras · fall = cuánto
+ *  tarda en caer · largo = tesoros por figura · bombas = qué tan seguido la figura trae bombas. Extremo = lo medido del original. */
 const NIVEL = {
-  1: { beat: [1000, 560], fall: [1750, 1250], zig: 0.12 },
-  2: { beat: [760, 400], fall: [1450, 1000], zig: 0.25 },
-  3: { beat: [680, 340], fall: [1200, 800], zig: 0.38 },
-  4: { beat: [560, 250], fall: [950, 620], zig: 0.5 },
+  1: { paso: [820, 480], pausa: [1500, 750], fall: [1800, 1300], largo: [2, 4], bombas: 0.25 },
+  2: { paso: [620, 320], pausa: [1450, 560], fall: [1450, 1000], largo: [3, 5], bombas: 0.38 },
+  3: { paso: [470, 230], pausa: [1350, 400], fall: [1150, 780], largo: [3, 7], bombas: 0.48 },
+  4: { paso: [360, 165], pausa: [1250, 240], fall: [950, 620], largo: [3, 9], bombas: 0.55 },
 };
-const RAFAGA = 0.82, CALIENTA = 0.06;
+const CALIENTA = 0.06;
 const mix = ([a, b], f) => a + (b - a) * f;
 export function ritmo(level, f) {
   const c = NIVEL[level] ?? NIVEL[2], k = Math.min(1, Math.max(0, f));
-  return { beat: Math.round(mix(c.beat, k) * (k >= RAFAGA ? 0.8 : 1)), fall: Math.round(mix(c.fall, k)), zig: c.zig };
+  return { paso: Math.round(mix(c.paso, k)), pausa: Math.round(mix(c.pausa, Math.min(1, k * 1.25))), fall: Math.round(mix(c.fall, k)), largo: Math.round(mix(c.largo, k)), bombas: c.bombas };
 }
 /** Qué tanto va (por tesoros; el desempate empieza ya rápido). */
 const avance = (s) => (s.heat ? 0.6 + (0.4 * s.made) / s.total : s.made / s.total);
-const tesoro = (s) => { const x = next(s); return x < 0.05 ? ESTRELLA : x < 0.23 ? GEMA : MONEDA; };
+const tesoro = (s) => { const x = next(s); return x < 0.06 ? CORONA : x < 0.3 ? GEMA : MONEDA; };
 const any3 = (s) => Math.floor(next(s) * LUGARES);
 const other = (s, a) => { const b = Math.floor(next(s) * (LUGARES - 1)); return b >= a ? b + 1 : b; };
 
-/** Un patrón: lista de [en qué compás, lugar, 0 tesoro | 1 bomba] y cuántos compases dura. Nunca dos tesoros al mismo tiempo. */
-function patron(s, f) {
-  const out = [], c = ritmo(s.level, f), rush = f >= RAFAGA; let spot = s.spot ?? 1;
-  if (!s.heat && f < CALIENTA) { spot = any3(s); s.spot = spot; return { out: [[0, spot, 0]], len: 2.2 }; } // para calentar: de uno en uno
-  const x = next(s);
-  if (x < (rush ? 0.55 : 0.4)) { // chorro: uno tras otro, brincando
-    const n = 3 + Math.floor(next(s) * (rush ? 6 : 4)); let dir = next(s) < 0.5 ? 1 : -1;
-    for (let i = 0; i < n; i++) {
-      if (i) { const y = next(s); if (y < c.zig) spot = spot === 1 ? (next(s) < 0.5 ? 0 : 2) : 2 - spot; else if (y < c.zig + 0.35) { spot += dir; if (spot < 0 || spot >= LUGARES) { dir = -dir; spot += 2 * dir; } } else if (y < 0.88) spot = other(s, spot); }
-      out.push([i, spot, 0]);
-    }
-    s.spot = spot; return { out, len: n };
-  }
-  if (x < (rush ? 0.85 : 0.65)) { // muro: bomba-tesoro-bomba (o bomba-bomba-tesoro), una o varias filas
-    const n = 1 + Math.floor(next(s) * (s.level >= 3 ? 3 : 2)); spot = other(s, spot);
-    for (let i = 0; i < n; i++) { if (i && next(s) < 0.6) spot = other(s, spot); for (let k = 0; k < LUGARES; k++) out.push([i * 1.4, k, k === spot ? 0 : 1]); }
-    s.spot = spot; return { out, len: (n - 1) * 1.4 + 1 };
-  }
-  if (x < (rush ? 1 : 0.86)) { // te sacan de donde estás: bomba en tu lugar y el tesoro en otro, a la vez
-    const n = 1 + Math.floor(next(s) * 2);
-    for (let i = 0; i < n; i++) { const t = other(s, spot); out.push([i * 1.2, spot, 1], [i * 1.2, t, 0]); spot = t; }
-    s.spot = spot; return { out, len: (n - 1) * 1.2 + 1 };
-  }
-  spot = any3(s); s.spot = spot; return { out: [[0, spot, 0]], len: 2.2 }; // respiro
+/** Una figura: lista de [en qué paso, lugar, 0 tesoro | 1 bomba] y cuántos pasos dura. En cada paso hay a lo más UN tesoro. */
+function figura(s, f) {
+  const c = ritmo(s.level, f), out = [], from = s.spot ?? 1, x = next(s);
+  if (!s.heat && f < CALIENTA) { s.spot = any3(s); return { out: [[0, s.spot, 0]], len: 1 }; } // para calentar: de uno en uno
+  const n = Math.max(2, c.largo + Math.floor(next(s) * 3) - 1); let spot = from;
+  if (next(s) < c.bombas) {
+    if (x < 0.42) { // túnel: tesoros seguidos de un lado y una cortina de bombas al lado; a la mitad puede cambiar
+      spot = next(s) < 0.5 ? 0 : 2; const swap = n >= 4 && next(s) < 0.5 ? Math.ceil(n / 2) : 99;
+      for (let i = 0; i < n; i++) { if (i === swap) spot = 2 - spot; out.push([i, spot, 0]); out.push([i, i % 2 && s.level < 3 ? 2 - spot : 1, 1]); }
+    } else if (x < 0.75) { // trampa: bomba justo donde estás y el tesoro en otro lugar, varias veces
+      for (let i = 0; i < Math.ceil(n / 2); i++) { const to = other(s, spot); out.push([i * 1.5, spot, 1], [i * 1.5, to, 0]); spot = to; }
+      s.spot = spot; return { out, len: Math.ceil(n / 2) * 1.5 };
+    } else if (x < 0.92) { // muro: solo un hueco, y ahí viene el tesoro
+      const rows = Math.max(1, Math.floor(n / 3)); for (let i = 0; i < rows; i++) { spot = i ? other(s, spot) : any3(s); for (let k = 0; k < LUGARES; k++) out.push([i * 2, k, k === spot ? 0 : 1]); }
+      s.spot = spot; return { out, len: rows * 2 - 1 };
+    } else { out.push([0, spot, 1]); return { out, len: 1 }; } // sola, donde estás: quítate
+  } else if (x < 0.34) { let dir = spot === 2 ? -1 : 1; if (spot === 1 && next(s) < 0.5) dir = -1; for (let i = 0; i < n; i++) { if (i) { if (spot + dir < 0 || spot + dir >= LUGARES) dir = -dir; spot += dir; } out.push([i, spot, 0]); } } // escalera
+  else if (x < 0.62) { spot = next(s) < 0.5 ? 0 : 2; for (let i = 0; i < n; i++) { if (i) spot = 2 - spot; out.push([i, spot, 0]); } } // zigzag: de orilla a orilla
+  else if (x < 0.8) { for (let i = 0; i < n; i++) { if (i % 2 === 0) spot = i ? other(s, spot) : any3(s); out.push([i, spot, 0]); } } // de dos en dos
+  else for (let i = 0; i < n; i++) { spot = other(s, spot); out.push([i, spot, 0]); } // brincos sin orden
+  s.spot = spot; return { out, len: n };
 }
 function spawn(s, now) {
   while (s.made < s.total && s.next <= now + VISTA) {
-    const f = avance(s), c = ritmo(s.level, f), { out, len } = patron(s, f); let last = s.next;
+    const f = avance(s), c = ritmo(s.level, f), { out, len } = figura(s, f); let last = s.next;
     out.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
     for (const [b, spot, bomb] of out) {
-      const at = Math.round(s.next + b * c.beat);
+      const at = Math.round(s.next + b * c.paso);
       if (!bomb) { if (s.made >= s.total) continue; s.made += 1; last = at; } else if (s.made >= s.total && at > last) continue;
       s.drops.push({ id: ++s.id, at, f: c.fall, s: spot, k: bomb ? BOMBA : tesoro(s) });
     }
-    s.next = Math.round(s.next + (len + 0.45) * c.beat + (!s.heat && f > CALIENTA && f < RAFAGA && next(s) < 0.1 ? 1.4 * c.beat : 0));
-    if (s.made >= s.total) s.until = last + 120; // se acaba cuando cae el último tesoro
+    s.next = Math.round(s.next + len * c.paso + c.pausa * (0.7 + next(s) * 0.6));
+    if (s.made >= s.total) s.until = last + 160; // se acaba cuando cae el último tesoro
   }
 }
 
@@ -87,8 +85,14 @@ export function create(count, seed, now, options) {
   return { phase: "intro", at: now, until: now + INTRO, level, heat: 0, round: 0, played: false, over: false, rng: seed >>> 0, id: 0, next: 0, done: now, wait: 0, drops: [], total: TOTAL[level], made: 0, spot: 1,
     players: Array.from({ length: count }, () => ({ slot: 1, score: 0, hs: 0, caught: 0, bombs: 0, lvl: 0, in: true, dizzy: 0, last: 0, hist: [[now, 1]] })) };
 }
-/** Dónde estaba a esa hora. */
-function slotAt(p, t) { for (let i = p.hist.length - 1; i >= 0; i--) if (p.hist[i][0] <= t) return p.hist[i][1]; return p.hist[0][1]; }
+/** Dónde estaba a esa hora (`hist` = [[hora, lugar], …]). */
+export function lugarA(hist, t) { for (let i = hist.length - 1; i >= 0; i--) if (hist[i][0] <= t) return hist[i][1]; return hist[0][1]; }
+/** ¿Le tocó? 1 = lo atrapó · 2 = le pegó la bomba · 0 = no. La usan la sala y el teléfono (que adivina con lo suyo). */
+export function toco(hist, d) {
+  if (d.k === BOMBA) return [d.at - ROCE, d.at, d.at + ROCE].every((t) => lugarA(hist, t) === d.s) ? 2 : 0;
+  if (lugarA(hist, d.at - ANTES) === d.s) return 1;
+  return hist.some(([t, k]) => k === d.s && t > d.at - ANTES && t <= d.at + DESPUES) ? 1 : 0;
+}
 
 export function wakeAt(s) {
   if (s.over) return null;
@@ -113,8 +117,8 @@ export function move(s, seat, data, now) {
 /** Lo que cayó: 1 = la atrapó · 2 = le cayó la bomba · 0 = no. */
 function land(s, d) {
   d.r = s.players.map((p) => {
-    if (!p.in || d.at < p.dizzy || slotAt(p, d.at) !== d.s) return 0;
-    if (d.k === BOMBA) { p.bombs += 1; p.dizzy = d.at + MAREO; if (s.heat) p.hs = Math.max(0, p.hs - CASTIGO); else p.score = Math.max(0, p.score - CASTIGO); return 2; }
+    const r = p.in && d.at >= p.dizzy ? toco(p.hist, d) : 0; if (!r) return 0;
+    if (r === 2) { p.bombs += 1; p.dizzy = d.at + MAREO; if (s.heat) p.hs = Math.max(0, p.hs - CASTIGO); else p.score = Math.max(0, p.score - CASTIGO); return 2; }
     if (s.heat) p.hs += VALOR[d.k]; else p.score += VALOR[d.k];
     p.caught += 1; s.played = true; return 1;
   });
@@ -123,7 +127,7 @@ function land(s, d) {
 function play(s, now) {
   s.phase = "play"; s.round += 1; s.at = now; s.until = now + CAP; s.drops = []; s.done = now; s.wait = 0;
   s.total = s.heat ? DESEMPATE : TOTAL[s.level] ?? TOTAL[2]; s.made = 0; s.spot = 1;
-  s.next = now + ritmo(s.level, avance(s)).fall + 600;
+  s.next = now + ritmo(s.level, avance(s)).fall + 500;
   for (const p of s.players) { p.dizzy = 0; p.last = now; p.hist = [[now, p.slot]]; if (p.in && s.heat) p.hs = 0; }
 }
 export function advance(s, now) {
@@ -131,7 +135,7 @@ export function advance(s, now) {
   if (s.phase === "intro" || s.phase === "empate") return play(s, now);
   if (s.phase === "play") {
     for (const d of s.drops) if (!d.r && d.at + GRACIA <= now) land(s, d);
-    for (const p of s.players) while (p.hist.length > 1 && p.hist[1][0] <= s.done) p.hist.shift();
+    for (const p of s.players) while (p.hist.length > 1 && p.hist[1][0] <= s.done - 200) p.hist.shift();
     s.drops = s.drops.filter((d) => !d.r || d.at > now - BORRA);
     spawn(s, now);
     if (now >= s.until + GRACIA && s.drops.every((d) => d.r)) { s.phase = "fin"; s.at = now; s.until = now + FIN; }

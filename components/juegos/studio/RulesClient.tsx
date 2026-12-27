@@ -108,7 +108,7 @@ export default function RulesClient() {
               ) : game === "lluvia" ? (
                 <>
                   <p className="text-sm text-st-text">
-                    A las cuatro les cae lo mismo: monedas (1), gemas (3) y estrellas (5). Nunca caen dos tesoros a la vez: se puede atrapar todo. La bomba quita 4 y marea un momento. Se acaba cuando cae el último tesoro (55 a 100 según la dificultad, ~1 min).
+                    A las cuatro les cae lo mismo y cada tesoro vale 1. Nunca caen dos a la vez: se puede atrapar todo («¡Perfecto!»). La bomba quita 5 y marea un momento. Se acaba cuando cae el último tesoro (55 a 100 según la dificultad, ~1 min).
                   </p>
                   <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
                     <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />

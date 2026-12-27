@@ -97,7 +97,7 @@ function play(list = null, now = false) {
   say(now ? `Partida de @${owner}` : list ? (WATCH ? `Así jugó @${owner}` : T("Así fue tu partida.", "This was your game.")) : T("¡Va! Mucha suerte.", "Here we go! Good luck.")); does("cheer", "happy", 1.6); audio.sfx("rare"); mode = "deal"; later(0.7, next);
 }
 function next() {
-  if (live && replay.length > round + 1) jump(replay, replay.length - 1); // va atrasado: alcanza a quien juega
+  if (live && !OBS && replay.length > round + 1) jump(replay, replay.length - 1); // en Studio, si va atrasado alcanza a quien juega; en el stream salen TODAS las rondas
   round++; mode = "deal"; pick = over = -1; t = 0; deal = null; dealt(); const hue = HUES[(round - 1) % HUES.length], used = chests.some((c) => c.want || c.hue !== hue || c.open > 0.05); if (keys && keys % 5 === 0) hooks.forEach((h) => { if (h.visible) { h.visible = false; burst(h.position, 5, "#ffe9a6", { up: 1.4, spread: 1, size: 0.16 }); } });
   chests.forEach((c, i) => { c.want = 0; later(i * 0.1, () => { if (used) { burst(V(c.x, TOP + 0.4, CZ), 12, "#cbb79a", { star: 0, up: 1, spread: 1.5, size: 0.7, grav: -0.4 }); if (!i) audio.sfx("poof"); } c.gone = true; }); later(0.42 + i * 0.16, () => { c.hue = hue; c.u.uHue.value = c.hue; c.gone = false; c.drop = 0; c.open = c.v = 0; c.x = HOME[i]; c.dz = 0; }); });
   later(0.83 + chests.length * 0.16, () => (level ? shuffle() : ask2pick()));

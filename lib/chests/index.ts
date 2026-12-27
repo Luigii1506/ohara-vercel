@@ -317,6 +317,18 @@ function seeded(seed: number, round: number) {
 }
 const dealOf = (setup: ChestSetup, round: number) => chestShuffle(setup.level, round, seeded(setup.seed, round), setup.v);
 
+/**
+ * El registro para verlo (overlay, Studio, repetición), con los cambios de cada ronda sacados otra vez de la semilla: hasta el 2026-12-27 los
+ * movimientos dobles se borraban al guardar la ronda siguiente. Solo si cuadra con dónde estuvo la llave.
+ */
+function fullLog(play: { log: unknown; setup: unknown }): ChestPick[] {
+  const setup = chestSetupOf(play);
+  return readLog(play.log).map((pick, n) => {
+    const deal = dealOf(setup, n + 1);
+    return deal && chestKeyAt(deal) === pick.side ? { ...pick, ...deal } : pick;
+  });
+}
+
 /** Lo que el juego necesita para arrancar, seguir o repetir. Solo lee. */
 export async function openPlay(rawCode: unknown) {
   const [play, settings] = await Promise.all([playByCode(rawCode), getChestSettings()]);
@@ -325,7 +337,7 @@ export async function openPlay(rawCode: unknown) {
   const level = play.status === "READY" ? settings.options.levels.cofres : chestSetupOf(play).level;
   // Para decirle al final cuántos Berries le dio: [por cofre, máximo]; null = esta partida no da.
   const berries = givesBerries(play.source) && berriesFor("cofres", settings.berries.cofres, { place: null, keys: 1 }) ? settings.berries.cofres : null;
-  return { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, level, count: chestCount(level), berries, paid: play.berries };
+  return { name: play.name, status: play.status, log: fullLog(play), model: settings.model, level, count: chestCount(level), berries, paid: play.berries };
 }
 
 /** «Jugar»: desde aquí el código está usado (se puede seguir la partida, no empezar otra). */
@@ -404,7 +416,7 @@ export async function watchPlay(id: number) {
   if (play?.game === "tren") return watchTren(play);
   if (!play) return null;
   const { level } = chestSetupOf(play);
-  return { name: play.name, status: play.status, log: readLog(play.log), model: settings.model, level, count: chestCount(level), here: isPlayingNow(play) };
+  return { name: play.name, status: play.status, log: fullLog(play), model: settings.model, level, count: chestCount(level), here: isPlayingNow(play) };
 }
 
 export type OwnerChestPlay = {

@@ -657,6 +657,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     330 ms → 110 ms) y movimientos dobles (`[a,b,c,d]` = dos parejas a la vez, `[a,b,c]` = tres que rotan; `chestMoves`). **Versión 3** (dueño 2026-12-26): solo Difícil, un escalón
     más (entre el de antes y Extremo; quien llega al nivel 5 gana premio). La copia de la prueba está en `juego.js` (`SHUFFLE`, `movesOf`):
     cambiar las dos.
+    **En OBS se ve completo** (dueño 2026-12-27: «parece que se mochan unos cambios»): `readLog` acepta movimientos de 2, 3 y 4 lugares; `fullLog` vuelve
+    a sacar los cambios de la semilla (partidas viejas también) y el stream nunca se salta rondas aunque vaya atrasado (en Studio sí alcanza a quien juega).
+    El revuelto sale en OBS DESPUÉS de que la persona elige: antes, el chat o la repetición le dirían dónde quedó la llave.
 - **Berries: siempre con tope** (dueño 2026-12-26: «que en ningún juego puedas ganar infinitas berries… 50 el primer lugar»; Studio → Reglas →
   Berries, `readBerries` / `berriesFor`): mesas = por LUGAR, nunca por puntos, 50 / 25 / 15 / 10 (en Lluvia tampoco cuentan los tesoros) ·
   tren `[50]` = lo que juntó, máximo 50 por partida (alguien normal junta 24–50; sin tope, uno muy bueno más de 200) · cofres `[10, 50]` = 10 por

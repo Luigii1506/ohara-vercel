@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { calm } from "./escena.js";
 import { crearSonido } from "./sonido.js";
-import { activos, puede, volando } from "./sacrificio-reglas.js";
+import { activos, ESPERA, puede, sale, volando } from "./sacrificio-reglas.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1), INK = "#14110f";
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), suave = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
@@ -31,7 +31,7 @@ function dibujos() {
 const BOMBA = '<svg viewBox="0 0 32 32"><circle cx="14" cy="19" r="9.500" fill="#fff"/><path d="m20 12 2.600-2.600M22.600 9.400c1.600-2.700 3.800-3 5-1.600" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/><path d="m28.500 3.500.6 2 2 .6-2 .7-.6 2-.7-2-2-.7 2-.6z" fill="#ffc53a"/><path d="M14 24.500c-3.300-2.300-4.800-4-4.800-5.900a2.500 2.500 0 0 1 4.800-1.100 2.500 2.500 0 0 1 4.800 1.100c0 1.900-1.500 3.600-4.800 5.900z" fill="#e23a2e"/></svg>';
 const CSS = `#sacri{position:fixed;z-index:3;right:calc(9px + env(safe-area-inset-right));top:calc(var(--sacri-top,70px) + env(safe-area-inset-top));width:56px;display:grid;justify-items:center;gap:3px;padding:0;border:0;background:none;color:#fff;cursor:pointer;touch-action:none;font:800 11px/1 "Plus Jakarta Sans",sans-serif;text-shadow:0 1px 3px #000c,0 0 2px #000;-webkit-user-select:none;user-select:none}
 #sacri i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,#241017e6 80%,#0000 82%),conic-gradient(#ff4a36 calc(var(--k,0)*1turn),#ffffff66 0);transition:transform .12s}#sacri svg{width:27px;display:block}
-#sacri.on i{transform:scale(1.18)}#sacri:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:12px}
+#sacri.on i{transform:scale(1.18)}#sacri.aun svg{opacity:.4;filter:grayscale(1)}#sacri.aun i{background:radial-gradient(closest-side,#241017b0 80%,#0000 82%),conic-gradient(#ffffffb0 calc(var(--k,0)*1turn),#ffffff2e 0)}#sacri.ya i{animation:sacri-ya .5s}@keyframes sacri-ya{40%{transform:scale(1.28)}}#sacri:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:12px}
 #sacri-dice{position:fixed;z-index:3;right:calc(70px + env(safe-area-inset-right));top:calc(var(--sacri-top,70px) + 5px + env(safe-area-inset-top));max-width:190px;padding:7px 11px;border-radius:11px;background:#1a0f14e6;color:#fff;font:700 13px/1.25 "Plus Jakarta Sans",sans-serif;pointer-events:none}#sacri-dice.corta{max-width:96px;font-size:12px;text-align:center}
 body.sacri #pad,body.sacri #cruz,body.sacri-fuera #pad,body.sacri-fuera #cruz,.sacri-ido{visibility:hidden!important}
 @media(max-height:480px){#sacri{top:calc(var(--sacri-top-bajo,56px) + env(safe-area-inset-top))}#sacri i{width:42px;height:42px}#sacri-dice{top:calc(var(--sacri-top-bajo,56px) + 4px + env(safe-area-inset-top))}}`;
@@ -78,18 +78,20 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
   // ---------- El botón ----------
   document.head.append(Object.assign(document.createElement("style"), { textContent: CSS }));
   const boton = Object.assign(document.createElement("button"), { id: "sacri", type: "button", hidden: true, innerHTML: `<i>${BOMBA}</i><span>${T("Sacrificio", "Sacrifice")}</span>` }), nota = Object.assign(document.createElement("div"), { id: "sacri-dice", hidden: true });
-  boton.setAttribute("aria-label", T("Sacrificio: mantén presionado", "Sacrifice: press and hold")); document.body.append(boton, nota); let desde = 0, listo = 0, quita = 0, ofrecido = false;
+  boton.setAttribute("aria-label", T("Sacrificio: mantén presionado", "Sacrifice: press and hold")); document.body.append(boton, nota); const letra = boton.lastChild; let desde = 0, listo = 0, quita = 0, ofrecido = false;
   const explica = (ms, corta = false) => { nota.textContent = corta ? T("Mantén presionado", "Press and hold") : T("Mantén presionado: agarras a un rival al azar y explotan juntos", "Press and hold: you grab a random rival and blow up together"); nota.classList.toggle("corta", corta); // al empezar, chiquita: no tapa el juego
     nota.hidden = false; clearTimeout(quita); quita = setTimeout(() => (nota.hidden = true), ms); };
-  const empieza = (e) => { e.preventDefault(); e.stopPropagation(); if (e.repeat || (e.pointerType === "mouse" && e.button)) return; if (!desde) desde = performance.now(); try { if (e.pointerId !== undefined) boton.setPointerCapture(e.pointerId); } catch { /* el dedo ya se fue */ } };
-  const deja = (e) => { e.stopPropagation(); if (desde && performance.now() - desde < MANTEN) explica(3200); desde = 0; };
+  const empieza = (e) => { e.preventDefault(); e.stopPropagation(); if (e.repeat || (e.pointerType === "mouse" && e.button)) return; if (!desde && !boton.classList.contains("aun")) desde = performance.now(); try { if (e.pointerId !== undefined) boton.setPointerCapture(e.pointerId); } catch { /* el dedo ya se fue */ } };
+  const deja = (e) => { e.stopPropagation(); if (boton.classList.contains("aun") || (desde && performance.now() - desde < MANTEN)) explica(3200); desde = 0; };
   boton.addEventListener("pointerdown", empieza); for (const t of ["pointerup", "pointercancel"]) boton.addEventListener(t, deja);
   for (const [t, fn] of [["keydown", empieza], ["keyup", deja]]) boton.addEventListener(t, (e) => (e.code === "Space" || e.code === "Enter") && fn(e));
   addEventListener("blur", () => (desde = 0));
   function pintaBoton() {
-    const v = vista(), ms = performance.now(), va = !mira && !room()?.pausedAt && ms > listo && puede(v, me(), real()); if (boton.hidden === va) { boton.hidden = !va; if (!va) { desde = 0; nota.hidden = true; } }
-    if (va && !ofrecido) { ofrecido = true; try { const n = Number(localStorage.getItem(VISTO)) || 0; if (n < 3) { explica(3000, true); localStorage.setItem(VISTO, String(n + 1)); } } catch { /* sin guardar */ } }
-    const k = desde ? clamp((ms - desde) / MANTEN) : 0; boton.style.setProperty("--k", k); boton.classList.toggle("on", k > 0); if (k >= 1) { desde = 0; listo = ms + 900; navigator.vibrate?.(40); jugada({ x: 1 }); }
+    const v = vista(), ms = performance.now(), t = real(), va = !mira && !room()?.pausedAt && ms > listo && Boolean(v) && v.libre !== null && sale(v, me(), t), aun = va && !puede(v, me(), t), falta = aun ? v.libre - t : 0; if (boton.hidden === va) { boton.hidden = !va; if (!va) { desde = 0; nota.hidden = true; } }
+    if (va && boton.classList.contains("aun") !== aun) { boton.classList.toggle("ya", !aun); boton.classList.toggle("aun", aun); boton.setAttribute("aria-disabled", String(aun)); }
+    if (va) { const txt = aun ? `${Math.ceil(falta / 1000)} s` : T("Sacrificio", "Sacrifice"); if (letra.textContent !== txt) letra.textContent = txt; }
+    if (va && !aun && !ofrecido) { ofrecido = true; try { const n = Number(localStorage.getItem(VISTO)) || 0; if (n < 3) { explica(3000, true); localStorage.setItem(VISTO, String(n + 1)); } } catch { /* sin guardar */ } }
+    const k = aun ? 1 - clamp(falta / ESPERA) : desde ? clamp((ms - desde) / MANTEN) : 0; boton.style.setProperty("--k", k); boton.classList.toggle("on", !aun && k > 0); if (!aun && k >= 1) { desde = 0; listo = ms + 900; navigator.vibrate?.(40); jugada({ x: 1 }); }
   }
 
   // ---------- La animación ----------
@@ -178,7 +180,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     frase() { const s = sac(), e = (real() - s.at) / 1000, yo = me(); return e < RULETA ? (s.a === yo ? T("¡Te sacrificas!", "You're sacrificing yourself!") : T(`${nombre(s.a)} se sacrifica`, `${nombre(s.a)} goes all in`)) : e < BRINCA - 0.3 ? T("¿A quién se lleva?", "Who's going down too?") : s.b === yo ? T(`Te lleva ${nombre(s.a)}`, `${nombre(s.a)} got you`) : T(`Se lleva a ${nombre(s.b)}`, `Taking ${nombre(s.b)}`); },
     /** Lo que se lee si TÚ ya explotaste (null = no fue así). */
     mirando() { const s = sac(); return !s || !ido(me()) ? null : s.a === me() ? T("Te sacrificaste · mirando", "You sacrificed · watching") : T("Te llevaron · mirando", "Taken out · watching"); },
-    /** Solo en la prueba: `&sacri=1` = ese lugar se sacrifica solo a los 3 segundos. */
-    prueba(R, s, t) { const i = HASH.get("sacri"); return i !== null && !s.sac && s.phase === "play" && t > s.at + 3000 && R.move(s, Number(i), { x: 1 }, t); },
+    /** Solo en la prueba: `&sacri=1` = ese lugar se sacrifica solo en cuanto se puede. */
+    prueba(R, s, t) { const i = HASH.get("sacri"); return i !== null && !s.sac && s.phase === "play" && R.move(s, Number(i), { x: 1 }, t); },
   };
 }

@@ -2,19 +2,22 @@
 // rival AL AZAR, sale volando y explota con él. Los dos quedan fuera y así gana otro. Es una capa sobre las reglas de cada juego (no las cambia):
 //   const R = conSacrificio(juego)   → la usan la sala (cloudflare-juegos/) y el teléfono.
 //   · `move` con { x: 1 } = me sacrifico. El rival y la animación los escoge la sala; nadie los sabe antes.
+//   · No se puede al empezar: el botón se prende a los `ESPERA` 10 s de juego (dueño 2026-12-26); en Dominó, que dura 10 s, a la mitad. `libre` = a qué hora.
 //   · Mientras dura la animación (`DURA`) el juego está quieto, como en pausa: `t0` = la hora en que se quedó su reloj.
 //   · Al acabar salen los dos. Si queda una sola persona, ganó. Si quedan más, el juego sigue con su 3, 2, 1 (`resume` del juego).
 //   · Lugares: primero los que se quedaron, luego a quien se llevaron, luego quien se sacrificó, y al final los que ya estaban fuera.
 //   · Con 4 personas solo puede pasar una vez: después quedan 2 (o 1).
 //   s.sac = { a: quién, b: a quién, v: animación, t0, at, end, vivos: [lugares que se quedan], fin }
-export const DURA = 5600, ANIMACIONES = 3;
+export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10000, ESPERA_DE = { domino: 5000 };
 
 /** ¿Sigue en juego? Sirve con el estado y con lo que ve el teléfono. En «Ohara chan dice» se juega con corazones. */
 const activo = (p) => (p.lives !== undefined ? p.lives > 0 : p.in && (p.out === null || p.out === undefined));
 export const activos = (s) => s.players.flatMap((p, i) => (activo(p) ? [i] : []));
 export const volando = (s) => Boolean(s?.sac && !s.sac.fin);
-/** ¿Puede sacrificarse ahorita? La misma cuenta en la sala y para enseñar el botón. */
-export function puede(s, seat, now) {
+/** ¿Puede sacrificarse ahorita? La misma cuenta en la sala y para prender el botón. */
+export const puede = (s, seat, now) => sale(s, seat, now) && s.libre !== null && now >= s.libre;
+/** ¿Se enseña el botón? (Puede salir apagado: todavía no pasan sus segundos.) */
+export function sale(s, seat, now) {
   if (!s || s.over || s.sac || !s.players[seat]) return false;
   const live = activos(s); if (live.length <= 2 || !live.includes(seat)) return false;
   if (s.players[seat].lives !== undefined) return s.phase === "show" || s.phase === "play" || s.phase === "reveal";
@@ -29,7 +32,7 @@ function fuera(s, p) {
 export function conSacrificio(G) {
   return {
     ...G,
-    create: (count, seed, now, options) => ({ ...G.create(count, seed, now, options), sac: null }),
+    create: (count, seed, now, options) => ({ ...G.create(count, seed, now, options), sac: null, libre: null }),
     wakeAt: (s) => (volando(s) ? s.sac.end : G.wakeAt(s)),
     move(s, seat, data, now) {
       if (volando(s)) return false;
@@ -40,7 +43,7 @@ export function conSacrificio(G) {
       return true;
     },
     advance(s, now) {
-      if (!volando(s)) return G.advance(s, now);
+      if (!volando(s)) { G.advance(s, now); if (s.libre === null && s.phase !== "intro") s.libre = now + (ESPERA_DE[G.KEY] ?? ESPERA); return; }
       if (now < s.sac.end) return;
       const { a, b, vivos, t0 } = s.sac; s.sac.fin = true; fuera(s, s.players[a]); fuera(s, s.players[b]);
       if (vivos.length > 1) return G.resume(s, now, t0);
@@ -48,8 +51,9 @@ export function conSacrificio(G) {
     },
     /** El dueño pausó a media animación: se corre la animación; el juego ya estaba quieto desde `t0`. */
     resume(s, now, pausedAt) {
-      if (!volando(s)) return G.resume(s, now, pausedAt);
-      const d = Math.max(0, now - pausedAt); s.sac.at += d; s.sac.end += d;
+      const d = Math.max(0, now - pausedAt);
+      if (!volando(s)) { G.resume(s, now, pausedAt); if (s.libre !== null) s.libre += d + Math.max(0, (s.wait || 0) - now); return; } // el 3, 2, 1 tampoco cuenta
+      s.sac.at += d; s.sac.end += d;
     },
     places(s) {
       const rank = G.places(s); if (!rank || !s.sac) return rank;

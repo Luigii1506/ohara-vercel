@@ -670,6 +670,10 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Dificultad** (dueño 2026-12-25; `DICE_MODES` en `lib/chests/rules.ts`, `ChestGameSettings.options.dice` = `{ mode, lives, auto }`):
   **Fácil** = el MISMO baile, cada ronda le suma un paso · **Difícil** = cada ronda es otro baile, y también crece. Sin límite de rondas.
   Corazones 1–3. Cambiar las reglas con una mesa esperando le aplica; ya empezada, no.
+- **El pizarrón** (dueño 2026-12-26: «lo único que falta es el pizarrón, donde se ven los patrones»; `public/juegos/dice/pizarra.js`): cada
+  paso que baila se escribe con gis en su color y SE QUEDA; con el patrón completo hay un rato para verlo (`estudio`, barra amarilla), se
+  borra y cada quien repite (sus aciertos se van escribiendo); al final sale la respuesta con un círculo rojo en tu error. Largos (`largo`):
+  Normal 4, 6, 8… como el original; tope 30 (6 por renglón). Lo demás de los gráficos le encanta: no tocar.
 - **Empate** = los últimos caen en la misma ronda → SOLO ellos juegan otra vez desde el principio, con sus corazones, las veces que haga
   falta (`heat`). Siempre hay UN ganador; si en un desempate nadie acierta nada, se decide por pasos y tiempo para que no se quede colgado.
 - **Studio → Juegos** (`components/juegos/studio/`, una cosa por pestaña): **Jugar** (`TablesView`: prender/apagar «Registrando compras» y la
@@ -733,8 +737,8 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 
 Mesa de 4 en vivo (dueño 2026-12-26, medido de un video suyo; juego PROPIO: solo la mecánica). 10 segundos, cada toque (toda la
 pantalla cuenta, dos pulgares) planta un cartel de SE BUSCA con SU Ohara chan, nombre y color; al acabar los patean, las filas caen
-como dominó a la vez, la cámara sigue la ola contando y gana la más larga. El número NO se enseña mientras tocan. Haki y Lluvia están
-en pausa (dueño: «los más feos»); este es el nivel de gráficos que se busca: todo en código, con sombras reales.
+como dominó a la vez, la cámara sigue la ola contando y gana la más larga. El número NO se enseña mientras tocan. Lluvia está
+en pausa (dueño: «los más feos»; Haki ya se rehízo); este es el nivel de gráficos que se busca: todo en código, con sombras reales.
 
 - **Reglas** `public/juegos/domino/domino-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-domino.mjs`). El
   teléfono manda los toques NUMERADOS por tandas (`{ i, t, d: [ms] }`): lo perdido se vuelve a mandar y nunca cuenta doble. `toca()` la
@@ -776,30 +780,29 @@ y la sala cuenta el lugar de ESE instante, así que nunca se atrapan las dos.
 
 ### 🛡️ Haki de armadura (`haki`)
 
-Mesa de 4 en vivo (dueño 2026-12-26: la mecánica de «endurecerse» de los minijuegos de N64, con haki y piedras que caen; juego PROPIO,
-nada de otros juegos). **Copiado del original en ritmo y reglas** (dueño 2026-12-26: «lo más cercano al juego original»; medido cuadro
-por cuadro de un video del original). **Gráficos hechos en código** (dueño 2026-12-26: «los de Meshy se me hacen horribles»): la explanada,
-los cerros, las piedras, el polvo y la armadura son de three.js; el único modelo es Ohara chan. **Explanada de tierra** entre cerros (no
-es el barco, no se ven cañones): las piedras salen de detrás de la loma, se ven subir, salen de cuadro y CAEN derecho sobre la cabeza
-con su sombra creciendo en el suelo (`flight` en `haki.js`: `UP` del vuelo subiendo, el resto cayendo; `APEX` se ajusta a la pantalla
-para que siempre salgan de cuadro). Cámara baja como el original (ellas abajo, mucho cielo). Todos reciben LAS MISMAS piedras a la
-misma hora. Con haki la piedra se rompe en pedazos (`shatter`); sin haki la aplasta, sale polvo y rebota a un lado.
+Mesa de 4 en vivo (dueño 2026-12-26: la mecánica de «endurecerse» de los minijuegos de N64; juego PROPIO). Rehecho completo ese día:
+«las rocas se ven horribles, el haki se ve horrible… que sean bolas de un cañón pirata y el fondo más relacionado a piratas sin saturarlo».
+Las cuatro en un **muelle**; atrás, el barco de **Ohara chan de Buggy** les dispara con sus 4 cañones: la bala sube dejando humo, sale de cuadro
+y CAE sobre la cabeza con su sombra creciendo. A todas les disparan LO MISMO a la misma hora. Todo en código (`mundo.js`: muelle, barco, mar,
+balas, humo, explosiones, rayos, metal); lo único cargado es el avatar por piezas.
 
-- **Controles = mantener**: botón grande «¡HAKI!» (o Espacio/↑/H) mientras lo tienes, TODO el cuerpo se pone negro, cara incluida (sus
-  líneas quedan en morado claro, `hakiFace`; el sombrero de paja se queda). **UNA sola barra (la vida), amarilla sobre azul** (dueño
-  2026-12-26: «en el original no existen dos barras… no regeneras la vida»): tenerlo prendido la gasta (`GASTO` 7/s) y **nunca se
-  recupera**; un golpe quita `GOLPE` 13 (≈ 2 s de haki) y aturde `ATURDE` 150 ms. Sin amagos (el original no tiene); sí piedras dobles
-  (una segunda 270–480 ms detrás). Se queda la última en pie; a los `TOPE` 90 s gana quien tenga más vida.
-- **Ritmo** (`NIVEL` en las reglas, [al empezar, a los `RAMPA` 40 s], luego aprieta un poco más): Normal (2) = el original medido (una
-  tanda cada 2 s → 1.4 s, vuelo 1.2 s → 0.8 s; ~40–60 s de juego); Fácil más lento; Difícil y Extremo más rápido y con más dobles.
+- **Controles = mantener** (TODA la pantalla es el botón; también Espacio/↑/H): el metal negro sube de los pies a la cabeza (`templar`,
+  sombreador sobre el avatar: brillo, filo morado, sombrero incluido) con pose firme y rayos. **UNA sola barra (la vida), amarilla sobre
+  azul** (dueño: «en el original no existen dos barras… no regeneras la vida»): tenerlo prendido la gasta (`GASTO` 7/s) y **nunca se
+  recupera**; un golpe quita `GOLPE` 13 (≈ 2 s de haki) y aturde `ATURDE` 150 ms (explota, la tumba y la deja tiznada).
+- **¡PERFECTO!** = ponerse dura en los últimos `PERFECTO` 200 ms: la bala regresa y le pega al barco. No da vida; desempata y se presume. El
+  aro del suelo que se cierra en tu lugar avisa cuándo. La vista manda `ya` (desde cuándo trae el haki) para verlo también en OBS.
+- **Ritmo** (`NIVEL`, [al empezar, a los `RAMPA` 40 s], luego aprieta un poco más): Normal (2) = el original medido (una tanda cada 2 s →
+  1.4 s, vuelo 1.2 s → 0.8 s; ~40–60 s de juego). Cada tanda vuela distinto (×0.86–1.20) para que haya que VER la bala, y vienen hasta 3
+  seguidas. A los `TOPE` 90 s gana quien tenga más vida.
 - **Reglas** `public/juegos/haki/haki-reglas.js` (mismo contrato que dice/lluvia; sala + teléfono + `cloudflare-juegos/prueba-haki.mjs`).
   El teléfono manda `{ h: 1|0, t: hora de la sala }` (hasta 360 ms atrás, nunca antes de lo ya contado); la sala cuenta todo en orden
-  (`settle`: gasto y cada piedra con el haki que tenía A ESA HORA, `hist`). Las piedras esperan en `queue` (nunca sale en `view`) y solo
-  se ven `MECHA` 300 ms antes de lanzarse. Premio = Berries por lugar, nada físico.
+  (`settle`: gasto y cada bala con el haki que tenía A ESA HORA, `hist`). Lo que viene espera en `queue` (nunca sale en `view`) y solo se
+  ve `MECHA` 300 ms antes de dispararse. Premio = Berries por lugar, nada físico.
 - **Empate** (caen a la vez / misma vida al tope) = desempate de 30 s solo ellos (máx. 3). Lugar: desempates → quién duró más → vida →
-  piedras paradas. «Puntos» de la tabla = piedras paradas.
-- Pantalla `haki.js` (escenario en código, avatar de siempre; sonidos `haki-audio.js`). Probar: `/juegos/haki/index.html#prueba=1&d=2`
-  (tú contra 3 bots; `&ver=1` = los 4 solos). Para subirlo: volver a desplegar `ohara-juegos` (sin partida en curso).
+  perfectos → balas paradas. «Puntos» de la tabla = balas paradas.
+- Probar: `/juegos/haki/index.html#prueba=1&d=2` (tú contra 3 bots; `&ver=1` = los 4 solos). Para subirlo: volver a desplegar
+  `ohara-juegos` (sin partida en curso).
 
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 

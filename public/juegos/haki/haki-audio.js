@@ -22,6 +22,8 @@ export function efecto(name, near = true) {
   if (name === "haki") { nota(hz(43), t, 0.18, 0.18 * v, "sawtooth", undefined, hz(55)); soplo(t, 0.14, 0.12 * v, 600, 2600); }
   if (name === "suelta") soplo(t, 0.1, 0.05 * v, 2400, 900);
   if (name === "clang") { [1240, 1860, 2510].forEach((f, i) => nota(f, t, 0.5 - i * 0.1, (0.12 - i * 0.03) * v, "square")); nota(hz(79), t + 0.02, 0.25, 0.08 * v, "triangle"); }
+  if (name === "perfecto") { [1660, 2490, 3320].forEach((f, i) => nota(f, t, 0.6 - i * 0.12, (0.13 - i * 0.03) * v, "square")); up([84, 88, 91, 96], 0.05, 0.3, 0.12 * v); soplo(t, 0.35, 0.16 * v, 700, 5000); }
+  if (name === "lejos") { nota(90, t, 0.4, 0.26 * v, "sine", undefined, 34); soplo(t, 0.5, 0.2 * v, 900, 80); }
   if (name === "golpe") { nota(150, t, 0.35, 0.45 * v, "sawtooth", undefined, 45); soplo(t, 0.4, 0.4 * v, 1600, 200); nota(hz(70), t + 0.2, 0.12, 0.06 * v, "square"); nota(hz(66), t + 0.32, 0.18, 0.06 * v, "square"); }
   if (name === "fuera") up([67, 63, 60, 55], 0.12, 0.35, 0.16 * v, "square");
   if (name === "turno") { up([79, 84, 91], 0.08, 0.3, 0.16); soplo(t, 0.25, 0.1, 1200, 4000); }

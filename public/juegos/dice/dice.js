@@ -8,6 +8,7 @@ import * as audio from "./dice-audio.js";
 import { cargar, COLORES, PASOS } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { entrar } from "../motor/sala.js";
+import { crearPizarra } from "./pizarra.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"); // MIRA = sin botones: OBS y la muestra de Studio
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -21,7 +22,7 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- Escena ----------
 const stage = crearEscena($("c")), { scene, camera, brillos } = stage, DRUM = [-2.1, -0.7, 0.7, 2.1], TOP = 0.26;
-let crew, captain, guys = [];
+let crew, captain, guys = [], pizarra;
 const glow = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.64, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#fff", transparent: true, opacity: 0.95, side: THREE.DoubleSide })); glow.visible = false; scene.add(glow);
 const under = new THREE.Mesh(new THREE.PlaneGeometry(16, 13).rotateX(-Math.PI / 2).translate(0, -0.12, 0.2), new THREE.MeshBasicMaterial({ color: "#3a2216" })); scene.add(under); // que no se vea el mar entre las tablas
 const spotOf = (i, n) => (n >= 4 ? DRUM[i] : n === 3 ? DRUM[[0, 1, 3][i]] : DRUM[i + 1]);
@@ -101,16 +102,16 @@ function estado(m) {
 let quieto = false;
 function pausa() {
   quieto = paused();
-  $("pausa").hidden = !paused() || ended; $("flecha").hidden = true; $("big").hidden = true;
+  $("pausa").hidden = !paused() || ended; $("big").hidden = true;
   if (paused()) { audio.volumen(0.06); captain.anima("idle"); } else { audio.volumen(0.3); audio.efecto("turno"); }
 }
 function phase(v) {
   const own = v.players[me()]; $("cruz").hidden = !own || !own.lives || v.phase === "over"; bar = 0;
-  if (v.phase === "intro" || v.phase === "empate") { mine = { r: v.round, step: 0, state: "ok", sent: [], at: 0 }; countdown = 9; $("flecha").hidden = true; captain.anima(v.phase === "empate" ? "dance" : "wave"); guys.forEach((g, i) => g.anima(v.players[i].lives ? "idle" : "chin")); audio.volumen(0.3); }
+  if (v.phase === "intro" || v.phase === "empate") { mine = { r: v.round, step: 0, state: "ok", sent: [], at: 0 }; countdown = 9; captain.anima(v.phase === "empate" ? "dance" : "wave"); guys.forEach((g, i) => g.anima(v.players[i].lives ? "idle" : "chin")); audio.volumen(0.3); }
   if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2.2); audio.efecto("gana"); v.players.forEach((p, i) => { if (p.lives) { guys[i].cara("stars", 2.5); const at = guys[i].root.position; brillos(V(at.x, at.y + 1.5, 0.3), 16, COL, { up: 4 }); } }); }
   if (v.phase === "show") { beatAt = -1; captain.anima("stand"); audio.volumen(0.1); audio.efecto("mira"); guys.forEach((g, i) => g.anima(v.players[i].lives ? "stand" : "chin")); }
   if (v.phase === "reveal") {
-    $("flecha").hidden = true; audio.volumen(0.3); let hurt = 0;
+    audio.volumen(0.3); let hurt = 0;
     v.players.forEach((p, i) => { if (p.lost) { hurt++; guys[i].anima("panic"); mood(i, "ouch", 2); brillos(V(guys[i].root.position.x, TOP + 1.5, 0.3), 12, ["#ff5a62", "#fff"], { up: 3 }); if (!p.lives) setTimeout(() => { guys[i].anima("chin"); guys[i].cara("cry"); }, 1500); } else if (p.lives) { guys[i].anima("cheer"); mood(i, "happy", 2); } });
     captain.anima(hurt ? "chin" : "cheer"); captain.cara(hurt ? "cat" : "happy", 2);
     if (own?.lost) { big(own.lives ? T("¡Uy! Una vida menos", "Ouch! One life lost") : T("¡Quedaste fuera!", "You're out!"), 2, true); audio.efecto(own.lives ? "mal" : "fuera"); navigator.vibrate?.(180); } else if (own?.lives) { big(T("¡Bien!", "Nice!"), 1.5); audio.efecto("bien"); } else { const out = v.players.findIndex((p) => p.lost && !p.lives); if (out >= 0) { big(T(`${room.seats[out].name} queda fuera`, `${room.seats[out].name} is out`), 2, true); audio.efecto("fuera"); } }
@@ -119,8 +120,9 @@ function phase(v) {
 }
 
 // ---------- Botones ----------
+const FLECHA = '<svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 12.500H8V21h8v-8.500h5.500z"/></svg>';
 const LABEL = [T("Arriba", "Up"), T("Izquierda", "Left"), T("Derecha", "Right"), T("Abajo", "Down")], ORDER = [0, 1, 2, 3], pad = [];
-for (const m of ORDER) { const b = el("button", { className: `r${m}`, innerHTML: $("flecha").innerHTML, type: "button" }); b.setAttribute("aria-label", LABEL[m]); b.addEventListener("pointerdown", (e) => { e.preventDefault(); press(m); }); b.addEventListener("click", (e) => e.detail === 0 && press(m)); pad[m] = b; $("cruz").append(b); }
+for (const m of ORDER) { const b = el("button", { className: `r${m}`, innerHTML: FLECHA, type: "button" }); b.setAttribute("aria-label", LABEL[m]); b.addEventListener("pointerdown", (e) => { e.preventDefault(); press(m); }); b.addEventListener("click", (e) => e.detail === 0 && press(m)); pad[m] = b; $("cruz").append(b); }
 $("cruz").append(el("div", { id: "paso" }));
 const KEYS = { ArrowUp: 0, KeyW: 0, ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowDown: 3, KeyS: 3 };
 addEventListener("keydown", (e) => { const m = KEYS[e.code]; if (m === undefined || e.repeat) return; e.preventDefault(); press(m); });
@@ -141,14 +143,24 @@ const project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) 
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), c = shown($("cruz")), p = shown($("panel"));
   const block = p || c, free = { top: ended ? 20 : MIRA ? 50 : 66, bottom: (!wide && block ? H - block.top + 6 : 8) + (ended ? 0 : 62), left: 8, right: wide && block ? W - block.left + 14 : 8 };
-  const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.35, w: 2.7, h: 2.7 } : { x: 0, y: MIRA ? 2.2 : 2.35, w: 5.75, h: MIRA ? 4.5 : 4.9 };
+  const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.35, w: 2.7, h: 2.7 } : { x: 0, y: 2.86, w: 5.75, h: 5.75 };
   if (!view) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [n, v] of Object.entries({ ...goal, ...free })) view[n] += (v - view[n]) * k;
   stage.encuadre({ at: V(view.x, view.y, 0), width: view.w, height: view.h }, view); camera.updateMatrixWorld();
   const key = `${W}×${H}`; const colW = Math.min(150, (project(V(1.4, 0, 0.6))[0] - project(V(0, 0, 0.6))[0]) - 5); if (key !== placed) placed = key;
   tags.forEach((g, i) => { const [x, y] = project(V(guys[i].root.position.x, -0.02, 0.62)); g.t.style.setProperty("--w", `${colW}px`); g.t.style.transform = `translate(${x - colW / 2}px,${y}px)`; g.t.hidden = ended; });
-  const [fx, fy] = project(V(0, 4.3, -3.1)), size = Math.min(110, Math.max(58, colW * 0.95)); $("flecha").style.setProperty("--f", `${size}px`); $("flecha").style.left = `${fx + colW * 0.98}px`; $("flecha").style.top = `${fy + size * 0.1}px`;
 }
 let countdown = 9;
+/** Lo que dice la pizarra en este momento. */
+function tabla() {
+  const v = playing() ? room.view : null, t = now(); if (!v || ended || v.phase === "over") return { modo: "texto", texto: ended && room.view ? T("¡Bravo!", "Bravo!") : T("Ohara chan dice", "Ohara chan Says") };
+  const n = v.seq.length, own = v.players[me()], study = v.study ?? 0, end = v.at + n * v.beat;
+  if (paused()) return { modo: "texto", texto: T("Pausa", "Paused") }; // en pausa no se puede memorizar
+  if (v.phase === "show" && t < v.at) return { modo: "texto", texto: T("¡Apréndetelo!", "Remember this!") };
+  if (v.phase === "show" && t < v.until) { const i = Math.min(n - 1, Math.floor((t - v.at) / v.beat)); return { modo: "escribe", seq: v.seq, n: i + 1, k: Math.min(1, (t - v.at - i * v.beat) / (v.beat * 0.75)), tiempo: t >= end && study ? (v.until - t) / study : null }; }
+  if (v.phase === "show" || v.phase === "play") { const all = R.plazo(v), until = v.phase === "play" ? v.until : v.until + all, mias = Boolean(own?.lives); return { modo: "repite", seq: v.seq, mias, n, hechas: mias ? mine.step - (mine.state === "fail" ? 1 : 0) : 0, tiempo: Math.max(0, Math.min(1, (until - t) / all)) }; }
+  if (v.phase === "reveal") return { modo: "respuesta", seq: v.seq, mal: own?.lost && mine.r === v.round ? Math.min(n - 1, Math.max(0, mine.state === "fail" ? mine.step - 1 : mine.step)) : -1 };
+  return { modo: "texto", texto: v.phase === "empate" ? T("¡Desempate!", "Tiebreak!") : v.again ? T("¡Seguimos!", "Here we go!") : T("¡Mira la pizarra!", "Watch the board!") };
+}
 /** Quiénes van de nuevo. */
 function tied(v) {
   const names = v.players.flatMap((p, i) => (p.lives ? [i === me() ? T("tú", "you") : room.seats[i].name] : [])), last = names.pop();
@@ -158,26 +170,27 @@ function script() {
   const v = playing() ? room.view : null; if (!v || ended) return; const t = now(), own = v.players[me()], round = ronda(v), n = v.seq.length;
   if (paused()) { say(T("Pausa", "Paused"), round); $("cruz").classList.add("no"); return; }
   if (v.phase === "empate") say(tied(v));
-  if (v.phase === "intro" || v.phase === "empate") { const left = Math.ceil((v.until - t) / 1000); if (v.phase === "intro") say(v.again ? T("¡Seguimos!", "Here we go!") : T("Fíjate en sus pasos y repítelos", "Watch her moves and repeat them"), v.again ? round : ""); if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; }
+  if (v.phase === "intro" || v.phase === "empate") { const left = Math.ceil((v.until - t) / 1000); if (v.phase === "intro") say(v.again ? T("¡Seguimos!", "Here we go!") : T("Aprende el patrón y repítelo", "Learn the pattern and repeat it"), v.again ? round : ""); if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; }
   const go = v.phase === "play" || (v.phase === "show" && t >= v.until), i = Math.floor((t - v.at) / v.beat);
   if (v.phase === "show" && !go) {
-    say(T("Mira bien…", "Watch closely…"), round); if (i !== beatAt && i >= 0 && i < n) { beatAt = i; const m = v.seq[i], f = $("flecha"); captain.gesto(PASOS[m], (v.beat / 1000) * 0.62); audio.paso(m); f.hidden = false; f.className = `r${m}`; f.style.background = COL[m]; void f.offsetWidth; f.classList.add("va"); brillos(V(0, 3.6, -2.7), 6, COL[m], { up: 2 }); }
-    if (i >= 0 && t - v.at - i * v.beat > v.beat * 0.8) $("flecha").hidden = true;
+    say(i < n ? T("Mira la pizarra…", "Watch the board…") : T("¡Memorízalo!", "Memorize it!"), round);
+    if (i !== beatAt && i >= 0 && i < n) { beatAt = i; const m = v.seq[i]; captain.gesto(PASOS[m], Math.max(0.2, (v.beat / 1000) * 0.62)); audio.gis(); audio.paso(m); }
+    if (i >= n && beatAt < n) { beatAt = n; captain.anima("idle"); audio.efecto("mira"); }
   }
   if (go && v.phase !== "reveal" && v.phase !== "over") {
-    if (bar === 0) { bar = 1; $("flecha").hidden = true; captain.anima("idle"); audio.efecto("turno"); audio.volumen(0.26); }
-    const until = v.phase === "play" ? v.until : v.until + R.plazo(v), all = R.plazo(v), left = Math.max(0, (until - t) / all); $("say").style.setProperty("--p", left.toFixed(3));
+    if (bar === 0) { bar = 1; captain.anima("idle"); audio.efecto("turno"); audio.volumen(0.26); }
+    const until = v.phase === "play" ? v.until : v.until + R.plazo(v);
     const sec = Math.ceil((until - t) / 1000); if (sec !== lastTick && sec <= 3 && sec > 0 && open(v)) audio.efecto("tic"); lastTick = sec;
     say(!own ? T("¡A repetir!", "Repeat!") : !own.lives ? T("Mirando…", "Watching…") : mine.state === "done" ? T("¡Lo lograste!", "You got it!") : mine.state === "fail" ? T("¡Ese no era!", "Wrong move!") : T("¡Te toca, repite!", "Your turn, repeat!"), round, Boolean(open(v)));
     // Una jugada que se perdió en el camino se vuelve a mandar: la sala ignora las repetidas.
     if (own && mine.r === v.round && own.state === "ok" && own.step < mine.step && Date.now() - mine.at > 700) { mine.at = Date.now(); for (let k = own.step; k < mine.step; k++) if (mine.sent[k]) sala.jugada(mine.sent[k]); }
-  } else $("say").style.setProperty("--p", 0);
+  }
   if (v.phase === "reveal") say(round, "");
   $("cruz").classList.toggle("no", !open(v)); $("paso").textContent = own?.lives && go ? `${mine.step}/${n}` : "";
 }
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t; requestAnimationFrame(loop); if (!room || !crew) return;
-  script(); frameCamera(dt); for (const g of guys) g.update(dt); captain.update(dt); if (glow.visible) { glow.scale.setScalar(1 + (calm ? 0 : Math.sin(t / 260) * 0.05)); glow.visible = !ended; } stage.pintar(dt);
+  script(); frameCamera(dt); pizarra.pinta(tabla(), dt); for (const g of guys) g.update(dt); captain.update(dt); if (glow.visible) { glow.scale.setScalar(1 + (calm ? 0 : Math.sin(t / 260) * 0.05)); glow.visible = !ended; } stage.pintar(dt);
 }
 
 // ---------- Arranque ----------
@@ -190,14 +203,15 @@ const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** En este aparato, sin internet: las mismas reglas y tres que juegan solos (solo para ver el juego). */
 function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [30, 15, 10, 5], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
-  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { mode: HASH.get("modo"), lives: Number(HASH.get("vidas")) }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); }, bots = [];
+  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { mode: HASH.get("modo"), lives: Number(HASH.get("vidas")) }), r0 = Number(HASH.get("ronda")) || 0, send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); }, bots = [];
+  if (r0 > 1) s.level = r0 - 1; // para revisar una ronda larga
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => { const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; if (s.phase === "play") s.players.forEach((_, i) => (bots[i] = t + 500 + Math.random() * 500)); } if (s.phase === "play") s.players.forEach((p, i) => { if ((i !== own || HASH.has("solo")) && p.state === "ok" && t > bots[i]) { const good = Math.random() < 0.985 - s.level * 0.006; any = R.move(s, i, { r: s.round, i: p.step, m: good ? s.seq[p.step] : (s.seq[p.step] + 1) % 4 }, t) || any; bots[i] = t + 260 + Math.random() * 260; } }); if (any) send(); }, 40);
   estado(m); send();
 }
 (async () => {
   try {
-    progress(20); const base = new URL("./", import.meta.url).href, [c] = await Promise.all([cargar(stage.grad).then((x) => (progress(60), x)), stage.escenario("cubierta", base).then(() => progress(80))]); captain = c.crear({ color: COLORES[0] }); captain.root.position.set(0, 1.95, -3.1); captain.root.scale.setScalar(0.8); scene.add(captain.root); c.listo(stage.renderer);
+    progress(20); const base = new URL("./", import.meta.url).href, [c] = await Promise.all([cargar(stage.grad).then((x) => (progress(60), x)), stage.escenario("cubierta", base).then(() => progress(80)), document.fonts.load('40px "Lilita One"', "¡Pizarra!").catch(() => {})]); pizarra = crearPizarra(scene); captain = c.crear({ color: COLORES[0] }); captain.root.position.set(0, 1.95, -3.1); captain.root.scale.setScalar(0.8); scene.add(captain.root); c.listo(stage.renderer);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: (what) => { if (what === "no-existe") { OBS ? tell("done") : stop(T("Esta mesa ya no existe. Vuelve a entrar desde Ohara.", "This table is gone. Open it again from Ohara.")); } else if (what === "movido") stop(T("Abriste el juego en otra pestaña o teléfono. Sigue ahí.", "You opened the game in another tab or phone. Keep playing there.")); else if (what === "ocupado") stop(T("Este lugar ya lo tiene otro teléfono. Cada link es para una sola persona: pídele el tuyo a Ohara.", "Another phone already has this spot. Each link is for one person: ask Ohara for yours.")); else if (what === "libre") stop(T("Ohara liberó este lugar. Si es el tuyo, vuelve a abrir tu link.", "Ohara freed this spot. If it’s yours, open your link again.")); else if (what === "viejo") stop(T("Este link ya no sirve. Pídele a Ohara uno nuevo.", "This link no longer works. Ask Ohara for a new one.")); else { $("net").hidden = !what; $("net").textContent = T("Sin internet, reconectando…", "Offline, reconnecting…"); } } }); if (!sala) return; now = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }

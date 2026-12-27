@@ -121,14 +121,14 @@ export default function RulesClient() {
               ) : game === "haki" ? (
                 <>
                   <p className="text-sm text-st-text">
-                    A las cuatro les caen las mismas piedras, a la misma hora. Mantener el haki las rompe, pero tenerlo prendido gasta vida y la vida NUNCA se recupera (una sola barra, como el original). Cada golpe quita lo de casi 2 segundos de haki: lo mejor es ponerse dura en el último instante. Gana la última en pie.
+                    El barco pirata les dispara lo mismo a las cuatro, a la misma hora. Con haki la bala se hace pedazos, pero tenerlo prendido gasta vida y la vida NUNCA se recupera (una sola barra, como el original). Cada golpe quita lo de casi 2 segundos de haki. Ponerse dura en el último instante es «¡Perfecto!»: la bala le regresa al barco y desempata. Gana la última en pie.
                   </p>
                   <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
                     <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
                     <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la tanda." onClick={() => setDice({ auto: true })} />
                   </Choice>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Si caen a la vez:</b> los últimos juegan un desempate de 30 segundos solo ellos, hasta 3 veces. A los 2 minutos se acaba: gana quien tenga más vida.
+                    <b className="font-semibold text-st-text">Si caen a la vez:</b> los últimos juegan un desempate de 30 segundos solo ellos, hasta 3 veces. A los 90 segundos se acaba: gana quien tenga más vida.
                   </p>
                 </>
               ) : game === "cofres" ? (

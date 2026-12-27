@@ -1,7 +1,8 @@
 // Reglas de «Ohara chan dice» (dueño 2026-12-25), sin nada de dibujo. Las usa la sala (cloudflare-juegos/) y el teléfono.
-// Ohara chan enseña unos pasos y todos los repiten a la vez. Un error o tardarse = un corazón menos. Gana el último en pie.
-//   · Fácil: UN patrón que crece un paso por ronda.   · Difícil: cada ronda un patrón nuevo, cada vez más largo.
-//   · Normal (2026-12-26): como Fácil pero más rápido.  · Extremo: como Difícil, más largo y más rápido desde el principio.
+// Ohara chan escribe un patrón en la pizarra, se queda completo unos segundos, se borra y todos lo repiten a la vez. Un error o tardarse = un corazón menos. Gana el último en pie.
+//   · Fácil: UN patrón que crece un paso por ronda (3, 4, 5…).   · Normal: el mismo patrón, dos pasos más por ronda (4, 6, 8…: medido
+//     del original: ~250 ms por flecha al escribir y ~0.37 s por flecha para memorizar).
+//   · Difícil: cada ronda un patrón nuevo, cada vez más largo.   · Extremo: como Difícil, más largo y casi sin tiempo para verlo.
 //   · Sin límite de rondas. Si los últimos caen en la misma ronda = empate: juegan otra vez SOLO ellos, desde el principio, las veces
 //     que haga falta hasta que quede uno.
 //
@@ -15,15 +16,20 @@ export const PASOS = 4; // 0 arriba · 1 izquierda · 2 derecha · 3 abajo
 const INTRO = 4200, OTRA = 3300, ANTES = 900, DESPUES = 2300, EMPATE = 4200, GRACIA = 450;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-/** Cuántos pasos trae cada ronda, cuánto dura cada uno al enseñarlo y cuánto tiempo hay para repetirlos. */
-export const MODES = ["facil", "normal", "dificil", "extremo"];
 /** Fácil y Normal: el MISMO patrón crece; Difícil y Extremo: uno nuevo cada ronda. */
+export const MODES = ["facil", "normal", "dificil", "extremo"];
 export const grows = (mode) => mode === "facil" || mode === "normal";
-const L1 = (level) => level - 1;
+const TOPE = 30, L1 = (level) => level - 1; // TOPE: lo que cabe en la pizarra
+/** Cuántos pasos trae cada ronda. */
 export const largo = (mode, level) =>
-  grows(mode) ? 2 + level : mode === "extremo" ? 4 + L1(level) : 3 + Math.floor(L1(level) * 0.75);
+  Math.min(TOPE, mode === "facil" ? 2 + level : mode === "normal" ? 2 + level * 2 : mode === "extremo" ? 5 + L1(level) * 2 : 4 + Math.floor(L1(level) * 1.5));
+/** Cuánto tarda en escribirse cada flecha en la pizarra. */
 export const pulso = (mode, level) =>
-  mode === "facil" ? Math.max(380, 720 - L1(level) * 26) : mode === "normal" ? Math.max(340, 680 - L1(level) * 34) : mode === "extremo" ? Math.max(260, 620 - L1(level) * 48) : Math.max(330, 700 - L1(level) * 38);
+  mode === "facil" ? Math.max(320, 480 - L1(level) * 20) : mode === "normal" ? Math.max(230, 340 - L1(level) * 22) : mode === "extremo" ? Math.max(150, 260 - L1(level) * 20) : Math.max(200, 330 - L1(level) * 20);
+/** Cuánto se queda el patrón completo antes de borrarse. */
+export const estudio = (mode, level, n) =>
+  mode === "facil" ? 1000 + n * 480 : mode === "normal" ? 400 + n * 370 : mode === "extremo" ? 500 + n * Math.max(110, 230 - L1(level) * 20) : 600 + n * Math.max(190, 310 - L1(level) * 20);
+/** Cuánto tiempo hay para repetirlos, por paso. */
 const porPaso = (mode, level) =>
   mode === "facil" ? Math.max(520, 880 - L1(level) * 26) : mode === "normal" ? Math.max(480, 840 - L1(level) * 32) : mode === "extremo" ? Math.max(400, 760 - L1(level) * 42) : Math.max(480, 860 - L1(level) * 34);
 export const plazo = (s) => 1800 + s.seq.length * porPaso(s.mode, s.level);
@@ -31,7 +37,7 @@ export const plazo = (s) => 1800 + s.seq.length * porPaso(s.mode, s.level);
 export function create(count, seed, now, options) {
   const vidas = Math.min(3, Math.max(1, Math.trunc(options?.lives) || 3));
   // `round` nunca se repite (cada intento es uno distinto); `level` es la ronda que se enseña y vuelve a 1 en cada desempate.
-  return { phase: "intro", at: now, until: now + INTRO, round: 0, level: 0, heat: 0, again: false, played: false, seq: [], beat: 0, rng: seed >>> 0, over: false,
+  return { phase: "intro", at: now, until: now + INTRO, round: 0, level: 0, heat: 0, again: false, played: false, seq: [], beat: 0, study: 0, rng: seed >>> 0, over: false,
     mode: MODES.includes(options?.mode) ? options.mode : "dificil", vidas,
     players: Array.from({ length: count }, () => ({ lives: vidas, step: 0, last: -1, state: "ok", good: 0, took: 0, right: 0, ms: 0, out: 0, lost: false })) };
 }
@@ -57,7 +63,7 @@ function show(s, now) {
   // Nunca tres iguales seguidos: no se distinguen.
   while (s.seq.length < want) { const m = Math.floor(next(s) * PASOS), n = s.seq.length; if (n > 1 && s.seq[n - 1] === m && s.seq[n - 2] === m) continue; s.seq.push(m); }
   for (const p of s.players) { p.step = p.good = p.took = 0; p.last = -1; p.lost = false; p.state = p.lives > 0 ? "ok" : "out"; }
-  s.again = false; s.phase = "show"; s.at = now + ANTES; s.until = s.at + s.seq.length * s.beat;
+  s.again = false; s.phase = "show"; s.at = now + ANTES; s.study = estudio(s.mode, s.level, s.seq.length); s.until = s.at + s.seq.length * s.beat + s.study;
 }
 export function advance(s, now) {
   if (s.over) return;

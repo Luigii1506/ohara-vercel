@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { findPeople, matches, personName, usePeople } from "@/components/juegos/studio/people";
+import { ensurePerson, personHint, personTitle, useFindPeople, type FoundPerson } from "@/components/customers/useFindPeople";
 import { LeaveOptions } from "@/components/juegos/studio/RemoveDrawer";
 import { turnNote } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { SEAT_COLORS } from "@/lib/chests/rules";
+import { foldName } from "@/lib/customers/names";
 import type { Turn } from "@/lib/chests/tables";
 
 export type SeatSpot = { color: number; who: { customerId: number; name: string; avatarUrl: string | null } | null };
@@ -49,9 +50,13 @@ export function SeatDrawer({
   if (spot) last.current = { spot, spots };
   const shown = last.current;
   const [query, setQuery] = useState("");
-  const { people } = usePeople(open && spot.turn === undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const { people, ready, failed } = useFindPeople(query, open && spot.turn === undefined);
   useEffect(() => {
-    if (open) setQuery("");
+    if (!open) return;
+    setQuery("");
+    setError(null);
   }, [open]);
 
   const color = shown?.spot.color ?? null;
@@ -59,11 +64,25 @@ export function SeatDrawer({
   const who = color === null ? null : shown!.spots[color]?.who;
   const seated = useMemo(() => new Set((shown?.spots ?? []).flatMap((s) => (s.who ? [s.who.customerId] : []))), [shown]);
   const waiting = queue.filter((t) => !seated.has(t.customerId));
-  const inQueue = waiting.filter((t) => !query.trim() || matches(t.name, query));
-  const others = findPeople(people, query, new Set([...Array.from(seated), ...waiting.map((t) => t.customerId)]));
+  const inQueue = waiting.filter((t) => !query.trim() || foldName(t.name).includes(foldName(query)) || people.some((p) => p.customerId === t.customerId));
+  const listed = new Set([...Array.from(seated), ...waiting.map((t) => t.customerId)]);
+  const others = people.filter((p) => p.customerId === null || !listed.has(p.customerId)).slice(0, 8);
   const done = (run: () => void) => () => {
     run();
     onClose();
+  };
+  // Puede que solo haya entrado al live: primero se le crea su ficha.
+  const give = async (person: FoundPerson) => {
+    setAdding(true);
+    setError(null);
+    try {
+      onGive(color!, await ensurePerson(person));
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo");
+    } finally {
+      setAdding(false);
+    }
   };
   const row = "flex items-center gap-2.5 px-5 py-2.5";
 
@@ -120,21 +139,22 @@ export function SeatDrawer({
                 </li>
               ))}
               {others.map((p) => (
-                <li key={p.id} className={row}>
-                  <Avatar url={p.avatarUrl} name={personName(p)} size={28} />
+                <li key={p.key} className={row}>
+                  <Avatar url={p.avatarUrl} name={p.name} size={28} />
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-medium text-st-ink">@{personName(p)}</span>
-                    <span className="truncate text-xs text-st-subtle">No tiene ficha</span>
+                    <span className="truncate text-sm font-medium text-st-ink">{personTitle(p)}</span>
+                    <span className="truncate text-xs text-st-subtle">{personHint(p) || "No tiene ficha"}</span>
                   </div>
-                  <StudioButton size="sm" disabled={busy} onClick={done(() => onGive(color!, p.id))}>
+                  <StudioButton size="sm" disabled={busy || adding} onClick={() => void give(p)}>
                     Darle ficha y elegir
                   </StudioButton>
                 </li>
               ))}
             </ol>
             {inQueue.length || others.length ? null : (
-              <p className="px-5 text-[13px] text-st-subtle">{query.trim().length < 2 ? "No hay nadie más en la fila. Busca a quien quieras y le das su ficha aquí mismo." : people ? "Nadie con ese nombre en Clientes." : "Buscando…"}</p>
+              <p className="px-5 text-[13px] text-st-subtle">{query.trim().length < 2 ? "No hay nadie más en la fila. Busca a quien quieras y le das su ficha aquí mismo." : failed ? "Sin conexión. Reintentando…" : ready ? "Nadie con ese nombre ha entrado al live." : "Buscando…"}</p>
             )}
+            {error ? <p className="px-5 text-[13px] text-st-live-ink">{error}</p> : null}
           </section>
         )}
 

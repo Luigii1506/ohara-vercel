@@ -30,7 +30,7 @@ const inFlight = new Set<number>();
 /** Llave de «ya impresa» de un cliente (las órdenes usan su id tal cual). */
 export const customerPrintedKey = (customerId: number) => `c${customerId}`;
 
-type Job = { kind: "orders"; ids: number[] } | { kind: "customers"; ids: number[]; copies: number };
+type Job = { kind: "orders"; ids: number[] } | { kind: "customers"; ids: number[]; copies: number; account?: string };
 
 type Printed = Record<string, number>;
 export type LabelNotice = { tone: "ok" | "error"; text: string } | null;
@@ -113,7 +113,7 @@ export function useLabelPrinterState() {
           const res = await fetch("/api/admin/live-stream/labels", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(job.kind === "customers" ? { customerIds: ids } : { orderIds: ids }),
+            body: JSON.stringify(job.kind === "customers" ? { customerIds: ids, account: job.account } : { orderIds: ids }),
           });
           const json = (await res.json().catch(() => null)) as { labels?: OrderLabel[]; error?: string } | null;
           if (!res.ok || !json?.labels?.length) {
@@ -149,12 +149,12 @@ export function useLabelPrinterState() {
     [run]
   );
 
-  /** Etiqueta de clientes sin compra (fecha y hora de ahora); `copies` de cada uno, máx. 10. */
+  /** Etiqueta de clientes sin compra (fecha y hora de ahora); `copies` de cada uno, máx. 10. `account` = con cuál de sus cuentas. */
   const printCustomers = useCallback(
-    (customerIds: number[], copies = 1) => {
+    (customerIds: number[], copies = 1, account?: string) => {
       const ids = Array.from(new Set(customerIds)).filter((id) => Number.isInteger(id) && id > 0);
       if (!ids.length) return;
-      queue.current.push({ kind: "customers", ids: ids.slice(0, 50), copies: Math.min(10, Math.max(1, Math.floor(copies))) });
+      queue.current.push({ kind: "customers", ids: ids.slice(0, 50), copies: Math.min(10, Math.max(1, Math.floor(copies))), account });
       void run();
     },
     [run]

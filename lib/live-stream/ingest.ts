@@ -22,6 +22,7 @@ import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
 import { parseTransferCommand } from "@/lib/transfers/command";
 import { createChatTransfer } from "@/lib/transfers";
 import { saveBirthdaysFromChat, type BirthdayMessage } from "@/lib/customers/birthdays";
+import { registerPalmstreetPeople, type SeenPerson } from "@/lib/customers/palmstreetNames";
 import { BIRTHDAY_HINT_RE } from "@/lib/customers/birthday";
 import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
@@ -217,6 +218,9 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   // Rey de los Piratas / Yonko que compran o entran → momento en el overlay (lib/ranking/momentsServer.ts).
   const rankCandidates: RankCandidate[] = [];
 
+  // Quién escribió, compró o entró → Clientes al momento, con su nombre de hoy (lib/customers/palmstreetNames.ts).
+  const people: SeenPerson[] = [];
+
   let liveEnd: { liveId: string; at: Date } | null = null;
 
   for (const event of parsed.events) {
@@ -259,6 +263,15 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     }
     result.stored += 1;
     if (event.kind === "raw") result.raw += 1;
+    if (event.source === "ws" && (event.kind === "chat" || event.kind === "purchase" || event.kind === "join")) {
+      people.push({
+        userId: clip(event.userId, 120),
+        username: event.username,
+        avatarUrl: clip(event.avatarUrl, 1000),
+        at: new Date(Math.min(event.at ?? Date.now(), Date.now())),
+        create: event.kind !== "join",
+      });
+    }
 
     // ── Procesador: cola de compras (solo avisos oficiales) ─────────────────
     if (event.kind === "purchase" && event.purchase) {
@@ -453,6 +466,10 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         liveId,
       });
     }
+  }
+
+  if (people.length && platform === "palmstreet" && liveId !== LIVE_SANDBOX_LIVE_ID) {
+    await registerPalmstreetPeople(people).catch((error) => console.error("[live-stream] people failed:", error));
   }
 
   if (birthdays.length) {

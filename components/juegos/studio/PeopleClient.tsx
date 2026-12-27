@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Gift, Users } from "lucide-react";
 import { GiftDrawer } from "@/components/juegos/studio/GiftDrawer";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
-import { matches } from "@/components/juegos/studio/people";
+import { foldName } from "@/lib/customers/names";
 import { chestApi, errorText, liveLabel, score, stateLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
@@ -96,7 +96,7 @@ export default function PeopleClient() {
   };
 
   const people = useMemo(() => board?.people ?? [], [board]);
-  const shown = useMemo(() => people.filter((p) => FILTERS[filter].is(p) && (!query.trim() || matches(p.name, query))).sort(SORTS[sort].by), [people, filter, query, sort]);
+  const shown = useMemo(() => people.filter((p) => FILTERS[filter].is(p) && (!query.trim() || foldName(p.name).includes(foldName(query)))).sort(SORTS[sort].by), [people, filter, query, sort]);
 
   if (!board) return <StudioPage>{error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-40 animate-pulse rounded-st-lg bg-st-muted" />}</StudioPage>;
   const { game } = board;

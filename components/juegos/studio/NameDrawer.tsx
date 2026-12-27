@@ -2,14 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { findPeople, personName, usePeople } from "@/components/juegos/studio/people";
+import { ensurePerson, personHint, personTitle, useFindPeople, type FoundPerson } from "@/components/customers/useFindPeople";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { SEAT_COLORS, testName } from "@/lib/chests/rules";
 
 export type NameTarget = { tableId: number; color: number; name: string };
-const NOBODY = new Set<number>();
 
 /**
  * Mesa de prueba: de quién es cada lugar (dueño 2026-12-26: «elegir al usuario de mis clientes para que aparezca el nombre»). Solo cambia
@@ -22,15 +21,20 @@ export function NameDrawer({ target, busy, onClose, onPick }: { target: NameTarg
   if (target) last.current = target;
   const seat = last.current;
   const [query, setQuery] = useState("");
-  const { people, failed } = usePeople(open);
+  const { people, failed } = useFindPeople(query, open);
   useEffect(() => {
     if (open) setQuery("");
   }, [open]);
-  const found = findPeople(people, query, NOBODY);
+  const found = people.slice(0, 8);
   const typed = query.replace(/^@+/, "").trim();
   const pick = (who: Parameters<typeof onPick>[0]) => () => {
     onPick(who);
     onClose();
+  };
+  // Si solo había entrado al live se le crea su ficha; si no se puede, al menos sale su nombre.
+  const pickPerson = async (person: FoundPerson) => {
+    const customerId = await ensurePerson(person).catch(() => null);
+    pick(customerId ? { customerId } : { name: person.name })();
   };
   const row = "flex items-center gap-2.5 px-5 py-2.5";
 
@@ -55,10 +59,13 @@ export function NameDrawer({ target, busy, onClose, onPick }: { target: NameTarg
         {found.length || typed ? (
           <ul className="divide-y divide-st-border-soft">
             {found.map((p) => (
-              <li key={p.id} className={row}>
-                <Avatar url={p.avatarUrl} name={personName(p)} size={28} />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">@{personName(p)}</span>
-                <StudioButton size="sm" disabled={busy} onClick={pick({ customerId: p.id })}>
+              <li key={p.key} className={row}>
+                <Avatar url={p.avatarUrl} name={p.name} size={28} />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium text-st-ink">{personTitle(p)}</span>
+                  <span className="truncate text-xs text-st-subtle">{personHint(p)}</span>
+                </div>
+                <StudioButton size="sm" disabled={busy} onClick={() => void pickPerson(p)}>
                   Elegir
                 </StudioButton>
               </li>
@@ -77,7 +84,7 @@ export function NameDrawer({ target, busy, onClose, onPick }: { target: NameTarg
             ) : null}
           </ul>
         ) : null}
-        {failed ? <p className="px-5 text-[13px] text-st-subtle">No se pudieron cargar tus clientes. Puedes escribir el nombre.</p> : null}
+        {failed ? <p className="px-5 text-[13px] text-st-subtle">No se pudo buscar en tus clientes. Puedes escribir el nombre.</p> : null}
         {seat && seat.name !== testName(seat.color) ? (
           <div className="px-5">
             <StudioButton variant="danger-ghost" disabled={busy} onClick={pick(null)}>

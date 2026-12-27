@@ -4,6 +4,8 @@ import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, Bug, ChevronLeft, MessageSquare, MoreHorizontal, PanelRightClose, Users } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
+import { LabelSearch } from "@/components/live-stream/labels/LabelSearch";
+import { LabelPrinterProvider, useLabelPrinterState } from "@/components/live-stream/labels/useLabelPrinter";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import { OrdersTab, orderCounts, type Act, type Order, type QueueInfo, type Vip } from "@/components/live-stream/OrdersPanel";
 import { Avatar, EmptyState, timeOf } from "@/components/live-stream/ui";
@@ -397,6 +399,7 @@ export type StreamDataState = ReturnType<typeof useStreamData>;
 /**
  * Panel lateral dedicado 100% a la Fila de Compras durante el stream.
  * - Encuestas ya vive como pestaña principal de la mesa de control.
+ * - Hasta arriba, el buscador que imprime la etiqueta de cualquiera (LabelSearch).
  * - El chat no roba espacio fijo: queda accesible con 1 clic en el ícono de
  *   mensaje arriba solo cuando necesites buscar algo o revisar la extensión.
  */
@@ -413,10 +416,12 @@ export function LiveQueueRail({
 }) {
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const [showChat, setShowChat] = useState(false);
+  const printer = useLabelPrinterState();
   const { data, error, setError, busy, act, counts, activePoll, setLiveFilter } = stream;
   const live = data?.live ?? null;
 
   return (
+    <LabelPrinterProvider value={printer}>
     <div className="flex min-h-0 w-full flex-1 flex-col bg-st-hover">
       {/* Barra superior limpia y sin íconos misteriosos (alineada a 44px) */}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-st-border bg-st-surface px-3">
@@ -465,6 +470,8 @@ export function LiveQueueRail({
           </StudioIconButton>
         ) : null}
       </div>
+
+      <LabelSearch />
 
       {error || data ? (
         <div className="flex shrink-0 flex-col gap-1.5 px-3 pt-2.5 empty:hidden">
@@ -519,6 +526,7 @@ export function LiveQueueRail({
         onOpenOrder={setDetailOrderId}
       />
     </div>
+    </LabelPrinterProvider>
   );
 }
 

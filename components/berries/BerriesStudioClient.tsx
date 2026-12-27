@@ -1,5 +1,6 @@
 "use client";
 
+import { ensurePerson, personHint, useFindPeople, type FoundPerson } from "@/components/customers/useFindPeople";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1273,43 +1274,24 @@ function WeekCard({ week }: { week: BerryWeek }) {
   );
 }
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/^@+/, "").toLowerCase();
-let peopleCache: Promise<Person[]> | null = null;
-const loadPeople = () =>
-  (peopleCache ??= api<{ customers: { id: number; name: string; avatarUrl: string | null; identities: { label: string; kind: string }[] }[] }>(
-    "/api/admin/customers?mode=search",
-  )
-    .then((res) =>
-      res.customers.map((c) => ({
-        id: c.id,
-        name: c.name,
-        avatarUrl: c.avatarUrl,
-        handles: c.identities.filter((i) => i.kind === "ps").map((i) => i.label),
-      })),
-    )
-    .catch((e) => {
-      peopleCache = null;
-      throw e;
-    }));
-
 function AdjustCard({ target, onTarget, onDone }: { target: Person | null; onTarget: (p: Person | null) => void; onDone: () => Promise<void> }) {
   const [query, setQuery] = useState("");
-  const [people, setPeople] = useState<Person[] | null>(null);
+  const { people } = useFindPeople(query, !target);
   const [amount, setAmount] = useState("");
   const [sign, setSign] = useState<1 | -1>(1);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
-  useEffect(() => {
-    if (query && !people) void loadPeople().then(setPeople).catch(() => setPeople([]));
-  }, [query, people]);
-
-  const matches = useMemo(() => {
-    const q = norm(query.trim());
-    if (!q || !people) return [];
-    return people.filter((p) => norm(p.name).includes(q) || p.handles.some((h) => norm(h).includes(q))).slice(0, 8);
-  }, [query, people]);
+  const matches = people.slice(0, 8);
+  const choose = async (p: FoundPerson) => {
+    try {
+      onTarget({ id: await ensurePerson(p), name: p.name, avatarUrl: p.avatarUrl, handles: p.key.startsWith("ps:") ? [p.name] : [] });
+      setQuery("");
+    } catch (e) {
+      setMsg({ tone: "danger", text: e instanceof Error ? e.message : "No se pudo elegir" });
+    }
+  };
 
   const n = Math.floor(Number(amount));
   const ready = Boolean(target) && n > 0;
@@ -1332,19 +1314,16 @@ function AdjustCard({ target, onTarget, onDone }: { target: Person | null; onTar
             {matches.length ? (
               <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-st-md border border-st-border bg-st-surface shadow-st-pop">
                 {matches.map((p) => (
-                  <li key={p.id}>
+                  <li key={p.key}>
                     <button
                       type="button"
-                      onClick={() => {
-                        onTarget(p);
-                        setQuery("");
-                      }}
+                      onClick={() => void choose(p)}
                       className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-st-hover"
                     >
                       <Avatar url={p.avatarUrl} name={p.name} />
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate text-sm text-st-ink">{p.name}</span>
-                        {p.handles.length ? <span className="truncate text-xs text-st-subtle">@{p.handles.join(" · @")}</span> : null}
+                        {personHint(p) ? <span className="truncate text-xs text-st-subtle">{personHint(p)}</span> : null}
                       </span>
                     </button>
                   </li>

@@ -79,8 +79,9 @@ async function shortNamesFor(allKeys: string[]) {
  * Etiqueta de cualquier cliente, sin compra (Studio → Clientes; dueño 2026-12-25): su @ de Palmstreet (la cuenta con
  * id antes que la de solo nombre) o, si no tiene, el nombre de su ficha; su nombre corto y la fecha y hora de AHORA.
  * `orderId` = el id del cliente (lo que se marca como impreso en el navegador). Un cliente unido se resuelve al vivo.
+ * `account` = la cuenta de Palmstreet con la que se le encontró, si tiene varias.
  */
-export async function customerLabelsFor(customerIds: number[]): Promise<OrderLabel[]> {
+export async function customerLabelsFor(customerIds: number[], account: string | null = null): Promise<OrderLabel[]> {
   const ids = Array.from(new Set(customerIds.filter((id) => Number.isInteger(id) && id > 0))).slice(0, 200);
   if (!ids.length) return [];
   const live = new Map<number, number>();
@@ -97,7 +98,7 @@ export async function customerLabelsFor(customerIds: number[]): Promise<OrderLab
     customer.identities
       .filter((identity) => identity.key.startsWith("ps:"))
       // La de id de Palmstreet primero (la de «name:» es la vieja por nombre).
-      .sort((a, b) => Number(a.key.startsWith("ps:name:")) - Number(b.key.startsWith("ps:name:")));
+      .sort((a, b) => Number(b.key === account) - Number(a.key === account) || Number(a.key.startsWith("ps:name:")) - Number(b.key.startsWith("ps:name:")));
   const allKeys = customers.flatMap((customer) => psOf(customer).map((identity) => viewerKeyOfIdentity(identity.key)!));
   const nameOf = await shortNamesFor(Array.from(new Set(allKeys)));
   const now = new Date().toISOString();

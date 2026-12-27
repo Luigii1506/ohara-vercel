@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { syncPalmstreetNames } from "@/lib/customers";
+import { syncPalmstreetNames } from "@/lib/customers/palmstreetNames";
 import prisma from "@/lib/prisma";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { isPlatformVoided } from "@/lib/live-stream/types";
@@ -12,6 +12,8 @@ import { MEANINGFUL_SQL, NOT_SANDBOX_SQL, viewerKeyOf } from "./chat";
 
 /** Recalcula los números de todos los espectadores con una sola consulta. */
 export async function syncViewerStats(platform: string): Promise<number> {
+  // Primero los nombres (también cuentan entrar y comprar): el del chat puede ser el de antes.
+  if (platform === "palmstreet") await syncPalmstreetNames().catch((error) => console.error("[clientes] nombres", error));
   const count = await prisma.$executeRaw`
     INSERT INTO "LiveViewer" (platform, "viewerKey", "userId", username, aliases, "avatarUrl",
       "firstSeenAt", "lastSeenAt", "messageCount", "livesCount", "updatedAt")
@@ -29,8 +31,10 @@ export async function syncViewerStats(platform: string): Promise<number> {
     GROUP BY k.key
     ON CONFLICT (platform, "viewerKey") DO UPDATE SET
       "userId" = coalesce(excluded."userId", "LiveViewer"."userId"),
-      username = excluded.username,
-      aliases = excluded.aliases,
+      username = coalesce(
+        (SELECT i.label FROM "CustomerIdentity" i WHERE excluded.platform = 'palmstreet' AND i.key = 'ps:' || excluded."viewerKey"),
+        excluded.username),
+      aliases = ARRAY(SELECT DISTINCT unnest("LiveViewer".aliases || excluded.aliases)),
       "avatarUrl" = coalesce(excluded."avatarUrl", "LiveViewer"."avatarUrl"),
       "firstSeenAt" = excluded."firstSeenAt",
       "lastSeenAt" = excluded."lastSeenAt",
@@ -38,7 +42,6 @@ export async function syncViewerStats(platform: string): Promise<number> {
       "livesCount" = excluded."livesCount",
       "updatedAt" = now()
   `;
-  await syncPalmstreetNames().catch((error) => console.error("[clientes] nombres", error));
   return count;
 }
 

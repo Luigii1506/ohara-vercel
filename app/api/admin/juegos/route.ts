@@ -11,6 +11,7 @@ import { addMesa, dropMesa, orderMesas, setMesa, setProduct } from "@/lib/chests
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
 import { closeSala, endMesa, mesaFirst, openSala, putIn, quickGame, salaBoard, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, tablePrize, testTable } from "@/lib/chests/tables";
 
 /**
@@ -19,6 +20,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *   GET ?game=<juego>&live=   → la tabla de un juego en un live
  *   GET ?setup=1              → ajustes y cómo está en OBS            · ?products=1 → qué productos dan ficha
  *   GET ?prizes=1 · ?links=1  → premios · links sin usuario           · ?play=<id>  → una partida, para verla
+ *   GET ?taps=1&live=         → Dominó: cómo tocó cada quien, para revisar trampas (lib/chests/taps.ts)
  *   GET ?people=1&live=<id|all> · ?person=<cliente>                   → fichas de cada quien
  *   POST, casi todo contesta { ok } y las que mueven la sala, { sala }:
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { id, … } | mesa_drop { id } | mesa_order { ids }
@@ -50,6 +52,7 @@ export async function GET(request: NextRequest) {
       const play = await watchPlay(int(params.get("play")));
       return play ? json({ play }) : json({ error: "Esa partida no existe" }, 404);
     }
+    if (params.has("taps")) return json(await tapsBoard(params.get("live")));
     if (params.has("people")) return json(await peopleBoard(params.get("live")));
     if (params.has("person")) return json(await personBoard(int(params.get("person"))));
     if (params.has("products")) return json({ products: await fichaProducts() });

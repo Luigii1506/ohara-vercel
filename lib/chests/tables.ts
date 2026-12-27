@@ -8,6 +8,7 @@ import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
 import { GAMES, gameOf, isGameKey, hasKamikaze, isTableGame, playsAnytime, readOptions, tableHref, testName, withLevel, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
 import { notifyTurn } from "@/lib/push/gameTurn";
 
@@ -23,7 +24,7 @@ import { notifyTurn } from "@/lib/push/gameTurn";
  * Cancelar una mesa, o terminarla a media partida, no le cuesta nada a nadie. Ya empezada nadie cambia de lugar.
  */
 
-export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean };
+export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
 export const readSeats = (value: Prisma.JsonValue) => (Array.isArray(value) ? (value as unknown as Seat[]) : []);
 export const json = (value: unknown) => value as Prisma.InputJsonValue;
 const roomSeats = (seats: Seat[]) => seats.map((s) => ({ k: s.k, name: s.name, avatar: s.avatarUrl, color: s.color }));
@@ -308,6 +309,23 @@ export async function finishTable(id: number, present: string[], places: RoomPla
     return tx.chestPlay.findMany({ where: { tableId: id, status: "DONE" }, select: { id: true } });
   });
   await payPlays(done.map((p) => p.id));
+}
+
+/** Cómo tocó cada quien, para revisar trampas (lib/chests/taps.ts). Repetirlo no hace nada. */
+export async function saveTaps(id: number, present: string[], registro: unknown) {
+  if (!Array.isArray(registro)) return;
+  const table = await prisma.gameTable.findUnique({ where: { id }, select: { status: true, test: true, seats: true } });
+  if (table?.status !== "DONE") return;
+  const seats = readSeats(table.seats);
+  const tapsOf = (seat: Seat) => {
+    const log = registro[present.indexOf(seat.k)];
+    return isTapLog(log) ? log : undefined;
+  };
+  if (table.test) return void (await prisma.gameTable.update({ where: { id }, data: { seats: json(seats.map((s) => ({ ...s, taps: tapsOf(s) }))) } }));
+  for (const seat of seats) {
+    const log = tapsOf(seat);
+    if (seat.playId && log) await prisma.chestPlay.updateMany({ where: { id: seat.playId, tableId: id, status: "DONE" }, data: { log: json(log) } });
+  }
 }
 
 /** Terminó un juego de una persona: su mesa también. Repetirlo no hace nada. */

@@ -10,6 +10,11 @@
 // El teléfono manda { i: número del primer toque, t: hora (de la sala), d: [ms desde t de cada toque] }. Los toques van numerados: si se
 // pierde un mensaje se vuelve a mandar y nunca cuentan dos veces.
 //
+// Cómo tocó cada quien (dueño 2026-12-27: «saber si están haciendo trampa»): la sala guarda a qué hora fue cada toque y el teléfono manda aparte
+// { h: número del primer toque, r: ronda, k: con qué, w, a: pantalla, d: [ms desde el toque anterior, x, y, ms apretado, tamaño, …] }. No cambia el
+// juego ni sale en `view`: al terminar va a Ohara (`registro`) y lo lee lib/chests/taps.ts. k: "t" dedo · "m" mouse · "k" teclado (x = qué tecla) ·
+// "x" lo inventó un programa en la página.
+//
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "domino", MIN = 2, MAX = 4;
 export const TIEMPO = 10000, DESEMPATE = 5000, TOPE = 16, JUNTOS = 3, SIGUE = 2600;
@@ -17,6 +22,8 @@ export const TIEMPO = 10000, DESEMPATE = 5000, TOPE = 16, JUNTOS = 3, SIGUE = 26
 export const EMPUJE = 2900;
 export const ALTOS = { 1: 0, 2: 1, 3: 2, 4: 4 }, CASTIGO = { 1: 0, 2: 3, 3: 5, 4: 8 }, REACCION = { 1: 0, 2: 450, 3: 380, 4: 320 };
 const INTRO = 4600, EMPATE = 4200, GRACIA = 700, AVISO = 450, HEATS = 3, COLA = 2200, OTRA = 420, LOTE = 40;
+/** Lo que se guarda por persona (toda la partida, con desempates): la sala no puede con más. */
+const GUARDA = 700, LENTO = 3000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Cuándo empieza a caer el cartel `i` (0 = el de adelante): arranca despacio y agarra vuelo. */
@@ -27,7 +34,7 @@ export function caidos(n, ms) { if (ms < 0) return 0; let k = 0; while (k < n &&
 const fresh = (now) => ({ n: 0, seq: 0, fuerza: JUNTOS, last: now, hurt: 0, oops: 0 });
 export function create(count, seed, now, options) {
   const level = [1, 2, 3, 4].includes(options?.level) ? options.level : 1;
-  return { phase: "intro", at: now, until: now + INTRO, level, heat: 0, round: 0, played: false, over: false, rng: seed >>> 0, wait: 0, altos: [], queue: [],
+  return { phase: "intro", at: now, until: now + INTRO, level, heat: 0, round: 0, played: false, over: false, rng: seed >>> 0, wait: 0, altos: [], queue: [], toques: Array.from({ length: count }, () => ({ n: 0, r: [] })),
     players: Array.from({ length: count }, () => ({ ...fresh(now), in: true, score: 0, hs: 0, lvl: 0 })) };
 }
 
@@ -49,7 +56,20 @@ export function wakeAt(s) {
   if (s.phase !== "play") return s.until;
   return s.queue.length ? Math.min(s.until + GRACIA, s.queue[0].at - AVISO) : s.until + GRACIA;
 }
+/** La ronda de ahorita en el registro de esa persona. */
+function ronda(s, seat, n = s.round) {
+  const all = s.toques?.[seat]; if (!all) return null;
+  if (n === s.round && !all.r.some((r) => r.n === n)) all.r.push({ n, heat: s.heat, altos: [], t: [], tarde: 0, lag: 0, h: [] });
+  return all.r.find((r) => r.n === n) ?? null;
+}
+/** Cómo tocó: solo se apunta. */
+function apunta(s, seat, { h, r, k, w, a, d }) {
+  const all = s.toques?.[seat], here = ronda(s, seat, r); if (!here || !Number.isInteger(h) || h < 0 || !["t", "m", "k", "x"].includes(k) || !Array.isArray(d) || d.length % 5 || d.length > 100) return;
+  if ((all.m ?? 0) + d.length / 5 > GUARDA) return; const num = (v, top) => Math.min(top, Math.max(0, Math.round(Number(v)) || 0));
+  all.m = (all.m ?? 0) + d.length / 5; here.h.push({ i: h, k, w: num(w, 9999), a: num(a, 9999), d: d.map((v, i) => num(v, i % 5 === 3 ? 999 : 9999)) });
+}
 export function move(s, seat, data, now) {
+  if (data?.h !== undefined) { if (s.players[seat] && s.phase !== "intro") apunta(s, seat, data); return false; } // no se ve nada nuevo: no hay que avisarle a nadie
   const p = s.players[seat], from = Number(data?.i), base = Number(data?.t), list = data?.d;
   if (!p || s.phase !== "play" || !p.in || !Number.isInteger(from) || from < 0 || !Number.isFinite(base) || !Array.isArray(list) || list.length > LOTE) return false;
   let any = false;
@@ -58,6 +78,7 @@ export function move(s, seat, data, now) {
     const t = Math.min(now, Math.max(base + Number(list[k]), p.last)); if (!Number.isFinite(t)) return any;
     p.seq = from + k + 1; any = true;
     if (t < s.at || t < s.wait || t > s.until) continue;
+    const all = s.toques?.[seat], here = ronda(s, seat); if (here) { all.n += 1; if (here.t.length < GUARDA) here.t.push(Math.round(t - s.at)); here.lag = Math.max(here.lag, Math.round(now - t)); if (now - t > LENTO) here.tarde += 1; }
     toca(p, t, s.altos, s.level); s.played = true;
   }
   return any;
@@ -78,6 +99,7 @@ export function advance(s, now) {
   if (s.phase === "play") {
     while (s.queue.length && s.queue[0].at - AVISO <= now) s.altos.push(s.queue.shift());
     if (now < s.until + GRACIA) return;
+    for (const all of s.toques ?? []) for (const r of all.r) if (r.n === s.round) r.altos = s.altos.map((a) => [a.at - s.at, a.end - s.at].map(Math.round));
     for (const p of s.players) if (p.in) { if (s.heat) p.hs = p.n; else p.score = p.n; }
     s.phase = "caida"; s.at = now; s.until = Math.round(now + EMPUJE + caida(Math.max(0, ...s.players.map((p) => p.n - 1))) + COLA); return;
   }
@@ -100,7 +122,9 @@ export function resume(s, now, pausedAt) {
   for (const a of [...s.altos, ...s.queue]) { a.at += k; a.end += k; }
   for (const p of s.players) { p.last += k; if (p.hurt) p.hurt += k; }
 }
-export const view = ({ rng, queue, ...s }) => s; // sin el azar ni los altos que vienen
+export const view = ({ rng, queue, toques, ...s }) => s; // sin el azar, los altos que vienen ni cómo toca cada quien
+/** Para Ohara al terminar: cómo tocó cada lugar. */
+export const registro = (s) => s.toques?.map((all) => ({ v: 1, level: s.level, n: all.n, r: all.r })) ?? null;
 
 /** Lugares: la fila más larga; en empate, quien llegó más lejos en los desempates y luego su última fila. */
 export function places(s) {

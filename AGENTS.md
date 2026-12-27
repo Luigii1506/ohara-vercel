@@ -788,6 +788,13 @@ es el nivel de gráficos que se busca: todo en código, con sombras reales.
 - **Niveles**: 1 Fácil (por defecto) = puro tocar. 2–4 = Ohara chan de Garp, en el arco, voltea («¡ALTO!») 1 / 2 / 4 veces: tocar mientras
   mira tira 3 / 5 / 8 carteles; el reloj se detiene. Los altos que vienen (`queue`) nunca salen en `view`.
 - **Empate en primer lugar** = 5 s más solo ellos (máx. 3). Récord personal en el teléfono (`ohara-domino-record`).
+- **¿Trampa con autoclicker?** (dueño 2026-12-27: «analicemos cómo hacen click»; Studio → Juegos → Dominó → **Trampas**, `TapsView`, `GET ?taps=1`):
+  la sala apunta la hora de cada toque y el teléfono manda aparte dónde, cuánto apretó y con qué (`{ h, r, k, w, a, d }` en `domino-reglas.js`; no
+  cambia el juego y nunca sale en `view`). Al terminar, `registro` → `saveTaps` → `ChestPlay.log` (en la mesa de prueba, `seats[].taps`).
+  `lib/chests/taps.ts` (puro) lo lee AL VERLO: mismo punto · mismo ritmo · misma duración o < 18 ms · > 19 por segundo · no soltó en ningún alto ·
+  toques inventados por la página (`isTrusted`). Una señal = «Revisar»; dos = «Casi seguro programa». Mover un límite (`LIMIT`) vale también para
+  las partidas ya guardadas. **Solo avisa**: no quita lugar ni Berries (la Sala dice «Revisa cómo tocó @x»). No se puede ver qué programas tiene el
+  teléfono: uno que imita a una persona puede salir «Normal». Los límites salieron de toques simulados: ajustarlos con partidas reales.
 - `mundo.js` = muelle, islas, barcos, arco, carteles (InstancedMesh, hasta 200 por fila); `domino.js` = toques, cámara, gente, caída. La
   foto del cartel se toma de la misma Ohara chan al cargar (`foto`). Probar: `/juegos/domino/index.html#prueba=1&d=1` (`&ver=1` = los 4 solos).
 

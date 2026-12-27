@@ -318,23 +318,38 @@ function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boo
   const winner = table.seats[0];
   if (gone || !winner) return null;
   const solo = !isTableGame(table.game);
+  const odd = table.seats.filter((s) => s.taps === "maquina" || s.taps === "revisar");
   return (
-    <div className="flex items-center gap-2.5 rounded-st-md border border-st-gold/50 bg-st-gold-soft px-3 py-2">
-      <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
-      <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
-        <span className="truncate text-[13px] font-semibold text-st-ink">{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : `Ganó @${winner.name}`}</span>
-        <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿` : ""].filter(Boolean).join(" · ")}</span>
-      </button>
-      {table.prizes.length ? (
-        <StudioBadge tone="gold">{table.prizes[0].code || table.prizes[0].name}</StudioBadge>
-      ) : (
-        <StudioButton size="sm" disabled={busy} onClick={onPrize}>
-          <Gift className="h-3.5 w-3.5" /> Premio
-        </StudioButton>
-      )}
-      <StudioIconButton label="Quitar el resultado" onClick={() => setGone(true)}>
-        <X className="h-4 w-4" />
-      </StudioIconButton>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2.5 rounded-st-md border border-st-gold/50 bg-st-gold-soft px-3 py-2">
+        <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
+        <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
+          <span className="truncate text-[13px] font-semibold text-st-ink">{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : `Ganó @${winner.name}`}</span>
+          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿` : ""].filter(Boolean).join(" · ")}</span>
+        </button>
+        {table.prizes.length ? (
+          <StudioBadge tone="gold">{table.prizes[0].code || table.prizes[0].name}</StudioBadge>
+        ) : (
+          <StudioButton size="sm" disabled={busy} onClick={onPrize}>
+            <Gift className="h-3.5 w-3.5" /> Premio
+          </StudioButton>
+        )}
+        <StudioIconButton label="Quitar el resultado" onClick={() => setGone(true)}>
+          <X className="h-4 w-4" />
+        </StudioIconButton>
+      </div>
+      {odd.length ? (
+        <StudioBanner
+          tone="warning"
+          action={
+            <a href="/studio/juegos/todos?juego=domino&ver=trampas" target="_blank" rel="noreferrer" className="shrink-0 text-[13px] font-semibold underline underline-offset-2">
+              Ver por qué
+            </a>
+          }
+        >
+          Revisa cómo tocó {odd.map((s) => `@${s.name}`).join(", ")}.
+        </StudioBanner>
+      ) : null}
     </div>
   );
 }

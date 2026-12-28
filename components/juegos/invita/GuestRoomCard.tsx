@@ -7,7 +7,7 @@ import { levelName } from "@/components/juegos/GameShowcase";
 import { Avatar } from "@/components/juegos/NameEntry";
 import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
-import { Badge, Button, IconButton } from "@/components/oh";
+import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
 import { GAMES, SEAT_COLORS, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
@@ -128,6 +128,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
           </li>
         ) : null}
       </ul>
+      {room.obs ? <ObsToggle key={room.id} room={room} obs={room.obs} onChange={(on) => act({ op: "obs", id: room.id, on })} /> : null}
       {error || room.error ? (
         <p role="alert" className="text-sm font-medium text-oh-live">
           {error ?? room.error}
@@ -219,6 +220,37 @@ function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRo
         </IconButton>
       ) : null}
     </li>
+  );
+}
+
+/** Que la partida también se vea en el stream, como las mesas de la Sala: sale al empezar y se quita sola después del podio. */
+function ObsToggle({ room, obs, onChange }: { room: GuestRoom; obs: NonNullable<GuestRoom["obs"]>; onChange: (on: boolean) => Promise<boolean> }) {
+  const { tx } = useI18n();
+  /** Lo que acaba de tocar, mientras contesta. */
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const on = asked ?? obs.on;
+  const hint = !on
+    ? tx("Tu stream no ve esta partida.", "Your stream won’t see this game.")
+    : !obs.open
+      ? tx("OBS no está abierto: ábrelo para que se vea.", "OBS isn’t open: open it so people can see the game.")
+      : room.status === "WAITING"
+        ? tx("Sale sola al empezar y se quita al terminar.", "Shows up when it starts and goes away when it ends.")
+        : obs.showing
+          ? tx("Se está viendo en tu stream.", "It’s on your stream right now.")
+          : asked !== null
+            ? tx("Poniéndola en tu stream…", "Putting it on your stream…")
+            : tx("Sale cuando termine el juego que está en pantalla.", "Shows up when the game on screen ends.");
+  return (
+    <FilterToggle
+      checked={on}
+      label={tx("Mostrar en OBS", "Show on OBS")}
+      hint={hint}
+      onChange={(next) => {
+        if (asked !== null) return;
+        setAsked(next);
+        void onChange(next).finally(() => setAsked(null));
+      }}
+    />
   );
 }
 

@@ -475,6 +475,8 @@ export type MesaOwn = {
   mode?: TrenMode;
   kamikaze?: Kamikaze;
   berries?: number[];
+  /** Solo en la sala privada: su partida también sale en OBS. */
+  obs?: true;
 };
 const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? value : undefined);
 /** Solo lo que ese juego entiende. */
@@ -489,6 +491,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
+    obs: r.obs === true ? true : undefined,
   };
   return Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)) as MesaOwn;
 }
@@ -535,10 +538,12 @@ export const isChestModel = (value: unknown): value is ChestModel => value === "
 /** purchase = la trajo una compra · extra = la dio el dueño · gift = juego rápido sin gastar ficha · tiebreak = desempate · link = link sin usuario. */
 /**
  * La sala privada de un ADMIN (dueño 2026-12-27; lib/chests/invita.ts): una `GameTable` con este `mode`. No es del live ni de la fila: no gasta
- * fichas, no da Berries, no sale en OBS y no cuenta en ninguna tabla. `STREAM_TABLES` = todas las demás de verdad.
+ * fichas, no da Berries, no sale en OBS (salvo que él lo prenda: `OBS_GUESTS`) y no cuenta en ninguna tabla. `STREAM_TABLES` = todas las demás de verdad.
  */
 export const GUEST_MODE = "invita";
 export const STREAM_TABLES = { test: false, mode: { not: GUEST_MODE } };
+/** Las privadas que su dueño quiso sacar en OBS (`own.obs`). */
+export const OBS_GUESTS = { mode: GUEST_MODE, own: { path: ["obs"], equals: true } };
 /** Sin empezar, dura esto; después se olvida sola. */
 export const GUEST_MS = 12 * 3600_000;
 

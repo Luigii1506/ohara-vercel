@@ -1,7 +1,8 @@
 // Reglas de «El puente Bari Bari» (dueño 2026-12-27, «El puente de cristal»), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
 // Bartolomeo hace un puente con sus barreras: en cada paso hay dos y solo UNA aguanta. NADIE sabe cuál: se descubre pisando y hay que acordarse.
 //   · El camino NUNCA se enseña, ni al final (dueño 2026-12-27: «que sea secreto… si muestras pueden tomarle foto»). `camino` y el azar no salen en `view`.
-//   · Pisar la mala = se rompe, te caes y vuelves a aparecer al principio (`VUELVE`). La barrera también vuelve, igual que las demás (`cura`).
+//   · Pisar la mala = se rompe, te caes y vuelves a aparecer al principio (`VUELVE`), con un rato de mareo en el que no puedes brincar (`mareo`, dueño
+//     2026-12-27: caerse no es quedar fuera, pero adivinar a lo loco cuesta). La barrera también vuelve, igual que las demás (`cura`).
 //   · Todos cruzan A LA VEZ el mismo puente: quien va adelante arriesga, los demás ven y se acuerdan. Para que nadie se quede esperando a que otro
 //     pruebe, una barrera no aguanta a alguien parado más de `aguanta` (si llega otro a la misma, vuelve a contar): los que estén ahí se caen.
 //   · Gana el puente el primero que cruza. Si se acaba el tiempo (`limite`), quien llegó más lejos (empatados: quien llegó ahí antes).
@@ -11,17 +12,18 @@
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "puente", MIN = 2, MAX = 4;
 /** La entrada (ms): el lugar con el nombre, Bartolomeo, se forma el puente y una jugada de muestra. */
-export const TOMAS = { lugar: 2500, barto: 2900, forma: 1500, muestra: 4700 }, INTRO = TOMAS.lugar + TOMAS.barto + TOMAS.forma + TOMAS.muestra;
+export const TOMAS = { lugar: 2500, barto: 2900, forma: 1500, muestra: 5500 }, INTRO = TOMAS.lugar + TOMAS.barto + TOMAS.forma + TOMAS.muestra;
 /** Antes de cada puente: `LEE` = se ve completo · `CUENTA` = 3, 2, 1. */
 export const LEE = 1700, CUENTA = 1950, SALE = 3400;
 /** Un brinco · de que caes a que vuelves a aparecer · `GRACIA` = lo que se espera a un teléfono con internet lento. */
 export const SALTO = 380, VUELVE = 1500, GRACIA = 320, SIGUE = 3000;
-/** filas = qué tan largo · aguanta = cuánto te aguanta parado · cura = cuánto tarda en volver la que se rompió · limite = para cruzarlo */
+/** filas = qué tan largo · aguanta = cuánto te aguanta parado · cura = cuánto tarda en volver la que se rompió · mareo = cuánto tardas en poder brincar
+ * después de reaparecer · limite = para cruzarlo */
 export const NIVEL = {
-  1: { filas: 8, aguanta: 4000, cura: 4000, limite: 50000 },
-  2: { filas: 10, aguanta: 3000, cura: 2200, limite: 60000 },
-  3: { filas: 12, aguanta: 2300, cura: 1400, limite: 70000 },
-  4: { filas: 14, aguanta: 1700, cura: 900, limite: 80000 },
+  1: { filas: 8, aguanta: 4000, cura: 4000, mareo: 1500, limite: 60000 },
+  2: { filas: 10, aguanta: 3000, cura: 2200, mareo: 2000, limite: 75000 },
+  3: { filas: 12, aguanta: 2300, cura: 1400, mareo: 2500, limite: 90000 },
+  4: { filas: 14, aguanta: 1700, cura: 900, mareo: 3000, limite: 105000 },
 };
 
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -42,6 +44,8 @@ export function create(count, seed, now, options) {
 export const pisa = (p) => p.t + SALTO;
 /** Desde cuándo puede brincar. */
 export const listo = (p) => (p.t ? pisa(p) : p.desde);
+/** Ya reapareció, pero sigue viendo estrellas: cuánto le falta (ms); 0 = no. */
+export const mareado = (s, p, now) => (s.phase === "play" && enPie(p) && p.f < 0 && !p.t && p.desde > s.abre ? Math.max(0, p.desde - now) : 0);
 /** Sigue en el puente (o en la salida): ni cayendo ni del otro lado. */
 export const enPie = (p) => p.in && p.cae === null && p.meta === null;
 /** Cuándo deja de aguantar la barrera donde está parado; en la salida, nunca. */
@@ -80,7 +84,7 @@ export function advance(s, now) {
   if (s.phase === "play") {
     if (now >= (s.cierra ?? fin(s) + GRACIA)) return cierra(s, now); if (s.cierra !== null) return;
     const ceden = s.players.map((p) => cede(s, p)); // todos los que están en la misma se caen juntos
-    s.players.forEach((p, i) => { if (!p.in) return; if (p.cae !== null) { if (now >= p.vuelve) Object.assign(p, alInicio(p.vuelve)); } else if (now >= ceden[i] + GRACIA) { p.cae = ceden[i]; p.vuelve = now + VUELVE; } });
+    s.players.forEach((p, i) => { if (!p.in) return; if (p.cae !== null) { if (now >= p.vuelve) Object.assign(p, alInicio(p.vuelve + NIVEL[s.level].mareo)); } else if (now >= ceden[i] + GRACIA) { p.cae = ceden[i]; p.vuelve = now + VUELVE; } });
     s.rotos = s.rotos.filter((r) => r.fin > now - 1000); return;
   }
   const van = s.players.filter((p) => p.in);

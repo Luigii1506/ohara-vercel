@@ -26,6 +26,7 @@ export function efecto(name, v = 0) {
   if (name === "quiebra") { soplo(t, 0.09, 0.5, 7200, 3600); soplo(t + 0.03, 0.4, 0.22, 5200, 2400); nota(190, t, 0.12, 0.3, "square", undefined, 70); for (let i = 0; i < 11; i++) nota(1900 + ((i * 733) % 2600), t + 0.03 + i * 0.034 + ((i * 7) % 3) * 0.012, 0.09, 0.055, "sine"); }
   if (name === "cae") { nota(980, t, 0.85, 0.12, "triangle", undefined, 150); soplo(t, 0.8, 0.08, 2400, 400); }
   if (name === "burbuja") { nota(260, t, 0.22, 0.16, "sine", undefined, 880); nota(420, t + 0.09, 0.18, 0.08, "sine", undefined, 1250); }
+  if (name === "listo") up([83, 90], 0.07, 0.22, 0.12);
   if (name === "seva") { nota(hz(69), t, 0.16, 0.05, "square", undefined, hz(57)); soplo(t, 0.16, 0.1, 3400, 900); }
   if (name === "alerta") up([81, 76, 81, 76], 0.1, 0.12, 0.13, "square");
   if (name === "cuenta") nota(hz(76), t, 0.16, 0.2, "square");

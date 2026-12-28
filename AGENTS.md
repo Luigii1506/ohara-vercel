@@ -1065,18 +1065,19 @@ cuatro, con alitas de Skypiea, tocan quién es entre 4 nombres. Entrada de ~15 s
 ### 🌉 El puente Bari Bari (`puente`)
 
 Mesa de 2 a 4 en vivo (dueño 2026-12-27: «El puente de cristal… puede que el mejor sea Bartolomeo por el cristal»). Al atardecer en Dressrosa (molinos,
-girasoles, palacio), **Ohara chan de Bartolomeo** hace un puente con sus barreras: en cada fila hay dos y solo UNA aguanta. Entrada de ~11 s: el valle,
+girasoles, palacio), **Ohara chan de Bartolomeo** hace un puente con sus barreras: en cada fila hay dos y solo UNA aguanta. Entrada de ~12 s: el valle,
 Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra (se cae, vuelve a empezar y se acuerda).
 
 - **El camino es SECRETO: nunca se enseña**, ni al empezar, ni al final, ni sale en `view` (`camino`, `cierra`, `rng`) (dueño 2026-12-27: «que sea secreto y
   cuando se rompen los vidrios vuelves a aparecer; si muestras pueden hacer trampa y tomarle foto»; antes se enseñaba unos segundos). Solo se sabe pisando.
 - **Todos a la vez** (no por turnos). Dos botones: Izquierda y Derecha (también tocar ese lado, ← → o A/D). La mala se rompe, caes y reapareces en la salida a
-  los `VUELVE` 1.5 s; nadie queda fuera (solo por kamikaze). El cristal también vuelve (`cura`), igual a los demás, sin marca: hay que acordarse, y
+  los `VUELVE` 1.5 s, **mareado** viendo estrellas: 1.5 / 2 / 2.5 / 3 s sin poder brincar (`mareo`, dueño 2026-12-27: caerse no es quedar fuera, pero
+  adivinar a lo loco cuesta). Nadie queda fuera (solo por kamikaze). El cristal también vuelve (`cura`), igual a los demás, sin marca: hay que acordarse, y
   fijarse en los otros ayuda.
 - Un cristal bueno no aguanta a alguien parado más de `aguanta` (tiembla antes; si otro brinca al mismo, cuenta de nuevo): así nadie espera a que los demás prueben.
 - Gana el puente el primero que cruza; si se acaba el tiempo (`limite`), quien llegó más lejos y antes. Cada puente trae otro camino.
 - Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto aguanta un cristal, cuánto tarda en volver y el tiempo límite) y **a cuántos puentes**
-  (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:10 en Fácil y ~1:25 en Normal, casi 2 min en Extremo (simulado).
+  (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:15 en Fácil, ~1:35 en Normal y 2 min o poco más en Extremo (simulado).
 - El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (se puede subir hasta 60).
 - `puente-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-puente.mjs`, que revisa que el camino no se escape) · `puente.js` = control, cámara, gente,
   podio · `mundo.js` = valle, palacio, barreras, vidrios, burbuja, todo en código · `puente-audio.js`. Traje `bartolomeo` en `motor/ropa.js` (rayas = `rayas`).

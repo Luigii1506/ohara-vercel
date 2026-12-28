@@ -80,7 +80,7 @@ function clava(s, p, t) { if (t <= p.t) return; const o = donde(p, t, s.r); p.x 
 const nuevo = () => ({ in: true, out: null, juega: true, vuelve: false, regresa: 0, score: 0, desde: 0, pila: [], trae: [], x: 0, z: 0, t: 0, d: -1, f: 24, k: null, g: 0, w: null, inm: 0, lento: 0, roba: null, prot: 0, q: 0, dejo: 0, robo: 0, gol: 0 });
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2;
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, r: NIVEL[level].r, wait: 0, ya: now, extras: 0, jugado: false, cosas: [], rayos: [], bichos: [], cola: [], hechos: [], rng: seed >>> 0, sig: 1, prox: 0, proxNoro: 0, proxRayo: 0, proxBicho: 0, gigante: false, players: Array.from({ length: count }, nuevo) };
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, r: NIVEL[level].r, wait: 0, foto: 0, ya: now, extras: 0, jugado: false, cosas: [], rayos: [], bichos: [], cola: [], hechos: [], rng: seed >>> 0, sig: 1, prox: 0, proxNoro: 0, proxRayo: 0, proxBicho: 0, gigante: false, players: Array.from({ length: count }, nuevo) };
   s.players.forEach((_, i) => casa(s, i, now)); return s;
 }
 /** A su barco, viendo al centro. */
@@ -187,10 +187,10 @@ export const ligero = (s, seat, data) => { const m = s.cola.findLast((q) => q.i 
 // ---------- Las fases ----------
 export function wakeAt(s) {
   if (s.over) return null; if (s.phase !== "play") return s.until;
-  return Math.min(Math.max(s.ya, s.wait) + LATIDO + GRACIA, s.until + GRACIA);
+  return Math.min(s.foto, s.until + GRACIA); // a hora fija: si dependiera de `ya`, con todos corriendo se pospondría en cada paso y nadie recibiría el estado completo
 }
 function empieza(s, now) {
-  const c = NIVEL[s.level]; s.phase = "play"; s.at = now; s.ya = now; s.wait = 0; s.cola = []; s.cosas = []; s.rayos = []; s.bichos = []; s.players.forEach((p, i) => { if (p.juega) casa(s, i, now); });
+  const c = NIVEL[s.level]; s.phase = "play"; s.at = now; s.ya = now; s.wait = 0; s.foto = now + LATIDO; s.cola = []; s.cosas = []; s.rayos = []; s.bichos = []; s.players.forEach((p, i) => { if (p.juega) casa(s, i, now); });
   if (s.extras) { s.until = now + EXTRA; suelta(s, CORONA, now - 500, 0, 0); return; }
   s.until = now + c.dura * 1000; s.prox = now + 2600; s.proxNoro = now + entre(s, c.noro * 0.8); s.proxRayo = now + entre(s, Math.max(8, c.rayo)); s.proxBicho = now + entre(s, Math.max(9, c.bicho));
   const n = s.players.length, giro = next(s); suelta(s, CORONA, now - 700, 0, 0); for (let i = 0; i < n; i++) { const b = barco(n, i, s.r), l = Math.hypot(b.x, b.z); suelta(s, MONEDA, now - 700, (b.x / l) * s.r * 0.36, (b.z / l) * s.r * 0.36); } if (giro > 0.5 && n > 2) s.prox -= 600; // lo primero cae igual de lejos de todos
@@ -198,7 +198,7 @@ function empieza(s, now) {
 export function advance(s, now) {
   if (s.over) return;
   if (s.phase === "intro" || s.phase === "empate") return empieza(s, now);
-  if (s.phase === "play") { cuenta(s, now - GRACIA); if (now >= s.until + GRACIA) { cuenta(s, s.until); s.phase = "fin"; s.at = now; s.until = now + FIN; s.cola = []; for (const p of s.players) { if (p.in && !tirado(p, now)) clava(s, p, s.ya); p.d = -1; p.roba = null; } } return; }
+  if (s.phase === "play") { s.foto = now + LATIDO; cuenta(s, now - GRACIA); if (now >= s.until + GRACIA) { cuenta(s, s.until); s.phase = "fin"; s.at = now; s.until = now + FIN; s.cola = []; for (const p of s.players) { if (p.in && !tirado(p, now)) clava(s, p, s.ya); p.d = -1; p.roba = null; } } return; }
   const top = Math.max(...s.players.map((p) => p.score)), van = s.players.filter((p) => p.score === top);
   if (van.length > 1 && !s.extras && s.jugado) { s.extras = 1; s.espera = null; for (const p of s.players) { p.juega = p.in = van.includes(p); p.vuelve = false; p.regresa = 0; } s.phase = "empate"; s.at = now; s.until = now + EMPATE; s.cosas = []; s.players.forEach((_, i) => casa(s, i, now)); return; }
   for (const p of s.players) p.vuelve = false; s.phase = "over"; s.over = true; s.at = s.until = now;
@@ -212,7 +212,7 @@ export function resume(s, now, pausedAt) {
     if (p.vuelve && !p.in && !p.regresa) { p.regresa = now + SIGUE + REGRESA; p.k = null; p.roba = null; casa(s, i, now); p.prot = p.regresa + 1500; } else if (p.regresa && !p.in) p.regresa += k;
   });
   for (const q of s.cosas) { q.at += k; if (q.cae) q.cae += k; } for (const q of [...s.rayos, ...s.bichos]) { q.a += k; if (q.at) q.at += k; q.u += k; } for (const b of s.rayos) b.u = Math.ceil(b.u / PASO) * PASO; for (const h of s.hechos) h.t += k;
-  s.at += k; s.until += k; s.prox += k; s.proxNoro += k; s.proxRayo += k; s.proxBicho += k; s.ya = s.wait = now + SIGUE;
+  s.at += k; s.until += k; s.prox += k; s.proxNoro += k; s.proxRayo += k; s.proxBicho += k; s.ya = s.wait = now + SIGUE; s.foto = s.wait + LATIDO;
 }
 /** Los que se quedan siguen saqueando, aunque sea uno solo: los que volaron regresan en unos segundos. */
 export const queda = (s, i, now, t0) => resume(s, now, t0);

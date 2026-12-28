@@ -91,6 +91,7 @@ import {
   spinRoulette,
 } from "@/lib/live-overlay/rouletteServer";
 import { setNotice } from "@/lib/chests/notice";
+import { showSala } from "@/lib/chests/sala";
 import { setChestsOnAir } from "@/lib/chests/obs";
 import { GalleryError, setGalleryItems, setGallerySettings, setGalleryVisible, showGalleryItem } from "@/lib/live-overlay/galleryServer";
 import { setChatSettings, setChatVisible } from "@/lib/live-overlay/unifiedChatServer";
@@ -350,6 +351,8 @@ export type OverlayAction =
   | { action: "chests_auto"; token: string; auto: boolean }
   // El aviso «¡Les toca!» (lib/chests/notice.ts).
   | { action: "game_notice"; token: string; show: boolean }
+  // La sala: quién está y quién falta (lib/chests/sala.ts).
+  | { action: "game_room"; token: string; show: boolean }
   // Chat de Palmstreet + TikTok en pantalla (lib/live-overlay/unifiedChatServer.ts).
   | { action: "chat_visible"; token: string; visible: boolean | "toggle" }
   | { action: "chat_settings"; token: string; settings: Record<string, unknown> }
@@ -373,7 +376,7 @@ export type OverlayAction =
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
   // La ruleta tiene sus acciones (roulette_*): trigger_scene le borraría las opciones.
-  if (["roulette", "gallery", "chat", "chests", "gamecall"].includes(normalized)) return null;
+  if (["roulette", "gallery", "chat", "chests", "gamecall", "gameroom"].includes(normalized)) return null;
   return LIVE_OVERLAY_SCENE_TYPES.includes(normalized) ? normalized : null;
 };
 
@@ -927,6 +930,10 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       break;
     case "game_notice":
       await setNotice(body.show === true);
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    case "game_room":
+      await showSala(body.show === true);
       nextState = await getLiveOverlayState(overlayToken);
       break;
     case "chat_visible":

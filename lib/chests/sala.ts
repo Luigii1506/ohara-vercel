@@ -1,17 +1,18 @@
 import { createHash } from "crypto";
+import { isDeepStrictEqual } from "util";
 import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { giveByHand, goodFicha, issueFichas, takeByHand, voidCancelledPlays } from "@/lib/chests/fichas";
 import { hostKey, openGuests } from "@/lib/chests/guests";
-import { showNotice, syncOffer } from "@/lib/chests/notice";
+import { putSala, salaOnAir, showNotice, syncOffer } from "@/lib/chests/notice";
 import { syncObs } from "@/lib/chests/obs";
 import { liveNow } from "@/lib/chests/onair";
 import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, pin, readSala, setMesa, unpin, type Hand, type MesaChange, type PlanMesa } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
-import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, gameOf, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, gameOf, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
@@ -223,12 +224,62 @@ async function tell() {
   shared = { at: Date.now(), value: Promise.resolve(now) };
   const all = places(now);
   const what = [now.sala.open, now.before, [...now.open, ...now.guests].map((t) => [t.id, t.status, t.seats]), now.sala.mesas.map((m, i) => [m.game, all.next[i]]), now.line.map((t) => [t.customerId, t.fichas])];
-  const offer = offerOf(now);
   await Promise.all([
     pingLobby(createHash("sha1").update(JSON.stringify(what)).digest("base64url")),
-    syncObs().catch(ignore("OBS")),
-    syncOffer(offer && { game: gameOf(offer.game), left: offer.size - readSeats(offer.seats).length, size: offer.size }).catch(ignore("aviso")),
+    onStream(now),
   ]);
+}
+/** Lo del overlay, uno por uno: cada cambio reescribe todas sus escenas y dos a la vez se borrarían. */
+async function onStream(now: Now) {
+  const offer = offerOf(now);
+  await syncObs().catch(ignore("OBS"));
+  await syncOffer(offer && { game: gameOf(offer.game), left: offer.size - readSeats(offer.seats).length, size: offer.size }).catch(ignore("aviso"));
+  await syncRoom(now).catch(ignore("sala en el stream"));
+}
+
+/** Lo más que se manda de cada lista: en la pantalla van pasando de a pocos. */
+const ROOM_NAMES = 24;
+/** Lo que se ve de la sala en el stream; null = ahorita no hay mesa que enseñar. */
+function roomOf(now: Now): RoomOnStream | null {
+  const [table] = waitingOf(now);
+  if (!table) return null;
+  const { line, presence, sala } = now;
+  const seats = readSeats(table.seats);
+  const here = (id: number | null) => (id !== null && presence?.here.has(id) ? ("here" as const) : id !== null && presence?.away.has(id) ? ("away" as const) : null);
+  const busy = new Set([...seats, ...now.open.filter((t) => t.status === "PLAYING").flatMap((t) => readSeats(t.seats))].map((s) => s.customerId));
+  const others = line.filter((t) => !busy.has(t.customerId) && !sala.rest.includes(t.customerId));
+  const waiting = others.filter((t) => t.here === "here");
+  const missing = others.filter((t) => t.here !== "here").sort((a, b) => Number(b.today) - Number(a.today));
+  const people = (list: Line[]): RoomPerson[] => list.slice(0, ROOM_NAMES).map((t) => ({ id: t.customerId, name: t.name, avatarUrl: t.avatarUrl }));
+  return {
+    number: now.before + 1,
+    game: gameOf(table.game),
+    size: table.size,
+    quick: table.mode === "rapidos",
+    open: table.mode === "rapidos" || (table.mode === "fila" && !ownOf(table).manual),
+    seats: seats.map((s) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, here: here(s.customerId) })),
+    waiting: people(waiting),
+    missing: people(missing),
+    waitingCount: waiting.length,
+    missingCount: missing.length,
+  };
+}
+/** La sala en el stream al día; regresa si está puesta (null = falta configurar el overlay). Entre mesa y mesa se esconde; al cerrar la sala se quita. */
+async function syncRoom(now: Now) {
+  const shown = await salaOnAir();
+  // Si no se sabe quién está adentro, se queda como estaba: no se acusa a nadie de faltar.
+  if (!shown?.pinned || !now.presence) return shown?.pinned ?? null;
+  const next = { pinned: now.sala.open || now.open.length > 0, room: roomOf(now) };
+  if (!isDeepStrictEqual(next, shown)) await putSala((current) => (current.pinned ? next : null));
+  return next.pinned;
+}
+/** El dueño la pone o la quita. */
+export async function showSala(on: boolean) {
+  if (!on) return putSala(() => ({ pinned: false, room: null }));
+  const now = await compute();
+  if (!now.sala.open && !now.open.length) throw new ChestError("Primero abre la sala.");
+  if (!now.presence) throw new ChestError("La sala no contesta: ahorita no se sabe quién está adentro.");
+  await putSala(() => ({ pinned: true, room: roomOf(now) }));
 }
 /** El juego rápido «¿Quién juega?» que todavía tiene lugar. */
 const offerOf = (now: Now) => now.open.find((t) => t.status === "WAITING" && t.mode === "rapidos" && readSeats(t.seats).length < t.size) ?? null;
@@ -699,6 +750,8 @@ export async function salaBoard() {
     /** Cuántos teléfonos hay adentro, también los de quien no tiene fichas. */
     inside: now.presence ? now.presence.here.size + now.presence.away.size : 0,
     notice: await showNotice(),
+    /** La sala (quién está y quién falta) puesta en el stream. */
+    shown: await syncRoom(now),
   };
 }
 export type SalaBoard = Awaited<ReturnType<typeof salaBoard>>;

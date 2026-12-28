@@ -729,6 +729,11 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     (`own.obs`, `OBS_GUESTS`, `guestOnObs` en `lib/chests/obs.ts`); se prende también a media partida, se queda prendido en «Otra vez» y vale aunque «Sale sola» esté apagado. Si ya hay
     otro juego en pantalla, espera a que termine; «Quitar» en Studio lo apaga.
   - Empieza con quien ya esté adentro. Se olvida sola a las 12 h (`GUEST_MS`); si Cloudflare la olvidó antes, se vuelve a armar (`keepRoom`, `tidy`).
+- **«Sala en el stream»** (dueño 2026-12-28: «quiénes están conectados, quiénes faltan… para que el stream sepa»): botón junto a «Juego rápido» en la Sala y
+  renglón «Sala de juegos» de «En OBS». Escena `gameroom` (`scenes/SalaRoom.tsx`, en la zona segura; lo demás del HUD se esconde): la mesa que sigue con quién
+  está Adentro / Falta / Se salió, quién espera adentro y quién tiene ficha y no ha entrado (primero los de este live; si no caben, van pasando). Se
+  esconde sola con una partida en pantalla y regresa al terminar; se quita al cerrar la sala. Nunca salen las salas privadas ni a quien sacaste de la fila.
+  `syncRoom` la pone al día y solo escribe si cambió. Lo del overlay va UNO POR UNO (`onStream`): dos cambios a la vez se borran.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.
 - **En Studio**: En vivo → columna **Despacho | Sala** (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 3 pestañas: **Sala** (lo

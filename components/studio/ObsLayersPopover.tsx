@@ -18,6 +18,7 @@ import {
   Vote,
   X,
   MessagesSquare,
+  Users,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioButton, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
@@ -109,6 +110,8 @@ export default function ObsLayersPopover({
   onToggleChests,
   gameNotice = false,
   onToggleGameNotice,
+  gameRoom = false,
+  onToggleGameRoom,
   queue,
   streamAct,
   streamBusy,
@@ -138,6 +141,9 @@ export default function ObsLayersPopover({
   /** El aviso «¡Les toca!» / la invitación a jugar. */
   gameNotice?: boolean;
   onToggleGameNotice?: () => void;
+  /** La sala de los juegos (quién está y quién falta), puesta en el stream. */
+  gameRoom?: boolean;
+  onToggleGameRoom?: () => void;
   queue: QueueInfo | null;
   streamAct?: Act;
   streamBusy?: string | null;
@@ -159,7 +165,8 @@ export default function ObsLayersPopover({
     (wordGameActive ? 1 : 0) +
     (chatOnScreen ? 1 : 0) +
     (chests?.on ? 1 : 0) +
-    (gameNotice ? 1 : 0);
+    (gameNotice ? 1 : 0) +
+    (gameRoom ? 1 : 0);
 
   const position =
     queueView === "mini"
@@ -426,6 +433,16 @@ export default function ObsLayersPopover({
               checked={gameNotice}
               disabled={actionLoading === "game-notice"}
               onToggle={onToggleGameNotice}
+            />
+          ) : null}
+          {onToggleGameRoom ? (
+            <SwitchRow
+              icon={Users}
+              label="Sala de juegos"
+              sub={gameRoom ? "Se ve quién está y quién falta" : "Oculta"}
+              checked={gameRoom}
+              disabled={actionLoading === "game-room"}
+              onToggle={onToggleGameRoom}
             />
           ) : null}
         </div>

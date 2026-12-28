@@ -57,9 +57,10 @@ function seats() {
   });
   if (me() >= 0) { mio.material.color.set(hex(me())).lerp(new THREE.Color("#ffffff"), 0.45); punteria.material.color.set(YO); }
 }
-/** La isla se arma con su tamaño: cada dificultad tiene el suyo. */
+/** La isla se arma con su tamaño: cada dificultad tiene el suyo. Si Ohara la cambia mientras esperan, se quita la anterior y se arma de nuevo. */
+let base0 = null;
 function arma(level) {
-  const r = REGLAS.NIVEL[level]?.r ?? 8.2; if (mundo && r === isla) return; isla = r; mundo = crearMundo(stage, r);
+  const r = REGLAS.NIVEL[level]?.r ?? 8.2; if (mundo && r === isla) return; if (mundo) { for (const o of [...scene.children]) if (!base0.has(o) && !o.userData.fijo) scene.remove(o); seats.key = ""; ESTRELLAS.length = 0; } else base0 = new Set(scene.children); isla = r; mundo = crearMundo(stage, r);
   robin = crew.crear({ color: COLORES[3], ropa: TRAJES.robin.ropa }); robin.root.scale.setScalar(SIZE * 1.12); robin.root.position.copy(mundo.trono); robin.root.rotation.y = Math.atan2(-mundo.trono.x, -mundo.trono.z) * 0.62; robin.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); robin.cara("cat"); scene.add(robin.root);
   const anillo = (a, b, c, o = 0.95) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 44).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.visible = false; m.renderOrder = 2; scene.add(m); return m; };
   caera = anillo(REGLAS.BOOM - 0.06, REGLAS.BOOM, "#ff5a3a", 0.55); mio = anillo(0.47, 0.55, "#ffffff"); objetivo = anillo(0.56, 0.68, "#ff3a2e"); punteria = anillo(0.3, 0.37, "#ffffff", 0.85); const cruz = new THREE.PlaneGeometry(0.2, 0.05).rotateX(-Math.PI / 2), m2 = punteria.material; for (const a of [0.785, -0.785]) { const c = new THREE.Mesh(cruz, m2); c.rotation.y = a; c.renderOrder = 2; punteria.add(c); }

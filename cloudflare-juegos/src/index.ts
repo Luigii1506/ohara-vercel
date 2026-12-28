@@ -313,6 +313,7 @@ export class Mesa {
     return {
       status: room.status,
       game: room.game,
+      level: (room.options as { level?: number } | undefined)?.level ?? null, // para armar su mundo desde que esperan, no al empezar
       error: room.error,
       seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k] || room.came?.[k]) })),
       view: this.state ? this.rules.view(this.state) : null,

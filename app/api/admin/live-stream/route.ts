@@ -3,6 +3,7 @@ import { sandboxLiveId } from "@/lib/live-stream/sandbox";
 import { getToken } from "next-auth/jwt";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { palmstreetAccountNamed } from "@/lib/customers/search";
 import { voidCancelledPlays } from "@/lib/chests/fichas";
 import { queueChanged, syncSala } from "@/lib/chests/sala";
 import {
@@ -675,11 +676,16 @@ export async function POST(request: NextRequest) {
       const productName = str(body.productName, 300);
       if (!username || !productName) return bad("Falta usuario o producto");
       const quantity = Math.max(1, Math.floor(Number(body.quantity) || 1));
+      // A nombre de su cuenta de verdad: así su ficha es suya y no nace un cliente «BigMOm» sin nada.
+      const picked = str(body.userId, 200);
+      const account = picked ? { userId: picked, username, avatarUrl: str(body.avatarUrl, 1000) || null } : await palmstreetAccountNamed(username).catch(() => null);
       const order = await prisma.liveStreamOrder.create({
         data: {
           platform,
           liveId: str(body.liveId, 120) || null,
-          username,
+          username: account?.username ?? username,
+          userId: account?.userId ?? null,
+          avatarUrl: account?.avatarUrl ?? null,
           productName,
           quantity,
           origin: "manual",

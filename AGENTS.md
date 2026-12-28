@@ -1503,6 +1503,11 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   **Buscador de etiquetas en el live** (dueño 2026-12-26; `LabelSearch`, hasta arriba del riel de la fila en /studio/en-vivo): escribes a quien sea,
   tocas (o Enter / flechas) y sale su etiqueta, sin compra. Enter solo imprime si la lista ya es de lo que está escrito. La impresora la pone
   `LiveQueueRail` y la comparte con la fila; el aviso va encima para no mover «Despachar».
+- **Órdenes a mano** («+ Orden» en la fila, `origin: "manual"`; dueño 2026-12-28, caso «BigMOm» = @ROCIOBIGMOMDEOHARA: «no deberían aparecer»): son
+  solo del live (fila y ficha para jugar), NO son compras: `loadSales` las deja fuera (Ventas, Clientes, Berries, ranking, guías). Al agregar se elige a la
+  persona de una lista (`useFindPeople`) y la orden queda en SU cuenta; si solo se escribió el nombre exacto, el servidor la encuentra
+  (`palmstreetAccountNamed`). Un nombre que no es de nadie sirve para la fila, pero no sale en Clientes, Generar guía ni en los buscadores de Studio
+  (`lib/customers/handTyped.ts`) hasta que esa persona compre, escriba o deje su dirección.
 - Agradecimientos en el overlay (`announceShoutout` → `LiveOverlayState.orderQueue.shoutouts`,
   `ShoutoutCard` en `scenes/OrderQueue.tsx`): suscripción (con confeti) y propina (`send_tip`,
   monto en `ext.amount`; sin aviso del sistema que la confirme, así que solo se usa para el

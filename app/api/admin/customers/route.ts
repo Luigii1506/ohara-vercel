@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveCustomerRef } from "@/lib/customers";
 import { listCustomers, searchCustomersList } from "@/lib/customers/profile";
 import { setNotSame } from "@/lib/customers/facts";
-import { searchPeople } from "@/lib/customers/search";
+import { searchRealPeople } from "@/lib/customers/search";
 
 /**
  * Clientes (/studio/clientes). Solo ADMIN.
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode");
-  if (mode === "find") return NextResponse.json({ people: await searchPeople(request.nextUrl.searchParams.get("q") ?? "") });
+  if (mode === "find") return NextResponse.json({ people: await searchRealPeople(request.nextUrl.searchParams.get("q") ?? "") });
   if (mode === "search") return NextResponse.json(await searchCustomersList());
   return NextResponse.json(await listCustomers());
 }

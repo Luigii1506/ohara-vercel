@@ -9,6 +9,7 @@ import { berryStatement } from "@/lib/berries";
 import { platformHistoryOf } from "@/lib/palmstreet/orderExport";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { customerFacts, notSameKeys, type WebAccount } from "./facts";
+import { handTypedOnly } from "./handTyped";
 import { areNotSame, cluesBetween, NO_FACTS, weightOf, type Clue, type CustomerFacts } from "./matching";
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
 import { TIKTOK } from "@/lib/tiktok/liveLog";
@@ -109,7 +110,7 @@ export type CustomerVip = {
  * sin cargar todo el historial de ventas ni perfiles de Muse.
  */
 export async function searchCustomersList(): Promise<{ customers: CustomerListItem[]; notSame: string[] }> {
-  const [customers, viewers] = await Promise.all([
+  const [everyone, viewers] = await Promise.all([
     prisma.customer.findMany({
       // Sin cuentas = un link de juego sin usuario (lib/chests): no es un cliente.
       where: { mergedIntoId: null, identities: { some: {} } },
@@ -120,6 +121,8 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
       select: { viewerKey: true, avatarUrl: true, messageCount: true, lastSeenAt: true },
     }),
   ]);
+  const typed = await handTypedOnly(everyone);
+  const customers = everyone.filter((c) => !typed.has(c.id));
   const [{ facts }, notSame] = await Promise.all([customerFacts(customers), notSameKeys()]);
   const viewerBy = new Map(viewers.map((v) => [v.viewerKey, v]));
   const emptyStats: CustomerStats = { salesCount: 0, totalMxn: 0, toPack: 0, toShip: 0, lastSaleAt: null };
@@ -193,10 +196,12 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
     // La gente de TikTok LIVE (comentó o regaló): su propia identidad, con su ícono.
     ...tiktok.map((row) => ({ key: tiktokIdentityKey(row.userId), label: row.username, avatarUrl: row.avatarUrl })),
   ]);
-  const customers = await prisma.customer.findMany({
+  const everyone = await prisma.customer.findMany({
     where: { mergedIntoId: null, identities: { some: {} } },
     select: { id: true, name: true, avatarUrl: true, ownerNotes: true, identities: { select: { key: true, label: true } } },
   });
+  const typed = await handTypedOnly(everyone);
+  const customers = everyone.filter((c) => !typed.has(c.id));
   const [{ facts, web }, notSame] = await Promise.all([customerFacts(customers), notSameKeys()]);
   const salesBy = new Map<string, Sale[]>();
   for (const sale of sales) {

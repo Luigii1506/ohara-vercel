@@ -467,6 +467,15 @@ export const CHEST_MODELS: { value: ChestModel; label: string }[] = [
 export const isChestModel = (value: unknown): value is ChestModel => value === "nueva" || value === "primera";
 
 /** purchase = la trajo una compra · extra = la dio el dueño · gift = juego rápido sin gastar ficha · tiebreak = desempate · link = link sin usuario. */
+/**
+ * La sala privada de un ADMIN (dueño 2026-12-27; lib/chests/invita.ts): una `GameTable` con este `mode`. No es del live ni de la fila: no gasta
+ * fichas, no da Berries, no sale en OBS y no cuenta en ninguna tabla. `STREAM_TABLES` = todas las demás de verdad.
+ */
+export const GUEST_MODE = "invita";
+export const STREAM_TABLES = { test: false, mode: { not: GUEST_MODE } };
+/** Sin empezar, dura esto; después se olvida sola. */
+export const GUEST_MS = 12 * 3600_000;
+
 export type ChestSource = "purchase" | "extra" | "gift" | "tiebreak" | "link";
 /** Se abren cuando sea, sin que la sala las llame. Una ficha se juega cuando a su mesa le toca. */
 export const playsAnytime = (source: string) => source === "link" || source === "tiebreak";

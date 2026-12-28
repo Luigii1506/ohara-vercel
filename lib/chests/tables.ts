@@ -7,7 +7,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, gameOf, isGameKey, hasKamikaze, isTableGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, hasKamikaze, isTableGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
@@ -70,6 +70,10 @@ export async function optionsOfPlay(play: { tableId: number | null }) {
 export const canStart = async (play: { source: string; tableId: number | null }) =>
   play.tableId === null ? playsAnytime(play.source) : (await prisma.gameTable.count({ where: { id: play.tableId, status: "PLAYING" } })) > 0;
 
+/** En qué live cuenta esta partida; en una sala privada, en ninguno. */
+export const liveOfPlay = async (play: { tableId: number | null; liveId: string | null }) =>
+  play.tableId && (await prisma.gameTable.count({ where: { id: play.tableId, mode: GUEST_MODE } })) ? null : ((await liveNow()) ?? play.liveId);
+
 const isSolo = (table: Pick<GameTable, "game">) => !isTableGame(gameOf(table.game));
 /** Le pasa los lugares a la sala. Si no contesta insiste: si se quedara con los de antes, alguien no podría entrar. Repetirlo no hace nada. */
 export async function arm(table: GameTable, seats: Seat[]) {
@@ -104,8 +108,8 @@ export const seatOf = (who: Pick<Seat, "playId" | "customerId" | "name" | "avata
 
 /** Juega sin gastar ficha (juego rápido regalado, o lo sentó el dueño sin tener): vive lo que dure en esa mesa (`release` lo quita si no jugó). */
 const HAND = "seat:";
-export async function freePlay(customerId: number, name: string, game: GameKey, source: "gift" | "tiebreak" = "gift") {
-  const play = await prisma.chestPlay.create({ data: { game, customerId, name, source, sourceKey: `${HAND}${randomUUID()}`, liveId: await liveNow(), code: newCode() }, select: { id: true } });
+export async function freePlay(customerId: number, name: string, game: GameKey, source: "gift" | "tiebreak" = "gift", liveId?: string | null) {
+  const play = await prisma.chestPlay.create({ data: { game, customerId, name, source, sourceKey: `${HAND}${randomUUID()}`, liveId: liveId === undefined ? await liveNow() : liveId, code: newCode() }, select: { id: true } });
   return play.id;
 }
 export const dropFree = (playIds: number[]) => prisma.chestPlay.updateMany({ where: { id: { in: playIds }, sourceKey: { startsWith: HAND }, tableId: null, status: "READY" }, data: { voidedAt: new Date() } });
@@ -181,7 +185,7 @@ async function saveSeats(table: GameTable, seats: Seat[]) {
 
 export async function startTable(id: unknown) {
   const table = await waiting(id);
-  if (!table.test && (await prisma.gameTable.count({ where: { status: "PLAYING", test: false } }))) throw new ChestError("Ya hay un juego en curso. Se juega uno a la vez.");
+  if (!table.test && table.mode !== GUEST_MODE && (await prisma.gameTable.count({ where: { ...STREAM_TABLES, status: "PLAYING" } }))) throw new ChestError("Ya hay un juego en curso. Se juega uno a la vez.");
   if (!isSolo(table)) return startRoom(table.key, await currentRules(table));
   const [seat] = readSeats(table.seats);
   if (!seat) throw new ChestError("Todavía no hay nadie en esa mesa.");
@@ -272,9 +276,10 @@ export async function nameSeat(tableId: unknown, place: unknown, who: { customer
 
 /** Va a empezar con estos lugares: se gastan sus fichas. Repetirlo no hace nada. */
 export async function beginTable(id: number, present: string[]) {
-  const liveId = await liveNow();
+  const live = await liveNow();
   await prisma.$transaction(async (tx) => {
     const table = await tx.gameTable.findUnique({ where: { id } });
+    const liveId = table?.mode === GUEST_MODE ? null : live;
     if (table?.status === "PLAYING") return;
     if (table?.status !== "WAITING") throw new ChestError("Esa mesa se canceló.");
     const all = readSeats(table.seats);
@@ -394,6 +399,11 @@ export async function tidy(table: GameTable, room: Awaited<ReturnType<typeof rea
     else if (room ? room.status === "cancelled" : Date.now() - (table.startedAt ?? table.createdAt).getTime() > STUCK_MS) await drop(table);
     else return false;
     return true;
+  }
+  // A los invitados se les espera horas: si Cloudflare ya olvidó su sala, se vuelve a armar.
+  if (!room && table.mode === GUEST_MODE && Date.now() - table.createdAt.getTime() < GUEST_MS) {
+    await arm(table, readSeats(table.seats));
+    return false;
   }
   if (room?.status === "cancelled" || (!room && Date.now() - table.createdAt.getTime() > ARMING_MS)) {
     await drop(table);

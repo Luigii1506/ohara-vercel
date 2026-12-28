@@ -26,10 +26,13 @@ export function GameTurnProvider({ children }: { children: ReactNode }) {
   // En /juegos la página ya lo dice en grande.
   const away = !isActive(pathname, "juegos");
   const sign = useSign(away);
-  const { me } = useMe(away && Boolean(sign?.on), 20_000);
+  // Con invitados a una sala privada también se pregunta, por si es uno de ellos.
+  const { me } = useMe(away && Boolean(sign?.on || sign?.guests), sign?.on ? 20_000 : 60_000);
   const pending = usePendingRewards();
   const open = away && Boolean(sign?.on);
-  const table = open ? (me?.sala?.table ?? null) : null;
+  const mine = away ? (me?.sala?.table ?? null) : null;
+  // La sala privada del admin no le avisa a él mismo hasta que ya se juega.
+  const table = mine && (mine.playing || mine.invited !== "host") ? mine : null;
   const called = Boolean(table);
   // «¡Te toca!» también con la pestaña en otra cosa: vibra y cambia su título.
   useEffect(() => {

@@ -1,0 +1,238 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Eye, Loader2, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { levelName } from "@/components/juegos/GameShowcase";
+import { Avatar } from "@/components/juegos/NameEntry";
+import { InviteModal } from "@/components/juegos/invita/InviteModal";
+import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
+import { Badge, Button, IconButton } from "@/components/oh";
+import type { GuestRoom } from "@/lib/chests/invita";
+import { GAMES, SEAT_COLORS, type GameOptions } from "@/lib/chests/rules";
+import { cn } from "@/lib/utils";
+
+/**
+ * «Invita a jugar» (dueño 2026-12-27), solo para un ADMIN y con o sin live: hace su sala, busca a quien quiera y ve quién va llegando. Los
+ * invitados entran solos en /juegos; él entra al tocar «Empezar» (su juego se abre primero y arranca en cuanto está adentro).
+ */
+const card = "flex flex-col gap-5 rounded-oh-card border bg-oh-surface p-5 shadow-oh-card md:p-6";
+/** Lo que se espera a que su propio juego cargue. */
+const LOAD_MS = 25_000;
+type Seat = GuestRoom["seats"][number];
+
+export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: { options: GameOptions; /** La mesa del juego abierto en esta página. */ openTable: number | null; onOpen: (href: string, table: number) => void; onShut: () => void; /** Hay otra sala: volver a preguntar quién soy y qué me toca. */ onChange: () => void }) {
+  const { tx, lang } = useI18n();
+  const state = useGuestRoom();
+  const { board, busy, error, setError, act, look } = state;
+  const [editing, setEditing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const opened = useRef(openTable);
+  opened.current = openTable;
+  const roomId = board?.room?.id ?? null;
+  const change = useRef(onChange);
+  change.current = onChange;
+  useEffect(() => void change.current(), [roomId]);
+  if (!board) return null;
+  const { room } = board;
+  const modal = <InviteModal open={editing} room={room} state={state} options={options} onClose={() => setEditing(false)} />;
+
+  if (!room)
+    return (
+      <section className={cn(card, "border-oh-border")} aria-labelledby="invita">
+        <div className="flex flex-col gap-1">
+          <h2 id="invita" className="font-oh-display text-2xl text-oh-heading">
+            {tx("Invita a jugar", "Invite to play")}
+          </h2>
+          <p className="text-[15px] text-oh-subtle">{tx("Haz una sala privada con quien quieras, aunque no haya live. No gasta fichas ni da Berries.", "Set up a private room with anyone, even off air. It uses no tickets and gives no Berries.")}</p>
+        </div>
+        <Button size="lg" onClick={() => setEditing(true)}>
+          <Plus className="h-5 w-5" aria-hidden />
+          {tx("Invitar a alguien", "Invite someone")}
+        </Button>
+        {modal}
+      </section>
+    );
+
+  const { min } = GAMES[room.game].table!;
+  const guests = room.seats.filter((s) => !s.me);
+  const here = guests.filter((s) => s.state === "ready").length;
+  const count = here + (room.plays ? 1 : 0);
+  const people = room.seats.map((s) => s.customerId);
+  const winner = room.seats.find((s) => s.place === 1);
+  const set = (body: Record<string, unknown>) => act({ op: "set", game: room.game, level: room.level, ...body });
+
+  const start = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      if (room.plays && room.href) {
+        onOpen(room.href, room.id);
+        const until = Date.now() + LOAD_MS;
+        for (;;) {
+          await new Promise((done) => window.setTimeout(done, 600));
+          // Lo cerró antes de empezar.
+          if (opened.current !== room.id) return;
+          const now = (await look().catch(() => null))?.room;
+          if (now && (now.id !== room.id || now.status !== "WAITING")) return;
+          if (now?.seats.some((s) => s.me && s.state === "ready")) break;
+          if (Date.now() > until) {
+            onShut();
+            return setError(tx("Tu juego no terminó de cargar. Intenta otra vez.", "Your game didn’t finish loading. Try again."));
+          }
+        }
+      }
+      if (!(await act({ op: "start", id: room.id })) && room.plays) onShut();
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  return (
+    <section className={cn(card, "border-oh-gold")} aria-labelledby="invita">
+      <div className="flex items-center gap-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={GAMES[room.game].cover} alt="" width={960} height={540} className="aspect-[16/10] w-24 shrink-0 rounded-oh-control object-cover" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h2 id="invita" className="font-oh-display text-xl leading-tight text-oh-heading">
+            {GAMES[room.game].name[lang]}
+          </h2>
+          <p className="text-sm text-oh-subtle">
+            {tx("Tu sala privada", "Your private room")}
+            {room.level === null ? null : ` · ${levelName(room.level, lang)}`}
+          </p>
+        </div>
+        {room.status === "DONE" ? (
+          <IconButton tone="ghost" aria-label={tx("Cerrar la sala", "Close the room")} disabled={busy} onClick={() => void act({ op: "close", id: room.id })}>
+            <X className="h-5 w-5" aria-hidden />
+          </IconButton>
+        ) : room.status === "WAITING" ? (
+          <IconButton aria-label={tx("Cambiar juego o gente", "Change game or people")} disabled={busy || starting} onClick={() => setEditing(true)}>
+            <SlidersHorizontal className="h-5 w-5" aria-hidden />
+          </IconButton>
+        ) : null}
+      </div>
+      {room.status === "DONE" ? <p className="font-oh-display text-2xl text-oh-heading">{winner ? tx(`Ganó ${winner.name}`, `${winner.name} won`) : tx("Nadie ganó", "Nobody won")}</p> : null}
+      <ul className="flex flex-col divide-y divide-oh-border border-y border-oh-border">
+        {room.seats.map((s) => (
+          <SeatRow key={s.customerId} seat={s} room={room} disabled={busy || starting} onRemove={room.seats.length > 1 && guests.length > (s.me ? 0 : 1) ? () => void set({ id: room.id, people: people.filter((id) => id !== s.customerId) }) : null} />
+        ))}
+        {room.status === "WAITING" && room.seats.length < room.size ? (
+          <li>
+            <button type="button" disabled={busy || starting} onClick={() => setEditing(true)} className="flex h-14 w-full items-center gap-3 text-left text-[15px] font-semibold text-oh-heading hover:underline disabled:opacity-45">
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-oh-border-strong">
+                <Plus className="h-5 w-5" aria-hidden />
+              </span>
+              {tx("Invitar a alguien más", "Invite someone else")}
+            </button>
+          </li>
+        ) : null}
+      </ul>
+      {error || room.error ? (
+        <p role="alert" className="text-sm font-medium text-oh-live">
+          {error ?? room.error}
+        </p>
+      ) : null}
+      {room.status === "WAITING" ? (
+        <div className="flex flex-col gap-2">
+          <Button size="lg" disabled={busy || starting || count < min} onClick={() => void start()}>
+            {starting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : count < min ? null : <Play className="h-5 w-5 fill-current" aria-hidden />}
+            {count < min ? tx("Esperando a que entren…", "Waiting for them to join…") : here < guests.length ? tx(`Empezar con ${count}`, `Start with ${count}`) : tx("Empezar", "Start")}
+          </Button>
+          <SureButton label={tx("Cancelar sala", "Cancel room")} sure={tx("Sí, cancelar", "Yes, cancel")} disabled={busy || starting} onSure={() => void act({ op: "close", id: room.id })} />
+        </div>
+      ) : room.status === "PLAYING" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Button size="lg" className="col-span-2" onClick={() => onOpen(room.href!, room.id)}>
+            {room.plays ? <Play className="h-5 w-5 fill-current" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}
+            {room.plays ? tx("Seguir jugando", "Keep playing") : tx("Ver la partida", "Watch the game")}
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void act({ op: "pause", id: room.id, stop: !room.paused })}>
+            {room.paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
+            {room.paused ? tx("Reanudar", "Resume") : tx("Pausar", "Pause")}
+          </Button>
+          <SureButton label={tx("Terminar", "End")} sure={tx("Sí, terminar", "Yes, end it")} disabled={busy} onSure={() => void act({ op: "close", id: room.id })} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <Button size="lg" disabled={busy} onClick={() => void set({ people })}>
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <RotateCcw className="h-5 w-5" aria-hidden />}
+            {tx("Otra vez", "Play again")}
+          </Button>
+          <Button size="lg" variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
+            {tx("Otro juego", "Another game")}
+          </Button>
+        </div>
+      )}
+      {modal}
+    </section>
+  );
+}
+
+function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRoom; disabled: boolean; onRemove: (() => void) | null }) {
+  const { tx, lang } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const waiting = room.status === "WAITING";
+  const copy = async () => {
+    const game = GAMES[room.game].name[lang];
+    const text = tx(
+      `¡Te invito a jugar «${game}»! 🎮\nEntra a https://www.oharatcg.com/jugar y escribe tu usuario: ${seat.name}`,
+      `Come play “${game}” with me! 🎮\nGo to https://www.oharatcg.com/jugar and type your username: ${seat.name}`,
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt(tx("Copia la invitación", "Copy the invitation"), text);
+    }
+  };
+  const status = seat.me
+    ? null
+    : seat.state === "ready"
+      ? { tone: "ok" as const, text: tx("Listo", "Ready") }
+      : seat.state === "inside"
+        ? { tone: "warn" as const, text: tx("Entrando", "Joining") }
+        : seat.state === "away"
+          ? { tone: "warn" as const, text: tx("Se salió", "Stepped out") }
+          : { tone: "neutral" as const, text: tx("No ha llegado", "Not here yet") };
+  return (
+    <li className="flex min-h-[64px] items-center gap-3 py-2">
+      <Avatar name={seat.name} src={seat.avatarUrl} className="h-10 w-10 ring-2 ring-offset-2 ring-offset-oh-surface [--tw-ring-color:var(--lugar)]" style={{ "--lugar": SEAT_COLORS[seat.color] } as React.CSSProperties} />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <span className="max-w-full truncate text-[15px] font-semibold text-oh-heading">
+          {seat.name}
+          {seat.me ? <span className="font-normal text-oh-subtle"> · {tx("tú", "you")}</span> : null}
+        </span>
+        {status && room.status !== "DONE" ? <Badge tone={status.tone}>{status.text}</Badge> : null}
+      </div>
+      {room.status === "DONE" && seat.place ? <span className="font-oh-display text-xl tabular-nums text-oh-heading">{tx(`${seat.place}.º`, `#${seat.place}`)}</span> : null}
+      {waiting && !seat.me && seat.state === "none" ? (
+        <Button variant="secondary" size="sm" className="h-10" onClick={() => void copy()}>
+          {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+          {copied ? tx("Copiada", "Copied") : tx("Invitación", "Invite")}
+        </Button>
+      ) : null}
+      {waiting && onRemove ? (
+        <IconButton tone="ghost" size="sm" className="h-10 w-10" disabled={disabled} aria-label={tx(`Quitar a ${seat.name}`, `Remove ${seat.name}`)} onClick={onRemove}>
+          <X className="h-4 w-4" aria-hidden />
+        </IconButton>
+      ) : null}
+    </li>
+  );
+}
+
+/** Pide un segundo toque: hay gente adentro. */
+function SureButton({ label, sure, disabled, onSure }: { label: string; sure: string; disabled: boolean; onSure: () => void }) {
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = window.setTimeout(() => setAsking(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [asking]);
+  return (
+    <Button variant="secondary" disabled={disabled} className={cn(asking && "border-oh-live text-oh-live")} onClick={() => (asking ? (setAsking(false), onSure()) : setAsking(true))}>
+      {asking ? sure : label}
+    </Button>
+  );
+}

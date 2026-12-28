@@ -3,6 +3,7 @@ import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { goodFicha, issueFichas, voidCancelledPlays } from "@/lib/chests/fichas";
+import { hostKey, openGuests } from "@/lib/chests/guests";
 import { showNotice, syncOffer } from "@/lib/chests/notice";
 import { syncObs } from "@/lib/chests/obs";
 import { liveNow } from "@/lib/chests/onair";
@@ -10,7 +11,7 @@ import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mes
 import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
-import { FICHA_SOURCES, GAMES, gameOf, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, gameOf, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
@@ -28,6 +29,7 @@ import { getVipMatcher } from "@/lib/live-stream/vips";
  *   · A las mesas solo entra quien ya está adentro. Quien no ha llegado no detiene a nadie y conserva su lugar en la fila: si llega antes de
  *     «Empezar» recupera su asiento y el último pasa a la mesa que sigue.
  *   · La mesa que se está llenando es una `GameTable` WAITING (sale de la lista del dueño, lib/chests/plan.ts); las que siguen solo se calculan.
+ *   · La sala privada de un admin (lib/chests/invita.ts) no pasa por aquí: solo se cuela en `mySala`, para que el invitado entre.
  *   · Se juega UNA a la vez, para el stream. Juego rápido: una mesa fuera de la lista que entra antes que todas y no mueve a las demás.
  *
  * `syncSala` pone todo al día. Lo llaman la fila de compras, el worker (alguien entró o se fue), cada cosa que hace el dueño y su pantalla.
@@ -104,14 +106,16 @@ async function salaLine(liveId: string | null, current: GameTable | null, presen
 const FILA = { status: "WAITING", test: false, mode: "fila" };
 
 async function compute() {
-  const [sala, liveId, open, presence] = await Promise.all([
+  const [sala, liveId, open, guests, presence] = await Promise.all([
     readSala(),
     liveNow(),
-    prisma.gameTable.findMany({ where: { test: false, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "asc" } }),
+    prisma.gameTable.findMany({ where: { ...STREAM_TABLES, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "asc" } }),
+    // Las salas privadas van aparte: no son del live ni mueven la fila.
+    openGuests(),
     readPresence(),
   ]);
   const current = open.find((t) => t.status === "WAITING" && t.mode === "fila") ?? null;
-  const [line, before] = await Promise.all([salaLine(liveId, current, presence), prisma.gameTable.count({ where: { liveId, test: false, status: { in: ["PLAYING", "DONE"] }, startedAt: { not: null } } })]);
+  const [line, before] = await Promise.all([salaLine(liveId, current, presence), prisma.gameTable.count({ where: { ...STREAM_TABLES, liveId, status: { in: ["PLAYING", "DONE"] }, startedAt: { not: null } } })]);
   // Una vez por ficha: la segunda vuelta de alguien va detrás de la primera de todos.
   const turns = line
     .filter((t) => t.here && !sala.rest.includes(t.customerId))
@@ -119,7 +123,7 @@ async function compute() {
     .sort((a, b) => a.round - b.round || a.at - b.at || a.id - b.id)
     .map((t) => t.id);
   const seats = current ? readSeats(current.seats) : [];
-  return { sala, liveId, open, current, seats, presence, line, turns, before };
+  return { sala, liveId, open, guests, current, seats, presence, line, turns, before };
 }
 type Now = Awaited<ReturnType<typeof compute>>;
 
@@ -168,7 +172,7 @@ async function fill(now: Now, change: { fixed?: number[]; out?: number[] } = {})
   }
 }
 
-async function personOf(rawId: unknown): Promise<Person> {
+export async function personOf(rawId: unknown): Promise<Person> {
   const id = await liveCustomerId(Math.floor(Number(rawId)) || 0);
   const person = id ? await prisma.customer.findUnique({ where: { id }, select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } } }) : null;
   if (!person) throw new ChestError("Esa persona ya no está en Clientes.");
@@ -191,7 +195,7 @@ async function takeNext() {
   return taken.table ? taken.fixed : [];
 }
 
-async function createTable(tx: Prisma.TransactionClient, mesa: Pick<PlanMesa, "game" | "size" | "level"> & { own?: MesaOwn; mode: string; liveId: string | null; mesaId?: string; skipped?: number[]; free?: boolean }) {
+export async function createTable(tx: Prisma.TransactionClient, mesa: Pick<PlanMesa, "game" | "size" | "level"> & { own?: MesaOwn; mode: string; liveId: string | null; mesaId?: string; skipped?: number[]; free?: boolean }) {
   const { game, size, level, own = {}, mode, liveId, mesaId, skipped = [], free = false } = mesa;
   return tx.gameTable.create({ data: { key: newKey(), game, size, level, own: json(own), mode, liveId, mesaId, skipped, free, seats: [], berries: json(await berriesOf(tx, { game, own, free })) } });
 }
@@ -222,7 +226,7 @@ async function tell() {
   const now = await compute();
   shared = { at: Date.now(), value: Promise.resolve(now) };
   const all = places(now);
-  const what = [now.sala.open, now.before, now.open.map((t) => [t.id, t.status, t.seats]), now.sala.mesas.map((m, i) => [m.game, all.next[i]]), now.line.map((t) => [t.customerId, t.fichas])];
+  const what = [now.sala.open, now.before, [...now.open, ...now.guests].map((t) => [t.id, t.status, t.seats]), now.sala.mesas.map((m, i) => [m.game, all.next[i]]), now.line.map((t) => [t.customerId, t.fichas])];
   const offer = offerOf(now);
   await Promise.all([
     pingLobby(createHash("sha1").update(JSON.stringify(what)).digest("base64url")),
@@ -258,7 +262,7 @@ export async function openSala() {
 /** Se acabaron los juegos (o el live): se van las mesas que esperan y nadie pierde su ficha. La que se está jugando termina. */
 export async function closeSala() {
   await changeSala((sala) => ({ ...sala, open: false, rest: [] }));
-  for (const table of await prisma.gameTable.findMany({ where: { status: "WAITING", test: false } })) await dropWaiting(table);
+  for (const table of await prisma.gameTable.findMany({ where: { ...STREAM_TABLES, status: "WAITING" } })) await dropWaiting(table);
   await syncSala();
 }
 
@@ -415,7 +419,7 @@ export async function takeOut(ref: unknown, rawId: unknown, back = false) {
 export async function restPerson(rawId: unknown, on: boolean) {
   const id = Math.floor(Number(rawId)) || 0;
   if (on)
-    for (const table of await prisma.gameTable.findMany({ where: { status: "WAITING", test: false, mode: { not: "fila" } } }))
+    for (const table of await prisma.gameTable.findMany({ where: { status: "WAITING", test: false, mode: { notIn: ["fila", GUEST_MODE] } } }))
       if (readSeats(table.seats).some((s) => s.customerId === id)) await leaveQuick(table.id, id);
   await rearrange((_at, hand) => (on ? unpin(hand, id) : hand), (ids) => [...ids.filter((x) => x !== id), ...(on ? [id] : [])]);
   await syncSala();
@@ -458,7 +462,7 @@ export async function tiebreak(rawGame: unknown, people: unknown) {
 export async function joinQuick(tableId: number, customerId: number, sync = true, source: "gift" | "tiebreak" = "gift", /** Lo pone el dueño: sin fichas juega de regalo. */ byHand = false) {
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const table = await waiting(tableId);
-    if (table.mode === "fila" || table.test) throw new ChestError("Esa mesa no es de juego rápido.");
+    if (table.mode === "fila" || table.mode === GUEST_MODE || table.test) throw new ChestError("Esa mesa no es de juego rápido.");
     const seats = readSeats(table.seats);
     if (seats.some((s) => s.customerId === customerId)) return;
     const color = Array.from({ length: table.size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c));
@@ -505,7 +509,7 @@ export type MySala = {
   open: boolean;
   fichas: number;
   /** Entra aquí ya. `playing` = ya empezó. */
-  table: { id: number; game: GameKey; href: string; playing: boolean } | null;
+  table: { id: number; game: GameKey; href: string; playing: boolean; /** Es una sala privada: lo invitaron (`guest`) o es la suya (`host`). */ invited: "guest" | "host" | null } | null;
   /** Juego de una persona: es suyo en cuanto Ohara lo empiece. */
   soon: GameKey | null;
   /** La mesa que le toca, si todavía no se está llenando. */
@@ -517,11 +521,15 @@ export type MySala = {
   quick: { id: number; game: GameKey; size: number; left: number; free: boolean } | null;
 };
 
-export async function mySala(customerId: number, own = false): Promise<MySala> {
+/** `userId` = su cuenta de Ohara: así se sabe si la sala privada es la suya. */
+export async function mySala(customerId: number, own = false, userId: number | null = null): Promise<MySala> {
   const now = await sharedNow();
-  const mine = now.open
+  // Entre lo que espera, primero lo del live: la invitación no se va.
+  const mine = [...now.open, ...now.guests]
     .flatMap((t) => readSeats(t.seats).filter((s) => s.customerId === customerId).map((s) => ({ t, s })))
-    .sort((a, b) => Number(b.t.status === "PLAYING") - Number(a.t.status === "PLAYING") || Number(a.t.mode === "fila") - Number(b.t.mode === "fila"))[0];
+    .sort((a, b) => Number(b.t.status === "PLAYING") - Number(a.t.status === "PLAYING") || Number(a.t.mode === GUEST_MODE) - Number(b.t.mode === GUEST_MODE) || Number(a.t.mode === "fila") - Number(b.t.mode === "fila"))[0];
+  const invited = mine?.t.mode !== GUEST_MODE ? null : userId !== null && mine.t.mesaId === hostKey(userId) ? "host" : "guest";
+  if (mine && invited) await keepRoom(mine.t);
   const playing = mine?.t.status === "PLAYING";
   const solo = mine ? !isTableGame(gameOf(mine.t.game)) : false;
   const play = mine && solo && playing ? await prisma.chestPlay.findUnique({ where: { id: mine.s.playId! }, select: { code: true, status: true } }) : null;
@@ -535,13 +543,22 @@ export async function mySala(customerId: number, own = false): Promise<MySala> {
   return {
     open: now.sala.open || now.open.length > 0,
     fichas: now.line.find((t) => t.customerId === customerId)?.fichas ?? 0,
-    table: mine && !solo ? { id: mine.t.id, game: gameOf(mine.t.game), href: tableHref(gameOf(mine.t.game), roomToken(mine.t.key, mine.s.k, { own })), playing } : play ? { id: mine!.t.id, game: gameOf(mine!.t.game), href: playHref({ game: gameOf(mine!.t.game), code: play.code }), playing: true } : null,
+    table: mine && !solo ? { id: mine.t.id, game: gameOf(mine.t.game), href: tableHref(gameOf(mine.t.game), roomToken(mine.t.key, mine.s.k, { own })), playing, invited } : play ? { id: mine!.t.id, game: gameOf(mine!.t.game), href: playHref({ game: gameOf(mine!.t.game), code: play.code }), playing: true, invited: null } : null,
     soon: mine && solo && !playing ? gameOf(mine.t.game) : null,
     next: now.sala.open && at >= 0 ? { number: now.before + waits + at + 1, game: now.sala.mesas[at].game } : null,
     ahead: ahead < 0 ? null : ahead,
     rest,
     quick: offer && !mine ? { id: offer.id, game: gameOf(offer.game), size: offer.size, left: offer.size - readSeats(offer.seats).length, free: offer.free } : null,
   };
+}
+
+const KEEP_MS = 3600_000;
+const kept = new Map<number, number>();
+/** Un invitado puede llegar horas después, y Cloudflare olvida una sala sin nadie a las 2: antes de mandarlo se vuelve a armar. */
+async function keepRoom(table: GameTable) {
+  if (table.status !== "WAITING" || Date.now() - table.createdAt.getTime() < KEEP_MS || Date.now() - (kept.get(table.id) ?? 0) < 60_000) return;
+  kept.set(table.id, Date.now());
+  await tidy(table, await readRoom(table.key)).catch(ignore("sala privada"));
 }
 
 const TEST_MS = 2 * 3600_000;
@@ -567,7 +584,7 @@ export async function salaBoard() {
   }
   const since = new Date(Date.now() - TEST_MS);
   const [last, tests] = await Promise.all([
-    prisma.gameTable.findFirst({ where: { test: false, status: "DONE", liveId: now.liveId, endedAt: { gte: since } }, orderBy: { endedAt: "desc" } }),
+    prisma.gameTable.findFirst({ where: { ...STREAM_TABLES, status: "DONE", liveId: now.liveId, endedAt: { gte: since } }, orderBy: { endedAt: "desc" } }),
     prisma.gameTable.findMany({ where: { test: true, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "desc" }, take: 1 }),
   ]);
   const shown = [...now.open, ...(last ? [last] : []), ...tests];

@@ -20,8 +20,10 @@ export function SalaCard({ sala }: { sala: MySala }) {
     return (
       <section className={cn(box, "border-oh-gold bg-oh-gold-soft")} aria-live="polite">
         <div className="flex flex-col gap-1">
-          <h2 className="font-oh-display text-3xl text-oh-heading">{table.playing ? tx("Tu juego ya empezó", "Your game has started") : tx("¡Te toca!", "Your turn!")}</h2>
-          <p className="text-[15px] text-oh-subtle">«{GAMES[table.game].name[lang]}»</p>
+          <h2 className="font-oh-display text-3xl text-oh-heading">{table.playing ? tx("Tu juego ya empezó", "Your game has started") : table.invited ? tx("Ohara te invitó a jugar", "Ohara invited you to play") : tx("¡Te toca!", "Your turn!")}</h2>
+          <p className="text-[15px] text-oh-subtle">
+            «{GAMES[table.game].name[lang]}»{table.invited ? tx(" · Gratis, no usa fichas", " · Free, no tickets needed") : ""}
+          </p>
         </div>
         {/* <a>, no <Link>: el juego es una página aparte (public/juegos/). */}
         <a href={table.href} className={cn(btnInk, "h-14 text-lg")}>

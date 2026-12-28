@@ -16,9 +16,11 @@ import {
   withLevel,
   type ChestModel,
   type GameKey,
+  type GameLevel,
   type GameOptions,
   type PrizeLevel,
 } from "@/lib/chests/rules";
+import type { Lang } from "@/lib/i18n/lang";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,6 +33,8 @@ export type AdminDemo = { model: ChestModel; prizeLevel: PrizeLevel; options: Ga
 
 const LEVEL_EN = ["Classic", "Easy", "Normal", "Hard", "Extreme"] as const;
 const LEVEL_ES = ["Clásico", "Fácil", "Normal", "Difícil", "Extremo"] as const;
+
+export const levelName = (level: GameLevel, lang: Lang) => (lang === "es" ? LEVEL_ES : LEVEL_EN)[level];
 
 export function GameShowcase({ now, admin }: { /** El que se está jugando ahorita. */ now: GameKey | null; admin: AdminDemo | null }) {
   const { tx } = useI18n();
@@ -133,7 +137,7 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
                 on ? "border-oh-primary bg-oh-primary text-oh-on-primary" : "border-oh-border-strong bg-oh-surface text-oh-ink hover:border-oh-heading",
               )}
             >
-              {(lang === "es" ? LEVEL_ES : LEVEL_EN)[option.value]}
+              {levelName(option.value, lang)}
             </button>
           );
         })}

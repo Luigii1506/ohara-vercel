@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { roomToken } from "@/lib/chests/room";
-import { CHESTS_SCENE_ID, fitGameBox, gameOf, isPlayingNow, isTableGame, readOnAir, type ChestsOnAir } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, STREAM_TABLES, fitGameBox, gameOf, isPlayingNow, isTableGame, readOnAir, type ChestsOnAir } from "@/lib/chests/rules";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
@@ -73,7 +73,7 @@ export async function syncObs() {
   if (!overlay) return;
   const { onAir, visible, shownAt } = await readScene(overlay);
   if (!onAir.follow) return;
-  const open = await prisma.gameTable.findMany({ where: { test: false, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "asc" } });
+  const open = await prisma.gameTable.findMany({ where: { ...STREAM_TABLES, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "asc" } });
   const is = (show: Show) => visible && onAir.playId === show.playId && onAir.tableId === show.tableId;
   const playing = open.find((t) => t.status === "PLAYING");
   const show = playing ? showOf(playing) : null;

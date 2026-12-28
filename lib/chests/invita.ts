@@ -1,0 +1,167 @@
+import type { GameTable } from "@prisma/client";
+import prisma from "@/lib/prisma";
+import { whoPlays, type Who } from "@/lib/chests/door";
+import { ChestError } from "@/lib/chests/errors";
+import { hostKey } from "@/lib/chests/guests";
+import { fitLevel } from "@/lib/chests/plan";
+import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
+import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, tableHref, type GameLevel } from "@/lib/chests/rules";
+import { createTable, personOf, syncSala } from "@/lib/chests/sala";
+import { cancelTable, dropFree, freePlay, pauseTable, readSeats, reseat, seatOf, startTable, tidy, type Seat } from "@/lib/chests/tables";
+import { ensureCustomers } from "@/lib/customers";
+import { shortLabelName } from "@/lib/live-stream/orderLabel";
+
+/**
+ * La sala privada de un ADMIN (dueño 2026-12-27: «invitar a uno de mis seguidores a jugar aunque no exista el live, que no tenga que ver con las
+ * monedas»). Se hace y se maneja en /juegos, solo la ve su dueño y entra solo quien él invitó: con su cuenta o escribiendo su usuario ahí mismo.
+ *
+ *   · Es una `GameTable` normal con `mode: GUEST_MODE` y `mesaId: "u:<admin>"`: una por admin. Nadie gasta ficha y no da Berries.
+ *   · No toca nada del live: ni la fila, ni las mesas de la Sala, ni OBS, ni los resultados (`STREAM_TABLES`); se puede jugar al mismo tiempo.
+ *   · Los invitados entran solos al abrir /juegos. El admin no: se queda viendo quién llegó, y entra al tocar «Empezar».
+ */
+export type Host = { userId: number; name: string; avatarUrl: string | null; /** La llave de su teléfono en los juegos. */ key: unknown };
+
+/** Con qué cliente juega el admin: el mismo con el que ya entra a los juegos o, si no tiene, el de su cuenta de Ohara. */
+async function meOf(host: Host): Promise<Pick<Who, "id" | "name" | "avatarUrl">> {
+  const who = await whoPlays(host.userId, host.key);
+  if (who) return who;
+  const key = hostKey(host.userId);
+  const id = (await ensureCustomers([{ key, label: host.name, avatarUrl: host.avatarUrl }])).get(key);
+  if (!id) throw new ChestError("No encontramos tu cuenta.");
+  const person = await guestOf(id);
+  return { id: person.customerId, name: person.name, avatarUrl: person.avatarUrl };
+}
+
+/** Quien no tiene usuario del live se ve con su nombre corto: los demás invitados no deben leer su nombre completo. */
+async function guestOf(rawId: unknown) {
+  const person = await personOf(rawId);
+  const live = await prisma.customerIdentity.count({ where: { customerId: person.customerId, OR: [{ key: { startsWith: "ps:" } }, { key: { startsWith: "tt:" } }] } });
+  return live ? person : { ...person, name: shortLabelName(person.name) ?? person.name };
+}
+
+const mine = (host: Host) => ({ mode: GUEST_MODE, mesaId: hostKey(host.userId) });
+async function own(host: Host, id: unknown) {
+  const table = await prisma.gameTable.findFirst({ where: { ...mine(host), id: Math.floor(Number(id)) || 0 } });
+  if (!table) throw new ChestError("Esa sala ya no existe.");
+  return table;
+}
+
+/** Invitar, sacar gente, cambiar la dificultad o el juego, y «Otra vez»: cómo queda la sala. */
+export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; people?: unknown }) {
+  if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
+  if (!isGameKey(input.game) || !isTableGame(input.game)) throw new ChestError("Elige el juego.");
+  const game = input.game;
+  const size = GAMES[game].table!.max;
+  const level = fitLevel(game, input.level);
+  const ids = Array.from(new Set((Array.isArray(input.people) ? input.people : []).slice(0, 10).map((id) => Math.floor(Number(id)) || 0).filter(Boolean)));
+  const people = new Map((await Promise.all(ids.map(guestOf))).map((p) => [p.customerId, p]));
+  if (!people.size) throw new ChestError("Invita al menos a una persona.");
+  if (people.size > size) throw new ChestError(`«${GAMES[game].name.es}» es para ${size}. Quita a alguien.`);
+
+  const open = await prisma.gameTable.findMany({ where: { ...mine(host), status: { in: ["WAITING", "PLAYING"] } } });
+  if (open.some((t) => t.status === "PLAYING")) throw new ChestError("Tu partida sigue en juego. Termínala primero.");
+  const same = open.find((t) => t.id === Number(input.id) && t.game === game) ?? null;
+  let table: GameTable;
+  if (same) table = same.level === level ? same : await prisma.gameTable.update({ where: { id: same.id }, data: { level } });
+  else table = await createTable(prisma, { game, size, level, mode: GUEST_MODE, mesaId: hostKey(host.userId), free: true, liveId: null });
+
+  const before = readSeats(table.seats);
+  const made: number[] = [];
+  try {
+    // Quien ya estaba conserva su lugar y su color; los demás toman los libres.
+    const seats: Seat[] = before.filter((s) => people.has(s.customerId!));
+    for (const person of Array.from(people.values())) {
+      if (seats.some((s) => s.customerId === person.customerId)) continue;
+      const color = Array.from({ length: size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c))!;
+      const playId = await freePlay(person.customerId, person.name, game, "gift", null);
+      made.push(playId);
+      seats.push(seatOf({ ...person, playId }, color, true));
+    }
+    await reseat(table, seats);
+  } catch (error) {
+    if (same) await dropFree(made);
+    else {
+      await cancelTable(table.id).catch(() => null);
+      await dropFree(made);
+    }
+    throw error;
+  }
+  for (const old of open) if (old.id !== table.id) await cancelTable(old.id).catch((error) => console.error("[juegos] sala privada", error));
+  await syncSala();
+}
+
+export async function startGuestRoom(host: Host, id: unknown) {
+  await startTable((await own(host, id)).id);
+  await syncSala();
+}
+export const pauseGuestRoom = async (host: Host, id: unknown, stop: boolean) => pauseTable((await own(host, id)).id, stop);
+/** Cancelarla, terminarla a media partida o, si ya se jugó, quitarla de la vista. */
+export async function closeGuestRoom(host: Host, id: unknown) {
+  const table = await own(host, id);
+  if (table.status === "WAITING" || table.status === "PLAYING") await cancelTable(table.id);
+  else await prisma.gameTable.updateMany({ where: { ...mine(host), status: { in: ["DONE", "CANCELLED"] } }, data: { mesaId: null } });
+  await syncSala();
+}
+
+/** Cuánto se queda a la vista la que ya terminó, para «Otra vez». */
+const DONE_MS = 2 * 3600_000;
+
+export async function guestRoom(host: Host) {
+  const [me, found] = await Promise.all([
+    meOf(host),
+    // Siempre la última: al cancelarla no debe regresar el resultado de una anterior.
+    prisma.gameTable.findFirst({ where: mine(host), orderBy: { id: "desc" } }),
+  ]);
+  const base = { me: { customerId: me.id, name: me.name, avatarUrl: me.avatarUrl }, room: null };
+  if (!found || found.status === "CANCELLED" || (found.status === "DONE" && Date.now() - (found.endedAt ?? found.createdAt).getTime() > DONE_MS)) return base;
+  // Nadie llegó en horas: se olvida sola.
+  if (found.status === "WAITING" && Date.now() - found.createdAt.getTime() > GUEST_MS) {
+    await cancelTable(found.id).catch(() => null);
+    return base;
+  }
+  const running = found.status !== "DONE";
+  let [state, presence] = await Promise.all([running ? readRoom(found.key) : null, readPresence()]);
+  if (running) {
+    const moved = await tidy(found, state).catch((error) => (console.error("[juegos] sala privada", error), false));
+    if (moved || !state) state = await readRoom(found.key);
+  }
+  const table = await prisma.gameTable.findUniqueOrThrow({ where: { id: found.id } });
+  if (table.status === "CANCELLED") return base;
+  const game = gameOf(table.game);
+  const room = state && state !== "down" ? state : null;
+  const own = readSeats(table.seats).find((s) => s.customerId === me.id);
+  return {
+    ...base,
+    room: {
+      id: table.id,
+      game,
+      size: table.size,
+      level: table.level as GameLevel | null,
+      status: table.status as "WAITING" | "PLAYING" | "DONE",
+      error: room?.error ?? (state === "down" ? "Las mesas no contestan." : null),
+      paused: Boolean(room?.pausedAt),
+      /** A dónde entra el admin: a su lugar o, si no juega, a ver. */
+      href: running ? tableHref(game, own ? roomToken(table.key, own.k, { own: true }) : roomToken(table.key)) : null,
+      plays: Boolean(own),
+      seats: readSeats(table.seats)
+        .map((s, i) => {
+          const there = room?.seats[i];
+          const id = s.customerId!;
+          return {
+            customerId: id,
+            name: s.name,
+            avatarUrl: s.avatarUrl,
+            color: s.color,
+            me: id === me.id,
+            /** Con el juego abierto · se salió un momento · en /juegos, a punto de entrar · todavía no llega. */
+            state: there?.here ? ("ready" as const) : there?.taken ? ("away" as const) : presence?.here.has(id) ? ("inside" as const) : ("none" as const),
+            place: s.place,
+          };
+        })
+        .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || a.color - b.color),
+    },
+  };
+}
+export type GuestBoard = Awaited<ReturnType<typeof guestRoom>>;
+export type GuestRoom = NonNullable<GuestBoard["room"]>;
+

@@ -1,6 +1,6 @@
 import type { GameTable } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { GAMES, gameOf } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, gameOf } from "@/lib/chests/rules";
 import { messageFor } from "@/lib/push/rules";
 import { deliver, pushConfigured, PUSH_TARGET_SELECT, type PushTarget } from "@/lib/push/send";
 import { getPushSettings } from "@/lib/push/settings";
@@ -12,8 +12,10 @@ import { getPushSettings } from "@/lib/push/settings";
  */
 
 const TTL_S = 10 * 60;
+/** Una invitación a una sala privada espera: no es del live. */
+const GUEST_TTL_S = 2 * 3600;
 
-export async function notifyTurn(table: Pick<GameTable, "id" | "game">, customerIds: number[]) {
+export async function notifyTurn(table: Pick<GameTable, "id" | "game" | "mode" | "mesaId">, customerIds: number[]) {
   if (!pushConfigured() || !customerIds.length || !(await getPushSettings()).game.enabled) return;
   const identities = await prisma.customerIdentity.findMany({ where: { customerId: { in: customerIds }, key: { startsWith: "u:" } }, select: { key: true, customerId: true } });
   const customerOfUser = new Map(identities.map((i) => [Number(i.key.slice(2)), i.customerId]));
@@ -23,6 +25,7 @@ export async function notifyTurn(table: Pick<GameTable, "id" | "game">, customer
   });
   const byCustomer = new Map<number, PushTarget[]>();
   for (const { customerId, ...target } of subs) {
+    if (table.mode === GUEST_MODE && table.mesaId === `u:${target.userId}`) continue; // él hizo la sala
     const who = customerOfUser.get(target.userId ?? 0) ?? customerId!;
     byCustomer.set(who, [...(byCustomer.get(who) ?? []), target]);
   }
@@ -34,14 +37,22 @@ export async function notifyTurn(table: Pick<GameTable, "id" | "game">, customer
   }
   if (!targets.length) return;
   const game = GAMES[gameOf(table.game)].name;
-  const message = {
-    title: "¡Te toca! 🎮",
-    body: `Ya tienes lugar en «${game.es}». Entra: Ohara la empieza en un momento.`,
-    titleEn: "Your turn! 🎮",
-    bodyEn: `You have a spot in “${game.en}”. Jump in: Ohara starts it in a moment.`,
-  };
+  const guest = table.mode === GUEST_MODE;
+  const message = guest
+    ? {
+        title: "Ohara te invitó a jugar 🎮",
+        body: `«${game.es}», gratis. Entra y espera ahí: Ohara la empieza cuando lleguen.`,
+        titleEn: "Ohara invited you to play 🎮",
+        bodyEn: `“${game.en}”, free. Jump in and wait there: Ohara starts it once you’re all in.`,
+      }
+    : {
+        title: "¡Te toca! 🎮",
+        body: `Ya tienes lugar en «${game.es}». Entra: Ohara la empieza en un momento.`,
+        titleEn: "Your turn! 🎮",
+        bodyEn: `You have a spot in “${game.en}”. Jump in: Ohara starts it in a moment.`,
+      };
   const campaign = await prisma.pushCampaign.create({ data: { kind: "game", ...message, url: "/juegos", audience: "game", targeted: targets.length } });
-  const result = await deliver(campaign.id, targets, (target) => ({ ...messageFor(target.lang, message), url: "/juegos", tag: "juego" }), { ttlSec: TTL_S, urgency: "high", topic: "juego" });
+  const result = await deliver(campaign.id, targets, (target) => ({ ...messageFor(target.lang, message), url: "/juegos", tag: "juego" }), { ttlSec: guest ? GUEST_TTL_S : TTL_S, urgency: "high", topic: "juego" });
   await prisma.pushCampaign.update({ where: { id: campaign.id }, data: { ...result, status: "sent", finishedAt: new Date() } });
 }
 

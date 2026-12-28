@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-config";
 import {
+  acceptColonia,
   batchShipments,
   BoardError,
+  confirmAddress,
+  findMissingColonias,
+  undoColonia,
   createDirectShipment,
   fillShipment,
   loadAddressDoctor,
@@ -44,9 +48,13 @@ import { loadCustomsLog } from "@/lib/shipping/customs";
  *  POST op=packages { presets?, products? }             Mis paquetes / Mis productos (contenido)
  *  POST op=save_address { customerId, address }          el dueño corrige/completa su dirección (sin hacer guía)
  *  POST op=use_address { customerId, use, address? }      cuál dirección usan sus guías: palmstreet | saved | owner
+ *  POST op=confirm_address { customerId }               «Sí, es esta»: la de la guía es la buena (deja de preguntar)
+ *  POST op=find_colonias  { customerIds }              busca la colonia que falta (máx. 4; pone solo las de certeza alta)
+ *  POST op=accept_colonia { customerId, colonia }      acepta la propuesta · op=undo_colonia { customerId } la quita
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+/** Buscar colonias en Google Maps tarda. */
+export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("view") === "packages") {
@@ -116,11 +124,19 @@ export async function POST(request: NextRequest) {
         const result = await chooseCustomerAddress({ customerId: body.customerId, use: body.use, address: body.address });
         return NextResponse.json(result, { status: result.ok ? 200 : 422 });
       }
+      case "find_colonias":
+        return NextResponse.json({ ok: true, ...(await findMissingColonias(body.customerIds)) });
+      case "confirm_address":
+        return NextResponse.json(await confirmAddress({ customerId: body.customerId, seen: body.seen }));
+      case "accept_colonia":
+        return NextResponse.json(await acceptColonia({ customerId: body.customerId, colonia: body.colonia }));
+      case "undo_colonia":
+        return NextResponse.json(await undoColonia(body.customerId));
       case "remove":
         await removeShipment(body.id);
         return NextResponse.json({ ok: true });
       case "fill":
-        return NextResponse.json({ ok: true, payload: await fillShipment(body.id) });
+        return NextResponse.json({ ok: true, payload: await fillShipment(body.id, body.seen) });
       case "batch":
         return NextResponse.json({ ok: true, ...(await batchShipments(body.ids)) });
       case "tracking":
@@ -137,7 +153,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, presets: saved.presets, products: saved.products });
       }
       default:
-        return NextResponse.json({ error: "op: prepare | direct | update | save_address | use_address | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
+        return NextResponse.json({ error: "op: prepare | direct | update | save_address | use_address | confirm_address | find_colonias | accept_colonia | undo_colonia | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
     }
   } catch (error) {
     if (error instanceof BoardError) return NextResponse.json({ error: error.message }, { status: 409 });

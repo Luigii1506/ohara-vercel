@@ -17,7 +17,8 @@ import {
   type ParcelPreset,
 } from "./address";
 import { buyerKeyOf, pendingDrafts, pickAddress, PLATFORM } from "./links";
-import { chosenAddress } from "./merge";
+import { chosenAddress, palmstreetAddress, palmstreetFirst } from "./merge";
+import { placeDiff } from "./samePlace";
 
 /**
  * Guías: junta las compras de un comprador en un live, con su dirección y el
@@ -303,6 +304,11 @@ export async function prepareGuide(input: {
 
   const parcel = await buildParcel(input.presetKey, input.parcel);
   const snapshot = chosenAddress(pickAddress(address) as AddressInput) ?? (pickAddress(address) as AddressInput);
+  // Este flujo usa la guardada: si la que saldría en Generar guía va a otro lugar, no se manda desde aquí.
+  const psRow = await prisma.platformShippingSnapshot.findFirst({ where: { platform: PLATFORM, buyerKey: input.buyerKey }, orderBy: { seenAt: "desc" } });
+  if (psRow && placeDiff(palmstreetFirst(palmstreetAddress(psRow), pickAddress(address) as AddressInput), snapshot).length) {
+    return { ok: false as const, error: "Su dirección de Palmstreet va a otro lugar: elige la buena en Studio → Generar guía y haz ahí su guía." };
+  }
   const orderIds = orders.map((r) => r.id);
 
   const existing = await prisma.shipment.findFirst({

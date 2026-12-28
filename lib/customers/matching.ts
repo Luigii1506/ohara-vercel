@@ -41,7 +41,7 @@ const sound = (word: string) =>
     .replace(/z/g, "s")
     .replace(/ll/g, "y")
     .replace(/([a-z])\1+/g, "$1");
-const squash = (text: string) => plain(text).replace(/[^a-z0-9]/g, "");
+export const squash = (text: string) => plain(text).replace(/[^a-z0-9]/g, "");
 
 const SMALL = new Set(["del", "las", "los", "san"]);
 const wordsOf = (name: string) => Array.from(new Set(plain(name).split(/[^a-z]+/).filter((w) => w.length >= 3 && !SMALL.has(w)).map(sound)));
@@ -49,7 +49,7 @@ const wordsOf = (name: string) => Array.from(new Set(plain(name).split(/[^a-z]+/
 const STREET_NOISE = new Set(
   "calle call avenida ave av blvd boulevard bulevar paseo privada priv cerrada andador carretera camino calzada prolongacion circuito cluster fraccionamiento fracc colonia col manzana lote num numero numbero int interior ext exterior depto departamento casa edificio torre local entre esquina norte sur este oeste oriente poniente de del la las los el y".split(" ").map(sound)
 );
-const streetWords = (street: string) => plain(street).split(/[^a-z0-9]+/).filter((w) => /[a-z]/.test(w) && w.length >= 3).map(sound).filter((w) => !STREET_NOISE.has(w));
+export const streetWords = (street: string) => plain(street).split(/[^a-z0-9]+/).filter((w) => /[a-z]/.test(w) && w.length >= 3).map(sound).filter((w) => !STREET_NOISE.has(w));
 /** Número exterior: el primero después del nombre de la calle («Av. 5 de Mayo 210» = 210). */
 const houseNumber = (street: string) => {
   const found = plain(street).match(/\d+/g);

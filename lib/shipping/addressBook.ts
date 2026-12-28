@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { loadShippingBoard, type BoardDestination, type BoardShipment } from "./board";
+import { guideStateOf } from "./guideStatus";
 import { isExtrasDraft, PLATFORM } from "./links";
 
 /**
@@ -42,8 +43,9 @@ export type AddressBookRow = {
 
 const squash = (text: string) => text.replace(/^@+/, "").normalize("NFD").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
 
+const STATUS = { ready: "complete", review: "review", missing: "missing", none: "none" } as const;
 const statusOf = (d: BoardDestination): AddressBookStatus =>
-  d.review ? "review" : !d.address ? "none" : d.missing.length ? "missing" : "complete";
+  STATUS[guideStateOf(d)];
 
 const RANK: Record<AddressBookStatus, number> = { review: 0, none: 1, missing: 2, complete: 3 };
 

@@ -2243,7 +2243,8 @@ model ShippingAddress {
   /// Cuál usa la guía, COMPLETA (calle, C.P., colonia…): null = automático (Palmstreet manda, lib/shipping/merge.ts) ·
   /// "saved" = esta fila (la que llenó) · "owner" = ownerAddress. Solo el dueño la elige.
   useAddress        String?
-  /// Huella de la dirección de Palmstreet cuando el dueño eligió: si Palmstreet cambia, el panel avisa (no cambia sola).
+  /// Huella de lo que había cuando el dueño decidió cuál es la buena: con una elegida, la de Palmstreet; en automático, las tres
+  /// («Sí, es esta»). Si algo cambia y ya no llevan al mismo lugar, se vuelve a preguntar (lib/shipping/merge.ts `addressConflict`).
   useChosenPs       String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
@@ -2370,6 +2371,51 @@ model PostalSettlement {
   state        String
   city         String?
 
+  @@index([postalCode])
+}
+
+/// Colonia que Ohara buscó para una dirección a la que le faltaba (lib/shipping/coloniaFinder.ts, dueño 2026-12-28):
+/// qué encontró, con qué certeza y de dónde salió. Una por comprador; solo vale mientras no cambien su calle y su C.P.
+model AddressColoniaCheck {
+  id           Int      @id @default(autoincrement())
+  platform     String   @default("palmstreet")
+  buyerKey     String
+  /// Huella de calle + C.P. con la que se buscó: si cambia, se vuelve a buscar.
+  inputKey     String
+  /// auto = certeza alta, se puso sola · review = la confirma el dueño · unknown = no se supo ·
+  /// accepted = la aceptó el dueño · undone = la quitó el dueño (no se vuelve a poner sola)
+  status       String
+  /// high | medium | low
+  confidence   String
+  colonia      String?
+  /// Otras colonias de ese C.P. que también podrían ser.
+  alternatives String[]
+  /// Por qué, en una frase.
+  reason       String
+  /// Evidencia: [{ kind, colonia, certainty, text, links: [{ title, url }] }].
+  sources      Json
+  /// Huella de la dirección que se guardó (para soltarla sola solo si nadie la editó después).
+  appliedPrint String?
+  /// Lo que había antes, para «Deshacer»: { useAddress, useChosenPs, ownerAddress }.
+  previous     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([platform, buyerKey])
+}
+
+/// Envíos hechos por fuera de Ohara (Skydropx): a esa persona, en ese C.P., se le mandó a esa colonia.
+/// `npm run shipping:import-deliveries -- --file=…`. Solo sirven de evidencia para buscar la colonia.
+model PastDelivery {
+  id            Int       @id @default(autoincrement())
+  source        String    @default("skydropx")
+  recipientName String
+  postalCode    String
+  colonia       String
+  shippedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([source, recipientName, postalCode, colonia])
   @@index([postalCode])
 }
 

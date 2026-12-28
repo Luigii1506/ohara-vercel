@@ -3,6 +3,7 @@ import { ensureCustomers } from "@/lib/customers";
 import { syncPalmstreetNames } from "@/lib/customers/palmstreetNames";
 import { applyPendingExtras, buyerKeyOf, PLATFORM } from "./links";
 import { lookupPostalCode } from "./postal";
+import { releaseColonia } from "./coloniaChecks";
 import { foldColonia, matchColonia } from "./colonia";
 
 /**
@@ -155,6 +156,8 @@ export async function savePlatformAddresses(platform: string, data: { complete?:
       create: { platform, ...row, coloniaGuess, seenAt: now },
       update: { ...row, coloniaGuess, seenAt: now },
     });
+    // Se cambió de casa (o la corrigió) allá: la que Ohara completó con la colonia ya no es la buena.
+    if (prev && changed) await releaseColonia(row.buyerKey);
   }
 
   // Cada comprador queda como cliente (lib/customers) para el panel y su ficha.

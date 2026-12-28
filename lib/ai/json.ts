@@ -35,6 +35,8 @@ export type JsonCall = {
   fast?: boolean;
   /** Tope por intento: pasado esto prueba con la siguiente. */
   timeoutMs?: number;
+  /** Solo esta IA, sin pasar a las demás si falla (datos de clientes: direcciones). */
+  only?: JsonProvider;
 };
 
 export type JsonCallResult<T> = { data: T; provider: JsonProvider; inputTokens: number; outputTokens: number };
@@ -50,6 +52,32 @@ const moreRoom = (call: JsonCall, retried: boolean) => {
   const now = call.maxTokens ?? 4096;
   return !retried && now < MAX_RETRY_TOKENS ? { ...call, maxTokens: Math.min(now * 2, MAX_RETRY_TOKENS) } : null;
 };
+
+export type GroundedSource = { title: string; url: string };
+
+/**
+ * Gemini buscando de verdad en Google Maps o en Google. Regresa el texto y las FUENTES que consultó: sin fuentes, contestó
+ * de memoria y no se le cree. Se pide en texto (con respuesta JSON Gemini no regresa las fuentes; probado 2026-12-28).
+ */
+export async function searchWithGemini(input: { prompt: string; where: "maps" | "web"; timeoutMs?: number }): Promise<{ text: string; sources: GroundedSource[] }> {
+  if (!geminiKey()) throw new Error("Falta la llave de la IA (GEMINI_API_KEY)");
+  gemini ??= new GoogleGenAI({ apiKey: geminiKey()! });
+  const response = await gemini.models.generateContent({
+    model: GEMINI_MODEL,
+    contents: input.prompt,
+    config: {
+      tools: [input.where === "maps" ? { googleMaps: {} } : { googleSearch: {} }],
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      abortSignal: AbortSignal.timeout(input.timeoutMs ?? 90_000),
+    },
+  });
+  const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+  const sources = chunks.flatMap((c) => {
+    const url = c.maps?.uri ?? c.web?.uri;
+    return url ? [{ title: (c.maps?.title ?? c.web?.title ?? "").replace(/^\s*-\s*(?=Google Maps$)/, "").trim() || (input.where === "maps" ? "Google Maps" : "Google"), url }] : [];
+  });
+  return { text: response.text ?? "", sources };
+}
 
 let gemini: GoogleGenAI | null = null;
 async function callGemini<T>(call: JsonCall, retried = false): Promise<JsonCallResult<T>> {
@@ -172,7 +200,7 @@ export function jsonProviders() {
 /** Siempre devuelve JSON con la forma de `schema`. Si una falla (sin saldo, caída, negativa) sigue la otra. */
 export async function callJson<T>(call: JsonCall): Promise<JsonCallResult<T>> {
   const errors: string[] = [];
-  for (const { id, label } of jsonProviders()) {
+  for (const { id, label } of jsonProviders().filter((p) => !call.only || p.id === call.only)) {
     try {
       return await PROVIDERS[id].call<T>(call);
     } catch (error) {

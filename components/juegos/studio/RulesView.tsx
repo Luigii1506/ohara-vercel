@@ -133,7 +133,7 @@ export function RulesView({ game }: { game: GameKey }) {
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Los cuatro corren por la misma isla. Cada hoyo son dos paladas y deja una bandera que ven todos: Frío, Tibio, Caliente o ¡Ardiendo! También hay carne (corres más rápido). Quien encuentra la carta destapa el cofre y empieza la batalla: cada quien llena su barra a paladas y se la lleva quien la llene primero. No hay límite de tiempo. La barra nunca baja sola ni con un palazo: solo una bomba te quita un pedazo.
+                    Los cuatro corren por la misma isla. Cada palada deja un hoyo con una bandera que ven todos: Frío, Tibio, Caliente o ¡Ardiendo! También hay carne (corres más rápido). Quien encuentra la carta destapa el cofre y empieza la batalla: cada quien llena su barra a paladas y se la lleva quien la llene primero. No hay límite de tiempo. La barra nunca baja sola ni con un palazo: solo una bomba te quita un pedazo.
                   </p>
                   <p className="text-sm text-st-text">
                     Con «Golpear» mandas volando a un rival (en la orilla cae al agua). Las bombas asoman en la arena: escarbas junto a una, la traes contigo y con «Bomba» la avientas al cofre; todos los que estén en el círculo rojo quedan mareados y pierden barra, también tú.

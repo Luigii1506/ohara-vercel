@@ -33,15 +33,13 @@ function partida(seed, { level = 2, n = 4, cartas = 3, listo = [0.8, 0.65, 0.5, 
 }
 /** Una mesa ya buscando, sin sorpresas enterradas ni bombas; `junto(i, dx)` pone a alguien junto a la carta. */
 function mesa(n, seed, level = 2) { const s = G.create(n, seed, T0, { level }), t = T0 + G.INTRO; corre(G, s, t); s.oc = []; s.cosas = []; const q = Array(n).fill(0); return { s, t, N: G.NIVEL[level], haz: (i, t, d) => G.move(s, i, { q: ++q[i], t, d: -1, ...d }, t), junto: (i, dx, t) => Object.assign(s.players[i], { x: s.m.x + dx, z: s.m.z, t, f: dx < 0 ? 0 : 16 }) }; }
-/** Lo destapa el 0, de dos paladas. */
-function cofre(n, seed) { const M = mesa(n, seed), { s, N } = M; M.junto(0, -0.72, M.t); for (let i = 0; i < 2; i++) { M.haz(0, M.t, { e: 1 }); M.t += N.pala; corre(G, s, M.t); } return M; }
-{ // Un hoyo son dos paladas
+/** Lo destapa el 0, de una palada. */
+function cofre(n, seed) { const M = mesa(n, seed), { s, N } = M; M.junto(0, -0.72, M.t); M.haz(0, M.t, { e: 1 }); M.t += N.pala; corre(G, s, M.t); return M; }
+{ // Un hoyo es UNA palada
   const M = mesa(2, 7), { s, N } = M, [a, b] = s.players; let t = M.t; Object.assign(a, { x: 0, z: 0, t, f: 0 }); if (Math.hypot(s.m.x - 0.72, s.m.z) < 1.5) s.m = { x: -5, z: -5 };
-  M.haz(0, t, { e: 1 }); t += N.pala; corre(G, s, t); ok(!s.hoyos.length && s.medios.length === 1 && a.hoy === 0, "una palada lo deja a medias, sin pista"); ok(G.blanco(s, a, a).medio, "la segunda cae en el mismo hoyo");
-  M.haz(0, t, { e: 1 }); t += N.pala; corre(G, s, t); ok(s.hoyos.length === 1 && !s.medios.length && s.hoyos[0].x === 0.72 && a.hoy === 1, "la segunda lo acaba y dice la pista");
-  Object.assign(a, { x: 0, z: 3, t, f: 0 }); M.haz(0, t, { e: 1 }); ok(M.haz(0, t + 120, { e: 1 }) && a.otra, "dos toques rápidos cuentan los dos"); t += N.pala * 2; corre(G, s, t); ok(s.hoyos.length === 2, "y sale el hoyo");
-  Object.assign(a, { x: 0, z: -3, t, f: 0 }); M.haz(0, t, { e: 1 }); t += N.pala; corre(G, s, t); Object.assign(a, { x: -4, z: 4, t }); Object.assign(b, { x: 1.4, z: -3, t, f: 16 }); M.haz(1, t, { e: 1 }); t += N.pala; corre(G, s, t); ok(s.hoyos.length === 3 && b.hoy === 1, "otro puede acabar el que dejaste a medias");
-  Object.assign(a, { x: 0, z: 0, t, f: 8 }); Object.assign(b, { x: 0, z: 1.44, t, f: 24 }); M.haz(0, t, { e: 1 }); M.haz(1, t, { e: 1 }); t += N.pala; corre(G, s, t); ok(s.hoyos.length === 4 && !s.medios.length, "los dos en el mismo lugar: una de cada quien");
+  M.haz(0, t, { e: 1 }); corre(G, s, t + N.pala - 20); ok(!s.hoyos.length, "la pista sale al terminar la palada"); M.haz(0, t + 120, { e: 1 }); ok(!a.otra, "picarle muchas veces no la apura"); t += N.pala; corre(G, s, t); ok(s.hoyos.length === 1 && s.hoyos[0].x === 0.72 && a.hoy === 1 && !a.e, "una palada hace el hoyo y dice la pista");
+  M.haz(0, t, { e: 1 }); t += N.pala; corre(G, s, t); ok(s.hoyos.length === 2 && Math.hypot(s.hoyos[1].x - s.hoyos[0].x, s.hoyos[1].z - s.hoyos[0].z) < G.SEPARA + 0.4 || s.hoyos.length === 1, "la que sigue nunca cae en el mismo hoyo");
+  const n = s.hoyos.length; Object.assign(a, { x: 0, z: 3, t, f: 8 }); Object.assign(b, { x: 0, z: 4.44, t, f: 24 }); M.haz(0, t, { e: 1 }); M.haz(1, t, { e: 1 }); t += N.pala; corre(G, s, t); ok(s.hoyos.length === n + 1 && !a.e && !b.e, "los dos en el mismo lugar: un solo hoyo");
   for (const l of [1, 2, 3, 4]) ok(G.SEPARA < G.NIVEL[l].atina, "ningún hoyo puede tapar la carta");
 }
 { // La barra: sube a paladas, nunca baja sola ni con un palazo
@@ -49,7 +47,7 @@ function cofre(n, seed) { const M = mesa(n, seed), { s, N } = M; M.junto(0, -0.7
   M.junto(1, 1, t); for (let i = 0; i < 3; i++) { M.haz(0, t, { e: 1 }); M.haz(1, t, { e: 1 }); t += G.SACA; corre(G, s, t); } ok(Math.abs(a.co - 4 * sube) < 1e-6 && Math.abs(b.co - 3 * sube) < 1e-6, "cada quien llena la suya");
   const va = a.co; t += 20_000; corre(G, s, t); ok(s.phase === "play" && a.co === va, "no baja sola"); M.junto(0, -0.95, t); M.junto(1, -1.95, t); s.players[1].f = 0;
   M.haz(0, t, { e: 1 }); M.haz(1, t + 200, { g: 1 }); ok(a.k && a.e === null && a.co === va, "un palazo lo tumba y le corta la palada, pero no le quita barra");
-  t += 600; M.junto(1, 1, t); let n = 0; while (s.phase === "play" && n++ < 30) { M.haz(1, t, { e: 1 }); t += G.SACA; corre(G, s, t); } ok(s.phase === "gana" && s.g.by === 1 && b.n === 1, "se la lleva quien llena su barra"); corre(G, s, s.until); ok(s.phase === "listos" && s.carta === 2 && !s.hoyos.length && !s.medios.length && !s.players.some((p) => p.co || p.b) && !s.tiros.length, "sigue la carta 2, limpia");
+  t += 600; M.junto(1, 1, t); let n = 0; while (s.phase === "play" && n++ < 30) { M.haz(1, t, { e: 1 }); t += G.SACA; corre(G, s, t); } ok(s.phase === "gana" && s.g.by === 1 && b.n === 1, "se la lleva quien llena su barra"); corre(G, s, s.until); ok(s.phase === "listos" && s.carta === 2 && !s.hoyos.length && !s.players.some((p) => p.co || p.b) && !s.tiros.length, "sigue la carta 2, limpia");
 }
 { // El cofre es sólido y el palazo llega hasta donde llega la pala
   const M = cofre(2, 4), { s } = M, [a, b] = s.players, d = (o) => Math.hypot(o.x - s.f.x, o.z - s.f.z); let t = M.t; ok(d(a) >= G.SOLIDO - 0.002, "al salir hace a un lado a quien lo destapó");

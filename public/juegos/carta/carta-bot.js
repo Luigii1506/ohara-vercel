@@ -26,8 +26,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
       const q = R.mira(s, seat, t), yo = lejos(q, me) > R.BOOM + 0.25, van = s.players.filter((o, i) => i !== seat && R.vivo(o) && t >= o.inm && !(o.k && t < o.k.u) && lejos(R.donde(o, t, s.r, s.f), q) < R.BOOM - 0.3).length;
       if (yo && van && (s.f ? lejos(q, s.f) < 0.1 : azar() < 0.02) && azar() < 0.05 + listo * 0.1) { sig = t + 350; antes = -1; meta = null; return { d: -1, b: 1 }; }
     }
-    // El hoyo a medias: lo acaba (el suyo siempre; el de otro, a veces)
-    const medio = s.f ? null : s.medios.find((q) => lejos(q, me) < R.ADELANTE + 0.3 && (q.by === seat || azar() < 0.05)); if (medio) { sig = t + 60 + azar() * (140 - listo * 90); antes = -1; return { d: -1, e: 1, f: R.rumbo(medio.x - me.x, medio.z - me.z) }; }
     if (!meta || t > terco) {
       const cerca = p.b ? null : s.cosas.filter((q) => lejos(q, me) < (s.f ? 6.5 : 3)).sort((a, b) => lejos(a, me) - lejos(b, me))[0], mia = s.f ? p.co : 0, alta = s.f ? Math.max(...s.players.map((o) => o.co)) : 0;
       quiere = cerca && azar() < (s.f ? (mia < alta ? 0.6 * listo : 0.18) : 0.4) ? 1 : 0; meta = quiere ? { x: cerca.x, z: cerca.z } : s.f ? { x: s.f.x, z: s.f.z } : busca(s, me); terco = t + (s.f ? 2600 : 5200);

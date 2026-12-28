@@ -1,6 +1,5 @@
 // Reglas de «La carta enterrada» (dueño 2026-12-27), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-// Hasta 4 en una isla. En algún lugar de la arena hay una carta enterrada: escarbas (cada hoyo son DOS paladas; el que quedó a medias lo puede
-// acabar cualquiera) y la banderita dice qué tan cerca estuvo (Frío, Tibio, Caliente, ¡Ardiendo!). Las banderas las ven TODOS. O le das un palazo a
+// Hasta 4 en una isla. En algún lugar de la arena hay una carta enterrada: escarbas (cada hoyo es UNA palada) y la banderita dice qué tan cerca estuvo (Frío, Tibio, Caliente, ¡Ardiendo!). Las banderas las ven TODOS. O le das un palazo a
 // un rival y lo mandas volando.
 //   · Quien le atina destapa el cofre y empieza la batalla (dueño 2026-12-27: «que no sea tan fácil cogerla… una batalla campal»): cada quien
 //     llena SU barra a paladas y quien la llena se la lleva. La barra NUNCA baja sola ni con un palazo (solo te tumba): solo una bomba te quita un
@@ -17,8 +16,8 @@
 export const KEY = "carta", MIN = 2, MAX = 4;
 export const RUMBOS = 32, VEL = 3.9, CARNE = 6500, RAPIDO = 0.38; // unidades por segundo; con carne, 38 % más
 /** De qué tan lejos se escarba; de qué tan lejos se le puede dar al cofre; qué tan separados van los hoyos (menos que `atina`: ningún hoyo puede tapar
- *  la carta); a qué distancia de donde apuntas se acaba un hoyo a medias. */
-export const ADELANTE = 0.72, ALCANCE_COFRE = 1.5, SEPARA = 0.7, MEDIO = 0.72;
+ *  la carta). */
+export const ADELANTE = 0.72, ALCANCE_COFRE = 1.5, SEPARA = 0.7;
 /** El cofre es sólido: nadie se para a menos de esto de su centro (le das la vuelta). */
 export const SOLIDO = 0.9;
 /** Palazo: hasta dónde llega enfrente (lo que mide la pala más el cuerpo) y a los lados o atrás, qué tan lejos manda, cuánto vuela, cuánto queda mareado, cuánto después no le pueden volver a pegar, cada cuánto se puede. */
@@ -33,13 +32,13 @@ export const NUNCA = 1e15, QUIETOS = 90_000;
 const ATRAS = 260, HEATS = 2;
 
 /** r = la isla · atina = así de cerca ya es la carta (tu hoyo toca el cofre) · bandas = ¡Ardiendo!, Caliente, Tibio (más lejos = Frío) · pala = ms de
- *  cada palada (un hoyo son dos) · cofre = paladas para llenar la barra · quita = lo que te baja una bomba (de 100) · zona = a los cuántos segundos
+ *  cada palada (un hoyo) · cofre = paladas para llenar la barra · quita = lo que te baja una bomba (de 100) · zona = a los cuántos segundos
  *  enseña Robin cada círculo · se = las banderas se borran · bomba = cuántas asoman. */
 export const NIVEL = {
-  1: { r: 9.6, atina: 0.95, bandas: [1.8, 3.2, 5.2], pala: 480, cofre: 12, quita: 20, zona: [30, 48, 66], se: 0, carne: 5, bomba: 4 },
-  2: { r: 11.4, atina: 0.88, bandas: [1.6, 2.7, 4.2], pala: 540, cofre: 15, quita: 22, zona: [40, 62, 84], se: 0, carne: 7, bomba: 5 },
-  3: { r: 12.4, atina: 0.84, bandas: [1.45, 2.3, 3.4], pala: 570, cofre: 18, quita: 24, zona: [46, 68, 92], se: 8000, carne: 7, bomba: 5 },
-  4: { r: 13.4, atina: 0.82, bandas: [1.3, 1.95, 2.8], pala: 600, cofre: 20, quita: 26, zona: [54, 76, 104], se: 3500, carne: 6, bomba: 6 },
+  1: { r: 9.6, atina: 0.95, bandas: [1.8, 3.2, 5.2], pala: 950, cofre: 12, quita: 20, zona: [30, 48, 66], se: 0, carne: 5, bomba: 4 },
+  2: { r: 11.4, atina: 0.88, bandas: [1.6, 2.7, 4.2], pala: 1100, cofre: 15, quita: 22, zona: [40, 62, 84], se: 0, carne: 7, bomba: 5 },
+  3: { r: 12.4, atina: 0.84, bandas: [1.45, 2.3, 3.4], pala: 1160, cofre: 18, quita: 24, zona: [46, 68, 92], se: 8000, carne: 7, bomba: 5 },
+  4: { r: 13.4, atina: 0.82, bandas: [1.3, 1.95, 2.8], pala: 1200, cofre: 20, quita: 26, zona: [54, 76, 104], se: 3500, carne: 6, bomba: 6 },
 };
 /** Los círculos de Robin (parte de la isla) y cada cuánto sale otra bomba: buscando y en plena batalla. */
 const ZONA = [0.42, 0.24, 0.1], OTRA = 9000, OTRA_PELEA = 3800;
@@ -71,22 +70,21 @@ function rodea(p, h, m, f) {
 function aparta(q, f, d) { const x = q.x - f.x, z = q.z - f.z, l = Math.hypot(x, z); if (l >= SOLIDO) return q; const h = l < 0.05 ? hacia((d + RUMBOS / 2) % RUMBOS) : { x: x / l, z: z / l }; return { x: corta(f.x + h.x * SOLIDO), z: corta(f.z + h.z * SOLIDO) }; }
 /** Qué tan llena trae su barra (0–100). */
 export const lleva = (p) => p.co;
-/** Dónde caería su palada: el cofre si lo tiene cerca; una bomba que asoma (si no trae); el hoyo a medias al que apunta; si no, enfrente (tantito más
+/** Dónde caería su palada: el cofre si lo tiene cerca; una bomba que asoma (si no trae); si no, enfrente (tantito más
  *  allá si ahí ya hay hoyo).
  *  null = ahí no se puede. En plena batalla ya nadie hace hoyos. */
 export function blanco(s, p, at) {
   if (s.f && lejos(s.f, at) <= ALCANCE_COFRE) return { x: s.f.x, z: s.f.z, cofre: true };
   if (!p.b) { let b = null, l = AGARRA; for (const q of s.cosas) { const d = lejos(q, at); if (d <= l) { l = d; b = q; } } if (b) return { x: b.x, z: b.z, bomba: true }; }
-  if (s.f) return null; const h = hacia(p.f), apunta = { x: at.x + h.x * ADELANTE, z: at.z + h.z * ADELANTE }; let medio = null, cerca = MEDIO;
-  for (const q of s.medios) { const d = lejos(q, apunta); if (d <= cerca) { cerca = d; medio = q; } } if (medio) return { x: medio.x, z: medio.z, medio: true };
-  for (const k of [ADELANTE, ADELANTE + 0.35, ADELANTE - 0.35]) { const q = { x: at.x + h.x * k, z: at.z + h.z * k }, l = Math.hypot(q.x, q.z), m = s.r + 0.15; if (l > m) { q.x *= m / l; q.z *= m / l; } if (![...s.hoyos, ...s.cosas, ...s.medios].some((o) => lejos(o, q) < SEPARA)) return q; }
+  if (s.f) return null; const h = hacia(p.f);
+  for (const k of [ADELANTE, ADELANTE + 0.35, ADELANTE - 0.35]) { const q = { x: at.x + h.x * k, z: at.z + h.z * k }, l = Math.hypot(q.x, q.z), m = s.r + 0.15; if (l > m) { q.x *= m / l; q.z *= m / l; } if (![...s.hoyos, ...s.cosas].some((o) => lejos(o, q) < SEPARA)) return q; }
   return null;
 }
 
 const nuevo = () => ({ in: true, out: null, lvl: 0, n: 0, pal: 0, gol: 0, hoy: 0, q: 0, x: 0, z: 0, t: 0, d: -1, f: 24, c: 0, co: 0, b: 0, l: 0, e: null, k: null, g: 0, w: null, inm: 0 });
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, cartas = [1, 2, 3].includes(options?.cartas) ? options.cartas : 3;
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, cartas, carta: 1, heat: 0, r: NIVEL[level].r, wait: 0, rng: seed >>> 0, m: null, oc: [], f: null, zona: null, hoyos: [], medios: [], cosas: [], tiros: [], prox: 0, solos: NUNCA, g: null, players: Array.from({ length: count }, nuevo) };
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, cartas, carta: 1, heat: 0, r: NIVEL[level].r, wait: 0, rng: seed >>> 0, m: null, oc: [], f: null, zona: null, hoyos: [], cosas: [], tiros: [], prox: 0, solos: NUNCA, g: null, players: Array.from({ length: count }, nuevo) };
   entierra(s); return s;
 }
 /** Reparte a la gente en círculo y entierra la carta (y las sorpresas) lejos de donde empiezan. */
@@ -95,7 +93,7 @@ function entierra(s) {
   live.forEach((p, i) => { const a = Math.PI / 2 + ((i + 0.5) / live.length) * Math.PI * 2, x = Math.cos(a) * s.r * 0.6, z = Math.sin(a) * s.r * 0.6; Object.assign(p, { x: corta(x), z: corta(z), t: 0, d: -1, f: rumbo(-x, -z), c: 0, co: 0, b: 0, l: 0, e: null, k: null, g: 0, w: null, inm: 0 }); });
   const punto = (m) => { const a = next(s) * Math.PI * 2, l = Math.sqrt(next(s)) * m; return { x: corta(Math.cos(a) * l), z: corta(Math.sin(a) * l) }; };
   for (let k = 0; k < 60; k++) { s.m = punto(s.r - 1.6); if (live.every((p) => lejos(p, s.m) > s.r * 0.42)) break; }
-  s.oc = []; s.hoyos = []; s.medios = []; s.cosas = []; s.tiros = []; s.f = null; s.zona = null; s.g = null;
+  s.oc = []; s.hoyos = []; s.cosas = []; s.tiros = []; s.f = null; s.zona = null; s.g = null;
   for (let i = 0; i < c.carne; i++) for (let j = 0; j < 40; j++) { const q = punto(s.r - 0.4); if (lejos(q, s.m) > 2 && s.oc.every((o) => lejos(o, q) > 1.7)) { s.oc.push({ ...q, k: 5 }); break; } }
   for (let i = 0; i < c.bomba; i++) asoma(s, s.at);
 }
@@ -105,7 +103,7 @@ function asoma(s, at) {
   const live = s.players.filter(vivo);
   for (let j = 0; j < 40; j++) {
     const a = next(s) * Math.PI * 2, l = s.f ? 4.2 + next(s) * 3 : Math.sqrt(next(s)) * (s.r - 0.8), q = { x: corta((s.f?.x ?? 0) + Math.cos(a) * l), z: corta((s.f?.z ?? 0) + Math.sin(a) * l), at };
-    if (Math.hypot(q.x, q.z) <= s.r - 0.6 && lejos(q, s.m) > 1.7 && live.every((p) => lejos(donde(p, at, s.r, s.f), q) > 1.6) && ![...s.hoyos, ...s.medios, ...s.cosas].some((o) => lejos(o, q) < 1.3)) { s.cosas.push(q); return; }
+    if (Math.hypot(q.x, q.z) <= s.r - 0.6 && lejos(q, s.m) > 1.7 && live.every((p) => lejos(donde(p, at, s.r, s.f), q) > 1.6) && ![...s.hoyos, ...s.cosas].some((o) => lejos(o, q) < 1.3)) { s.cosas.push(q); return; }
   }
 }
 
@@ -123,10 +121,10 @@ export function camina(s, p, d, t) {
 }
 /** Una palada. Solo la empieza: lo que salga se sabe cuando la termina. */
 export function escarba(s, p, t) {
-  if (t < p.t && !(p.e && (p.e.m || p.e.u - t < 350))) return false;
-  if (p.e) { p.otra = true; return true; } // llegó antes de acabar la anterior (o picó dos veces seguidas): sigue de corrido
+  if (t < p.t && !(p.e && p.e.u - t < 350)) return false;
+  if (p.e) { p.otra = true; return true; } // llegó tantito antes de acabar la anterior: sigue de corrido
   const o = donde(p, t, s.r, s.f), b = blanco(s, p, o); if (!b) return false;
-  p.x = o.x; p.z = o.z; p.t = t + (b.cofre || b.bomba ? SACA : NIVEL[s.level].pala); p.e = { x: b.x, z: b.z, a: t, u: p.t, c: Boolean(b.cofre), b: Boolean(b.bomba), m: !b.cofre && !b.bomba && !b.medio }; if (b.cofre || lejos(b, o) > 0.05) p.f = rumbo(b.x - o.x, b.z - o.z); return true;
+  p.x = o.x; p.z = o.z; p.t = t + (b.cofre || b.bomba ? SACA : NIVEL[s.level].pala); p.e = { x: b.x, z: b.z, a: t, u: p.t, c: Boolean(b.cofre), b: Boolean(b.bomba) }; if (b.cofre || lejos(b, o) > 0.05) p.f = rumbo(b.x - o.x, b.z - o.z); return true;
 }
 export const puedePegar = (p, t) => t >= p.g + ENFRIA && (t >= p.t || Boolean(p.e));
 /** A quién le daría: hasta donde llega la pala enfrente, y a los lados o atrás solo si está pegado (de preferencia, el de enfrente). −1 = a nadie. */
@@ -188,12 +186,11 @@ function sale(s, i) {
   const p = s.players[i], e = p.e, t = e.u, c = NIVEL[s.level]; p.e = null;
   if (e.c && s.f) { p.co = Math.min(100, p.co + 100 / c.cofre); p.pal += 1; if (p.co > 99.9) return gana(s, i, t); }
   else if (e.b) { const n = s.cosas.findIndex((q) => q.x === e.x && q.z === e.z); if (n >= 0 && !p.b) { s.cosas.splice(n, 1); p.b = 1; } } // si alguien se la ganó, ni modo
-  else if (!s.f && e.m && !s.medios.some((q) => lejos(q, e) < 0.5)) s.medios.push({ x: corta(e.x), z: corta(e.z), by: i, at: t }); // la primera: queda a medias
-  else if (!s.f && !s.hoyos.some((q) => lejos(q, e) < 0.4)) { // la segunda: ¡hoyo! (si alguien lo acabó antes, ni modo)
-    s.medios = s.medios.filter((q) => lejos(q, e) > 0.5); const l = lejos(e, s.m), o = s.oc.findIndex((q) => lejos(q, e) < 0.8); p.hoy += 1; let k;
+  else if (!s.f && !s.hoyos.some((q) => lejos(q, e) < 0.4)) { // si alguien lo hizo antes, ni modo
+    const l = lejos(e, s.m), o = s.oc.findIndex((q) => lejos(q, e) < 0.8); p.hoy += 1; let k;
     if (l <= c.atina) { k = 4; const f = { x: s.m.x, z: s.m.z, by: i, at: t };
-      for (const q of s.players) if (vivo(q)) { if (q !== p && t > q.t) { const at = donde(q, t, s.r); q.x = at.x; q.z = at.z; q.t = t; } if (q !== p) q.c = Math.max(q.c, t + IMPULSO); if (q.e && lejos(q.e, s.m) < 1.2) q.e = { ...q.e, x: s.m.x, z: s.m.z, c: true, b: false, m: false }; q.co = 0; Object.assign(q, aparta(q, f, q.f)); } // el cofre sale y hace a un lado a quien esté encima
-      s.f = f; p.co = 100 / c.cofre; p.pal += 1; s.prox = t + 1500; s.zona = null; s.medios = []; s.cosas = s.cosas.filter((q) => lejos(q, s.f) > 2); }
+      for (const q of s.players) if (vivo(q)) { if (q !== p && t > q.t) { const at = donde(q, t, s.r); q.x = at.x; q.z = at.z; q.t = t; } if (q !== p) q.c = Math.max(q.c, t + IMPULSO); if (q.e && lejos(q.e, s.m) < 1.2) q.e = { ...q.e, x: s.m.x, z: s.m.z, c: true, b: false }; q.co = 0; Object.assign(q, aparta(q, f, q.f)); } // el cofre sale y hace a un lado a quien esté encima
+      s.f = f; p.co = 100 / c.cofre; p.pal += 1; s.prox = t + 1500; s.zona = null; s.cosas = s.cosas.filter((q) => lejos(q, s.f) > 2); }
     else if (o >= 0) k = s.oc.splice(o, 1)[0].k; else k = l < c.bandas[0] ? 3 : l < c.bandas[1] ? 2 : l < c.bandas[2] ? 1 : 0;
     s.hoyos.push({ x: corta(k === 4 ? s.m.x : e.x), z: corta(k === 4 ? s.m.z : e.z), k, by: i, at: t });
     if (k === 5) p.c = t + CARNE;
@@ -233,7 +230,7 @@ export function resume(s, now, pausedAt) {
     const o = donde(p, pausedAt, s.r, s.f); if (pausedAt > p.t) { p.x = o.x; p.z = o.z; p.t = pausedAt; } p.d = -1; p.t += k; p.c += k; p.g += k; p.l += k; p.inm += k;
     for (const x of [p.e, p.k]) if (x) { x.a += k; x.u += k; } if (p.w) p.w.a += k;
   }
-  s.at += k; s.solos += k; s.prox += k; for (const h of [...s.hoyos, ...s.medios, ...s.cosas]) h.at += k; for (const b of s.tiros) { b.a += k; b.u += k; } if (s.f) s.f.at += k; if (s.zona) s.zona.at += k;
+  s.at += k; s.solos += k; s.prox += k; for (const h of [...s.hoyos, ...s.cosas]) h.at += k; for (const b of s.tiros) { b.a += k; b.u += k; } if (s.f) s.f.at += k; if (s.zona) s.zona.at += k;
 }
 
 /** Sin el azar, sin dónde está la carta ni lo que hay enterrado. Las banderas que ya se borraron no dicen qué decían. */

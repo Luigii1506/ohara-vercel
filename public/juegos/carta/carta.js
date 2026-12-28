@@ -81,7 +81,7 @@ function waiting() {
   const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: T("Entra a oharatcg.com\u200b/juegos", "Go to oharatcg.com\u200b/juegos") })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Hay una carta enterrada. Dale dos paladas al mismo lugar: la bandera dice qué tan cerca estás. Cuando salga el cofre, llena tu barra antes que nadie: solo las bombas te la bajan. Recógelas y aviéntalas. Practica mientras empieza.", "There's a buried card. Dig twice in the same spot: the flag tells you how close you are. When the chest shows up, fill your bar before anyone else: only bombs take it down. Pick them up and throw them. Practice while you wait.") }), pistas()] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Hay una carta enterrada. Escarba: la bandera dice qué tan cerca estás. Cuando salga el cofre, llena tu barra antes que nadie: solo las bombas te la bajan. Recógelas y aviéntalas. Practica mientras empieza.", "There's a buried card. Dig: the flag tells you how close you are. When the chest shows up, fill your bar before anyone else: only bombs take it down. Pick them up and throw them. Practice while you wait.") }), pistas()] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
@@ -131,8 +131,6 @@ function sacaron(v) {
 /** Lo nuevo de cada estado: hoyos, cofre, palazos, bombas. Lo que ya estaba cuando llegamos no suena. */
 function novedades(v) {
   const t = now(), tarde = (at) => t - at > 1600;
-  mundo.aMedias(v.phase === "play" ? v.medios : [], v.phase === "play" && !v.medios.every((q) => tarde(q.at)));
-  for (const q of v.medios) { const id = `m${q.x},${q.z},${q.at}`; if (olvida.hoyos.has(id)) continue; olvida.hoyos.add(id); if (!tarde(q.at) && q.by === me()) { pop(V(q.x, 0.7, q.z), T("¡Otra!", "Again!"), 1, true); navigator.vibrate?.(10); } }
   mundo.bombas(v.phase === "play" ? v.cosas : [], v.phase === "play" && !v.cosas.every((q) => tarde(q.at)));
   for (const b of v.tiros) { const id = `${b.by}.${b.a}`; if (tiros.has(id) || t > b.u + 200) continue; tiros.set(id, nuevoTiro(b)); audio.efecto("mecha", b.by === me() || me() < 0 ? 1 : 0.6); }
   for (const h of v.hoyos) { const id = `${h.x},${h.z}`; if (olvida.hoyos.has(id)) continue; olvida.hoyos.add(id); const old = tarde(h.at), o = mundo.hoyo(h, !old); if (old) continue; const own = h.by === me(), at = V(h.x, 0.9, h.z), otro = !own && me() >= 0 && !playing.ver, k = own || me() < 0 ? 1 : 0.35;
@@ -197,7 +195,7 @@ function juega(v, t) {
   if (tiraYa) { if (REGLAS.puedeTirar(yo, t)) { tiraYa = 0; audio.efecto("abanica"); return manda({ b: 1 }); } if (ms - tiraYa > 260) tiraYa = 0; }
   if (pegaYa) { if (REGLAS.puedePegar(yo, t)) { pegaYa = 0; audio.efecto("abanica"); return manda({ g: 1 }); } if (ms - pegaYa > 260) pegaYa = 0; }
   if (cavando || (cavaYa && ms - cavaYa < 320)) {
-    const seguido = yo.e && !yo.otra && t < yo.e.u && ((yo.e.c || yo.e.m) && yo.e.u - t < 240 || (yo.e.m && cavaYa)); // de corrido: en el cofre, y la segunda palada del hoyo (dos toques rápidos cuentan los dos)
+    const seguido = yo.e && !yo.otra && yo.e.c && yo.e.u - t < 240 && t < yo.e.u; // en el cofre, de corrido
     if (seguido) { cavaYa = 0; return manda({ e: 1 }); }
     if (t >= yo.t && !yo.e) { if (REGLAS.blanco(v, yo, REGLAS.donde(yo, t, v.r, v.f))) { cavaYa = 0; return manda({ e: 1 }); } if (cavaYa) { cavaYa = 0; audio.efecto("no"); } }
   }
@@ -389,10 +387,10 @@ function empatados(v) { const names = v.players.flatMap((p, i) => (p.in ? [i ===
 /** Tu círculo, dónde caería la palada, a quién alcanzas y los botones. */
 function guia(v, t, ms) {
   const va = v && me() >= 0 && yo && v.phase === "play" && !ended && !paused() && vivo(yo) && !HASH.has("ver"), libre = va && !(yo.k && t < yo.k.u), pos = guys[me()]?.root.position; mio.visible = Boolean(libre); if (libre) mio.position.set(pos.x, 0.028, pos.z);
-  const at = libre && REGLAS.donde(yo, t, v.r, v.f), b = libre && !yo.e && REGLAS.blanco(v, yo, at); punteria.visible = Boolean(b && !b.cofre); punteria.material.color.set(b?.bomba ? "#ffb13a" : b?.medio ? "#ffe04a" : YO); alcanza.visible = Boolean(va && v.f); if (alcanza.visible) { alcanza.position.set(v.f.x, 0.027, v.f.z); alcanza.material.opacity = b?.cofre || yo.e?.c ? 0.95 : 0.4; } if (punteria.visible) { punteria.position.set(b.x + (pos.x - at.x), 0.03, b.z + (pos.z - at.z)); punteria.scale.setScalar(1 + Math.sin(ms / 160) * 0.06); }
+  const at = libre && REGLAS.donde(yo, t, v.r, v.f), b = libre && !yo.e && REGLAS.blanco(v, yo, at); punteria.visible = Boolean(b && !b.cofre); punteria.material.color.set(b?.bomba ? "#ffb13a" : YO); alcanza.visible = Boolean(va && v.f); if (alcanza.visible) { alcanza.position.set(v.f.x, 0.027, v.f.z); alcanza.material.opacity = b?.cofre || yo.e?.c ? 0.95 : 0.4; } if (punteria.visible) { punteria.position.set(b.x + (pos.x - at.x), 0.03, b.z + (pos.z - at.z)); punteria.scale.setScalar(1 + Math.sin(ms / 160) * 0.06); }
   const listo = libre && REGLAS.puedePegar(yo, t), who = listo ? REGLAS.alcance(v, me(), t) : -1; objetivo.visible = who >= 0; if (who >= 0) { const q = guys[who].root.position; objetivo.position.set(q.x, 0.032, q.z); objetivo.scale.setScalar(1 + Math.sin(ms / 90) * 0.08); }
   const trae = Boolean(libre && yo.b), donde = trae && REGLAS.mira(v, me(), t); $("tira").hidden = !(va && yo.b); caera.visible = trae; if (trae) { caera.position.set(donde.x, 0.033, donde.z); $("tira").classList.toggle("ya", Boolean(v.f && donde.x === v.f.x && donde.z === v.f.z && v.players.some((p, i) => i !== me() && vivo(p) && Math.hypot(guys[i].root.position.x - donde.x, guys[i].root.position.z - donde.z) < REGLAS.BOOM))); }
-  $("pega").classList.toggle("ya", who >= 0); $("pega").classList.toggle("no", !libre); $("pega").style.setProperty("--k", libre ? clamp((yo.g + REGLAS.ENFRIA - t) / REGLAS.ENFRIA) : 0); $("cava").classList.toggle("ya", Boolean(b && (b.cofre || b.bomba || b.medio))); $("cava").classList.toggle("no", !libre || (!b && !yo.e));
+  $("pega").classList.toggle("ya", who >= 0); $("pega").classList.toggle("no", !libre); $("pega").style.setProperty("--k", libre ? clamp((yo.g + REGLAS.ENFRIA - t) / REGLAS.ENFRIA) : 0); $("cava").classList.toggle("ya", Boolean(b && (b.cofre || b.bomba))); $("cava").classList.toggle("no", !libre || (!b && !yo.e));
   // El cofre está fuera de la pantalla: una flecha en la orilla
   const f = $("flecha"); if (!va || !v.f || v.phase !== "play") return void (f.hidden = true); const [x, y] = project(cam.set(v.f.x, 0.5, v.f.z)), m = 46, W = innerWidth, H = innerHeight, abajo = ancho() ? m : 200; f.hidden = x > 10 && x < W - 10 && y > 60 && y < H - 30; if (!f.hidden) { f.style.setProperty("--x", `${clamp(x, m, W - m)}px`); f.style.setProperty("--y", `${clamp(y, 205, Math.max(210, H - abajo))}px`); const [px, py] = project(pos); f.style.setProperty("--a", `${Math.atan2(y - py, x - px)}rad`); }
 }

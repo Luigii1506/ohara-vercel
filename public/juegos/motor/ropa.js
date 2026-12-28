@@ -3,7 +3,7 @@
 //   tipo "pieza"  = un modelo aparte (Meshy) que se pega a un hueso con pieza.js (pelo, armas).
 //   tipo "codigo" = hecha con código en motor/ropa-codigo.js (sombreros, pelo, collares): no se baja nada.
 //   `malla` + `tono` = una malla de ohara-avatar.glb con otro nombre y otro color (el saco de Sabo es la capa blanca teñida de azul).
-//     `partes` = varias piezas de código, cada una en su hueso (los brazaletes) · `lunares` = la tela lleva círculos de ese color.
+//     `partes` = varias piezas de código, cada una en su hueso (los brazaletes) · `lunares` / `rayas` = la tela lleva círculos o rayas de ese color.
 //   tipo "dibujo" = se pinta sobre la cara (cicatrices, maquillaje, barba): `dibuja(g, on, cara)` con on(x, y) de la cara (−1…1, y hacia arriba).
 // Una ranura lleva UNA pieza a la vez. Lo de los juegos (el malo, los jugadores) y el perfil usan los mismos ids.
 
@@ -159,6 +159,24 @@ export const PIEZAS = [
       }
     },
   },
+  // Bartolomeo
+  { id: "pelo_barto", ranura: "pelo", es: "Cresta verde", en: "Green cockscomb", tipo: "codigo", hueso: "head" },
+  { id: "barto_arete", ranura: "nariz", es: "Argolla de la nariz", en: "Nose ring", tipo: "codigo", hueso: "head" },
+  { id: "barto_cuello", ranura: "cuello", es: "Cuello de piel", en: "Fur collar", tipo: "codigo", hueso: "chest" },
+  P("barto_abrigo", "abrigo", "Abrigo morado oscuro", "Dark purple coat", { malla: "garp_capa", tono: "#6f4a92" }),
+  P("barto_pantalon", "piernas", "Pantalón de rayas", "Striped pants", { malla: "buggy_pantalon", tono: "#ffd257", rayas: "#8a4a22" }),
+  {
+    id: "barto_cara", ranura: "cara", es: "Colmillos y lágrimas de fan", en: "Fangs and fan tears", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round";
+      for (const s of [-1, 1]) { path([[s * 0.22, 0.36], [s * 0.44, 0.5], [s * 0.68, 0.44]]); g.strokeStyle = "#1c6b36"; g.lineWidth = 11; g.stroke(); }
+      if (cara === "cry" || cara === "stars") { // la emoción de ver a Luffy: ríos de lágrimas y la boca temblando
+        for (const s of [-1, 1]) { path([[s * 0.3, 0.02], [s * 0.6, 0.02], [s * 0.64, -0.45], [s * 0.58, -0.86], [s * 0.36, -0.88], [s * 0.3, -0.45]]); g.closePath(); g.fillStyle = "#9fe2ff"; g.fill(); g.strokeStyle = "#3f8fd0"; g.lineWidth = 5; g.stroke(); path([[s * 0.42, -0.08], [s * 0.45, -0.46], [s * 0.45, -0.74]]); g.strokeStyle = "#ffffff"; g.lineWidth = 8; g.stroke(); }
+        path([[-0.24, -0.28], [0, -0.2], [0.24, -0.28], [0.2, -0.6], [0, -0.68], [-0.2, -0.6]]); g.closePath(); g.fillStyle = "#8f1526"; g.fill(); g.strokeStyle = ink; g.lineWidth = 8; g.stroke();
+        for (const s of [-1, 1]) { path([[s * 0.2, -0.27], [s * 0.1, -0.24], [s * 0.14, -0.42]]); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 4; g.stroke(); }
+      } else for (const s of [-1, 1]) { path([[s * 0.19, -0.2], [s * 0.07, -0.21], [s * 0.13, -0.4]]); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = ink; g.lineWidth = 5; g.stroke(); }
+    },
+  },
   // Isla del Cielo
   { id: "alas_cielo", ranura: "cadera", es: "Alitas del cielo", en: "Sky wings", tipo: "codigo", hueso: "chest" },
   // Shanks
@@ -193,6 +211,7 @@ export const TRAJES = {
   shanks: { es: "Shanks", en: "Shanks", ropa: ["pelo_shanks", "shanks_cicatriz", "shanks_capa", "faja_roja", "shanks_pantalon", "luffy_sandalias"] },
   nami: { es: "Nami", en: "Nami", ropa: ["pelo_nami", "buggy_camisa", "nami_falda", "zapatos_cafes"] }, // con la camisa de rayas en azul (color #2f7fe0)
   enel: { es: "Enel", en: "Enel", ropa: ["enel_gorro", "enel_cara", "enel_orejas", "enel_tambores", "enel_brazaletes", "enel_faja", "enel_pantalon"] },
+  bartolomeo: { es: "Bartolomeo", en: "Bartolomeo", ropa: ["pelo_barto", "barto_cara", "barto_arete", "barto_cuello", "barto_abrigo", "garp_cinturon", "barto_pantalon", "botas_negras"] },
   cielo: { es: "Isla del Cielo", en: "Sky Island", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias", "alas_cielo"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };

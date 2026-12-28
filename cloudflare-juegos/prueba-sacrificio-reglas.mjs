@@ -3,14 +3,14 @@ import { conSacrificio, activos, puede, sale, DURA } from "../public/juegos/moto
 const ok = (name, v) => { if (!v) { console.log("✗ FALLA", name); process.exitCode = 1; } return v; };
 // Hasta la hora `to`; en la cuerda todos saltan (si no, a los 10 s ya no queda nadie).
 const corre = (R, s, to, t) => { for (; t <= to; t += 20) { let w, n = 0; while ((w = R.wakeAt(s)) !== null && w <= t && n++ < 500) R.advance(s, w); if (s.vueltas) for (const v of s.vueltas) if (!v.r && t >= v.at - 220 && t < v.at - 200) s.players.forEach((p, i) => { p.jj = (p.jj ?? 0) + 1; R.move(s, i, { j: p.jj, a: t }, t); R.move(s, i, { j: p.jj, h: 260 }, t); }); } };
-for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas"]) {
+for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas", "puente"]) {
   const G = await import(`../public/juegos/${name}/${name}-reglas.js`), R = conSacrificio(G); let bien = 0; const victimas = new Set(), vistas = new Set();
   for (let seed = 1; seed <= 120; seed++) {
     let t = 1e6; const s = R.create(4, seed, t, { level: 1 + (seed % 4), lives: 3, mode: "normal" });
     ok(`${name}: antes de empezar no se puede`, !R.move(s, 0, { x: 1 }, t + 10));
     while (s.phase !== "play") { t = R.wakeAt(s); R.advance(s, t); } const ini = t; ok(`${name}: al empezar está apagado`, sale(s, 0, t + 400) && !puede(s, 0, t + 400) && !R.move(s, 0, { x: 1 }, t + 400));
     ok(`${name}: la pausa no cuenta`, (() => { const c = structuredClone(s), l = c.libre; R.resume(c, t + 5000, t + 100); return c.libre >= l + 4900; })());
-    t = s.libre + seed * 3; corre(R, s, t, ini); if (s.phase === "empate" || s.phase === "fin" || t < (s.wait || 0)) continue; ok(`${name}: a su hora`, (name === "dice" ? s.libre > ini && s.libre < ini + 10000 : s.libre - ini === (name === "domino" ? 5000 : 10000)));
+    t = s.libre + seed * 3; corre(R, s, t, ini); if (s.phase === "empate" || s.phase === "fin" || t < (s.wait || 0)) continue; ok(`${name}: a su hora`, (name === "dice" ? s.libre > ini && s.libre < ini + 10000 : s.libre - ini === ({ domino: 5000, puente: 5000 }[name] ?? 10000)));
     const a = seed % 4; if (!activos(s).includes(a) || activos(s).length < 4) continue; // ya le había tocado
     ok(`${name}: basura no vale`, !R.move(s, a, { x: 2 }, t) && !R.move(s, 9, { x: 1 }, t));
     ok(`${name}: con 4 sí`, puede(R.view(s), a, t) && R.move(s, a, { x: 1 }, t)); const { b, vivos, v } = s.sac; victimas.add((b - a + 4) % 4); vistas.add(v);
@@ -28,7 +28,7 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas"]) {
   }
   // Lo que elige el dueño: a los cuántos segundos, o que no exista.
   for (const [sac, ms] of [[{ on: true, sec: 3 }, 3000], [{ on: true, sec: 25 }, 25000], [{ on: false, sec: 3 }, null]]) {
-    const s = R.create(4, 7, 1e6, { level: 1, lives: 3, mode: "facil", sac }); let ini = null; while (s.phase === "intro") { ini = R.wakeAt(s); R.advance(s, ini); }
+    const s = R.create(4, 7, 1e6, { level: 1, lives: 3, mode: "facil", sac }); let ini = null; while (s.phase === "intro" || s.phase === "mira") { ini = R.wakeAt(s); R.advance(s, ini); }
     ok(`${name}: ${sac.on ? `a los ${sac.sec} s` : "sin kamikaze"}`, s.libre === (ms && ini + ms) && s.toque === (name === "cuerda"));
     if (!sac.on) { const v = R.view(s), t = ini + 100; ok(`${name}: sin kamikaze no sale ni se puede`, !sale(v, 0, t) && !R.move(s, 0, { x: 1 }, t)); }
   }
@@ -36,7 +36,7 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas"]) {
 }
 
 // A lo loco: todos tocan sin parar (también en el 3, 2, 1), el dueño pausa y alguien se sacrifica: nunca truena, nunca se cicla y siempre termina.
-const loco = { dice: (s, p) => ({ r: s.round, i: p.step, m: Math.random() < 0.9 ? s.seq[p.step] : 0 }), domino: (s, p, t) => ({ i: p.seq, t, d: [0] }), lluvia: (s, p, t) => ({ s: Math.floor(Math.random() * 3), t: t - Math.random() * 300 }), haki: (s, p, t) => ({ h: p.on ? 0 : 1, t: t - Math.random() * 300 }), cuerda: (s, p, t) => { p.jj = p.jj ?? 0; return Math.random() < 0.5 ? { j: ++p.jj, a: t - Math.random() * 200 } : { j: p.jj, h: Math.random() * 400 }; }, bombas: (s, p, t) => ({ q: p.q + 1, t, d: Math.floor(Math.random() * 5) - 1, ...(Math.random() < 0.15 ? { b: 1 } : {}), ...(Math.random() < 0.1 ? { g: 1 } : {}) }) };
+const loco = { dice: (s, p) => ({ r: s.round, i: p.step, m: Math.random() < 0.9 ? s.seq[p.step] : 0 }), domino: (s, p, t) => ({ i: p.seq, t, d: [0] }), lluvia: (s, p, t) => ({ s: Math.floor(Math.random() * 3), t: t - Math.random() * 300 }), haki: (s, p, t) => ({ h: p.on ? 0 : 1, t: t - Math.random() * 300 }), cuerda: (s, p, t) => { p.jj = p.jj ?? 0; return Math.random() < 0.5 ? { j: ++p.jj, a: t - Math.random() * 200 } : { j: p.jj, h: Math.random() * 400 }; }, bombas: (s, p, t) => ({ q: p.q + 1, t, d: Math.floor(Math.random() * 5) - 1, ...(Math.random() < 0.15 ? { b: 1 } : {}), ...(Math.random() < 0.1 ? { g: 1 } : {}) }), puente: (s, p, t) => ({ r: s.ronda, f: p.f + 1, s: Math.random() < 0.8 ? s.camino[p.f + 1] : 0, t: t - Math.random() * 300 }) };
 for (const name of Object.keys(loco)) {
   const R = conSacrificio(await import(`../public/juegos/${name}/${name}-reglas.js`)); let conSac = 0;
   for (let seed = 1; seed <= 250; seed++) {

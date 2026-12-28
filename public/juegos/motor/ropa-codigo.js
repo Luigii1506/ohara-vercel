@@ -197,6 +197,21 @@ export const CODIGO = {
     const pluma = []; for (let i = 0; i < 9; i++) { const k = i / 8, x = 0.5 + k * 0.16, y = 1.62 + Math.sin(k * 2.5) * 0.42, z = 0.12 - k * 1.05; for (const s of [-1, 1]) pluma.push(mechon([x, y, z], [x + s * 0.13, y + 0.07, z - 0.16], [x + s * 0.17, y - 0.06, z - 0.42], 0.1 + Math.sin(k * 3) * 0.05, 0.5)); } pon(giraX(junta(pluma), t), "jugador", 0.022);
   },
   mihawk_cruz(pon) { const at = (g) => g.rotateX(-0.12).translate(0, 0.33, 0.335); pon(at(junta([new THREE.BoxGeometry(0.052, 0.23, 0.04), new THREE.BoxGeometry(0.15, 0.05, 0.04).translate(0, 0.035, 0)])), "#ffd052", 0.014); const l = []; for (let i = 0; i <= 14; i++) { const a = -0.95 + (i / 14) * 1.9; l.push(V(Math.sin(a) * 0.29, 0.5 - Math.cos(a) * 0.05 + Math.abs(a) * 0.05, Math.cos(a) * 0.29 + 0.03)); } pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l), 26, 0.015, 6), "#ffd052", 0); },
+  // ---------- Bartolomeo ----------
+  pelo_barto(pon) { // la cresta de gallo, verde y altísima, peinada hacia atrás
+    const lado = [], cresta = [], punto = (g, x, k, y = 0) => { const a = (g * Math.PI) / 180; return [x, HEAD[1] + Math.sin(a) * 0.54 * k + y, Math.cos(a) * 0.6 * k]; };
+    for (const [az, w] of [[84, 1], [106, 0], [128, 1], [152, 0], [176, 1], [-162, 0], [-138, 1], [-114, 0], [-84, 1]]) lado.push(mechon(enCabeza(az, 6, 0.98), enCabeza(az + (az > 0 ? 6 : -6), -20, 1.2), enCabeza(az + (az > 0 ? 12 : -12), -38 - w * 8, 1.14), 0.15, 0.5));
+    for (const [g, l, r] of [[52, 0.5, 0.15], [66, 0.74, 0.18], [82, 0.92, 0.2], [99, 0.98, 0.2], [117, 0.92, 0.2], [136, 0.82, 0.19], [156, 0.7, 0.18], [178, 0.56, 0.16]]) for (const x of [-0.15, 0.15, 0]) { const m = x ? 0.8 : 1, a = punto(g, x, 0.9), b = punto(g + 3, x * 1.5, 1 + l * 0.75 * m), c = punto(g + 17, x * 1.2, 1 + l * 1.28 * m); cresta.push(mechon(a, b, c, r, 0.75, 0)); }
+    pon(casco(1.045), "#1f8a45", 0.028); pon(junta(lado), "#1f8a45", 0.026); pon(junta(cresta), "#3fc864", 0.028);
+  },
+  barto_arete(pon) { // la argolla de la nariz y los aretes
+    pon(new THREE.TorusGeometry(0.05, 0.016, 10, 24, 4.9).rotateZ(2.26).translate(0, 0.975, 0.63), "#ffd052", 0.014);
+    for (const s of [-1, 1]) { const [x, , z] = enCabeza(s * 90, -8, 1.03); pon(new THREE.TorusGeometry(0.085, 0.022, 8, 20).rotateY(Math.PI / 2).translate(x, 0.88, z), "#ffd052", 0.014); }
+  },
+  barto_cuello(pon) { // la piel del cuello de su abrigo
+    const a1 = [], a2 = []; for (let r = 0; r < 2; r++) for (let i = 0; i < 17; i++) { const a = 0.5 + (i / 16) * (6.283 - 1), w = 0.36 + r * 0.05, y = 0.56 - r * 0.1; ((i + r) % 2 ? a1 : a2).push(mechon([Math.sin(a) * w * 0.8, y, Math.cos(a) * w * 0.72], [Math.sin(a) * (w + 0.15), y + 0.05, Math.cos(a) * (w + 0.13)], [Math.sin(a + 0.1) * (w + 0.17), y - 0.17, Math.cos(a + 0.1) * (w + 0.14)], 0.11, 0.6)); }
+    pon(junta(a1), "#f2e6c8", 0.022); pon(junta(a2), "#fff6df", 0.022);
+  },
   // ---------- Shanks ----------
   pelo_shanks(pon) { // sin patillas: los lados acaban arriba de la oreja y las mejillas quedan libres
     const list = [liso(1.06, 0.1, 0.07)]; for (const [az, w] of [[104, 0], [126, 1], [150, 0], [174, 1], [-162, 0], [-138, 1], [-114, 0]]) list.push(mechon(enCabeza(az, 0, 0.98), enCabeza(az + (w ? 4 : -4), -22, 1.14), enCabeza(az + (w ? 9 : -9), -42, 1.07), 0.17));

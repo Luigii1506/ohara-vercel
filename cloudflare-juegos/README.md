@@ -31,6 +31,7 @@ uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrl
 
 Del sacrificio (todos los juegos): `node prueba-sacrificio-reglas.mjs` (solo reglas, sin sala; también juega «a lo loco» con pausas) y
 `node prueba-sacrificio.mjs` (5 juegos a la vez, con 4 y con 3 personas).
+Del puente: `node prueba-puente.mjs` (solo reglas, sin sala).
 
 ## Quién manda
 

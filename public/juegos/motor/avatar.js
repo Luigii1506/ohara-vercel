@@ -101,7 +101,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
         // Se pega con ella en su pose de descanso (si no, la pieza queda chueca según la pose en que llegó). `at` = medidas del modelo.
         const saved = bonesList.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]), rp = root.position.clone(), rs = root.scale.clone();
         skins[0].skeleton.pose(); root.position.set(0, PISO, 0); root.scale.set(1, 1, 1);
-        for (const [q, src] of got) { const x = copyPiece(src); if (q.rot) x.rotation.set(...q.rot); wear(me, x, { bone: q.hueso ?? "head", at: [q.at[0], q.at[1] + PISO, q.at[2]] }); deSuColor(x); slot.push(x); }
+        for (const [q, src] of got) { const x = copyPiece(src); x.name = id; if (q.rot) x.rotation.set(...q.rot); wear(me, x, { bone: q.hueso ?? "head", at: [q.at[0], q.at[1] + PISO, q.at[2]] }); deSuColor(x); slot.push(x); }
         bonesList.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); }); root.position.copy(rp); root.scale.copy(rs); body.updateMatrixWorld(true);
       }));
     }

@@ -219,4 +219,47 @@ export const CODIGO = {
     for (const [az, m, to] of [[-10, -36, -56], [-4, -24, -40], [6, 20, 38], [12, 36, 56], [2, -8, -20], [6, 8, 18]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 40, 1.17), enCabeza(to, 14, 1.1), 0.125));
     pon(junta(list), "#d9342c", 0.028);
   },
+  // ---------- Kaido ----------
+  pelo_kaido(pon) { // negro, liso y larguísimo hacia atrás; sin patillas: las mejillas quedan libres
+    const list = [liso(1.06, 0.1, 0.075)]; for (const [az, w] of [[100, 0], [118, 1], [138, 0], [158, 1], [180, 0], [-158, 1], [-138, 0], [-118, 1], [-100, 0]]) { const a = enCabeza(az, 14, 0.98), b = enCabeza(az, -26, 1.26); list.push(mechon(a, [b[0], 0.66, b[2] - 0.08], [b[0] * 1.02, -0.2 + w * 0.12, Math.min(b[2], -0.2) - 0.26], 0.2, 0.55)); }
+    for (const s of [-1, 1]) for (const [az, m, to, el] of [[16, 34, 58, 30], [40, 62, 84, 20], [66, 84, 98, 2]]) list.push(mechon(enCabeza(s * az, 66, 0.99), enCabeza(s * m, 50, 1.13), enCabeza(s * to, el, 1.08), 0.16)); // peinado hacia atrás, con la frente libre
+    pon(junta(list), "#2a2440", 0.028);
+  },
+  kaido_cuernos(pon) { // enormes, hacia los lados y luego hacia arriba
+    const cuerno = [], aros = []; for (const s of [-1, 1]) {
+      const c = new THREE.CatmullRomCurve3([[0.44, 1.36, 0.06], [0.82, 1.42, 0.12], [1.16, 1.62, 0.14], [1.3, 2.0, 0.08], [1.2, 2.42, 0]].map(([x, y, z]) => V(s * x, y, z))), N = 26, M = 14, pos = [], idx = [], f = c.computeFrenetFrames(N), p = V(0, 0, 0);
+      for (let i = 0; i <= N; i++) { const k = i / N, r = 0.185 * (1 - k) ** 0.62 + 0.004 + (k < 0.6 ? Math.sin(k * 58) * 0.008 : 0); c.getPointAt(k, p); for (let j = 0; j < M; j++) { const a = (j / M) * 6.28319, x = Math.cos(a) * r, y = Math.sin(a) * r, n = f.normals[i], b = f.binormals[i]; pos.push(p.x + n.x * x + b.x * y, p.y + n.y * x + b.y * y, p.z + n.z * x + b.z * y); } }
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * M + j, w = i * M + ((j + 1) % M); idx.push(q, w, q + M, w, w + M, q + M); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); cuerno.push(g);
+      for (const k of [0.1, 0.2]) { const at = c.getPointAt(k), t = c.getTangentAt(k); aros.push(new THREE.TorusGeometry(0.185 * (1 - k) ** 0.62 + 0.012, 0.028, 8, 26).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), t)).translate(at.x, at.y, at.z)); }
+    } pon(junta(cuerno), "#fff0cf", 0.03); pon(junta(aros), "#ffc93c", 0.014);
+  },
+  kaido_bigote(pon) { // dos bigotes largos y delgados que le caen, y su barbita
+    const list = []; for (const s of [-1, 1]) list.push(mechon([s * 0.05, 0.965, 0.605], [s * 0.5, 0.98, 0.78], [s * 0.6, 0.36, 0.62], 0.052, 0.5), mechon([s * 0.05, 0.965, 0.605], [s * 0.42, 1.0, 0.8], [s * 0.5, 0.6, 0.68], 0.045, 0.6));
+    for (const [x, l] of [[-0.07, 0.08], [0, 0], [0.07, 0.08]]) list.push(mechon([x, 0.6, 0.35], [x * 1.4, 0.46, 0.52], [x * 1.1, 0.24 + l, 0.44], 0.075, 0.5)); pon(junta(list), "#2a2440", 0.018);
+  },
+  kaido_cuello(pon) { // el cuello de piel y la cuerda sagrada cruzada
+    const a1 = [], a2 = []; for (let r = 0; r < 2; r++) for (let i = 0; i < 18; i++) { const a = 0.55 + (i / 17) * (6.283 - 1.1), w = 0.38 + r * 0.06, y = 0.55 - r * 0.1; ((i + r) % 2 ? a1 : a2).push(mechon([Math.sin(a) * w * 0.8, y, Math.cos(a) * w * 0.72], [Math.sin(a) * (w + 0.17), y + 0.07, Math.cos(a) * (w + 0.15)], [Math.sin(a + 0.1) * (w + 0.2), y - 0.18, Math.cos(a + 0.1) * (w + 0.17)], 0.12, 0.6)); }
+    pon(junta(a1), "#ff9ec6", 0.022); pon(junta(a2), "#ffc6de", 0.022);
+  },
+  kaido_cuerda(pon) { // la cuerda trenzada de la cintura, con sus papelitos
+    const c = [], N = 26; for (let i = 0; i < N; i++) { const a = (i / N) * 6.283; c.push(new THREE.SphereGeometry(0.085, 10, 8).scale(1.25, 0.8, 0.8).rotateZ(0.6).rotateY(a).translate(Math.sin(a) * 0.43, 0.1, Math.cos(a) * 0.37)); } pon(junta(c), "#f3e2b4", 0.018);
+    const w = []; for (const x of [-0.2, 0.02, 0.24]) for (let k = 0; k < 3; k++) w.push(new THREE.BoxGeometry(0.075, 0.085, 0.014).rotateZ(k % 2 ? 0.5 : -0.5).translate(x + (k % 2) * 0.03, 0 - k * 0.075, 0.44)); pon(junta(w), "#ffffff", 0.012);
+  },
+  // ---------- Ladrones de Wano: el pañuelo amarrado bajo la nariz, del color de quien juega ----------
+  ladron_panuelo(pon) {
+    const k = 1.085, dome = new THREE.SphereGeometry(1, 44, 30), p = dome.attributes.position; // cubre todo menos la cara
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), cara = Math.min(1, Math.max(0, (z - 0.12) * 3.4)) * Math.min(1, Math.max(0, (0.62 - y) * 5)), f = k - cara * 0.24; p.setXYZ(i, x * 0.69 * f, HEAD[1] + y * 0.54 * f + 0.01, z * 0.6 * f - (y < -0.5 ? 0.03 : 0)); } dome.computeVertexNormals(); pon(dome, "jugador", 0.032);
+    // La orilla de la tela alrededor de la cara
+    const aro = []; for (let i = 0; i <= 40; i++) { const a = -2.62 + (i / 40) * 5.24; aro.push(V(Math.sin(a) * 0.63, HEAD[1] + 0.04 + Math.cos(a) * 0.4, 0.36 - Math.abs(Math.sin(a)) * 0.2)); } pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(aro), 60, 0.05, 10), "jugador", 0.02);
+    // Los puntitos blancos
+    const lun = []; for (const [az, el] of [[0, 52], [-34, 44], [34, 44], [-17, 72], [17, 72], [64, 34], [-64, 34], [96, 20], [-96, 20], [80, 60], [-80, 60], [130, 40], [-130, 40], [180, 30], [152, 8], [-152, 8], [180, 62], [118, -10], [-118, -10]]) { const q = enCabeza(az, el, k * 1.004), n = V(q[0] / 0.476, (q[1] - HEAD[1]) / 0.29, q[2] / 0.36).normalize(); lun.push(new THREE.SphereGeometry(0.062, 12, 8).scale(1, 1, 0.25).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n)).translate(...q)); } pon(junta(lun), "#ffffff", 0);
+    // El nudo bajo la barbilla
+    pon(junta([new THREE.SphereGeometry(0.1, 14, 10).scale(1.1, 0.85, 0.8).translate(0, 0.6, 0.42), mechon([0.03, 0.6, 0.42], [0.2, 0.66, 0.56], [0.36, 0.5, 0.5], 0.1, 0.35), mechon([-0.03, 0.6, 0.42], [-0.2, 0.66, 0.56], [-0.36, 0.5, 0.5], 0.1, 0.35)]), "jugador", 0.02);
+  },
+  ladron_bulto(pon) { // el bulto en la espalda: tela verde con remolinos blancos, llena de tesoro
+    const Y = 0.62, Zb = -0.72, bola = new THREE.SphereGeometry(0.52, 30, 22).scale(1, 0.92, 0.9), p = bola.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + Math.sin(x * 9 + y * 4) * 0.02 + Math.sin(z * 11) * 0.02; p.setXYZ(i, x * n, y * n, z * n); } bola.computeVertexNormals(); pon(bola.translate(0, Y, Zb), "#2fa36b", 0.032);
+    const rem = []; for (const [az, el] of [[180, 4], [128, 24], [-128, 24], [120, -28], [-120, -28], [180, 52], [180, -46], [90, 0], [-90, 0]]) { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180, n = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), c = []; for (let i = 0; i <= 18; i++) { const t = i / 18, r = 0.03 + t * 0.085, g = t * 8; c.push(V(Math.cos(g) * r, Math.sin(g) * r, 0)); } rem.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c), 34, 0.016, 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n)).translate(n.x * 0.525, Y + n.y * 0.49, Zb + n.z * 0.475)); } pon(junta(rem), "#ffffff", 0);
+    pon(junta([new THREE.SphereGeometry(0.12, 12, 10).translate(0, Y + 0.5, Zb + 0.06), mechon([0.04, Y + 0.5, Zb], [0.24, Y + 0.76, Zb], [0.42, Y + 0.6, Zb - 0.06], 0.13, 0.35), mechon([-0.04, Y + 0.5, Zb], [-0.24, Y + 0.76, Zb], [-0.42, Y + 0.6, Zb - 0.06], 0.13, 0.35)]), "#2fa36b", 0.022);
+    for (const [x, y, z] of [[0.2, 0.36, 0.2], [-0.18, 0.4, 0.14], [0.02, 0.45, -0.24]]) pon(new THREE.CylinderGeometry(0.1, 0.1, 0.035, 18).rotateX(0.7 + x).rotateZ(x * 2).translate(x, Y + y, Zb + z), "#ffcf4a", 0.014);
+  },
 };

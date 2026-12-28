@@ -190,6 +190,35 @@ export const PIEZAS = [
       g.fillStyle = "#c9b4b4"; for (let i = 0; i < 26; i++) { const a = -1.1 + (i / 25) * 2.2, k = i % 2 ? 0.9 : 0.8, [x, y] = on(Math.sin(a) * 0.55 * k, -0.42 - Math.cos(a) * 0.48 * k); g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
     },
   },
+  // Kaido
+  { id: "pelo_kaido", ranura: "pelo", es: "Pelo negro larguísimo", en: "Very long black hair", tipo: "codigo", hueso: "head" },
+  { id: "kaido_cuernos", ranura: "cabeza", es: "Cuernos de Kaido", en: "Kaido's horns", tipo: "codigo", hueso: "head" },
+  { id: "kaido_bigote", ranura: "nariz", es: "Bigotes largos", en: "Long mustache", tipo: "codigo", hueso: "head" },
+  { id: "kaido_cuello", ranura: "cuello", es: "Cuello de piel rosa", en: "Pink fur collar", tipo: "codigo", hueso: "chest" },
+  { id: "kaido_cuerda", ranura: "cintura", es: "Cuerda trenzada", en: "Braided rope", tipo: "codigo", hueso: "spine" },
+  P("kaido_abrigo", "abrigo", "Abrigo morado", "Violet coat", { malla: "garp_capa", tono: "#6d4bb8" }),
+  P("kaido_pantalon", "piernas", "Pantalón azul grisáceo", "Slate pants", { malla: "buggy_pantalon", tono: "#7f8fc8" }),
+  {
+    id: "kaido_cara", ranura: "cara", es: "Mirada de dragón", en: "Dragon's glare", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }, oval = (x, y, rx, ry) => path(Array.from({ length: 41 }, (_, i) => [x + Math.cos((i / 40) * 6.2832) * rx, y + Math.sin((i / 40) * 6.2832) * ry])); g.lineCap = g.lineJoin = "round";
+      /** El ojo abierto: amarillo, con la pupila de dragón y el párpado enojado encima. */
+      const ojo = (s, k = 1) => {
+        oval(s * 0.455, 0.06, 0.225, 0.27 * k); g.fillStyle = "#fff6dc"; g.fill(); g.save(); oval(s * 0.455, 0.06, 0.225, 0.27 * k); g.clip();
+        oval(s * 0.435, 0.04, 0.165, 0.21); g.fillStyle = "#ffb000"; g.fill(); g.strokeStyle = "#d2451e"; g.lineWidth = 8; g.stroke(); oval(s * 0.435, 0.04, 0.046, 0.185); g.fillStyle = ink; g.fill(); oval(s * 0.435 - 0.06, 0.13, 0.035, 0.045); g.fillStyle = "#fff"; g.fill();
+        path([[s * 0.16, 0.13], [s * 0.72, 0.42], [s * 0.72, 0.6], [s * 0.16, 0.6]]); g.closePath(); g.fillStyle = "#cfcfdb"; g.fill(); g.restore(); oval(s * 0.455, 0.06, 0.225, 0.27 * k); g.strokeStyle = ink; g.lineWidth = 9; g.stroke(); path([[s * 0.2, 0.15], [s * 0.7, 0.4]]); g.lineWidth = 15; g.stroke();
+      };
+      const enojada = cara === "open" || cara === "wink" || cara === "stars" || cara === "cat";
+      for (const s of [-1, 1]) { path(enojada ? [[s * 0.14, 0.25], [s * 0.4, 0.42], [s * 0.72, 0.56]] : cara === "ouch" ? [[s * 0.18, 0.26], [s * 0.42, 0.32], [s * 0.66, 0.44]] : [[s * 0.22, 0.4], [s * 0.45, 0.45], [s * 0.68, 0.38]]); g.strokeStyle = "#2a2440"; g.lineWidth = 19; g.stroke(); }
+      if (enojada && cara !== "cat") ojo(-1); if (cara === "open" || cara === "stars") ojo(1);
+      if (enojada) for (const s of [-1, 1]) { path([[s * 0.2, -0.33], [s * 0.1, -0.33], [s * 0.15, -0.47]]); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); } // colmillos
+      if (cara === "blink") { oval(0.12, -0.62, 0.05, 0.05); g.fillStyle = "#bfe6ff"; g.fill(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); } // la babita
+      if (cara !== "open") { path([[-0.7, -0.02], [-0.6, -0.1]]); g.strokeStyle = "#ff7f93"; g.lineWidth = 7; g.stroke(); path([[0.7, -0.02], [0.6, -0.1]]); g.stroke(); } // chapeado de tanto sake
+    },
+  },
+  // Ladrones de Wano
+  { id: "ladron_panuelo", ranura: "cabeza", es: "Pañuelo de ladrón", en: "Thief's headscarf", tipo: "codigo", hueso: "head" },
+  { id: "ladron_bulto", ranura: "cadera", es: "Bulto con tesoro", en: "Bundle of treasure", tipo: "codigo", hueso: "chest" },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -213,6 +242,8 @@ export const TRAJES = {
   enel: { es: "Enel", en: "Enel", ropa: ["enel_gorro", "enel_cara", "enel_orejas", "enel_tambores", "enel_brazaletes", "enel_faja", "enel_pantalon"] },
   bartolomeo: { es: "Bartolomeo", en: "Bartolomeo", ropa: ["pelo_barto", "barto_cara", "barto_arete", "barto_cuello", "barto_abrigo", "garp_cinturon", "barto_pantalon", "botas_negras"] },
   cielo: { es: "Isla del Cielo", en: "Sky Island", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias", "alas_cielo"] },
+  kaido: { es: "Kaido", en: "Kaido", ropa: ["pelo_kaido", "kaido_cuernos", "kaido_cara", "kaido_bigote", "luffy_cicatriz", "kaido_abrigo", "kaido_cuello", "kaido_cuerda", "kaido_pantalon", "botas_negras"] },
+  ladron: { es: "Ladrón de Wano", en: "Wano thief", ropa: ["ladron_panuelo", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "zoro_pantalon", "luffy_sandalias", "ladron_bulto"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

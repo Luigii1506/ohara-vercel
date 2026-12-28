@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MAX_BERRIES, TREN_MODES, demoHref, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, demoHref, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -141,6 +141,30 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Si nadie la encuentra:</b> Robin marca la zona con un círculo, luego otro más chico y al final casi el lugar exacto. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos.
+                  </p>
+                </>
+              ) : game === "mantra" ? (
+                <>
+                  <Choice label="¿Cuántas cartas salen?" columns="grid-cols-1 sm:grid-cols-3">
+                    {MANTRA_CARDS.map((cartas) => (
+                      <Option
+                        key={cartas}
+                        active={settings.options.mantra.cartas === cartas}
+                        title={`${cartas} cartas`}
+                        hint={cartas === 5 ? "Rápida: como minuto y medio." : cartas === 6 ? "Como 1 minuto 45, con la entrada." : "Larga: un poco más de 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, mantra: { cartas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    A todos les sale la misma carta a la vez, tapada, y se va aclarando de 4 maneras: se despeja la nube, de cerca a lejos, pedazo por pedazo o con relámpagos. Hay 4 nombres y se toca uno: vale 1,000 puntos al principio y baja hasta 200. Quien falla se lleva un rayo de Enel y ya no puede contestar esa carta.
+                  </p>
+                  <p className="text-sm text-st-text">
+                    <b className="font-semibold text-st-ink">Puntos extra:</b> 100 a quien le atina primero, de 50 a 200 por llevar racha, y la última carta (la dorada) vale doble. Las cartas salen de todo el catálogo, así que casi nunca se repiten.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos, hasta 3 veces.
                   </p>
                 </>
               ) : game === "bombas" ? (

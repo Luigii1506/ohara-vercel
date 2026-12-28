@@ -49,7 +49,7 @@ export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBo
   const n = s.game === "bombas" ? options.bombas.gana : s.game === "espadas" ? options.espadas.gana : options.coliseo.gana;
   return [
     levelsOf(s.game, options).find((l) => l.value === levelOf(s.game, options))?.label,
-    s.game === "carta" ? (options.carta.cartas === 1 ? "1 carta" : `${options.carta.cartas} cartas`) : s.game === "bombas" || s.game === "coliseo" || s.game === "espadas" ? (n === 1 ? "1 ronda" : `a ${n} rondas`) : s.game === "dice" ? (options.dice.lives === 1 ? "1 corazón" : `${options.dice.lives} corazones`) : "",
+    s.game === "mantra" ? `${options.mantra.cartas} cartas` : s.game === "carta" ? (options.carta.cartas === 1 ? "1 carta" : `${options.carta.cartas} cartas`) : s.game === "bombas" || s.game === "coliseo" || s.game === "espadas" ? (n === 1 ? "1 ronda" : `a ${n} rondas`) : s.game === "dice" ? (options.dice.lives === 1 ? "1 corazón" : `${options.dice.lives} corazones`) : "",
     s.own.manual ? "la llenas tú" : "",
   ]
     .filter(Boolean)

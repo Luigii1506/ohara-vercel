@@ -120,7 +120,7 @@ function phase(v) {
 }
 
 // ---------- Los botones ----------
-const puedo = (v) => v && (v.phase === "abre" || v.phase === "tapa") && !paused() && now() < v.until + 120;
+const puedo = (v) => v && (v.phase === "abre" || v.phase === "tapa") && !paused() && now() < v.until;
 function boton() { const v = playing() ? room.view : null, libre = !v || puedo(v); $("pad").classList.toggle("no", !libre); $("pad").classList.toggle("con", mia !== null); for (const b of $("pad").children) { const on = Number(b.dataset.p) === mia; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } }
 function elige(p) {
   const v = playing() ? room.view : null; if (me() < 0 || MIRA || ended || (v && !puedo(v)) || mia === p) return; mia = p; navigator.vibrate?.(14); audio.efecto("mano", p); boton(); if (v) { apunte(v, p); sala.jugada({ p }); }
@@ -285,6 +285,8 @@ function espera(ms) { // Antes de empezar: cada quien prueba su mano
 let view = null, last = performance.now(), idToma = "";
 /** Lo que elegiste se vuelve a mandar cada segundo: si se fue la señal un momento, la sala igual se entera. */
 setInterval(() => { const v = playing() ? room.view : null; if (v && !DEMO && me() >= 0 && !MIRA && mia !== null && puedo(v)) sala.jugada({ p: mia }); }, 1000);
+/** Se acabó el tiempo: «esta es la última», hasta que la sala destape. */
+setInterval(() => { const v = playing() ? room.view : null; if (v?.phase === "tapa" && me() >= 0 && !MIRA && !paused() && now() >= v.until) sala.jugada({ p: mia, f: 1 }); }, 120);
 function camara(dt) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pad = shown($("pad")), pnl = shown($("panel")), top = shown($("top")), cine = $("cine").classList.contains("on"), c = corte, lado = pad && wide && pad.left > W * 0.6 && pad.height > H * 0.6; if (!c) return;
   const free = { top: ended ? 16 : cine ? H * 0.05 : top ? top.bottom + (wide ? 4 : 66) : 60, bottom: pnl && !wide ? H - pnl.top + 6 : pad && !lado ? H - pad.top + 40 : cine ? H * 0.06 + (c.baja ?? 0) * H : wide ? 34 : 46, left: 4, right: wide && pnl ? W - pnl.left + 14 : lado ? W - pad.left : 4 };
@@ -341,7 +343,7 @@ function demo() {
   setInterval(() => {
     const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
     const id = `${s.phase}${s.round}${s.empates}`; if (id !== key) { key = id; plan = []; const D = s.until - s.at; s.players.forEach((p, i) => { if (i === own) return; const n = s.phase === "abre" ? 2 + Math.floor(Math.random() * 4) : s.phase === "tapa" && Math.random() < 0.5 ? 1 : 0; for (let q = 0; q < n; q++) plan.push({ i, at: s.at + D * (0.12 + ((q + Math.random() * 0.8) / n) * 0.8), p: Math.floor(Math.random() * 3) }); }); }
-    for (const x of plan) if (!x.done && t >= x.at) { x.done = true; any = R.move(s, x.i, { p: x.p }, t) || any; } if (any) send();
+    for (const x of plan) if (!x.done && t >= x.at) { x.done = true; any = R.move(s, x.i, { p: x.p }, t) || any; } if (s.phase === "tapa" && t >= s.until) s.players.forEach((p, i) => { if (i !== own) any = R.move(s, i, { f: 1 }, t) || any; }); if (any) send();
   }, 16);
   demo.pon = (seat, p) => { plan = []; if (R.move(s, seat, { p }, hora())) send(); };
   estado(m); if (HASH.has("espera")) return; send();
@@ -351,7 +353,7 @@ function demo() {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); mundo = crearMundo(stage); c.listo(stage.renderer); await document.fonts?.load?.('400 80px "Lilita One"').catch(() => {});
     doffy = c.crear({ color: COLORES[0], ropa: TRAJES.doflamingo.ropa }); doffy.cara("happy"); doffy.root.scale.setScalar(1.05); doffy.root.position.set(0, 0.14, 0.3); mundo.palco.add(doffy.root); retratos(); progress(85);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
-    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
+    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await stage.calienta(crew, [doffy, ...duelo.map((d) => d.g)], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__coliseo = { get room() { return room; }, get duelo() { return duelo; }, stage, elige, get mundo() { return mundo; }, get toma() { return corte; }, set ritmo(r) { hora(); ritmo = r; }, get ritmo() { return ritmo; }, pon: (seat, p) => demo.pon(seat, p), t: () => room.view && now() - room.view.at };

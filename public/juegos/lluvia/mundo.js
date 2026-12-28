@@ -180,7 +180,7 @@ export function crearMundo(stage) {
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const k = 1 - u.vida / u.todo, e = 1 - (1 - k) ** 3, z = u.de + (u.a - u.de) * e; q.scale.set(z * u.ancho, z, 1); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55); if (u.v) q.position.addScaledVector(u.v, dt); }
     for (const m of vuelan) if (m.visible) { const u = m.userData; if ((u.vida -= dt) <= 0 || m.position.y < -2) { m.visible = false; continue; } u.v.y -= 13 * dt; m.position.addScaledVector(u.v, dt); m.rotation.x += u.s.x * dt; m.rotation.y += u.s.y * dt; }
   }
-  return { pena, vara, bloque, bloques, cofre, saca, guarda, dibujo, humo, monedas, mira, mueve, contorno, sun };
+  return { dibujos: DIBUJOS, pena, vara, bloque, bloques, cofre, saca, guarda, dibujo, humo, monedas, mira, mueve, contorno, sun };
 }
 
 /** Tizne de la bomba: oscurece a Ohara chan (0 = limpia, 1 = negra de hollín). La cara conserva los ojos. */

@@ -16,7 +16,7 @@ export const CORTO = 400, LARGO = 680, AGARRA = 260, PIE = 65, PELO = 75, ANTES 
 export const TOPE = 150000, SIGUE = 2600, VISTA = 550, QUIETA = 0.13;
 /** La entrada (cuerda.js): la playa, Ace y Sabo, dos vueltas de muestra y 3, 2, 1. */
 export const INTRO = 9600;
-const EMPATE = 4400, FIN = 2600, GRACIA = 320, ATRAS = 360, HEATS = 3, TOQUE = 70;
+const EMPATE = 4400, FIN = 2600, GRACIA = 320, ESPERA = 700, ATRAS = 720, HEATS = 3, TOQUE = 70;
 
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -64,11 +64,14 @@ function otra(s) {
   s.vueltas.push(last ? { n: s.n, at: last.at + d, d, a: Math.round(Math.min(2.4, Math.max(0.35, (last.b * d) / last.d)) * 100) / 100, b, c: 0 } : { n: s.n, at: s.at + 500 + d, d, a: 0, b, c: QUIETA });
 }
 
+/** Cuándo se cuenta una vuelta: si todos la saltaron, luego luego; si a alguien le daría, se espera más por si su salto viene en camino (aquí un error
+ *  te saca: nadie queda fuera por su internet). En los teléfonos no se nota: cada quien ve lo suyo al instante. */
+const cuenta = (s, v) => v.at + (s.players.some((p) => alive(p) && !p.saltos.some((q) => libra(q, v.at))) ? ESPERA : GRACIA);
 export function wakeAt(s) {
   if (s.over) return null;
   if (s.phase !== "play") return s.until;
   const open = s.vueltas.find((v) => !v.r), last = s.vueltas[s.vueltas.length - 1];
-  return Math.min(open ? open.at + GRACIA : Infinity, last.at - VISTA, s.cap + GRACIA);
+  return Math.min(open ? cuenta(s, open) : Infinity, last.at - VISTA, s.cap + ESPERA);
 }
 
 /** Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
@@ -103,11 +106,12 @@ export function advance(s, now) {
   if (s.over) return;
   if (s.phase === "intro" || s.phase === "empate") return play(s, now);
   if (s.phase === "play") {
-    for (const v of s.vueltas) if (!v.r && v.at + GRACIA <= now) {
+    for (const v of s.vueltas) if (!v.r) {
+      if (cuenta(s, v) > now) break; // en orden: la siguiente espera a esta
       pasa(s, v);
       if (s.players.filter(alive).length <= 1) break;
     }
-    if (s.players.filter(alive).length <= 1 || now >= s.cap) { for (const p of s.players) if (alive(p)) p.end = 1e6; s.phase = "fin"; s.at = now; s.until = now + FIN; s.vueltas = s.vueltas.filter((v) => v.r).slice(-2); return; }
+    if (s.players.filter(alive).length <= 1 || now >= s.cap + ESPERA) { for (const p of s.players) if (alive(p)) p.end = 1e6; s.phase = "fin"; s.at = now; s.until = now + FIN; s.vueltas = s.vueltas.filter((v) => v.r).slice(-2); return; }
     while (s.vueltas[s.vueltas.length - 1].at - VISTA <= now) otra(s);
     while (s.vueltas.length > 4 && s.vueltas[1].r) s.vueltas.shift();
     return;

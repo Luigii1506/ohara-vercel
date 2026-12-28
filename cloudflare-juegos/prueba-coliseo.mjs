@@ -20,4 +20,10 @@ for (const gana of [1, 2, 3]) {
 }
 { const n = [0, 0]; for (let seed = 1; seed <= 4000; seed++) { const s = R.create(2, seed * 7919, 0, { gana: 1 }); while (!s.over) R.advance(s, R.wakeAt(s)); n[R.places(s)[0].seat]++; } ok(`parejo entre los dos lugares (${n.join(" / ")})`, Math.abs(n[0] - n[1]) < 260); }
 { const s = R.create(2, 5, 0, {}); hasta(s, "abre"); const left = s.until - 2000; R.resume(s, 62000, 2000); ok("pausa: queda el mismo tiempo", s.until - 62000 === left); ok("con dos no hay sacrificio", !R.move(s, 0, { x: 1 }, s.at + 60000)); ok("se puede guardar y leer", JSON.stringify(JSON.parse(JSON.stringify(s))) === JSON.stringify(s)); }
+{
+  const s = R.create(2, 9, 1000, { level: 2 }); hasta(s, "tapa"); const u = s.until; R.move(s, 0, { p: 0 }, u - 900); R.move(s, 1, { p: 0 }, u - 900);
+  ok("«es la última» no vale antes de tiempo", !R.move(s, 0, { p: 0, f: 1 }, u - 1000) && R.wakeAt(s) === u + J.ESPERA); R.move(s, 0, { p: 0, f: 1 }, u + 40);
+  ok("con internet lento (0.7 s), lo último que escogió sí cuenta", R.move(s, 1, { p: 1 }, u + 650) && R.move(s, 1, { p: 1, f: 1 }, u + 700) && R.wakeAt(s) === u); ok("nadie ve quién ya confirmó", !JSON.stringify(R.view(s)).includes('"f"'));
+  ok("ya confirmada no se cambia", !R.move(s, 1, { p: 2 }, u + 710)); R.advance(s, u + 710); ok("gana lo último que escogió", s.vs.p.join() === "0,1" && s.vs.won === 1);
+}
 console.log(bad ? `${bad} mal` : "TODO BIEN"); process.exit(bad ? 1 : 0);

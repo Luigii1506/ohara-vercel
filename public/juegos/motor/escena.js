@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+
 export function crearEscena(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
   const grad = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1); grad.needsUpdate = true;
@@ -42,5 +44,18 @@ export function crearEscena(canvas) {
     const [g, t] = await Promise.all([new GLTFLoader().loadAsync(`${base}${name}.glb`), new THREE.TextureLoader().loadAsync(`${base}${name}.webp`)]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const mat = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); g.scene.traverse((o) => o.isMesh && ((o.material = mat), (o.frustumCulled = false))); scene.add(g.scene); renderer.initTexture(t); return g.scene;
   }
-  return { renderer, scene, camera, grad, time, brillos, encuadre, escenario, pintar(dt) { time.value += dt; ritmo(dt); moverBrillos(dt); renderer.render(scene, camera); } };
+  /**
+   * Antes de quitar la pantalla de carga: sube a la tarjeta de video TODO lo que va a salir, también lo escondido (humo, golpes, cofres…). Si no, el
+   * teléfono lo prepara a media partida y el juego se traba la primera vez que sale algo. `crew` = lo de `cargar` · `gente` = los personajes de
+   * `crew.crear` (se espera su ropa; la que traen escondida no se sube) · `dibujos` = { nombre: textura } de lo que salta (`mundo.dibujos`).
+   */
+  async function calienta(crew, gente = [], dibujos = {}) {
+    await Promise.race([Promise.all(gente.map((g) => g?.lista)), wait(6000)]);
+    const roots = new Set(gente.map((g) => g?.root)), antes = [], sube = (t) => t?.isTexture && !t.isRenderTargetTexture && t.image && renderer.initTexture(t), ve = (o) => {
+      if (!o.isLight) { antes.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } // las luces no: cuántas hay prendidas cambia cómo se pinta todo lo demás
+      if (roots.has(o)) return; for (const m of [].concat(o.material ?? [])) for (const t of [m.map, m.matcap, ...Object.values(m.uniforms ?? {}).map((u) => u?.value)]) sube(t); for (const c of o.children) ve(c);
+    }, muestras = Object.values(dibujos).filter((t) => t?.isTexture).map((map) => new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })));
+    try { crew.listo(renderer); if (muestras.length) scene.add(...muestras); ve(scene); renderer.render(scene, camera); } catch (e) { console.warn(e); } finally { for (const [o, v, f] of antes) { o.visible = v; o.frustumCulled = f; } for (const m of muestras) { scene.remove(m); m.material.dispose(); } }
+  }
+  return { renderer, scene, camera, grad, time, brillos, encuadre, escenario, calienta, pintar(dt) { time.value += dt; ritmo(dt); moverBrillos(dt); renderer.render(scene, camera); } };
 }

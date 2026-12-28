@@ -369,7 +369,7 @@ function demo() {
     buggy = c.crear({ color: COLORES[0], ropa: TRAJES.buggy.ropa }); Object.assign(buggy, { orden: 0, uy: 0 }); buggy.root.position.set(-6, 6.16, 0.6); buggy.root.scale.setScalar(1.5); buggy.root.rotation.y = 0.12; mundo.mece.add(buggy.root);
     blanco = crearBlanco(); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
-    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
+    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await stage.calienta(crew, [buggy, ...guys], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__haki = { get room() { return room; }, get blanco() { return blanco; }, get guys() { return guys; }, stage, hold, release, get mundo() { return mundo; }, get buggy() { return buggy; } };

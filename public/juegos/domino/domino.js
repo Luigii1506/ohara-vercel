@@ -318,7 +318,7 @@ function demo() {
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room);
     const nivel = () => { const l = room.view?.level; if (l && juez?.nivel !== l) { if (juez) mundo.arch.remove(juez.root); sube(l); } }; sube(1); setInterval(nivel, 300); nivel();
-    requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
+    await stage.calienta(crew, [juez, ...guys]); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__domino = { get room() { return room; }, get guys() { return guys; }, get view() { return view; }, stage, tap };

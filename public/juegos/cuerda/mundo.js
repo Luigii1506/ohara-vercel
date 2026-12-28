@@ -188,5 +188,5 @@ export function crearMundo(stage) {
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.espera -= dt) > 0) continue; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const k = 1 - u.vida / u.todo, e = 1 - (1 - k) ** 3, z = u.de + (u.a - u.de) * e; q.scale.set(z * u.ancho, z, 1); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5); if (u.v) { u.v.y -= u.cae * dt; q.position.addScaledVector(u.v, dt); } }
     for (let i = ondas.length - 1; i >= 0; i--) { const o = ondas[i]; o.k += dt / 1.1; if (o.k >= 1) { scene.remove(o.m); o.m.material.dispose(); ondas.splice(i, 1); } else if (o.k > 0) { o.m.scale.setScalar(0.3 + o.k * 1.5); o.m.material.opacity = 0.85 * (1 - o.k); } }
   }
-  return { fondo, cuerda, dibujo, humo, chapuzon, mueve, contorno, TX, CAJA, get calor() { return calor; } };
+  return { dibujos: DIBUJOS, fondo, cuerda, dibujo, humo, chapuzon, mueve, contorno, TX, CAJA, get calor() { return calor; } };
 }

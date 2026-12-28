@@ -307,7 +307,7 @@ function demo() {
     [ace, sabo] = ["ace", "sabo"].map((k) => { const g = c.crear({ color: COLORES[0], ropa: TRAJES[k].ropa }); g.root.scale.setScalar(GIRA); g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); g.cara("cat"); scene.add(g.root); return g; });
     mio = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false })); mio.visible = false; scene.add(mio); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
-    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
+    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await stage.calienta(crew, [ace, sabo, ...guys], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__cuerda = { get room() { return room; }, get guys() { return guys; }, stage, hold, release, get mundo() { return mundo; }, get th() { return th; }, get heat() { return heat; } };

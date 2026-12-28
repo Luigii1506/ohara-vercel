@@ -35,6 +35,13 @@ function turn(g, bone, axis, angle) { const b = g.bones[bone]; if (!b || !angle)
 /** Apunta un hueso (el que sigue es `child`) hacia un punto del mundo. */
 function apunta(g, bone, child, target, fuerza = 1) { const b = g.bones[bone], c = g.bones[child]; if (!b || !c) return; b.updateWorldMatrix(true, true); a0.setFromMatrixPosition(b.matrixWorld); a1.setFromMatrixPosition(c.matrixWorld).sub(a0).normalize(); a2.copy(target).sub(a0).normalize(); spin.setFromUnitVectors(a1, a2); if (fuerza < 1) spin.slerp(q1.identity(), 1 - fuerza); b.parent.getWorldQuaternion(q0); b.quaternion.premultiply(q1.copy(q0).invert().multiply(spin).multiply(q0)); b.updateMatrixWorld(true); }
 
+/** El saludo al público: los dos brazos abiertos hacia afuera y arriba, celebrando. Nunca más arriba: la cabeza es más ancha que sus brazos y se le
+ *  meten las manos (dueño 2026-12-27). Por eso no usa la animación «cheer», que además se sumaba al gesto. `f` 0–1 = qué tanto. */
+function saluda(g, f, ms) {
+  const c = V().setFromMatrixPosition(g.bones.chest.matrixWorld), late = Math.sin(ms / 95) * 0.1, frente = V(0, 0, 1).applyQuaternion(g.root.quaternion);
+  for (const l of ["L", "R"]) { const h = V().setFromMatrixPosition(g.bones[`upper${l}`].matrixWorld), fuera = h.clone().sub(c).setY(0).addScaledVector(frente, -h.clone().sub(c).dot(frente)).normalize(); apunta(g, `upper${l}`, `fore${l}`, h.clone().addScaledVector(fuera, 2).addScaledVector(frente, 0.5).add(V(0, 0.1 + late, 0)), f); const m = V().setFromMatrixPosition(g.bones[`fore${l}`].matrixWorld); apunta(g, `fore${l}`, `hand${l}`, m.addScaledVector(fuera, 2).addScaledVector(frente, 0.5).add(V(0, 0.9 + late * 3, 0)), f); }
+}
+
 // ---------- Estado ----------
 let room = null, sala = null, real = () => Date.now(), now = () => real(), tags = [], ended = false, seenPhase = "", mia = null;
 const paused = () => Boolean(room?.pausedAt), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view, NOMBRES = () => [T("Piedra", "Rock"), T("Papel", "Paper"), T("Tijera", "Scissors")];
@@ -153,7 +160,7 @@ function intro(v, t, ms) {
   const u = t - coliseo, n = Math.min(2, Math.floor(u / entra));
   duelo.forEach((d, i) => { // Cada quien entra en su turno
     const e = u - i * entra; if (e < 0) return; d.g.root.visible = true; d.capa.root.visible = d.capa.puesta; const s = d.lado, id = `e${i}`; d.y = 0; d.z = 0;
-    if (e < 3150) { camina(d, s * 10.7, s * 4.6, clamp((e - 650) / 2500)); d.anim = e > 650 ? "walk" : "idle"; mirando(d, centro(d)); } else { camina(d, s * 4.6, s * X0, clamp((e - 3150) / 520)); if (e > 3600) { d.anim = e < entra + 200 ? "cheer" : "idle"; mirando(d, s * -0.18); } }
+    if (e < 3150) { camina(d, s * 10.7, s * 4.6, clamp((e - 650) / 2500)); d.anim = e > 650 ? "walk" : "idle"; mirando(d, centro(d)); } else { camina(d, s * 4.6, s * X0, clamp((e - 3150) / 520)); if (e > 3600) { d.anim = "idle"; d.saluda = e < entra + 200 ? 1 : 0; mirando(d, s * -0.18); } }
     if (n > i) { mirando(d, -s * 0.9); return; }
     mundo.puertas[i].quiere = e > 80 ? 1 : 0; mundo.publico(e > 3300 ? 1 : 0.8, s); const pie = a2.set(d.x, 0, 0); mundo.reflectores(e < 3300 ? 0.85 : 0.5, [pie, pie], 1.9); mundo.luz(e < 3250 ? 0.32 : 1);
     if (pasa(`${id}r`, e, 80)) { audio.efecto("reja"); shake = 0.35; mundo.humo(V(s * 8.2, 0.1, 0), 6, { size: 0.8, color: "polvo", up: 0.4, spread: 2.4, cerca: 1.2, vida: 0.7 }); }
@@ -301,6 +308,7 @@ function reloj(v, t) {
 function mueve(dt, ms) {
   for (const d of duelo) {
     const { g, mano, brazo, capa, h, m } = d, e = 1 - Math.exp(-dt * 9), snap = d.primera || d.corte; let q = d.gx - d.giro; d.giro += snap ? q : q * e; d.primera = d.corte = false; g.anima(d.anim); g.root.position.set(d.x, d.y, d.z); g.root.rotation.set(0, d.giro, 0); if (d.giro2) { g.root.rotation.z = d.giro2; g.root.position.y += Math.sin(Math.abs(d.giro2) / 2) ** 2 * 0.9; } else if (d.gz) g.root.rotation.z = d.gz; d.gz = 0; if (!playing() || room.view.phase !== "choca") { d.vuela = false; d.giro2 = 0; } g.update(dt);
+    d.sal = (d.sal ?? 0) + ((d.saluda ?? 0) - (d.sal ?? 0)) * (1 - Math.exp(-dt * 16)); d.saluda = 0; if (d.sal > 0.01) { g.root.updateMatrixWorld(true); saluda(g, d.sal, ms); }
     const r = 1 - Math.exp(-dt * (d.sig ?? 13)); d.sig = undefined; for (const key in h) h[key] += (m[key] - h[key]) * (snap && key !== "s" ? 1 : r); mano.haki = (d.hk = (d.hk ?? 0) + ((d.haki ?? 0) - (d.hk ?? 0)) * Math.min(1, dt * 26)); if (mano.haki > 0.5) mano.late(Math.sin(ms / 90) * 0.02); else mano.late(0);
     const on = h.s > 0.04 && g.root.visible; mano.root.visible = on; brazo.root.visible = on; mano.root.position.set(h.x, h.y, h.z); mano.root.rotation.set(h.rx, h.ry, h.rz); mano.root.scale.setScalar(Math.max(0.001, h.s)); mano.mueve(dt);
     if (on) { mano.root.updateMatrixWorld(true); const muneca = V(0, -0.62, 0).applyMatrix4(mano.root.matrixWorld), eje = V(0, 1, 0).applyQuaternion(mano.root.quaternion), c = d.cerca; const hombro = V().setFromMatrixPosition(g.bones[`upper${c}`].matrixWorld), parada = clamp(eje.y * 1.3 - 0.15), codo = V(muneca.x, Math.min(hombro.y - 0.1, muneca.y - 0.4 * h.s), mix(hombro.z, muneca.z, 0.8)), va = muneca.clone().lerp(codo, parada); if (!d.giro2) { apunta(g, `upper${c}`, `fore${c}`, va); apunta(g, `fore${c}`, `hand${c}`, va); } g.bones[`hand${c}`].updateWorldMatrix(true, false); const de = V().setFromMatrixPosition(g.bones[`hand${c}`].matrixWorld); brazo.mueve(de, muneca, eje, { r0: 0.1, r1: 0.1 + 0.1 * h.s, cae: 0.4, codo: d.giro2 ? null : codo, dobla: parada, onda: d.haki ? 0.02 : 0, t: ms / 1000 }); brazo.mat.color.set("#fdf6f0"); }

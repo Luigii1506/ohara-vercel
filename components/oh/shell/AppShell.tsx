@@ -31,7 +31,7 @@ import { Sheet } from "@/components/oh/overlays";
 import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/components/oh/shell/nav";
 import { OharaLogo } from "@/components/oh/OharaLogo";
 import { RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
-import { GamesButton, GamesTab, TurnButton } from "@/components/oh/shell/GameButton";
+import { GamesButton, GamesTab, GamesTopButton, HideWhenCalled } from "@/components/oh/shell/GameButton";
 import { InstallAppMenuRow } from "@/components/pwa/InstallAppButton";
 import { PushMenuRow } from "@/components/push/PushSettings";
 
@@ -382,8 +382,10 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
     <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between bg-oh-bar px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] text-oh-on-bar md:hidden">
       <Wordmark size="sm" />
       <div className="flex items-center gap-2">
-        <TurnButton />
-        <ThemeIconButton size="sm" />
+        <GamesTopButton />
+        <HideWhenCalled>
+          <ThemeIconButton size="sm" />
+        </HideWhenCalled>
         {loading ? (
           <span className="h-9 w-9 rounded-full bg-oh-bar-field" />
         ) : userId ? (
@@ -395,9 +397,9 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
           <button
             type="button"
             onClick={onLogin}
-            className="oh-press flex h-9 items-center gap-1.5 rounded-oh-control bg-oh-gold px-4 text-sm font-semibold text-oh-on-gold"
+            className="oh-press flex h-9 items-center gap-1.5 rounded-oh-control bg-oh-gold px-3 text-sm font-semibold text-oh-on-gold min-[375px]:px-4"
           >
-            <LogIn className="h-4 w-4" aria-hidden />
+            <LogIn className="hidden h-4 w-4 min-[375px]:block" aria-hidden />
             {tx("Entrar", "Sign in")}
           </button>
         )}

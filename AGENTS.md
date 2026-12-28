@@ -699,7 +699,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
 - **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
   escritorio y pestaña dorada al CENTRO en celular (Cartas · Carpetas · Juegos · Proxies · Más; la Tienda, en celular, es lo primero de «Más»). Ahí
-  mismo salen las fichas (número), la sala abierta (punto verde) y «¡Te toca!» (brilla, directo a su mesa; en celular también arriba).
+  mismo salen las fichas (número), la sala abierta (punto verde) y «¡Te toca!» (brilla, directo a su mesa). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
 
 ### 📻 El live dentro de los juegos (voz + comentarios)
 

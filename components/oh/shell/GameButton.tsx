@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * «Juegos», SIEMPRE a la vista (dueño 2026-12-27: mucha gente entra por los juegos): botón dorado en la barra de escritorio y pestaña
- * dorada al centro en celular. Ahí mismo sale todo lo de los juegos:
+ * dorada al centro en celular, más el de arriba. Ahí mismo sale todo lo de los juegos:
  *   · Le toca → «¡Te toca!» brillando, directo a su mesa.   · Tiene fichas → cuántas.   · La sala está abierta → punto verde.
  */
 type Turn = { href: string; label: string; /** Su mesa lo espera (o ya va jugando). */ called: boolean; fichas: number; open: boolean };
@@ -117,14 +117,26 @@ export function GamesTab() {
   );
 }
 
-/** Celular, arriba: solo cuando le toca (también en las páginas sin pestañas, como el pago). */
-export function TurnButton() {
+/** Celular, arriba: SIEMPRE, con o sin cuenta (dueño 2026-12-27). Si no cabe el texto (menos de 360 px) queda el control; «¡Te toca!» se lee siempre. */
+export function GamesTopButton() {
+  const pathname = usePathname() ?? "";
   const turn = useTurn();
-  if (!turn.called) return null;
   return (
-    <Link href={turn.href} onClick={live.prepara} className="oh-press oh-claim-glow flex h-9 shrink-0 items-center gap-1 rounded-oh-control bg-oh-gold px-2 text-sm min-[360px]:gap-1.5 min-[360px]:px-3 font-bold text-oh-on-gold">
+    <Link
+      href={turn.href}
+      onClick={live.prepara}
+      aria-label={turn.label}
+      aria-current={isActive(pathname, "juegos") ? "page" : undefined}
+      className={cn("oh-press flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-oh-control bg-oh-gold px-2 text-sm font-bold text-oh-on-gold min-[360px]:px-2.5", turn.called && "oh-claim-glow")}
+    >
       <Gamepad2 className="h-5 w-5" aria-hidden />
-      {turn.label}
+      <span className={turn.called ? undefined : "hidden min-[360px]:inline"}>{turn.label}</span>
     </Link>
   );
+}
+
+/** Celular: con «¡Te toca!» arriba y una pantalla angosta, el botón del tema le deja su lugar (sigue en «Más»). */
+export function HideWhenCalled({ children }: { children: ReactNode }) {
+  const { called } = useTurn();
+  return <span className={cn("flex", called && "hidden min-[390px]:flex")}>{children}</span>;
 }

@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { goodFicha, issueFichas, voidCancelledPlays } from "@/lib/chests/fichas";
+import { giveByHand, goodFicha, issueFichas, takeByHand, voidCancelledPlays } from "@/lib/chests/fichas";
 import { hostKey, openGuests } from "@/lib/chests/guests";
 import { showNotice, syncOffer } from "@/lib/chests/notice";
 import { syncObs } from "@/lib/chests/obs";
@@ -28,6 +28,8 @@ import { getVipMatcher } from "@/lib/live-stream/vips";
  *     dueño), aunque su orden ya se haya despachado. Quien ya jugó en este live va detrás de los que no.
  *   · A las mesas solo entra quien ya está adentro. Quien no ha llegado no detiene a nadie y conserva su lugar en la fila: si llega antes de
  *     «Empezar» recupera su asiento y el último pasa a la mesa que sigue.
+ *   · Una ficha = una partida (dueño 2026-12-28): a quien pone a mano sin fichas se le da una; al gastarla sale de las mesas, y si le queda otra
+ *     vuelve en su orden.
  *   · La mesa que se está llenando es una `GameTable` WAITING (sale de la lista del dueño, lib/chests/plan.ts); las que siguen solo se calculan.
  *   · La sala privada de un admin (lib/chests/invita.ts) no pasa por aquí: solo se cuela en `mySala`, para que el invitado entre.
  *   · Se juega UNA a la vez, para el stream. Juego rápido: una mesa fuera de la lista que entra antes que todas y no mueve a las demás.
@@ -133,9 +135,9 @@ const nowOf = (table: GameTable, seats: Seat[]) => Array.from({ length: table.si
 function places(now: Now, change: { fixed?: number[]; out?: number[] } = {}) {
   const { current, seats, sala, turns, line } = now;
   const fixed = change.fixed ?? seats.filter((s) => s.fixed).map((s) => s.customerId!);
-  const away = seats.filter((s) => line.some((t) => t.customerId === s.customerId) && !sala.rest.includes(s.customerId!)).map((s) => s.customerId!);
+  const owned = line.flatMap((t) => (sala.rest.includes(t.customerId) ? [] : Array.from({ length: t.fichas }, () => t.customerId)));
   const first = current ? [{ size: current.size, now: nowOf(current, seats), fixed, out: change.out ?? current.skipped, solo: ownOf(current).manual }] : [];
-  const all = repartir([...first, ...sala.mesas.map((m) => ({ size: m.size, fixed: m.fixed, out: m.out, solo: m.own.manual }))], turns, away);
+  const all = repartir([...first, ...sala.mesas.map((m) => ({ size: m.size, fixed: m.fixed, out: m.out, solo: m.own.manual }))], turns, owned);
   return { current: current ? all[0] : [], next: current ? all.slice(1) : all };
 }
 
@@ -145,31 +147,18 @@ async function fill(now: Now, change: { fixed?: number[]; out?: number[] } = {})
   if (!current) return false;
   const fixed = change.fixed ?? seats.filter((s) => s.fixed).map((s) => s.customerId!);
   const want = places(now, change).current;
-  const made: number[] = [];
-  const next: Seat[] = [];
-  try {
-    for (const [color, id] of Array.from(want.entries())) {
-      if (id === null) continue;
-      const turn = line.find((t) => t.customerId === id);
-      const old = seats.find((s) => s.customerId === id);
-      // Conserva su asiento si su ficha sigue sirviendo (o si jugaba sin ficha).
-      if (old && (turn?.seated === old.playId || (fixed.includes(id) && !turn))) {
-        next.push({ ...old, color, fixed: fixed.includes(id) || undefined });
-        continue;
-      }
-      const who = turn ?? (await personOf(id));
-      let playId = turn?.free[0];
-      if (!playId) made.push((playId = await freePlay(id, who.name, gameOf(current.game))));
-      next.push(seatOf({ ...who, playId }, color, fixed.includes(id)));
-    }
-    const skipped = change.out ?? current.skipped;
-    if (JSON.stringify(next) === JSON.stringify(seats) && skipped.join() === current.skipped.join()) return false;
-    await reseat(current, next, skipped);
-    return true;
-  } catch (error) {
-    await dropFree(made);
-    throw error;
-  }
+  const next = want.flatMap((id, color): Seat[] => {
+    const turn = line.find((t) => t.customerId === id);
+    if (!turn) return [];
+    const old = seats.find((s) => s.customerId === id);
+    // Conserva su asiento si su ficha sigue sirviendo.
+    if (old && turn.seated === old.playId) return [{ ...old, color, fixed: fixed.includes(turn.customerId) || undefined }];
+    return turn.free.length ? [seatOf({ ...turn, playId: turn.free[0] }, color, fixed.includes(turn.customerId))] : [];
+  });
+  const skipped = change.out ?? current.skipped;
+  if (JSON.stringify(next) === JSON.stringify(seats) && skipped.join() === current.skipped.join()) return false;
+  await reseat(current, next, skipped);
+  return true;
 }
 
 export async function personOf(rawId: unknown): Promise<Person> {
@@ -217,10 +206,17 @@ export async function syncSala() {
   try {
     const fixed = await takeNext();
     await fill(await compute(), fixed.length ? { fixed } : {}).catch(ignore("acomodar"));
+    await forgetSpent().catch(ignore("fichas gastadas"));
     await tell();
   } catch (error) {
     ignore("sala")(error);
   }
+}
+/** Quien estaba puesto a mano en una de las que siguen y ya gastó su ficha se olvida: si consigue otra, vuelve en su orden. */
+async function forgetSpent() {
+  const { sala, line } = await compute();
+  const spent = new Set(sala.mesas.flatMap((m) => m.fixed).filter((id) => !line.some((t) => t.customerId === id)));
+  if (spent.size) await changeSala((s) => ({ ...s, mesas: s.mesas.map((m) => ({ ...m, fixed: m.fixed.filter((id) => !spent.has(id)) })) }));
 }
 async function tell() {
   const now = await compute();
@@ -374,44 +370,60 @@ async function rearrange(edit: <T extends Hand>(ref: string, hand: T, size: numb
 }
 
 /**
- * Pone a alguien, tenga ficha o no, en cualquier mesa que espera (`t12`) o que sigue. `from` = de dónde viene: deja ese lugar. `instead` = en
+ * Pone a alguien en cualquier mesa que espera (`t12`) o que sigue; si no tiene fichas, se le da una. `from` = de dónde viene: deja ese lugar. `instead` = en
  * lugar de quién: si venía de otra mesa, esa persona se va para allá (cambian de lugar); si no, pasa a la que sigue. `loose` («Deshacer») =
  * quiénes regresan sin quedar fijos: los vuelve a acomodar la fila.
  */
 export async function putIn(ref: unknown, rawId: unknown, { from, instead: rawInstead, loose }: { from?: unknown; instead?: unknown; loose?: unknown } = {}) {
-  const { customerId: id } = await personOf(rawId);
+  const person = await personOf(rawId);
+  const id = person.customerId;
   const instead = Math.floor(Number(rawInstead)) || null;
   if (from === ref || instead === id) return;
   const sit = <T extends Hand>(hand: T, who: number): T => (Array.isArray(loose) && loose.includes(who) ? { ...unpin(hand, who), out: hand.out.filter((x) => x !== who) } : pin(hand, who));
   // Con una sola ficha basta soltarlo: ya no puede volver a caer ahí. Con más, su otra ficha lo regresaría.
-  const { line } = await compute();
+  const before = await compute();
+  const { line } = before;
+  if (tableRef(ref) === null && !before.sala.mesas.some((m) => m.id === ref)) throw new ChestError("Esa mesa ya no está en la lista.");
+  const pinnedThere = instead !== null && !from && fixedAt(before, ref).includes(instead);
   const leave = <T extends Hand>(hand: T, who: number): T => ((line.find((t) => t.customerId === who)?.fichas ?? 0) > 1 ? kick(hand, who) : unpin(hand, who));
   const [target, origin] = [await quickOf(ref), from ? await quickOf(from) : null];
   if (target && instead) await leaveQuick(target.id, instead);
   if (origin) await leaveQuick(origin.id, id);
-  await rearrange(
-    (at, hand, size) => {
-      if (at === ref) {
-        const next = sit(instead ? (from ? leave(hand, instead) : kick(hand, instead)) : hand, id);
-        if (next.fixed.length > size) throw new ChestError("Esa mesa está llena de personas que pusiste tú. Elige en lugar de quién.");
-        return next;
-      }
-      const left = at === from ? leave(hand, id) : unpin(hand, id);
-      return at === from && instead ? sit(left, instead) : left;
-    },
-    (ids) => ids.filter((x) => x !== id),
-  );
+  const given = !target && !(await compute()).line.some((t) => t.customerId === id) && Boolean(await giveByHand(person));
+  try {
+    await rearrange(
+      (at, hand, size) => {
+        if (at === ref) {
+          const next = sit(instead ? (from ? leave(hand, instead) : kick(hand, instead)) : hand, id);
+          if (next.fixed.length > size) throw new ChestError("Esa mesa está llena de personas que pusiste tú. Elige en lugar de quién.");
+          return next;
+        }
+        const left = at === from ? leave(hand, id) : unpin(hand, id);
+        return at === from && instead ? sit(left, instead) : left;
+      },
+      (ids) => ids.filter((x) => x !== id),
+    );
+  } catch (error) {
+    if (given) await takeByHand(id);
+    throw error;
+  }
+  if (instead && (pinnedThere || (target && !from))) await takeByHand(instead);
   if (target) await joinQuick(target.id, id, false, "gift", true);
   if (origin && instead) await joinQuick(origin.id, instead, false, "gift", true);
   await syncSala();
 }
 
-/** Lo quita de ESA mesa: pasa a la próxima. `back` = «Deshacer». */
+/** A quién puso el dueño en esa mesa. */
+const fixedAt = (now: Now, ref: unknown) => (now.current && ref === `t${now.current.id}` ? pinned(now.current) : (now.sala.mesas.find((m) => m.id === ref)?.fixed ?? []));
+
+/** Lo quita de ESA mesa: pasa a la próxima, si tiene ficha; la que se le dio al ponerlo se va con él. `back` = «Deshacer». */
 export async function takeOut(ref: unknown, rawId: unknown, back = false) {
   const id = Math.floor(Number(rawId)) || 0;
   const quick = await quickOf(ref);
+  const mine = quick !== null || fixedAt(await compute(), ref).includes(id);
   if (quick) await leaveQuick(quick.id, id);
   else await rearrange((at, hand) => (at !== ref ? hand : back ? { ...unpin(hand, id), out: hand.out.filter((x) => x !== id) } : kick(hand, id)));
+  if (mine) await takeByHand(id);
   await syncSala();
 }
 
@@ -459,7 +471,7 @@ export async function tiebreak(rawGame: unknown, people: unknown) {
 }
 
 /** Entra a un juego rápido: gasta su ficha (si no es regalado), también la que tenía apartada en la mesa que se está llenando. */
-export async function joinQuick(tableId: number, customerId: number, sync = true, source: "gift" | "tiebreak" = "gift", /** Lo pone el dueño: sin fichas juega de regalo. */ byHand = false) {
+export async function joinQuick(tableId: number, customerId: number, sync = true, source: "gift" | "tiebreak" = "gift", /** Lo pone el dueño: sin fichas, se le da una. */ byHand = false) {
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const table = await waiting(tableId);
     if (table.mode === "fila" || table.mode === GUEST_MODE || table.test) throw new ChestError("Esa mesa no es de juego rápido.");
@@ -479,7 +491,7 @@ export async function joinQuick(tableId: number, customerId: number, sync = true
         await reseat(now.current, now.seats.filter((s) => s.customerId !== customerId)).catch(ignore("soltar"));
         playId = turn.seated;
       }
-      if (!playId && byHand) playId = await freePlay(customerId, who.name, gameOf(table.game));
+      if (!playId && byHand) playId = (await giveByHand(who))?.id;
     }
     if (!playId) throw new ChestError(`@${who.name} no tiene fichas. Apaga «Gasta ficha» para regalarle el juego.`);
     try {
@@ -488,6 +500,7 @@ export async function joinQuick(tableId: number, customerId: number, sync = true
       return;
     } catch (error) {
       await dropFree([playId]);
+      if (byHand && !table.free) await takeByHand(customerId);
       if (!(error instanceof ChestError) || attempt === 5) throw error; // varios tocaron a la vez: otra vuelta
     }
   }
@@ -652,9 +665,6 @@ export async function salaBoard() {
   };
   const all = places(now);
   const people = new Map(now.line.map((t) => [t.customerId, t]));
-  // Puesto a mano sin tener fichas: no está en la fila.
-  const loose = Array.from(new Set(all.next.flat().filter((id): id is number => id !== null && !people.has(id))));
-  const strangers = new Map((await Promise.all(loose.map((id) => personOf(id).catch(() => null)))).flatMap((p) => (p ? [[p.customerId, p] as const] : [])));
   const waits = waitingOf(now);
   const playing = now.open.filter((t) => t.status === "PLAYING");
   return {
@@ -677,7 +687,7 @@ export async function salaBoard() {
       /** Es la que se está llenando ahorita, otra vuelta. */
       repeat: mesaId === now.current?.mesaId || playing.some((t) => t.mesaId === mesaId),
       people: all.next[i].flatMap((id): (Person & { fixed: boolean; inside: boolean })[] => {
-        const who = id === null ? null : (people.get(id) ?? strangers.get(id));
+        const who = id === null ? null : people.get(id);
         return who ? [{ customerId: who.customerId, name: who.name, avatarUrl: who.avatarUrl, fixed: fixed.includes(id!), inside: Boolean(now.presence?.here.has(id!)) }] : [];
       }),
     })),

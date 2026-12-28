@@ -687,6 +687,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   cualquier juego, **despachar la orden NO las gasta** (solo empezar a jugar), se guardan para otros lives y **vencen a los 30 días** (`FICHA_DAYS`). Compra
   cancelada = se van (`voidCancelledPlays`). Dan ficha los productos que dicen «sobre» o «ficha» (nunca Mystery Pack); los demás («EB05») se prenden en
   Personas → «Qué da ficha». Solo compras desde `FICHAS_SINCE`.
+- **Una ficha = una partida, siempre** (dueño 2026-12-28: «si la ficha se gastó, que no aparezca en la siguiente mesa… si mando a alguien sin ficha debería de obtenerla»), también
+  para quien pone a mano: si no tiene, al ponerlo se le da UNA ficha de verdad (`giveByHand`, da Berries); al jugarla sale de las mesas y, si le queda otra, vuelve en
+  su orden, sin quedar fijo. Quitarlo antes (✕ o «Deshacer») se la lleva (`takeByHand`). Con una sola ficha no puede estar en dos mesas: ponerlo en otra lo pasa.
 - **Dos filas**: Despacho (la de siempre) y la de juegos (`salaLine` en `lib/chests/sala.ts`): quien tiene fichas, en el mismo orden (Rey → Yonko → VIP →
   quien compró primero, o donde lo acomodaste); quien ya jugó hoy va detrás, y con varias fichas = una vez y otra después de los demás. Lo que mueva la fila
   de compras debe llamar a `queueChanged`.
@@ -706,7 +709,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Manejar las mesas** (dueño 2026-12-27: «mover personas de lobby en lobby, eliminar gente… una forma sencilla»; `SalaPanel`, `MesaDrawer`,
   `PersonDrawer`; todas las mesas con la misma forma y lo que se hace con la gente = `components/juegos/studio/spots.ts`). Igual en la que se llena, las que
   siguen y los juegos rápidos; ya empezada, no. Cada cosa avisa con «Deshacer» (el aviso FLOTA: si empuja la página, el siguiente toque cae en otro botón).
-  - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera, aunque no tenga fichas (juega de regalo) · **arrastrar** = pasarla a otra mesa; encima de
+  - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera; si no tiene fichas, se le da 1 · **arrastrar** = pasarla a otra mesa; encima de
     alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Sacarlo de todas»
     (`Sala.rest`: conserva sus fichas y ninguna mesa lo toma hasta «Regresarlo a la fila» o cerrar la sala).
   - **«Cambiar»** = todo lo de esa mesa, se guarda solo: juego, para cuántos, dificultad, lo propio del juego (cartas, rondas, corazones, cómo se maneja el

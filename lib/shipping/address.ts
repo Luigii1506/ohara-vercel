@@ -38,6 +38,8 @@ export type AddressInput = {
   useAddress?: string | null;
   /** Solo de una guardada: la que escribió el dueño aparte (ShippingAddress.ownerAddress). */
   ownerAddress?: unknown;
+  /** Solo de una guardada: con qué direcciones a la vista decidió el dueño (ShippingAddress.useChosenPs; ver `addressConflict`). */
+  useChosenPs?: string | null;
 };
 
 export type AddressFieldErrors = Partial<Record<keyof AddressInput, string>>;

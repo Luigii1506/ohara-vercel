@@ -313,6 +313,7 @@ export const pickAddress = (row: AddressInput) => ({
   fixesPalmstreetCp: row.fixesPalmstreetCp ?? null,
   useAddress: row.useAddress ?? null,
   ownerAddress: row.ownerAddress ?? null,
+  useChosenPs: row.useChosenPs ?? null,
 });
 
 /**

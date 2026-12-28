@@ -4,7 +4,7 @@ import { jtPayload, LIMITS, type AddressInput } from "./address";
 import { PLATFORM, pickAddress } from "./links";
 import { addressesFor, buildParcel } from "./shipments";
 import { lookupPostalCode, matchColonia } from "./postal";
-import { chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
+import { addressConflict, chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
  * Envíos desde Pedidos (Ohara Studio → /studio/pedidos): cada CLIENTE con su
@@ -146,6 +146,9 @@ export async function prepareSalesGuide(input: {
   if (fromPlatform) {
     const catalog = (await lookupPostalCode(effectivePostalCode(fromPlatform.postalCode, saved)).catch(() => null))?.colonias ?? [];
     address = palmstreetFirst(fromPlatform, saved, catalog);
+    if (addressConflict(address, fromPlatform, saved, catalog)) {
+      return { ok: false as const, error: "Tiene direcciones que llevan a lugares distintos: elige la buena en Studio → Generar guía." };
+    }
     if (!saved) notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
     if (!address.phone) notes.push("Teléfono: no lo tenemos (falta el export de órdenes de Palmstreet), escríbelo tú.");
     if (!address.colonia || (catalog.length && !matchColonia(catalog, address.colonia))) notes.push("Colonia: elígela tú (no es una de las de su C.P.).");

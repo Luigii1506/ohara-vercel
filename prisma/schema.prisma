@@ -2243,7 +2243,8 @@ model ShippingAddress {
   /// Cuál usa la guía, COMPLETA (calle, C.P., colonia…): null = automático (Palmstreet manda, lib/shipping/merge.ts) ·
   /// "saved" = esta fila (la que llenó) · "owner" = ownerAddress. Solo el dueño la elige.
   useAddress        String?
-  /// Huella de la dirección de Palmstreet cuando el dueño eligió: si Palmstreet cambia, el panel avisa (no cambia sola).
+  /// Huella de lo que había cuando el dueño decidió cuál es la buena: con una elegida, la de Palmstreet; en automático, las tres
+  /// («Sí, es esta»). Si algo cambia y ya no llevan al mismo lugar, se vuelve a preguntar (lib/shipping/merge.ts `addressConflict`).
   useChosenPs       String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt

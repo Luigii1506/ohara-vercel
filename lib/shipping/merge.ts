@@ -1,5 +1,6 @@
 import { LIMITS, streetIncomplete, trimInterior, type AddressInput } from "./address";
 import { matchColonia, typoColonia } from "./colonia";
+import { placeDiff } from "./samePlace";
 
 /**
  * Palmstreet manda (decisión del dueño 2026-12-15): a todos se les ha enviado con la dirección de su
@@ -75,6 +76,30 @@ export function chosenAddress(saved: AddressInput | null, snapshot?: AddressInpu
 /** Huella de una dirección (calle, interior, colonia, C.P.): para saber si Palmstreet cambió desde que el dueño eligió. */
 export const addressPrint = (address: AddressInput | null | undefined) =>
   address ? [address.postalCode, address.colonia, address.street, address.interior].map((t) => plainKey(t)).join("|") : null;
+
+/** Huella de TODO lo que tenemos de él, para guardar «Sí, es esta» sin haber elegido otra. */
+export const decisionPrint = (snapshot: AddressInput | null, saved: AddressInput | null) =>
+  `auto:${[snapshot, saved, ownerAddressOf(saved?.ownerAddress)].map((a) => addressPrint(a) ?? "").join("~")}`;
+
+export type AddressConflict = {
+  /** differ = hay otra dirección a otro lugar y nadie ha dicho cuál es · palmstreet_changed = después de elegir, Palmstreet cambió. */
+  kind: "differ" | "palmstreet_changed";
+};
+
+/**
+ * ¿Hay duda de a DÓNDE se manda? (dueño 2026-12-28: «no quiero mandar ningún paquete por error»). Solo si dos direcciones
+ * llevan a lugares distintos (`placeDiff`) y el dueño no ha dicho cuál es: mientras, no está lista ni se puede mandar a J&T.
+ */
+export function addressConflict(used: AddressInput, snapshot: AddressInput | null, saved: AddressInput | null, colonias: string[] = []): AddressConflict | null {
+  if (!saved) return null;
+  if (choiceOf(saved) && chosenAddress(saved, snapshot)) {
+    const changed = Boolean(snapshot && saved.useChosenPs && addressPrint(snapshot) !== saved.useChosenPs);
+    return changed && placeDiff(used, snapshot!, colonias).length ? { kind: "palmstreet_changed" } : null;
+  }
+  if (saved.useChosenPs === decisionPrint(snapshot, saved)) return null;
+  const others = [saved, ownerAddressOf(saved.ownerAddress)].filter((a): a is AddressInput => Boolean(a));
+  return others.some((other) => placeDiff(used, other, colonias).length) ? { kind: "differ" } : null;
+}
 
 export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | null, catalog: string[] = []): AddressInput {
   // El dueño eligió otra dirección (la que llenó o la que escribió): va completa, Palmstreet solo rellena nombre/teléfono.

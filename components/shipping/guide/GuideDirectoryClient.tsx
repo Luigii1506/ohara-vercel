@@ -32,9 +32,10 @@ import {
   syncJtNow,
   useExtensionVersion,
 } from "@/components/shipping/extensionBridge";
-import type { JtGuidePayload } from "@/lib/shipping/address";
+import type { AddressInput, JtGuidePayload } from "@/lib/shipping/address";
 import type { BoardDestination, GuideDirectory, GuideDirectoryRow } from "@/lib/shipping/board";
 import { missingSummary, streetProblem } from "@/lib/shipping/addressDoctor";
+import { guideStateOf, type GuideState } from "@/lib/shipping/guideStatus";
 import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDrawer";
 
 /**
@@ -46,7 +47,7 @@ import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDr
  */
 
 const API = "/api/admin/shipping/board";
-type Filter = "all" | "ready" | "missing" | "none" | "pending" | "colonia_ai" | "colonia_review" | "colonia_unknown";
+type Filter = "all" | "ready" | "review" | "missing" | "none" | "pending" | "colonia_ai";
 type Panel = { kind: "shipment"; id: number } | { kind: "address"; customerId: number } | null;
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -58,19 +59,19 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 
 const missingText = (d: BoardDestination) => (d.address ? missingSummary(d.missing, d.address) : "toda la dirección");
 
-const ready = (d: BoardDestination) => Boolean(d.address) && !d.missing.length && !d.review;
-const filterOf = (row: GuideDirectoryRow): "ready" | "missing" | "none" =>
-  ready(row.destination) ? "ready" : row.destination.address ? "missing" : "none";
-
-/** La colonia que buscó Ohara (lib/shipping/coloniaFinder.ts): puesta · por confirmar · sin certeza. */
-const coloniaFilterOf = (row: GuideDirectoryRow): "colonia_ai" | "colonia_review" | "colonia_unknown" | null => {
-  const status = row.colonia?.status;
-  if (status === "auto" || status === "accepted") return "colonia_ai";
-  return status === "review" ? "colonia_review" : status === "unknown" ? "colonia_unknown" : null;
-};
+/** Solo le falta la colonia (y quizá el teléfono) y Ohara ya tiene una propuesta: un clic y queda. */
+const toConfirm = (row: GuideDirectoryRow) =>
+  guideStateOf(row.destination) === "missing" &&
+  row.colonia?.status === "review" &&
+  row.destination.missing.every((m) => m === "colonia" || m === "phone") &&
+  row.destination.missing.includes("colonia");
+/** Cada cliente cae en UNO: lista · por revisar (tú decides) · le falta algo · sin dirección. */
+const filterOf = (row: GuideDirectoryRow): GuideState => (toConfirm(row) ? "review" : guideStateOf(row.destination));
+/** La colonia la puso Ohara (lib/shipping/coloniaFinder.ts). */
+const byAi = (row: GuideDirectoryRow) => row.colonia?.status === "auto" || row.colonia?.status === "accepted";
 /** Le falta la colonia, nadie se la ha buscado y su calle alcanza para buscarla. */
 const canSearchColonia = (row: GuideDirectoryRow) =>
-  Boolean(row.palmstreet && row.destination.address && !row.destination.review && !row.colonia) &&
+  Boolean(row.palmstreet && row.destination.address && !row.colonia) && guideStateOf(row.destination) === "missing" &&
   row.destination.missing.includes("colonia") &&
   !streetProblem(row.destination.address!.street);
 const FIND_BATCH = 4;
@@ -146,15 +147,14 @@ export default function GuideDirectoryClient() {
   const counts = {
     all: searched.length,
     ready: searched.filter((r) => filterOf(r) === "ready").length,
+    review: searched.filter((r) => filterOf(r) === "review").length,
     missing: searched.filter((r) => filterOf(r) === "missing").length,
     none: searched.filter((r) => filterOf(r) === "none").length,
     pending: searched.filter((r) => r.pending.count > 0).length,
-    colonia_ai: searched.filter((r) => coloniaFilterOf(r) === "colonia_ai").length,
-    colonia_review: searched.filter((r) => coloniaFilterOf(r) === "colonia_review").length,
-    colonia_unknown: searched.filter((r) => coloniaFilterOf(r) === "colonia_unknown").length,
+    colonia_ai: searched.filter(byAi).length,
   };
   const shown = searched.filter((row) =>
-    filter === "all" ? true : filter === "pending" ? row.pending.count > 0 : filter.startsWith("colonia_") ? coloniaFilterOf(row) === filter : filterOf(row) === filter
+    filter === "all" ? true : filter === "pending" ? row.pending.count > 0 : filter === "colonia_ai" ? byAi(row) : filterOf(row) === filter
   );
   const toSearch = rows.filter(canSearchColonia);
 
@@ -168,9 +168,9 @@ export default function GuideDirectoryClient() {
       setPanel({ kind: "shipment", id });
     });
 
-  const fill = (shipmentId: number, name: string) =>
+  const fill = (shipmentId: number, name: string, seen: AddressInput | null) =>
     run(`fill-${shipmentId}`, async () => {
-      const { payload } = await call<{ payload: JtGuidePayload }>({ op: "fill", id: shipmentId });
+      const { payload } = await call<{ payload: JtGuidePayload }>({ op: "fill", id: shipmentId, seen });
       await load(true);
       const sent = extensionReady(ext) ? await sendGuideToExtension(payload) : false;
       if (sent) setFlash({ tone: "success", text: `Se abrió J&T con la guía de ${name}. Revisa y da «Realizar pedido»: el número de guía llega solo.` });
@@ -299,20 +299,13 @@ export default function GuideDirectoryClient() {
             onChange={setFilter}
             options={[
               { value: "all", label: "Todos", count: counts.all },
-              { value: "ready", label: "Listos para guía", count: counts.ready },
+              { value: "ready", label: "Listas", count: counts.ready },
+              { value: "review", label: "Por revisar", count: counts.review },
               { value: "missing", label: "Les falta algo", count: counts.missing },
               { value: "none", label: "Sin dirección", count: counts.none },
               { value: "pending", label: "Por enviar", count: counts.pending },
-              // Solo salen cuando hay (o si estás parado en una que se acaba de vaciar).
-              ...(
-                [
-                  { value: "colonia_ai", label: "Colonia puesta por IA" },
-                  { value: "colonia_review", label: "Colonia por confirmar" },
-                  { value: "colonia_unknown", label: "Colonia sin certeza" },
-                ] as const
-              )
-                .filter((o) => counts[o.value] || filter === o.value)
-                .map((o) => ({ ...o, count: counts[o.value] })),
+              // Solo sale cuando hay (o si estás parado ahí y se vació).
+              ...(counts.colonia_ai || filter === "colonia_ai" ? [{ value: "colonia_ai" as const, label: "Colonia por IA", count: counts.colonia_ai }] : []),
             ]}
           />
         </div>
@@ -347,7 +340,6 @@ export default function GuideDirectoryClient() {
           key={panelAddress.customerId}
           customerId={panelAddress.customerId}
           title={panelAddress.palmstreet ? `${panelAddress.name} · @${panelAddress.palmstreet.username}` : panelAddress.name}
-          canAsk={Boolean(panelAddress.palmstreet) && !panelAddress.destination.review}
           asking={busy === `ask-${panelAddress.customerId}`}
           onAsk={() => askData(panelAddress)}
           onSaved={() => void load(true)}
@@ -370,7 +362,7 @@ export default function GuideDirectoryClient() {
             ext={ext}
             run={run}
             reload={() => load(true)}
-            onFill={() => fill(panelShipment.id, panelShipment.name)}
+            onFill={(seen) => fill(panelShipment.id, panelShipment.name, seen)}
             onFlash={setFlash}
             onClose={() => setPanel(null)}
           />
@@ -401,17 +393,14 @@ function DirectoryRow({
   /** Abre «Corregir dirección»: qué falta, por qué y de dónde sale cada dato. */
   onFix: () => void;
 }) {
-  // Le falta algo y tiene Palmstreet: se le puede pedir por su link (si ya cambió su dirección, se revisa en el panel).
-  const canAsk = Boolean(row.palmstreet) && !row.destination.review && !ready(row.destination);
+  const state = filterOf(row);
+  // Le falta algo y tiene Palmstreet: se le puede pedir por su link (lo que hay que revisar lo decides tú).
+  const canAsk = Boolean(row.palmstreet) && (state === "missing" || state === "none" || (toConfirm(row) && row.destination.missing.includes("phone")));
   const colonia = row.colonia;
-  const byAi = ready(row.destination) && coloniaFilterOf(row) === "colonia_ai";
-  const badge = byAi
-    ? {
-        tone: "info" as const,
-        text: colonia?.status === "accepted" ? "Completa · colonia de IA, la aceptaste" : "Completa · colonia puesta por IA",
-        title: `${colonia?.reason} Tócala para ver de dónde salió o deshacerla.`,
-      }
+  const badge = toConfirm(row)
+    ? { tone: "warning" as const, text: `Confirma su colonia${row.destination.missing.includes("phone") ? " · falta teléfono" : ""}`, title: colonia?.reason }
     : destinationBadge(row.destination);
+  const fix = { ready: "Direcciones", review: "Revisar", missing: "Completar", none: "Escribir" }[state];
   const address = addressLines(row);
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
@@ -426,6 +415,16 @@ function DirectoryRow({
               {badge.text}
             </StudioBadge>
           </button>
+          {byAi(row) ? (
+            <StudioBadge tone="info" title={`${colonia?.reason ?? ""} Toca «${fix}» para ver de dónde salió o quitarla.`}>
+              <Sparkles className="h-3 w-3" /> Colonia por IA
+            </StudioBadge>
+          ) : null}
+          {row.destination.fixes?.length && state === "ready" ? (
+            <StudioBadge tone="info" title={row.destination.fixes.join(" · ")}>
+              Corregida sola
+            </StudioBadge>
+          ) : null}
           {row.pending.count ? (
             <StudioBadge tone="warning" title="Cartas de Mystery y Carpeta que siguen por empacar (las ya empacadas y lo del stream no cuentan)">
               {row.pending.count} por enviar
@@ -440,7 +439,7 @@ function DirectoryRow({
         ) : (
           <span className="text-xs text-st-subtle">Sin dirección</span>
         )}
-        {colonia?.status === "review" && colonia.colonia ? (
+        {toConfirm(row) && colonia?.colonia ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-snug text-st-text">
             <span>
               ¿Es <b className="font-semibold text-st-ink">Col. {colonia.colonia}</b>? <span className="text-st-subtle">{colonia.reason}</span>
@@ -450,7 +449,7 @@ function DirectoryRow({
               Sí, usarla
             </StudioButton>
           </div>
-        ) : colonia?.status === "unknown" ? (
+        ) : state === "missing" && colonia?.status === "unknown" ? (
           <span className="text-xs leading-snug text-st-subtle">Colonia sin certeza: {colonia.reason}</span>
         ) : null}
         <span className="truncate text-[11px] text-st-subtle tabular-nums">
@@ -464,16 +463,15 @@ function DirectoryRow({
       </div>
       {/* Tres botones de verdad (dueño 2026-12-20): Corregir y Pedir datos con borde; Generar guía, el principal, en tinta. */}
       <div className="flex w-full shrink-0 flex-wrap items-center gap-2 pl-12 sm:w-auto sm:pl-0">
-        {!ready(row.destination) ? (
-          <StudioButton size="sm" variant="secondary" onClick={onFix} title={`Ver por qué y completar: ${missingText(row.destination)}`}>
+        {state !== "ready" || row.palmstreet ? (
+          <StudioButton
+            size="sm"
+            variant="secondary"
+            onClick={onFix}
+            title={state === "ready" ? "Sus direcciones: elegir cuál usa la guía o editarla" : state === "review" ? "Ver las direcciones y decir cuál es la buena" : `Completar: ${missingText(row.destination)}`}
+          >
             <MapPin className="h-3.5 w-3.5" />
-            Corregir
-          </StudioButton>
-        ) : row.palmstreet ? (
-          // Completa: igual se puede elegir otra de sus direcciones o editarla (dueño 2026-12-20).
-          <StudioButton size="sm" variant="secondary" onClick={onFix} title="Sus direcciones: elegir cuál usa la guía o editarla">
-            <MapPin className="h-3.5 w-3.5" />
-            Direcciones
+            {fix}
           </StudioButton>
         ) : null}
         {canAsk ? (

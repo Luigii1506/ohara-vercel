@@ -19,7 +19,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
  */
 export type AddressLook = "studio" | "public";
 
-export type AddressDraft = { [K in Exclude<keyof AddressInput, "fixesPalmstreetCp" | "useAddress" | "ownerAddress">]-?: string };
+export type AddressDraft = { [K in Exclude<keyof AddressInput, "fixesPalmstreetCp" | "useAddress" | "ownerAddress" | "useChosenPs">]-?: string };
 
 export const EMPTY_ADDRESS: AddressDraft = {
   recipientName: "",
@@ -68,7 +68,9 @@ export function AddressFields({
   /** Formularios del comprador: avisa el error de un campo al salir de él (undefined = ya está bien). */
   onFieldError?: (key: keyof AddressDraft, message: string | undefined) => void;
 }) {
-  const { tx } = useI18n();
+  const i18n = useI18n();
+  // Studio va solo en español, aunque el navegador esté en inglés.
+  const tx: typeof i18n.tx = look === "studio" ? (es) => es : i18n.tx;
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
   const [manualColonia, setManualColonia] = useState(false);

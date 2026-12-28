@@ -27,6 +27,25 @@ export function missingLabel(field: DoctorField, address: Pick<AddressInput, "st
 export const missingSummary = (missing: DoctorField[], address: Pick<AddressInput, "street"> | null) =>
   missing.map((m) => missingLabel(m, address)).join(", ");
 
+const CHANGE_FIELDS = [
+  ["recipientName", "Quién recibe"],
+  ["phone", "Teléfono"],
+  ["street", "Calle y número"],
+  ["interior", "Interior"],
+  ["colonia", "Colonia"],
+  ["postalCode", "C.P."],
+  ["references", "Referencias"],
+] as const;
+const plain = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Qué cambió el cliente contra la de antes (mayúsculas, acentos y espacios no cuentan). */
+export const addressChanges = (before: Partial<AddressInput>, after: AddressInput) =>
+  CHANGE_FIELDS.filter(([key]) => plain(before[key]) !== plain(after[key])).map(([key, label]) => ({
+    label,
+    before: String(before[key] ?? "").trim(),
+    after: String(after[key] ?? "").trim(),
+  }));
+
 export type AddressIssue = { field: DoctorField; title: string; why: string; fix: string };
 
 /** Cada cosa que falta, con el porqué y cómo se arregla. */

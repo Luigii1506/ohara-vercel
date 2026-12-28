@@ -47,12 +47,12 @@ import {
   useExtensionVersion,
   EXT_LATEST_VERSION,
 } from "@/components/shipping/extensionBridge";
-import { AddressChooser } from "@/components/shipping/guide/AddressChooser";
+import { AddressDesk } from "@/components/shipping/guide/AddressDesk";
 import { unpackedOf } from "@/lib/sales/packing";
-import type { AddressFieldErrors, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
+import type { AddressFieldErrors, AddressInput, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
 import { guideRemarks, LABEL_REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
 import { matchColonia } from "@/lib/shipping/colonia";
-import { missingSummary } from "@/lib/shipping/addressDoctor";
+import { guideBlock, guideLabel, guideStateOf } from "@/lib/shipping/guideStatus";
 import type {
   BoardBuyer,
   BoardDestination,
@@ -94,26 +94,9 @@ export const shortDate = (iso: string | null) =>
 
 type AddrFilter = "ready" | "missing" | "all";
 
-/** Con esto sale la guía de J&T: dirección completa (con teléfono y colonia) y sin cambio por revisar. */
-const readyForGuide = (d: BoardDestination) => Boolean(d.address) && !d.missing.length && !d.review;
-
-export function destinationBadge(d: BoardDestination): { tone: StudioTone; text: string; title?: string } {
-  if (d.review) return { tone: "warning", text: "Cambió su dirección", title: "La cambió por el link: acéptala antes de la guía" };
-  if (!d.address) return { tone: "danger", text: "Sin dirección" };
-  if (!d.missing.length) {
-    // Semáforo (dueño 2026-12-20): lista pero Ohara corrigió algo solo → azul, para echarle un ojo.
-    if (d.fixes?.length) return { tone: "info", text: "Completa · corregida sola", title: `Ohara corrigió solo: ${d.fixes.join(" · ")}` };
-    // Elegiste otra dirección (no la de Palmstreet): que se note en la lista.
-    if (d.chosen) return { tone: "success", text: d.chosen === "owner" ? "Completa · la tuya" : "Completa · la que llenó", title: "Elegiste esta dirección para sus guías (Corregir → Sus direcciones)" };
-    return { tone: "success", text: d.source === "palmstreet" ? "Completa (Palmstreet)" : "Completa" };
-  }
-  const missing = missingSummary(d.missing, d.address);
-  return {
-    tone: "warning",
-    text: `Falta ${missing}`,
-    title: d.source === "palmstreet" ? "Dirección de su pedido en Palmstreet (sin teléfono)" : undefined,
-  };
-}
+/** Lista para mandar: la misma regla en todas partes (lib/shipping/guideStatus.ts). */
+const readyForGuide = (d: BoardDestination) => guideStateOf(d) === "ready";
+export const destinationBadge = guideLabel;
 
 const CARRIER: Record<CarrierStatus, { tone: StudioTone; text: string }> = {
   wait_print: { tone: "info", text: "Por imprimir" },
@@ -346,9 +329,9 @@ export default function ShippingBoardClient() {
       }
     });
 
-  const fill = (shipment: BoardShipment) =>
+  const fill = (shipment: BoardShipment, seen: AddressInput | null) =>
     run(`fill-${shipment.id}`, async () => {
-      const { payload } = await call<{ payload: JtGuidePayload }>({ op: "fill", id: shipment.id });
+      const { payload } = await call<{ payload: JtGuidePayload }>({ op: "fill", id: shipment.id, seen });
       await load(true);
       const sent = extensionReady(ext) ? await sendGuideToExtension(payload) : false;
       if (sent) setFlash({ tone: "success", text: `Se abrió J&T con la guía de ${shipment.name}. Revisa y da «Realizar pedido».` });
@@ -433,7 +416,7 @@ export default function ShippingBoardClient() {
               }}
               options={[
                 { value: "ready", label: "Listos para guía", count: addrCounts.ready },
-                { value: "missing", label: "Les falta dirección", count: addrCounts.missing },
+                { value: "missing", label: "Por revisar o completar", count: addrCounts.missing },
                 { value: "all", label: "Todos", count: addrCounts.all },
               ]}
             />
@@ -593,7 +576,7 @@ export default function ShippingBoardClient() {
             ext={ext}
             run={run}
             reload={() => load(true)}
-            onFill={() => fill(panelShipment)}
+            onFill={(seen) => fill(panelShipment, seen)}
             onFlash={setFlash}
             onClose={() => setPanel(null)}
           />
@@ -834,7 +817,7 @@ function SaleList({
   );
 }
 
-export function DestinationView({ destination, hideAddress = false }: { destination: BoardDestination; hideAddress?: boolean }) {
+export function DestinationView({ destination }: { destination: BoardDestination }) {
   const badge = destinationBadge(destination);
   return (
     <div className="flex flex-col gap-2">
@@ -852,7 +835,7 @@ export function DestinationView({ destination, hideAddress = false }: { destinat
                 : "Sin dirección"}
         </StudioBadge>
       </div>
-      {destination.address && !hideAddress ? <AddressSummary address={toDraft(destination.address)} /> : null}
+      {destination.address ? <AddressSummary address={toDraft(destination.address)} /> : null}
     </div>
   );
 }
@@ -881,11 +864,7 @@ function BuyerPanel({
     <>
       <Section title="Destino">
         {buyer.palmstreet ? (
-          // Sus direcciones (dueño 2026-12-20): elegir cualquiera y editarla aquí mismo.
-          <>
-            <DestinationView destination={buyer.destination} hideAddress />
-            <AddressChooser customerId={buyer.customerId} onChanged={() => void onAddressChanged()} />
-          </>
+          <AddressDesk customerId={buyer.customerId} onChanged={() => void onAddressChanged()} />
         ) : (
           <>
             <DestinationView destination={buyer.destination} />
@@ -1039,7 +1018,8 @@ export function ShipmentPanel({
   ext: string | null;
   run: (key: string, fn: () => Promise<void>) => Promise<void>;
   reload: () => Promise<void>;
-  onFill: () => void;
+  /** `seen` = la dirección que está en pantalla: si cambió mientras tanto, el servidor no la manda. */
+  onFill: (seen: AddressInput | null) => void;
   onFlash: (f: Flash) => void;
   onClose: () => void;
 }) {
@@ -1051,10 +1031,14 @@ export function ShipmentPanel({
   const [picked, setPicked] = useState<Set<string>>(() => new Set(shipment.sales.map((s) => s.key)));
   const [tracking, setTracking] = useState("");
   const ps = shipment.palmstreet;
-  const { destination } = shipment;
-  // Con cuenta de Palmstreet: sus direcciones en tarjetas (elegir y editar cualquiera). Escrita a mano para ESTE
-  // envío (`manual`) o sin cuenta: como antes («Corregir»).
-  const chooser = editable && Boolean(ps) && Boolean(shipment.customerId) && destination.source !== "manual";
+  // Con cuenta de Palmstreet: AddressDesk (qué falta, elegir y editar ahí mismo). Escrita a mano para ESTE envío
+  // (`manual`) o sin cuenta: como antes («Corregir»).
+  const chooser = editable && Boolean(ps) && Boolean(shipment.customerId) && shipment.destination.source !== "manual";
+  // Lo que se acaba de leer o corregir en AddressDesk manda sobre la lista (que tarda en recargar).
+  const [desk, setDesk] = useState<BoardDestination | null>(null);
+  const destination = (chooser && desk) || shipment.destination;
+  const [deskEditing, setDeskEditing] = useState(false);
+  const block = deskEditing || editing ? "Guarda o cancela lo que estás editando." : guideBlock(destination);
 
   // «Qué lleva» y el paquete se guardan SOLOS (decisión del dueño 2026-12-15: nada de «Guardar paquete»):
   // 0.8 s después de dejar de escribir, al cerrar el panel y antes de «Llenar en J&T».
@@ -1278,8 +1262,18 @@ export function ShipmentPanel({
           </div>
         ) : (
           <>
-            <DestinationView destination={destination} hideAddress={chooser} />
-            {chooser && shipment.customerId ? <AddressChooser customerId={shipment.customerId} onChanged={() => void reload()} /> : null}
+            {chooser && shipment.customerId ? (
+              <AddressDesk
+                customerId={shipment.customerId}
+                onChanged={() => void reload()}
+                onLoaded={(doctor) => setDesk(doctor.destination)}
+                onAsk={sendLink}
+                asking={busy === "link"}
+                onEditing={setDeskEditing}
+              />
+            ) : (
+              <DestinationView destination={destination} />
+            )}
             {editable && destination.address && !chooser ? (
               <ColoniaCheck
                 key={`${destination.address.postalCode}-${destination.address.colonia}`}
@@ -1299,7 +1293,7 @@ export function ShipmentPanel({
                 }
               />
             ) : null}
-            {destination.review && ps ? (
+            {!chooser && destination.review && ps ? (
               <StudioBanner
                 tone="warning"
                 action={
@@ -1311,7 +1305,7 @@ export function ShipmentPanel({
                 La cambió por su link. Revísala antes de la guía.
               </StudioBanner>
             ) : null}
-            {editable && destination.missing.length && ps ? (
+            {editable && !chooser && destination.missing.length && ps ? (
               <div className="flex flex-wrap items-center gap-2">
                 <StudioButton size="xs" onClick={sendLink} disabled={busy === "link"}>
                   <Send className="h-3.5 w-3.5" />
@@ -1503,12 +1497,23 @@ export function ShipmentPanel({
       <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-st-border-soft bg-st-hover px-4 py-3">
         {editable ? (
           <>
+            {/* Último vistazo antes de J&T: a dónde va, o por qué todavía no (dueño 2026-12-28). */}
+            <p className={cn("w-full text-[13px] leading-snug", block ? "font-semibold text-st-live-ink" : "text-st-text")}>
+              {block ? (
+                `Todavía no se puede mandar. ${block}`
+              ) : (
+                <>
+                  <b className="font-semibold text-st-ink">Se manda a:</b> {[destination.address!.recipientName, `${destination.address!.street}${destination.address!.interior ? ` int. ${destination.address!.interior}` : ""}`, `Col. ${destination.address!.colonia}`, `C.P. ${destination.address!.postalCode}`, destination.address!.city].filter(Boolean).join(", ")}
+                  {destination.missing.includes("phone") ? <b className="font-semibold text-st-live-ink"> · Sin teléfono: escríbelo en J&T</b> : null}
+                </>
+              )}
+            </p>
             <StudioButton
               variant="primary"
-              disabled={busy === `fill-${shipment.id}` || saveState === "saving" || destination.review || !destination.address}
+              disabled={busy === `fill-${shipment.id}` || saveState === "saving" || Boolean(block)}
               onClick={async () => {
                 // Lo que acaba de escribir va en la guía: se guarda antes de llenar.
-                if (await persistParcel(parcel)) onFill();
+                if (await persistParcel(parcel)) onFill(destination.address);
                 else onFlash({ tone: "warning", text: "No se pudo guardar el paquete: inténtalo otra vez." });
               }}
             >

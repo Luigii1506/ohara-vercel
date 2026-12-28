@@ -17,6 +17,7 @@ import {
   StudioToolbar,
 } from "@/components/studio/ui";
 import { AddressFields, toDraft, type AddressDraft } from "@/components/shipping/AddressFields";
+import { AddressDesk } from "@/components/shipping/guide/AddressDesk";
 import { extensionCanMessage, sendPalmstreetMessage, useExtensionVersion } from "@/components/shipping/extensionBridge";
 import {
   Avatar,
@@ -420,6 +421,8 @@ function AddressPanel({
 }) {
   const ps = row.palmstreet;
   const { destination } = row;
+  // La misma pieza que el panel de la guía; escrita a mano para un envío (`manual`) = como antes.
+  const desk = Boolean(ps) && destination.source !== "manual";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AddressDraft>(() => toDraft(destination.address));
   const [errors, setErrors] = useState<AddressFieldErrors>({});
@@ -479,7 +482,7 @@ function AddressPanel({
             <Link href={customerHref(row.customerId)} className="text-xs font-medium text-st-subtle hover:text-st-ink">
               Ver ficha
             </Link>
-            {ps && !editing ? (
+            {ps && !desk && !editing ? (
               <StudioButton size="xs" variant="ghost" onClick={() => setEditing(true)}>
                 <MapPin className="h-3.5 w-3.5" />
                 {destination.address ? "Corregir" : "Escribir"}
@@ -503,8 +506,12 @@ function AddressPanel({
           </div>
         ) : (
           <>
-            <DestinationView destination={destination} />
-            {destination.review && ps ? (
+            {desk ? (
+              <AddressDesk customerId={row.customerId} onChanged={() => void reload()} onAsk={canChat ? onChat : copyMessage} asking={busy === `chat:${row.customerId}` || busy === "message"} />
+            ) : (
+              <DestinationView destination={destination} />
+            )}
+            {!desk && destination.review && ps ? (
               <StudioBanner
                 tone="warning"
                 action={
@@ -515,11 +522,6 @@ function AddressPanel({
               >
                 La cambió por su link. Revísala antes de la guía.
               </StudioBanner>
-            ) : null}
-            {destination.source === "palmstreet" && destination.missing.length === 1 && destination.missing[0] === "phone" ? (
-              <span className="text-[11px] text-st-subtle">
-                Es la de su pedido en Palmstreet. Si no contesta, puedes dejar el teléfono vacío y escribirlo en J&T.
-              </span>
             ) : null}
           </>
         )}

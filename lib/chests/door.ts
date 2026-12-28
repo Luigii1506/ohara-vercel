@@ -9,7 +9,11 @@ import { kickOut, pingLobby, readPresence } from "@/lib/chests/room";
 import { DOOR_CODE_RE } from "@/lib/chests/rules";
 import { readSeats, rekeySeat, whoIs } from "@/lib/chests/tables";
 import { ensureCustomers, liveCustomerId } from "@/lib/customers";
+import { oneOff } from "@/lib/customers/matching";
+import { foldName, nameRank } from "@/lib/customers/names";
+import { searchPeople } from "@/lib/customers/search";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
+import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { existingWebCustomerId, linkedPalmstreetOf } from "@/lib/profile/link";
 
@@ -52,37 +56,125 @@ export async function whoPlays(userId: number | null, rawKey: unknown): Promise<
 
 /** Un invitado entra con cualquiera de sus nombres, también sin Palmstreet (TikTok, o el nombre con el que lo ve el admin). */
 async function guestOfName(name: string) {
-  const plain = (raw: string) => raw.trim().replace(/^@+/, "").toLowerCase();
+  const typed = foldName(name);
   const seats = (await openGuests()).flatMap((t) => readSeats(t.seats));
   if (!seats.length) return null;
-  const seated = seats.find((s) => plain(s.name) === name)?.customerId;
+  const seated = seats.find((s) => foldName(s.name) === typed)?.customerId;
   if (seated) return seated;
   const known = await prisma.customerIdentity.findMany({ where: { customerId: { in: seats.map((s) => s.customerId!) }, key: { not: { startsWith: "g:" } } }, select: { label: true, customerId: true } });
-  return known.find((i) => plain(i.label) === name)?.customerId ?? null;
+  return known.find((i) => foldName(i.label) === typed)?.customerId ?? null;
 }
 
-/** El usuario EXACTO (sin importar mayúsculas ni la @), también uno que ya cambió; null = no lo conocemos. */
-async function customerOfName(raw: unknown) {
+type Found = { name: string; /** Escribió uno que tuvo antes. */ was: string | null; avatarUrl: string | null };
+type Named = { id: number; now: string[]; before: string[]; seenAt: number; hidden: boolean };
+
+/** Lo que devuelve `read`, guardado `ms`. */
+function kept<T>(ms: number, read: () => Promise<T>) {
+  let last: { at: number; value: Promise<T> } | null = null;
+  return () => {
+    if (last && Date.now() - last.at < ms) return last.value;
+    const mine = { at: Date.now(), value: read() };
+    last = mine;
+    mine.value.catch(() => last === mine && (last = null));
+    return mine.value;
+  };
+}
+/** Con qué otros nombres ha entrado o comprado cada cuenta: `aliases` solo sabe de quien escribe. Recorre todo el historial, por eso se guarda más. */
+const heardNames = kept(10 * 60_000, async () => {
+  const rows = await prisma.$queryRaw<{ key: string; name: string }[]>`
+    SELECT DISTINCT i.key, e.username AS name FROM "LiveStreamEvent" e JOIN "CustomerIdentity" i ON i.key = 'ps:' || e."userId"
+    WHERE e.platform = 'palmstreet' AND e.kind IN ('join', 'purchase') AND e.username <> '' AND lower(e.username) <> lower(i.label) AND e."liveId" IS DISTINCT FROM ${LIVE_SANDBOX_LIVE_ID}`;
+  const names = new Map<string, string[]>();
+  for (const { key, name } of rows) names.set(key, [...(names.get(key) ?? []), name]);
+  return names;
+});
+/** Todos los de Palmstreet con ficha: quien compra o escribe por primera vez ya la tiene (`registerPalmstreetPeople`). */
+const allNames = kept(5000, async (): Promise<Named[]> => {
+  const [accounts, viewers, heard] = await Promise.all([
+    prisma.customerIdentity.findMany({ where: { key: { startsWith: "ps:" } }, select: { key: true, label: true, customerId: true } }),
+    prisma.liveViewer.findMany({ where: { platform: "palmstreet" }, select: { viewerKey: true, username: true, aliases: true, lastSeenAt: true, optOut: true } }),
+    heardNames(),
+  ]);
+  const viewerOf = new Map(viewers.map((v) => [`ps:${v.viewerKey}`, v]));
+  const people = new Map<number, Named>();
+  for (const { key, label, customerId } of accounts) {
+    if (key === `ps:${PALMSTREET_SELLER_ID}`) continue;
+    const viewer = viewerOf.get(key);
+    const person = people.get(customerId) ?? { id: customerId, now: [], before: [], seenAt: 0, hidden: false };
+    person.now.push(label);
+    person.before.push(...(viewer ? [viewer.username, ...viewer.aliases] : []), ...(heard.get(key) ?? []));
+    person.seenAt = Math.max(person.seenAt, viewer?.lastSeenAt.getTime() ?? 0);
+    person.hidden ||= viewer?.optOut ?? false;
+    people.set(customerId, person);
+  }
+  return Array.from(people.values());
+});
+
+const SUGGEST_FROM = 3;
+const SUGGEST_MAX = 5;
+const bare = (name: string) => name.trim().replace(/^@+/, "");
+/**
+ * Mientras escribe: a quién se parece (con o sin @, «_», puntos o mayúsculas, con una letra mal, o por un nombre que tuvo antes).
+ * Solo nombre y foto, que en Palmstreet son públicos.
+ */
+export async function suggestPlayers(raw: unknown): Promise<Found[]> {
+  const typed = foldName(String(raw ?? "").slice(0, 60));
+  if (typed.length < SUGGEST_FROM) return [];
+  const rank = (name: string) => nameRank(name, typed) ?? (typed.length > SUGGEST_FROM && oneOff(foldName(name), typed) ? 3 : 9);
+  const best = (await allNames())
+    .map((p) => {
+      const now = Math.min(...p.now.map(rank));
+      const old = p.before.map((name) => ({ name, rank: rank(name) + 0.5 })).sort((a, b) => a.rank - b.rank)[0];
+      return old && old.rank < now ? { ...p, rank: old.rank, was: bare(old.name) } : { ...p, rank: now, was: null };
+    })
+    // Quien escribió !olvidame solo sale si ya puso su nombre completo.
+    .filter((p) => p.rank < 9 && (!p.hidden || p.rank < 1))
+    .sort((a, b) => a.rank - b.rank || b.seenAt - a.seenAt)
+    .slice(0, SUGGEST_MAX);
+  const people = await prisma.customer.findMany({ where: { id: { in: best.map((p) => p.id) } }, select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } } });
+  return best.flatMap(({ id, was }) => {
+    const person = people.find((p) => p.id === id);
+    return person ? [{ name: whoIs(person).name, was, avatarUrl: person.avatarUrl }] : [];
+  });
+}
+
+type Account = { id: number | null; key: string; name: string; avatarUrl: string | null };
+/** Su usuario, con o sin @, mayúsculas, «_» ni puntos, y también uno que ya cambió. Sin ficha (solo ha entrado al live) = `id` null. */
+async function accountOfName(raw: unknown): Promise<Account | null> {
   const typed = String(raw ?? "").trim().replace(/^@+/, "");
   const name = typed.toLowerCase();
   if (name.length < 2 || name.length > 60) return null;
   const same = { equals: name, mode: "insensitive" as const };
+  const account = (id: number): Account => ({ id, key: "", name: typed, avatarUrl: null });
   const invited = await guestOfName(name);
-  if (invited) return invited;
+  if (invited) return account(invited);
   const known = await prisma.customerIdentity.findMany({ where: { key: { startsWith: "ps:" }, OR: [{ label: same }, { label: { equals: `@${name}`, mode: "insensitive" } }] }, select: { key: true, customerId: true } });
   // Primero su cuenta con id; la que solo tiene nombre es de una compra vieja.
   const found = known.sort((a, b) => Number(a.key.startsWith("ps:name:")) - Number(b.key.startsWith("ps:name:")))[0]?.customerId;
-  if (found) return found;
-  const viewer = await prisma.liveViewer.findFirst({ where: { platform: "palmstreet", OR: [{ username: same }, { aliases: { hasSome: [typed, name] } }] }, orderBy: { lastSeenAt: "desc" }, select: { viewerKey: true, username: true, avatarUrl: true } });
-  if (!viewer) return null;
-  return (await ensureCustomers([{ key: `ps:${viewer.viewerKey}`, label: viewer.username, avatarUrl: viewer.avatarUrl }])).get(`ps:${viewer.viewerKey}`) ?? null;
+  if (found) return account(found);
+  // Escrito distinto, un nombre de antes o alguien nuevo que apenas entró. Entre varios: quien se llama así HOY, luego igual letra por letra, luego con ficha.
+  const flat = foldName(typed);
+  const people = (await searchPeople(typed)).filter((p) => p.key.startsWith("ps:"));
+  const today = people.filter((p) => foldName(p.name) === flat);
+  const alike = today.length ? today : people.filter((p) => p.was && foldName(p.was) === flat);
+  const best = alike.find((p) => bare(today.length ? p.name : p.was!).toLowerCase() === name) ?? alike.find((p) => p.customerId) ?? alike[0];
+  if (best) return { ...best, id: best.customerId };
+  const before = (await allNames()).find((p) => p.before.some((old) => foldName(old) === flat));
+  return before ? account(before.id) : null;
 }
 
 /** «¿Eres tú?»: su nombre y su foto, que en Palmstreet son públicos. */
-export async function findPlayer(name: unknown) {
-  const id = await customerOfName(name);
-  const who = id && (await describe(id, false, ""));
-  return who ? { name: who.name, avatarUrl: who.avatarUrl } : null;
+export async function findPlayer(raw: unknown): Promise<Found | null> {
+  const account = await accountOfName(raw);
+  const who = account && (account.id ? await describe(account.id, false, "") : account);
+  if (!who) return null;
+  const typed = bare(String(raw));
+  return { name: who.name, was: foldName(who.name) === foldName(typed) ? null : typed, avatarUrl: who.avatarUrl };
+}
+async function customerOfName(raw: unknown) {
+  const account = await accountOfName(raw);
+  if (!account || account.id) return account?.id ?? null;
+  return (await ensureCustomers([{ key: account.key, label: account.name, avatarUrl: account.avatarUrl }])).get(account.key) ?? null;
 }
 
 export type Entry = { key: string } & ({ in: true } | { in: false; number: string });

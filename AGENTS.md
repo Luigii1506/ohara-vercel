@@ -693,6 +693,10 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Entrar** (`lib/chests/door.ts`, `POST /api/juegos/yo`, `NameEntry`): `oharatcg.com/jugar` → su usuario de Palmstreet → «¿Eres tú?» con su foto → adentro;
   el teléfono lo recuerda para siempre (`GameDoor`). Con su cuenta vinculada, ni eso. **Sin códigos y sin mandarle mensajes a nadie.** Si alguien entró con
   tu nombre, la página da un número y escribes «!jugar 4821» en Palmstreet: entras tú y el otro se sale. Los Berries siempre son de la cuenta que compró.
+  **El nombre no tiene que ser exacto** (dueño 2026-12-27, caso «neto_97» = neto97; 1 de cada 4 usuarios trae signos): da igual @, mayúsculas, `_`, puntos o
+  espacios (`foldName`), y desde 3 letras salen hasta 5 opciones con su foto (`suggestPlayers`, también con una letra mal). Sirve un nombre que tuvo antes
+  («Antes @x»; también los de quien nunca ha escrito, `heardNames`) y, escribiéndolo completo, quien apenas entró al live (`accountOfName`; su ficha se crea
+  al decir «Sí, soy yo»). Si es de varios: quien se llama así HOY, luego igual letra por letra, luego quien tiene ficha.
 - **Las mesas se llenan con quien YA está adentro** (`repartir` en `lib/chests/reparto.ts`, puro): quien no ha llegado no detiene a nadie y conserva su lugar;
   si llega antes de «Empezar» recupera su asiento y el último pasa a la siguiente mesa. Nadie está amarrado a una mesa: si alguien se adelanta, todos se
   recorren. A quien pusiste a mano nadie lo mueve (`fixed`); a quien quitaste, pasa a la que sigue (`out`). Quién está adentro lo sabe el worker (`Lobby`):

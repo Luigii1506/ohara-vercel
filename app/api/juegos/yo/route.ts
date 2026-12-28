@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { ChestError } from "@/lib/chests/errors";
-import { enter, findPlayer, leave, whoPlays } from "@/lib/chests/door";
+import { enter, findPlayer, leave, suggestPlayers, whoPlays } from "@/lib/chests/door";
 import { roomsSocketUrl, salaToken } from "@/lib/chests/room";
 import { joinQuick, mySala } from "@/lib/chests/sala";
 import { langFromRequest } from "@/lib/i18n/server";
@@ -14,7 +14,8 @@ import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
  * Quién es este teléfono en los juegos y cómo va la sala para él (dueño 2026-12-27). Lo preguntan /juegos y el ícono de arriba.
  * `key` = la llave que guarda el teléfono (lib/chests/door.ts); con su cuenta y Palmstreet vinculado no hace falta.
  *   POST { key? }                  → { who, sala, lobby }: lobby = con qué se conecta para que se sepa que está adentro
- *   POST { op: "find", name }      → { found: { name, avatarUrl } | null }: «¿Eres tú?»
+ *   POST { op: "suggest", name }   → { people: [{ name, was, avatarUrl }] }: opciones mientras escribe
+ *   POST { op: "find", name }      → { found: { name, was, avatarUrl } | null }: «¿Eres tú?»
  *   POST { op: "enter", name, key} → { key, in } o { key, in: false, number }: que lo escriba en el chat
  *   POST { op: "leave", key }      → «No soy yo»
  *   POST { op: "quick", key, id }  → «Yo»: entra al juego rápido
@@ -29,6 +30,8 @@ export async function POST(request: NextRequest) {
   if (rateLimited(`yo:${ip}`, 1500, 60_000)) return wait();
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   try {
+    // Con cada letra: su propio tope, y si se pasa solo se queda sin opciones.
+    if (body.op === "suggest") return json({ people: rateLimited(`opciones:${ip}`, 600, 60_000) ? [] : await suggestPlayers(body.name) });
     if (body.op === "find" || body.op === "enter") {
       if (rateLimited(`nombre:${ip}`, 90, 60_000)) return wait();
       return json(body.op === "find" ? { found: await findPlayer(body.name) } : await enter(body.name, body.key));

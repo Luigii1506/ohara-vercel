@@ -75,7 +75,7 @@ function sameAddress(a: FactAddress, b: FactAddress): boolean {
 }
 
 /** ¿Difieren en una sola letra (cambiada, de más o de menos)? */
-function oneOff(a: string, b: string): boolean {
+export function oneOff(a: string, b: string): boolean {
   if (a === b) return true;
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;

@@ -14,7 +14,7 @@ import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, MANTRA_CARDS, MAX_BERRIES, THRILLER_NIGHTS, TREN_MODES, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { GAMES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -298,11 +298,6 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
       ) : null}
       {game === "puente" ? three("Puentes para ganar", options.puente.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "kaido" ? three("Robos para ganar", options.kaido.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "thriller" ? (
-        <Group label="Cuántas noches">
-          <StudioChips label="Cuántas noches" value={options.thriller.noches} onChange={(noches) => setOwn({ noches })} options={THRILLER_NIGHTS.map((n) => ({ value: n, label: `${n} noches` }))} />
-        </Group>
-      ) : null}
       {game === "bombas" ? three("Rondas para ganar", options.bombas.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "coliseo" ? three("Rondas para ganar", options.coliseo.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "espadas" ? three("Rondas para ganar", options.espadas.gana, String, (gana) => setOwn({ gana })) : null}

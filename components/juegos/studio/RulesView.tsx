@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MANTRA_CARDS, MAX_BERRIES, THRILLER_NIGHTS, TREN_MODES, demoHref, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, demoHref, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -188,6 +188,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el cristal se rompe al rato de que lo pisa el primero, y si llega otro la cuenta sigue, no se reinicia. Además, cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien esté parado más adelante cuando se acaba el tiempo; si todos se cayeron, nadie gana y se hace otro. Cada puente tiene otro camino.
                   </p>
                 </>
+              ) : game === "caceria" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    A todos les salen los mismos murciélagos y son de quien les dé primero. Normal +1, dorado +5. El de rayo te da un rayo para aventárselo a un rival, que se queda 2 segundos sin disparar. La bomba quita 3 puntos y te deja 1 segundo sin disparar. Son tres oleadas y al final sale el dorado gigante: cada golpe +1 y el último +10. Dura unos 2 minutos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien tenga más puntos en la pantalla:</b> el marcador es el resultado. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos con sus puntos. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> sale un dorado solo para ellos y quien le dé, gana. Si nadie le da, gana quien juntó sus puntos primero.
+                  </p>
+                </>
               ) : game === "kaido" ? (
                 <>
                   <Choice label="¿A cuántos robos?" columns="grid-cols-1 sm:grid-cols-3">
@@ -207,27 +217,6 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Nadie queda fuera:</b> quien vuela vuelve a intentarlo, y los dos del Kamikaze regresan en el siguiente robo. <b className="font-semibold text-st-text">Si se acaba el tiempo:</b> gana quien trae su bulto y está más cerca de la salida; si nadie lo trae, nadie gana y se juega otro robo.
-                  </p>
-                </>
-              ) : game === "thriller" ? (
-                <>
-                  <Choice label="¿Cuántas noches?" columns="grid-cols-1 sm:grid-cols-3">
-                    {THRILLER_NIGHTS.map((noches) => (
-                      <Option
-                        key={noches}
-                        active={settings.options.thriller.noches === noches}
-                        title={`${noches} noches`}
-                        hint={noches === 3 ? "De 2 a 3 minutos y medio." : noches === 4 ? "De 3 a 4 minutos." : "De 3 a 5 minutos. La más emocionante."}
-                        onClick={() => void save({ options: { ...settings.options, thriller: { noches } } })}
-                      />
-                    ))}
-                  </Choice>
-                  {start}
-                  <p className="text-sm text-st-text">
-                    Entran juntos a robar mientras Moria duerme. En cada cuarto hay más oro y se reparte entre los que siguen adentro. Luego cada quien escoge en secreto «Me voy» o «Sigo» y todo se enseña a la vez. Quien se va guarda lo suyo; si Moria despierta, los que siguen adentro pierden lo de esa noche. Gana quien guarde más oro.
-                  </p>
-                  <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Nadie queda fuera:</b> todos juegan todas las noches y la última vale doble, así que cualquiera puede ganar. <b className="font-semibold text-st-text">Moria avisa, pero no siempre dice la verdad:</b> ronca, habla dormido, se le mueve la sombra o abre un ojo. <b className="font-semibold text-st-text">Quien no escoge a tiempo:</b> se va con lo que trae. <b className="font-semibold text-st-text">Si empatan:</b> una noche más, solo ellos.
                   </p>
                 </>
               ) : game === "bombas" ? (

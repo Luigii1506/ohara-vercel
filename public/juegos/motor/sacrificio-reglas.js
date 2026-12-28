@@ -13,7 +13,7 @@
 //     (el juego los regresa: `vuelve`). Por eso no los manda al final de la tabla, se puede otra vez en cada ronda y, si queda una sola persona,
 //     gana la ronda (`queda(s, quién, hora)`), no la partida.
 //   s.sac = { a: quién, b: a quién, v: animación, t0, at, end, vivos: [lugares que se quedan], fin }
-export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10, ESPERA_DE = { domino: 5, puente: 5, thriller: 5 }, DE_UN_TOQUE = ["cuerda"];
+export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10, ESPERA_DE = { domino: 5, puente: 5 }, DE_UN_TOQUE = ["cuerda"];
 /** Lo que eligió el dueño, en ms (null = este juego no lo tiene). */
 const esperaDe = (key, sac) => (sac?.on === false ? null : Math.round(1000 * Math.min(60, Math.max(1, Number(sac?.sec) || ESPERA_DE[key] || ESPERA))));
 

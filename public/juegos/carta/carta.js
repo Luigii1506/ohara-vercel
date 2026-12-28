@@ -12,6 +12,7 @@ import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { acercar, volar } from "../motor/golpe.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -273,18 +274,18 @@ function mueve(dt, t, ms) {
     g.pala.visible = true; if (g.carne.visible) { if (ms > g.come) g.carne.visible = false; else { g.carne.position.set(0, 2.55 + Math.sin(ms / 120) * 0.05, 0); g.carne.rotation.y = ms / 300; } }
     // Volando, mareado o en el agua
     if (p.k && t < p.k.u) {
-      const u = (t - p.k.a) / REGLAS.VUELO; pos.x = at.x; pos.z = at.z; g.giro = Math.atan2(p.k.x0 - p.k.x1, p.k.z0 - p.k.z1); g.lejos = false;
+      const w = volar(g, p.k, t, dt, REGLAS.VUELO), u = w.e; g.giro = Math.atan2(p.k.x0 - p.k.x1, p.k.z0 - p.k.z1); g.lejos = false;
       if (u < 1) { pos.y = Math.sin(Math.PI * clamp(u)) * 1.7 - (p.k.agua ? clamp(u) ** 3 * 0.6 : 0); g.root.rotation.set(0, g.giro, 0); g.root.rotateX(-u * (p.k.agua ? 11 : 6.283)); g.anima("panic"); g.update(dt); pala(g, "", 0, dt); if (ms > g.puff && !calm) { g.puff = ms + 45; mundo.humo(pos.clone().setY(pos.y + 0.5), 1, { size: 0.5, color: p.k.bomba ? "hollin" : "humo", up: 0.2, spread: 0.2, vida: 0.5, cerca: 0.1 }); } return; }
       if (!g.visto.cayo) { g.visto.cayo = true; if (p.k.agua) { mundo.chapuzon(V(p.k.x1, -0.32, p.k.z1)); audio.efecto("splash", own || me() < 0 ? 1 : 0.4); } else { mundo.humo(V(at.x, 0.1, at.z), 5, { size: 0.7, up: 0.7, spread: 1.4, vida: 0.45 }); if (own) shake = Math.max(shake, 0.4); } }
       const falta = p.k.u - t; g.root.rotation.set(0, corre(g.root.rotation.y, 0.3, Math.min(1, dt * 8)), 0);
-      if (p.k.agua && falta < 420) { const k = 1 - falta / 420; pos.set(mix(p.k.x1, p.x, k), Math.sin(Math.PI * k) * 1.1 - 0.5 * (1 - k), mix(p.k.z1, p.z, k)); g.anima("fly"); g.cara("happy"); }
+      if (p.k.agua && falta < 420) { const k = 1 - falta / 420; pos.set(mix(w.x, p.x, k), Math.sin(Math.PI * k) * 1.1 - 0.5 * (1 - k), mix(w.z, p.z, k)); g.anima("fly"); g.cara("happy"); }
       else if (p.k.agua) { pos.y = -0.66 + Math.sin(ms / 300 + i) * 0.06; g.anima("sit"); g.cara("cry"); if (ms > g.puff) { g.puff = ms + 600; mundo.onda(V(at.x, 0, at.z), { r: 1, vida: 0.9 }); } }
       else { pos.y = 0; g.anima("sit"); g.cara("stars"); if (mareos < 12) for (let k = 0; k < 3; k++) estrella(mareos++, pos, ms / 260 + (k * TAU) / 3); }
       g.update(dt); pala(g, "", 0, dt); return;
     }
     // Camina
-    const camina = v.phase === "play" && p.d >= 0 && t > p.t && !paused(); if (g.lejos || (!festeja && Math.hypot(at.x - pos.x, at.z - pos.z) > 3.2)) { pos.set(at.x, 0, at.z); g.lejos = false; g.giro = Math.atan2(hacia(p.f).x, hacia(p.f).z); g.root.rotation.set(0, g.giro, 0); }
-    if (!festeja || v.g.by < 0) { const k = 1 - Math.exp(-dt * (own ? 30 : 15)); pos.x += (at.x - pos.x) * k; pos.z += (at.z - pos.z) * k; } pos.y = 0; const h = hacia(p.f); let cara = Math.atan2(h.x, h.z);
+    g.vuelo = null; const camina = v.phase === "play" && p.d >= 0 && t > p.t && !paused(); if (g.lejos || (!festeja && Math.hypot(at.x - pos.x, at.z - pos.z) > 7)) { pos.set(at.x, 0, at.z); g.lejos = false; g.giro = Math.atan2(hacia(p.f).x, hacia(p.f).z); g.root.rotation.set(0, g.giro, 0); }
+    if (!festeja || v.g.by < 0) acercar(pos, at, dt, own ? 30 : 15, REGLAS.VEL * (1 + REGLAS.RAPIDO)); pos.y = pos.y > 0.02 ? pos.y * Math.exp(-dt * 14) : 0; const h = hacia(p.f); let cara = Math.atan2(h.x, h.z);
     const dig = p.e && t < p.e.u, pega = p.w && t >= p.w.a && t - p.w.a < 430 && !dig; if (dig) cara = Math.atan2(p.e.x - pos.x, p.e.z - pos.z);
     if (festeja && v.g.by >= 0) { acomoda(pos, foto(i, v), v.g, dt); }
     if (festeja) { if (festejo?.i === i) return gano(g, i, v, t, dt, ms); g.anima(festejo?.i >= 0 ? "stand" : "chin"); g.cara(festejo?.i >= 0 ? "cry" : "ouch"); cara = v.g.by >= 0 ? (view?.yaw ?? 0) + (a3.copy(guys[v.g.by].root.position).sub(pos).x > 0 ? 0.5 : -0.5) : Math.atan2(v.g.x - pos.x, v.g.z - pos.z); }

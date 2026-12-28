@@ -1173,8 +1173,13 @@ Mesa de 2 a 4 en vivo (dueño 2026-12-28: «juegos donde tienes una misión pero
 estirados), **Ohara chan de Foxy** organiza un Davy Back desde su tarima. Los cuatro van con parche y pañoleta de su color. Entrada de 14.2 s con una jugada de muestra (agarra, golpea, roba).
 
 - **Palanca y un solo botón: Golpear** (guante de resorte; también WASD/flechas y Espacio). Agarrar, dejar y robar es solo: pasas encima de un tesoro, llegas a tu barco, o te paras en el
-  barco de otro con las manos libres (`roba` ms) y te llevas lo de hasta arriba. Uno a la vez; una moneda se cambia por algo mejor.
-- Moneda 1 · corona 3 · cofre 6 · gigante 8: mientras más vale, más te frena. Un golpe te hace soltar lo que traes. Ese barco queda protegido `PROTEGE` 5 s después de un robo.
+  barco de otro y te llevas una cosa cada `roba` ms mientras sigas ahí.
+- **Se carga TODO lo que uno quiera** (dueño 2026-12-28: «no 1 por 1… al final si recoges más cosas te haces más lento»; `trae` = lista, lo pesado abajo): va en una torre sobre la cabeza con
+  el total. Lo más pesado frena completo y lo demás la mitad (`paso`, `EXTRA_PESO`, nunca menos de `MINIMA`). Un golpe hace soltar TODO, regado (`tira`). Moneda 1 · corona 3 · cofre 6 · gigante 8.
+- **Pararse en un barco con tesoro SIEMPRE roba**: sin barcos protegidos ni «manos libres» (antes sí, y parecía que el juego fallaba). Si está vacío, lo dice.
+- **Nada cambia en tus manos**: si hay un rival cerca de lo que agarras (`dudosa`), se ve hasta que es seguro (`SEGURO` 240 ms); si no, al instante.
+- **Sin trabones**: cada tesoro, animal y rayo se hace una vez y se reusa (`hazTesoro`, `guardadas`, `llena`); hacerlos al caer trababa el teléfono. Lo que cae se avisa `PREVIO` 750 ms antes, para que no
+  aparezca a media caída.
 - **Linterna de Foxy** = cámara lenta para el rival más cercano. En Difícil y Extremo Foxy dispara su rayo a donde estás parado (avisa con un círculo); en Extremo cruzan animales que tumban.
 - Los últimos 20 s (tarde dorada) lo que dejes vale DOBLE y cae el cofre gigante. ~1:30 en todos los niveles.
 - **El marcador de la pantalla ES el resultado**: gana quien tenga más tesoro en su barco; lo que traigas cargando no cuenta. Empate en primer lugar = cae una corona solo para ellos y el

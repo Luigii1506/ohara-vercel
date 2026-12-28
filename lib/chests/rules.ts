@@ -104,7 +104,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   saqueo: {
     name: { es: "Davy Back: ¡al saqueo!", en: "Davy Back: Plunder!" },
-    hint: { es: "Lleva a tu barco el tesoro que cae del cielo. Golpea a los demás para que suelten el suyo y párate en su barco para robarles. Al final todo vale doble.", en: "Carry the treasure falling from the sky to your ship. Hit the others so they drop theirs, and stand at their ship to steal it. At the end, everything counts double." },
+    hint: { es: "Lleva a tu barco el tesoro que cae del cielo: carga todo lo que quieras, pero vas más lento. Golpea a los demás para que suelten lo suyo y párate en su barco para robarles. Al final todo vale doble.", en: "Carry the treasure falling from the sky to your ship: haul as much as you like, but you slow down. Hit the others so they drop theirs, and stand at their ship to steal it. At the end, everything counts double." },
     goal: { es: "Se juega entre 4 personas del live en la isla de Foxy. Gana quien tenga más tesoro en su barco.", en: "Four people from the live play on Foxy's island. Whoever has the most treasure on their ship wins." },
     cover: "/juegos/saqueo/portada.webp",
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} de tesoro`, en: `${n.toLocaleString("en-US")} treasure` }),

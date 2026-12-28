@@ -3,7 +3,7 @@ import { conSacrificio, activos, puede, sale, DURA } from "../public/juegos/moto
 const ok = (name, v) => { if (!v) { console.log("✗ FALLA", name); process.exitCode = 1; } return v; };
 // Hasta la hora `to`; en la cuerda todos saltan (si no, a los 10 s ya no queda nadie).
 const corre = (R, s, to, t) => { for (; t <= to; t += 20) { let w, n = 0; while ((w = R.wakeAt(s)) !== null && w <= t && n++ < 500) R.advance(s, w); if (s.vueltas) for (const v of s.vueltas) if (!v.r && t >= v.at - 220 && t < v.at - 200) s.players.forEach((p, i) => { p.jj = (p.jj ?? 0) + 1; R.move(s, i, { j: p.jj, a: t }, t); R.move(s, i, { j: p.jj, h: 260 }, t); }); } };
-for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas", "puente", "kaido"]) {
+for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas", "puente"]) { // kaido y carta: vuelven en la ronda siguiente (sus pruebas están en prueba-kaido.mjs y prueba-carta.mjs)
   const G = await import(`../public/juegos/${name}/${name}-reglas.js`), R = conSacrificio(G); let bien = 0; const victimas = new Set(), vistas = new Set();
   for (let seed = 1; seed <= 120; seed++) {
     let t = 1e6; const s = R.create(4, seed, t, { level: 1 + (seed % 4), lives: 3, mode: "normal" });
@@ -40,14 +40,14 @@ const loco = { kaido: (s, p, t) => ({ n: p.n + 1, h: p.on ? 0 : 1, t: t - Math.r
 for (const name of Object.keys(loco)) {
   const R = conSacrificio(await import(`../public/juegos/${name}/${name}-reglas.js`)); let conSac = 0;
   for (let seed = 1; seed <= 250; seed++) {
-    let t = 1e6, w, ticks = 0; const s = R.create(4, seed, t, { level: 1 + (seed % 4), lives: 2, mode: "extremo" }), cuando = 200 + ((seed * 37) % 1200);
+    let t = 1e6, w, ticks = 0, hubo = false; const s = R.create(4, seed, t, { level: 1 + (seed % 4), lives: 2, mode: "extremo" }), cuando = 200 + ((seed * 37) % 1200);
     while (!s.over && ticks++ < 40000) {
       t += 16; let c = 0; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); if (++c > 60) { ok(`${name}: no se cicla (semilla ${seed})`, false); s.over = true; break; } }
-      if (ticks > cuando && !s.sac) for (let i = 0; i < 4 && !s.sac; i++) R.move(s, i, { x: 1 }, t);
+      if (ticks > cuando && !s.sac) for (let i = 0; i < 4 && !s.sac; i++) if (R.move(s, i, { x: 1 }, t)) hubo = true;
       if (Math.random() < 0.0015) { R.resume(s, t + 3000, t); t += 3000; }
       s.players.forEach((p, i) => Math.random() < 0.12 && R.move(s, i, loco[name](s, p, t), t)); JSON.stringify(R.view(s));
     }
-    ok(`${name}: termina (semilla ${seed})`, s.over && R.places(s)?.length === 4); if (s.sac) conSac++;
+    ok(`${name}: termina (semilla ${seed})`, s.over && R.places(s)?.length === 4); if (hubo) conSac++;
   }
   console.log(process.exitCode ? "✗" : "✓", name, `a lo loco, ${conSac} con sacrificio`);
 }

@@ -9,7 +9,7 @@
 //   · Al acabar salen los dos. Si queda una sola persona, ganó. Si quedan más, el juego sigue con su 3, 2, 1 (`resume` del juego).
 //   · Lugares: primero los que se quedaron, luego a quien se llevaron, luego quien se sacrificó, y al final los que ya estaban fuera.
 //   · Con 4 personas solo puede pasar una vez: después quedan 2 (o 1).
-//   · Un juego por rondas puede decir `REGRESAN = true` (La carta enterrada, dueño 2026-12-27): mueren en ESA ronda y vuelven en la que sigue
+//   · Un juego por rondas puede decir `REGRESAN = true` (La carta enterrada, dueño 2026-12-27; Kaido dormido, 2026-12-28): mueren en ESA ronda y vuelven en la que sigue
 //     (el juego los regresa: `vuelve`). Por eso no los manda al final de la tabla, se puede otra vez en cada ronda y, si queda una sola persona,
 //     gana la ronda (`queda(s, quién, hora)`), no la partida.
 //   s.sac = { a: quién, b: a quién, v: animación, t0, at, end, vivos: [lugares que se quedan], fin }

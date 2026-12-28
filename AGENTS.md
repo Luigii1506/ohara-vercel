@@ -804,9 +804,9 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
-  - **Juegos por rondas** (La carta enterrada y El tesoro de Thriller Bark): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+  - **Juegos por rondas** (La carta enterrada, El tesoro de Thriller Bark y Kaido dormido): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
     siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos y `tramo` dice de qué quedaron fuera
-    («de esta carta», «de esta noche»).
+    («de esta carta», «de esta noche», «de este robo»).
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
     juego nuevo la trae con `crearSacrificio` (ver `cloudflare-juegos/README.md`). Probar: `#prueba=1&sacri=1` = ese lugar se sacrifica
     solo en cuanto se puede. Pruebas: `prueba-sacrificio-reglas.mjs` (sin sala) y `prueba-sacrificio.mjs`.
@@ -1124,13 +1124,16 @@ Mesa de 2 a 4 en vivo (dueño 2026-12-28: «avanzas de puntitas para robarle el 
 lo saque… hermoso, profesional, adictivo»). De noche en Onigashima, **Ohara chan de Kaido** ronca sobre su cojín con su burbuja en la nariz; los cuatro van de ladrones
 (pañoleta de lunares y chaleco de su color). Entrada de 13 s: la isla, Kaido roncando y una jugada de muestra (una se detiene a tiempo; la otra sale volando).
 
-- **Un botón** (toda la pantalla; también Espacio/↑): MANTENER = caminar, cada vez más rápido (`V0` → `VMAX`); soltar = frena, pero no de golpe (`FRENO`): a toda velocidad te resbalas
-  0.4 s. La barrita del botón y el aro de tus pies van de verde a rojo. Vas por TU bulto, lo agarras (`AGARRA`) y lo sacas por la entrada.
+- **Un botón** (toda la pantalla; también Espacio/↑): MANTENER = caminar, cada vez más rápido (`V0` → `VMAX`); soltar = se detiene casi en seco (`FRENO`): 0.18 s a toda
+  velocidad (dueño 2026-12-28: «no es tan fino el soltar»; antes 0.4 s) y la cámara va pegada a ti para que no parezca que te resbalas. La barrita del botón y el aro de tus pies van de verde a rojo. Vas por TU bulto, lo agarras (`AGARRA`) y lo sacas por la entrada.
 - **Kaido**: se le truena la burbuja y sale «?» (`aviso`) → abre un ojo (`mira`; todo rojo, latidos) o solo se queja (`finta`). Quien se mueva con el ojo abierto vuela de un soplido a la
-  entrada, pierde lo que traía y vuelve a intentar (`VUELVE` 1.9 s; hay que soltar y volver a mantener). Nadie queda fuera (solo por kamikaze). `PERDONA` 130 ms al abrir.
-- Gana el robo el primero que sale con su bulto; Kaido despierta y saca volando a los demás. Si se acaba el tiempo (`limite`), quien llegó más lejos.
+  entrada, pierde lo que traía y vuelve a intentar (`VUELVE` 1.9 s; hay que soltar y volver a mantener). Nadie queda fuera. `PERDONA` 130 ms al abrir.
+- Gana el robo el primero que sale con su bulto; Kaido despierta y saca volando a los demás. Si se acaba el tiempo (`limite`), gana quien TRAE su
+  bulto en ese momento y está más cerca de la salida (dueño 2026-12-28; antes contaba lo más lejos que habías llegado, aunque te hubieran cazado); si nadie lo trae, nadie gana y se juega
+  otro robo (tres seguidos así = se acaba la partida).
+- **Sacrificio por robo** (dueño 2026-12-28): los dos que vuelan regresan en el siguiente robo y en cada uno se puede otra vez. Si jugaban tres, quien queda se lleva ese robo.
 - Reglas en Studio: Dificultad (`NIVEL`: largo del camino, cuánto duerme, cuánto avisa, falsas alarmas, doble ojo) y **a cuántos robos** (`options.kaido.gana` 1–3, por defecto 2). Con 2
-  dura ~1:10 en Fácil y Normal, ~2 min en Difícil y ~2:40 en Extremo (simulado, con entrada).
+  dura ~1:05 en Fácil, ~1:15 en Normal, ~1:35 en Difícil y ~1:50 en Extremo (simulado, con entrada y casi sin que los cacen; con gente, más).
 - **Cuándo va a abrir el ojo NUNCA sale en `view`** (`rng`, `cierra`): solo se ve `VISTA` 350 ms antes. El teléfono manda `{ n, h, t }` (numerado, apretó o soltó, a qué hora) y `corre()` saca la
   MISMA cuenta en la sala y en el teléfono: lo tuyo se ve al instante (`yo` + `pend`).
 - `kaido-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kaido.mjs`) · `kaido.js` = control, Kaido, gente, cámara, podio · `mundo.js` = terraza, calavera, tesoro, mirada, fuego, todo en

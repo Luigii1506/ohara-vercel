@@ -1,11 +1,13 @@
 // Reglas de «Kaido dormido» (dueño 2026-12-28: «avanzas de puntitas para robarle el tesoro; si abre un ojo y te estabas moviendo, regresas al inicio;
 // gana el primero que lo saque»), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-//   · UN botón: mantener = caminas de puntitas, soltar = te detienes. Mientras más rato mantienes, más rápido vas… y más te resbalas al soltar
-//     (`ACEL`, `FRENO`): correr gana metros, pero ya no alcanzas a parar. Ahí está todo el juego.
+//   · UN botón: mantener = caminas de puntitas (mientras más rato, más rápido: `ACEL`), soltar = te detienes casi en seco (`FRENO`: 0.18 s a toda velocidad).
+//     Dueño 2026-12-28: «no es tan fino el soltar para pararse»; antes se resbalaba 0.4 s.
 //   · Ida y vuelta: llegas con Kaido (`L`), agarras tu bulto (`AGARRA`, ahí no te mueves) y lo sacas por donde entraste (2·L). Gana el robo el primero que sale.
 //   · Kaido ronca → algo lo inquieta (se le truena la burbuja: `a`) → abre UN ojo (`b`) → se vuelve a dormir (`c`). Moverte entre `b` y `c` = su aliento te
 //     avienta a la entrada y pierdes el bulto. Perdona `PERDONA` ms al abrir (y al cerrar). A veces solo se queja y no abre (`f`), o cierra y vuelve a abrir luego luego.
-//   · Si se acaba el tiempo (`limite`), gana quien llegó más lejos (empatados: quien llegó ahí antes). La partida, quien junte `gana` robos.
+//   · Si se acaba el tiempo (`limite`), gana quien TRAE su bulto en ese momento y está más cerca de la salida (dueño 2026-12-28); lo que caminó antes de que lo
+//     cazaran no cuenta. Si nadie lo trae, nadie gana ese robo y se juega otro. La partida, quien junte `gana` robos.
+//   · Sacrificio (dueño 2026-12-28): los dos vuelan SOLO de ese robo; en el siguiente juegan otra vez (`REGRESAN`, ver motor/sacrificio-reglas.js).
 // Cuándo va a abrir el ojo NUNCA se sabe antes: `rng` y los ojos que vienen no salen en `view`; cada cosa se dice `VISTA` ms antes de pasar.
 // El teléfono manda { n: número de jugada, h: 1 mantiene | 0 suelta, t: a qué hora }. Nadie manda dónde está: `corre()` saca la misma cuenta aquí y allá.
 //
@@ -18,7 +20,7 @@ export const LEE = 1300, CUENTA = 1950, SALE = 3600;
 /** Cuánto te perdona al abrir y al cerrar el ojo · de que te caza a que puedes caminar otra vez · `GRACIA` = lo que se espera a un teléfono con internet lento. */
 export const PERDONA = 130, PERDONA_FIN = 90, VUELVE = 1900, AGARRA = 650, GRACIA = 320, SIGUE = 3000, VISTA = 350;
 /** Metros por segundo: al empezar, a lo más; lo que acelera y lo que frena. */
-export const V0 = 0.9, VMAX = 2.5, ACEL = 1, FRENO = 6.2;
+export const V0 = 0.9, VMAX = 2.5, ACEL = 1, FRENO = 14;
 /** L = qué tan lejos está el tesoro · duerme, aviso, mira = [de, a] ms · finta = qué tan seguido solo se queja · doble = cierra y vuelve a abrir luego luego */
 export const NIVEL = {
   1: { L: 8.5, duerme: [2400, 5000], aviso: [850, 1100], mira: [1200, 2000], finta: 0, doble: 0, limite: 80000 },
@@ -57,7 +59,7 @@ export function corre(p, ojos, t, L) {
   while (enPie(p)) {
     const w = caza(p, ojos), l = llegaA(p, p.trae === null ? L : 2 * L), e = Math.min(w, l);
     if (e > t) { const para = p.t0 + (1000 * p.v0) / FRENO; if (!p.on && p.v0 && para <= t) marca(p, pos(p, para), Math.ceil(para)); break; }
-    if (w <= l) { const x = pos(p, w); marca(p, x, w); p.cae = w; p.vuelve = w + VUELVE; p.de = x; p.veces += 1; quieto(p, x, w); }
+    if (w <= l) { const x = pos(p, w); marca(p, x, w); p.cae = w; p.sigue = w + VUELVE; p.de = x; p.veces += 1; quieto(p, x, w); }
     else if (p.trae === null) { marca(p, L, l); p.trae = l; Object.assign(p, { x0: L, v0: p.on ? V0 : 0, t0: l + AGARRA }); }
     else { marca(p, 2 * L, l); p.meta = l; quieto(p, 2 * L, l); }
   }
@@ -71,18 +73,26 @@ export function pulsa(p, h, t) {
 }
 
 // ---------- La partida ----------
-/** n = su última jugada · on, x0, v0, t0 = su tramo · trae = desde cuándo carga el bulto · cae, vuelve = cuándo lo cazó y cuándo puede caminar · de = dónde lo cazó ·
+/** n = su última jugada · on, x0, v0, t0 = su tramo · trae = desde cuándo carga el bulto · cae, sigue = cuándo lo cazó y cuándo puede caminar · de = dónde lo cazó ·
  *  meta = cuándo salió · hasta, llega = lo más lejos de este robo y cuándo · vis = hasta qué hora ya está contado */
-const nueva = (t) => ({ on: false, x0: 0, v0: 0, t0: t, trae: null, cae: null, vuelve: null, de: 0, meta: null, hasta: 0, llega: t, vis: t });
+const nueva = (t) => ({ on: false, x0: 0, v0: 0, t0: t, trae: null, cae: null, sigue: null, de: 0, meta: null, hasta: 0, llega: t, vis: t });
 const persona = () => ({ in: true, n: 0, ...nueva(0), veces: 0, gana: 0, pts: 0, ms: 0 });
 
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, gana = [1, 2, 3].includes(options?.gana) ? options.gana : 2;
-  return { phase: "intro", at: now, until: now + INTRO, wait: 0, over: false, level, L: NIVEL[level].L, gana, ronda: 0, abre: 0, cierra: null, gano: null, porque: null, nadie: 0, ojos: [], rng: seed >>> 0, players: Array.from({ length: count }, persona) };
+  return { phase: "intro", at: now, until: now + INTRO, wait: 0, over: false, level, L: NIVEL[level].L, gana, ronda: 0, abre: 0, cierra: null, gano: null, porque: null, nadie: 0, vacios: 0, ojos: [], rng: seed >>> 0, players: Array.from({ length: count }, persona) };
 }
 export const fin = (s) => s.abre + NIVEL[s.level].limite;
+/** Quien voló en un sacrificio vuelve en el siguiente robo. */
+export const REGRESAN = true;
+const regresa = (s) => { for (const p of s.players) if (p.vuelve) { p.vuelve = false; p.in = true; } };
+/** Después de un sacrificio solo quedó una persona: el robo es suyo (si alguien ya había salido con su bulto, es de quien salió). */
+export function queda(s, i, now, t0) {
+  resume(s, now, t0); s.wait = now; if (s.players.some((p) => p.meta !== null)) return cierra(s, now);
+  const p = s.players[i]; if (p.cae !== null) Object.assign(p, nueva(now)); p.pts += Math.round(va(p) * 100) / 100; p.gana += 1; s.nadie = s.vacios = 0; s.cierra = null; s.gano = i; s.porque = "solo"; pasa(s, "sale", now, SALE);
+}
 const pasa = (s, phase, now, ms) => { s.phase = phase; s.at = now; s.until = now + ms; };
-function robo(s, now) { s.ronda += 1; s.ojos = []; s.cierra = null; s.gano = null; s.porque = null; for (const p of s.players) Object.assign(p, nueva(now), { veces: 0 }); pasa(s, "mira", now, LEE + CUENTA); }
+function robo(s, now) { regresa(s); s.ronda += 1; s.ojos = []; s.cierra = null; s.gano = null; s.porque = null; for (const p of s.players) Object.assign(p, nueva(now), { veces: 0 }); pasa(s, "mira", now, LEE + CUENTA); }
 /** El siguiente ojo, después de `t`. `n` = cuánto se ha dicho ya de él: 1 = se inquieta · 2 = abre (o no) · 3 = cuándo cierra. */
 function ojo(s, t, primero = false) {
   const N = NIVEL[s.level], antes = s.ojos.at(-1), doble = !primero && antes && !antes.f && !antes.d && next(s) < N.doble;
@@ -90,13 +100,15 @@ function ojo(s, t, primero = false) {
   s.ojos.push({ a, b, c: f ? b : b + (doble ? Math.round(entre(s, N.mira) * 0.7) : entre(s, N.mira)), f, d: Boolean(doble), n: 0 }); if (s.ojos.length > 3) s.ojos.shift();
 }
 const dice = (o) => (o.n === 0 ? o.a - VISTA : o.n === 1 ? o.b - VISTA : o.n === 2 && !o.f ? o.c - VISTA : o.c);
-/** El orden de este robo: quien salió, quien llegó más lejos, quien llegó ahí antes. */
-const mejor = (a, b) => (b.meta !== null) - (a.meta !== null) || (a.meta !== null ? a.meta - b.meta : Math.abs(b.hasta - a.hasta) > 0.001 ? b.hasta - a.hasta : a.llega - b.llega);
+/** ¿Trae su bulto en este momento? · dónde va (a quien cazaron, en la entrada: 0). Con el bulto siempre es más de `L`: pasa a quien todavía no lo agarra. */
+const carga = (p) => p.trae !== null && p.cae === null, va = (p) => (p.cae !== null ? 0 : p.x0);
+/** El orden de este robo: quien salió; si nadie, quien va más cerca de la salida (y de dos iguales, quien agarró antes su bulto). */
+const mejor = (a, b) => (b.meta !== null) - (a.meta !== null) || (a.meta !== null ? a.meta - b.meta : Math.abs(va(b) - va(a)) > 0.001 ? va(b) - va(a) : carga(a) && carga(b) ? a.trae - b.trae : 0);
 
 export function wakeAt(s) {
   if (s.over) return null; if (s.phase !== "play") return s.until; if (s.cierra !== null) return s.cierra;
   let w = Math.min(fin(s) + GRACIA, dice(s.ojos.at(-1)));
-  for (const p of s.players) if (p.in) w = Math.min(w, p.cae !== null ? p.vuelve : p.meta !== null ? Infinity : Math.min(caza(p, s.ojos), llegaA(p, p.trae === null ? s.L : 2 * s.L)) + GRACIA);
+  for (const p of s.players) if (p.in) w = Math.min(w, p.cae !== null ? p.sigue : p.meta !== null ? Infinity : Math.min(caza(p, s.ojos), llegaA(p, p.trae === null ? s.L : 2 * s.L)) + GRACIA);
   return w;
 }
 export function move(s, seat, data, now) {
@@ -113,21 +125,20 @@ export function advance(s, now) {
     if (now >= (s.cierra ?? fin(s) + GRACIA)) return cierra(s, now); if (s.cierra !== null) return;
     for (let o; dice((o = s.ojos.at(-1))) <= now; ) { if (o.n >= (o.f ? 2 : 3)) ojo(s, o.c); else o.n += 1; }
     for (const p of s.players) {
-      if (!p.in) continue; if (p.cae !== null) { if (now >= p.vuelve) { const { hasta, llega, veces } = p; Object.assign(p, nueva(p.vuelve), { hasta, llega, veces }); } continue; }
+      if (!p.in) continue; if (p.cae !== null) { if (now >= p.sigue) { const { hasta, llega, veces } = p; Object.assign(p, nueva(p.sigue), { hasta, llega, veces }); } continue; }
       corre(p, s.ojos, now - GRACIA, s.L); if (p.meta !== null) s.cierra = p.meta + GRACIA + 40;
     }
     return;
   }
-  const van = s.players.filter((p) => p.in);
-  if (Math.max(...van.map((p) => p.gana)) >= s.gana || s.nadie >= 2 || van.length < 2) { s.phase = "over"; s.over = true; s.at = s.until = now; return; }
+  if (Math.max(...s.players.map((p) => p.gana)) >= s.gana || s.nadie >= 2 || s.vacios >= 3) { regresa(s); s.phase = "over"; s.over = true; s.at = s.until = now; return; }
   robo(s, now);
 }
 function cierra(s, now) {
   const hasta = s.cierra !== null ? s.cierra - GRACIA : fin(s); for (const p of s.players) if (enPie(p)) { corre(p, s.ojos, hasta, s.L); if (enPie(p)) { marca(p, pos(p, hasta), hasta); quieto(p, pos(p, hasta), hasta); } }
-  const van = s.players.map((p, i) => ({ p, i })).filter(({ p }) => p.in).sort((a, b) => mejor(a.p, b.p)), uno = van[0];
-  for (const { p } of van) { p.pts += Math.round(p.hasta * 100) / 100; if (p.hasta) p.ms += p.llega - s.abre; }
-  if (!uno || uno.p.hasta < 0.5) { s.nadie += 1; s.gano = null; s.porque = "nadie"; }
-  else { const luz = van.filter((q) => mejor(uno.p, q.p) === 0), q = luz[Math.floor(next(s) * luz.length)]; s.nadie = 0; q.p.gana += 1; s.gano = q.i; s.porque = q.p.meta !== null ? "sale" : "lejos"; }
+  const van = s.players.map((p, i) => ({ p, i })).filter(({ p }) => p.in || p.meta !== null).sort((a, b) => mejor(a.p, b.p)), uno = van[0];
+  for (const { p } of van) { p.pts += Math.round(va(p) * 100) / 100; if (p.hasta) p.ms += p.llega - s.abre; }
+  if (!uno || !carga(uno.p)) { const quietos = van.every(({ p }) => p.hasta < 0.5); s.nadie = quietos ? s.nadie + 1 : 0; s.vacios += 1; s.gano = null; s.porque = quietos ? "nadie" : "vacio"; }
+  else { const luz = van.filter((q) => mejor(uno.p, q.p) === 0), q = luz[Math.floor(next(s) * luz.length)]; s.nadie = s.vacios = 0; q.p.gana += 1; s.gano = q.i; s.porque = q.p.meta !== null ? "sale" : "trae"; }
   pasa(s, "sale", now, SALE);
 }
 
@@ -137,7 +148,7 @@ export function resume(s, now, pausedAt) {
   if (s.phase === "play") {
     for (const p of s.players) if (enPie(p)) { corre(p, s.ojos, pausedAt, s.L); if (enPie(p)) { const x = pos(p, pausedAt); marca(p, x, pausedAt); quieto(p, x, Math.max(pausedAt, p.t0)); } }
     s.wait = now + SIGUE; d += SIGUE; s.abre += d; if (s.cierra !== null) s.cierra += d;
-    for (const p of s.players) for (const k of ["t0", "trae", "cae", "vuelve", "meta", "llega", "vis"]) if (p[k] !== null) p[k] += d;
+    for (const p of s.players) for (const k of ["t0", "trae", "cae", "sigue", "meta", "llega", "vis"]) if (p[k] !== null) p[k] += d;
     for (const o of s.ojos) { o.a += d; o.b += d; o.c += d; }
   }
   s.at += d; s.until += d;

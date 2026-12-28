@@ -46,10 +46,10 @@ export const sizesFor = (game: GameKey) => sizesOf(game);
 /** Cómo se juega, en un renglón: «Normal · a 2 cartas · la llenas tú». Cuántos son ya se ve en sus lugares. */
 export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBoard["rules"]) {
   const options = optionsOfMesa(s.game, rules.options, s.level, s.own);
-  const n = s.game === "bombas" ? options.bombas.gana : s.game === "puente" ? options.puente.gana : s.game === "kaido" ? options.kaido.gana : s.game === "espadas" ? options.espadas.gana : options.coliseo.gana;
+  const n = s.game === "bombas" ? options.bombas.gana : s.game === "puente" ? options.puente.gana : s.game === "kaido" ? options.kaido.gana : s.game === "espadas" ? options.espadas.gana : s.game === "devuelvela" ? options.devuelvela.gana : options.coliseo.gana;
   return [
     levelsOf(s.game, options).find((l) => l.value === levelOf(s.game, options))?.label,
-    s.game === "mantra" ? `${options.mantra.cartas} cartas` : s.game === "carta" ? (options.carta.cartas === 1 ? "1 carta" : `a ${options.carta.cartas} cartas`) : s.game === "puente" ? (n === 1 ? "1 puente" : `a ${n} puentes`) : s.game === "kaido" ? (n === 1 ? "1 robo" : `a ${n} robos`) : s.game === "bombas" || s.game === "coliseo" || s.game === "espadas" ? (n === 1 ? "1 ronda" : `a ${n} rondas`) : s.game === "dice" ? (options.dice.lives === 1 ? "1 corazón" : `${options.dice.lives} corazones`) : "",
+    s.game === "mantra" ? `${options.mantra.cartas} cartas` : s.game === "carta" ? (options.carta.cartas === 1 ? "1 carta" : `a ${options.carta.cartas} cartas`) : s.game === "puente" ? (n === 1 ? "1 puente" : `a ${n} puentes`) : s.game === "kaido" ? (n === 1 ? "1 robo" : `a ${n} robos`) : s.game === "devuelvela" ? (n === 1 ? "1 punto" : `a ${n} puntos`) : s.game === "bombas" || s.game === "coliseo" || s.game === "espadas" ? (n === 1 ? "1 ronda" : `a ${n} rondas`) : s.game === "dice" ? (options.dice.lives === 1 ? "1 corazón" : `${options.dice.lives} corazones`) : "",
     s.own.manual ? "la llenas tú" : "",
   ]
     .filter(Boolean)

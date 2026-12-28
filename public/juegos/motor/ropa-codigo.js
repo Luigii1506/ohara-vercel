@@ -51,6 +51,29 @@ export const CODIGO = {
       const ink = [-1, 1].map((k) => new THREE.SphereGeometry(0.021, 8, 6).translate(k * 0.047, 0.03, 0)); ink.push(new THREE.TorusGeometry(0.062, 0.013, 6, 14, Math.PI).rotateZ(s < 0 ? Math.PI : 0).translate(0, s < 0 ? -0.018 : -0.082, 0)); pon(at(junta(ink), 0.032), "#1b1720", 0); }
   },
   ace_collar(pon) { const b = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; b.push(new THREE.SphereGeometry(0.062, 10, 8).translate(Math.sin(a) * 0.32, 0.55 - Math.max(0, Math.cos(a)) * 0.13, Math.cos(a) * 0.3 + 0.02)); } pon(junta(b), "#d92f2b", 0.018); },
+  // ---------- Garp, para verlo de cerca ----------
+  pelo_garp_corto(pon) { // canoso, corto y peinado hacia atrás, con la barba cerrada
+    const list = [liso(1.055, 0.07, 0.035)];
+    for (const [az, w] of [[-58, 0.13], [-35, 0.15], [-12, 0.16], [12, 0.16], [35, 0.15], [58, 0.13]]) list.push(mechon(enCabeza(az, 40, 0.98), enCabeza(az * 1.1, 66, 1.34), enCabeza(az * 1.5, 88, 1.24), w * 1.25, 0.62)); // el copete, hacia atrás
+    for (const [az, to] of [[112, 128], [142, 154], [180, 180], [-142, -154], [-112, -128]]) list.push(mechon(enCabeza(az, -8, 0.98), enCabeza((az + to) / 2, -26, 1.17), enCabeza(to, -40, 1.24), 0.16, 0.5)); // la nuca
+    for (const s of [-1, 1]) for (const [az, el, to, k, r] of [[70, 14, -16, 1.12, 0.15], [63, -12, -38, 1.15, 0.16], [47, -34, -58, 1.18, 0.17], [25, -48, -74, 1.2, 0.17]]) list.push(mechon(enCabeza(s * az, el, 0.95), enCabeza(s * (az + 1), (el + to) / 2, 1.1), enCabeza(s * (az - 3), to, k), r, 0.5)); // patillas y barba
+    list.push(mechon(enCabeza(0, -52, 0.95), enCabeza(0, -62, 1.14), enCabeza(0, -80, 1.28), 0.16, 0.6)); pon(junta(list), "#c6cad3", 0.026);
+    pon(junta([-1, 1].map((s) => mechon(enCabeza(s * 1, -12, 1.0), enCabeza(s * 11, -11, 1.09), enCabeza(s * 25, -22, 1.05), 0.068, 0.7))), "#c6cad3", 0.02);
+  },
+  // ---------- Usopp ----------
+  pelo_usopp(pon) { // negro y chino: puros rizos que se esponjan abajo de la pañoleta
+    const list = [casco(1.03)]; for (let r = 0; r < 4; r++) { const el = [16, -4, -24, -42][r], n = [13, 13, 12, 9][r]; for (let i = 0; i < n; i++) { const az = 64 + r * 2 + (i / (n - 1)) * (232 - r * 4), [x, y, z] = enCabeza(az, el, [1.05, 1.16, 1.2, 1.14][r]); list.push(new THREE.SphereGeometry([0.15, 0.175, 0.18, 0.16][r] + (i % 2) * 0.02, 12, 9).translate(x, y, z)); } }
+    pon(junta(list), "#241f2a", 0.026);
+  },
+  usopp_panuelo(pon) { // la pañoleta verde olivo con sus goggles de francotirador
+    const { gira, k } = panoleta(pon, "#8f9a3e", "#5d6526"), o = [], l = [];
+    for (const s of [-1, 1]) { const [x, y, z] = enCabeza(s * 19, 30, k * 1.03), at = (g) => g.rotateX(-0.5).rotateY(s * 0.32).translate(x, y, z); o.push(at(new THREE.TorusGeometry(0.15, 0.04, 10, 26))); l.push(at(new THREE.CylinderGeometry(0.145, 0.145, 0.05, 24).rotateX(Math.PI / 2))); }
+    o.push(new THREE.TorusGeometry(1, 0.04, 8, 56).rotateX(Math.PI / 2).scale(0.69 * k * 0.93, 1.3, 0.6 * k * 0.93).translate(0, HEAD[1] + 0.21, 0)); pon(gira(junta(o)), "#3a3440", 0.018); pon(gira(junta(l)), "#ffd45a", 0);
+  },
+  usopp_nariz(pon) { pon(new THREE.CapsuleGeometry(0.075, 0.44, 8, 18).rotateX(Math.PI / 2 - 0.1).translate(0, 1.03, 0.83), "#fdf6f0", 0.026); }, // la nariz que lo dice todo
+  usopp_tirantes(pon) { // el overol café: peto y tirantes
+    pon(junta([-1, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.17, 0.2, 0.36), V(s * 0.2, 0.42, 0.3), V(s * 0.2, 0.55, 0.05), V(s * 0.17, 0.4, -0.26), V(s * 0.1, 0.1, -0.36)]), 22, 0.05, 8))), "#b98a4a", 0.02);
+  },
   // ---------- Sabo ----------
   pelo_sabo(pon) {
     const list = [casco(1.05)]; for (const [az, w] of [[62, 1], [90, 0], [120, 1], [150, 0], [180, 1], [-150, 0], [-120, 1], [-90, 0], [-62, 1]]) list.push(mechon(enCabeza(az, 4, 0.98), enCabeza(az + (w ? 5 : -5), -24, 1.3), enCabeza(az + (w ? 18 : -18), -34, 1.36), 0.17));

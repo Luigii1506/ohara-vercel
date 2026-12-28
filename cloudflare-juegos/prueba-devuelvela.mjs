@@ -1,0 +1,30 @@
+// Reglas de «¡Devuélvela!», sin sala: node prueba-devuelvela.mjs
+import * as R from "../public/juegos/devuelvela/devuelvela-reglas.js";
+let bad = 0; const ok = (what, good) => { if (!good) bad++; console.log(good ? "✓" : "✗", what); };
+const paso = (s) => { const w = R.wakeAt(s); R.advance(s, w); return w; };
+const hasta = (s, phase) => { let n = 0; while (s.phase !== phase && !s.over && n++ < 90) paso(s); return s; };
+const nuevo = (o = {}, seed = 7) => hasta(R.create(2, seed, 1000, o), "juego");
+/** Le toca a quien le toca: `d` ms después de que llegue. `lag` = lo que tarda en llegar a la sala. */
+const pega = (s, d = 0, k = 1, lag = 40) => { const { a, llega, n } = s.pel, t = llega + d; return R.move(s, a, { r: s.round, n, t, k }, t + lag); };
+
+{ const s = R.create(2, 7, 1000, {}); ok("por defecto a 3 puntos, Normal", s.gana === 3 && s.level === 2); ok("en la entrada no se toca", !R.move(s, 0, { r: 0, n: 0, t: 1100, k: 1 }, 1100)); hasta(s, "ronda"); ok("ni en el anuncio", !R.move(s, 0, { r: 1, n: 0, t: s.at, k: 1 }, s.at)); }
+{ const s = nuevo(), a = s.pel.a, p = s.pel; ok("Usopp saca", p.de === -1 && p.tipo === "saque"); ok("perfecto: sale en llamas", pega(s, 10) && s.pel.tipo === "fuego" && s.pel.a === 1 - a && s.golpe.q === "perfecto" && s.players[a].perf === 1); ok("bien: recta", pega(s, 90) && s.pel.tipo === "recta"); ok("apenas: se va floja", pega(s, 150) && s.pel.tipo === "floja"); ok("globo", pega(s, -5, 0) && s.pel.tipo === "globo"); ok("un globo cachado perfecto es remate", pega(s, 0) && s.pel.tipo === "remate"); }
+{ const s = nuevo(), v = []; for (let i = 0; i < 12; i++) { pega(s, 90); v.push(s.pel.llega - s.pel.sale); } ok(`cada golpe va más rápido (${v.join(" ")})`, v.every((x, i) => !i || x < v[i - 1])); }
+{ const s = nuevo(); for (let i = 0; i < 6; i++) pega(s, i % 2 ? 90 : 0); ok("tres perfectos seguidos del mismo: haki", s.golpe.n === 6 && s.players[s.pel.a].racha === 0); const z = nuevo(); pega(z, 0); pega(z, 90); pega(z, 0); pega(z, 90); pega(z, 0); ok("la bala sale con haki", z.pel.tipo === "haki"); }
+{ const s = nuevo(), a = s.pel.a, t = s.pel.llega - 700; ok("pegarle al aire cuenta", R.move(s, a, { r: 1, n: 0, t, k: 1 }, t + 30) && s.pel.fallo === t); ok("y ya no hay otro golpe", !pega(s, 0)); hasta(s, "punto"); ok("pierde el punto quien le pegó al aire", s.vs.won === 1 - a && s.vs.como === "pronto" && s.players[1 - a].w === 1); hasta(s, "juego"); ok("saca para quien perdió", s.pel.a === a && s.round === 2); }
+{ const s = nuevo(), a = s.pel.a; paso(s); ok("no tocar pierde el punto", s.phase === "punto" && s.vs.won === 1 - a && s.vs.como === "tarde"); }
+{ const s = nuevo(), a = s.pel.a, { sale, llega } = s.pel; ok("el doble toque del principio no cuenta", !R.move(s, a, { r: 1, n: 0, t: sale + 60, k: 1 }, sale + 80) && s.pel.fallo === null); ok("el otro no puede pegarle", !R.move(s, 1 - a, { r: 1, n: 0, t: llega, k: 1 }, llega + 10)); ok("un golpe de otra bala no vale", !R.move(s, a, { r: 1, n: 3, t: llega, k: 1 }, llega + 10)); }
+{ // Internet lento: su golpe llega 350 ms después, vale igual y el otro la ve venir casi completa
+  const s = nuevo(), t = s.pel.llega + 20; ok("la sala todavía espera", R.wakeAt(s) > t + 350); ok("golpe que llega tarde", R.move(s, s.pel.a, { r: 1, n: 0, t, k: 1 }, t + 350) && s.golpe.q === "perfecto"); ok("el otro la ve venir casi completa", s.pel.llega - (t + 350) >= (s.pel.llega - s.pel.sale) * 0.79);
+}
+{ const s = nuevo(), t = s.pel.llega; const v = R.view(s), h = R.devuelve(v, s.pel.a, t, 1); R.move(s, s.pel.a, { r: 1, n: 0, t, k: 1 }, t + 40); ok("el teléfono y la sala sacan la misma cuenta", JSON.stringify(h.pel) === JSON.stringify(s.pel) && JSON.stringify(h.golpe) === JSON.stringify(s.golpe)); ok("en la vista no va el azar", !JSON.stringify(v).includes("rng")); }
+{ let good = true; for (let seed = 1; seed < 40; seed++) { const s = nuevo({ level: 1 }, seed); let n = 0; while (s.round === 1 && n++ < 400) { if (!pega(s, 0)) paso(s); } if (n >= 400 || s.larga > 72) good = false; } ok("ni pegándole siempre perfecto dura para siempre", good); }
+for (const gana of [1, 2, 3]) { let good = true; for (let seed = 1; seed <= 100; seed++) { const s = R.create(2, seed * 31, 0, { gana }); let n = 0; while (!s.over && n++ < 200) paso(s); const p = R.places(s); if (!s.over || p[0].score !== gana || p[1].score >= gana) good = false; } ok(`a ${gana}: sin que nadie toque, termina con ganador`, good); }
+// Gente de mentiras: `sig` = qué tan parejo toca (ms); a veces cae con el globo.
+{ let q = 11; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647), gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(6.2832 * rnd());
+  for (const level of [1, 2, 3, 4]) { const out = []; for (const sig of [35, 55, 80]) { let ms = 0, hits = 0, puntos = 0, perf = 0; const N = 300;
+    for (let i = 0; i < N; i++) { const s = R.create(2, i * 977 + 5, 0, { level }); while (!s.over) { if (s.phase !== "juego") { paso(s); continue; } const v = s.pel.llega - s.pel.sale, cae = s.pel.tipo === "globo" && rnd() < 0.3 ? -500 : 0, prisa = v < 420 ? (420 - v) * 0.35 : 0; if (s.pel.fallo !== null || !pega(s, gauss() * (sig + prisa) + cae, rnd() < 0.8 ? 1 : 0)) { paso(s); puntos++; hits += s.vs?.n ?? 0; } } perf += s.players[0].perf + s.players[1].perf; ms += s.at - R.INTRO; }
+    out.push(`±${sig}: ${(hits / puntos).toFixed(1)} golpes por punto, ${Math.round(ms / N / 1000)} s`); } console.log(`  nivel ${level} · ${out.join(" · ")}`); } }
+{ const s = nuevo(); R.resume(s, s.at + 60000, s.at + 500); ok("pausa con la bala en el aire: se vuelve a sacar", s.phase === "ronda" && s.pel === null && s.players.every((p) => p.w === 0)); const z = nuevo(); paso(z); const left = z.until - z.at; R.resume(z, z.at + 9000, z.at); ok("pausa en el punto: queda el mismo tiempo", z.until - z.at === left); }
+{ const s = nuevo(); pega(s, 0); ok("se puede guardar y leer", JSON.stringify(JSON.parse(JSON.stringify(s))) === JSON.stringify(s)); }
+console.log(bad ? `${bad} mal` : "TODO BIEN"); process.exit(bad ? 1 : 0);

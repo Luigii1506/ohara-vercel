@@ -272,6 +272,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Es parejo:</b> cada teléfono mide lo suyo, así que no gana quien tiene mejor internet. <b className="font-semibold text-st-text">Si tocan casi a la vez:</b> chocan las espadas y se repite; a la tercera decide el milisegundo.
                   </p>
                 </>
+              ) : game === "devuelvela" ? (
+                <>
+                  <Choice label="¿A cuántos puntos?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.devuelvela.gana === gana}
+                        title={gana === 1 ? "Un solo punto" : `Gana quien llegue a ${gana}`}
+                        hint={gana === 1 ? "Todo o nada. Como medio minuto." : gana === 2 ? "2 o 3 puntos. Un poco más de 1 minuto." : "De 3 a 5 puntos. Como 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, devuelvela: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Frente a Water 7, Ohara chan de Garp y Ohara chan de Luffy se regresan una bala de cañón a puñetazos; Ohara chan de Usopp dispara y presenta. Cada golpe va más rápido y a quien falla le truena en la cara.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (

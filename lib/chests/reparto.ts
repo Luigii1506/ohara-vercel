@@ -6,6 +6,7 @@
  *   · `solo` = solo entra quien el dueño ponga: la fila no la llena.
  *   · Quien sigue en su mesa conserva su lugar (y su color).
  *   · En la fila alguien puede venir varias veces (una por ficha): nunca le tocan dos lugares en la misma mesa.
+ *   · Una ficha = un lugar (dueño 2026-12-28), también para quien él puso a mano: sin ficha que gastar, no aparece.
  */
 export type Mesa = {
   size: number;
@@ -16,15 +17,17 @@ export type Mesa = {
   solo?: boolean;
 };
 
-export function repartir(mesas: Mesa[], line: number[], /** Se salió, pero su lugar lo espera mientras nadie más lo necesite. */ away: number[] = []): (number | null)[][] {
-  // Una ficha de quien está puesto a mano ya tiene dueño: la primera suya de la fila.
-  const left = [...line];
+/** `line` = las fichas de quien está adentro, en orden. `owned` = todas, también las de quien no ha llegado o se salió. */
+export function repartir(mesas: Mesa[], line: number[], owned: number[] = line): (number | null)[][] {
+  const [left, spare] = [[...line], [...owned]];
+  /** Gasta una ficha suya. false = ya no tiene. */
   const use = (id: number) => {
-    const i = left.indexOf(id);
+    const [i, j] = [left.indexOf(id), spare.indexOf(id)];
     if (i >= 0) left.splice(i, 1);
+    if (j >= 0) spare.splice(j, 1);
+    return j >= 0;
   };
-  const fixedOf = mesas.map((m) => Array.from(new Set(m.fixed)).slice(0, m.size));
-  for (const id of fixedOf.flat()) use(id);
+  const fixedOf = mesas.map((m) => Array.from(new Set(m.fixed)).filter(use).slice(0, m.size));
   return mesas.map((mesa, n) => {
     const chosen = [...fixedOf[n]];
     for (let i = 0; !mesa.solo && i < left.length && chosen.length < mesa.size; ) {
@@ -32,13 +35,11 @@ export function repartir(mesas: Mesa[], line: number[], /** Se salió, pero su l
       if (chosen.includes(id) || mesa.out.includes(id)) i += 1;
       else {
         chosen.push(id);
-        left.splice(i, 1);
+        use(id);
       }
     }
-    for (const id of mesa.now ?? []) {
-      if (mesa.solo || id === null || chosen.length >= mesa.size || !away.includes(id) || chosen.includes(id) || mesa.out.includes(id)) continue;
-      chosen.push(id);
-    }
+    // Se salió, pero su lugar lo espera mientras nadie más lo necesite.
+    for (const id of mesa.now ?? []) if (!mesa.solo && id !== null && chosen.length < mesa.size && !chosen.includes(id) && !mesa.out.includes(id) && use(id)) chosen.push(id);
     const places: (number | null)[] = Array.from({ length: mesa.size }, (_, i) => {
       const id = mesa.now?.[i] ?? null;
       return id !== null && chosen.includes(id) ? id : null;

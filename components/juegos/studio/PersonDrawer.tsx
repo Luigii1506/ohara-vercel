@@ -72,6 +72,7 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
   const mine = spots.find((s) => s.people.some((p) => p.customerId === id)) ?? null;
   // La fila ya sabe cómo se llama: no hay que esperar su historial para moverlo.
   const known = person?.name ?? turn?.name ?? mine?.people.find((p) => p.customerId === id)?.name;
+  const noFicha = !turn && !mine;
   const who = id !== null && known ? { customerId: id, name: known } : null;
 
   return (
@@ -95,7 +96,7 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
       {error || sala?.error ? <StudioBanner tone="danger">{error ?? sala?.error}</StudioBanner> : null}
       {sala && who && !playing ? (
         <div className="flex flex-col gap-3">
-          {spots.length ? <Tables key={`${who.customerId}-${into}`} spots={spots} mine={mine} into={into} busy={sala.busy} onPut={(to, instead) => void move((m) => m.put(who, to, { from: mine, instead }))} onKick={() => mine && void move((m) => m.kick({ ...who, fixed: mine.people.find((p) => p.customerId === id)?.fixed }, mine))} /> : null}
+          {spots.length ? <Tables key={`${who.customerId}-${into}`} spots={spots} mine={mine} noFicha={noFicha} into={into} busy={sala.busy} onPut={(to, instead) => void move((m) => m.put(who, to, { from: mine, instead, gives: noFicha }))} onKick={() => mine && void move((m) => m.kick({ ...who, fixed: mine.people.find((p) => p.customerId === id)?.fixed }, mine))} /> : null}
           <div className="grid gap-2 sm:grid-cols-2">
             <StudioButton size="lg" disabled={sala.busy} onClick={() => onQuick?.(who.customerId)}>
               <Zap className="h-4 w-4" /> Juego rápido
@@ -196,11 +197,12 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
 }
 
 /** En qué mesa va: tocar otra lo pasa ahí. Si está llena se elige en lugar de quién. */
-function Tables({ spots, mine, into, busy, onPut, onKick }: { spots: Spot[]; mine: Spot | null; into: string | null; busy: boolean; onPut: (to: Spot, instead?: SpotPerson) => void; onKick: () => void }) {
+function Tables({ spots, mine, noFicha, into, busy, onPut, onKick }: { spots: Spot[]; mine: Spot | null; noFicha: boolean; into: string | null; busy: boolean; onPut: (to: Spot, instead?: SpotPerson) => void; onKick: () => void }) {
   const [full, setFull] = useState<string | null>(into);
   return (
     <section className="flex flex-col gap-1.5">
       <h3 className="text-[13px] font-medium text-st-text">{mine ? "Está en esta mesa. Toca otra para pasarlo" : "¿En qué mesa lo pones?"}</h3>
+      {noFicha ? <p className="text-[13px] text-st-subtle">No tiene fichas: al ponerlo le das 1. Se gasta al jugar.</p> : null}
       <ul className="flex flex-col gap-1.5">
         {spots.map((s) => {
           const here = s === mine;

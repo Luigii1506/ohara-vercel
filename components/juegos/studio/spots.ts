@@ -63,13 +63,13 @@ type Seated = Who & { fixed?: boolean };
 export function moves({ act }: Pick<SalaState, "act">) {
   return {
     /** Ponerla en una mesa. `from` = viene de otra; `instead` = en lugar de quién (si venía de otra, cambian de lugar). */
-    put: (who: Seated, to: Spot, { from, instead }: { from?: Spot | null; instead?: Seated } = {}) => {
+    put: (who: Seated, to: Spot, { from, instead, gives }: { from?: Spot | null; instead?: Seated; /** No tenía fichas: al ponerla se le da una. */ gives?: boolean } = {}) => {
       // Al deshacer, quien no estaba fijo vuelve a quedar suelto en la fila.
       const loose = [who, instead].flatMap((p) => (p && !p.fixed ? [p.customerId] : []));
       return act(
         { op: "put", ref: to.ref, customerId: who.customerId, from: from?.ref, instead: instead?.customerId },
         {
-          text: instead ? (from ? `@${who.name} y @${instead.name} cambiaron de mesa.` : `@${who.name} va en la ${spotName(to)}, en lugar de @${instead.name}.`) : `@${who.name} va en la ${spotName(to)}.`,
+          text: (gives ? "Le diste 1 ficha: " : "") + (instead ? (from ? `@${who.name} y @${instead.name} cambiaron de mesa.` : `@${who.name} va en la ${spotName(to)}, en lugar de @${instead.name}.`) : `@${who.name} ${from ? "pasó a" : "va en"} la ${spotName(to)}.`),
           undo: from
             ? { op: "put", ref: from.ref, customerId: who.customerId, from: to.ref, instead: instead?.customerId, loose }
             : instead

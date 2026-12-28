@@ -193,11 +193,14 @@ function PeopleView({ spot, spots, sala }: { spot: Spot; spots: Spot[]; sala: Sa
   const at = (p: Pick) => (p.customerId !== null && first.includes(p.customerId) ? first.indexOf(p.customerId) : 100 + line.findIndex((l) => l.key === p.key));
   const listed = found ?? [...here.filter((h) => !line.some((l) => l.key === h.key)), ...line].sort((a, b) => at(a) - at(b));
   const full = !roomIn(spot);
+  /** En qué otra mesa va. Una ficha = una mesa: con una sola, sentarlo aquí lo saca de allá. */
+  const whereIs = (p: Pick) => (p.customerId === null ? null : (spots.find((s) => s.ref !== spot.ref && s.people.some((x) => x.customerId === p.customerId)) ?? null));
+  const noFicha = (p: Pick) => !p.fichas && !spot.free;
   const toggle = async (p: Pick, on: boolean) => {
     if (on) return void kick(spot.people.find((x) => x.customerId === p.customerId)!, spot);
     try {
       const customerId = p.customerId ?? (await ensurePerson({ key: p.key, customerId: null, name: p.name }));
-      if (await put({ customerId, name: p.name }, spot)) setQuery("");
+      if (await put({ customerId, name: p.name }, spot, { from: p.fichas === 1 ? whereIs(p) : null, gives: noFicha(p) })) setQuery("");
     } catch (e) {
       setError(errorText(e));
     }
@@ -212,8 +215,8 @@ function PeopleView({ spot, spots, sala }: { spot: Spot; spots: Spot[]; sala: Sa
       <ul className="flex flex-col gap-1">
         {listed.map((p) => {
           const on = p.customerId !== null && spot.people.some((x) => x.customerId === p.customerId);
-          const where = on || p.customerId === null ? null : spots.find((s) => s.ref !== spot.ref && s.people.some((x) => x.customerId === p.customerId));
-          return <PersonOption key={p.key} person={p} on={on} hint={where ? `${p.hint} · ahorita en la ${where.kind === "quick" ? "de juego rápido" : spotName(where)}` : p.hint} disabled={busy || (full && !on)} onClick={() => void toggle(p, on)} />;
+          const where = on ? null : whereIs(p);
+          return <PersonOption key={p.key} person={p} on={on} hint={where ? `${p.hint} · ahorita en la ${where.kind === "quick" ? "de juego rápido" : spotName(where)}` : !on && noFicha(p) ? `${p.hint}: le das 1` : p.hint} disabled={busy || (full && !on)} onClick={() => void toggle(p, on)} />;
         })}
         {listed.length ? null : nobody(found !== null)}
       </ul>

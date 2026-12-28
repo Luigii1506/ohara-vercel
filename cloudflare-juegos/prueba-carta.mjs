@@ -72,9 +72,16 @@ function cofre(n, seed) { const M = mesa(n, seed), { s, N } = M; M.junto(0, -0.7
 { // Nadie juega: se acaba solo, sin quedarse colgado
   const s = G.create(4, 1, T0, { level: 4, cartas: 1 }); let t = T0, n = 0; while (!s.over && n++ < 50) { t = G.wakeAt(s); G.advance(s, t); } ok(s.over && G.places(s).length === 4, "se acaba aunque nadie toque nada");
 }
-{ // Con sacrificio
-  const K = conSacrificio(G); let hecho = false; const r = partida(21, { g: K, cartas: 2, extra: (s, t) => { if (!hecho && s.phase === "play" && s.libre && t > s.libre + 50) hecho = K.move(s, 2, { x: 1 }, t); } });
-  ok(hecho && r.s.over && K.places(r.s).length === 4 && new Set(K.places(r.s).map((p) => p.place)).size === 4, "sacrificio a media búsqueda"); ok(K.places(r.s)[3].seat === 2, "quien se sacrifica queda atrás de los que siguieron");
+{ // Con sacrificio: mueren en esa carta y vuelven en la siguiente
+  const K = conSacrificio(G); let hechos = 0, fuera = true, vuelven = true; const uso = new Set(), cual = (s) => `${s.carta}.${s.heat}`;
+  const r = partida(21, { g: K, cartas: 3, extra: (s, t) => {
+    if (s.phase === "play" && s.libre && t > s.libre + 50 && !uso.has(cual(s)) && K.move(s, 2, { x: 1 }, t)) { uso.add(cual(s)); hechos++; }
+    if (s.sac?.fin) fuera &&= !G.vivo(s.players[s.sac.a]) && !G.vivo(s.players[s.sac.b]) && !K.move(s, 2, { q: 1e6, t, d: 1 }, t); if (s.phase === "listos") vuelven &&= s.players.every(G.vivo) && !s.sac && s.libre === null; } });
+  ok(hechos >= 2, "en cada carta se puede otra vez"); ok(fuera, "los dos quedan fuera de esa carta"); ok(vuelven, "en la siguiente vuelven los cuatro"); ok(r.s.over && K.places(r.s).length === 4 && !r.s.sac, "y termina normal"); ok(K.places(r.s)[0].score === Math.max(...r.s.players.map((p) => p.n)), "gana quien junta más cartas, aunque se haya sacrificado");
+  // De 3: quien queda se lleva la carta y la siguiente la juegan los tres
+  for (let seed = 1; seed <= 60; seed++) { const s = K.create(3, seed, T0, { level: 1 + (seed % 4), cartas: 2, sac: { on: true, sec: 1 } }); let t = T0; const va = () => corre(K, s, t); t += G.INTRO; va(); t += 1500 + seed * 40; va(); if (s.phase !== "play") continue;
+    ok(K.move(s, 0, { x: 1 }, t), "de 3 se puede"); const { b, vivos } = s.sac; t = s.sac.end; va(); ok(s.phase === "gana" && s.g.by === vivos[0] && s.g.solo && s.players[vivos[0]].n === 1 && !s.over && Math.hypot(s.g.x, s.g.z) < s.r, "quien queda se lleva la carta"); t = s.until; va(); ok(s.phase === "listos" && s.carta === 2 && s.players.every(G.vivo), "la siguiente la juegan los tres");
+    t = s.until; va(); t += 1200; va(); if (!K.move(s, b, { x: 1 }, t)) { ok(false, "se puede otra vez"); continue; } t = s.sac.end; va(); t = s.until; va(); ok(s.over || s.phase === "empate", "acaba, o empate con todos los que empataron"); if (s.heat) ok(s.players.filter(G.vivo).length === s.players.filter((p) => p.n === 1).length, "al desempate van también los que habían volado"); }
 }
 for (const level of [1, 2, 3, 4]) {
   const pe = [], N = process.argv.includes("--sim") ? 200 : 40, d = [], h = [], all = [], wins = [0, 0, 0, 0], gol = []; let heats = 0, nadie = 0;

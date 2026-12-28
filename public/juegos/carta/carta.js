@@ -68,7 +68,7 @@ function arma(level) {
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); b.classList.toggle("alto", vista()?.phase === "gana"); b.classList.toggle("medio", vista()?.phase === "play" && Boolean(vista().f || vista().zona)); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.fontSize = ""; if (b.scrollWidth > b.clientWidth) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * b.clientWidth * 0.96) / b.scrollWidth}px`; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
-const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags, real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, lejos: true, suelta: (i) => { guys[i].pala.visible = guys[i].carne.visible = guys[i].bomba.visible = false; }, esconde: (i) => { guys[i].pala.visible = guys[i].bomba.visible = false; if (i === me()) mio.visible = caera.visible = punteria.visible = objetivo.visible = alcanza.visible = false; } });
+const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags, real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, lejos: "ruedo", regreso: () => (vista().heat || vista().carta < vista().cartas ? T("Vuelves en la siguiente carta", "You're back next card") : ""), suelta: (i) => { guys[i].pala.visible = guys[i].carne.visible = guys[i].bomba.visible = false; }, esconde: (i) => { guys[i].pala.visible = guys[i].bomba.visible = false; if (i === me()) mio.visible = caera.visible = punteria.visible = objetivo.visible = alcanza.visible = false; } });
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
 function pop(at, text, k, otro) { if (calm && otro) return; const [x, y] = project(at), e = el("div", { className: `pop k${k}${otro ? " otro" : ""}`, textContent: text }); e.style.setProperty("--x", `${clamp(x, 60, innerWidth - 60)}px`); e.style.setProperty("--y", `${y}px`); $("pops").append(e); setTimeout(() => e.remove(), 950); }
@@ -125,8 +125,9 @@ function phase(v) {
 let festejo = null;
 function sacaron(v) {
   const i = v.g.by, name = i >= 0 ? room.seats[i].name : ""; festejo = { i, at: v.g.at, ya: 0 }; audio.musica("suave"); audio.volumen(0.12); mundo.zona(null); mundo.haz.visible = false; sinBombas();
+  if (v.g.solo && !mundo.cofre.visible) { mundo.cofre.visible = true; mundo.cofre.position.set(v.g.x, -0.4, v.g.z); }
   if (i < 0) { audio.efecto("nadie"); big(T("¡Nadie la encontró!", "Nobody found it!"), 2.4, true); mundo.cofre.visible = true; mundo.cofre.position.set(v.g.x, 0, v.g.z); mundo.cofre.scale.setScalar(1); return; }
-  setTimeout(() => big(i === me() ? T("¡La carta es tuya!", "The card is yours!") : T(`¡${name} la sacó!`, `${name} got it!`), 2.6), 650);
+  setTimeout(() => big(v.g.solo ? (i === me() ? T("¡Quedaste tú! La carta es tuya", "Last one standing! The card is yours") : T(`¡Quedó ${name} y se la lleva!`, `${name} is the last one standing!`)) : i === me() ? T("¡La carta es tuya!", "The card is yours!") : T(`¡${name} la sacó!`, `${name} got it!`), 2.6), 650);
 }
 /** Lo nuevo de cada estado: hoyos, cofre, palazos, bombas. Lo que ya estaba cuando llegamos no suena. */
 function novedades(v) {
@@ -248,6 +249,18 @@ function pala(g, modo, u, dt) {
   if (g.manos > 0.5) { g.root.updateWorldMatrix(true, true); for (const [lado, y] of [["R", 0.34], ["L", -0.3]]) { a3.set(0, y, 0); g.pala.localToWorld(a3); apunta(g, `upper${lado}`, `fore${lado}`, a3); apunta(g, `fore${lado}`, `hand${lado}`, a3); } }
 }
 const ESTRELLAS = [];
+/** Alguien se sacrifica (dueño 2026-12-27: «no se entiende qué pasó»): en vez de perseguirlos por la isla, todos aparecen juntos y de frente en el centro: quien
+ *  se enciende adelante, los demás en fila atrás. El juego está quieto; al acabar, cada quien sigue donde iba. */
+let junta = null;
+function reune(dt) {
+  const v = playing() ? room.view : null, s = sacri.activo() ? v.sac : null; if (!s) { if (junta) { junta = null; corte(); mundo.escena(null); for (const g of guys) g.lejos = true; view = null; } return; }
+  const rivales = v.players.flatMap((p, i) => (vivo(p) && i !== s.a ? [i] : [])), nueva = junta !== s.t0; if (nueva) { junta = s.t0; corte(); view = null; for (const o of tiros.values()) o.g.visible = o.aro.visible = o.piso.visible = false; for (const e of ESTRELLAS) e.visible = false; }
+  mundo.escena(RUEDO); rivales.concat(s.a).forEach((i) => {
+    const g = guys[i], n = rivales.indexOf(i); g.pala.visible = g.carne.visible = g.bomba.visible = false; if (nueva) { g.root.position.set(n < 0 ? 0 : (n - (rivales.length - 1) / 2) * 1.75, 0, n < 0 ? 3.5 : 0); g.root.rotation.set(0, 0, 0); }
+    if (i !== s.a && i !== s.b) { const pum = sacri.ido(s.a); g.anima(pum ? "panic" : "idle"); g.cara("ouch", 0.2); g.root.rotation.set(0, 0, 0); g.update(dt); }
+  });
+}
+const RUEDO = 5.4, corte = () => { const e = $("corte"); e.classList.remove("ya"); void e.offsetWidth; e.classList.add("ya"); };
 function mueve(dt, t, ms) {
   const v = vista(); if (!v) return guys.forEach((g, i) => { const a = Math.PI / 2 + ((i + 0.5) / guys.length) * TAU; g.root.position.set(Math.cos(a) * isla * 0.6, 0, Math.sin(a) * isla * 0.6); g.root.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); g.anima("idle"); g.update(dt); pala(g, "", 0, dt); });
   let mareos = 0;
@@ -315,8 +328,7 @@ function toma(v, t) {
   const wide = ancho(), k = suave((innerWidth / innerHeight - 0.62) / 0.95);
   if (ended) return retrato(lugar(v), 1.1, 3.1, 0.13, 4);
   const f0 = sacri.foco(); if (f0) { // alguien se sacrifica: se ve completo, pase donde pase en la isla
-    if (f0.de !== "todos") { const g = f0.at, b = f0.de === "b"; return { x: g.x, y: b ? 2.1 : 1, z: g.z, w: b ? 4.4 : 3.4, h: b ? 5 : 3.4, yaw: yawDe(g), tilt: b ? 0.16 : 0.24, dist: 11, e: b ? 9 : 7 }; }
-    let x0 = 99, x1 = -99, z0 = 99, z1 = -99; for (const i of f0.gente) { const q = guys[i].root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); } return { x: (x0 + x1) / 2, y: 0.9, z: (z0 + z1) / 2, w: Math.max(6, x1 - x0 + 4.4), h: Math.max(5, (z1 - z0) * 0.74 + 4.4), yaw: 0, tilt: 0.8, dist: 26, e: 8 };
+    return f0.de === "a" ? { x: 0, y: 1.1, z: 2.8, w: 4.3, h: 4.2, yaw: 0, tilt: 0.36, dist: 12, e: 7 } : f0.de === "todos" ? { x: 0, y: 0.9, z: 1.3, w: 5.2, h: 4.9, yaw: 0, tilt: 0.44, dist: 14, e: 9 } : { x: 0, y: 2, z: 0, w: 5.2, h: 5, yaw: 0, tilt: 0.16, dist: 14, e: 7 };
   }
   if (v?.phase === "gana") return retrato(v.g, v.g.by >= 0 ? 1.3 : 0.6, 3.7, 0.12, 3.6);
   if (v?.phase === "intro") { // de la campana de Shandora a Robin en su Poneglyph, y luego a la arena
@@ -402,7 +414,7 @@ function cosas(v, t, dt) {
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return; let v = vista(); const t = reloj(v, now());
   if (ensayo && !playing()) { const fase = v.phase; for (let i = 0; i < 9 && REGLAS.wakeAt(v) <= t; i++) REGLAS.advance(v, t); if (v.phase !== fase) { if (v.phase === "gana") { festejo = { i: v.g.by, at: v.g.at, ya: 0 }; mundo.haz.visible = false; audio.musica("busca"); } else { practica(); v = ensayo; } } else if (v.hoyos.length !== olvida.hoyos.size || v.players[me()].pal !== (guys[me()].visto.pal ?? 0) || v.players[me()].b !== (guys[me()].visto.b ?? 0) || v.players.some((p, i) => p.k && p.k.a !== guys[i].visto.k)) novedades(v); if (v.phase === "play") adelanta(); }
-  if (v) juega(v, t); script(v, t); if (!paused() || !v) mueve(dt, t, ms); frameCamera(dt, v, t); if (v) { cosas(v, t, dt); if (!paused()) bombea(t, ms); } barras(v, t); guia(v, t, ms); mapa(v, ms);
+  if (v) juega(v, t); script(v, t); reune(room.pausedAt ? 0 : dt); if (!paused() || !v) mueve(dt, t, ms); frameCamera(dt, v, t); if (v) { cosas(v, t, dt); if (!paused()) bombea(t, ms); } barras(v, t); guia(v, t, ms); mapa(v, ms);
   robin.anima(ended || v?.phase === "gana" ? "cheer" : "sit"); robin.update(dt); mundo.mueve(paused() ? 0 : dt, ms, view); sacri.pinta(dt); stage.pintar(dt);
 }
 

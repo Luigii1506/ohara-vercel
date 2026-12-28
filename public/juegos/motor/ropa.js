@@ -122,6 +122,35 @@ export const PIEZAS = [
   { id: "mr5_lentes", ranura: "nariz", es: "Lentes redondos", en: "Round sunglasses", tipo: "codigo", hueso: "head" },
   P("mr5_abrigo", "abrigo", "Gabardina café", "Brown trench coat", { malla: "garp_capa", tono: "#a8693a" }),
   P("mr5_pantalon", "piernas", "Pantalón café", "Brown pants", { malla: "garp_pantalon", tono: "#7a5236" }),
+  // Mihawk
+  { id: "pelo_mihawk", ranura: "pelo", es: "Pelo negro con patillas", en: "Black hair with sideburns", tipo: "codigo", hueso: "head" },
+  { id: "mihawk_sombrero", ranura: "cabeza", es: "Sombrero de pluma", en: "Plumed hat", tipo: "codigo", hueso: "head" },
+  { id: "mihawk_cruz", ranura: "cuello", es: "Cruz dorada", en: "Golden cross", tipo: "codigo", hueso: "chest" },
+  P("mihawk_abrigo", "abrigo", "Abrigo negro", "Black coat", { malla: "garp_capa", tono: "#5a4470" }),
+  P("mihawk_pantalon", "piernas", "Pantalón morado oscuro", "Dark purple pants", { malla: "garp_pantalon", tono: "#7d6a9c" }),
+  {
+    id: "mihawk_ojos", ranura: "cara", es: "Ojos de halcón, bigote y barba", en: "Hawk eyes, mustache and beard", tipo: "dibujo",
+    dibuja(g, on) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round";
+      for (const s of [-1, 1]) {
+        path([[s * 0.2, 0.33], [s * 0.42, 0.44], [s * 0.7, 0.5]]); g.strokeStyle = ink; g.lineWidth = 14; g.stroke(); // cejas de halcón
+        path([[s * 0.05, -0.2], [s * 0.2, -0.245], [s * 0.36, -0.2], [s * 0.44, -0.1]]); g.lineWidth = 9; g.stroke(); // bigote con la punta hacia arriba
+      }
+      g.beginPath(); [[-0.12, -0.8], [0.12, -0.8], [0, -1]].forEach((p) => g.lineTo(...on(...p))); g.closePath(); g.fillStyle = ink; g.fill(); g.lineWidth = 6; g.stroke();
+      for (const s of [-1, 1]) { const [x, y] = on(s * 0.455, 0.075); g.beginPath(); g.ellipse(x, y, 7.5, 11, 0, 0, 7); g.strokeStyle = "#ffc21f"; g.lineWidth = 5; g.stroke(); } // el anillo amarillo
+    },
+  },
+  // Shanks
+  { id: "pelo_shanks", ranura: "pelo", es: "Pelo rojo", en: "Red hair", tipo: "codigo", hueso: "head" },
+  P("shanks_capa", "abrigo", "Capa negra", "Black cape", { malla: "garp_capa", tono: "#4a4660" }),
+  P("shanks_pantalon", "piernas", "Pantalón café claro", "Light brown pants", { malla: "garp_pantalon", tono: "#d8a878" }),
+  {
+    id: "shanks_cicatriz", ranura: "cara", es: "Las tres cicatrices", en: "The three scars", tipo: "dibujo",
+    dibuja(g, on) {
+      g.lineCap = "round"; g.strokeStyle = "#c33a48"; g.lineWidth = 7; for (const d of [0, 0.1, 0.2]) { g.beginPath(); [[0.32 + d, 0.52 - d * 0.3], [0.38 + d, 0.2], [0.4 + d, -0.16 + d * 0.3]].forEach((p) => g.lineTo(...on(...p))); g.stroke(); }
+      g.fillStyle = "#c9b4b4"; for (let i = 0; i < 26; i++) { const a = -1.1 + (i / 25) * 2.2, k = i % 2 ? 0.9 : 0.8, [x, y] = on(Math.sin(a) * 0.55 * k, -0.42 - Math.cos(a) * 0.48 * k); g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
+    },
+  },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -139,6 +168,8 @@ export const TRAJES = {
   robin: { es: "Nico Robin", en: "Nico Robin", ropa: ["pelo_robin", "robin_sombrero", "robin_abrigo", "garp_cinturon", "robin_pantalon", "botas_negras"] },
   alabasta: { es: "Viajera de Alabasta", en: "Alabasta traveler", ropa: ["alabasta_manto", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   mr5: { es: "Mr. 5", en: "Mr. 5", ropa: ["pelo_mr5", "mr5_lentes", "garp_traje", "mr5_abrigo", "garp_cinturon", "mr5_pantalon", "botas_negras"] },
+  mihawk: { es: "Mihawk", en: "Mihawk", ropa: ["pelo_mihawk", "mihawk_sombrero", "mihawk_ojos", "mihawk_cruz", "mihawk_abrigo", "faja_roja", "mihawk_pantalon", "botas_negras"] },
+  shanks: { es: "Shanks", en: "Shanks", ropa: ["pelo_shanks", "shanks_cicatriz", "shanks_capa", "faja_roja", "shanks_pantalon", "luffy_sandalias"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

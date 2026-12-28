@@ -342,7 +342,7 @@ function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boo
         <StudioBanner
           tone="warning"
           action={
-            <a href="/studio/juegos/todos?juego=domino&ver=trampas" target="_blank" rel="noreferrer" className="shrink-0 text-[13px] font-semibold underline underline-offset-2">
+            <a href={`/studio/juegos/todos?juego=${table.game}&ver=trampas`} target="_blank" rel="noreferrer" className="shrink-0 text-[13px] font-semibold underline underline-offset-2">
               Ver por qué
             </a>
           }

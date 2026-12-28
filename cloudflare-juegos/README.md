@@ -51,12 +51,12 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
    - `resume(state, now, pausedAt)` → seguir después de una pausa sin que nadie pierda por ella
    - `ligero(state, seat, data)` (opcional) → el pedacito que basta mandar cuando esa jugada fue solo caminar (`{ t: "v", d }`), o null = mandar todo.
      Lo usa `carta`, donde los cuatro se mueven todo el tiempo
-   - `registro(state)` (opcional) → cómo jugó cada lugar, para revisar trampas: va SOLO a Ohara al terminar (`saveTaps`). Lo usa `domino`; quitarlo de `view`
+   - `registro(state)` (opcional) → cómo jugó cada lugar, para revisar trampas: va SOLO a Ohara al terminar (`saveTaps`). Lo usan `domino` y `espadas`; quitarlo de `view`
    - `view(state)` lo que se manda a TODOS (quitar aquí lo que nadie debe saber) · `places(state)` lugares, o null si no ha terminado
 2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
    El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =
    `sacri.hora(real())`, `sacri.activo()` cuenta como pausa y `sacri.pinta(dt)` antes de `stage.pintar(dt)` (ver `cuerda/cuerda.js`). En la
-   sala lo pone `mesa()` en `GAMES`. Si existe y a los cuántos segundos: `options.sac` (Studio → Reglas → Kamikaze). Un juego de 2 va sin sacrificio (`coliseo`: `R` = sus reglas tal cual). Pide que cada jugador tenga `in`/`out` (o `lives`) y que `resume` siga con 3, 2, 1.
+   sala lo pone `mesa()` en `GAMES`. Si existe y a los cuántos segundos: `options.sac` (Studio → Reglas → Kamikaze). Un juego de 2 va sin sacrificio (`coliseo`, `espadas`: `R` = sus reglas tal cual). Pide que cada jugador tenga `in`/`out` (o `lives`) y que `resume` siga con 3, 2, 1.
    El botón de sonido (`#mute`) = `botonera({ T, abrir, efectos })` de `motor/botonera.js` (Música · Efectos · Voz de Ohara).
    Si usa su propio sonido: la música va por `bajaMusica` de `motor/habla.js`. Lo pegado a la orilla de arriba usa `var(--sat, env(safe-area-inset-top))`.
 3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.

@@ -111,4 +111,23 @@ const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto
   // ---------- Mr. 5 ----------
   pelo_mr5(pon) { const list = [casco(1.045)]; for (let r = 0; r < 5; r++) { const n = [14, 13, 11, 8, 4][r], el = [6, 26, 45, 63, 80][r]; for (let i = 0; i < n; i++) { const az = r < 2 ? 62 + (i / (n - 1)) * 236 : (i / n) * 360 + r * 17; list.push(mechon(enCabeza(az, el, 0.97), enCabeza(az + 7, el + 4, 1.17), enCabeza(az + 3, el + 9, 1.31), 0.115, 0.95)); } } pon(junta(list), "#2a2430", 0.026); },
   mr5_lentes(pon) { for (const s of [-1, 1]) { const at = (g) => g.rotateY(s * 0.42).translate(s * 0.27, 1.12, 0.56); pon(at(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 30).rotateX(Math.PI / 2)), "#211c2b", 0.02); pon(at(new THREE.SphereGeometry(0.05, 10, 8).scale(1.5, 0.7, 0.3).rotateZ(0.6).translate(-0.07, 0.09, 0.035)), "#ffffff", 0); } pon(junta([new THREE.CylinderGeometry(0.024, 0.024, 0.2, 8).rotateZ(Math.PI / 2).translate(0, 1.14, 0.62)]), "#d9b05a", 0.012); },
+  // ---------- Mihawk ----------
+  pelo_mihawk(pon) {
+    const list = [casco(1.045)]; for (const [az, w] of [[66, 0], [90, 1], [116, 0], [144, 1], [172, 0], [-160, 1], [-132, 0], [-108, 1], [-84, 0], [-64, 1]]) list.push(mechon(enCabeza(az, 0, 0.98), enCabeza(az + (w ? 4 : -4), -22, 1.14), enCabeza(az + (w ? 9 : -9), -44, 1.05), 0.15));
+    for (const s of [-1, 1]) list.push(mechon(enCabeza(s * 60, 16, 0.99), enCabeza(s * 57, -6, 1.09), enCabeza(s * 50, -30, 1.04), 0.085)); // patillas en punta
+    pon(junta(list), "#2a2533", 0.026);
+  },
+  mihawk_sombrero(pon) { // ala ancha, levantada de un lado, con su gran pluma del color de quien juega
+    const t = -0.1, crown = new THREE.CylinderGeometry(0.5, 0.6, 0.42, 40, 4).translate(0, 1.66, 0), p = crown.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 1.86) p.setY(i, p.getY(i) - 0.12 * Math.exp(-(p.getX(i) ** 2) * 14)); crown.computeVertexNormals();
+    pon(giraX(crown, t), "#2b2836", 0.034); pon(giraX(ala(0.46, 1.16, 1.47, (a) => 0.3 * Math.max(0, Math.sin(a)) ** 2 + 0.1 * Math.max(0, -Math.sin(a)) ** 2 - 0.03 * Math.cos(a), 0.92), t), "#2b2836", 0.03);
+    pon(giraX(new THREE.CylinderGeometry(0.585, 0.612, 0.13, 40, 1, true).translate(0, 1.54, 0), t), "#f4c04a", 0.014);
+    const pluma = []; for (let i = 0; i < 9; i++) { const k = i / 8, x = 0.5 + k * 0.16, y = 1.62 + Math.sin(k * 2.5) * 0.42, z = 0.12 - k * 1.05; for (const s of [-1, 1]) pluma.push(mechon([x, y, z], [x + s * 0.13, y + 0.07, z - 0.16], [x + s * 0.17, y - 0.06, z - 0.42], 0.1 + Math.sin(k * 3) * 0.05, 0.5)); } pon(giraX(junta(pluma), t), "jugador", 0.022);
+  },
+  mihawk_cruz(pon) { const at = (g) => g.rotateX(-0.12).translate(0, 0.33, 0.335); pon(at(junta([new THREE.BoxGeometry(0.052, 0.23, 0.04), new THREE.BoxGeometry(0.15, 0.05, 0.04).translate(0, 0.035, 0)])), "#ffd052", 0.014); const l = []; for (let i = 0; i <= 14; i++) { const a = -0.95 + (i / 14) * 1.9; l.push(V(Math.sin(a) * 0.29, 0.5 - Math.cos(a) * 0.05 + Math.abs(a) * 0.05, Math.cos(a) * 0.29 + 0.03)); } pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l), 26, 0.015, 6), "#ffd052", 0); },
+  // ---------- Shanks ----------
+  pelo_shanks(pon) {
+    const list = [casco(1.05)]; for (const [az, w] of [[64, 1], [88, 0], [112, 1], [140, 0], [168, 1], [-164, 0], [-138, 1], [-112, 0], [-88, 1], [-64, 0]]) list.push(mechon(enCabeza(az, 2, 0.98), enCabeza(az + (w ? 5 : -5), -26, 1.2), enCabeza(az + (w ? 12 : -12), -50, 1.12), 0.175));
+    for (const [az, m, to] of [[-10, -36, -56], [-4, -24, -40], [6, 20, 38], [12, 36, 56], [2, -8, -20], [6, 8, 18], [-30, -52, -70], [30, 52, 70]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 40, 1.17), enCabeza(to, 14, 1.1), 0.125));
+    pon(junta(list), "#d9342c", 0.028);
+  },
 };

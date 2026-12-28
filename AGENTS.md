@@ -1109,7 +1109,8 @@ Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra 
   fijarse en los otros ayuda.
 - Un cristal bueno ocupado dura `aguanta` (3 / 2.2 / 1.7 / 1.3 s; tiembla antes) desde que lo pisa el PRIMERO y **no se reinicia** aunque llegue otro ni si el
   primero se va (`usa`; dueño 2026-12-28): los que estén se caen juntos. Vacío queda como nuevo: si se le notara el uso, enseñaría el camino.
-- Gana el puente el primero que cruza; si se acaba el tiempo (`limite`), quien llegó más lejos y antes. Cada puente trae otro camino.
+- Gana el puente el primero que cruza; si se acaba el tiempo (`limite`), quien esté PARADO más adelante en ese momento (dueño 2026-12-28; antes contaba lo más
+  lejos que llegaste aunque ya te hubieras caído, y ganaba alguien en la salida); si no queda nadie en el puente, nadie gana y se hace otro (tres seguidos = se acaba). Cada puente trae otro camino.
 - Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto aguanta un cristal, cuánto tarda en volver y el tiempo límite) y **a cuántos puentes**
   (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:15 en Fácil, ~1:35 en Normal y ~2:30 en Extremo (simulado).
 - El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (se puede subir hasta 60).

@@ -109,7 +109,7 @@ function phase(v) {
   if (v.phase === "mira") { audio.apura(0); audio.volumen(0.3); suena.clear(); if (v.ronda > 1) entra.destello("#d8fff8", 0.45); humor("cheer", "stars", 1500); }
   if (v.phase === "play") { big(T("¡Cruza!", "Go!"), 0.8); audio.efecto("ya"); audio.volumen(0.28); suena.clear(); }
   if (v.phase === "sale") {
-    const w = v.gano; audio.apura(0); big(w === null ? T("¡Nadie cruzó!", "Nobody made it!") : v.porque === "llega" ? (w === me() ? T("¡Cruzaste!", "You made it!") : T(`¡${room.seats[w].name} cruzó!`, `${room.seats[w].name} made it!`)) : w === me() ? T("¡Llegaste más lejos!", "You got the farthest!") : T(`¡${room.seats[w].name} llegó más lejos!`, `${room.seats[w].name} got the farthest!`), 2, w === null);
+    const w = v.gano; audio.apura(0); big(w === null ? T("¡Nadie cruzó!", "Nobody made it!") : v.porque === "llega" ? (w === me() ? T("¡Cruzaste!", "You made it!") : T(`¡${room.seats[w].name} cruzó!`, `${room.seats[w].name} made it!`)) : w === me() ? T("¡Tiempo! ¡Ibas adelante!", "Time! You were ahead!") : T(`¡Tiempo! ¡${room.seats[w].name} iba adelante!`, `Time! ${room.seats[w].name} was ahead!`), 2, w === null);
     if (w === null) { audio.efecto("nadie"); humor("panic", "cry", 3500); } else { if (v.porque !== "llega") audio.efecto("llega"); humor("cheer", "stars", 3500); }
   }
   if (v.phase === "over") { ended = true; setTimeout(podium, 300); }
@@ -293,7 +293,7 @@ function script(v, t) {
     if (own && !SOLO) return say(own.meta !== null ? T("¡Llegaste!", "You made it!") : cayo ? T("¡Acuérdate cuál era!", "Remember which one!") : R.cede(v, own) - t < 1200 ? T("¡Brinca, ya no aguanta!", "Jump, it won't hold!") : T("¿Izquierda o derecha?", "Left or right?"), fila(cayo ? -1 : own.f));
     const p = primero(v); return say(T(`Va adelante ${quien(p)}`, `${quien(p)} is ahead`), fila(v.players[p].f));
   }
-  if (v.phase === "sale") say(de);
+  if (v.phase === "sale") say(v.porque === "tiempo" ? T("Era quien estaba más cerca de cruzar", "Closest to getting across") : v.gano === null ? T("Se acabó el tiempo", "Time’s up") : de, v.porque === "llega" ? "" : de);
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const v = playing() ? room.view : null, t = reloj(v, now());

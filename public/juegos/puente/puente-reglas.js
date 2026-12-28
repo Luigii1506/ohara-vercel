@@ -6,8 +6,9 @@
 //   · Todos cruzan A LA VEZ el mismo puente: quien va adelante arriesga, los demás ven y se acuerdan. Para que nadie se quede esperando a que otro
 //     pruebe, una barrera ocupada no dura más de `aguanta`: cuenta desde que la pisa el PRIMERO y no se reinicia aunque llegue otro (dueño 2026-12-28);
 //     los que estén ahí se caen juntos. Vacía queda como nueva: si se le notara el uso, enseñaría el camino.
-//   · Gana el puente el primero que cruza. Si se acaba el tiempo (`limite`), quien llegó más lejos (empatados: quien llegó ahí antes).
-//     La partida, quien junte `gana` puentes.
+//   · Gana el puente el primero que cruza. Si se acaba el tiempo (`limite`), quien esté PARADO más adelante en ese momento (empatados: quien llegó
+//     ahí antes). Dueño 2026-12-28: «gana la persona que está más lejos de la meta»: antes contaba lo más lejos que llegaste aunque ya te hubieras caído.
+//     Si no hay nadie en el puente, nadie gana y se hace otro. La partida, quien junte `gana` puentes.
 // El teléfono manda { r: qué puente, f: a qué fila brinca, s: 0 izquierda | 1 derecha, t: a qué hora }. Solo se puede brincar a la fila que sigue.
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
@@ -39,7 +40,7 @@ const persona = () => ({ in: true, ...nueva(0), gana: 0, pts: 0, ms: 0 });
 
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, gana = [1, 2, 3].includes(options?.gana) ? options.gana : 2;
-  return { phase: "intro", at: now, until: now + INTRO, wait: 0, over: false, level, filas: NIVEL[level].filas, gana, ronda: 0, abre: 0, cierra: null, gano: null, porque: null, nadie: 0, camino: [], rotos: [], rng: seed >>> 0, players: Array.from({ length: count }, persona) };
+  return { phase: "intro", at: now, until: now + INTRO, wait: 0, over: false, level, filas: NIVEL[level].filas, gana, ronda: 0, abre: 0, cierra: null, gano: null, porque: null, nadie: 0, vacios: 0, camino: [], rotos: [], rng: seed >>> 0, players: Array.from({ length: count }, persona) };
 }
 /** Cuándo cae al pisar (o cuándo aterriza). */
 export const pisa = (p) => p.t + SALTO;
@@ -62,8 +63,10 @@ function puente(s, now) {
   for (const p of s.players) Object.assign(p, nueva(0));
   pasa(s, "mira", now, LEE + CUENTA);
 }
-/** El orden de este puente: quien llegó, quien avanzó más, quien llegó ahí antes. */
-const mejor = (a, b) => (b.meta !== null) - (a.meta !== null) || (a.meta !== null ? a.meta - b.meta : b.hasta - a.hasta || a.llega - b.llega);
+/** En qué fila está parado ahorita (0 = en la salida, o cayéndose). */
+const va = (p) => (p.meta !== null || enPie(p) ? p.f + 1 : 0);
+/** El orden de este puente: quien llegó, quien está más adelante, quien llegó ahí antes. */
+const mejor = (a, b) => (b.meta !== null) - (a.meta !== null) || (a.meta !== null ? a.meta - b.meta : va(b) - va(a) || (va(a) ? a.t - b.t : 0));
 
 export function wakeAt(s) {
   if (s.over) return null; if (s.phase !== "play") return s.until; if (s.cierra !== null) return s.cierra;
@@ -94,13 +97,15 @@ export function advance(s, now) {
     s.rotos = s.rotos.filter((r) => r.fin > now - 1000); return;
   }
   const van = s.players.filter((p) => p.in);
-  if (Math.max(...van.map((p) => p.gana)) >= s.gana || s.nadie >= 2 || van.length < 2) { s.phase = "over"; s.over = true; s.at = s.until = now; return; }
+  if (Math.max(...van.map((p) => p.gana)) >= s.gana || s.nadie >= 2 || s.vacios >= 3 || van.length < 2) { s.phase = "over"; s.over = true; s.at = s.until = now; return; }
   puente(s, now);
 }
 function cierra(s, now) {
+  // A quien ya no lo aguantaba su barrera cuando se acabó, se cayó.
+  const corte = (s.cierra ?? fin(s) + GRACIA) - GRACIA, ceden = s.players.map((p) => cede(s, p)); s.players.forEach((p, i) => { if (p.in && ceden[i] <= corte) { p.cae = Math.max(ceden[i], pisa(p)); p.vuelve = p.cae + VUELVE; } });
   const van = s.players.map((p, i) => ({ p, i })).filter(({ p }) => p.in).sort((a, b) => mejor(a.p, b.p)), uno = van[0], luz = van.filter((q) => mejor(uno.p, q.p) === 0);
-  for (const { p } of van) { p.pts += p.hasta; if (p.hasta) p.ms += p.llega - s.abre; }
-  if (!uno || uno.p.hasta === 0) { s.nadie += 1; s.gano = null; s.porque = "nadie"; } else { const q = luz[Math.floor(next(s) * luz.length)]; s.nadie = 0; q.p.gana += 1; s.gano = q.i; s.porque = q.p.meta !== null ? "llega" : "lejos"; }
+  for (const { p } of van) { p.pts += va(p); if (va(p)) p.ms += pisa(p) - s.abre; }
+  if (!uno || !va(uno.p)) { s.nadie = van.every(({ p }) => !p.hasta && !p.t && p.cae === null) ? s.nadie + 1 : 0; s.vacios += 1; s.gano = null; s.porque = "nadie"; } else { const q = luz[Math.floor(next(s) * luz.length)]; s.nadie = s.vacios = 0; q.p.gana += 1; s.gano = q.i; s.porque = q.p.meta !== null ? "llega" : "tiempo"; }
   pasa(s, "sale", now, SALE);
 }
 

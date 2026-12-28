@@ -185,7 +185,7 @@ export function RulesView({ game }: { game: GameKey }) {
                     Bartolomeo hace un puente con sus barreras de cristal: en cada paso hay dos y solo una aguanta. El camino es secreto y nunca se enseña, ni al final. Quien pisa la mala se cae, reaparece al principio y se queda mareado unos segundos antes de poder brincar; el cristal también vuelve, igual que los demás. Gana quien se acuerda, y fijarse en los otros ayuda.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> ningún cristal aguanta a alguien parado mucho rato, y cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien avanzó más. Cada puente tiene otro camino.
+                    <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el cristal se rompe al rato de que lo pisa el primero, y si llega otro la cuenta sigue, no se reinicia. Además, cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien avanzó más. Cada puente tiene otro camino.
                   </p>
                 </>
               ) : game === "bombas" ? (

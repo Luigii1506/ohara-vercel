@@ -1087,10 +1087,11 @@ Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra 
   los `VUELVE` 1.5 s, **mareado** viendo estrellas: 1.5 / 2 / 2.5 / 3 s sin poder brincar (`mareo`, dueño 2026-12-27: caerse no es quedar fuera, pero
   adivinar a lo loco cuesta). Nadie queda fuera (solo por kamikaze). El cristal también vuelve (`cura`), igual a los demás, sin marca: hay que acordarse, y
   fijarse en los otros ayuda.
-- Un cristal bueno no aguanta a alguien parado más de `aguanta` (tiembla antes; si otro brinca al mismo, cuenta de nuevo): así nadie espera a que los demás prueben.
+- Un cristal bueno ocupado dura `aguanta` (3 / 2.2 / 1.7 / 1.3 s; tiembla antes) desde que lo pisa el PRIMERO y **no se reinicia** aunque llegue otro ni si el
+  primero se va (`usa`; dueño 2026-12-28): los que estén se caen juntos. Vacío queda como nuevo: si se le notara el uso, enseñaría el camino.
 - Gana el puente el primero que cruza; si se acaba el tiempo (`limite`), quien llegó más lejos y antes. Cada puente trae otro camino.
 - Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto aguanta un cristal, cuánto tarda en volver y el tiempo límite) y **a cuántos puentes**
-  (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:15 en Fácil, ~1:35 en Normal y 2 min o poco más en Extremo (simulado).
+  (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:15 en Fácil, ~1:35 en Normal y ~2:30 en Extremo (simulado).
 - El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (se puede subir hasta 60).
 - `puente-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-puente.mjs`, que revisa que el camino no se escape) · `puente.js` = control, cámara, gente,
   podio · `mundo.js` = valle, palacio, barreras, vidrios, burbuja, todo en código · `puente-audio.js`. Traje `bartolomeo` en `motor/ropa.js` (rayas = `rayas`).

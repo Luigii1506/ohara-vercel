@@ -4,7 +4,8 @@
 //   · Pisar la mala = se rompe, te caes y vuelves a aparecer al principio (`VUELVE`), con un rato de mareo en el que no puedes brincar (`mareo`, dueño
 //     2026-12-27: caerse no es quedar fuera, pero adivinar a lo loco cuesta). La barrera también vuelve, igual que las demás (`cura`).
 //   · Todos cruzan A LA VEZ el mismo puente: quien va adelante arriesga, los demás ven y se acuerdan. Para que nadie se quede esperando a que otro
-//     pruebe, una barrera no aguanta a alguien parado más de `aguanta` (si llega otro a la misma, vuelve a contar): los que estén ahí se caen.
+//     pruebe, una barrera ocupada no dura más de `aguanta`: cuenta desde que la pisa el PRIMERO y no se reinicia aunque llegue otro (dueño 2026-12-28);
+//     los que estén ahí se caen juntos. Vacía queda como nueva: si se le notara el uso, enseñaría el camino.
 //   · Gana el puente el primero que cruza. Si se acaba el tiempo (`limite`), quien llegó más lejos (empatados: quien llegó ahí antes).
 //     La partida, quien junte `gana` puentes.
 // El teléfono manda { r: qué puente, f: a qué fila brinca, s: 0 izquierda | 1 derecha, t: a qué hora }. Solo se puede brincar a la fila que sigue.
@@ -17,13 +18,13 @@ export const TOMAS = { lugar: 2500, barto: 2900, forma: 1500, muestra: 5500 }, I
 export const LEE = 1700, CUENTA = 1950, SALE = 3400;
 /** Un brinco · de que caes a que vuelves a aparecer · `GRACIA` = lo que se espera a un teléfono con internet lento. */
 export const SALTO = 380, VUELVE = 1500, GRACIA = 320, SIGUE = 3000;
-/** filas = qué tan largo · aguanta = cuánto te aguanta parado · cura = cuánto tarda en volver la que se rompió · mareo = cuánto tardas en poder brincar
+/** filas = qué tan largo · aguanta = cuánto dura una barrera desde que la pisa el primero · cura = cuánto tarda en volver la que se rompió · mareo = cuánto tardas en poder brincar
  * después de reaparecer · limite = para cruzarlo */
 export const NIVEL = {
-  1: { filas: 8, aguanta: 4000, cura: 4000, mareo: 1500, limite: 60000 },
-  2: { filas: 10, aguanta: 3000, cura: 2200, mareo: 2000, limite: 75000 },
-  3: { filas: 12, aguanta: 2300, cura: 1400, mareo: 2500, limite: 90000 },
-  4: { filas: 14, aguanta: 1700, cura: 900, mareo: 3000, limite: 105000 },
+  1: { filas: 8, aguanta: 3000, cura: 4000, mareo: 1500, limite: 60000 },
+  2: { filas: 10, aguanta: 2200, cura: 2200, mareo: 2000, limite: 75000 },
+  3: { filas: 12, aguanta: 1700, cura: 1400, mareo: 2500, limite: 90000 },
+  4: { filas: 14, aguanta: 1300, cura: 900, mareo: 3000, limite: 105000 },
 };
 
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -31,8 +32,8 @@ const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Mat
 function trazo(s, n) {
   const c = []; while (c.length < n) { const l = c.length; let x = next(s) < 0.5 ? 0 : 1; if (l >= 3 && c[l - 1] === c[l - 2] && c[l - 2] === c[l - 3]) x = 1 - c[l - 1]; else if (l >= 4 && [1, 2, 3].every((k) => c[l - k] !== c[l - k - 1])) x = c[l - 1]; c.push(x); } return c;
 }
-/** f, s = dónde está (−1 = la salida) · t = cuándo brincó · desde = desde cuándo puede brincar de la salida · cae, vuelve = cuándo se cae y reaparece · hasta = lo más lejos que llegó. */
-const alInicio = (desde) => ({ f: -1, s: 0, t: 0, ok: true, desde, cae: null, vuelve: null });
+/** f, s = dónde está (−1 = la salida) · t = cuándo brincó · desde = desde cuándo puede brincar de la salida · usa = desde cuándo hay alguien en su barrera (igual para todos los que están en ella) · cae, vuelve = cuándo se cae y reaparece · hasta = lo más lejos que llegó. */
+const alInicio = (desde) => ({ f: -1, s: 0, t: 0, ok: true, desde, usa: null, cae: null, vuelve: null });
 const nueva = (desde) => ({ ...alInicio(desde), hasta: 0, llega: 0, meta: null });
 const persona = () => ({ in: true, ...nueva(0), gana: 0, pts: 0, ms: 0 });
 
@@ -49,7 +50,9 @@ export const mareado = (s, p, now) => (s.phase === "play" && enPie(p) && p.f < 0
 /** Sigue en el puente (o en la salida): ni cayendo ni del otro lado. */
 export const enPie = (p) => p.in && p.cae === null && p.meta === null;
 /** Cuándo deja de aguantar la barrera donde está parado; en la salida, nunca. */
-export const cede = (s, p) => (p.f < 0 || !enPie(p) ? Infinity : Math.max(...s.players.filter((q) => enPie(q) && q.f === p.f && q.s === p.s).map(pisa)) + NIVEL[s.level].aguanta);
+export const cede = (s, p) => (p.f < 0 || !enPie(p) ? Infinity : (p.usa ?? pisa(p)) + NIVEL[s.level].aguanta);
+/** Los que están (o van en el aire) a esa barrera. */
+const juntos = (s, f, lado) => s.players.filter((q) => enPie(q) && q.f === f && q.s === lado);
 /** A qué hora se acaba el tiempo de este puente. */
 export const fin = (s) => s.abre + NIVEL[s.level].limite;
 const pasa = (s, phase, now, ms) => { s.phase = phase; s.at = now; s.until = now + ms; };
@@ -71,8 +74,11 @@ export function move(s, seat, data, now) {
   // La hora es la de su dedo; la sala no le cree más de 500 ms antes de que llegó, ni antes de haber aterrizado.
   let t = Number.isFinite(data.t) ? Math.min(now, Math.max(now - 500, data.t)) : now; t = Math.round(Math.max(t, s.abre, s.wait, listo(p))); if (t > now + 120) return false;
   if (t >= cede(s, p) || t >= fin(s)) return false; // ya no había de dónde brincar
-  p.f = data.f; p.s = data.s; p.t = t; p.ok = s.camino[data.f] === data.s; const at = pisa(p);
-  if (p.ok) { if (data.f + 1 > p.hasta) { p.hasta = data.f + 1; p.llega = at; } if (data.f + 1 === s.filas) { p.meta = at; s.cierra ??= Math.max(now, at) + GRACIA; } return true; }
+  const f0 = p.f, s0 = p.s; p.f = data.f; p.s = data.s; p.t = t;
+  // La que dejó: si ya no queda nadie parado en ella, para quien venga en el aire es nueva.
+  const deja = f0 < 0 ? [] : juntos(s, f0, s0); if (deja.length && !deja.some((q) => pisa(q) <= t)) { const usa = Math.min(...deja.map(pisa)); for (const q of deja) q.usa = usa; }
+  p.usa = null; p.ok = s.camino[data.f] === data.s; const at = pisa(p);
+  if (p.ok) { const con = juntos(s, p.f, p.s), usa = Math.min(...con.map((q) => q.usa ?? pisa(q))); for (const q of con) q.usa = usa; if (data.f + 1 > p.hasta) { p.hasta = data.f + 1; p.llega = at; } if (data.f + 1 === s.filas) { p.meta = at; s.cierra ??= Math.max(now, at) + GRACIA; } return true; }
   p.cae = at; p.vuelve = at + VUELVE; const ya = s.rotos.find((r) => r.f === p.f && r.s === p.s && r.fin > at);
   if (ya) { ya.at = Math.min(ya.at, at); ya.fin = Math.max(ya.fin, at + NIVEL[s.level].cura); } else s.rotos.push({ f: p.f, s: p.s, at, fin: at + NIVEL[s.level].cura });
   return true;
@@ -84,7 +90,7 @@ export function advance(s, now) {
   if (s.phase === "play") {
     if (now >= (s.cierra ?? fin(s) + GRACIA)) return cierra(s, now); if (s.cierra !== null) return;
     const ceden = s.players.map((p) => cede(s, p)); // todos los que están en la misma se caen juntos
-    s.players.forEach((p, i) => { if (!p.in) return; if (p.cae !== null) { if (now >= p.vuelve) Object.assign(p, alInicio(p.vuelve + NIVEL[s.level].mareo)); } else if (now >= ceden[i] + GRACIA) { p.cae = ceden[i]; p.vuelve = now + VUELVE; } });
+    s.players.forEach((p, i) => { if (!p.in) return; if (p.cae !== null) { if (now >= p.vuelve) Object.assign(p, alInicio(p.vuelve + NIVEL[s.level].mareo)); } else if (now >= ceden[i] + GRACIA) { p.cae = Math.max(ceden[i], pisa(p)); p.vuelve = Math.max(now, p.cae) + VUELVE; } });
     s.rotos = s.rotos.filter((r) => r.fin > now - 1000); return;
   }
   const van = s.players.filter((p) => p.in);
@@ -103,7 +109,7 @@ export function resume(s, now, pausedAt) {
   if (s.over) return; let d = Math.max(0, now - pausedAt);
   if (s.phase === "play") {
     s.wait = now + SIGUE; d += SIGUE; s.abre += d; if (s.cierra !== null) s.cierra += d;
-    for (const p of s.players) { if (p.t) p.t += d; p.desde += d; if (p.cae !== null) { p.cae += d; p.vuelve += d; } if (p.llega) p.llega += d; if (p.meta !== null) p.meta += d; }
+    for (const p of s.players) { if (p.t) p.t += d; if (p.usa !== null) p.usa += d; p.desde += d; if (p.cae !== null) { p.cae += d; p.vuelve += d; } if (p.llega) p.llega += d; if (p.meta !== null) p.meta += d; }
     for (const r of s.rotos) { r.at += d; r.fin += d; }
   }
   s.at += d; s.until += d;

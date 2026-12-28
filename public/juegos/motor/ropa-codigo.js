@@ -57,6 +57,30 @@ export const CODIGO = {
       const ink = [-1, 1].map((k) => new THREE.SphereGeometry(0.021, 8, 6).translate(k * 0.047, 0.03, 0)); ink.push(new THREE.TorusGeometry(0.062, 0.013, 6, 14, Math.PI).rotateZ(s < 0 ? Math.PI : 0).translate(0, s < 0 ? -0.018 : -0.082, 0)); pon(at(junta(ink), 0.032), "#1b1720", 0); }
   },
   ace_collar(pon) { const b = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; b.push(new THREE.SphereGeometry(0.062, 10, 8).translate(Math.sin(a) * 0.32, 0.55 - Math.max(0, Math.cos(a)) * 0.13, Math.cos(a) * 0.3 + 0.02)); } pon(junta(b), "#d92f2b", 0.018); },
+  // ---------- Foxy ----------
+  pelo_foxy(pon) { // partido en dos: las dos mitades se paran como orejas de zorro
+    const list = [casco(1.045), liso(1.03, 0.05, 0.03)], filo = [];
+    for (const s of [-1, 1]) {
+      list.push(mechon(enCabeza(s * 34, 46, 0.86), enCabeza(s * 44, 66, 1.5), [s * 0.86, 2.12, -0.02], 0.34, 0.72, 0.62), mechon(enCabeza(s * 72, 26, 0.9), enCabeza(s * 82, 40, 1.4), [s * 1.12, 1.62, -0.08], 0.24, 0.7, 0.7), mechon(enCabeza(s * 100, -8, 0.95), enCabeza(s * 104, -14, 1.35), [s * 1.06, 1.12, -0.16], 0.19, 0.7, 0.75), mechon(enCabeza(s * 26, 50, 0.98), enCabeza(s * 40, 34, 1.18), enCabeza(s * 62, 16, 1.12), 0.14));
+      filo.push(mechon(enCabeza(s * 36, 58, 1.12), enCabeza(s * 46, 66, 1.62), [s * 0.82, 2.0, 0.11], 0.15, 0.4, 0.7));
+    }
+    for (const az of [140, 165, -165, -140]) list.push(mechon(enCabeza(az, -10, 0.98), enCabeza(az, -30, 1.25), enCabeza(az * 1.02, -46, 1.2), 0.17));
+    pon(junta(list), "#54477c", 0.03); pon(junta(filo), "#e98aa0", 0);
+  },
+  foxy_nariz(pon) { pon(new THREE.SphereGeometry(0.155, 24, 18).scale(1.05, 1, 1.05).translate(0, 1.05, 0.7), "#e8402f", 0.026); pon(new THREE.SphereGeometry(0.04, 12, 10).scale(1.3, 1, 0.6).translate(-0.05, 1.12, 0.84), "#ffd9cf", 0); },
+  foxy_cuello(pon) { // el cuello de feria: picos amarillos y morados con cascabel
+    const pico = (a, c) => { const g = new THREE.ConeGeometry(0.15, 0.36, 4, 1).scale(1, 1, 0.35).rotateX(Math.PI).translate(0, -0.13, 0).rotateX(-0.95).translate(0, 0.52, 0.27).rotateY(a); return [g, new THREE.SphereGeometry(0.048, 10, 8).translate(0, -0.33, 0).rotateX(-0.95).translate(0, 0.52, 0.27).rotateY(a), c]; }, picos = Array.from({ length: 10 }, (_, i) => pico((i / 10) * 6.283, i % 2));
+    pon(junta(picos.filter((q) => q[2]).map((q) => q[0])), "#ffcf3f", 0.018); pon(junta(picos.filter((q) => !q[2]).map((q) => q[0])), "#8a5ad0", 0.018); pon(junta(picos.map((q) => q[1])), "#fff2b8", 0.012); pon(new THREE.TorusGeometry(0.29, 0.07, 10, 30).rotateX(Math.PI / 2).translate(0, 0.54, 0.02), "#ffcf3f", 0.018);
+  },
+  // ---------- Los que saquean ----------
+  saqueo_panuelo(pon) { // la pañoleta con lunares, de su color
+    const { gira, k } = panoleta(pon, "jugador", "#2a1220"), l = []; for (const [az, el] of [[0, 30], [-42, 34], [42, 34], [-22, 56], [22, 56], [84, 36], [-84, 36], [66, 60], [-66, 60], [126, 40], [-126, 40], [180, 52], [180, 24]]) { const q = enCabeza(az, el, k * 1.0), n = V(q[0] / 0.476, (q[1] - HEAD[1]) / 0.29, q[2] / 0.36).normalize(); l.push(new THREE.SphereGeometry(0.075, 14, 8).scale(1, 1, 0.18).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n)).translate(...q)); }
+    pon(gira(junta(l)), "#ffffff", 0);
+  },
+  saqueo_parche(pon) { // el parche, con su cordón
+    const [x, y, z] = enCabeza(38, 7, 1.0), n = V(x / 0.476, (y - HEAD[1]) / 0.29, z / 0.36).normalize(), at = (g) => g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n)).translate(x, y, z);
+    pon(at(new THREE.SphereGeometry(0.17, 22, 14).scale(1, 1.02, 0.32)), "#1d1826", 0.016); pon(junta([[[38, 12], [26, 24], [14, 36]], [[44, 10], [70, 12], [100, 16], [140, 18]]].map((l) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map(([az, el]) => V(...enCabeza(az, el, 1.012)))), 20, 0.02, 7))), "#1d1826", 0);
+  },
   // ---------- Garp, para verlo de cerca ----------
   pelo_garp_corto(pon) { // canoso, corto y peinado hacia atrás, con la barba cerrada
     const list = [liso(1.055, 0.07, 0.035)];

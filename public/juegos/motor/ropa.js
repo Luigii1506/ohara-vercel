@@ -259,6 +259,24 @@ export const PIEZAS = [
   // Ladrones de Wano
   { id: "ladron_panuelo", ranura: "cabeza", es: "Pañuelo de ladrón", en: "Thief's headscarf", tipo: "codigo", hueso: "head" },
   { id: "ladron_bulto", ranura: "cadera", es: "Bulto con tesoro", en: "Bundle of treasure", tipo: "codigo", hueso: "chest" },
+  // Foxy
+  { id: "pelo_foxy", ranura: "pelo", es: "Pelo de zorro", en: "Fox hair", tipo: "codigo", hueso: "head" },
+  { id: "foxy_nariz", ranura: "nariz", es: "Nariz de Foxy", en: "Foxy's nose", tipo: "codigo", hueso: "head" },
+  { id: "foxy_cuello", ranura: "cuello", es: "Cuello de feria", en: "Carnival collar", tipo: "codigo", hueso: "chest" },
+  P("foxy_abrigo", "abrigo", "Abrigo rosa mexicano", "Magenta coat", { malla: "garp_capa", tono: "#d8477c" }),
+  P("foxy_pantalon", "piernas", "Pantalón de rayas de feria", "Carnival striped pants", { malla: "buggy_pantalon", tono: "#ffcf3f", rayas: "#7a4fc4" }),
+  {
+    id: "foxy_cara", ranura: "cara", es: "Sonrisa tramposa", en: "Cheater's grin", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round";
+      for (const s of [-1, 1]) { path(cara === "ouch" || cara === "cry" ? [[s * 0.2, 0.5], [s * 0.44, 0.46], [s * 0.66, 0.34]] : [[s * 0.2, 0.34], [s * 0.42, 0.5], [s * 0.7, 0.56]]); g.strokeStyle = "#3d3160"; g.lineWidth = 13; g.stroke(); for (const d of [0, 0.075]) { path([[s * 0.66, -0.12 - d], [s * 0.82, -0.09 - d * 1.5]]); g.strokeStyle = ink; g.lineWidth = 5; g.stroke(); } } // cejas y bigotes de zorro
+      if (cara === "ouch" || cara === "cry" || cara === "blink") return;
+      const w = 0.5, m = []; for (let i = 0; i <= 14; i++) { const u = -1 + i / 7; m.push([u * w, -0.24 + 0.13 * u * u]); } for (let i = 14; i >= 0; i--) { const u = -1 + i / 7; m.push([u * w, -0.82 + 0.7 * u * u]); } path(m); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = ink; g.lineWidth = 8; g.stroke(); g.save(); path(m); g.closePath(); g.clip(); path([[-0.6, -0.5], [0.6, -0.5]]); g.lineWidth = 5; g.stroke(); for (let i = -3; i <= 3; i++) { path([[i * 0.12, -0.1], [i * 0.12, -0.8]]); g.stroke(); } g.restore();
+    },
+  },
+  // Los que saquean (Davy Back)
+  { id: "saqueo_panuelo", ranura: "cabeza", es: "Pañoleta de lunares", en: "Polka dot bandana", tipo: "codigo", hueso: "head" },
+  { id: "saqueo_parche", ranura: "nariz", es: "Parche", en: "Eye patch", tipo: "codigo", hueso: "head" },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -289,6 +307,8 @@ export const TRAJES = {
   perona: { es: "Perona", en: "Perona", ropa: ["pelo_perona", "perona_corona", "perona_cara", "perona_capa", "perona_falda", "perona_sombrilla", "botas_negras"] },
   kaido: { es: "Kaido", en: "Kaido", ropa: ["pelo_kaido", "kaido_cuernos", "kaido_cara", "kaido_bigote", "luffy_cicatriz", "kaido_abrigo", "kaido_cuello", "kaido_cuerda", "kaido_pantalon", "botas_negras"] },
   ladron: { es: "Ladrón de Wano", en: "Wano thief", ropa: ["ladron_panuelo", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "zoro_pantalon", "luffy_sandalias", "ladron_bulto"] },
+  foxy: { es: "Foxy", en: "Foxy", ropa: ["pelo_foxy", "foxy_nariz", "foxy_cara", "buggy_camisa", "foxy_abrigo", "foxy_cuello", "faja_amarilla", "foxy_pantalon", "buggy_zapatos"] },
+  saqueador: { es: "Pirata del Davy Back", en: "Davy Back pirate", ropa: ["saqueo_panuelo", "saqueo_parche", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

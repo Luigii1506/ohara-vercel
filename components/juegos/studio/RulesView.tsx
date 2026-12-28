@@ -188,6 +188,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el cristal se rompe al rato de que lo pisa el primero, y si llega otro la cuenta sigue, no se reinicia. Además, cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien esté parado más adelante cuando se acaba el tiempo; si todos se cayeron, nadie gana y se hace otro. Cada puente tiene otro camino.
                   </p>
                 </>
+              ) : game === "saqueo" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    El tesoro cae en medio de la isla y cada quien lo lleva a su barco: moneda 1, corona 3, cofre 6. Mientras más vale, más despacio caminas. Si te golpean, lo sueltas y es de quien lo agarre. Parándote en el barco de otro le robas lo de hasta arriba; después ese barco queda protegido 5 segundos. La linterna de Foxy deja lento al rival más cercano. Los últimos 20 segundos todo vale doble. Dura 1 minuto y medio.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien tenga más tesoro en su barco:</b> el marcador es el resultado; lo que traigas cargando no cuenta. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan a su barco en unos segundos con todo su tesoro. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> cae una corona solo para ellos y el primero que la lleve a su barco gana. Si nadie la lleva, gana quien juntó su tesoro primero.
+                  </p>
+                </>
               ) : game === "caceria" ? (
                 <>
                   {start}

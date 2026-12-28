@@ -12,10 +12,10 @@ import { DOOR_COMMAND } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
- * Entrar a los juegos con su usuario de Palmstreet y nada más (dueño 2026-12-27): lo escribe, ve su foto y «Sí, soy yo». El teléfono lo recuerda
- * para siempre. Solo si alguien ya entró con ese nombre se comprueba en el chat (lib/chests/door.ts).
+ * Entrar a los juegos con su usuario de Palmstreet y nada más (dueño 2026-12-27): lo escribe (o lo toca en las opciones), ve su foto y
+ * «Sí, soy yo». El teléfono lo recuerda para siempre. Solo si alguien ya entró con ese nombre se comprueba en el chat (lib/chests/door.ts).
  */
-type Found = { name: string; avatarUrl: string | null };
+type Found = { name: string; /** El que escribió, si ya se lo cambió. */ was: string | null; avatarUrl: string | null };
 
 export function Avatar({ name, src, className, style }: { name: string; src: string | null; className?: string; style?: CSSProperties }) {
   return src ? (
@@ -38,6 +38,8 @@ export function NameEntry({ onEnter }: { /** Ya entró: volver a preguntar por l
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const people = useSuggestions(text, !found);
+
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -53,7 +55,7 @@ export function NameEntry({ onEnter }: { /** Ya entró: volver a preguntar por l
     event.preventDefault();
     void run(async () => {
       const { found: who } = await ask<{ found: Found | null }>({ op: "find", name: text });
-      if (!who) throw new Error(tx("No encontramos ese usuario. Escríbelo igual que en Palmstreet; si es tu primera vez, escribe algo en el chat del live.", "We couldn’t find that username. Type it exactly like on Palmstreet; if it’s your first time, say something in the live chat."));
+      if (!who) throw new Error(people.length ? tx("No hay nadie con ese nombre. ¿Eres alguno de estos?", "Nobody has that name. Are you one of these?") : tx("No encontramos ese usuario. Si es tu primera vez, escribe algo en el chat del live y vuelve a intentar.", "We couldn’t find that username. If it’s your first time, say something in the live chat and try again."));
       setFound(who);
     });
   };
@@ -77,6 +79,7 @@ export function NameEntry({ onEnter }: { /** Ya entró: volver a preguntar por l
                 {tx("¿Eres tú?", "Is this you?")}
               </h2>
               <span className="truncate font-oh-display text-2xl text-oh-heading">@{found.name}</span>
+              {found.was ? <span className="truncate text-[15px] text-oh-subtle">{tx(`Antes @${found.was}`, `Formerly @${found.was}`)}</span> : null}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -123,6 +126,29 @@ export function NameEntry({ onEnter }: { /** Ya entró: volver a preguntar por l
           </div>
         </form>
       )}
+      {found || !people.length ? null : (
+        <ul className="-mt-2 flex flex-col divide-y divide-oh-border overflow-hidden rounded-oh-control border border-oh-border" aria-label={tx("Usuarios parecidos", "Matching usernames")}>
+          {people.map((person) => (
+            <li key={person.name}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setFound(person);
+                }}
+                className="flex min-h-[52px] w-full items-center gap-3 px-3 py-2 text-left text-oh-ink outline-none hover:bg-oh-gold-soft focus-visible:bg-oh-gold-soft"
+              >
+                <Avatar name={person.name} src={person.avatarUrl} className="h-9 w-9 text-base" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[17px] font-semibold">@{person.name}</span>
+                  {person.was ? <span className="truncate text-[13px] text-oh-subtle">{tx(`Antes @${person.was}`, `Formerly @${person.was}`)}</span> : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {error ? (
         <p id={`${id}-error`} role="alert" className="text-sm font-medium text-oh-live">
           {error}
@@ -138,6 +164,27 @@ export function NameEntry({ onEnter }: { /** Ya entró: volver a preguntar por l
       )}
     </section>
   );
+}
+
+/** A quién se parece lo que va escribiendo. Mientras llega lo de la letra nueva se queda lo de antes, para que la lista no parpadee. */
+function useSuggestions(text: string, on: boolean) {
+  const q = text.trim().replace(/^@+/, "");
+  const [people, setPeople] = useState<Found[]>([]);
+  useEffect(() => {
+    if (!on) return;
+    if (q.length < 3) return setPeople([]);
+    let old = false;
+    const timer = window.setTimeout(() => {
+      ask<{ people: Found[] }>({ op: "suggest", name: q })
+        .then((res) => !old && setPeople(res.people))
+        .catch(() => !old && setPeople([]));
+    }, 180);
+    return () => {
+      old = true;
+      window.clearTimeout(timer);
+    };
+  }, [q, on]);
+  return people;
 }
 
 const RENEW_MS = 8 * 60_000;

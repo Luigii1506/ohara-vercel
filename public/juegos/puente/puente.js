@@ -143,7 +143,7 @@ const letGo = () => { held.clear(); lit(); }; addEventListener("blur", letGo); d
 /** Tomas (ms desde que empieza): Dressrosa con el nombre · Bartolomeo · se forma el puente · una jugada de muestra · y empieza el primero. */
 const entra = crearEntrada(), E = { barto: R.TOMAS.lugar, forma: R.TOMAS.lugar + R.TOMAS.barto, muestra: R.TOMAS.lugar + R.TOMAS.barto + R.TOMAS.forma };
 /** La jugada de muestra: una aguanta, la otra se rompe, vuelve a empezar y ya se acuerda. */
-const PASOS = [{ at: 500, f: 0, s: 1 }, { at: 1100, f: 1, s: 1, mal: true }, { at: 1100 + R.SALTO + R.VUELVE + 60, f: 0, s: 1 }, { at: 1100 + R.SALTO + R.VUELVE + 620, f: 1, s: 0 }], TRUENA = PASOS[1].at + R.SALTO, REGRESA = TRUENA + R.VUELVE; let u = null, corte = false;
+const PASOS = [{ at: 500, f: 0, s: 1 }, { at: 1100, f: 1, s: 1, mal: true }, { at: 1100 + R.SALTO + R.VUELVE + 860, f: 0, s: 1 }, { at: 1100 + R.SALTO + R.VUELVE + 1420, f: 1, s: 0 }], TRUENA = PASOS[1].at + R.SALTO, REGRESA = TRUENA + R.VUELVE; let u = null, corte = false;
 function entrada(v, t) {
   u = entra.va(v, t, R.INTRO); if (u === null) { doble.root.visible = doble.sombra.visible = doble.burbuja.visible = false; return; }
   entra.pinta(u, { cine: E.forma, titulo: { de: 350, a: E.barto - 100, chico: T("Cruza", "Cross"), grande: T("El puente Bari Bari", "The Bari Bari Bridge") }, fichas: [{ de: E.barto + 150, a: E.forma - 80, chico: T("Tu fan número uno", "Your number one fan"), grande: "Bartolomeo" }] });
@@ -156,7 +156,7 @@ function entrada(v, t) {
   const k = PASOS.findLastIndex((p) => m >= p.at), sale = V(0, 0, 0.1), donde = (p) => (p ? V(p.s ? LADO : -LADO, -0.05, zFila(p.f)) : sale), to = donde(PASOS[k]);
   if (m >= TRUENA && m < REGRESA) return desplome(doble, to, (m - TRUENA) / 1000, (REGRESA - m) / 1000, 1, sale);
   const w = k < 0 || (k === 1 && m >= REGRESA) ? 1 : clamp((m - PASOS[k].at) / R.SALTO), en = k === 1 && m >= REGRESA ? sale : to; doble.pum = false;
-  doble.root.position.lerpVectors(k === 2 ? sale : donde(PASOS[k - 1]), en, w).setY(-0.05 + Math.sin(PI * w) * 0.72); doble.root.rotation.set(0, PI, 0); doble.anima(m > PASOS[3].at + R.SALTO ? "cheer" : "idle"); doble.cara("happy"); doble.aire = w < 1 ? Math.sin(PI * w) : 0;
+  const atonta = k === 1 && m >= REGRESA; doble.root.position.lerpVectors(k === 2 ? sale : donde(PASOS[k - 1]), en, w).setY(-0.05 + Math.sin(PI * w) * 0.72); doble.root.rotation.set(0, PI, 0); doble.anima(m > PASOS[3].at + R.SALTO ? "cheer" : "idle"); doble.cara("happy"); if (atonta) marea(doble, performance.now(), m - REGRESA, PASOS[2].at - m); doble.aire = w < 1 ? Math.sin(PI * w) : 0;
 }
 /** Lo que se ve del puente en la entrada. */
 const muestra = (v) => { const m = u - E.muestra, k = PASOS.findLastIndex((p) => m >= p.at + R.SALTO), en = PASOS[k]; return { nace: paso(u, E.forma + 100, E.forma + 1350), va: () => 0, rota: (f, s) => f === 1 && s === 1 && m >= TRUENA && m < REGRESA - 200, piso: (f, s) => (en && !en.mal && f === en.f && s === en.s && m < (PASOS[k + 1]?.at ?? 9e9) ? 1 : 0), vivo }; };
@@ -165,6 +165,15 @@ const muestra = (v) => { const m = u - E.muestra, k = PASOS.findLastIndex((p) =>
 const suave = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
 /** Dónde se para alguien en esa fila. */
 const lugar = (g, f, s, out = V()) => (f < 0 ? out.set(laneX(g.i), 0, 0.55) : out.set((s ? LADO : -LADO) + g.off.x, -0.05, zFila(f) + g.off.z));
+/** Las estrellitas que le dan vueltas a quien está mareado. */
+const ESTRELLAS = []; let mareos = 0;
+const ESTRELLITA = (() => { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = c.height = 128; x.translate(64, 66); const p = (r) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -PI / 2 + (i * PI) / 5, k = i % 2 ? r * 0.46 : r; x.lineTo(Math.cos(a) * k, Math.sin(a) * k); } x.closePath(); x.fill(); }; x.fillStyle = "#1a1030"; p(62); x.fillStyle = "#fffdf0"; p(44); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+/** Se tambalea viendo estrellas, de frente a la cámara; `va` = cuánto lleva (ms) · `falta` = para que se le pase (ahí voltea al puente otra vez). */
+function marea(g, ms, va, falta) {
+  const k = suave(clamp(falta / 420)) * suave(clamp(va / 320)); g.root.rotation.y = PI * (1 - k);
+  const a = ms / 330 + g.i; g.root.rotation.z = Math.sin(a) * 0.17 * k; g.root.rotation.x = Math.cos(a * 0.8) * 0.07 * k; g.root.position.x += Math.sin(a) * 0.05 * k; g.anima("idle"); g.cara("stars"); if (calm) g.root.rotation.z = g.root.rotation.x = 0;
+  for (let n = 0; n < 3; n++) { let e = ESTRELLAS[mareos]; if (!e) { e = ESTRELLAS[mareos] = new THREE.Sprite(new THREE.SpriteMaterial({ map: ESTRELLITA, transparent: true, depthWrite: false })); e.renderOrder = 10; scene.add(e); } mareos++; const r = ms / 270 + (n * PI * 2) / 3; e.visible = true; e.scale.setScalar(0.32 * k); e.position.set(g.root.position.x + Math.cos(r) * 0.52, g.root.position.y + 1.24 + Math.sin(r * 2) * 0.03, g.root.position.z + Math.sin(r) * 0.3); }
+}
 /** Se cae al vacío y la burbuja-barrera de Bartolomeo la baja otra vez en la salida. `s` = segundos desde que empezó a caer · `falta` = para reaparecer. */
 function desplome(g, de, s, falta, lado, casa) {
   g.sombra.visible = false; g.aire = 0;
@@ -199,7 +208,7 @@ function gente(dt, t, ms) {
       if (g.de && w < 1) g.root.position.set(g.de.x + (to.x - g.de.x) * w, g.de.y + (to.y - g.de.y) * w + Math.sin(PI * w) * 0.74, g.de.z + (to.z - g.de.z) * w); else g.root.position.copy(to); g.aire = g.de && w < 1 ? Math.sin(PI * w) : 0;
       const gano = v.phase === "sale" && v.gano === i, falta = v.phase === "play" && q === p ? R.cede(v, p) - t : 9e9; if (w >= 1 && falta < 900 && !calm) g.root.position.x += Math.sin(ms / 16) * 0.02; g.gira += ((gano || (v.phase === "mira" && t - v.at < 900) ? 0 : PI) - g.gira) * Math.min(1, dt * 10); g.anima(gano ? "cheer" : falta < 900 ? "panic" : "idle"); g.cara(gano ? "happy" : falta < 1400 ? "ouch" : "open");
     }
-    g.burbuja.visible = false; g.root.rotation.set(0, g.gira, 0); g.update(dt); brazos(g, dt); g.sombra.visible = w >= 1 || g.f >= 0; const y = g.llego && m >= 1 ? -0.02 : 0.02; g.sombra.position.set(g.root.position.x, y, g.root.position.z); g.sombra.scale.setScalar(1 - g.aire * 0.4); g.sombra.material.opacity = 0.4 - g.aire * 0.2;
+    g.burbuja.visible = false; g.root.rotation.set(0, g.gira, 0); const mal = q === p ? R.mareado(v, p, ti) : 0; if (mal) { marea(g, ms, R.NIVEL[v.level].mareo - mal, mal); g.mal = true; } else if (g.mal) { g.mal = false; if (own && v.phase === "play") { audio.efecto("listo"); navigator.vibrate?.(20); } } g.update(dt); brazos(g, dt); g.sombra.visible = w >= 1 || g.f >= 0; const y = g.llego && m >= 1 ? -0.02 : 0.02; g.sombra.position.set(g.root.position.x, y, g.root.position.z); g.sombra.scale.setScalar(1 - g.aire * 0.4); g.sombra.material.opacity = 0.4 - g.aire * 0.2;
   });
   const yo = guys[me()], pp = v?.players[me()]; mio.visible = Boolean(yo) && !ended && !SOLO && (!v || (pp.in && yo.cae === null && !yo.llego)) && !sacri.activo(); if (mio.visible) mio.position.set(yo.root.position.x, 0.03, yo.root.position.z);
 }
@@ -269,9 +278,9 @@ function etiquetas(v, W) {
 function script(v, t) {
   const on = Boolean(v) && !ended && v.phase !== "intro"; $("avance").hidden = !on; $("estudio").hidden = true; if (!v || ended) return; const own = v.players[me()], de = T(`Puente ${v.ronda}`, `Bridge ${v.ronda}`);
   if (on) { const usados = {}; puntos.forEach((d, i) => { const p = v.players[i], abajo = guys[i].cae !== null, f = abajo ? 0 : p.meta !== null ? v.filas : Math.max(0, guys[i].f + 1), k = (usados[f] = (usados[f] ?? -1) + 1); d.style.bottom = `${(f / v.filas) * 100}%`; d.style.left = `${6 + k * 15}px`; d.classList.toggle("out", abajo); tags[i].classList.toggle("out", !p.in || abajo); }); }
-  const cayo = guys[me()]?.cae != null, listo = v.phase === "play" && !paused() && Boolean(own) && own.in && !cayo && own.meta === null; $("pad").classList.toggle("no", !listo && v.phase !== "mira"); $("pad").classList.toggle("fue", (v.phase === "mira" && t - v.at < R.LEE) || (v.phase === "play" && Boolean(own) && !own.in && !SOLO));
+  const cayo = guys[me()]?.cae != null, listo = v.phase === "play" && !paused() && Boolean(own) && own.in && !cayo && own.meta === null && !R.mareado(v, own, t); $("pad").classList.toggle("no", !listo && v.phase !== "mira"); $("pad").classList.toggle("fue", (v.phase === "mira" && t - v.at < R.LEE) || (v.phase === "play" && Boolean(own) && !own.in && !SOLO));
   if (paused()) return say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), de);
-  if (v.phase === "intro") { const m = u - E.muestra; return say(m < 0 ? T("Un puente de puro cristal", "A bridge made of glass") : m < PASOS[1].at ? T("Una aguanta…", "One holds…") : m < REGRESA - 500 ? T("¡y la otra se rompe!", "…the other breaks!") : m < PASOS[3].at + R.SALTO ? T("Vuelves a empezar…", "Back to the start…") : T("¡y te acuerdas!", "…and you remember!"), T("Así se juega", "How to play")); }
+  if (v.phase === "intro") { const m = u - E.muestra; return say(m < 0 ? T("Un puente de puro cristal", "A bridge made of glass") : m < PASOS[1].at ? T("Una aguanta…", "One holds…") : m < REGRESA - 500 ? T("¡y la otra se rompe!", "…the other breaks!") : m < PASOS[3].at + R.SALTO ? T("Te mareas y vuelves a empezar…", "Dizzy, back to the start…") : T("¡y te acuerdas!", "…and you remember!"), T("Así se juega", "How to play")); }
   if (v.phase === "mira") {
     if (t - v.at < R.LEE) return say(de, v.gana > 1 ? T(`Gana quien junte ${v.gana}`, `First to win ${v.gana}`) : T("El primero que cruce gana", "First one across wins"));
     say(T("Nadie sabe el camino", "Nobody knows the path"), de); const c = Math.ceil((v.until - t) / (R.CUENTA / 3)); if (c !== countdown && c <= 3 && c > 0) { big(String(c), 0.62); audio.efecto("cuenta"); } countdown = c; return;
@@ -280,6 +289,7 @@ function script(v, t) {
     const left = Math.ceil((v.wait - real()) / 1000); if (left > 0) { if (left !== countdown) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; return say(T("¡Sigue el puente!", "Back to the bridge!"), de); }
     $("estudio").hidden = false; $("estudio").firstChild.style.transform = `scaleX(${clamp((R.fin(v) - t) / R.NIVEL[v.level].limite)})`; const fila = (f) => T(`Fila ${Math.min(v.filas, f + 2)} de ${v.filas}`, `Row ${Math.min(v.filas, f + 2)} of ${v.filas}`);
     if (own && !own.in && !SOLO) return say(sacri.mirando() ?? T("Mirando…", "Watching…"), de);
+    const mal = own && !SOLO && !cayo && !local ? R.mareado(v, own, t) : 0; if (mal) return say(T("¡Qué mareo!", "So dizzy!"), T(`Brincas en ${Math.ceil(mal / 1000)}`, `Jump in ${Math.ceil(mal / 1000)}`));
     if (own && !SOLO) return say(own.meta !== null ? T("¡Llegaste!", "You made it!") : cayo ? T("¡Acuérdate cuál era!", "Remember which one!") : R.cede(v, own) - t < 1200 ? T("¡Brinca, ya no aguanta!", "Jump, it won't hold!") : T("¿Izquierda o derecha?", "Left or right?"), fila(cayo ? -1 : own.f));
     const p = primero(v); return say(T(`Va adelante ${quien(p)}`, `${quien(p)} is ahead`), fila(v.players[p].f));
   }
@@ -287,7 +297,7 @@ function script(v, t) {
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const v = playing() ? room.view : null, t = reloj(v, now());
-  if (local && t - local.t > 1500) local = null; intenta(); entrada(v, t); script(v, t); if (!paused() || !v) gente(dt, t, ms); cristales(v, t, dt); anfitrion(dt, ms); frameCamera(dt, v, t); mundo.mueve(paused() ? 0 : dt, ms); sacri.pinta(dt); stage.pintar(dt); vivo = true;
+  if (local && t - local.t > 1500) local = null; mareos = 0; intenta(); entrada(v, t); script(v, t); if (!paused() || !v) gente(dt, t, ms); for (let k = paused() ? 0 : mareos; k < ESTRELLAS.length; k++) ESTRELLAS[k].visible = false; cristales(v, t, dt); anfitrion(dt, ms); frameCamera(dt, v, t); mundo.mueve(paused() ? 0 : dt, ms); sacri.pinta(dt); stage.pintar(dt); vivo = true;
 }
 
 // ---------- Arranque ----------

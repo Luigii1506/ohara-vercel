@@ -9,6 +9,7 @@ import * as audio from "./haki-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -50,7 +51,7 @@ const SOLA = HASH.has("solo"), items = new Map(), fired = new Set();
 const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view;
 const alive = (p) => p && p.in && p.out === null;
 /** El historial de haki de esa persona: el tuyo, o lo que la sala dijo de las demás. */
-const historia = (p, i) => (i === me() && !SOLA ? myHist : [[0, false], ...(p.ya ? [[p.ya, true]] : []), ...(p.fin ? [[p.fin, false]] : [])]), puesto = (p, i, t) => R.desde(historia(p, i), t) !== null;
+const historia = (p, i) => (i === me() && !SOLA && !muestra ? myHist : [[0, false], ...(p.ya ? [[p.ya, true]] : []), ...(p.fin ? [[p.fin, false]] : [])]), puesto = (p, i, t) => R.desde(historia(p, i), t) !== null;
 /** La vida que se ve: la de la sala y, desde que la contó, lo que se va gastando con el haki (nunca sube). */
 function vidaOf(v, i, t) {
   const p = v.players[i]; if (!alive(p) || v.phase !== "play" || paused()) return p.vida;
@@ -197,6 +198,25 @@ function crearBlanco() {
   };
 }
 
+// ---------- La entrada ----------
+/** Tomas (ms desde que empieza): el barco con el nombre · la capitana Buggy da la orden · una bala de muestra que las cuatro regresan · 3, 2, 1. */
+const entra = crearEntrada(), E = { buggy: 2400, juego: 4200, fuego: 4500, pega: 6000 }; let u = null, muestra = null, corte = false;
+function entrada(v, t) {
+  u = entra.va(v, t, R.INTRO); muestra = null; if (u === null) return;
+  entra.pinta(u, { cine: E.juego, titulo: { de: 350, a: E.buggy - 100, chico: T("Ponte dura con el", "Harden up with"), grande: T("Haki de armadura", "Armament Haki") }, fichas: [{ de: E.buggy + 120, a: E.juego - 60, chico: T("Al cañón, la capitana", "Manning the cannons, Captain"), grande: "Buggy" }] });
+  if (entra.pasa("sube", u, 500)) audio.efecto("lanza"); if (entra.pasa("buggy", u, E.buggy)) audio.efecto("entra"); if (entra.pasa("orden", u, E.juego - 620)) { buggy.orden = 1; audio.efecto("mecha", true); } if (entra.pasa("corta", u, E.juego)) entra.destello("#fff", 0.6);
+  if (u < E.juego || u > E.pega + 900) return;
+  // La jugada de muestra: una bala de verdad, con la hora inventada, y todas en verde.
+  const at = t - u + E.pega, ya = at - 60; muestra = { phase: "play", shots: [{ id: -1, at, f: E.pega - E.fuego, r: t >= at ? v.players.map(() => 3) : null }], players: v.players.map((p) => ({ ...p, in: true, out: null, ya, fin: at + 260 })) };
+  if (entra.pasa("dura", u, E.pega - 60)) { button.classList.add("on"); setTimeout(lit, 340); audio.efecto("haki"); if (me() >= 0) blanco.sella({ shots: [{ at }] }, ya); }
+}
+/** La cámara de las tomas (null = la de la partida). */
+function plano() {
+  if (u === null || u >= E.juego) return null; const k = calm ? 0.5 : paso(u, 0, E.buggy);
+  if (u < E.buggy) return { x: 3.5 - k * 3.5, y: (innerWidth < innerHeight ? 4.6 : 8.4) + (1 - k) * 1.1, z: -33, w: 27 - k * 7, h: 25 - k * 5, dist: 44, tilt: 0.02 };
+  const q = calm ? 0.5 : (u - E.buggy) / (E.juego - E.buggy); buggy.root.getWorldPosition(regreso); return { x: regreso.x + 0.1, y: regreso.y + 1.5, z: regreso.z, w: 5.2 - q * 1.1, h: 5 - q * 1.1, dist: 14, tilt: 0.02 };
+}
+
 // ---------- Las balas ----------
 const target = (i) => V(laneX(i), TOP + guys[i].h + mundo.R * 0.7, 0.05), regreso = V();
 /** Dónde va la bala en `u` (0 = sale del cañón, 1 = llega a la cabeza): sube de frente hasta salir de cuadro y cae casi derecho. */
@@ -228,7 +248,7 @@ function happen(it, r, v, t) {
 }
 const place = V();
 function shots(t) {
-  const v = playing() ? room.view : null, seen = new Set(), stop = paused(), faltan = [];
+  const v = muestra ?? (playing() ? room.view : null), seen = new Set(), stop = paused(), faltan = [];
   if (v && v.phase === "play") for (const d of v.shots) {
     const fire = d.at - d.f, k = `${d.id}`;
     if (t >= fire && !fired.has(k) && !stop && t - fire < 400) { fired.add(k); v.players.forEach((p, i) => p.in && mundo.dispara(canonDe(i))); buggy.orden = 1; audio.efecto("cañon", me() < 0); shake = Math.max(shake, 0.18); }
@@ -258,9 +278,9 @@ let view = null, last = performance.now(); const sky = new THREE.Vector3();
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pad = shown($("pad")), pnl = shown($("panel"));
   const free = { top: ended ? 20 : MIRA ? 50 : 66, bottom: (pnl && !wide ? H - pnl.top + 6 : pad ? H - pad.top + 4 : 8) + (ended ? 0 : 38), left: 8, right: wide && pnl ? W - pnl.left + 14 : 8 };
-  const n = room.seats.length, w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.0, w: 2.6, h: 2.6 } : { x: 0, y: 2.2, w: n >= 3 ? 6.4 : 4.6, h: 5 }; // cámara baja como el original: ellas abajo, el barco atrás y mucho cielo arriba
-  if (!view) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
-  shake = Math.max(0, shake - dt * 3.2); const q = calm ? 0 : shake * shake * 0.16, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, 0.2), width: view.w, height: view.h, tilt: 0.012 }, view); camera.updateMatrixWorld();
+  const n = room.seats.length, w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.0, w: 2.6, h: 2.6 } : { x: 0, y: 2.2, w: n >= 3 ? 6.4 : 4.6, h: 5 }; Object.assign(goal, { z: 0.2, dist: 15, tilt: 0.012 }); // cámara baja como el original: ellas abajo, el barco atrás y mucho cielo arriba
+  const p = plano(); if (p) { view = { ...p, ...entra.libre }; corte = true; } else if (!view || corte) { view = { ...goal, ...free }; corte = false; } const k = p ? 0 : 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
+  shake = Math.max(0, shake - dt * 3.2); const q = calm ? 0 : shake * shake * 0.16, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z), width: view.w, height: view.h, tilt: view.tilt, dist: view.dist }, view); camera.updateMatrixWorld();
   sky.set(0, 1, 0.5).unproject(camera).sub(camera.position); APEX = Math.max(7.5, camera.position.y + (sky.y * (0.05 - camera.position.z)) / sky.z + 1.4); // la bala sale de cuadro arriba
   const tope = $("pad").hidden ? innerHeight : $("pad").offsetTop; // las etiquetas nunca se meten debajo del botón
   const gap = n > 1 ? laneX(1) - laneX(0) : 1.5, colW = Math.min(ended ? innerWidth / 3 - 10 : 150, 150, project(V(gap, 0, 0))[0] - project(V(0, 0, 0))[0] - 8);
@@ -284,7 +304,7 @@ function script() {
     if (alive(own) && !SOLA && own.on !== myOn && Date.now() - lastSend > 600 && canHaki(v)) { lastSend = Date.now(); const at = now(); R.pulsa(myHist, myOn, at, v.shots); sala.jugada({ h: myOn ? 1 : 0, t: at }); }
   }
   if (v.phase === "fin") say(T("¡Se acabó!", "That's it!"), heat);
-  $("pad").classList.toggle("no", !canHaki(v));
+  $("pad").classList.toggle("no", !canHaki(v) && !muestra);
 }
 function tied(v) {
   const names = v.players.flatMap((p, i) => (p.in ? [i === me() ? T("tú", "you") : room.seats[i].name] : [])), last = names.pop();
@@ -292,7 +312,7 @@ function tied(v) {
 }
 const suave = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 function move(dt, t) {
-  const v = playing() ? room.view : null;
+  const v = muestra ?? (playing() ? room.view : null);
   guys.forEach((g, i) => {
     const p = v?.players[i], on = Boolean(v && v.phase === "play" && alive(p) && puesto(p, i, t) && !paused());
     if (i !== me() || (v && v.phase !== "play") || v?.phase === "play") armor(g, (on || (i === me() && !v && myOn)) && !ended);
@@ -314,7 +334,7 @@ function move(dt, t) {
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now();
-  script(); frameCamera(dt); steer(); shots(t); move(dt, t); mundo.mueve(dt, ms); paint(t); sacri.pinta(dt); stage.pintar(dt);
+  entrada(playing() ? room.view : null, t); script(); frameCamera(dt); steer(); shots(t); move(dt, t); mundo.mueve(dt, ms); paint(t); sacri.pinta(dt); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------

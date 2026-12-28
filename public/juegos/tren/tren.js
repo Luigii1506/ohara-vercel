@@ -11,6 +11,7 @@ import * as W from "./mundo.js";
 import { cargar, AVATAR } from "../motor/avatar.js";
 import { nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { crearEntrada, paso } from "../motor/entrada.js";
 import { TRAJES } from "../motor/ropa.js";
 
 const $ = (id) => document.getElementById(id), { calm } = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -114,7 +115,7 @@ const baja = (z) => { const q = Math.max(0, camera.position.z - z - 13); return 
 function shadow(x, d, w, l) { M.compose(P.set(x, 0.03, -d), Q.identity(), S.set(w, 1, l)); const m = inst.sombra[0]; if (m.count < 150) m.setMatrixAt(m.count++, M); }
 function things(d, dt) {
   for (const k of THINGS) for (const m of inst[k]) m.count = 0; for (const k of ["cangrejo", "bomba", "roca", "farol"]) for (const g of pools[k]) g.visible = false; const use = { cangrejo: 0, bomba: 0, roca: 0, farol: 0 }, take = (k) => { const g = pools[k][use[k]++]; if (g) g.visible = true; return g; };
-  if (mode === "play") for (const row of R.filas(run)) {
+  if (mode === "play" || (mode === "cine" && cineU >= TOMA.buggy)) for (const row of R.filas(run)) {
     const sp = Math.max(14, run.speed);
     if (row.gate >= 0 && row.at - d > -10) { const x = (row.gate - 1) * LANE; setAt("arco", x, 0, row.at); M.compose(P.set(x, 0.035, -(row.at - 8)), Q.identity(), S.set(2.2, 1, 30)); inst.dorada[0].setMatrixAt(inst.dorada[0].count++, M); if (Math.random() < 0.3 && row.at - d < 90) fx.brillos(V(x + azar(1.2), 0.4 + Math.random() * 3, d - row.at), 1, "#ffd34d", { up: 1.5, spread: 0.6, size: 0.5, grav: -1, life: 0.9, back: sp }); }
     for (const it of row.items) {
@@ -171,6 +172,34 @@ function celebrate() {
   $("premio").hidden = false; audio.sfx("ganada"); does("dance", "stars", 5, true); for (let i = 0; i < 5; i++) setTimeout(() => fx.brillos(V((Math.random() - 0.5) * 5, 3 + Math.random() * 3, -4), 22, ["#ffd36b", "#ff6b6b", "#7fd0ff", "#ffffff"][i % 4], { up: 3, spread: 5, size: 0.5, grav: 4, life: 1.4 }), i * 380); navigator.vibrate?.([60, 40, 60, 40, 160]);
 }
 
+// ---------- La entrada ----------
+/** Una vez, antes de la primera partida: el Rocketman con el nombre · Buggy en su globo · un pedacito de viaje ya grabado · 3, 2, 1. No es parte de la
+ *  partida (el servidor no se entera): son las mismas reglas con otra semilla. `de`–`a` = qué cuadros se ven; `log` = sus movimientos. */
+const entra = crearEntrada(), TOMA = { buggy: 2100, juego: 3900 }, VIAJE = {
+  4: { seed: 2206, de: 1980, a: 2250, log: [[96, -1], [412, 1], [704, -1], [978, 1], [1109, 1], [1361, -1], [1600, 1], [1716, -1], [1830, -1], [1942, 1], [2051, -1], [2158, 1]] },
+  5: { seed: 461, de: 640, a: 890, log: [[449, 2], [541, -1], [661, 1], [686, 2], [718, -1], [773, 1], [798, 2], [834, -1], [886, 1]] },
+}; let vista = 0, cineU = 0, viaje = null, sigue = null, sale = false;
+function abre(luego) {
+  vista = 1; sigue = luego; cineU = 0; acc = 0; hold = stop = 0; tape = null; const v = libre() ? 5 : 4; viaje = VIAJE[v]; run = R.replay({ seed: viaje.seed, level: 0, chances: 1, v, dif: 1 }, viaje.log, viaje.de - 108); cursor = viaje.log.filter((m) => m[0] <= run.tick).length;
+  curtain(); mode = "cine"; intro = 1; seen = new WeakMap(); built = -1; setZone(R.zona(run, run.dist), true); prevX = wasX = R.xAt(run, run.dist); prevY = run.y ?? 0; for (const q of ["menu", "hud", "rep", "lvl", "ruta", "turbo", "premio"]) $(q).hidden = true; $("cards").hidden = $("lives").hidden = false; say(""); does("cheer", "happy", 1.6, true); audio.sfx("silbato"); document.body.classList.toggle("clasico", v < 5); entra.abre(T("Saltar", "Skip"), WATCH ? null : cierra);
+}
+function cierra() { if (mode !== "cine") return; entra.fuera(); say(""); pools.globo.visible = false; sigue(); }
+function cine(dt) {
+  cineU += dt * 1000; const u = cineU; entra.pinta(u, { cine: TOMA.juego, titulo: { de: 200, a: TOMA.buggy - 100, chico: T("Todos a bordo de", "All aboard"), grande: T("El expreso del tesoro", "The Treasure Express") }, fichas: [{ de: TOMA.buggy + 120, a: TOMA.juego - 60, chico: T("Te bombardea desde su globo", "Bombing you from his balloon"), grande: "Buggy" }] });
+  if (u < TOMA.buggy) return; if (entra.pasa("buggy", u, TOMA.buggy)) { audio.sfx("risa"); intro = 0; turnLeft = 0; } if (entra.pasa("juego", u, TOMA.juego)) { entra.destello("#fff", 0.6); $("hud").hidden = Boolean(WATCH); say(run.v < 5 ? T("Elige la vía ANTES del cruce y junta monedas", "Pick your track BEFORE the switch and grab coins") : T("Cambia de vía, salta y junta monedas", "Switch tracks, jump and grab coins"), 0); }
+  acc += dt; while (acc >= R.DT) {
+    acc -= R.DT; while (cursor < viaje.log.length && viaje.log[cursor][0] === run.tick) { const dir = viaje.log[cursor++][1]; run.events.length = 0; R.steer(run, dir); if (u >= TOMA.juego) { react(); const b = $(dir === R.SALTO ? "jump" : dir < 0 ? "left" : "right"); if (run.v >= 5) { b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 200); } } }
+    prevX = R.xAt(run, run.dist); prevY = run.y ?? 0; run.events.length = 0; R.step(run); const pasan = run.events.filter((e) => e.type !== "bruja"); run.events.length = 0; if (u >= TOMA.juego && pasan.length) { run.events.push(...pasan); react(); } run.events.length = 0;
+  }
+  if (run.tick >= viaje.a) cierra();
+}
+/** La cámara de las tomas. */
+function toma() {
+  const u = cineU, alta = camera.aspect < 0.8; if (u < TOMA.buggy) { const k = calm ? 0.5 : paso(u, 0, TOMA.buggy); eye.set(-6.4 + k * 3.4, 1.3 + k * 0.5, -(alta ? 13 : 9.5) + k * 2.2); aim.set(0, alta ? 1.3 : 1.5, -0.4); }
+  else { const k = calm ? 0.5 : (u - TOMA.buggy) / (TOMA.juego - TOMA.buggy), p = pools.globo.position; eye.set(p.x + 1.7 - k * 1.2, p.y + 0.9, p.z + (alta ? 8.2 : 9.6) - k * 1.5); aim.set(p.x, p.y + 1.2, p.z); }
+  if (camera.view?.enabled) camera.clearViewOffset(); camera.position.copy(eye); camera.up.set(0, 1, 0); camera.lookAt(aim); const fov = alta ? 58 : 44; if (fov !== camera.fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+}
+
 // ---------- Partida ----------
 const curtain = () => $("curtain").animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], 520);
 /** Los dos botones del menú: [texto, qué hace] o nada. */
@@ -193,12 +222,13 @@ async function join(op) {
 let tape = null, known = 0, sent = 0, seat = "", sending = false, saved = true, wet = true;
 /** source: { setup, log, ticks } = repetición (o en vivo si `live`). */
 function play(source = null, resumed = false) {
+  if (!vista && !resumed && (!source || (live && source.ticks < 240))) return abre(() => play(source, resumed)); const abrio = vista === 1; vista = 2; sale = false;
   curtain(); intro = 0; turn = 0; tape = source?.log ?? null; known = source?.ticks ?? 0; cursor = 0; sent = 0; saved = true; hold = 0; stop = 0;
   const setup = source?.setup ?? (DEMO ? { seed: Number(HASH.get("seed")) || crypto.getRandomValues(new Uint32Array(1))[0], level: Number(HASH.get("n")) || 2, chances: 2, v: libre() ? R.LIBRE : R.CLASICO, dif: Number(HASH.get("d")) || 3 } : game.setup); seed = setup;
   run = R.createRun(setup.seed, setup.level, setup.chances, setup.v, setup.dif); if (!tape && CODE) { seat = game.seat; saved = false; if (resumed) { run = R.replay(setup, game.log, game.ticks); sent = game.log.length; } }
   if (tape && live && known > 240) { run = R.replay(setup, tape, known - 150); cursor = tape.filter((m) => m[0] <= run.tick).length; }
   if (!run.tick) R.step(run); wet = true; seen = new WeakMap(); built = -1; acc = 0; streak = 0; ended = 0; taught = tape ? 9 : 0; pools.globo.visible = held.visible = false; pools.globo.position.y = 26; for (const v of pools.vuela) v.t = 9; prevX = wasX = R.xAt(run, run.dist); prevY = run.y ?? 0; mode = "play"; setZone(R.zona(run, run.dist), true); $("menu").hidden = $("premio").hidden = true; $("hud").hidden = !!tape; $("rep").hidden = !tape; $("rep").textContent = live ? "En vivo" : WATCH ? "Repetición" : T("Repetición · Salir", "Replay · Exit"); $("rep").disabled = !!WATCH; $("rep").classList.toggle("on", live); $("cards").hidden = $("lives").hidden = false; $("lives").dataset.n = ""; run.events.length = 0; hud();
-  if (run.over) return finish(); does("cheer", "happy", 1.1); audio.sfx("silbato"); if (resumed) { hold = 3; } if (tape || resumed) say(tape ? (WATCH ? `${live ? "Partida de" : "Así jugó"} ${owner()}` : T("Así fue tu partida.", "This was your game.")) : T("¡Seguimos! Prepárate…", "Here we go again! Get ready…"), 3200); else { big(T("¡A toda máquina!", "Full steam!"), LOOK[0].name); if (run.v < 5) say(T("Toca izquierda o derecha ANTES del cruce.", "Tap left or right BEFORE the switch."), 4200); } document.body.classList.toggle("clasico", run.v < 5);
+  if (run.over) return finish(); does("cheer", "happy", 1.1); audio.sfx("silbato"); if (resumed) { hold = 3; } if (abrio && run.tick < 5) { hold = 3; sale = true; if (tape || run.v < 5) say(tape ? `Partida de ${owner()}` : T("Toca izquierda o derecha ANTES del cruce.", "Tap left or right BEFORE the switch."), 5200); } else if (tape || resumed) say(tape ? (WATCH ? `${live ? "Partida de" : "Así jugó"} ${owner()}` : T("Así fue tu partida.", "This was your game.")) : T("¡Seguimos! Prepárate…", "Here we go again! Get ready…"), 3200); else { big(T("¡A toda máquina!", "Full steam!"), LOOK[0].name); if (run.v < 5) say(T("Toca izquierda o derecha ANTES del cruce.", "Tap left or right BEFORE the switch."), 4200); } document.body.classList.toggle("clasico", run.v < 5);
 }
 /** Le cuenta al servidor lo que va pasando (cada segundo). Sin internet sigue el juego y se manda todo junto al regresar. */
 async function drive() {
@@ -254,7 +284,7 @@ async function opening() { game = DEMO ? { status: "READY", name: "", prize: { n
 /** En vivo: pregunta cada segundo y la partida va creciendo. */
 async function follow() {
   live = true; let started = false; const start = () => { started = true; if (game.prize) card(game.prize.image); play(game); }; menu(); if (game.status === "PLAYING") start();
-  for (;;) { await sleep(1000); const now = (await ask(source).catch(() => null))?.play; if (!now) continue; if (!started) { Object.assign(game, now); if (now.status !== "READY") start(); continue; } if (tape !== game.log) return; for (const m of now.log.slice(game.log.length)) game.log.push(m); known = game.ticks = now.ticks; game.status = now.status; if (now.status === "DONE") { live = false; return; } if (HASH.has("q") && !now.here) return tell("done"); }
+  for (;;) { await sleep(1000); const now = (await ask(source).catch(() => null))?.play; if (!now) continue; if (!started) { Object.assign(game, now); if (now.status !== "READY") start(); continue; } if (mode !== "cine" && tape !== game.log) return; for (const m of now.log.slice(game.log.length)) game.log.push(m); known = game.ticks = now.ticks; game.status = now.status; if (now.status === "DONE") { live = false; return; } if (HASH.has("q") && !now.here) return tell("done"); }
 }
 function begin() { if (WATCH) { if (game.status === "DONE") play(game); else follow(); } else if (CODE && game.status === "DONE") { run = R.replay(game.setup, game.log, game.ticks); hud(); finish(); lastRun = { setup: game.setup, log: game.log, ticks: game.ticks }; } else menu(); }
 
@@ -262,7 +292,8 @@ function begin() { if (WATCH) { if (game.status === "DONE") play(game); else fol
 let last = 0; function frame(now) {
   requestAnimationFrame(frame); if (sized) { sized = false; resize(); } const raw = (now - last) / 1000; last = now; let dt = Math.min(0.05, raw || 0.016); time += dt; W.reloj.value = time;
   if (raw < 0.2) { slow += raw; if (++slowN >= 90) { const ms = (slow / slowN) * 1000; if (cut && ms > cut.ms * 0.9) { dpr = cut.dpr; cut = null; fixed = sized = true; } /* no ayudó: el tope es del teléfono (ahorro de batería), regresa la nitidez */ else if (!fixed && ms > 24 && dpr > 1) { cut = { ms, dpr }; dpr = Math.max(1, dpr - 0.35); sized = true; } else cut = null; slow = slowN = 0; } } // teléfono lento: menos puntos, mismo juego
-  if (mode === "play" && hold > 0) { const was = Math.ceil(hold); hold -= dt; if (hold <= 3 && Math.ceil(hold) < was + (hold + dt > 3 ? 1 : 0) && Math.ceil(hold) > 0) { $("premio").hidden = true; big(String(Math.ceil(hold))); audio.sfx("palanca"); } if (hold <= 0) $("premio").hidden = true; }
+  if (mode === "play" && hold > 0) { const was = Math.ceil(hold); hold -= dt; if (hold <= 3 && Math.ceil(hold) < was + (hold + dt > 3 ? 1 : 0) && Math.ceil(hold) > 0) { $("premio").hidden = true; big(String(Math.ceil(hold))); audio.sfx("palanca"); } if (hold <= 0) { $("premio").hidden = true; if (sale) { sale = false; big(T("¡A toda máquina!", "Full steam!"), LOOK[0].name); audio.sfx("silbato"); } } }
+  else if (mode === "cine") cine(dt);
   else if (mode === "play" && stop > 0) stop -= dt; // un instante congelado al golpear: se siente el golpe
   else if (mode === "play") {
     let rate = 1; if (tape && live) { const ahead = known - run.tick; if (ahead < 1) wet = false; else if (ahead > 75) wet = true; rate = !wet ? 0 : ahead > 420 ? 1.3 : 1; }
@@ -275,7 +306,7 @@ let last = 0; function frame(now) {
     if (mode === "play" && run.over) { ended -= dt; run.speed *= Math.exp(-2.5 * dt); if (ended <= 0) finish(); }
     if (taught < 2 && run.v >= 5) for (const row of run.rows) { const s = (row.at - run.dist) / run.speed, b = row.block[run.lane + 1]; if (s > 0.4 && s < 0.95 && b && !b.hit && b !== taughtBy) { taughtBy = b; if (b.type === "tope") { taught++; say(T("¡Salta!", "Jump!"), 700); } } } // las primeras dos veces, le dice
   }
-  const playing = mode === "play" && !run.over, menuing = mode !== "play", k5 = run.v >= 5 ? clamp(acc / R.DT) : 0, d = run.dist + (playing && hold <= 0 && stop <= 0 ? run.speed * acc : 0), x = menuing ? 0 : run.v >= 5 ? lerp(prevX, R.xAt(run, run.dist), k5) : R.xAt(run, d), y = menuing ? 0 : lerp(prevY, run.y ?? 0, k5), sp = menuing ? 5 : run.speed, turbo = playing && run.turbo > 0;
+  const abriendo = mode === "cine", corre = abriendo && cineU >= TOMA.buggy, retrato = corre && cineU < TOMA.juego, playing = (mode === "play" || corre) && !run.over, menuing = mode !== "play" && !corre, k5 = run.v >= 5 ? clamp(acc / R.DT) : 0, d = run.dist + (playing && hold <= 0 && stop <= 0 ? run.speed * acc : 0), x = menuing ? 0 : run.v >= 5 ? lerp(prevX, R.xAt(run, run.dist), k5) : R.xAt(run, d), y = menuing ? 0 : lerp(prevY, run.y ?? 0, k5), sp = menuing ? 5 : run.speed, turbo = playing && run.turbo > 0;
   world.rotation.y = menuing ? Math.PI : 0; world.position.z = menuing ? -d : d; sea.u.off.value = d % 2000; if (Math.floor(d / 8) !== built) { built = Math.floor(d / 8); build(d); }
   // El tren: se inclina hacia donde va, se aplasta al caer y cabecea al brincar
   const vx = dt ? (x - wasX) / dt : 0; wasX = x; lean = lerp(lean, clamp(-vx * 0.016, -0.32, 0.32), ease(16, dt)); { const n = 4, h = dt / n; for (let i = 0; i < n; i++) { squashV += (-squash * 520 - squashV * 20) * h; squash += squashV * h; } }
@@ -287,11 +318,11 @@ let last = 0; function frame(now) {
   // Ohara chan
   actLeft -= dt; turnLeft -= dt; if (actLeft <= 0) act = "sail"; const want = (turnLeft > 0 || (menuing && turnLeft > 0)) && !menuing ? 0 : menuing ? Math.PI : Math.PI - clamp(vx * 0.05, -0.7, 0.7); turn += (want - turn) * ease(9, dt); chan.root.rotation.y = turn; chan.root.rotation.z = -lean * 0.8; chan.anima(act); chan.update(dt);
   // Buggy en su globo
-  const rows = playing ? R.filas(run) : [], ahead = (secs, f) => rows.find((q) => q.at > d && q.at < d + Math.max(26, sp * secs) && f(q)), soon = ahead(3.2, (q) => q.gate >= 0), chase = playing && run.route, here = playing && (!!soon || !!chase || !!ahead(2.6, (q) => q.witch && q.gate < 0)), low = look.zone === 2, b = pools.globo; if (here) b.visible = true;
+  const rows = playing ? R.filas(run) : [], ahead = (secs, f) => rows.find((q) => q.at > d && q.at < d + Math.max(26, sp * secs) && f(q)), soon = ahead(3.2, (q) => q.gate >= 0), chase = playing && run.route, here = playing && (!!soon || !!chase || !!ahead(2.6, (q) => q.witch && q.gate < 0)), low = look.zone === 2, b = pools.globo; if (here || retrato) b.visible = true;
   if (b.visible) {
     const n = ahead(2, (q) => q.block.some((c) => c?.type === "bomba" && !seen.has(c))), l = soon ? soon.gate - 1 : n ? n.block.findIndex((c) => c?.type === "bomba" && !seen.has(c)) - 1 : Math.sin(time * 1.1) * 0.9, Y = low ? 3.3 : 4.7;
     b.position.x = lerp(b.position.x, l * LANE * 0.75, ease(3, dt)); b.position.y = lerp(b.position.y, here ? Y + Math.sin(time * 1.8) * 0.3 : 30, ease(here ? 2.6 : 0.9, dt)); b.rotation.z = Math.sin(time * 1.4) * 0.05 + (l * LANE * 0.75 - b.position.x) * -0.05; b.rotation.y = Math.sin(time * 0.9) * 0.12; b.scale.setScalar(lerp(b.scale.x, low ? 0.6 : 0.86, ease(2, dt))); recoil = Math.max(0, recoil - dt * 5); b.userData.cannon.position.z = 0.8 - recoil * 0.45; b.userData.cannon.scale.setScalar(1 + recoil * 0.12);
-    buggy.root.position.y = 0.72 - baja(b.position.z) / b.scale.x; buggy.anima(recoil > 0.2 || soon ? "cheer" : "idle"); buggy.cara(recoil > 0.2 ? "wink" : "happy", 1); buggy.update(dt); if (!here && b.position.y > 25) b.visible = false;
+    buggy.root.position.y = 0.72 - baja(b.position.z) / b.scale.x; if (retrato) { b.position.set(0, low ? 3.6 : 5.4, -15); b.rotation.set(0, 0.1, Math.sin(time * 1.6) * 0.04); b.scale.setScalar(1); } buggy.anima(recoil > 0.2 || soon || (retrato && cineU > TOMA.buggy + 700) ? "cheer" : "idle"); buggy.cara(recoil > 0.2 ? "wink" : "happy", 1); buggy.update(dt); if (!here && !retrato && b.position.y > 25) b.visible = false;
   }
   // La carta: cuelga a un lado del globo; en la última fila la suelta en la única vía libre
   held.visible = !!(soon || chase); if (held.visible) {
@@ -306,8 +337,9 @@ let last = 0; function frame(now) {
   eye.set(lerp(x * 0.7, Math.sin(swing) * R0, k) + azar(sh), lerp((tall ? 8.1 : 6.5) + y * 0.35 - zoomed * 0.5, tall ? 3.1 : 2.7, k) + azar(sh), lerp((tall ? 11.6 : 10.4) - zoomed * 0.7, Math.cos(swing) * R0, k)); aim.set(lerp(x * 0.8, 0, k), lerp((tall ? 0.6 : 1.2) + y * 0.2, tall ? 1.5 : 1.9, k), lerp(-9.5, -0.3, k)); camera.position.copy(eye); camera.up.set(lerp(lean * 0.22, 0, k), 1, 0); camera.lookAt(aim);
   const fov = lerp(baseFov + clamp((sp - 15) / 30) * 7 + zoomed * 11, tall ? 58 : 44, k); if (Math.abs(fov - camera.fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (camera.aspect > 1.1 && k > 0.002) camera.setViewOffset(innerWidth, innerHeight, -k * 0.2 * innerWidth, 0, innerWidth, innerHeight); else if (camera.view?.enabled) camera.clearViewOffset(); // pantalla ancha: el tren a la derecha y el menú a la izquierda
+  if (abriendo && cineU < TOMA.juego) toma();
   // Quién maneja: a quien la ve (stream, Studio) se lo dice una etiqueta detrás del tren, siempre
-  if (WATCH) { const q = $("quien"), on = mode === "play" && Boolean(game?.name); if (on && !q.firstChild) q.append(nombre(game.name)); q.hidden = !on; if (on) { camera.updateMatrixWorld(); P.set(x, y, 3.1).project(camera); q.style.setProperty("--at", `translate(${((P.x + 1) / 2) * innerWidth}px,${Math.min(((1 - P.y) / 2) * innerHeight, innerHeight - q.offsetHeight - 10)}px) translateX(-50%)`); } }
+  if (WATCH) { const q = $("quien"), on = (mode === "play" || (corre && !retrato)) && Boolean(game?.name); if (on && !q.firstChild) q.append(nombre(game.name)); q.hidden = !on; if (on) { camera.updateMatrixWorld(); P.set(x, y, 3.1).project(camera); q.style.setProperty("--at", `translate(${((P.x + 1) / 2) * innerWidth}px,${Math.min(((1 - P.y) / 2) * innerHeight, innerHeight - q.offsetHeight - 10)}px) translateX(-50%)`); } }
   sky.mesh.position.copy(camera.position); W.bend.value.set(menuing ? 0 : Math.sin(d * 0.0045) * 0.0011 * (1 - k), lerp(0.0011, 0.0006, k)); audio.setDrive(clamp((sp - 15) / 30)); paint(dt); fx.update(dt, sp, playing ? (turbo ? 0.75 : clamp((sp - 30) / 40) * 0.35) : 0); renderer.render(scene, camera);
 }
 let taughtBy = null;

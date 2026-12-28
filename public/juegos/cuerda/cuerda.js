@@ -9,6 +9,7 @@ import * as audio from "./cuerda-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -109,7 +110,7 @@ function pausa() { quieto = paused(); $("pausa").hidden = !room.pausedAt || ende
 const vuelve = (g, p) => { g.lugar = undefined; g.vuelo = null; g.agua = false; g.root.rotation.set(0, 0, 0); g.anima(p.in ? "idle" : "sit"); g.cara("open"); };
 function phase(v) {
   const own = v.players[me()]; if (v.phase === "intro" || v.phase === "empate" || (v.phase === "play" && !vistas.size)) { countdown = 9; audio.apura(0); }
-  if (v.phase === "intro" || v.phase === "empate") { v.players.forEach((p, i) => { if (p.in) vuelve(guys[i], p); }); nivelVoz = 0; audio.volumen(0.3); setTimeout(() => audio.efecto("prende"), 300); }
+  if (v.phase === "intro" || v.phase === "empate") { v.players.forEach((p, i) => { if (p.in) vuelve(guys[i], p); }); nivelVoz = 0; audio.volumen(0.3); if (v.phase === "empate") setTimeout(() => audio.efecto("prende"), 300); }
   if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2.2); audio.efecto("gana"); v.players.forEach((p, i) => { if (p.in) brillos(V(laneX(i), 1.5, 0.3), 16, CONFETI, { up: 4 }); }); }
   if (v.phase === "play") { vistas.clear(); saltos = []; passed = v.vueltas.filter((q) => q.r).at(-1)?.n ?? 0; for (const q of v.vueltas) if (q.r) vistas.set(q.n, q.r.slice()); myOut = Boolean(own && !alive(own)); v.players.forEach((p, i) => { if (!alive(p) && !guys[i].agua) hunde(i); }); $("cuenta").children[0].textContent = passed; big(T("¡Ya!", "Go!"), 0.9); audio.efecto("turno"); audio.volumen(0.28); }
   if (v.phase === "fin") { big(T("¡Se acabó!", "That's it!"), 2); audio.efecto("fin"); audio.apura(0); v.players.forEach((p, i) => { if (alive(p)) { guys[i].anima("cheer"); guys[i].cara("happy"); } }); }
@@ -138,12 +139,32 @@ addEventListener("keydown", (e) => { if (!KEYS.has(e.code)) return; e.preventDef
 addEventListener("keyup", (e) => { if (KEYS.has(e.code)) release(e.code); });
 const letGo = () => { held.clear(); lit(); suelta(); }; addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 
+// ---------- La entrada ----------
+/** Tomas (ms desde que empieza): la playa con el nombre · Ace · Sabo · se prende la cuerda y la saltan dos veces · 3, 2, 1. */
+const entra = crearEntrada(), E = { ace: 2300, sabo: 3400, prende: 4500, vueltas: [5750, 7050] }; let u = null, muestra = null, corte = false;
+function entrada(v, t) {
+  u = entra.va(v, t, R.INTRO); muestra = null; if (u === null) return;
+  entra.pinta(u, { cine: E.prende, titulo: { de: 350, a: E.ace - 100, chico: T("Salta la", "Jump the"), grande: T("Cuerda de fuego", "Fire Rope") }, fichas: [{ de: E.ace + 120, a: E.sabo - 60, chico: T("De un lado", "On one side"), grande: "Ace" }, { de: E.sabo + 120, a: E.prende - 60, chico: T("Y del otro", "And on the other"), grande: "Sabo", der: true }] });
+  if (entra.pasa("ace", u, E.ace)) audio.efecto("rapido"); if (entra.pasa("sabo", u, E.sabo)) audio.efecto("rapido");
+  if (entra.pasa("prende", u, E.prende)) { audio.efecto("prende"); entra.destello("#ffb14a", 0.75); shake = 0.9; for (const s of [-0.8, -0.3, 0.3, 0.8]) brillos(V(s * L, 1, 0.4), 9, ["#ffd23a", "#ff7a2e", "#ffffff"], { up: 3.6, spread: 2.2, size: 0.34, life: 0.8 }); }
+  if (u < E.prende) return;
+  // La jugada de muestra: la misma cuerda y los mismos saltos de la partida, con horas inventadas.
+  const t0 = t - u, [a, b] = E.vueltas; muestra = { phase: u < b + 60 ? "play" : "intro", vueltas: [{ n: -2, at: t0 + a, d: a - E.prende - 60, a: 0, b: 1, c: R.QUIETA }, { n: -1, at: t0 + b, d: b - a, a: 1, b: 1, c: 0 }], players: v.players.map((p, i) => ({ in: true, out: null, s: { i: 0, a: t0 + (u < a + 420 ? a : b) - 330 + [0, 40, -30, 20][i], h: R.AGARRA } })) };
+  E.vueltas.forEach((at, k) => { if (entra.pasa(`pisa${k}`, u, at - 330)) { button.classList.add("on"); setTimeout(() => !held.size && button.classList.remove("on"), 330); audio.efecto("salta"); } if (entra.pasa(`libra${k}`, u, at)) { shake = Math.max(shake, 0.2); if (k) guys.forEach((g) => g.cara("happy", 1.4)); } });
+}
+/** La cámara de las tomas (null = la de la partida). */
+function plano() {
+  if (u === null || u >= E.prende) return null; const k = calm ? 0.5 : paso(u, 0, E.ace);
+  if (u < E.ace) return { x: 0.2, y: 3.1 - k * 1.1, z: -1, w: 11 - k * 2.6, h: 9.5 - k * 2.6, yaw: 0.72 - k * 0.42, tilt: 0.1 + k * 0.03, dist: 18 };
+  const s = u < E.sabo ? -1 : 1, q = calm ? 0.5 : (u - (s < 0 ? E.ace : E.sabo)) / 1100; return { x: s * (mundo.TX - 0.1), y: 1.42, z: 0, w: 2.7 - q * 0.35, h: 2.6 - q * 0.35, yaw: s * (-0.32 + q * 0.16), tilt: 0.02, dist: 9 };
+}
+
 // ---------- La cuerda ----------
 let th = R.QUIETA * TAU, vel = 0, on = 0, heat = 0, tono = 0, zumbo = 0; const manos = [V(), V()];
 function gira(t, dt, ms) {
-  const v = playing() ? room.view : null, live = v?.phase === "play" && !ended; let to = th, want = v && !ended && v.phase !== "fin" ? 1 : v ? 0 : 0.8;
+  const v = muestra ?? (playing() ? room.view : null), live = v?.phase === "play" && !ended; let to = th, want = v && !ended && v.phase !== "fin" ? 1 : v ? 0 : 0.8; if (u !== null && u < E.prende) want = 0;
   if (live) {
-    const q = v.vueltas.find((c) => t <= c.at) ?? v.vueltas.at(-1); if (q) { to = (R.giro(q, t) % 1) * TAU; const d = to - (th % TAU); if (!paused()) { const w = (d < -Math.PI ? d + TAU : Math.max(0, d)) / Math.max(dt, 0.004); vel += (Math.min(w, 16) - vel) * Math.min(1, dt * 20); } th = to; heat = Math.min(3, Math.max(0, (1780 - q.d) / 290));
+    const q = v.vueltas.find((c) => t <= c.at) ?? v.vueltas.at(-1); if (q) { to = (R.giro(q, t) % 1) * TAU; const d = to - (th % TAU); if (!paused()) { const w = (d < -Math.PI ? d + TAU : Math.max(0, d)) / Math.max(dt, 0.004); vel += (Math.min(w, 16) - vel) * Math.min(1, dt * 20); } th = to; heat = muestra ? 0 : Math.min(3, Math.max(0, (1780 - q.d) / 290));
       if (q.n !== zumbo && q.at - t < 170 && !paused()) { zumbo = q.n; audio.efecto("zum", heat); }
       const k = tono; if (k > nivelVoz) { nivelVoz = k; if (q.n > 3) { big(k === 3 ? T("¡Fuego azul!", "Blue fire!") : T("¡Más rápido!", "Faster!"), 1); audio.efecto("rapido"); } } audio.apura(heat / 3); }
   } else { // Descansa meciéndose atrás de ellas
@@ -152,7 +173,7 @@ function gira(t, dt, ms) {
   on += (want - on) * Math.min(1, dt * (want > on ? 2.4 : 4));
   // Ace y Sabo: los brazos siguen el círculo
   [ace, sabo].forEach((g, j) => {
-    const s = j ? 1 : -1, face = j ? -0.95 + yaw * 0.85 : 0.95; g.root.rotation.y = face; g.root.position.set(s * mundo.TX, mundo.CAJA + Math.max(0, Math.cos(th)) * -0.02, 0); g.anima(ended || v?.phase === "fin" ? "cheer" : "idle"); g.update(dt); const c = Math.cos(th), sn = Math.sin(th);
+    const s = j ? 1 : -1, face = u !== null && u < E.prende && u >= E.ace ? -s * 0.3 + yaw : j ? -0.95 + yaw * 0.85 : 0.95; g.root.rotation.y = face; g.root.position.set(s * mundo.TX, mundo.CAJA + Math.max(0, Math.cos(th)) * -0.02, 0); g.anima(ended || v?.phase === "fin" ? "cheer" : "idle"); g.update(dt); const c = Math.cos(th), sn = Math.sin(th);
     turn(g, "spine", X, 0.06 - c * 0.07 * (live ? 1 : 0.3)); if (!ended) { const grip = a2.set(s * (mundo.TX - 0.42), HY - 0.16 - c * 0.13, 0.16 - sn * 0.13).clone(); for (const k of ["L", "R"]) { apunta(g, `upper${k}`, `fore${k}`, grip); apunta(g, `fore${k}`, `hand${k}`, grip); } }
     g.bones.handL.getWorldPosition(manos[j]); g.bones.handR.getWorldPosition(a1); if (a1.distanceTo(a0.set(s * L, HY, 0)) < manos[j].distanceTo(a0)) manos[j].copy(a1);
   });
@@ -196,7 +217,7 @@ function frameCamera(dt) {
   const asp = (W - free.left - free.right) / (H - free.top - free.bottom), k = suave((asp - 0.62) / 0.95), y = 0.98 - k * 0.52, tilt = 0.33 - k * 0.18; DIST = 15 - k * 3; let goal;
   if (ended) { const g = guys[(room.places ?? R.places(room.view))[0].seat]; goal = { x: g.root.position.x, y: 1, z: 0, w: 3, h: 2.9, yaw: y, tilt: tilt * 0.7 }; }
   else { const f = encaja(y, tilt, PTS), extra = Math.max(0, f.w / asp - f.h); goal = { x: f.at.x, y: f.at.y + Math.min(1.5, extra * 0.3), z: f.at.z, w: f.w, h: f.h + 0.3 + Math.min(1, extra * 0.2), yaw: y, tilt }; }
-  if (!view) view = { ...goal, ...free }; const e = 1 - Math.exp(-(calm ? 60 : 4) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * e; yaw = view.yaw; mundo.fondo.rotation.y = yaw;
+  const p = plano(); if (p) { DIST = p.dist; view = { ...goal, ...p, ...entra.libre }; corte = true; } else if (!view || corte) { view = { ...goal, ...free }; corte = false; } const e = p ? 0 : 1 - Math.exp(-(calm ? 60 : 4) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * e; yaw = view.yaw; mundo.fondo.rotation.y = yaw;
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.12, ms = performance.now(), at = V(view.x, view.y, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: DIST }, view);
   camera.position.set(at.x + Math.sin(yaw) * Math.cos(view.tilt) * DIST, at.y + Math.sin(view.tilt) * DIST + Math.sin(ms / 17) * q, at.z + Math.cos(yaw) * Math.cos(view.tilt) * DIST); at.x += Math.sin(ms / 13) * q; camera.lookAt(at); camera.updateMatrixWorld();
   // Los nombres: el de quien juega, al frente de sus pies; el de quien cayó al mar, arriba de su cabeza. Nunca uno encima de otro (se recorren lo justo).
@@ -216,7 +237,7 @@ function script(t0) {
   const extra = v.heat ? T(`Desempate ${v.heat}`, `Tiebreak ${v.heat}`) : "";
   if (paused()) { say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), extra); $("pad").classList.add("no"); return; }
   if (v.phase === "intro" || v.phase === "empate") {
-    const left = Math.ceil((v.until - t) / 1000); say(v.phase === "empate" ? tied(v) : T("Salta la cuerda sin quemarte", "Jump the rope, don't get burned"), extra);
+    const left = Math.ceil((v.until - t) / 1000); say(v.phase === "empate" ? tied(v) : T("Salta la cuerda sin quemarte", "Jump the rope, don't get burned"), extra || (v.phase === "intro" ? T("Así se juega", "How to play") : ""));
     if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left;
   }
   if (v.phase === "play") {
@@ -224,16 +245,16 @@ function script(t0) {
     say(own && !own.in ? sacri.mirando() ?? T("Mirando el desempate…", "Watching the tiebreak…") : own && (myOut || !alive(own)) ? T("Fuera · mirando", "Out · watching") : v.heat ? T("¡Desempate!", "Tiebreak!") : T(`Quedan ${standing}`, `${standing} left`), own && (myOut || !alive(own)) ? T(`Quedan ${standing}`, `${standing} left`) : "");
   }
   if (v.phase === "fin") say(T("¡Se acabó!", "That's it!"), extra);
-  $("pad").classList.toggle("no", !puedo(v)); $("pad").classList.toggle("fue", me() >= 0 && !HASH.has("solo") && v.phase !== "intro" && !alive(v.players[me()]));
+  $("pad").classList.toggle("no", !puedo(v) && muestra?.phase !== "play"); $("pad").classList.toggle("fue", me() >= 0 && !HASH.has("solo") && v.phase !== "intro" && !alive(v.players[me()]));
 }
 function tied(v) { const names = v.players.flatMap((p, i) => (p.in ? [i === me() ? T("tú", "you") : room.seats[i].name] : [])), end = names.pop(); return T(`Otra vez: ${names.join(", ")} y ${end}`, `Again: ${names.join(", ")} and ${end}`); }
 /** Qué tan alto va en ese salto: mientras lo mantiene, crece. */
 function altura(j, t) { if (!j) return 0; const e = t - j.a, D = R.dura(j.h ?? Math.min(R.AGARRA, Math.max(0, e))), u = e / D; return u <= 0 || u >= 1 ? 0 : (0.6 + ((D - R.CORTO) / (R.LARGO - R.CORTO)) * 0.6) * 4 * u * (1 - u); }
 const tizne = new THREE.Color("#3a3246"), blanco = new THREE.Color("#ffffff");
 function move(dt, t, ms) {
-  const v = playing() ? room.view : null;
+  const v = muestra ?? (playing() ? room.view : null);
   guys.forEach((g, i) => {
-    const p = v?.players[i], own = i === me() && !HASH.has("solo"), sh = shadows[i]; g.hollin += ((g.vuelo || g.agua ? 1 : 0) - g.hollin) * Math.min(1, dt * (g.vuelo ? 9 : 2)); for (const m of g.piel) m.color.copy(blanco).lerp(tizne, g.hollin * 0.8);
+    const p = v?.players[i], own = i === me() && !HASH.has("solo") && !muestra, sh = shadows[i]; g.hollin += ((g.vuelo || g.agua ? 1 : 0) - g.hollin) * Math.min(1, dt * (g.vuelo ? 9 : 2)); for (const m of g.piel) m.color.copy(blanco).lerp(tizne, g.hollin * 0.8);
     if (g.vuelo) { // ¡Quemada! Sale disparada dando vueltas y cae al mar
       const f = g.vuelo; f.k = Math.min(1, f.k + dt / 1.55); const k = f.k; g.root.position.lerpVectors(f.de, f.to, k); g.root.position.y = f.de.y + (f.to.y - f.de.y) * k + Math.sin(Math.PI * Math.min(1, k * 1.02)) * 4.1; g.root.rotation.set(-k * 11, yaw, g.lado * k * 5); g.update(dt); sh.visible = false;
       if (ms > g.puff && k < 0.98) { g.puff = ms + 38; const c = a0.set(0, 0.5 * SIZE, 0).applyEuler(g.root.rotation).add(g.root.position).clone(); mundo.humo(c, 1, { size: 0.7, color: k < 0.35 ? "hollin" : "humo", up: 0.3, spread: 0.3, vida: 0.95, cerca: 0.12 }); mundo.dibujo("llama", c, { de: 0.55, a: 0.12, vida: 0.24, giro: 0, detras: false }); }
@@ -253,7 +274,7 @@ function move(dt, t, ms) {
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const v = playing() ? room.view : null, t = reloj(v, now());
-  script(); juicio(v, t); frameCamera(dt); if (!paused() || !v) move(dt, t, ms); gira(t, dt, ms); mundo.mueve(paused() ? 0 : dt, ms); sacri.pinta(dt); stage.pintar(dt);
+  entrada(v, t); script(); juicio(v, t); frameCamera(dt); if (!paused() || !v) move(dt, t, ms); gira(t, dt, ms); mundo.mueve(paused() ? 0 : dt, ms); sacri.pinta(dt); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------

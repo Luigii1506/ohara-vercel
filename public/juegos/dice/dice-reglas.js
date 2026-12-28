@@ -13,7 +13,9 @@
 //   places(s) → null, o [{ seat, place, score }] cuando terminó
 export const KEY = "dice", MIN = 2, MAX = 4;
 export const PASOS = 4; // 0 arriba · 1 izquierda · 2 derecha · 3 abajo
-const INTRO = 4200, OTRA = 3300, ANTES = 900, DESPUES = 2300, EMPATE = 4200, GRACIA = 450;
+/** La entrada: el barco, la capitana y un patrón de muestra (dice.js, `entrada`). Entre rondas de lo mismo es corta (`OTRA`). */
+export const INTRO = 10600;
+const OTRA = 3300, ANTES = 900, DESPUES = 2300, EMPATE = 4200, GRACIA = 450;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Fácil y Normal: el MISMO patrón crece; Difícil y Extremo: uno nuevo cada ronda. */

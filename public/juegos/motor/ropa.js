@@ -55,7 +55,7 @@ export const PIEZAS = [
   P("zoro_pantalon", "piernas", "Pantalón negro", "Black pants"),
   P("botas_negras", "pies", "Botas negras", "Black boots"),
   { id: "zoro_aretes", ranura: "orejas", es: "Aretes dorados", en: "Gold earrings", tipo: "codigo", hueso: "head" },
-  { id: "pelo_zoro", ranura: "pelo", es: "Pelo verde de picos", en: "Spiky green hair", tipo: "codigo", hueso: "head" },
+  { id: "zoro_bandana", ranura: "cabeza", es: "Bandana de Zoro", en: "Zoro's bandana", tipo: "codigo", hueso: "head" },
   { id: "zoro_espadas", ranura: "cadera", es: "Tres espadas", en: "Three swords", tipo: "codigo", hueso: "spine" }, // dos envainadas y la vaina de la que trae en la mano
   {
     id: "zoro_cicatriz_ojo", ranura: "cara", es: "Cicatriz del ojo", en: "Eye scar", tipo: "dibujo",
@@ -151,7 +151,7 @@ export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 export const TRAJES = {
   luffy: { es: "Luffy", en: "Luffy", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   buggy: { es: "Buggy", en: "Buggy", ropa: ["pelo_buggy", "buggy_maquillaje", "buggy_nariz", "buggy_camisa", "buggy_abrigo", "buggy_panuelo", "faja_amarilla", "buggy_pantalon", "buggy_zapatos"] },
-  zoro: { es: "Zoro", en: "Zoro", ropa: ["pelo_zoro", "zoro_cicatriz_ojo", "zoro_cicatriz", "zoro_bata", "faja_roja", "zoro_pantalon", "botas_negras", "zoro_aretes", "zoro_espadas"] },
+  zoro: { es: "Zoro", en: "Zoro", ropa: ["zoro_bandana", "zoro_cicatriz_ojo", "zoro_cicatriz", "zoro_bata", "faja_roja", "zoro_pantalon", "botas_negras", "zoro_aretes", "zoro_espadas"] },
   garp: { es: "Garp", en: "Garp", ropa: ["pelo_garp", "garp_cicatriz", "garp_traje", "garp_capa", "garp_cinturon", "garp_pantalon", "zapatos_cafes"] },
   ace: { es: "Ace", en: "Ace", ropa: ["pelo_ace", "ace_sombrero", "ace_pecas", "ace_collar", "garp_cinturon", "ace_short", "botas_negras"] },
   sabo: { es: "Sabo", en: "Sabo", ropa: ["pelo_sabo", "sabo_sombrero", "sabo_cicatriz", "garp_traje", "sabo_saco", "sabo_corbata", "garp_cinturon", "garp_pantalon", "botas_negras"] },

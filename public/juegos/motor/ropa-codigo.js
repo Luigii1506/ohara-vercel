@@ -20,9 +20,20 @@ export function junta(list) {
 const enCabeza = (az, el, k = 1) => { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return [Math.sin(a) * Math.cos(e) * 0.69 * k, HEAD[1] + Math.sin(e) * 0.54 * k, Math.cos(a) * Math.cos(e) * 0.6 * k]; };
 /** Casco de pelo: la parte de atrás y de arriba de la cabeza (deja libre la cara). */
 function casco(k = 1.045) { const g = new THREE.SphereGeometry(1, 40, 28), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), face = Math.min(1, Math.max(0, (z - 0.12) * 4)) * Math.min(1, Math.max(0, (0.62 - y) * 6)), low = Math.min(1, Math.max(0, (-0.35 - y) * 5)), f = k - Math.max(face, low) * 0.16; p.setXYZ(i, x * 0.69 * f, HEAD[1] + y * 0.54 * f, z * 0.6 * f); } g.computeVertexNormals(); return g; }
+/** Pelo liso: una cabeza un poco más grande recorrida hacia atrás y arriba; sale de la cara en una curva, sin orillas cuadradas. */
+const liso = (k, atras, sube, desde = 0) => new THREE.SphereGeometry(1, 48, 32, 0, 6.2832, desde, Math.PI - desde).scale(0.69 * k, 0.54 * k, 0.6 * k).translate(0, HEAD[1] + sube, -atras);
 /** Ala de sombrero: disco con grosor, `alza(ángulo)` = cuánto se levanta la orilla. */
 function ala(r0, r1, y, alza, hondo = 1) { const N = 56, M = 8, g = new THREE.BufferGeometry(), pos = [], idx = [], put = (side) => { const base = pos.length / 3; for (let i = 0; i <= M; i++) for (let j = 0; j < N; j++) { const a = (j / N) * 6.28319, k = i / M, r = r0 + (r1 - r0) * k; pos.push(Math.sin(a) * r, y + alza(a) * k * k + side * 0.022 * (1 - k * 0.5), Math.cos(a) * r * hondo); } for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = base + i * N + j, w = base + i * N + ((j + 1) % N); side > 0 ? idx.push(q, q + N, w, w, q + N, w + N) : idx.push(q, w, q + N, w, w + N, q + N); } return base + M * N; }, top = put(1), bot = put(-1); for (let j = 0; j < N; j++) { const a = top + j, b = top + ((j + 1) % N), c = bot + j, d = bot + ((j + 1) % N); idx.push(a, c, b, b, c, d); } g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
 const giraX = (g, a) => g.translate(0, -1.4, 0).rotateX(a).translate(0, 1.4, 0);
+
+/** Pañoleta amarrada atrás: la tela, la orilla, los pliegues, el nudo y sus dos puntas. Regresa cómo ponerle algo encima. */
+function panoleta(pon, color, linea) {
+  const t = -0.3, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), k = 1.075, cap = new THREE.SphereGeometry(1, 40, 22, 0, 6.2832, 0, 1.42).scale(0.69 * k, 0.54 * k, 0.6 * k).translate(0, HEAD[1], 0), a = 1.42, y = Math.cos(a) * 0.54 * k, r = Math.sin(a);
+  pon(gira(cap), color, 0.032); pon(gira(new THREE.TorusGeometry(1, 0.062, 10, 48).rotateX(Math.PI / 2).scale(0.69 * k * r, 1, 0.6 * k * r).translate(0, HEAD[1] + y, 0)), color, 0.022);
+  pon(gira(junta([-62, -24, 24, 62].map((x) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[180 + x * 0.12, 14], [180 + x * 0.5, 34], [180 + x * 0.9, 52], [180 + x * 1.15, 62]].map(([az, el]) => V(...enCabeza(az, el, k * 1.004)))), 16, 0.013, 6)))), linea, 0);
+  const z = -0.6 * k * r - 0.03, Y = HEAD[1] + y; pon(gira(junta([new THREE.SphereGeometry(0.13, 14, 10).scale(1, 1, 0.8).translate(0, Y, z), mechon([0.03, Y, z], [0.3, Y + 0.06, z - 0.22], [0.4, Y - 0.38, z - 0.3], 0.15, 0.3), mechon([-0.03, Y, z], [-0.26, Y + 0.16, z - 0.26], [-0.52, Y - 0.16, z - 0.36], 0.15, 0.3)])), color, 0.022);
+  return { gira, k };
+}
 
 export const CODIGO = {
   // ---------- Ace ----------
@@ -78,16 +89,13 @@ export const CODIGO = {
   },
   // ---------- Buscador de tesoros: la pañoleta del color de quien juega (desde arriba se sabe quién es quién) ----------
   panuelo_pirata(pon) {
-    const t = -0.3, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), k = 1.075, cap = new THREE.SphereGeometry(1, 40, 22, 0, 6.2832, 0, 1.42).scale(0.69 * k, 0.54 * k, 0.6 * k).translate(0, HEAD[1], 0), a = 1.42, y = Math.cos(a) * 0.54 * k, r = Math.sin(a);
-    pon(gira(cap), "jugador", 0.032); pon(gira(new THREE.TorusGeometry(1, 0.062, 10, 48).rotateX(Math.PI / 2).scale(0.69 * k * r, 1, 0.6 * k * r).translate(0, HEAD[1] + y, 0)), "jugador", 0.022);
-const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto), n = V(q[0] / 0.476, (q[1] - HEAD[1]) / 0.29, q[2] / 0.36).normalize(), z = V(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize(), m = new THREE.Matrix4().makeBasis(V(0, 0, 0).crossVectors(z, n), z, n).setPosition(...q); return g.applyMatrix4(m); }; // pegado a la tela, viendo para afuera
-    // La calavera (enfrente, arriba) y los pliegues que van al nudo
+    const { gira, k } = panoleta(pon, "jugador", "#2a1220");
+    const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto), n = V(q[0] / 0.476, (q[1] - HEAD[1]) / 0.29, q[2] / 0.36).normalize(), z = V(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize(), m = new THREE.Matrix4().makeBasis(V(0, 0, 0).crossVectors(z, n), z, n).setPosition(...q); return g.applyMatrix4(m); }; // pegado a la tela, viendo para afuera
+    // La calavera (enfrente, arriba)
     const hueso = (r) => [new THREE.CapsuleGeometry(0.034, 0.44, 4, 10), ...[-1, 1].flatMap((s) => [-1, 1].map((x) => new THREE.SphereGeometry(0.05, 10, 8).translate(x * 0.036, s * 0.25, 0)))].map((g) => g.scale(1, 1, 0.5).rotateZ(r).translate(0, -0.03, 0));
     pon(gira(junta([...hueso(1.05), ...hueso(-1.05)].map((g) => enDomo(g, 0, 33, 1.0)))), "#ffffff", 0.012);
     pon(gira(junta([new THREE.SphereGeometry(0.155, 20, 14).scale(1, 0.92, 0.42).translate(0, 0.03, 0.02), new THREE.CapsuleGeometry(0.06, 0.08, 4, 10).rotateZ(Math.PI / 2).scale(1, 1, 0.5).translate(0, -0.12, 0.02)].map((g) => enDomo(g, 0, 33)))), "#ffffff", 0.014);
     pon(gira(junta([-1, 1].map((x) => new THREE.SphereGeometry(0.042, 12, 8).scale(1, 1.12, 0.4).translate(x * 0.062, 0.02, 0.078)).concat(new THREE.SphereGeometry(0.018, 8, 6).scale(1, 1, 0.5).translate(0, -0.045, 0.08)).map((g) => enDomo(g, 0, 33)))), "#1b1720", 0);
-    pon(gira(junta([-62, -24, 24, 62].map((x) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[180 + x * 0.12, 14], [180 + x * 0.5, 34], [180 + x * 0.9, 52], [180 + x * 1.15, 62]].map(([az, el]) => V(...enCabeza(az, el, k * 1.004)))), 16, 0.013, 6)))), "#2a1220", 0);
-    const z = -0.6 * k * r - 0.03, Y = HEAD[1] + y; pon(gira(junta([new THREE.SphereGeometry(0.13, 14, 10).scale(1, 1, 0.8).translate(0, Y, z), mechon([0.03, Y, z], [0.3, Y + 0.06, z - 0.22], [0.4, Y - 0.38, z - 0.3], 0.15, 0.3), mechon([-0.03, Y, z], [-0.26, Y + 0.16, z - 0.26], [-0.52, Y - 0.16, z - 0.36], 0.15, 0.3)])), "jugador", 0.022);
   },
   // ---------- Nico Robin ----------
   pelo_robin(pon) {
@@ -112,16 +120,7 @@ const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto
   pelo_mr5(pon) { const list = [casco(1.045)]; for (let r = 0; r < 5; r++) { const n = [14, 13, 11, 8, 4][r], el = [6, 26, 45, 63, 80][r]; for (let i = 0; i < n; i++) { const az = r < 2 ? 62 + (i / (n - 1)) * 236 : (i / n) * 360 + r * 17; list.push(mechon(enCabeza(az, el, 0.97), enCabeza(az + 7, el + 4, 1.17), enCabeza(az + 3, el + 9, 1.31), 0.115, 0.95)); } } pon(junta(list), "#2a2430", 0.026); },
   mr5_lentes(pon) { for (const s of [-1, 1]) { const at = (g) => g.rotateY(s * 0.42).translate(s * 0.27, 1.12, 0.56); pon(at(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 30).rotateX(Math.PI / 2)), "#211c2b", 0.02); pon(at(new THREE.SphereGeometry(0.05, 10, 8).scale(1.5, 0.7, 0.3).rotateZ(0.6).translate(-0.07, 0.09, 0.035)), "#ffffff", 0); } pon(junta([new THREE.CylinderGeometry(0.024, 0.024, 0.2, 8).rotateZ(Math.PI / 2).translate(0, 1.14, 0.62)]), "#d9b05a", 0.012); },
   // ---------- Zoro ----------
-  pelo_zoro(pon) { // corto y de picos: los lados pegados a la cabeza, arriba parado y unos picos chicos en la frente
-    const lados = [casco(1.055)], arriba = [], azar = (i) => Math.sin(i * 12.9898) * 0.5;
-    for (let i = 0; i < 15; i++) { const az = 60 + i * (240 / 14); lados.push(mechon(enCabeza(az, -6, 1.0), enCabeza(az + 2, -20, 1.1), enCabeza(az + 5 * (i % 2 ? 1 : -1), -34 - (i % 2) * 6, 1.07), 0.105, 0.55, 0.75)); } // la nuca
-    for (const s of [-1, 1]) lados.push(mechon(enCabeza(s * 70, 36, 0.97), enCabeza(s * 68, 8, 1.09), enCabeza(s * 62, -22, 1.05), 0.2, 0.42, 0.62), mechon(enCabeza(s * 84, 16, 0.98), enCabeza(s * 80, -6, 1.08), enCabeza(s * 72, -34, 1.05), 0.17, 0.45, 0.7)); // patillas
-    // Cada pico sale de la cabeza y se va para arriba y un poco hacia atrás
-    const pico = (az, el, largo, r, i) => { const a = enCabeza(az, el, 0.93), n = V(a[0] / 0.476, (a[1] - HEAD[1]) / 0.29, a[2] / 0.36).normalize(), d = n.clone().add(V(azar(i) * 0.5, 0.42, -0.42 + azar(i + 7) * 0.35)).normalize(); return mechon(a, [a[0] + n.x * largo * 0.5, a[1] + n.y * largo * 0.5 + 0.02, a[2] + n.z * largo * 0.5], [a[0] + d.x * largo, a[1] + d.y * largo, a[2] + d.z * largo], r, 0.85, 0.8); };
-    let k = 0; for (const [n, el, largo, r, giro] of [[12, 18, 0.27, 0.15, 0], [11, 37, 0.32, 0.17, 14], [8, 56, 0.35, 0.185, 5], [4, 75, 0.36, 0.19, 32]]) for (let i = 0; i < n; i++) { const az = ((i / n) * 360 + giro) % 360, frente = Math.min(az, 360 - az); if (el < 30 && frente < 50) continue; if (el < 45 && frente < 30) continue; arriba.push(pico(az, el, largo * (1 + azar(++k) * 0.3), r, k)); }
-    for (const [az, to, el, r] of [[-40, -50, 27, 0.1], [-26, -31, 22, 0.115], [-11, -17, 29, 0.105], [3, 0, 21, 0.12], [17, 21, 29, 0.105], [30, 37, 22, 0.115], [43, 52, 28, 0.1]]) arriba.push(mechon(enCabeza(az, 50, 0.96), enCabeza((az + to) / 2, 42, 1.2), enCabeza(to, el, 1.1), r, 0.8, 0.7)); // la frente
-    pon(junta(lados), "#3f9f54", 0.028); pon(junta(arriba), "#62c96d", 0.028);
-  },
+  zoro_bandana(pon) { const { gira } = panoleta(pon, "#23463a", "#0f1f1a"); pon(gira(liso(1.03, 0.055, 0.045, 1.5)), "#4fb560", 0.024); }, // su bandana de pelear, con el pelo corto y liso asomando atrás
   zoro_aretes(pon) { for (const d of [-0.075, 0, 0.075]) { const [x, , z] = enCabeza(92, -8, 1.02); pon(new THREE.CapsuleGeometry(0.026, 0.12, 6, 12).translate(x, 0.93, z + d), "#ffcf4a", 0.014); } },
   zoro_espadas(pon) { // en la cintura: Wado (blanca) y Kitetsu (roja) envainadas, y la vaina morada de Enma, que trae en la mano
     const pone = (g, i) => g.rotateX(1.2 - i * 0.05).rotateY(0.34 + i * 0.06).translate(0.53 + i * 0.1, 0.12 - i * 0.075, 0.24 - i * 0.05); // el mango hacia adelante, la punta hacia atrás y abajo
@@ -143,9 +142,10 @@ const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto
   },
   mihawk_cruz(pon) { const at = (g) => g.rotateX(-0.12).translate(0, 0.33, 0.335); pon(at(junta([new THREE.BoxGeometry(0.052, 0.23, 0.04), new THREE.BoxGeometry(0.15, 0.05, 0.04).translate(0, 0.035, 0)])), "#ffd052", 0.014); const l = []; for (let i = 0; i <= 14; i++) { const a = -0.95 + (i / 14) * 1.9; l.push(V(Math.sin(a) * 0.29, 0.5 - Math.cos(a) * 0.05 + Math.abs(a) * 0.05, Math.cos(a) * 0.29 + 0.03)); } pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l), 26, 0.015, 6), "#ffd052", 0); },
   // ---------- Shanks ----------
-  pelo_shanks(pon) {
-    const list = [casco(1.05)]; for (const [az, w] of [[64, 1], [88, 0], [112, 1], [140, 0], [168, 1], [-164, 0], [-138, 1], [-112, 0], [-88, 1], [-64, 0]]) list.push(mechon(enCabeza(az, 2, 0.98), enCabeza(az + (w ? 5 : -5), -26, 1.2), enCabeza(az + (w ? 12 : -12), -50, 1.12), 0.175));
-    for (const [az, m, to] of [[-10, -36, -56], [-4, -24, -40], [6, 20, 38], [12, 36, 56], [2, -8, -20], [6, 8, 18], [-30, -52, -70], [30, 52, 70]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 40, 1.17), enCabeza(to, 14, 1.1), 0.125));
+  pelo_shanks(pon) { // sin patillas: los lados acaban arriba de la oreja y las mejillas quedan libres
+    const list = [liso(1.06, 0.1, 0.07)]; for (const [az, w] of [[104, 0], [126, 1], [150, 0], [174, 1], [-162, 0], [-138, 1], [-114, 0]]) list.push(mechon(enCabeza(az, 0, 0.98), enCabeza(az + (w ? 4 : -4), -22, 1.14), enCabeza(az + (w ? 9 : -9), -42, 1.07), 0.17));
+    for (const s of [-1, 1]) for (const [az, m, to, el] of [[60, 68, 74, 6], [80, 90, 97, -14]]) list.push(mechon(enCabeza(s * az, 52, 0.98), enCabeza(s * m, 26, 1.13), enCabeza(s * to, el, 1.06), 0.15));
+    for (const [az, m, to] of [[-10, -36, -56], [-4, -24, -40], [6, 20, 38], [12, 36, 56], [2, -8, -20], [6, 8, 18]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 40, 1.17), enCabeza(to, 14, 1.1), 0.125));
     pon(junta(list), "#d9342c", 0.028);
   },
 };

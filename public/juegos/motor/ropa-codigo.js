@@ -128,6 +128,49 @@ export const CODIGO = {
     const mango = (i, tela, rombo) => { pon(pone(new THREE.CylinderGeometry(0.125, 0.125, 0.04, 24).scale(1, 1, 0.82).translate(0, 0, 0), i), "#ffcf4a", 0.018); pon(pone(new THREE.CapsuleGeometry(0.054, 0.3, 8, 14).translate(0, 0.2, 0), i), tela, 0.02); pon(pone(junta([0, 1, 2].map((k) => new THREE.OctahedronGeometry(0.045).scale(0.8, 1, 1.35).translate(0, 0.1 + k * 0.1, 0))), i), rombo, 0); pon(pone(new THREE.CylinderGeometry(0.06, 0.056, 0.05, 14).translate(0, 0.4, 0), i), "#ffcf4a", 0.012); };
     vaina(0, "#fbf7ff"); mango(0, "#fbf7ff", "#b9b2d6"); vaina(1, "#c8263a"); mango(1, "#c8263a", "#2b1420"); vaina(2, "#6a45a8");
   },
+  // ---------- Enel (sin patillas y sin barba: el gorro le tapa todo el pelo) ----------
+  enel_gorro(pon) {
+    const k = 1.045, t = -0.24, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), a = 1.3, y = Math.cos(a) * 0.54 * k, r = Math.sin(a), dome = new THREE.SphereGeometry(1, 44, 26, 0, 6.2832, 0, a), p = dome.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), u = p.getY(i), z = p.getZ(i), atras = Math.max(0, -z) * u * 0.08; p.setXYZ(i, x * 0.69 * k, HEAD[1] + u * 0.54 * k * 1.03, z * 0.6 * k - atras); } dome.computeVertexNormals(); pon(gira(dome), "#eef0fa", 0.032);
+    pon(gira(new THREE.TorusGeometry(1, 0.03, 12, 56).rotateX(Math.PI / 2).scale(0.69 * k * r, 1.9, 0.6 * k * r).translate(0, HEAD[1] + y, 0)), "#d9deef", 0.022);
+    // Las costuras de la tela, de la frente a la nuca
+    pon(gira(junta([-46, -16, 16, 46].map((x) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([14, 38, 62, 84].map((el) => V(...enCabeza(x, el, k * 1.012)))), 18, 0.011, 6)))), "#a9b1cc", 0);
+    // Tantito pelo rubio, solo en la nuca (nada a los lados de la cara)
+    pon(junta([128, 145, 163, 180, -163, -145, -128].map((az, i) => mechon(enCabeza(az, 16, 0.95), enCabeza(az, -6, 1.07), enCabeza(az + (i % 2 ? 4 : -4), -30, 1.0), 0.12, 0.45))), "#f3dc8c", 0.02);
+  },
+  enel_orejas(pon) { // los lóbulos larguísimos que le caen hasta el pecho, con su pieza dorada
+    const piel = [], oro = [];
+    for (const s of [-1, 1]) {
+      const c = new THREE.CatmullRomCurve3([[0.71, 1.0, 0.1], [0.765, 0.88, 0.17], [0.7, 0.68, 0.33], [0.57, 0.5, 0.44], [0.47, 0.34, 0.47]].map(([x, y, z]) => V(s * x, y, z)));
+      piel.push(new THREE.SphereGeometry(0.115, 16, 12).scale(0.55, 1.15, 0.9).translate(s * 0.7, 1.05, 0.06), new THREE.TubeGeometry(c, 30, 0.034, 10));
+      oro.push(new THREE.BoxGeometry(0.125, 0.125, 0.06).rotateZ(0.785).translate(s * 0.465, 0.24, 0.475), new THREE.CylinderGeometry(0.048, 0.048, 0.05, 14).translate(s * 0.467, 0.345, 0.47));
+    }
+    pon(junta(piel), "#ffd3c4", 0.018); pon(junta(oro), "#ffc93c", 0.018);
+  },
+  enel_tambores(pon) { // el aro de su espalda con los cuatro tambores y su tomoe
+    const Z = -0.6, Y = 1.0, R = 1.14, arco = [V(0.08, 0.36, -0.27), V(0.5, 0.34, -0.5), V(0.95, 0.56, Z)]; for (let i = 0; i <= 30; i++) { const a = -0.08 + (i / 30) * (Math.PI + 0.16); arco.push(V(Math.cos(a) * R, Y + Math.sin(a) * R * 0.94, Z)); } arco.push(V(-0.95, 0.56, Z), V(-0.5, 0.34, -0.5), V(-0.08, 0.36, -0.27));
+    pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arco), 90, 0.034, 8), "#ffc93c", 0.018);
+    const madera = [], oro = [], piel = [], tinta = [];
+    for (const g of [16, 62, 118, 164]) {
+      const a = (g * Math.PI) / 180, x = Math.cos(a) * R, y = Y + Math.sin(a) * R * 0.94, at = (q) => q.rotateX(-0.1).rotateY(x * -0.1).translate(x, y, Z + 0.06);
+      madera.push(at(new THREE.CylinderGeometry(0.285, 0.285, 0.26, 32).rotateX(Math.PI / 2))); for (const z of [-0.12, 0.12]) oro.push(at(new THREE.TorusGeometry(0.29, 0.03, 8, 32).translate(0, 0, z)));
+      for (let i = 0; i < 12; i++) { const b = (i / 12) * 6.283; oro.push(at(new THREE.SphereGeometry(0.018, 6, 5).translate(Math.cos(b) * 0.292, Math.sin(b) * 0.292, 0.06))); }
+      piel.push(at(new THREE.CylinderGeometry(0.262, 0.262, 0.03, 32).rotateX(Math.PI / 2).translate(0, 0, 0.135)));
+      for (let n = 0; n < 3; n++) for (let i = 0; i < 16; i++) { const k = i / 15, b = (n / 3) * 6.283 + a - k * 2.05, d = 0.105 + k * 0.088; tinta.push(at(new THREE.CircleGeometry(0.066 * (1 - k) ** 0.75 + 0.006, 14).translate(Math.cos(b) * d, Math.sin(b) * d, 0.166 + n * 0.0006))); }
+    }
+    pon(junta(madera), "#9c4a34", 0.026); pon(junta(oro), "#ffc93c", 0.014); pon(junta(piel), "#fff3d6", 0); pon(junta(tinta), "#241a2c", 0);
+  },
+  enel_brazo(pon) { pon(junta([0.012, 0.055, 0.098].map((d) => new THREE.TorusGeometry(0.098, 0.028, 8, 20).rotateX(Math.PI / 2).rotateZ(0.75).translate(0.43 + d * 0.72, 0.31 - d * 0.72, 0))), "#ffc93c", 0.014); },
+  enel_brazo_d(pon) { pon(junta([0.012, 0.055, 0.098].map((d) => new THREE.TorusGeometry(0.098, 0.028, 8, 20).rotateX(Math.PI / 2).rotateZ(-0.75).translate(-0.43 - d * 0.72, 0.31 - d * 0.72, 0))), "#ffc93c", 0.014); },
+  enel_faja(pon) { // la tela azul cielo, amarrada a la cintura y cayendo enfrente
+    pon(junta([0.17, 0.1].map((y, i) => new THREE.TorusGeometry(1, 0.062, 10, 44).rotateX(Math.PI / 2).scale(0.37 + i * 0.03, 1, 0.33 + i * 0.03).rotateZ(i ? -0.08 : 0.07).translate(0, y, 0))), "#8dbbf2", 0.022);
+    pon(junta([new THREE.SphereGeometry(0.095, 14, 10).scale(1, 0.9, 0.8).translate(0.13, 0.11, 0.37), mechon([0.12, 0.1, 0.38], [0.22, -0.06, 0.52], [0.12, -0.33, 0.46], 0.105, 0.35), mechon([0.15, 0.1, 0.38], [0.36, 0, 0.48], [0.36, -0.24, 0.45], 0.085, 0.35)]), "#6fa3e8", 0.02);
+  },
+  // ---------- Isla del Cielo: las alitas de la espalda ----------
+  alas_cielo(pon) {
+    const list = []; for (const s of [-1, 1]) for (const [x, y, r] of [[0.66, 0.96, 0.2], [0.86, 0.72, 0.19], [0.84, 0.45, 0.165], [0.66, 0.26, 0.13]]) list.push(mechon([s * 0.13, 0.44, -0.27], [s * x * 0.8, 0.42 + (y - 0.42) * 0.75, -0.44], [s * x, y, -0.4], r, 0.5));
+    pon(junta(list), "#ffffff", 0.024);
+  },
   // ---------- Mihawk ----------
   pelo_mihawk(pon) {
     const list = [casco(1.045)]; for (const [az, w] of [[66, 0], [90, 1], [116, 0], [144, 1], [172, 0], [-160, 1], [-132, 0], [-108, 1], [-84, 0], [-64, 1]]) list.push(mechon(enCabeza(az, 0, 0.98), enCabeza(az + (w ? 4 : -4), -22, 1.14), enCabeza(az + (w ? 9 : -9), -44, 1.05), 0.15));

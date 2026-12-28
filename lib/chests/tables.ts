@@ -3,6 +3,7 @@ import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { newCode } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
+import { mantraDeck } from "@/lib/chests/mantra";
 import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
@@ -48,10 +49,12 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 }
 
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
-const rulesOf = (options: GameOptions, game: string): RoomRules => {
+const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "carta" || game === "bombas" ? options[game] : {}) };
-  return { options: hasKamikaze(game) ? { ...own, sac: options.kamikaze[game] } : own, auto: options.dice.auto };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "carta" || game === "mantra" || game === "bombas" ? options[game] : {}) };
+  // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
+  const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
+  return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}) }, auto: options.dice.auto };
 };
 type Ruled = Pick<GameTable, "game" | "level" | "own">;
 const currentRules = async (table: Ruled) => rulesOf(withOwn(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table), table.game);
@@ -92,7 +95,11 @@ export async function arm(table: GameTable, seats: Seat[]) {
 /** Cambiaron las reglas en Studio: valen para la mesa que está esperando (la que ya empezó sigue con las suyas). */
 export async function applyOptions(options: GameOptions) {
   const open = await prisma.gameTable.findMany({ where: { status: "WAITING" }, select: { key: true, game: true, level: true, own: true } });
-  for (const table of open) if (!isSolo(table)) await setRoomRules(table.key, rulesOf(withOwn(options, table), table.game)).catch((error) => console.error("[juegos] reglas", error)); // al empezar se vuelven a mandar
+  for (const table of open)
+    if (!isSolo(table))
+      await rulesOf(withOwn(options, table), table.game)
+        .then((rules) => setRoomRules(table.key, rules))
+        .catch((error) => console.error("[juegos] reglas", error)); // al empezar se vuelven a mandar
 }
 
 /** Cambiaron las reglas de una mesa que espera: se le dicen a su sala. Al empezar se vuelven a mandar. */

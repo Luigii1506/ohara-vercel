@@ -4,7 +4,7 @@ import { ChestError } from "@/lib/chests/errors";
 import { createPlay, goodFicha } from "@/lib/chests/fichas";
 import { chestsOnAir } from "@/lib/chests/obs";
 import { gamesOnline } from "@/lib/chests/onair";
-import { payPlays } from "@/lib/chests/pay";
+import { payPlays, soloBerries } from "@/lib/chests/pay";
 import { readSala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { soloDone } from "@/lib/chests/sala";
@@ -184,7 +184,8 @@ export async function openPlay(rawCode: unknown) {
   // Antes de empezar se enseña la dificultad que tendrá; ya empezada, la suya.
   const level = play.status === "READY" ? (await optionsOfPlay(play)).levels.cofres : chestSetupOf(play).level;
   // Para decirle al final cuántos Berries le dio: [por cofre, máximo]; null = esta partida no da.
-  const berries = givesBerries(play.source) && berriesFor("cofres", settings.berries.cofres, { place: null, keys: 1 }) ? settings.berries.cofres : null;
+  const list = givesBerries(play.source) ? await soloBerries(play, "cofres") : [];
+  const berries = berriesFor("cofres", list, { place: null, keys: 1 }) ? list : null;
   return { name: play.name, status: play.status, log: fullLog(play), model: settings.model, level, count: chestCount(level), berries, paid: play.berries };
 }
 

@@ -689,6 +689,16 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   25 s sin señal = «se salió», 3 min más se le guarda su lugar.
 - **Muchas mesas listas desde antes** (`lib/chests/plan.ts`, `ChestGameSettings.sala`): juego + cuántas personas + dificultad. Solo la primera es una
   `GameTable` `WAITING`; las demás se calculan. La lista se repite y se queda para otro live. **Se juega UNA a la vez** (para el stream); ↑ = esa sigue.
+- **Manejar las mesas** (dueño 2026-12-27: «mover personas de lobby en lobby, eliminar gente… una forma sencilla»; `SalaPanel`, `MesaDrawer`,
+  `PersonDrawer`; todas las mesas con la misma forma y lo que se hace con la gente = `components/juegos/studio/spots.ts`). Igual en la que se llena, las que
+  siguen y los juegos rápidos; ya empezada, no. Cada cosa avisa con «Deshacer» (el aviso FLOTA: si empuja la página, el siguiente toque cae en otro botón).
+  - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera, aunque no tenga fichas (juega de regalo) · **arrastrar** = pasarla a otra mesa; encima de
+    alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Sacarlo de todas»
+    (`Sala.rest`: conserva sus fichas y ninguna mesa lo toma hasta «Regresarlo a la fila» o cerrar la sala).
+  - **«Cambiar»** = todo lo de esa mesa, se guarda solo: juego, para cuántos, dificultad, lo propio del juego (cartas, rondas, corazones, cómo se maneja el
+    tren), Kamikaze, empieza sola, Berries, premio y «Los llena la fila | Solo entra quien yo ponga». Lo que cambie va en `own` (`MesaOwn`,
+    `optionsOfMesa`); lo demás sigue a Juegos → Reglas. Se queda para cuando esa mesa se repita. Un premio puesto en una que todavía no se llena queda
+    apartado (`HELD` sin `tableId`).
 - **Juego rápido** (`quickGame`): fuera de la lista y sin mover a nadie más. «Tú eliges» o «Los más rápidos» («¿Quién juega?» sale en los teléfonos y en el
   stream). Gasta ficha y da Berries; apagando «Gasta ficha» es regalo: conserva su ficha y su lugar, sin Berries, y sirve para quien no tiene fichas.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale

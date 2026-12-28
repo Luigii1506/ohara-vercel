@@ -2,25 +2,25 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Minus, Plus, UserMinus, Zap } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Minus, Plus, RotateCcw, UserMinus, X, Zap } from "lucide-react";
 import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
 import { chestApi, dayLabel, errorText, score, sinceLabel } from "@/components/juegos/studio/shared";
+import { gameName, moves, roomIn, spotName, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
-import { StudioBadge, StudioBanner, StudioButton, StudioIconButton } from "@/components/studio/ui";
+import { STUDIO_FOCUS, StudioBadge, StudioBanner, StudioButton, StudioIconButton } from "@/components/studio/ui";
 import type { PersonBoard, PersonFicha } from "@/lib/chests/people";
-import { GAMES, type GameKey } from "@/lib/chests/rules";
+import { GAMES } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
 const LEVEL = ["", "VIP", "Yonko", "Rey de los Piratas"];
-type Spot = { ref: string; number: number; game: GameKey; test?: boolean };
 
 /**
- * Una persona de los juegos (dueño 2026-12-27): lo que se hace con ella en pleno live (juego rápido, cambiarla o quitarla de su mesa), sus
+ * Una persona de los juegos (dueño 2026-12-27): lo que se hace con ella en pleno live (en qué mesa va, sacarla, juego rápido), sus
  * fichas y qué pasó con cada una. Se abre tocando su nombre en la sala, en los resultados o en Personas.
  */
-export function PersonDrawer({ id, sala, onQuick, onClose, onChange }: { id: number | null; /** Con la sala enfrente salen sus mesas. */ sala?: SalaState; onQuick?: (id: number) => void; onClose: () => void; onChange?: () => void }) {
+export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange }: { id: number | null; /** Se soltó encima de esta mesa, que está llena: falta decir en lugar de quién. */ into?: string | null; /** Con la sala enfrente salen sus mesas. */ sala?: SalaState; onQuick?: (id: number) => void; onClose: () => void; onChange?: () => void }) {
   const [data, setData] = useState<PersonBoard | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,68 +59,57 @@ export function PersonDrawer({ id, sala, onQuick, onClose, onChange }: { id: num
       await chestApi("", { op: "ficha_back", ids: [ficha] });
       return { text: "Ya tiene su ficha de regreso." };
     });
-  /** Lo que mueve la sala cierra el cajón: el resultado se ve ahí. */
-  const move = async (body: Record<string, unknown>, text: string, undo?: Record<string, unknown>) => {
-    if (!sala) return;
-    setBusy(true);
-    const ok = await sala.act(body, { text, undo });
-    setBusy(false);
-    if (ok) onClose();
-    else setError("No se pudo mover. Revisa la mesa e intenta otra vez.");
+  /** Lo que mueve la sala cierra el cajón: el resultado se ve ahí, con «Deshacer». */
+  const move = async (run: (to: ReturnType<typeof moves>) => Promise<unknown>) => {
+    if (sala && (await run(moves(sala)))) onClose();
   };
 
   const person = data?.person ?? null;
-  const name = person ? `@${person.name}` : "…";
-  const board = sala?.board ?? null;
-  const waiting: (Spot & { in: boolean })[] = board ? [...board.waiting.map((t) => ({ ref: t.ref, number: t.number, game: t.game, in: t.seats.some((s) => s.customerId === id) })), ...board.next.map((m) => ({ ref: m.id, number: m.number, game: m.game, in: m.people.some((p) => p.customerId === id) }))] : [];
+    const board = sala?.board ?? null;
+  const turn = board?.line.find((t) => t.customerId === id);
+  const spots = spotsOf(board);
   const playing = board?.playing.find((t) => t.seats.some((s) => s.customerId === id));
-  const mine = waiting.find((s) => s.in);
-  const others = waiting.filter((s) => !s.in).slice(0, 8);
-  const where = (s: Spot) => `Mesa ${s.number} · ${GAMES[s.game].name.es}`;
+  const mine = spots.find((s) => s.people.some((p) => p.customerId === id)) ?? null;
+  // La fila ya sabe cómo se llama: no hay que esperar su historial para moverlo.
+  const known = person?.name ?? turn?.name ?? mine?.people.find((p) => p.customerId === id)?.name;
+  const who = id !== null && known ? { customerId: id, name: known } : null;
 
   return (
     <DrawerFrame
       open={id !== null}
       onClose={onClose}
-      lead={<Avatar url={person?.avatarUrl ?? null} name={person?.name ?? ""} size={44} />}
+      lead={<Avatar url={person?.avatarUrl ?? turn?.avatarUrl ?? null} name={known ?? ""} size={44} />}
       title={
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="truncate">{name}</span>
+          <span className="truncate">{known ? `@${known}` : "…"}</span>
           {person ? (
             <span className="flex flex-wrap items-center gap-1.5">
               {person.level ? <StudioBadge tone="gold">{LEVEL[person.level]}</StudioBadge> : null}
               <StudioBadge tone={playing ? "live" : person.here ? "success" : "neutral"}>{playing ? "Jugando" : person.here ? "Adentro" : "No está en la sala"}</StudioBadge>
-              {mine ? <StudioBadge tone="gold">{where(mine)}</StudioBadge> : null}
+              {turn?.rest ? <StudioBadge tone="warning">Fuera de la fila</StudioBadge> : null}
             </span>
           ) : null}
         </span>
       }
     >
-      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
-      {sala && id !== null && !playing ? (
+      {error || sala?.error ? <StudioBanner tone="danger">{error ?? sala?.error}</StudioBanner> : null}
+      {sala && who && !playing ? (
         <div className="flex flex-col gap-3">
+          {spots.length ? <Tables key={`${who.customerId}-${into}`} spots={spots} mine={mine} into={into} busy={sala.busy} onPut={(to, instead) => void move((m) => m.put(who, to, { from: mine, instead }))} onKick={() => mine && void move((m) => m.kick({ ...who, fixed: mine.people.find((p) => p.customerId === id)?.fixed }, mine))} /> : null}
           <div className="grid gap-2 sm:grid-cols-2">
-            <StudioButton size="lg" disabled={busy} onClick={() => onQuick?.(id)}>
+            <StudioButton size="lg" disabled={sala.busy} onClick={() => onQuick?.(who.customerId)}>
               <Zap className="h-4 w-4" /> Juego rápido
             </StudioButton>
-            {mine ? (
-              <StudioButton size="lg" disabled={busy} onClick={() => void move({ op: "out", ref: mine.ref, customerId: id }, `${name} salió de la Mesa ${mine.number}: pasa a la que sigue.`, { op: "out", ref: mine.ref, customerId: id, back: true })}>
-                <UserMinus className="h-4 w-4" /> Quitar de la Mesa {mine.number}
+            {turn?.rest ? (
+              <StudioButton size="lg" disabled={sala.busy} onClick={() => void move((m) => m.rest(who, false))}>
+                <RotateCcw className="h-4 w-4" /> Regresarlo a la fila
+              </StudioButton>
+            ) : turn || mine ? (
+              <StudioButton size="lg" disabled={sala.busy} title="Conserva sus fichas. Vuelve cuando tú lo regreses." onClick={() => void move((m) => m.rest(who, true))}>
+                <UserMinus className="h-4 w-4" /> Sacarlo de todas
               </StudioButton>
             ) : null}
           </div>
-          {others.length ? (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-st-text">{mine ? "Pasarlo a" : "Ponerlo en"}</span>
-              <div className="flex flex-wrap gap-1.5">
-                {others.map((s) => (
-                  <StudioButton key={s.ref} size="sm" disabled={busy} onClick={() => void move({ op: "put", ref: s.ref, customerId: id }, `${name} va en la Mesa ${s.number}.`)}>
-                    {where(s)}
-                  </StudioButton>
-                ))}
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
@@ -203,6 +192,56 @@ export function PersonDrawer({ id, sala, onQuick, onClose, onChange }: { id: num
         <div className="h-48 animate-pulse rounded-st-md bg-st-muted" />
       )}
     </DrawerFrame>
+  );
+}
+
+/** En qué mesa va: tocar otra lo pasa ahí. Si está llena se elige en lugar de quién. */
+function Tables({ spots, mine, into, busy, onPut, onKick }: { spots: Spot[]; mine: Spot | null; into: string | null; busy: boolean; onPut: (to: Spot, instead?: SpotPerson) => void; onKick: () => void }) {
+  const [full, setFull] = useState<string | null>(into);
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-[13px] font-medium text-st-text">{mine ? "Está en esta mesa. Toca otra para pasarlo" : "¿En qué mesa lo pones?"}</h3>
+      <ul className="flex flex-col gap-1.5">
+        {spots.map((s) => {
+          const here = s === mine;
+          const free = roomIn(s);
+          const open = full === s.ref && !here && !free;
+          return (
+            <li key={`${s.ref}-${s.number}`} className={cn("flex flex-col rounded-st border", here || open ? "border-st-gold bg-st-gold-soft" : "border-st-border bg-st-surface")}>
+              <div className="flex items-center gap-1 pr-1.5">
+                <button type="button" disabled={busy || here} aria-expanded={free || here ? undefined : open} onClick={() => (free ? onPut(s) : setFull(open ? null : s.ref))} className={cn("flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-st px-3 py-1.5 text-left", !here && "hover:bg-st-hover", STUDIO_FOCUS)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={GAMES[s.game].cover} alt="" className="h-8 w-8 shrink-0 rounded-st-sm bg-st-muted object-cover" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium text-st-ink">{`${s.kind === "quick" ? "Rápido" : spotName(s)} · ${gameName(s.game)}`}</span>
+                    <span className="truncate text-xs text-st-subtle">{free ? `${free === 1 ? "Queda 1 lugar" : `Quedan ${free} lugares`}` : "Llena"}</span>
+                  </span>
+                  {here ? <Check className="h-5 w-5 shrink-0 text-st-gold-ink" aria-label="Está aquí" /> : <ChevronRight className={cn("h-4 w-4 shrink-0 text-st-faint transition-transform", open && "rotate-90")} aria-hidden />}
+                </button>
+                {here ? (
+                  <StudioButton size="sm" disabled={busy} onClick={onKick}>
+                    <X className="h-3.5 w-3.5" /> Quitar
+                  </StudioButton>
+                ) : null}
+              </div>
+              {open ? (
+                <div className="flex flex-col gap-1.5 px-3 pb-3">
+                  <span className="text-xs text-st-text">{mine ? "¿Con quién cambia de lugar?" : "¿En lugar de quién?"}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {s.people.map((p) => (
+                      <StudioButton key={p.customerId} disabled={busy} className="max-w-full pl-2" onClick={() => onPut(s, p)}>
+                        <Avatar url={p.avatarUrl} name={p.name} size={22} />
+                        <span className="truncate">@{p.name}</span>
+                      </StudioButton>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -112,14 +112,15 @@ const BY_PLACE = [50, 25, 15, 10];
 const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, bombas: BY_PLACE, coliseo: [50, 25], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
+const readAmounts = (game: GameKey, raw: unknown) =>
+  DEFAULT_BERRIES[game].map((base, i) => {
+    const n = Array.isArray(raw) ? (raw as unknown[])[i] : undefined;
+    return typeof n === "number" && Number.isFinite(n) ? Math.min(MAX_BERRIES, Math.max(0, Math.trunc(n))) : base;
+  });
 export function readBerries(raw: unknown): GameBerries {
   const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const saved = all.v === BERRIES_V ? all : {};
-  const read = (game: GameKey) =>
-    DEFAULT_BERRIES[game].map((base, i) => {
-      const n = Array.isArray(saved[game]) ? (saved[game] as unknown[])[i] : undefined;
-      return typeof n === "number" && Number.isFinite(n) ? Math.min(MAX_BERRIES, Math.max(0, Math.trunc(n))) : base;
-    });
+  const read = (game: GameKey) => readAmounts(game, saved[game]);
   return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), bombas: read("bombas"), coliseo: read("coliseo"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
@@ -375,6 +376,52 @@ export function readOptions(raw: unknown): GameOptions {
     bombas: { gana: bombas.gana === 1 || bombas.gana === 3 ? bombas.gana : 2 },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true },
+  };
+}
+
+/**
+ * Lo que UNA mesa tiene distinto a las reglas de siempre (dueño 2026-12-27: «toda la configuración… que pueda modificar de ese juego»). Lo que
+ * no está = como en Juegos → Reglas. La dificultad va aparte (`level`).
+ */
+export type MesaOwn = {
+  /** Solo entra quien el dueño ponga: la fila no llena los lugares libres. */
+  manual?: true;
+  /** Empieza sola cuando ya están todos. */
+  auto?: boolean;
+  lives?: 1 | 2 | 3;
+  cartas?: 1 | 2 | 3;
+  gana?: 1 | 2 | 3;
+  mode?: TrenMode;
+  kamikaze?: Kamikaze;
+  berries?: number[];
+};
+const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? value : undefined);
+/** Solo lo que ese juego entiende. */
+export function readOwn(game: GameKey, raw: unknown): MesaOwn {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const own: MesaOwn = {
+    manual: r.manual === true ? true : undefined,
+    auto: isTableGame(game) && typeof r.auto === "boolean" ? r.auto : undefined,
+    lives: game === "dice" ? three(r.lives) : undefined,
+    cartas: game === "carta" ? three(r.cartas) : undefined,
+    gana: game === "bombas" || game === "coliseo" ? three(r.gana) : undefined,
+    mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
+    kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
+    berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
+  };
+  return Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)) as MesaOwn;
+}
+/** Cómo se juega en esa mesa: las reglas de siempre con lo suyo encima. */
+export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel | null, own: MesaOwn): GameOptions {
+  const mode = own.mode ? { ...base, tren: { ...base.tren, mode: own.mode } } : base;
+  const options = level === null ? mode : withLevel(game, mode, level);
+  return {
+    ...options,
+    dice: { ...options.dice, lives: own.lives ?? options.dice.lives, auto: own.auto ?? options.dice.auto },
+    carta: own.cartas ? { cartas: own.cartas } : options.carta,
+    bombas: game === "bombas" && own.gana ? { gana: own.gana } : options.bombas,
+    coliseo: game === "coliseo" && own.gana ? { gana: own.gana } : options.coliseo,
+    kamikaze: own.kamikaze && hasKamikaze(game) ? { ...options.kamikaze, [game]: own.kamikaze } : options.kamikaze,
   };
 }
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */

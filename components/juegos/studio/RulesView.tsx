@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Check, Heart, Play } from "lucide-react";
+import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
@@ -264,17 +265,6 @@ function Option({ active, title, hint, image, onClick }: { active: boolean; titl
 }
 
 type Save = (patch: Partial<ChestSettings>) => Promise<void>;
-
-/** Lo que se escribe se guarda al dejar de escribir. */
-function useLater(value: string, saved: string, save: () => void) {
-  const latest = useRef(save);
-  latest.current = save;
-  useEffect(() => {
-    if (value === saved) return;
-    const timer = window.setTimeout(() => latest.current(), 700);
-    return () => window.clearTimeout(timer);
-  }, [value, saved]);
-}
 
 /** Si el juego tiene el botón «Sacrificio» y a los cuántos segundos se prende (dueño 2026-12-26). */
 function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: ChestSettings; save: Save }) {

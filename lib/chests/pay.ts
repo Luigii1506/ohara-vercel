@@ -23,12 +23,23 @@ export async function payPlays(ids?: number[]) {
   const tableOf = new Map(tables.map((t) => [t.id, Array.isArray(t.berries) ? (t.berries as number[]) : []]));
   for (const play of plays) {
     const game = gameOf(play.game);
-    const list = isTableGame(game) ? tableOf.get(play.tableId ?? 0) : prices[game];
+    const own = tableOf.get(play.tableId ?? 0);
+    const list = isTableGame(game) || own?.length ? own : prices[game];
     const amount = berriesFor(game, list ?? [], play);
     const name = GAMES[game].name.es;
     if (amount > 0) await award(play.customerId, { amount, kind: "game", sourceKey: `game:${play.id}`, label: play.place ? `«${name}»: ${play.place}.º lugar` : `Jugaste «${name}»` });
     await prisma.chestPlay.updateMany({ where: { id: play.id, berries: null }, data: { berries: amount } });
   }
+}
+
+/** Lo que da un juego de una persona: lo de su mesa o lo de siempre. */
+export async function soloBerries(play: { tableId: number | null }, game: "cofres" | "tren") {
+  const [settings, table] = await Promise.all([
+    prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { berries: true } }),
+    play.tableId ? prisma.gameTable.findUnique({ where: { id: play.tableId }, select: { berries: true } }) : null,
+  ]);
+  const own = Array.isArray(table?.berries) ? (table!.berries as number[]) : [];
+  return own.length ? own : readBerries(settings?.berries)[game];
 }
 
 /** Compra cancelada: se quitan las que dio su partida. */

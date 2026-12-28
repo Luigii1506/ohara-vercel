@@ -36,7 +36,9 @@ export function SalaCard({ sala }: { sala: MySala }) {
       ? [tx(`Te toca en la Mesa ${next.number}`, `You’re at Table ${next.number}`), tx(`«${GAMES[next.game].name.es}». Quédate en esta página: entras solo.`, `“${GAMES[next.game].name.en}”. Stay on this page: you’ll go in automatically.`)]
       : ahead !== null && sala.open
         ? [tx(`Vas en el lugar ${ahead + 1}`, `You’re number ${ahead + 1}`), tx("Quédate en esta página: cuando te toque, entras solo.", "Stay on this page: when it’s your turn, you’ll go in automatically.")]
-        : fichas
+        : sala.rest && sala.open
+          ? [tx("Por ahora no estás en la fila", "You’re out of the line for now"), tx("Tus fichas siguen aquí. Ohara te regresa a la fila cuando quieras jugar.", "Your tickets are still here. Ohara can put you back in line when you want to play.")]
+          : fichas
           ? [tx("La sala abre en el live", "The room opens during the live"), tx("Aquí mismo entras a jugar cuando Ohara la abra.", "You’ll play right here when Ohara opens it.")]
           : [tx("Ya estás adentro", "You’re in"), tx("Te falta una ficha: cada sobre que compras en el live te da una y sale aquí sola.", "You need a ticket: every pack you buy in the live gives you one, and it shows up here.")];
   const waiting = Boolean(soon || next || (ahead !== null && sala.open));

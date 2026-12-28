@@ -3102,6 +3102,8 @@ model GameTable {
   size      Int       @default(4)
   /// Dificultad solo de esta vez; null = la de siempre.
   level     Int?
+  /// Lo demás que tiene distinto a las reglas de siempre (MesaOwn en lib/chests/rules.ts).
+  own       Json      @default("{}")
   /// Juego rápido que no gasta ficha (ni da Berries).
   free      Boolean   @default(false)
   /// [{ k, playId, customerId, name, avatarUrl, color, place, score }]

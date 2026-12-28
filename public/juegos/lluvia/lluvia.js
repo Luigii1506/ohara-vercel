@@ -32,6 +32,8 @@ const stage = crearEscena($("c")), { scene, camera, renderer, brillos } = stage,
 /** Cómo se para: tamaño, dónde va el cofre y qué tanto se mueve a los lados. */
 const POSE = { size: 0.78, cofre: [0, 0.4, 0.5], paso: 0.4, ladea: 0.15, gira: 0.3, brazo: [1.05, 0.34], ante: [0.5, 0.35] };
 let mundo, crew, nami, guys = [], APEX = 5, CAE = 1, shake = 0, solo = false, fondo = 1; // APEX = de dónde caen (arriba de lo que se ve) · CAE = justo encima de la boca del cofre
+/** En el teléfono parado, TU carril: los tres lugares más separados (lo que cae al lado no te pasa por encima), todo se ve venir `VE` veces antes. */
+const AMPLIO = { col: 0.9, paso: 0.68, ancho: 1.14 }, VE = 1.6, amplio = (i) => solo && i === me();
 const TAM = 0.82, LEJOS = 40, strip = new THREE.PerspectiveCamera(20, 1, 1, 200); // las rivales, en el teléfono parado, están aparte y las ve esta cámara
 const laneX = (i) => { const n = room?.seats.length ?? 4; if (!solo) return (i - (n - 1) / 2) * ANCHO; if (i === me()) return 0; const k = i > me() ? i - 1 : i; return LEJOS + (k - (n - 2) / 2) * ANCHO; };
 /** Gira un hueso visto de frente (se suma a la animación; va después de `update`). */
@@ -179,7 +181,7 @@ function plano() {
 /** Nami, atrás en su peña: entre dos bloques, o a un lado en el teléfono parado. Levanta la vara de vez en cuando y al final. */
 const punta = V();
 function anfitriona(dt, t) {
-  const v = playing() ? room.view : null, n = room.seats.length, size = solo ? 0.74 : 0.92; nami.root.position.set(solo ? 1.2 : ended ? laneX((room.places ?? R.places(room.view))[0].seat) - 1.35 : n % 2 ? ANCHO / 2 : 0, solo ? 1.42 : 1.15, -4.2); nami.root.scale.setScalar(size); nami.root.rotation.y = solo ? -0.22 : 0; mundo.pena.position.copy(nami.root.position); mundo.pena.scale.setScalar(size);
+  const v = playing() ? room.view : null, n = room.seats.length, size = solo ? 0.68 : 0.92; nami.root.position.set(solo ? 1.92 : ended ? laneX((room.places ?? R.places(room.view))[0].seat) - 1.35 : n % 2 ? ANCHO / 2 : 0, solo ? 1.3 : 1.15, -4.2); nami.root.scale.setScalar(size); nami.root.rotation.y = solo ? -0.32 : 0; mundo.pena.position.copy(nami.root.position); mundo.pena.scale.setScalar(size);
   if (v?.phase === "play" && !paused() && t > (nami.luego ?? 0)) { nami.luego = t + 5200; nami.orden = 1; }
   nami.orden = Math.max(0, (nami.orden ?? 0) - dt); nami.alza = (nami.alza ?? 0) + ((nami.orden > 0 ? 1 : 0) - (nami.alza ?? 0)) * Math.min(1, dt * 9); nami.anima(ended || v?.phase === "fin" ? "dance" : "idle"); if (nami.orden > 0 || ended) nami.cara("happy", 0.3); nami.update(dt);
   const a = nami.alza; if (!ended) { turn(nami, "upperR", Z, -0.35 - a * 1.1); turn(nami, "foreR", Z, -a * 0.35); turn(nami, "spine", Z, a * 0.08); } // el brazo va hacia afuera: nunca por encima de la cara
@@ -193,8 +195,7 @@ const caida = (p) => APEX - (APEX - CAE) * (0.5 * p + 0.5 * p * p), boca = (g, o
  *  (tú: tu historial; las demás: su rastro). */
 function guess(v, d, seat, t) {
   if (d.r) return d.r[seat]; const p = v.players[seat], own = mia(seat); if (!p.in || d.at < (own ? myDizzy : p.dizzy)) return 0;
-  if (d.k === R.BOMBA && t < d.at + R.ROCE) return null;
-  return R.toco(own ? myHist : rastro[seat], d) || (d.k === R.BOMBA || t >= d.at + R.TARDE ? 0 : null);
+  return R.toco(own ? myHist : rastro[seat], d) || (t >= d.at + (d.k === R.BOMBA ? R.ROCE[1] : R.TARDE) ? 0 : null);
 }
 const FIESTA = ["#ffe27a", "#ffb81f", "#ffffff"];
 function happen(it, r) {
@@ -215,13 +216,13 @@ function rain(hora) {
   const v = muestra ?? (playing() ? room.view : null), seen = new Set(), stop = paused(), ms = performance.now();
   for (const g of guys) { g.sigue = null; g.avisa = [null, null, null]; }
   if (v && v.phase !== "over") for (const d of v.drops) for (let seat = 0; seat < v.players.length; seat++) {
-    const g = guys[seat], t = reloj(seat, hora); if (!v.players[seat].in || !g) continue; const key = `${v.round}:${d.id}:${seat}`; let p = (t - (d.at - d.f)) / d.f; if (d.o != null) p = Math.max(p, d.o); if (p < 0) continue;
+    const g = guys[seat], t = reloj(seat, hora); if (!v.players[seat].in || !g) continue; const key = `${v.round}:${d.id}:${seat}`; const f = d.f * (amplio(seat) ? VE : 1); let p = (t - d.at) / f + 1; if (d.o != null) p = Math.max(p, 1 - ((1 - d.o) * d.f) / f); if (p < 0) continue;
     let it = items.get(key); if (!it) { if (p > 1.2) continue; it = { k: d.k, d, seat, m: mundo.saca(d.k, d.id), r: null, spin: d.id * 1.7 }; items.set(key, it); }
     it.d = d; seen.add(key);
     if (it.r === null && t >= d.at && !stop) { it.r = guess(v, d, seat, t); if (it.r !== null) happen(it, it.r); }
     else if (it.r !== null && d.r && !it.fixed) { it.fixed = true; if (d.r[seat] !== it.r) { it.r = d.r[seat]; if (it.r === 2) happen(it, 2); if (seat === me()) myDizzy = v.players[seat].dizzy; } } // la sala dijo otra cosa
     if (it.r === null && p <= 1) { if (!g.sigue && d.k !== R.BOMBA) g.sigue = d; if (!g.avisa[d.s]) g.avisa[d.s] = [d.k === R.BOMBA ? 1 : 0, p]; }
-    const o = it.m.root; if (!o.visible) continue; const x = laneX(seat) + (d.s - 1) * COL;
+    const o = it.m.root; if (!o.visible) continue; const x = laneX(seat) + (d.s - 1) * (amplio(seat) ? AMPLIO.col : COL);
     if (it.cae) { const k = (ms - it.cae) / 105; if (k >= 1) { o.visible = false; continue; } boca(g, dest); o.position.set(it.from.x + (dest.x - it.from.x) * Math.min(1, k * 2.2), it.from.y + (dest.y - 0.36 - it.from.y) * k, dest.z); o.scale.setScalar(TAM * (1 - k * 0.12)); it.m.cola.visible = it.m.halo.visible = false; continue; } // entra derechito por la boca y se pierde atrás del frente del cofre
     const y = caida(p); if (y < -3.4) { o.visible = false; continue; } const v0 = Math.min(1, p * 1.2);
     // Llegaste tarde: le pega al cofre por fuera y sale botando (se nota que no entró)
@@ -240,8 +241,8 @@ function frameCamera(dt) {
   solo = me() >= 0 && !MIRA && W < H * 0.8 && !ended && !vuelan && !(u !== null && u < E.juego);
   document.body.classList.toggle("solo", solo); document.body.classList.toggle("fin", ended); const franja = solo ? $("rivales").getBoundingClientRect() : null, pad = !$("pad").hidden && !solo && !vuelan ? $("pad").querySelector(".izq").getBoundingClientRect() : null;
   const free = { top: ended ? 20 : franja ? franja.bottom : 0, bottom: pnl && !wide ? H - pnl.top + 6 : 0, left: pad ? pad.right + 6 : 4, right: wide && pnl ? W - pnl.left + 14 : pad ? pad.right + 6 : 4 };
-  const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat] : null, need = w ? { w: 3.4, h: 2.9 } : solo ? { w: 2.75, h: 4.6 } : { w: n * ANCHO + 0.1, h: 4.7 };
-  const fw = Math.max(80, W - free.left - free.right), fh = Math.max(80, H - free.top - free.bottom), tall = Math.max(need.h, (need.w * fh) / fw), bottom = solo ? -1.5 : Math.min(-1.12, -0.36 - (54 * tall) / fh), goal = w ? { x: laneX(guys.indexOf(w)) + 0.3, y: 1.12, w: need.w, h: need.h } : { x: 0, y: bottom + tall / 2, w: need.w, h: need.h }, p = plano(); fondo = Math.max(1, (p ? Math.max(p.h, (p.w * H) / W) : (tall * H) / fh) / 6.4); Object.assign(goal, { z: 0.4, tilt: 0.075, dist: 21 });
+  const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat] : null, need = w ? { w: 3.4, h: 2.9 } : solo ? { w: 3.9, h: 7 } : { w: n * ANCHO + 0.1, h: 4.7 };
+  const fw = Math.max(80, W - free.left - free.right), fh = Math.max(80, H - free.top - free.bottom), tall = Math.max(need.h, (need.w * fh) / fw), bottom = solo ? -0.326 * tall : Math.min(-1.12, -0.36 - (54 * tall) / fh), goal = w ? { x: laneX(guys.indexOf(w)) + 0.3, y: 1.12, w: need.w, h: need.h } : { x: 0, y: bottom + tall / 2, w: need.w, h: need.h }, p = plano(); fondo = Math.max(1, (p ? Math.max(p.h, (p.w * H) / W) : (tall * H) / fh) / 6.4); Object.assign(goal, { z: 0.4, tilt: 0.075, dist: 21 });
   if (p) { view = { ...p, ...entra.libre }; corte = true; } else if (!view || corte || wasSolo !== solo) { view = { ...goal, ...free }; corte = false; } const k = p ? 0 : 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.13, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z), width: view.w, height: view.h, tilt: view.tilt, dist: view.dist }, view); camera.updateMatrixWorld();
   sky.set(0, 1 - (franja ? (2 * franja.bottom) / H : 0), 0.5).unproject(camera).sub(camera.position); APEX = Math.max(CAE + 2, camera.position.y + (sky.y * (1.15 - camera.position.z)) / sky.z + 0.45); // cae desde arriba de lo que se ve
@@ -287,7 +288,7 @@ function move(dt, t) {
     // Resorte: se avienta con todo el cuerpo (~60 ms), se pasa un pelito y se acomoda.
     const steps = Math.ceil(dt / 0.008), h = dt / steps; for (let s = 0; s < steps; s++) { g.vx += ((dir - g.x) * 1500 - g.vx * 58) * h; g.x += g.vx * h; g.vh += (-g.hunde * 520 - g.vh * 24) * h; g.hunde += g.vh * h; }
     const a = g.x, hug = (g.hug = (g.hug ?? 1) + (g.abraza - (g.hug ?? 1)) * Math.min(1, dt * 7)), mareo = dizzy ? Math.sin(t / 85) : 0;
-    g.root.position.set(laneX(i) + a * POSE.paso, Math.abs(a) * (1 - Math.abs(a)) * 0.22 + Math.max(-0.1, Math.min(0.06, g.hunde * 0.55)), 0); g.root.rotation.set(0, a * POSE.gira + mareo * 0.12, -a * POSE.ladea + mareo * 0.07); g.block.root.position.x = laneX(i);
+    g.root.position.set(laneX(i) + a * (amplio(i) ? AMPLIO.paso : POSE.paso), Math.abs(a) * (1 - Math.abs(a)) * 0.22 + Math.max(-0.1, Math.min(0.06, g.hunde * 0.55)), 0); g.root.rotation.set(0, a * POSE.gira + mareo * 0.12, -a * POSE.ladea + mareo * 0.07); g.block.root.position.x = laneX(i); g.block.ancho(amplio(i) ? AMPLIO.ancho : 1, amplio(i) ? AMPLIO.col : COL);
     g.update(dt);
     // Abraza el cofre; se estira con la pierna del otro lado y dobla las rodillas al recibir.
     const f = hug, kn = Math.max(0, -g.hunde) * 3.2; if (f > 0.02) { turn(g, "upperL", X, -POSE.brazo[0] * f); turn(g, "upperR", X, -POSE.brazo[0] * f); turn(g, "upperL", Z, POSE.brazo[1] * f); turn(g, "upperR", Z, -POSE.brazo[1] * f); turn(g, "foreL", Y, -POSE.ante[0] * f); turn(g, "foreR", Y, POSE.ante[0] * f); }

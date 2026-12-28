@@ -840,6 +840,11 @@ rojo se leen de un vistazo.
   levantarlo. Los pies no salen de su bloque: se inclina, gira y estira la pierna (`POSE`, resorte de ~60 ms). Nunca aplastar la cabeza.
 - **Teléfono parado** (`solo`): TU carril llena la pantalla y las rivales salen en vivo en una franja de arriba (segunda cámara `strip`,
   están en `LEJOS`). Acostado, computadora u OBS: los cuatro en fila.
+  **Más lejos** (dueño 2026-12-27: «mi personaje está muy cerca… ver de lejos lo que viene»): se ven 7 unidades de alto (antes 4.6) y lo de TU carril se ve venir
+  `VE` 1.6 veces antes, sin cambiar a qué hora cae. Tus tres lugares van más separados (`AMPLIO`): lo que cae al lado pasa por fuera del cofre.
+- **La bomba pega si la TOCAS** (dueño 2026-12-27: «está raro el hitbox… es fácil esquivarlas»): basta haber estado ahí en cualquier momento desde 35 ms antes
+  hasta 40 después (`ROCE`). Antes pedía estar los tres momentos y un brinquito la libraba, aun ya tocándola. Comprobado en 40 partidas por nivel: siempre se puede
+  hacer perfecto con 140 ms o más entre cambios.
 - **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`): a todas les
   cae LO MISMO a la misma hora; nunca dos tesoros a la vez ni bomba donde hay que estar (siempre se puede hacer perfecto). Cae por
   FIGURAS (`figura`: escalera, zigzag, túnel entre bombas, trampa, muro…) con respiros; calienta de una en una y termina pegado.
@@ -848,7 +853,7 @@ rojo se leen de un vistazo.
   Extremo es nuevo (hasta 7 por segundo, >100 bombas); en 3–4 además `columpio` (bombas en medio: hay que cambiar de lado directo), bomba en
   los respiros y figuras que caen a distinta velocidad (`varia`). Comprobado: siempre se puede hacer perfecto con ≥ 110 ms entre cambios.
 - **El tesoro entra por ARRIBA del cofre** (dueño 2026-12-26: «no que entre de lado o por los pies»): cuenta si estás ahí mientras sigue por
-  encima de la boca (`TARDE` 15 ms después / irse `ANTES` 30; la bomba pide estar ahí ±`ROCE` 35). Más tarde = pega en la orilla y rebota
+  encima de la boca (`TARDE` 15 ms después / irse `ANTES` 30; la bomba, abajo). Más tarde = pega en la orilla y rebota
   afuera. `toco()` la usan la sala y el teléfono, así el punto sube al instante (`pts` = sala + lo que aquí ya pasó). A las rivales (y en OBS)
   se les ve `DEMORA` 140 ms atrás, cuerpo y tesoros juntos (`rastro`), para que nunca atrapen algo que ya iba abajo. El teléfono manda
   `{ s: lugar, t: hora }` (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).

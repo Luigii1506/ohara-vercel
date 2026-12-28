@@ -104,7 +104,7 @@ export function crearMundo(stage) {
     const g = new THREE.Group(); pon(g, GB.cuerpo, toon("#5f8ea6", { map: piedra }), 0.03, false); pon(g, GB.tapa, toon("#a9cbd2", { map: piedra }), 0.03, false); pon(g, GB.oro, new THREE.MeshMatcapMaterial({ matcap: ORO }), 0.012, false);
     const luz = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 13), rayo); luz.geometry.translate(0, 6.5, 0); luz.position.set(0, -0.2, -1.1); g.add(luz);
     const marcas = many(3, (i) => { const m = new THREE.Mesh(GB.marca, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false })); m.position.set((i - 1) * COL, 0.012, 0.62); m.renderOrder = 1; g.add(m); return m; });
-    scene.add(g); const b = { root: g, marcas, luz }; bloques.push(b); return b;
+    scene.add(g); const b = { root: g, marcas, luz, ancho(w, col) { g.scale.x = w; marcas.forEach((m, i) => (m.position.x = ((i - 1) * col) / w)); } }; bloques.push(b); return b;
   }
 
   // ---------- El cofre que abraza ----------

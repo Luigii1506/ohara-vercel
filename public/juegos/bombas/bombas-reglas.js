@@ -5,7 +5,8 @@
 //   · Poderes (`POR`): bomba (+1) · fruta Mera Mera (más fuego) · carne (más rápido) · bota (pateas bombas al caminar contra ellas) · puño de goma
 //     (las avientas 3 casillas, también sobre paredes; a quien le caiga en la cabeza queda mareado) · fantasma de Perona (10 s de algo malo, `MAL`; se
 //     pega al tocar a alguien).
-//   · Quien pierde se sube a un pato y corre por la barda aventando bombas para adentro.
+//   · Quien pierde suelta los poderes que traía: salen volando y caen regados por el patio (`suelta`, como en el clásico; el fantasma no). Luego se
+//     sube a un pato y corre por la barda aventando bombas para adentro.
 //   · A los `sube` segundos suena la torre y caen piedras en espiral por la orilla. Como en el clásico, cierran dos anillos y PARAN: queda un centro
 //     abierto para pelear (`PARA`). Solo si en `centro` segundos nadie gana, siguen hasta llenar todo: siempre hay ganador.
 //   · Solo lo clásico (dueño: «no quiero funcionalidades extras… las mejores y más clásicas»): un toque y fuera, sin vidas ni nadie más que aviente bombas.
@@ -20,8 +21,8 @@ export const KEY = "bombas", MIN = 2, MAX = 4;
 export const W = 11, H = 13, PASO = 50, DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
 /** Hasta dónde perdona una esquina · velocidad máxima · cuántas bombas a la vez y cuánto fuego como máximo (el patio tiene 9 casillas de ancho) · lo que dura el fuego · lo que tarda en decidir la sala (por el internet). */
 export const CHUECO = 0.72, TOPE_VEL = 6.2, TOPE_BOMBAS = 5, TOPE_FUEGO = 5, LLAMA = 500, GRACIA = 200;
-/** Patada: ms por casilla · tiro: casillas, cuánto vuela, cada rebote · mareo · cada cuánto puede aventar quien va en pato · lo que dura lo malo. */
-export const PATEA = 150, LEJOS = 3, VUELA = 450, REBOTE = 200, MAREO = 1000, CADA = 2600, MALO = 10000, PATO = 4.6;
+/** Patada: ms por casilla · tiro: casillas, cuánto vuela, cada rebote · mareo · cada cuánto puede aventar quien va en pato · lo que dura lo malo · lo que vuelan los poderes de quien cayó. */
+export const PATEA = 150, LEJOS = 3, VUELA = 450, REBOTE = 200, MAREO = 1000, CADA = 2600, MALO = 10000, PATO = 4.6, RIEGA = 750;
 export const INTRO = 5400, LISTOS = 3400, GANA = 4200, SIGUE = 2600;
 const ATRAS = 220, HEATS = 1, FIN = 350, YA = 16; // YA = segundos para que caigan piedras en un desempate
 
@@ -84,7 +85,7 @@ function fija(s, p, t) { if (t <= p.t) return; if (p.out !== null) { p.x = p.d <
 function cambia(s, t, fn) { const antes = s.players.map((p) => (vivo(p) && p.d >= 0 && t > p.t ? donde(s, p, t) : null)); fn(); s.players.forEach((p, i) => { const o = antes[i]; if (!o) return; const n = donde(s, p, t); if (Math.abs(n.x - o.x) + Math.abs(n.z - o.z) > 0.002) { p.h = [p.x, p.z, p.t]; p.x = corta(o.x); p.z = corta(o.z); p.t = t; } }); }
 
 // ---------- Armar ----------
-const nuevo = () => ({ in: true, out: null, n: 0, sup: 0, ko: 0, q: 0, x: 0, z: 0, t: 0, d: -1, f: 1, h: null, v: 3, b: 1, r: 2, bota: false, puno: false, inm: 0, c: null, k: null, g: 0 });
+const nuevo = () => ({ in: true, out: null, n: 0, sup: 0, ko: 0, q: 0, x: 0, z: 0, t: 0, d: -1, f: 1, h: null, v: 3, b: 1, r: 2, bota: false, puno: false, tr: [], inm: 0, c: null, k: null, g: 0 });
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, gana = [1, 2, 3].includes(options?.gana) ? options.gana : 2;
   const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, gana, ronda: 1, heat: 0, wait: 0, rng: seed >>> 0, tk: now, idn: 0, m: "", oc: {}, bo: [], ll: [], it: [], ca: [], md: 0, mda: 0, fi: 0, g: null, players: Array.from({ length: count }, nuevo) };
@@ -95,7 +96,7 @@ function arma(s, juegan) {
   s.m = m.join(""); s.oc = {}; s.bo = []; s.ll = []; s.it = []; s.ca = []; s.md = 0; s.fi = 0; s.g = null;
   const cajas = m.flatMap((q, i) => (q === "+" ? [i] : [])); for (const i of cajas) if (next(s) < c.sale) { let k = POR.fantasma; if (next(s) >= c.mal) { let n = next(s) * 100; k = 0; while (n >= PESO[k]) n -= PESO[k++]; } s.oc[i] = k; }
   const giro = dado(s, 2); s.players.forEach((p, i) => {
-    if (!p.in) return; const n = juegan.indexOf(i), e = ESQUINAS[juegan.length === 2 ? (n + giro * 2) % 4 : (n + giro) % 4]; Object.assign(p, { t: 0, d: -1, h: null, v: c.vel, b: c.bombas + (s.heat ? 1 : 0), r: c.fuego + (s.heat ? 1 : 0), bota: false, puno: false, inm: 0, c: null, k: null, g: 0 });
+    if (!p.in) return; const n = juegan.indexOf(i), e = ESQUINAS[juegan.length === 2 ? (n + giro * 2) % 4 : (n + giro) % 4]; Object.assign(p, { t: 0, d: -1, h: null, v: c.vel, b: c.bombas + (s.heat ? 1 : 0), r: c.fuego + (s.heat ? 1 : 0), bota: false, puno: false, tr: [], inm: 0, c: null, k: null, g: 0 });
     if (n >= 0) Object.assign(p, { out: null, x: e[0], z: e[1], f: e[1] === 1 ? 1 : 3 }); else Object.assign(p, { out: 0, x: 5 + i * 10, z: 0, f: 1 });
   });
 }
@@ -161,7 +162,7 @@ const poder = (s, p, t) => { const o = celda(donde(s, p, t)); return s.it.findIn
 /** Al revés: lo que ya traía apretado también se voltea, al empezar y al acabar. */
 const voltea = (p) => { if (p.c?.k === 3 && p.d >= 0) p.d = p.f = (p.d + 2) % 4; };
 function recoge(s, i, t) {
-  const p = s.players[i], n = poder(s, p, t); if (n < 0) return false; const [q] = s.it.splice(n, 1); fija(s, p, t); p.ult = { k: q.k, a: t };
+  const p = s.players[i], n = poder(s, p, t); if (n < 0) return false; const [q] = s.it.splice(n, 1); fija(s, p, t); p.ult = { k: q.k, a: t }; if (q.k < 5) p.tr.push(q.k);
   if (q.k === 0) p.b = Math.min(TOPE_BOMBAS, p.b + 1); if (q.k === 1) p.r = Math.min(TOPE_FUEGO, p.r + 1); if (q.k === 2) p.v = Math.min(TOPE_VEL, corta(p.v + 0.45)); if (q.k === 3) p.bota = true; if (q.k === 4) p.puno = true; if (q.k === 5) { voltea(p); p.c = { k: 1 + dado(s, MAL), a: t, u: t + MALO }; voltea(p); } return true;
 }
 /** La bomba contra la que está empujando (con la bota puesta). */
@@ -174,6 +175,11 @@ function contagia(s, i, t) { const p = s.players[i]; if (!p.c || t < p.c.a + 700
 function algo(s, t, eco) {
   if (s.bo.some((b) => (b.m && b.m.u <= t) || (!b.v && b.u <= t)) || s.mda <= t) return true; if (eco) return false; if ((s.fi && s.fi <= t)) return true;
   return s.players.some((p, i) => vivo(p) && ((p.c && (p.c.u <= t || (p.c.k === 1 && puedeDejar(s, i, t)) || contagia(s, i, t) >= 0)) || poder(s, p, t) >= 0 || golpe(s, p, t) || empuja(s, p, t)));
+}
+/** Lo que traía quien cayó sale volando y cae regado, donde haya lugar: cualquiera lo puede recoger. */
+function suelta(s, p, x0, z0, t) {
+  const hay = []; for (let i = 0; i < s.m.length; i++) if (cabe(s, i % W, Math.floor(i / W), t)) hay.push(i);
+  for (const k of p.tr.splice(0)) { if (!hay.length) return; const [i] = hay.splice(dado(s, hay.length), 1); s.it.push({ x: i % W, z: Math.floor(i / W), k, a: t + RIEGA, o: [x0, z0] }); }
 }
 function paso(s, t, eco) {
   s.tk = t; s.ll = s.ll.filter((e) => t < e.a + LLAMA + GRACIA + 100); s.ca = s.ca.filter((c) => t < c.a + 3000);
@@ -189,6 +195,7 @@ function paso(s, t, eco) {
     if (s.practica) { p.inm = t + 1700; p.pego = t; continue; }
     const o = celda(donde(s, p, t - GRACIA)); fija(s, p, t); if (g.by >= 0 && g.by !== i) s.players[g.by].ko += 1; p.sup += antes; Object.assign(p, { out: t, mx: o.x, mz: o.z, por: g.by, piedra: Boolean(g.piedra), c: null, k: null, d: -1, h: null, t: t + 1600, g: t + 2600, x: hueco(s, p, subida(o)) });
   }
+  if (s.players.filter(vivo).length > 1) for (const [p] of caen) if (p.out === t) suelta(s, p, p.mx, p.mz, t); // si ya ganó alguien, ¿para qué?
   if (!s.fi && !s.practica && s.players.filter(vivo).length <= 1) s.fi = t + FIN; if (s.fi && s.fi <= t) termina(s, t);
 }
 /** Por dónde se sube a la barda: lo más cerca de donde cayó. */

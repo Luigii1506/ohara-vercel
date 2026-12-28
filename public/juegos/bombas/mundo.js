@@ -3,7 +3,7 @@
 // El patio es de 11 × 13. En pantalla parada se ve de pie; en pantalla acostada se gira (`gira`), así siempre llena lo que cabe. `P(x, z)` = casilla → mundo.
 import * as THREE from "three";
 import { calm } from "../motor/escena.js";
-import { barda, DX, DZ, ESPIRAL, H, LLAMA, PARA, W } from "./bombas-reglas.js";
+import { barda, DX, DZ, ESPIRAL, H, LLAMA, PARA, RIEGA, W } from "./bombas-reglas.js";
 
 const INK = "#1c1220", ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), PI = Math.PI, CX = (W - 1) / 2, CZ = (H - 1) / 2;
 let seedR = 91; const rnd = () => ((seedR = (seedR * 16807) % 2147483647) / 2147483647), many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -141,8 +141,11 @@ export function crearMundo(stage) {
   // ---------- Poderes ----------
   const enPiso = new Map(), sombraM = new THREE.MeshBasicMaterial({ color: "#6b3d1e", transparent: true, opacity: 0.3, depthWrite: false }), sombraG = new THREE.CircleGeometry(0.3, 24).rotateX(-PI / 2);
   function poderes(list, t, s) {
-    const ids = new Set(list.map((q) => q.x + q.z * W)); for (const [id, o] of enPiso) if (!ids.has(id)) { tablero.remove(o.g); o.p.material.dispose(); enPiso.delete(id); }
-    for (const q of list) { const id = q.x + q.z * W; let o = enPiso.get(id); if (!o) { const g = new THREE.Group(), p = new THREE.Sprite(new THREE.SpriteMaterial({ map: PODER[q.k], transparent: true })), h = new THREE.Mesh(sombraG, sombraM); h.position.y = 0.02; g.add(p, h); p.renderOrder = 2; g.position.set(q.x - CX, 0, q.z - CZ); tablero.add(g); o = { g, p, h, k: q.k }; enPiso.set(id, o); } const u = clamp((t - q.a + 120) / 260), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; o.g.visible = u > 0; o.p.scale.setScalar(Math.max(0.01, 0.74 * e)); o.p.position.y = 0.46 + Math.sin(s * 3.4 + q.x * 1.7 + q.z) * 0.06; }
+    const ids = new Map(list.map((q) => [q.x + q.z * W, q.a])); for (const [id, o] of enPiso) if (ids.get(id) !== o.a) { tablero.remove(o.g); o.p.material.dispose(); enPiso.delete(id); }
+    for (const q of list) { const id = q.x + q.z * W; let o = enPiso.get(id); if (!o) { const g = new THREE.Group(), p = new THREE.Sprite(new THREE.SpriteMaterial({ map: PODER[q.k], transparent: true })), h = new THREE.Mesh(sombraG, sombraM); h.position.y = 0.02; g.add(p, h); p.renderOrder = 2; g.position.set(q.x - CX, 0, q.z - CZ); tablero.add(g); o = { g, p, h, a: q.a }; enPiso.set(id, o); }
+      if (q.o && t < q.a) { const u = clamp(1 - (q.a - t) / RIEGA); o.g.visible = true; o.g.position.set(q.o[0] + (q.x - q.o[0]) * u - CX, 0, q.o[1] + (q.z - q.o[1]) * u - CZ); o.p.scale.setScalar(0.35 + 0.39 * u); o.p.position.y = 0.46 + Math.sin(PI * u) * 2.2; continue; } // el de quien cayó: viene por el aire
+      if (q.o) o.g.position.set(q.x - CX, 0, q.z - CZ);
+      const u = clamp((t - q.a + 120) / 260), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; o.g.visible = u > 0; o.p.scale.setScalar(Math.max(0.01, 0.74 * e)); o.p.position.y = 0.46 + Math.sin(s * 3.4 + q.x * 1.7 + q.z) * 0.06; }
   }
 
   // ---------- El pato ----------

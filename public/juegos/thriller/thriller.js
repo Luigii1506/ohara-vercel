@@ -226,7 +226,7 @@ const PDICE = { 0: null, 2: T("¡Su sombra se despegó!", "His shadow broke loos
 function dama(v, t, ms, dt) {
   const g = perona, e = v ? t - v.at : 0; g.root.visible = true; let x, y, z, esc = 0.62, rot = 0, anim = "idle", cara = "happy";
   if (u !== null && u >= E.perona && u < E.muestra) { x = 0; y = 1.5; z = zc(3); esc = 0.95; const m = u - E.perona; y += (1 - brinco(m / 600)) * 3; rot = Math.sin(m / 700) * 0.12; anim = m > 900 ? "wave" : "idle"; }
-  else if (mundo.donde === "fuera") { x = ended ? 2.35 : 1.95; y = ended ? 2.5 : 3.1 - chato() * 1.1; z = ended ? -1.6 : -2.6; if (ended) { cara = "cat"; } x += Math.sin(ms / 1900) * 0.35; rot = -0.25; if (v?.phase === "cuentas") { anim = "cheer"; cara = "cat"; } }
+  else if (mundo.donde === "fuera") { x = ended ? 2.35 : 1.95; y = ended ? 2.0 : 3.1 - chato() * 1.1; z = ended ? -1.6 : -2.6; if (ended) { cara = "cat"; } x += Math.sin(ms / 1900) * 0.35; rot = -0.25; if (v?.phase === "cuentas") { anim = "cheer"; cara = "cat"; } }
   else {
     const susto = v?.phase === "susto", vio = v && (v.phase === "play" || (v.phase === "cuarto" && e > MIRADA)); x = -1.55; y = 2.05; z = grupo(v, e) - 2.9; rot = 0.3; if (vio) { cara = ["happy", "open", "ouch", "ouch"][v.senal]; anim = v.senal > 1 ? "panic" : "idle"; } if (susto) { cara = e > 2600 ? "happy" : "ouch"; anim = e > 2600 ? "cheer" : "panic"; if (e > 2900 && e < 4700) globo(`h${v.noche}`, "¡Horo horo horo!", cabeza(g).add(V(0, 0.1, 0))); if (al(`h${v.noche}·${v.cuarto}`, e, 2900)) audio.efecto("horo"); }
     if (v?.phase === "play" && PDICE[v.senal] && e < 2600) globo(`z${v.noche}${v.cuarto}`, PDICE[v.senal], cabeza(g).add(V(0, 0.1, 0)));

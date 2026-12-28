@@ -4,10 +4,10 @@
 import * as THREE from "three";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), HEAD = [0, 1.08, 0];
-/** Un mechón: un cono curvo que sale de `a` y termina en punta en `c`. */
-function mechon(a, b, c, r, flat = 0.6) {
+/** Un mechón: un cono curvo que sale de `a` y termina en punta en `c`. `pico` = recto y filoso (menos de 1 = más gordo) en vez de hoja. */
+function mechon(a, b, c, r, flat = 0.6, pico = 0) {
   const curve = new THREE.QuadraticBezierCurve3(V(...a), V(...b), V(...c)), N = 9, M = 9, pos = [], idx = [], p = V(0, 0, 0), t = V(0, 0, 0), s = V(0, 0, 0), u = V(0, 0, 0), out = V(a[0], a[1] - HEAD[1], a[2]).normalize();
-  for (let i = 0; i <= N; i++) { const k = i / N, w = r * Math.sin(Math.PI * Math.min(1, 0.32 + k * 0.68)); curve.getPoint(k, p); curve.getTangent(k, t); s.crossVectors(t, out).normalize(); u.crossVectors(s, t).normalize(); for (let j = 0; j < M; j++) { const q = (j / M) * 6.28319, x = Math.cos(q) * w, y = Math.sin(q) * w * flat; pos.push(p.x + s.x * x + u.x * y, p.y + s.y * x + u.y * y, p.z + s.z * x + u.z * y); } }
+  for (let i = 0; i <= N; i++) { const k = i / N, w = pico ? r * (1 - k) ** pico : r * Math.sin(Math.PI * Math.min(1, 0.32 + k * 0.68)); curve.getPoint(k, p); curve.getTangent(k, t); s.crossVectors(t, out).normalize(); u.crossVectors(s, t).normalize(); for (let j = 0; j < M; j++) { const q = (j / M) * 6.28319, x = Math.cos(q) * w, y = Math.sin(q) * w * flat; pos.push(p.x + s.x * x + u.x * y, p.y + s.y * x + u.y * y, p.z + s.z * x + u.z * y); } }
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * M + j, w = i * M + ((j + 1) % M); idx.push(q, q + M, w, w, q + M, w + M); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   const n = g.attributes.normal, c0 = curve.getPoint(0.4), d = V(pos[4 * M * 3] - c0.x, pos[4 * M * 3 + 1] - c0.y, pos[4 * M * 3 + 2] - c0.z); if (d.dot(V(n.getX(4 * M), n.getY(4 * M), n.getZ(4 * M))) < 0) { idx.reverse(); g.setIndex(idx); g.computeVertexNormals(); }
@@ -111,6 +111,24 @@ const enDomo = (g, az, el, alto = 1.02) => { const q = enCabeza(az, el, k * alto
   // ---------- Mr. 5 ----------
   pelo_mr5(pon) { const list = [casco(1.045)]; for (let r = 0; r < 5; r++) { const n = [14, 13, 11, 8, 4][r], el = [6, 26, 45, 63, 80][r]; for (let i = 0; i < n; i++) { const az = r < 2 ? 62 + (i / (n - 1)) * 236 : (i / n) * 360 + r * 17; list.push(mechon(enCabeza(az, el, 0.97), enCabeza(az + 7, el + 4, 1.17), enCabeza(az + 3, el + 9, 1.31), 0.115, 0.95)); } } pon(junta(list), "#2a2430", 0.026); },
   mr5_lentes(pon) { for (const s of [-1, 1]) { const at = (g) => g.rotateY(s * 0.42).translate(s * 0.27, 1.12, 0.56); pon(at(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 30).rotateX(Math.PI / 2)), "#211c2b", 0.02); pon(at(new THREE.SphereGeometry(0.05, 10, 8).scale(1.5, 0.7, 0.3).rotateZ(0.6).translate(-0.07, 0.09, 0.035)), "#ffffff", 0); } pon(junta([new THREE.CylinderGeometry(0.024, 0.024, 0.2, 8).rotateZ(Math.PI / 2).translate(0, 1.14, 0.62)]), "#d9b05a", 0.012); },
+  // ---------- Zoro ----------
+  pelo_zoro(pon) { // corto y de picos: los lados pegados a la cabeza, arriba parado y unos picos chicos en la frente
+    const lados = [casco(1.055)], arriba = [], azar = (i) => Math.sin(i * 12.9898) * 0.5;
+    for (let i = 0; i < 15; i++) { const az = 60 + i * (240 / 14); lados.push(mechon(enCabeza(az, -6, 1.0), enCabeza(az + 2, -20, 1.1), enCabeza(az + 5 * (i % 2 ? 1 : -1), -34 - (i % 2) * 6, 1.07), 0.105, 0.55, 0.75)); } // la nuca
+    for (const s of [-1, 1]) lados.push(mechon(enCabeza(s * 70, 36, 0.97), enCabeza(s * 68, 8, 1.09), enCabeza(s * 62, -22, 1.05), 0.2, 0.42, 0.62), mechon(enCabeza(s * 84, 16, 0.98), enCabeza(s * 80, -6, 1.08), enCabeza(s * 72, -34, 1.05), 0.17, 0.45, 0.7)); // patillas
+    // Cada pico sale de la cabeza y se va para arriba y un poco hacia atrás
+    const pico = (az, el, largo, r, i) => { const a = enCabeza(az, el, 0.93), n = V(a[0] / 0.476, (a[1] - HEAD[1]) / 0.29, a[2] / 0.36).normalize(), d = n.clone().add(V(azar(i) * 0.5, 0.42, -0.42 + azar(i + 7) * 0.35)).normalize(); return mechon(a, [a[0] + n.x * largo * 0.5, a[1] + n.y * largo * 0.5 + 0.02, a[2] + n.z * largo * 0.5], [a[0] + d.x * largo, a[1] + d.y * largo, a[2] + d.z * largo], r, 0.85, 0.8); };
+    let k = 0; for (const [n, el, largo, r, giro] of [[12, 18, 0.27, 0.15, 0], [11, 37, 0.32, 0.17, 14], [8, 56, 0.35, 0.185, 5], [4, 75, 0.36, 0.19, 32]]) for (let i = 0; i < n; i++) { const az = ((i / n) * 360 + giro) % 360, frente = Math.min(az, 360 - az); if (el < 30 && frente < 50) continue; if (el < 45 && frente < 30) continue; arriba.push(pico(az, el, largo * (1 + azar(++k) * 0.3), r, k)); }
+    for (const [az, to, el, r] of [[-40, -50, 27, 0.1], [-26, -31, 22, 0.115], [-11, -17, 29, 0.105], [3, 0, 21, 0.12], [17, 21, 29, 0.105], [30, 37, 22, 0.115], [43, 52, 28, 0.1]]) arriba.push(mechon(enCabeza(az, 50, 0.96), enCabeza((az + to) / 2, 42, 1.2), enCabeza(to, el, 1.1), r, 0.8, 0.7)); // la frente
+    pon(junta(lados), "#3f9f54", 0.028); pon(junta(arriba), "#62c96d", 0.028);
+  },
+  zoro_aretes(pon) { for (const d of [-0.075, 0, 0.075]) { const [x, , z] = enCabeza(92, -8, 1.02); pon(new THREE.CapsuleGeometry(0.026, 0.12, 6, 12).translate(x, 0.93, z + d), "#ffcf4a", 0.014); } },
+  zoro_espadas(pon) { // en la cintura: Wado (blanca) y Kitetsu (roja) envainadas, y la vaina morada de Enma, que trae en la mano
+    const pone = (g, i) => g.rotateX(1.2 - i * 0.05).rotateY(0.34 + i * 0.06).translate(0.53 + i * 0.1, 0.12 - i * 0.075, 0.24 - i * 0.05); // el mango hacia adelante, la punta hacia atrás y abajo
+    const vaina = (i, color) => { pon(pone(new THREE.CapsuleGeometry(0.062, 1.0, 8, 16).scale(1, 1, 0.78).translate(0, -0.6, 0), i), color, 0.022); pon(pone(junta([new THREE.CylinderGeometry(0.075, 0.075, 0.07, 18).scale(1, 1, 0.8).translate(0, -0.06, 0), new THREE.SphereGeometry(0.07, 16, 12).scale(1, 1.1, 0.8).translate(0, -1.13, 0), new THREE.TorusGeometry(0.066, 0.016, 8, 20).rotateX(Math.PI / 2).scale(1, 1, 0.8).translate(0, -0.3, 0)]), i), "#ffcf4a", 0.014); };
+    const mango = (i, tela, rombo) => { pon(pone(new THREE.CylinderGeometry(0.125, 0.125, 0.04, 24).scale(1, 1, 0.82).translate(0, 0, 0), i), "#ffcf4a", 0.018); pon(pone(new THREE.CapsuleGeometry(0.054, 0.3, 8, 14).translate(0, 0.2, 0), i), tela, 0.02); pon(pone(junta([0, 1, 2].map((k) => new THREE.OctahedronGeometry(0.045).scale(0.8, 1, 1.35).translate(0, 0.1 + k * 0.1, 0))), i), rombo, 0); pon(pone(new THREE.CylinderGeometry(0.06, 0.056, 0.05, 14).translate(0, 0.4, 0), i), "#ffcf4a", 0.012); };
+    vaina(0, "#fbf7ff"); mango(0, "#fbf7ff", "#b9b2d6"); vaina(1, "#c8263a"); mango(1, "#c8263a", "#2b1420"); vaina(2, "#6a45a8");
+  },
   // ---------- Mihawk ----------
   pelo_mihawk(pon) {
     const list = [casco(1.045)]; for (const [az, w] of [[66, 0], [90, 1], [116, 0], [144, 1], [172, 0], [-160, 1], [-132, 0], [-108, 1], [-84, 0], [-64, 1]]) list.push(mechon(enCabeza(az, 0, 0.98), enCabeza(az + (w ? 4 : -4), -22, 1.14), enCabeza(az + (w ? 9 : -9), -44, 1.05), 0.15));

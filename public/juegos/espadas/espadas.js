@@ -18,7 +18,8 @@ import { crearBanda, crearEspada, crearEstela } from "./espada.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
-const EN = !OBS && (/(?:^|; )ohara-lang=(es|en)/.exec(document.cookie)?.[1] ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en")) === "en", T = (es, en) => (EN ? en : es);
+// En español siempre (dueño 2026-12-27), aunque el teléfono esté en inglés; solo cambia a quien ESCOGIÓ inglés en el menú de Ohara.
+const EN = !OBS && /(?:^|; )ohara-lang=(es|en)/.exec(document.cookie)?.[1] === "en", T = (es, en) => (EN ? en : es);
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; }
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -57,7 +58,7 @@ const POSES = {
   arribaZ: { f: 0.1, u: 1.2, s: 0.62, a: 1.45, z: 0.35, lean: -0.05, twist: 0, legs: 0.3, down: 0, otra: 0 },
 };
 const guardia = (d) => (d.i ? "mihawk" : "zoro"), remate = (d) => (d.i ? "mihawkFin" : "zoroFin");
-const posa = (d, name, sig = 9, extra) => { Object.assign(d.q, POSES[name], extra); d.sig = sig; };
+const posa = (d, name, sig = 9, extra) => { Object.assign(d.q, POSES[name], extra); d.sig = sig; d.pose = name; };
 
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
@@ -322,6 +323,7 @@ function mueve(dt) {
     arma.root.visible = on && (!d.guarda || d.i === 1); const cm = Math.sqrt(Math.max(0.05, 1 - p.z * p.z));
     if (d.guarda) { g.bones.chest.updateWorldMatrix(true, false); arma.root.position.setFromMatrixPosition(g.bones.chest.matrixWorld).addScaledVector(eF, -0.5).addScaledVector(eS, 0.62).addScaledVector(Y, 0.62); eB.set(0, -0.62, 0).addScaledVector(eS, -0.78).normalize(); eE.set(0, -1, 0); }
     else { g.bones[`hand${c}`].updateWorldMatrix(true, false); arma.root.position.setFromMatrixPosition(g.bones[`hand${c}`].matrixWorld); if (d.cae) { eB.copy(eF).applyAxisAngle(eS, d.rx * 1.3); eE.copy(Y); } else { eB.copy(eF).multiplyScalar(Math.cos(p.a) * cm).addScaledVector(Y, Math.sin(p.a) * cm).addScaledVector(eS, p.z).normalize(); eE.copy(eF).multiplyScalar(Math.sin(p.a)).addScaledVector(Y, -Math.cos(p.a)); if (!d.i && p.a > 3.6) eE.negate(); } }
+    if (d.pose === "arribaZ" && !d.i) { eN.copy(camera.position).sub(arma.root.position).normalize().cross(eB).normalize(); if (eN.dot(eE) < 0) eN.negate(); eE.copy(eN); } // al presumirla se ve de plano, no de canto
     eE.addScaledVector(eB, -eE.dot(eB)).normalize(); eN.crossVectors(eE, eB); arma.root.quaternion.setFromRotationMatrix(m4.makeBasis(eE, eB, eN)); arma.root.updateMatrixWorld(true); if (arma.brillo.value > 0) { arma.brillo.value += dt * 1.5; if (arma.brillo.value > 1.1) arma.brillo.value = 0; }
     if (p.otra > 0.3 && !d.cae) { mano.setFromMatrixPosition(arma.root.matrixWorld).addScaledVector(eB, -0.2); apunta(g, `upper${o}`, `fore${o}`, mano, p.otra); apunta(g, `fore${o}`, `hand${o}`, mano, p.otra); }
     d.estela.mueve(dt, arma.punta(a0), arma.raiz(a1), d.filo && on); g.bones.chest.updateWorldMatrix(true, false); a2.setFromMatrixPosition(g.bones.chest.matrixWorld).addScaledVector(Y, 0.16); if (snap) d.banda.pon(); d.banda.ver(on); d.banda.mueve(dt, { cuello: a2, giro: d.giro, viento: d.filo ? 2 : playing() && room.view.phase === "guardia" ? 0.55 : 1 });

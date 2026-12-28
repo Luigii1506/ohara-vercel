@@ -54,16 +54,9 @@ export const PIEZAS = [
   P("faja_roja", "cintura", "Fajín rojo", "Red sash"),
   P("zoro_pantalon", "piernas", "Pantalón negro", "Black pants"),
   P("botas_negras", "pies", "Botas negras", "Black boots"),
-  P("zoro_aretes", "orejas", "Aretes dorados", "Gold earrings"),
-  { id: "pelo_zoro", ranura: "pelo", es: "Pelo verde con pañoleta", en: "Green hair with bandana", tipo: "pieza", url: "../piezas/pelo_zoro.glb", hueso: "head", size: 1.5, at: [0, 1.45, 0.0] },
-  {
-    id: "zoro_espadas", ranura: "cadera", es: "Tres espadas", en: "Three swords", tipo: "pieza", // a la cadera izquierda, el mango hacia adelante
-    partes: [
-      { url: "../piezas/katana_wado.glb", hueso: "spine", size: 1.0, at: [0.55, 0.12, 0.26], rot: [0.45, 0, 0.72] },
-      { url: "../piezas/katana_shusui.glb", hueso: "spine", size: 1.0, at: [0.6, 0.09, 0.18], rot: [0.4, 0, 0.84] },
-      { url: "../piezas/katana_kitetsu.glb", hueso: "spine", size: 1.0, at: [0.64, 0.06, 0.1], rot: [0.35, 0, 0.96] },
-    ],
-  },
+  { id: "zoro_aretes", ranura: "orejas", es: "Aretes dorados", en: "Gold earrings", tipo: "codigo", hueso: "head" },
+  { id: "pelo_zoro", ranura: "pelo", es: "Pelo verde de picos", en: "Spiky green hair", tipo: "codigo", hueso: "head" },
+  { id: "zoro_espadas", ranura: "cadera", es: "Tres espadas", en: "Three swords", tipo: "codigo", hueso: "spine" }, // dos envainadas y la vaina de la que trae en la mano
   {
     id: "zoro_cicatriz_ojo", ranura: "cara", es: "Cicatriz del ojo", en: "Eye scar", tipo: "dibujo",
     dibuja(g, on) { g.beginPath(); [[0.43, 0.5], [0.47, 0.2], [0.44, -0.2]].forEach((p) => g.lineTo(...on(...p))); g.lineCap = "round"; g.strokeStyle = "#b8283a"; g.lineWidth = 8; g.stroke(); },

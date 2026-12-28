@@ -923,6 +923,9 @@ Shanks** de testigo. Entrada de ~17 s: el lago, llega cada quien con su nombre y
   = «Revisar»; las dos, o menos de 150 = «Casi seguro programa». Solo avisa. Límites por ajustar con partidas reales.
 - `espadas-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-espadas.mjs`) · `espadas.js` = el director (cámara, rondas, podio) · `espada.js` = espada, estela y listones ·
   `mundo.js` · `espadas-audio.js`. Todo en código. Lo que se gira a mano en huesos que la animación no toca se regresa en cada cuadro (`SOLOS`).
+- **Siempre en español** (dueño 2026-12-27), aunque el teléfono esté en inglés; solo sale en inglés a quien ESCOGIÓ inglés en el menú (cookie `ohara-lang`).
+- El pelo de Zoro y sus tres espadas van en código (`motor/ropa-codigo.js`, `espada.js`): los de Meshy se veían mal y se borraron. Al presumirla, Enma se
+  gira para verse de plano (`d.pose === "arribaZ"`).
 - Probar: `/juegos/espadas/index.html#prueba=1&d=2&g=3` (`&ver=1` = las dos solas, `&ya=1` = sin entrada, `&a=@uno&b=@dos` = nombres).
 
 ### 🃏 La carta enterrada (`carta`)

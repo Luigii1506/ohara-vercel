@@ -13,6 +13,7 @@ import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
+import { acercar, volar } from "../motor/golpe.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -59,7 +60,7 @@ function muneco(g, i) {
   g.root.scale.setScalar(SIZE); scene.add(g.root); g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); const c = color(i);
   g.guante = crearGuante(mundo, c); g.root.add(g.guante); g.resorte = new THREE.Mesh(resorteG, new THREE.MeshBasicMaterial({ color: "#3a3040" })); g.resorte.visible = false; g.root.add(g.resorte);
   g.vale = new THREE.Sprite(new THREE.SpriteMaterial({ map: mundo.ficha(1), depthTest: false })); g.vale.renderOrder = 7; g.vale.visible = false; g.root.add(g.vale);
-  return Object.assign(g, { i, torre: new Map(), sueltos: [[], [], [], []], alto: 0, giro: 0, puff: 0, lenta: 0, cae: -9e9, lejos: true, visto: {}, fuera: false });
+  return Object.assign(g, { i, torre: new Map(), sueltos: [[], [], [], []], alto: 0, giro: 0, puff: 0, lenta: 0, cae: -9e9, lejos: true, visto: {}, fuera: false, vuelo: null });
 }
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
@@ -258,15 +259,15 @@ function gente(v, t, ms, dt) {
     if (!esta) { const b = mundo.barcos[i]; pos.set(b.x, 0, b.z); g.root.rotation.set(0, Math.atan2(-b.x, -b.z), 0); g.anima("cheer"); g.cara("open"); g.update(dt); return vacia(g); } // en el desempate los demás echan porras desde su barco
     const at = REGLAS.donde(p, t, v.r), vuela = p.k && t < p.k.u && v.phase === "play";
     if (vuela) {
-      const e = (t - p.k.a) / REGLAS.VUELO; pos.x = at.x; pos.z = at.z; g.giro = Math.atan2(p.k.x0 - p.k.x1, p.k.z0 - p.k.z1); g.lejos = false; vacia(g);
+      const w = volar(g, p.k, t, dt, REGLAS.VUELO), e = w.e; g.giro = Math.atan2(p.k.x0 - p.k.x1, p.k.z0 - p.k.z1); g.lejos = false; vacia(g);
       if (e < 1) { pos.y = Math.sin(PI * clamp(e)) * 1.5 - (p.k.agua ? clamp(e) ** 3 * 0.6 : 0); g.root.rotation.set(0, g.giro, 0); g.root.rotateX(-e * (p.k.agua ? 11 : 6.283)); g.anima("panic"); g.update(dt); if (ms > g.puff && !calm) { g.puff = ms + 45; mundo.humo(pos.clone().setY(pos.y + 0.5), 1, { size: 0.5, color: "humo", up: 0.2, spread: 0.2, vida: 0.5, cerca: 0.1 }); } g.visto.cayo = false; return; }
       if (!g.visto.cayo) { g.visto.cayo = true; if (p.k.agua) { mundo.chapuzon(V(p.k.x1, -0.3, p.k.z1)); audio.efecto("splash", own || yo < 0 ? 1 : 0.4); } else { mundo.humo(V(at.x, 0.1, at.z), 5, { size: 0.7, up: 0.7, spread: 1.4, vida: 0.45 }); mundo.pasto(at, 4); audio.efecto("cae", own || yo < 0 ? 1 : 0.4); } }
       const falta = p.k.u - t; g.root.rotation.set(0, corre(g.root.rotation.y, 0.3, Math.min(1, dt * 8)), 0);
-      if (p.k.agua && falta < 420) { const k = 1 - falta / 420; pos.set(mix(p.k.x1, p.x, k), Math.sin(PI * k) * 1.1 - 0.5 * (1 - k), mix(p.k.z1, p.z, k)); g.anima("fly"); g.cara("happy"); } else if (p.k.agua) { pos.y = -0.62 + Math.sin(ms / 300 + i) * 0.06; g.anima("sit"); g.cara("cry"); if (ms > g.puff) { g.puff = ms + 600; mundo.onda(V(at.x, 0, at.z), { r: 1, vida: 0.9 }); } } else { pos.y = 0; g.anima("sit"); g.cara("stars"); if (mareos < 12) for (let k = 0; k < 3; k++) estrella(mareos++, pos, ms / 260 + (k * TAU) / 3); }
+      if (p.k.agua && falta < 420) { const k = 1 - falta / 420; pos.set(mix(w.x, p.x, k), Math.sin(PI * k) * 1.1 - 0.5 * (1 - k), mix(w.z, p.z, k)); g.anima("fly"); g.cara("happy"); } else if (p.k.agua) { pos.y = -0.62 + Math.sin(ms / 300 + i) * 0.06; g.anima("sit"); g.cara("cry"); if (ms > g.puff) { g.puff = ms + 600; mundo.onda(V(at.x, 0, at.z), { r: 1, vida: 0.9 }); } } else { pos.y = 0; g.anima("sit"); g.cara("stars"); if (mareos < 12) for (let k = 0; k < 3; k++) estrella(mareos++, pos, ms / 260 + (k * TAU) / 3); }
       g.update(dt); return;
     }
-    const cae = clamp((ms - g.cae) / 520), camina = v.phase === "play" && p.d >= 0 && t > p.t && !paused() && !(ensayo && i !== yo), lenta = REGLAS.lento(p, t) && v.phase === "play", h = hacia(p.f), pega = p.w && t >= p.w.a && t - p.w.a < GOLPEA, roba = Boolean(p.roba) && v.phase === "play"; if (g.lejos || Math.hypot(at.x - pos.x, at.z - pos.z) > 3.2) { pos.set(at.x, 0, at.z); g.lejos = false; g.giro = Math.atan2(h.x, h.z); }
-    const k = 1 - Math.exp(-dt * (own ? 30 : 15)); pos.x += (at.x - pos.x) * k; pos.z += (at.z - pos.z) * k; pos.y = cae < 1 ? (1 - cae * cae) * 7 : 0; if (cae < 1) g.polvo = false; else if (g.polvo === false) { g.polvo = true; mundo.humo(V(pos.x, 0.1, pos.z), 6, { size: 0.8, spread: 1.6 }); }
+    g.vuelo = null; const cae = clamp((ms - g.cae) / 520), camina = v.phase === "play" && p.d >= 0 && t > p.t && !paused() && !(ensayo && i !== yo), lenta = REGLAS.lento(p, t) && v.phase === "play", h = hacia(p.f), pega = p.w && t >= p.w.a && t - p.w.a < GOLPEA, roba = Boolean(p.roba) && v.phase === "play"; if (g.lejos || Math.hypot(at.x - pos.x, at.z - pos.z) > 7) { pos.set(at.x, 0, at.z); g.lejos = false; g.giro = Math.atan2(h.x, h.z); }
+    acercar(pos, at, dt, own ? 30 : 15, REGLAS.VEL); pos.y = cae < 1 ? (1 - cae * cae) * 7 : pos.y > 0.02 ? pos.y * Math.exp(-dt * 14) : 0; if (cae < 1) g.polvo = false; else if (g.polvo === false) { g.polvo = true; mundo.humo(V(pos.x, 0.1, pos.z), 6, { size: 0.8, spread: 1.6 }); }
     let anim = "idle", cara = "open", giro = Math.atan2(h.x, h.z);
     if (cae < 1) { anim = "panic"; cara = "ouch"; } else if (v.phase === "fin") { const va = p.score === top && top > 0; anim = va ? "dance" : "stand"; cara = va ? "happy" : "cry"; giro = 0; } else if (roba) { anim = "stand"; cara = "cat"; const j = mundo.barcos[p.roba.j].g.position; giro = Math.atan2(j.x - pos.x, j.z - pos.z); }
     else if (camina) { anim = "run"; cara = lenta || REGLAS.paso(p) < 0.45 ? "ouch" : p.trae.length ? "happy" : "open"; if (ms > g.puff) { g.puff = ms + (lenta ? 420 : 190); mundo.humo(V(pos.x - h.x * 0.25, 0.05, pos.z - h.z * 0.25), 1, { size: 0.28, up: 0.4, spread: 0.3, vida: 0.32, cerca: 0.06, alpha: 0.8 }); } }

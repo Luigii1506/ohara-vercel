@@ -162,7 +162,8 @@ export default {
       return stub.fetch(new Request(request.url, { headers }));
     }
     if (area === "mesa" && key) {
-      const stub = env.MESA.get(env.MESA.idFromName(key));
+      // La mesa nace del lado oeste, junto a quienes juegan. Sin esto nace junto a quien la arma (Ohara en Vercel, costa este) y cada movimiento cruzaba el país dos veces.
+      const stub = env.MESA.get(env.MESA.idFromName(key), { locationHint: "wnam" });
       if (action === "ws" && isSocket) {
         const token = await readToken(url.searchParams.get("t") ?? "", env.JUEGOS_SECRET);
         if (!token || token.r !== key) return new Response("Forbidden", { status: 403 });

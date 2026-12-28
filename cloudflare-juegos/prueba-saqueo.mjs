@@ -40,6 +40,12 @@ for (const n of [2, 3, 4]) for (const level of [1, 2, 3, 4]) { const s = hasta(n
   const z = arma(); hasta(z, (q) => q.over); ok("si nadie la lleva se acaba: gana quien los juntó primero", R.places(z)[0].seat === 2 && z.over); }
 { const s = nuevo(); hasta(s, (q) => q.over); ok(`nadie toca nada: se acaba solo, sin desempate (${Math.round((s.at - 1000) / 1000)} s)`, s.extras === 0 && R.places(s).length === 4); }
 
+{ // La foto completa sale a su hora aunque todos corran sin parar (antes cada paso la posponía: los teléfonos se desviaban y de pronto todos brincaban de lugar)
+  const s = hasta(nuevo(), (q) => q.phase === "play"), fotos = []; let d = 0; for (let t = s.at + 20; t < s.at + 20000; t += 20) { while (R.wakeAt(s) <= t) { R.advance(s, t); fotos.push(t); } if (t % 60 === 0) s.players.forEach((_, i) => manda(s, i, { d: d++ % 32 }, t)); } ok("todos corriendo: el estado completo sale cada medio segundo", fotos.length > 40 && fotos.every((t, i) => !i || t - fotos[i - 1] <= R.LATIDO + 20)); }
+
+{ // Quien regresa de un sacrificio camina desde el primer paso (antes la sala rechazaba lo de los primeros `GRACIA` ms y se recorría de lugar)
+  const s = limpia(), p = s.players[1], t = s.ya; Object.assign(p, { in: false, vuelve: true, regresa: t + 1010 }); ok("antes de volver no se mueve", !manda(s, 1, { d: 4 }, t + 900, t + 900)); ok("en cuanto vuelve, sí", manda(s, 1, { d: 4 }, t + 1060, t + 1090)); al(s, t + 1600); ok("y camina desde ahí", p.in && p.d === 4 && Math.hypot(R.donde(p, t + 1600, s.r).x - playa(s, 1).x, R.donde(p, t + 1600, s.r).z - playa(s, 1).z) > 0.3); }
+
 // ---------- El teléfono y la sala: cada quien cuenta por su lado, con internet lento, y al final es lo mismo ----------
 /** Lo que hace saqueo.js: lo último de la sala + los movimientos que llegaron después + los míos que faltan, contado hasta ahorita. */
 function telefono(i) { const t = { base: null, eco: null, mios: [], q: 0, estado(v) { t.base = v; t.eco = null; t.mios = t.mios.filter((m) => m.q > v.players[i]?.q); }, pedacito(m) { if (!t.base || t.base.phase !== "play" || m.q <= t.base.players[m.i].q) return; t.base.players[m.i].q = m.q; R.forma(t.base, m); t.eco = null; if (m.i === i) t.mios = t.mios.filter((q) => q.q > m.q); }, manda(m) { t.mios.push(m); t.eco = null; }, ve(now) { if (!t.eco) { t.eco = structuredClone(t.base); for (const m of t.mios) R.forma(t.eco, { ...m }); } R.cuenta(t.eco, now); return t.eco; } }; return t; }

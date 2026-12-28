@@ -720,11 +720,14 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   stream). Gasta ficha y da Berries; apagando «Gasta ficha» es regalo: conserva su ficha y su lugar, sin Berries, y sirve para quien no tiene fichas.
 - **Sala privada: «Invitar a jugar»** (dueño 2026-12-27: «invitar a uno de mis seguidores… aunque no exista el live… que no tenga que ver con las monedas»; en /juegos,
   solo ADMIN: `components/juegos/invita/`, `lib/chests/invita.ts`, `POST /api/admin/juegos/invita` `op: set | start | pause | close`). Busca a cualquiera (`useFindPeople`),
-  elige juego (solo los de mesa, 2 a 4 o 1 contra 1) y dificultad, y juega él también o solo mira. **Sin live, sin fichas, sin Berries**, no sale en OBS ni en las tablas.
+  elige juego (solo los de mesa, 2 a 4 o 1 contra 1) y dificultad, y juega él también o solo mira. **Sin live, sin fichas, sin Berries**, ni en las tablas.
   - Es una `GameTable` con `mode: "invita"` (`GUEST_MODE`) y `mesaId: "u:<userId>"` (de qué admin es; una por admin). **Toda consulta de mesas del live usa `STREAM_TABLES`**, que la
     deja fuera: no ocupa «una a la vez», la Sala no la ve y cerrar la Sala no la toca.
   - Al invitado le sale en /juegos y su teléfono entra solo («Ohara te invitó a jugar» + push si tiene): con su cuenta, aunque NO haya vinculado Palmstreet, o escribiendo su usuario
     (`guestOfName`: también TikTok o el nombre con el que lo ve el admin). Sin live nadie pide «!jugar» (no hay chat). Quien no tiene usuario sale con nombre corto («Ana P.»).
+  - **«Mostrar en OBS»** (dueño 2026-12-27; en la tarjeta de la sala, apagado al hacerla): la partida sale en el stream igual que una mesa normal, desde la entrada hasta el podio
+    (`own.obs`, `OBS_GUESTS`, `guestOnObs` en `lib/chests/obs.ts`); se prende también a media partida, se queda prendido en «Otra vez» y vale aunque «Sale sola» esté apagado. Si ya hay
+    otro juego en pantalla, espera a que termine; «Quitar» en Studio lo apaga.
   - Empieza con quien ya esté adentro. Se olvida sola a las 12 h (`GUEST_MS`); si Cloudflare la olvidó antes, se vuelve a armar (`keepRoom`, `tidy`).
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.

@@ -3,9 +3,10 @@ import prisma from "@/lib/prisma";
 import { whoPlays, type Who } from "@/lib/chests/door";
 import { ChestError } from "@/lib/chests/errors";
 import { hostKey } from "@/lib/chests/guests";
+import { guestOnObs, obsOf } from "@/lib/chests/obs";
 import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, tableHref, type GameLevel } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, readOwn, tableHref, type GameLevel } from "@/lib/chests/rules";
 import { createTable, personOf, syncSala } from "@/lib/chests/sala";
 import { cancelTable, dropFree, freePlay, pauseTable, readSeats, reseat, seatOf, startTable, tidy, type Seat } from "@/lib/chests/tables";
 import { ensureCustomers } from "@/lib/customers";
@@ -16,7 +17,8 @@ import { shortLabelName } from "@/lib/live-stream/orderLabel";
  * monedas»). Se hace y se maneja en /juegos, solo la ve su dueño y entra solo quien él invitó: con su cuenta o escribiendo su usuario ahí mismo.
  *
  *   · Es una `GameTable` normal con `mode: GUEST_MODE` y `mesaId: "u:<admin>"`: una por admin. Nadie gasta ficha y no da Berries.
- *   · No toca nada del live: ni la fila, ni las mesas de la Sala, ni OBS, ni los resultados (`STREAM_TABLES`); se puede jugar al mismo tiempo.
+ *   · No toca nada del live: ni la fila, ni las mesas de la Sala, ni los resultados (`STREAM_TABLES`); se puede jugar al mismo tiempo.
+ *   · En OBS solo sale si él lo prende en su sala (`own.obs`, lib/chests/obs.ts); se queda prendido en «Otra vez».
  *   · Los invitados entran solos al abrir /juegos. El admin no: se queda viendo quién llegó, y entra al tocar «Empezar».
  */
 export type Host = { userId: number; name: string; avatarUrl: string | null; /** La llave de su teléfono en los juegos. */ key: unknown };
@@ -63,7 +65,7 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
   const same = open.find((t) => t.id === Number(input.id) && t.game === game) ?? null;
   let table: GameTable;
   if (same) table = same.level === level ? same : await prisma.gameTable.update({ where: { id: same.id }, data: { level } });
-  else table = await createTable(prisma, { game, size, level, mode: GUEST_MODE, mesaId: hostKey(host.userId), free: true, liveId: null });
+  else table = await createTable(prisma, { game, size, level, mode: GUEST_MODE, mesaId: hostKey(host.userId), free: true, liveId: null, own: (await wantsObs(host, open)) ? { obs: true } : {} });
 
   const before = readSeats(table.seats);
   const made: number[] = [];
@@ -89,6 +91,13 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
   for (const old of open) if (old.id !== table.id) await cancelTable(old.id).catch((error) => console.error("[juegos] sala privada", error));
   await syncSala();
 }
+
+/** La que sigue sale en OBS si la que tenía a la vista también. */
+async function wantsObs(host: Host, open: GameTable[]) {
+  const last = open[0] ?? (await prisma.gameTable.findFirst({ where: { ...mine(host), status: "DONE", endedAt: { gte: new Date(Date.now() - DONE_MS) } }, orderBy: { id: "desc" } }));
+  return Boolean(last && readOwn(gameOf(last.game), last.own).obs);
+}
+export const obsGuestRoom = async (host: Host, id: unknown, on: boolean) => guestOnObs({ id: (await own(host, id)).id }, on);
 
 export async function startGuestRoom(host: Host, id: unknown) {
   await startTable((await own(host, id)).id);
@@ -130,6 +139,7 @@ export async function guestRoom(host: Host) {
   const game = gameOf(table.game);
   const room = state && state !== "down" ? state : null;
   const own = readSeats(table.seats).find((s) => s.customerId === me.id);
+  const obs = running ? await obsOf(table.id) : null;
   return {
     ...base,
     room: {
@@ -143,6 +153,8 @@ export async function guestRoom(host: Host) {
       /** A dónde entra el admin: a su lugar o, si no juega, a ver. */
       href: running ? tableHref(game, own ? roomToken(table.key, own.k, { own: true }) : roomToken(table.key)) : null,
       plays: Boolean(own),
+      /** Si su partida sale en OBS; null = no hay overlay. */
+      obs: obs && { ...obs, on: Boolean(readOwn(game, table.own).obs) },
       seats: readSeats(table.seats)
         .map((s, i) => {
           const there = room?.seats[i];

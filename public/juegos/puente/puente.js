@@ -194,7 +194,7 @@ function gente(dt, t, ms) {
     // Cómo se reparten la barrera
     const con = guys.filter((o) => o.f === g.f && o.s === g.s && o.ronda === g.ronda && o.cae === null && !o.llego && v.players[o.i].in), quiere = g.f < 0 ? null : JUNTOS[con.length]?.[con.indexOf(g)]; if (quiere) { g.off.x += (quiere[0] - g.off.x) * Math.min(1, dt * 11); g.off.z += (quiere[1] - g.off.z) * Math.min(1, dt * 11); }
     // Aterriza: aguanta o se rompe
-    if (w >= 1 && !g.toco && q.ok !== undefined) { g.toco = true; g.baja = 1; if (q.ok && ti - g.t < 900) { if (own || me() < 0 || SOLO || i === primero(v)) audio.efecto("tin", g.f); brillos(V(to.x, 0.08, to.z), 9, ["#ffffff", "#9dffb0", "#7ff5e6"], { up: 2.2, spread: 1.9, size: 0.25, life: 0.5 }); if (g.f >= v.filas - 3) humor("cheer", "stars", 900); } }
+    if (w >= 1 && !g.toco && q.ok !== undefined) { g.toco = true; g.baja = 1; if (q.ok && ti - g.t < 900 && !(q === p && p.cae !== null && p.cae <= R.pisa(p))) { if (own || me() < 0 || SOLO || i === primero(v)) audio.efecto("tin", g.f); brillos(V(to.x, 0.08, to.z), 9, ["#ffffff", "#9dffb0", "#7ff5e6"], { up: 2.2, spread: 1.9, size: 0.25, life: 0.5 }); if (g.f >= v.filas - 3) humor("cheer", "stars", 900); } }
     if (p.cae !== null && g.cae === null && ti >= p.cae && q === p) {
       const recien = ti - p.cae < 1000 && !tarde; g.cae = recien ? Math.max(p.cae, ti - 60) : p.cae; g.lado = p.ok ? (i % 2 ? 1 : -1) : g.s ? 1 : -1; g.oye = own || (me() < 0 || SOLO) && i === primero(v);
       if (recien) { audio.efecto(p.ok ? "seva" : "quiebra"); if (own || g.oye) audio.efecto("cae"); shake = Math.max(shake, own ? 1 : 0.4); humor("panic", "cry", 1300); if (own) { navigator.vibrate?.([60, 40, 160]); big(p.ok ? T("¡Te tardaste!", "Too slow!") : T("¡Esa no era!", "Wrong one!"), 1.1, true); } }
@@ -232,7 +232,7 @@ function cristales(v, t, dt) {
   // Lo de los demás se ve tantito después (`DEMORA`); lo mío, al instante.
   const mia = v.players[me()], hora = (f, s) => (mia && !SOLO && mia.f === f && mia.s === s ? t : t - DEMORA), en = (f, s) => guys.filter((g) => g.ronda === v.ronda && g.f === f && (f < 0 || g.s === s) && g.toco && g.cae === null && !g.llego && g.aire === 0);
   mundo.puente({ nace: 1, vivo, rota: (f, s) => v.rotos.some((r) => r.f === f && r.s === s && hora(f, s) >= r.at && t < r.fin), piso: (f, s) => en(f, s).length,
-    va: (f, s) => { if (v.phase !== "play" || f < 0) return 0; if (v.players.some((p) => p.cae !== null && p.ok && p.f === f && p.s === s && t >= p.cae && t < p.vuelve - 1100)) return 2; const g = en(f, s)[0]; return g ? clamp(1 - (R.cede(v, v.players[g.i]) - t) / 900) : 0; } }, dt);
+    va: (f, s) => { if (v.phase !== "play" || f < 0) return 0; if (!en(f, s).length && v.players.some((p) => p.cae !== null && p.ok && p.f === f && p.s === s && t >= p.cae && t < p.vuelve - 1100)) return 2; const g = en(f, s)[0]; return g ? clamp(1 - (R.cede(v, v.players[g.i]) - t) / 900) : 0; } }, dt);
 }
 
 // ---------- Cámara ----------

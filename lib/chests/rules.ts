@@ -221,10 +221,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Empiezan con 2 bombas, la mecha dura segundo y medio y las piedras caen antes y más rápido." },
   ],
   puente: [
-    { value: 1, label: "Fácil", hint: "8 pasos. Cada cristal te aguanta 4 segundos parado y el que se rompe tarda 4 en volver: da tiempo de fijarse. Al caer, segundo y medio de mareo." },
-    { value: 2, label: "Normal", hint: "10 pasos. Cada cristal te aguanta 3 segundos parado y el que se rompe vuelve a los 2. Al caer, 2 segundos de mareo." },
-    { value: 3, label: "Difícil", hint: "12 pasos. Hay poco más de 2 segundos para decidir y el cristal roto vuelve luego luego, igualito a los demás. Al caer, 2 segundos y medio de mareo." },
-    { value: 4, label: "Extremo", hint: "14 pasos. Hay menos de 2 segundos para decidir y el cristal roto vuelve casi al instante. Al caer, 3 segundos de mareo." },
+    { value: 1, label: "Fácil", hint: "8 pasos. Cada cristal aguanta 3 segundos desde que lo pisa el primero y el que se rompe tarda 4 en volver: da tiempo de fijarse. Al caer, segundo y medio de mareo." },
+    { value: 2, label: "Normal", hint: "10 pasos. Cada cristal aguanta poco más de 2 segundos desde que lo pisa el primero y el que se rompe vuelve a los 2. Al caer, 2 segundos de mareo." },
+    { value: 3, label: "Difícil", hint: "12 pasos. Hay menos de 2 segundos para decidir y el cristal roto vuelve luego luego, igualito a los demás. Al caer, 2 segundos y medio de mareo." },
+    { value: 4, label: "Extremo", hint: "14 pasos. Hay poco más de 1 segundo para decidir y el cristal roto vuelve casi al instante. Al caer, 3 segundos de mareo." },
   ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },

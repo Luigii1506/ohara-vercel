@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Ban, ChevronRight, Crown, Link2, FolderOpen, MapPin, RefreshCw, Sparkles, StickyNote, Users } from "lucide-react";
@@ -23,7 +23,21 @@ import {
   StudioSelect,
   StudioTable,
 } from "@/components/studio/ui";
+import ClueList from "@/components/customers/ClueList";
 import type { CustomerListItem, CustomerVip } from "@/lib/customers/profile";
+import type { WebAccount } from "@/lib/customers/facts";
+import {
+  cluesBetween,
+  findIn,
+  LEVEL_LABEL,
+  matchGroups,
+  matchLinks,
+  notSamePairs,
+  pairKey,
+  weightOf,
+  type MatchGroup,
+  type MatchLevel,
+} from "@/lib/customers/matching";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
 import { CustomerLabelButton, LabelMenu, LabelNoticeLine } from "@/components/live-stream/labels/LabelControls";
 import { LabelPrinterProvider, useLabelPrinterState, type LabelPrinter } from "@/components/live-stream/labels/useLabelPrinter";
@@ -73,11 +87,6 @@ const matches = (c: CustomerListItem, filter: Filter) =>
               : true;
 
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
-const norm = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
 const ago = (iso: string | null) => {
   if (!iso) return null;
   const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
@@ -88,46 +97,37 @@ const ago = (iso: string | null) => {
   return `hace ${Math.floor(days / 365)} a`;
 };
 
-type DupGroup = { key: string; main: CustomerListItem; others: CustomerListItem[] };
-const NOT_SAME_KEY = "ohara-studio-not-same";
-/**
- * Nombre comparable: sin mayúsculas, acentos, espacios, guiones bajos, puntos ni @ (dueño 2026-12-17: «Che_ques» y
- * «cheques», «Gera dewitt» y «GeraDeWitt» son la misma persona). Solo sugiere: unir sigue siendo a mano.
- */
-const nameKeys = (c: CustomerListItem) =>
-  Array.from(new Set([c.name, ...c.identities.filter((i) => i.kind !== "g").map((i) => i.label)].map((n) => norm(n).replace(/[^a-z0-9]/g, ""))))
-    .filter((n) => n.length >= 3);
-const weight = (c: CustomerListItem) =>
-  (c.identities.some((i) => i.kind === "ps") ? 1e9 : 0) + c.stats.salesCount * 1000 + c.messages;
+/** Antes «No son la misma» se recordaba solo en este navegador (parejas de fichas): se pasa una vez a la base. */
+const OLD_NOT_SAME_KEY = "ohara-studio-not-same";
+/** Una ficha, o una cuenta web que todavía no tiene (id negativo; se le crea al unirla). */
+type Person = CustomerListItem & { webOnly?: boolean };
+type Group = MatchGroup<Person>;
 
-function duplicateGroups(items: CustomerListItem[], notSame: Set<string>): DupGroup[] {
-  const parent = new Map<number, number>();
-  const find = (id: number): number => {
-    const up = parent.get(id) ?? id;
-    if (up === id) return id;
-    const root = find(up);
-    parent.set(id, root);
-    return root;
-  };
-  const owner = new Map<string, number>();
-  for (const c of items) {
-    for (const name of nameKeys(c)) {
-      const other = owner.get(name);
-      if (other === undefined) owner.set(name, c.id);
-      else parent.set(find(c.id), find(other));
-    }
-  }
-  const byRoot = new Map<number, CustomerListItem[]>();
-  for (const c of items) byRoot.set(find(c.id), [...(byRoot.get(find(c.id)) ?? []), c]);
-  return Array.from(byRoot.values())
-    .filter((group) => group.length > 1)
-    .map((group) => {
-      const sorted = [...group].sort((a, b) => weight(b) - weight(a));
-      return { key: sorted.map((c) => c.id).sort((a, b) => a - b).join("-"), main: sorted[0], others: sorted.slice(1) };
-    })
-    .filter((group) => !notSame.has(group.key))
-    .sort((a, b) => weight(b.main) - weight(a.main));
-}
+const webPerson = (w: WebAccount): Person => ({
+  id: -Number(w.key.slice(2)),
+  name: w.name,
+  avatarUrl: w.avatarUrl,
+  identities: [{ key: w.key, label: w.name, kind: "u" }],
+  stats: { salesCount: 0, totalMxn: 0, toPack: 0, toShip: 0, lastSaleAt: null },
+  vip: false,
+  hasAddress: false,
+  hasMuse: false,
+  messages: 0,
+  lastSeenAt: null,
+  hasNotes: false,
+  museSummary: null,
+  museNotes: false,
+  lives: 0,
+  firstSeenAt: null,
+  optOut: false,
+  facts: w.facts,
+  webOnly: true,
+});
+const profileHref = (c: Person) => (c.webOnly ? `/studio/clientes/${encodeURIComponent(c.identities[0].key)}?name=${encodeURIComponent(c.name)}` : `/studio/clientes/${c.id}`);
+/** La principal de un grupo: con Palmstreet, más compras, más chat. */
+const weight = (c: Person) =>
+  (c.identities.some((i) => i.kind === "ps") ? 1e9 : 0) + c.stats.salesCount * 1000 + c.messages - (c.webOnly ? 1 : 0);
+const byWeight = (group: Group) => [...group.items].sort((a, b) => weight(b) - weight(a));
 
 const lastActivity = (c: CustomerListItem) =>
   Math.max(c.stats.lastSaleAt ? Date.parse(c.stats.lastSaleAt) : 0, c.lastSeenAt ? Date.parse(c.lastSeenAt) : 0);
@@ -147,31 +147,57 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
   const [vips, setVips] = useState<CustomerVip[]>([]);
   const [showVips, setShowVips] = useState(false);
   const [vipBusy, setVipBusy] = useState<string | null>(null);
+  const [web, setWeb] = useState<Person[]>([]);
   const [notSame, setNotSame] = useState<Set<string>>(new Set());
+  const [undo, setUndo] = useState<{ names: string; pairs: [string, string][] } | null>(null);
   const [review, setReview] = useState<MergeCandidates | null>(null);
   const [dupOpen, setDupOpen] = useState(false);
+  const links = useMemo(() => matchLinks(items ?? [], web), [items, web]);
+  const groups = useMemo(() => matchGroups(links, notSame), [links, notSame]);
   useEffect(() => {
-    try {
-      setNotSame(new Set(JSON.parse(localStorage.getItem(NOT_SAME_KEY) ?? "[]")));
-    } catch {
-      /* sin memoria: se vuelven a sugerir */
-    }
-  }, []);
-  const groups = useMemo(() => duplicateGroups(items ?? [], notSame), [items, notSame]);
+    if (!undo) return;
+    const timer = window.setTimeout(() => setUndo(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [undo]);
 
-  const dismissGroup = (key: string) => {
-    const next = new Set(notSame).add(key);
+  // «No son la misma»: se guarda en la base para siempre (vale en cualquier compu). Cambia al instante; si falla, regresa.
+  const markNotSame = async (pairs: [string, string][], on: boolean) => {
+    const before = notSame;
+    const next = new Set(before);
+    for (const [a, b] of pairs) next[on ? "add" : "delete"](pairKey(a, b));
     setNotSame(next);
-    localStorage.setItem(NOT_SAME_KEY, JSON.stringify(Array.from(next)));
+    const res = await fetch("/api/admin/customers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op: "not_same", pairs, on }),
+    }).catch(() => null);
+    if (res?.ok) return true;
+    setNotSame(before);
+    setError("No se pudo guardar «No son la misma»");
+    return false;
   };
+  const dismissGroup = async (group: Group) => {
+    const pairs = notSamePairs(group.items);
+    if (await markNotSame(pairs, true)) setUndo({ names: byWeight(group).map((c) => c.name).join(" · "), pairs });
+  };
+  const openGroup = (group: Group) => {
+    const sorted = byWeight(group);
+    const main = sorted[0];
+    // Con 3 o más, solo entran marcadas las que comparten algo fuerte con la principal; las demás las decides tú.
+    const picked = sorted.length === 2 ? sorted : sorted.filter((c) => c === main || weightOf(cluesBetween(main, c)) >= 3);
+    setReview({ key: group.key, customers: sorted, mainId: main.id, picked: picked.map((c) => c.id), clues: group.clues });
+  };
+
   // «Es la misma persona»: SOLO desde la comparación (MergeCompareDrawer); se puede separar en la ficha.
   const mergeInto = async (mainId: number, ids: number[]) => {
     try {
+      // Una cuenta web sin ficha (id negativo) se une por su cuenta: la ruta le crea su ficha.
+      const refOf = (id: number) => (id < 0 ? `u:${-id}` : String(id));
       for (const id of ids) {
-        const res = await fetch(`/api/admin/customers/${id}`, {
+        const res = await fetch(`/api/admin/customers/${encodeURIComponent(refOf(id))}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ op: "merge", into: String(mainId) }),
+          body: JSON.stringify({ op: "merge", into: refOf(mainId) }),
         });
         const json = await res.json().catch(() => null);
         if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
@@ -204,6 +230,8 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
       if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
       setItems(json.customers);
       setVips(json.vips ?? []);
+      setWeb(((json.web ?? []) as WebAccount[]).map(webPerson));
+      setNotSame(new Set(json.notSame ?? []));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cargar");
@@ -214,9 +242,28 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
   useEffect(() => {
     load();
     // ?filter=chat (desde Muse) abre la lista ya filtrada.
-    const fromUrl = new URLSearchParams(window.location.search).get("filter");
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get("filter");
+    // ?misma=<id> (aviso de la ficha) abre directo la comparación de esa persona.
+    if (params.has("misma")) setDupOpen(true);
     if (FILTERS.some((f) => f.key === fromUrl)) setFilter(fromUrl as Filter);
   }, []);
+
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!items || asked.current) return;
+    asked.current = true;
+    const id = Number(new URLSearchParams(window.location.search).get("misma"));
+    const group = id ? groups.find((g) => g.items.some((c) => c.id === id)) : null;
+    if (group) openGroup(group);
+    try {
+      const old = JSON.parse(localStorage.getItem(OLD_NOT_SAME_KEY) ?? "[]") as string[];
+      const pairs = old.flatMap((key) => notSamePairs(items.filter((c) => key.split("-").includes(String(c.id)))));
+      if (pairs.length) markNotSame(pairs, true).then((ok) => ok && localStorage.removeItem(OLD_NOT_SAME_KEY));
+    } catch {
+      /* nada guardado en este navegador */
+    }
+  }, [items]);
 
   // Agregar / quitar VIP: misma acción que el live (vip_add / vip_remove).
   const vipAct = async (payload: Record<string, unknown>, key: string) => {
@@ -244,14 +291,26 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
     return Object.fromEntries(FILTERS.map((f) => [f.key, list.filter((c) => matches(c, f.key)).length])) as Record<Filter, number>;
   }, [items]);
 
+  // Por cualquier dato (nombre, @ de antes, quién recibe, teléfono, dirección, correo) y por qué salió cada quien. Si nadie coincide
+  // bien, los que se parecen por una letra.
+  const found = useMemo(() => {
+    const search = (list: Person[]) => {
+      const run = (loose: boolean) =>
+        new Map(list.flatMap((c) => {
+          const hit = findIn(c, query, loose);
+          return hit ? [[c.id, hit.why] as const] : [];
+        }));
+      const exact = run(false);
+      return exact.size || query.trim().length < 5 ? { why: exact, loose: false } : { why: run(true), loose: true };
+    };
+    return query.trim() ? search([...(items ?? []), ...web]) : null;
+  }, [items, web, query]);
+  const webFound = found && filter === "all" ? web.filter((c) => found.why.has(c.id)).slice(0, 12) : [];
+  const shownGroups = found ? groups.filter((g) => g.items.some((c) => found.why.has(c.id))) : groups;
+
   const visible = useMemo(() => {
-    const needle = norm(query.trim().replace(/^@+/, ""));
     return (items ?? [])
-      .filter((c) => {
-        if (!matches(c, filter)) return false;
-        if (!needle) return true;
-        return norm([c.name, ...c.identities.map((i) => i.label)].join(" ")).includes(needle);
-      })
+      .filter((c) => matches(c, filter) && (!found || found.why.has(c.id)))
       .sort((a, b) =>
         sort === "spent"
           ? b.stats.totalMxn - a.stats.totalMxn
@@ -264,7 +323,7 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
                   (a.firstSeenAt ? Date.parse(a.firstSeenAt) : lastActivity(a))
                 : lastActivity(b) - lastActivity(a)
       );
-  }, [items, query, filter, sort]);
+  }, [items, found, filter, sort]);
 
   return (
     <StudioPage size="default">
@@ -286,13 +345,16 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
             value={query}
             onChange={setQuery}
             onClear={() => setQuery("")}
-            placeholder="Buscar por nombre o @usuario…"
-            containerClassName="w-full sm:w-64"
+            placeholder="Nombre, @, teléfono, dirección, correo…"
+            containerClassName="w-full sm:w-80"
           />
           <StudioChips
             label="Filtrar clientes"
             value={filter}
-            onChange={setFilter}
+            onChange={(next) => {
+              setFilter(next);
+              setDupOpen(false);
+            }}
             options={FILTERS.filter((f) => (f.key !== "optout" && f.key !== "tiktok") || counts[f.key] > 0 || filter === f.key).map((f) => ({
               value: f.key,
               label: f.label,
@@ -300,13 +362,13 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
             }))}
           />
           <div className="ml-auto flex items-center gap-1.5">
-            {groups.length > 0 ? (
+            {groups.length > 0 || dupOpen ? (
               <StudioButton
                 size="sm"
                 variant={dupOpen ? "gold" : "ghost"}
                 onClick={() => setDupOpen((v) => !v)}
                 aria-expanded={dupOpen}
-                title="Fichas distintas con el mismo nombre: compara antes de unir (nada se une solo)"
+                title="Cuentas que comparten correo, teléfono, dirección o nombre: compara antes de unir (nada se une solo)"
               >
                 <Link2 className="h-3.5 w-3.5 text-st-info-ink" />
                 <span className="hidden sm:inline">¿Misma persona?</span>
@@ -341,12 +403,18 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
 
       <LabelNoticeLine printer={printer} />
 
-      {dupOpen && groups.length > 0 ? (
-        <DuplicatesCard
-          groups={groups}
-          onReview={(group) => setReview({ key: group.key, customers: [group.main, ...group.others], mainId: group.main.id })}
-          onDismiss={dismissGroup}
-        />
+      {undo ? (
+        <StudioBanner
+          tone="success"
+          onDismiss={() => setUndo(null)}
+          action={
+            <StudioButton size="xs" variant="secondary" onClick={() => markNotSame(undo.pairs, false).then((ok) => ok && setUndo(null))}>
+              Deshacer
+            </StudioButton>
+          }
+        >
+          {undo.names}: no son la misma persona. Ya no se vuelven a sugerir.
+        </StudioBanner>
       ) : null}
 
       {!items && loading ? (
@@ -355,28 +423,31 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
             <div key={i} className="h-12 animate-pulse rounded-st bg-st-muted" />
           ))}
         </div>
-      ) : visible.length === 0 ? (
+      ) : dupOpen ? (
+        <SamePersonList groups={shownGroups} searching={Boolean(found)} onReview={openGroup} onDismiss={dismissGroup} />
+      ) : visible.length === 0 && webFound.length === 0 ? (
         <StudioCard>
           <StudioEmpty
             icon={Users}
             title={query ? `Nadie con “${query}”` : "Sin resultados"}
-            description={query ? "Prueba buscando por otro nombre o usuario." : "Todavía no hay personas en esta categoría."}
+            description={query ? "Prueba con otro dato: su nombre, teléfono, calle, C.P. o correo." : "Todavía no hay personas en esta categoría."}
           />
         </StudioCard>
       ) : (
         <>
           <p className="-mb-2 text-xs tabular-nums text-st-subtle">
             {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all} personas`}
+            {found?.loose ? " · nadie se llama exactamente así; estos se parecen" : ""}
           </p>
           {/* Escritorio: tabla (los números se comparan en columnas). Celular: lista. Solo se dibuja una (antes las
               dos: 200+ personas con foto, dos veces). */}
           {desktop ? (
-            <CustomersTable customers={visible.slice(0, limit)} />
+            visible.length ? <CustomersTable customers={visible.slice(0, limit)} why={found?.why} /> : null
           ) : (
             <ul className="flex flex-col gap-2 md:hidden">
               {visible.slice(0, limit).map((c) => (
                 <li key={c.id}>
-                  <CustomerRow customer={c} />
+                  <CustomerRow customer={c} why={found?.why.get(c.id)} />
                 </li>
               ))}
             </ul>
@@ -388,6 +459,7 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
               </StudioButton>
             </div>
           ) : null}
+          {webFound.length ? <WebAccounts people={webFound} why={found?.why} /> : null}
         </>
       )}
     </StudioPage>
@@ -396,63 +468,113 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
 
 const KIND_LABEL = { ps: "Palmstreet", u: "cuenta web", g: "invitado", tt: "TikTok" } as const;
 
-function DuplicatesCard({
+const LEVELS: { level: MatchLevel; hint: string }[] = [
+  { level: "sure", hint: "Comparten dos datos o más" },
+  { level: "likely", hint: "Mismo teléfono, mismo correo, o nombre y usuario muy parecidos" },
+  { level: "maybe", hint: "Un solo dato: puede ser un familiar o alguien que se llama igual" },
+];
+
+/** «¿Misma persona?»: cada grupo con lo que comparten, lo más seguro arriba. */
+function SamePersonList({
   groups,
+  searching,
   onReview,
   onDismiss,
 }: {
-  groups: DupGroup[];
-  onReview: (group: DupGroup) => void;
-  onDismiss: (key: string) => void;
+  groups: Group[];
+  searching: boolean;
+  onReview: (group: Group) => void;
+  onDismiss: (group: Group) => void;
 }) {
+  if (!groups.length) {
+    return (
+      <StudioCard>
+        <StudioEmpty
+          icon={Link2}
+          title={searching ? "Nadie de tu búsqueda tiene otra cuenta parecida" : "Nada por revisar"}
+          description="Aquí salen las cuentas que comparten correo, teléfono, dirección o nombre."
+        />
+      </StudioCard>
+    );
+  }
   return (
-    <section className="overflow-hidden rounded-st-lg border border-st-info-line bg-st-surface">
-      <div className="flex items-center gap-2 border-b border-st-info-line/70 bg-st-info-soft/60 px-4 py-2 text-[13px] text-st-info-ink">
-        <Link2 className="h-4 w-4 shrink-0" />
-        <b className="font-semibold">¿Son la misma persona? · {groups.length}</b>
-        <span className="hidden truncate text-xs opacity-80 sm:inline">«Comparar» te enseña cada ficha antes de unir; nada se une solo.</span>
-      </div>
-      <ul className="divide-y divide-st-border-soft">
-          {groups.map((group) => {
-            const all = [group.main, ...group.others];
-            return (
-              <li key={group.key} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center">
-                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <b className="truncate text-sm font-semibold text-st-ink">
-                    {group.main.name} <span className="font-normal text-st-subtle">· {all.length} fichas</span>
-                  </b>
-                  <span className="flex flex-wrap gap-1.5">
-                    {all.map((c) => (
-                      <span
-                        key={c.id}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-st-border bg-st-hover py-0.5 pl-0.5 pr-2 text-[11px] text-st-subtle"
-                      >
-                        <Avatar name={c.name} url={c.avatarUrl} size={18} />
-                        <span className="truncate">
-                          {Array.from(new Set(c.identities.map((i) => KIND_LABEL[i.kind]))).join(" + ")}
-                          {c.stats.salesCount ? ` · ${c.stats.salesCount} compra${c.stats.salesCount === 1 ? "" : "s"}` : " · sin compras"}
-                        </span>
-                      </span>
-                    ))}
+    <>
+      {LEVELS.map(({ level, hint }) => {
+        const list = groups.filter((g) => g.level === level);
+        if (!list.length) return null;
+        return (
+          <section key={level} className="flex flex-col gap-2">
+            <h2 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-st-ink">
+              {LEVEL_LABEL[level]} · {list.length}
+              <span className="text-xs font-normal text-st-subtle">{hint}</span>
+            </h2>
+            <ul className="divide-y divide-st-border-soft overflow-hidden rounded-st-lg border border-st-border bg-st-surface">
+              {list.map((group) => (
+                <li key={group.key} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+                  <span className="flex min-w-0 flex-1 flex-col gap-2">
+                    <span className="flex flex-wrap gap-x-4 gap-y-2">
+                      {byWeight(group).map((c) => (
+                        <Link key={c.id} href={profileHref(c)} className="group flex min-w-0 max-w-full items-center gap-2">
+                          <Avatar name={c.name} url={c.avatarUrl} size={28} />
+                          <span className="flex min-w-0 flex-col leading-tight">
+                            <b className="truncate text-sm font-semibold text-st-ink group-hover:underline">{c.name}</b>
+                            <span className="truncate text-[11px] text-st-subtle">
+                              {c.webOnly
+                                ? "cuenta web, sin ficha"
+                                : `${Array.from(new Set(c.identities.map((i) => KIND_LABEL[i.kind]))).join(" + ")} · ${
+                                    c.stats.salesCount ? `${c.stats.salesCount} compra${c.stats.salesCount === 1 ? "" : "s"}` : "sin compras"
+                                  }`}
+                            </span>
+                          </span>
+                        </Link>
+                      ))}
+                    </span>
+                    <ClueList clues={group.clues} />
                   </span>
-                </span>
-                <span className="flex shrink-0 gap-2">
-                  <StudioButton size="sm" variant="ghost" onClick={() => onDismiss(group.key)}>
-                    No son la misma
-                  </StudioButton>
-                  <StudioButton size="sm" variant="secondary" onClick={() => onReview(group)}>
-                    <Link2 className="h-3.5 w-3.5" /> Comparar y unir
-                  </StudioButton>
-                </span>
-              </li>
-            );
-          })}
+                  <span className="flex shrink-0 gap-2">
+                    <StudioButton size="sm" variant="ghost" onClick={() => onDismiss(group)}>
+                      No son la misma
+                    </StudioButton>
+                    <StudioButton size="sm" variant="secondary" onClick={() => onReview(group)}>
+                      <Link2 className="h-3.5 w-3.5" /> Comparar
+                    </StudioButton>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/** Cuentas de la web que coinciden con lo buscado y todavía no tienen ficha (abrirla se la crea). */
+function WebAccounts({ people, why }: { people: Person[]; why?: Map<number, string | null> }) {
+  return (
+    <section className="flex flex-col gap-2 pt-2">
+      <h2 className="text-sm font-semibold text-st-ink">
+        Cuentas de la web sin ficha · {people.length} <span className="text-xs font-normal text-st-subtle">Entraron a oharatcg.com, pero no han comprado ni escrito en el live</span>
+      </h2>
+      <ul className="divide-y divide-st-border-soft overflow-hidden rounded-st-lg border border-st-border bg-st-surface">
+        {people.map((c) => (
+          <li key={c.id}>
+            <Link href={profileHref(c)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-st-hover">
+              <Avatar name={c.name} url={c.avatarUrl} size={28} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <b className="truncate text-sm font-semibold text-st-ink">{c.name}</b>
+                <span className="truncate text-xs text-st-subtle">{why?.get(c.id) ?? c.facts.emails[0]}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-st-faint" />
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   );
 }
 
-function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
+function CustomerRow({ customer: c, why }: { customer: CustomerListItem; why?: string | null }) {
   const onPalmstreet = c.identities.some((i) => i.kind === "ps");
   const onTiktok = c.identities.some((i) => i.kind === "tt");
   const onFolder = c.identities.some((i) => i.kind === "u" || i.kind === "g");
@@ -481,7 +603,9 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
             </span>
           )}
         </span>
-        {c.optOut ? (
+        {why ? (
+          <span className="truncate text-xs font-medium text-st-info-ink">{why}</span>
+        ) : c.optOut ? (
           <span className="flex min-w-0 items-center gap-1 text-xs text-st-live-ink">
             <Ban className="h-3 w-3 shrink-0" /> Pidió !olvidame
           </span>
@@ -528,7 +652,7 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
 }
 
 /** Clientes en tabla (≥ md): una fila por persona, la fila entera abre su ficha. */
-function CustomersTable({ customers }: { customers: CustomerListItem[] }) {
+function CustomersTable({ customers, why }: { customers: CustomerListItem[]; why?: Map<number, string | null> }) {
   const router = useRouter();
   return (
     <StudioTable className="hidden md:block" minWidth={860}>
@@ -575,7 +699,9 @@ function CustomersTable({ customers }: { customers: CustomerListItem[] }) {
                       {c.hasAddress ? <MapPin className="h-3 w-3 shrink-0 text-st-ok-ink" aria-label="Tiene dirección" /> : null}
                       {c.hasNotes || c.museNotes ? <StickyNote className="h-3 w-3 shrink-0 text-st-warn-ink" aria-label="Tiene notas" /> : null}
                     </span>
-                    {c.optOut ? (
+                    {why?.get(c.id) ? (
+                      <span className="max-w-[560px] truncate text-xs font-medium text-st-info-ink">{why.get(c.id)}</span>
+                    ) : c.optOut ? (
                       <span className="flex items-center gap-1 text-xs text-st-live-ink">
                         <Ban className="h-3 w-3 shrink-0" /> Pidió !olvidame
                       </span>

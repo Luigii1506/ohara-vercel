@@ -2596,6 +2596,17 @@ model CustomerIdentity {
   @@index([customerId])
 }
 
+/// «No son la misma» (Clientes → ¿Misma persona?, lib/customers/matching.ts): dos cuentas que el dueño ya revisó y no se vuelven a
+/// sugerir. Por cuenta (CustomerIdentity.key), no por ficha: sigue valiendo aunque una se una con otra. aKey < bKey.
+model CustomerNotSame {
+  id        Int      @id @default(autoincrement())
+  aKey      String
+  bKey      String
+  createdAt DateTime @default(now())
+
+  @@unique([aKey, bKey])
+}
+
 /// Intercambios (dueño 2026-12-19, /intercambios + chat «!cambio OP12-004 @usuario»): un cliente le DA
 /// cartas a otro (regalo o venta entre ellos en el live). Sin confirmación del que recibe; el dueño lo
 /// lleva en Studio → Pedidos → Intercambios (PENDING → ACCEPTED → PACKED, o REJECTED / CANCELLED).

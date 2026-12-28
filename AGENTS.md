@@ -1610,9 +1610,17 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
 - **Lista** (`listCustomers` → `GET /api/admin/customers` = `{ customers, vips }`): también crea el cliente de cada
   `LiveViewer` (quien solo platica tiene ficha). Filtros Todos · Compraron · Por enviar · VIP · En el chat · Con notas ·
   !olvidame (`?filter=`), orden (recientes, gastado, mensajes, lives, nuevos) y el resumen de Muse en cada fila.
-  «¿Son la misma persona?»: clientes distintos con el mismo nombre, sin importar mayúsculas, acentos, espacios, guiones
-  bajos ni puntos («Che_ques» = «cheques»; la cuenta web o el invitado usan su usuario de Palmstreet). «Unir» pasa los demás al de Palmstreet con más compras; «No son la misma» se recuerda en el navegador
-  (`ohara-studio-not-same`). Nunca se une solo.
+  El buscador de la lista encuentra por CUALQUIER dato (`findIn`): @ de hoy o de antes, a nombre de quién recibe, teléfono, dirección,
+  C.P. o correo, como suena (Carvajal = Carbajal) y dice por qué salió («Recibe como …»); si nadie coincide, los que se parecen por una
+  letra. También enseña cuentas web sin ficha.
+- **¿Misma persona?** (dueño 2026-12-27: «a veces hacen cuentas múltiples… no usamos toda la info»; `lib/customers/matching.ts` puro +
+  `facts.ts` servidor): compara TODO lo que tenemos (Palmstreet, la dirección que nos dio, la que anotaste, la de antes, el export, cuenta
+  web, @ de antes, contacto de carpetas). Correo o teléfono igual = 3 · dirección (mismo C.P. + número + calle aunque la escriban distinto;
+  otro departamento = vecinos, no cuenta) = 2 · nombre = 2 (1 si solo son dos palabras y viven en otro lado) · usuario igual = 2, casi
+  igual = 1. Desde 2 sale: Por revisar · 3 Probable · 4+ Casi seguro. Incluye cuentas web sin ficha (id negativo; la ficha se crea al
+  unir). Nunca se une solo: «Comparar» enseña los datos lado a lado y avisa si la cuenta web va a ver lo de la otra. «No son la misma» =
+  `CustomerNotSame` (por CUENTA, para siempre, con «Deshacer»). La ficha avisa «Puede tener otra cuenta» (`?twins=1`) → Clientes
+  `?misma=<id>`; el cajón de unir (`MergeDrawer`) usa las mismas reglas.
 - **Ficha** `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip
   | muse`). `/studio/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas
   Compras, Chat, Muse y Envío. **La ficha es SOLO informativa** (decisión del dueño 2026-12-15): Compras = `CustomerSales`

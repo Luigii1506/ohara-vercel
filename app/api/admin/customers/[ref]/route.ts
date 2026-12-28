@@ -9,7 +9,7 @@ import {
   setCustomerNotes,
   splitIdentity,
 } from "@/lib/customers";
-import { customerProfile, updateCustomerMuse } from "@/lib/customers/profile";
+import { customerProfile, customerTwins, updateCustomerMuse } from "@/lib/customers/profile";
 import { setCustomerBirthday } from "@/lib/customers/birthdays";
 import { addVip, OrderQueueError, removeVip } from "@/lib/live-stream/orderQueue";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
@@ -19,6 +19,7 @@ import { pushOverlayState } from "@/lib/live-stream/overlayPush";
  * se crea el cliente si no existía). Solo ADMIN (middleware de /api/admin).
  *
  *   GET                                         la ficha (con `id` vigente: tras unir, el de destino)
+ *   GET ?twins=1                                fichas que pueden ser la misma persona y por qué
  *   POST { op: "notes", notes }                 notas privadas
  *   POST { op: "rename", name }
  *   POST { op: "birthday", birthday }           cumpleaños { month, day } o null (borrar); manda sobre el chat
@@ -39,6 +40,7 @@ async function idOf(ref: string, label?: string | null) {
 export async function GET(request: NextRequest, { params }: { params: { ref: string } }) {
   const id = await idOf(params.ref, request.nextUrl.searchParams.get("name"));
   if (!id) return bad("Cliente no encontrado", 404);
+  if (request.nextUrl.searchParams.has("twins")) return NextResponse.json({ twins: await customerTwins(id) });
   const profile = await customerProfile(id);
   if (!profile) return bad("Cliente no encontrado", 404);
   return NextResponse.json({ profile });

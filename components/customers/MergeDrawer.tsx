@@ -1,29 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Link2, Loader2, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Avatar } from "@/components/live-stream/ui";
-import { StudioBadge, StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
+import { StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
+import ClueList from "@/components/customers/ClueList";
 import type { CustomerListItem } from "@/lib/customers/profile";
+import { cluesBetween, findIn, weightOf } from "@/lib/customers/matching";
 
 /**
  * «Es la misma persona que…»: el ÚNICO selector para unir clientes (ficha del
  * cliente y Pedidos). Busca entre todos los clientes (compradores y gente del
- * chat); los que se llaman igual salen primero. Quien lo usa hace la unión.
+ * chat); los que comparten correo, teléfono, dirección o nombre salen primero. Quien lo usa hace la unión.
  */
 
 export type MergeFrom = { id: number; name: string; names: string[] };
 
 const KIND_LABEL = { ps: "Palmstreet", u: "Cuenta web", g: "Invitado carpeta", tt: "TikTok" } as const;
-
-const norm = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/^@+/, "")
-    .trim();
 
 export default function MergeDrawer({
   from,
@@ -61,13 +55,19 @@ export default function MergeDrawer({
     }
   };
 
-  const needle = norm(query);
-  const mine = new Set([from?.name ?? "", ...(from?.names ?? [])].map(norm).filter(Boolean));
-  const same = (c: CustomerListItem) => [c.name, ...c.identities.map((i) => i.label)].some((n) => mine.has(norm(n)));
-  const options = (all ?? [])
-    .filter((c) => c.id !== from?.id)
-    .filter((c) => !needle || norm([c.name, ...c.identities.map((i) => i.label)].join(" ")).includes(needle))
-    .sort((a, b) => Number(same(b)) - Number(same(a)) || b.stats.salesCount - a.stats.salesCount || b.messages - a.messages)
+  // Los que comparten algo con esta persona (correo, teléfono, dirección, nombre…) salen primero, con qué comparten.
+  const me = (all ?? []).find((c) => c.id === from?.id);
+  const others = useMemo(
+    () => (all ?? []).filter((c) => c.id !== me?.id).map((c) => ({ c, clues: me ? cluesBetween(me, c) : [] })),
+    [all, me]
+  );
+  const search = (loose: boolean) => others.flatMap((o) => {
+    const hit = findIn(o.c, query, loose);
+    return hit ? [{ ...o, why: hit.why }] : [];
+  });
+  const exact = search(false);
+  const options = (exact.length || query.trim().length < 5 ? exact : search(true))
+    .sort((a, b) => weightOf(b.clues) - weightOf(a.clues) || b.c.messages - a.c.messages)
     .slice(0, 60);
 
   return (
@@ -90,13 +90,13 @@ export default function MergeDrawer({
             value={query}
             onChange={setQuery}
             onClear={() => setQuery("")}
-            placeholder="Buscar cliente…"
+            placeholder="Nombre, @, teléfono, dirección, correo…"
           />
         </div>
         <ul className="min-h-0 flex-1 divide-y divide-st-border-soft overflow-y-auto px-3 pb-3">
           {!all && <li className="px-2 py-6 text-center text-sm text-st-subtle">Cargando…</li>}
           {all && !options.length && <li className="px-2 py-6 text-center text-sm text-st-subtle">Nadie con “{query}”.</li>}
-          {options.map((c) => {
+          {options.map(({ c, clues, why }) => {
             const confirming = confirmId === c.id;
             return (
               <li key={c.id} className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 hover:bg-st-hover">
@@ -104,13 +104,12 @@ export default function MergeDrawer({
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <b className="truncate text-sm font-medium text-st-ink">{c.name}</b>
-                    {same(c) && <StudioBadge tone="info">mismo nombre</StudioBadge>}
                   </span>
                   <span className="truncate text-xs text-st-subtle">
                     {c.identities.map((i) => `${KIND_LABEL[i.kind]}${i.kind === "ps" || i.kind === "tt" ? ` @${i.label}` : ""}`).join(" · ")}
-                    {c.stats.salesCount ? ` · ${c.stats.salesCount} compras` : ""}
                     {c.messages ? ` · ${c.messages.toLocaleString("es-MX")} msgs` : ""}
                   </span>
+                  {clues.length ? <ClueList clues={clues} /> : why ? <span className="truncate text-xs font-medium text-st-info-ink">{why}</span> : null}
                 </span>
                 {confirming ? (
                   <div className="flex shrink-0 items-center gap-1.5">

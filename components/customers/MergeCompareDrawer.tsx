@@ -6,7 +6,9 @@ import { PalmstreetIcon, TikTokIcon } from "@/components/live-stream/PlatformIco
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioBadge, StudioButton, StudioIconButton } from "@/components/studio/ui";
+import ClueList from "@/components/customers/ClueList";
 import type { CustomerListItem } from "@/lib/customers/profile";
+import { addressLine, phoneLine, type Clue } from "@/lib/customers/matching";
 
 /**
  * «¿Son la misma persona?» → antes de unir se ve cada ficha lado a lado: sus cuentas
@@ -25,7 +27,14 @@ const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
 const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "2-digit" }) : null;
 
-export type MergeCandidates = { key: string; customers: CustomerListItem[]; mainId: number };
+export type MergeCandidates = {
+  key: string;
+  /** `webOnly` = cuenta web que todavía no tiene ficha (id negativo). */
+  customers: (CustomerListItem & { webOnly?: boolean })[];
+  mainId: number;
+  picked: number[];
+  clues: Clue[];
+};
 
 export default function MergeCompareDrawer({
   group,
@@ -44,7 +53,7 @@ export default function MergeCompareDrawer({
   useEffect(() => {
     if (!group) return;
     setMainId(group.mainId);
-    setPicked(new Set(group.customers.map((c) => c.id)));
+    setPicked(new Set(group.picked));
     setBusy(false);
   }, [group?.key]);
 
@@ -52,6 +61,8 @@ export default function MergeCompareDrawer({
   const main = customers.find((c) => c.id === mainId) ?? customers[0];
   const chosen = customers.filter((c) => picked.has(c.id));
   const others = chosen.filter((c) => c.id !== main?.id).map((c) => c.id);
+  // Al unir una cuenta web con una de Palmstreet, quien entra con esa cuenta ve lo de la otra.
+  const opensWeb = chosen.length > 1 && chosen.some((c) => c.identities.some((i) => i.kind === "u")) && chosen.some((c) => c.identities.some((i) => i.kind === "ps"));
   const total = {
     accounts: chosen.reduce((n, c) => n + c.identities.length, 0),
     sales: chosen.reduce((n, c) => n + c.stats.salesCount, 0),
@@ -90,6 +101,12 @@ export default function MergeCompareDrawer({
           </StudioIconButton>
         </div>
 
+        {group?.clues.length ? (
+          <div className="shrink-0 border-b border-st-border px-5 py-2.5">
+            <ClueList clues={group.clues} />
+          </div>
+        ) : null}
+
         <ul className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto bg-st-hover p-4 sm:grid-cols-2">
           {customers.map((c) => {
             const isMain = c.id === main?.id;
@@ -119,7 +136,7 @@ export default function MergeCompareDrawer({
                       <b className="truncate text-sm font-semibold text-st-ink">{c.name}</b>
                       {c.vip && <Crown className="h-3.5 w-3.5 shrink-0 text-st-warn-ink" aria-label="VIP" />}
                     </span>
-                    <span className="text-[11px] text-st-subtle">Ficha #{c.id}</span>
+                    <span className="text-[11px] text-st-subtle">{c.webOnly ? "Cuenta web, sin ficha" : `Ficha #${c.id}`}</span>
                   </span>
                   {isMain ? (
                     <StudioBadge tone="neutral">Principal</StudioBadge>
@@ -153,6 +170,8 @@ export default function MergeCompareDrawer({
                   })}
                 </ul>
 
+                <Facts customer={c} />
+
                 <dl className="grid grid-cols-3 gap-2 border-t border-st-border-soft pt-2.5 text-xs">
                   <Stat label="Compras" value={c.stats.salesCount ? String(c.stats.salesCount) : "—"} />
                   <Stat label="Gastado" value={c.stats.salesCount ? mxn(c.stats.totalMxn) : "—"} />
@@ -174,7 +193,7 @@ export default function MergeCompareDrawer({
                 </dl>
 
                 <a
-                  href={`/studio/clientes/${c.id}`}
+                  href={c.webOnly ? `/studio/clientes/${encodeURIComponent(c.identities[0].key)}?name=${encodeURIComponent(c.name)}` : `/studio/clientes/${c.id}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 self-start text-[11px] font-medium text-st-subtle hover:text-st-ink"
@@ -191,8 +210,14 @@ export default function MergeCompareDrawer({
             {others.length ? (
               <>
                 Queda <b className="font-semibold text-st-ink">una ficha: {main?.name}</b> con {total.accounts} cuenta
-                {total.accounts === 1 ? "" : "s"} · {total.sales} compra{total.sales === 1 ? "" : "s"} · {mxn(total.spent)}. Se puede
-                separar después desde la ficha.
+                {total.accounts === 1 ? "" : "s"} · {total.sales} compra{total.sales === 1 ? "" : "s"} · {mxn(total.spent)}. Las cuentas se
+                pueden separar después desde la ficha.
+                {opensWeb ? (
+                  <b className="mt-1 block font-medium text-st-warn-ink">
+                    Quien entre a oharatcg.com con esa cuenta web verá las compras, los Berries y la dirección de la otra: únelas solo si estás
+                    seguro.
+                  </b>
+                ) : null}
               </>
             ) : (
               "Marca al menos otra ficha para unir."
@@ -210,6 +235,33 @@ export default function MergeCompareDrawer({
         </div>
       </div>
     </BaseDrawer>
+  );
+}
+
+/** Con qué datos la conocemos (para comparar de un vistazo). */
+function Facts({ customer: { facts } }: { customer: CustomerListItem }) {
+  const rows: [string, string[]][] = [
+    ["Nombre", facts.people],
+    ["Teléfono", facts.phones.map(phoneLine)],
+    ["Dirección", facts.addresses.map(addressLine)],
+    ["Correo", facts.emails],
+  ];
+  const known = rows.filter(([, values]) => values.length);
+  if (!known.length) return <p className="text-xs text-st-subtle">Sin nombre, teléfono ni dirección.</p>;
+  return (
+    <dl className="flex flex-col gap-1 border-t border-st-border-soft pt-2.5 text-xs">
+      {known.map(([label, values]) => (
+        <div key={label} className="flex min-w-0 gap-2">
+          <dt className="w-16 shrink-0 text-st-subtle">{label}</dt>
+          <dd className="flex min-w-0 flex-col break-words font-medium text-st-ink">
+            {values.slice(0, 3).map((value) => (
+              <span key={value}>{value}</span>
+            ))}
+            {values.length > 3 ? <span className="font-normal text-st-subtle">y {values.length - 3} más</span> : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

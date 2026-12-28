@@ -891,6 +891,9 @@ capa, casco de gladiador y su nombre en grande, y se miden cara a cara con un ch
   cambiar en vivo (se vale engañar) → `tapa` 3 s = puños cubiertos de haki con «?», TODAVÍA se puede cambiar en secreto → `choca` = se destapan a la
   vez, con la animación de lo que ganó. Empate = se repite sin contar. Quien no elige juega al azar (`suerte`).
 - **La mano nunca es más grande que su cabeza** (`MANO`; dueño 2026-12-27: «se ve un poco raro la mano súper gigante»; lo demás le encantó: no tocar).
+- **El brazo SIEMPRE sale del hombro y nunca cruza la cara ni el sombrero** (dueño 2026-12-27: «la mano sale de la frente de la persona»): al elegir, la mano va
+  ENTRE las dos (`MANO`), junto a la cabeza y nunca encima, y el brazo da la vuelta en L por un codo (`codo`/`dobla` de `mano.js`); en el choque todo va a la
+  altura del pecho (`YR`), como un puñetazo, y lo que sacó cada quien se lee arriba de su cabeza. Igual en teléfono, computadora y OBS.
 - **Lo tapado NUNCA sale en `view`**, ni si alguien cambió: ni el rival, ni el chat, ni OBS lo saben. Tu teléfono se acuerda de lo tuyo aunque recargue
   (`apunte`, sessionStorage) y lo vuelve a mandar cada segundo.
 - Reglas en Studio: Dificultad = los tiempos (`NIVEL`: 7+4 / 5+3 / 4+2.4 / 2.5+1.8 s) y **a cuántas rondas** (`options.coliseo.gana` 1–3, por defecto 2).

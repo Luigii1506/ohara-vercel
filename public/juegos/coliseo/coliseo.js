@@ -38,8 +38,9 @@ function apunta(g, bone, child, target, fuerza = 1) { const b = g.bones[bone], c
 // ---------- Estado ----------
 let room = null, sala = null, real = () => Date.now(), now = () => real(), tags = [], ended = false, seenPhase = "", mia = null;
 const paused = () => Boolean(room?.pausedAt), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view, NOMBRES = () => [T("Piedra", "Rock"), T("Papel", "Paper"), T("Tijera", "Scissors")];
-/** Dónde se paran, y la mano: a qué altura, qué tan al centro y de qué tamaño. */
-const PARADA = () => mix(1.5, 2.85, k), MANO = () => ({ x: mix(0.86, 1.3, k), y: mix(2.72, 1.66, k), z: mix(0.5, 0.75, k), s: mix(0.76, 0.7, k) }); // nunca más grande que su cabeza (dueño 2026-12-27: «se ve un poco raro la mano súper gigante»)
+/** Dónde se paran, y la mano: a qué altura, qué tan al centro y de qué tamaño. Siempre va ENTRE las dos, nunca encima de una cabeza: así se ve que el
+ *  brazo sale del hombro (dueño 2026-12-27: «la mano sale de la frente»; en el teléfono estaba arriba del sombrero). */
+const PARADA = () => mix(1.74, 2.85, k), ALTO = () => mix(1.95, 1.98, k), MANO = () => ({ x: mix(0.56, 1.3, k), y: mix(1.86, 1.66, k), z: mix(0.7, 0.75, k), s: mix(0.72, 0.7, k) }); // nunca más grande que su cabeza (dueño 2026-12-27: «se ve un poco raro la mano súper gigante»)
 
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
@@ -185,7 +186,7 @@ function haki(ms, fuerza) {
 
 /** La toma del duelo; `z` 0–1 = qué tanto se acercó. */
 function juego(z, o = {}) {
-  const cine = innerWidth >= innerHeight, [w, h] = [mix(5.05, 8.6, k), mix(5.6, 4.35, k)], c = 1 - z * 0.13; toma("juego", { at: [0, mix(2.42, 1.98, k), 0], yaw: 0, tilt: mix(0.13, 0.1, k), dist: 11.5, w: w * c, h: h * c, ...o }, cine ? 5 : 5);
+  const cine = innerWidth >= innerHeight, [w, h] = [mix(5.3, 8.6, k), mix(4.9, 4.35, k)], c = 1 - z * mix(0.06, 0.13, k); toma("juego", { at: [0, ALTO(), 0], yaw: 0, tilt: mix(0.13, 0.1, k), dist: 11.5, w: w * c, h: h * c, ...o }, cine ? 5 : 5);
 }
 const pose = (d, o) => Object.assign(d.m, o);
 /** La mano parada, tantito hacia el centro, respirando. */
@@ -220,26 +221,26 @@ function tapa(v, t, ms) {
 /** A qué hora pega cada mano: la piedra de golpe, el papel envuelve y la tijera corta. */
 const PEGA = [1650, 1980, 1980];
 function choca(v, t, ms) {
-  const { p, won, suerte, fin } = v.vs, M = MANO(), X0 = PARADA(), [A, B] = duelo, YR = M.y + mix(0.15, 0.62, k), xr = mix(0.6, 0.72, k); say(""); mundo.luz(1); mundo.reflectores(0, [a0.set(-2, 0, 0), a1.set(2, 0, 0)]);
+  const { p, won, suerte, fin } = v.vs, M = MANO(), X0 = PARADA(), [A, B] = duelo, YR = mix(0.8, 0.92, k), xr = mix(0.44, 0.72, k); say(""); mundo.luz(1); mundo.reflectores(0, [a0.set(-2, 0, 0), a1.set(2, 0, 0)]);
   for (const d of duelo) { d.haki = t < 40 ? 1 : 0; d.mano.haz(p[d.i], t > 60); d.sig = 24; if (!d.vuela) { d.x = d.lado * X0; d.z = d.y = 0; d.anim = "idle"; } mirando(d, -d.lado * 0.9); }
-  /** Apuntándole a la otra. */
+  /** Apuntándole a la otra, a la altura del pecho: así el brazo sale del hombro y nunca cruza la cara. */
   const frente = (d, o = {}) => pose(d, { x: d.lado * (xr + 0.92 * M.s), y: YR + Math.sin(ms / 130 + d.i * 2) * 0.012, z: M.z + 0.1, rz: d.lado * 1.18, ry: 0, rx: 0, s: M.s, ...o }); frente(A); frente(B);
   if (pasa("ya", t, 0)) {
     fuera(); marcador(v, won); audio.efecto("ya"); destello(0.9, 380); big(T("¡Ya!", "Go!"), 0.6); shake = 0.9; navigator.vibrate?.(30);
     for (const d of duelo) { const at = V(d.lado * M.x, M.y + 0.8, M.z); for (let i = 0; i < (calm ? 5 : 13); i++) { const a = Math.random() * 6.28, f = 2.4 + Math.random() * 3.4; mundo.dibujo("esquirla", at, { de: 0.42, a: 0.16, vida: 0.75, gira: (Math.random() - 0.5) * 14, v: V(Math.cos(a) * f, Math.sin(a) * f + 1.5, 0.6), cae: 9, detras: false }); } }
   }
-  if (pasa("dice", t, 190)) for (const d of duelo) pop(() => a1.set(d.lado * (xr + 0.62), YR - 0.62 * M.s, M.z + 0.6), "sena", NOMBRES()[p[d.i]], suerte[d.i] ? T("al azar", "random") : "");
+  if (pasa("dice", t, 190)) for (const d of duelo) pop(() => a1.set(d.lado * (X0 - mix(0.25, 0, k)), 2.95, 0), "sena", NOMBRES()[p[d.i]], suerte[d.i] ? T("al azar", "random") : "");
   if (won < 0) { // Empate: se estrellan y rebotan
     juego(0.7); mundo.publico(t > 950 ? 0.7 : 0.25); const c = t < 650 ? 0 : t < 900 ? -tramo(t, 650, 850) * 0.35 : t < 980 ? mix(-0.35, 1, (t - 900) / 80) : 1 - tramo(t, 1000, 1500); for (const d of duelo) d.m.x = d.lado * (xr + 0.92 * M.s - c * 0.62), t > 1500 && arriba(d, ms);
     if (pasa("z", t, 700)) audio.efecto("carga"); if (pasa("choque", t, 975)) { audio.efecto("empate"); shake = 1; const at = V(0, YR, M.z + 0.5); mundo.dibujo("boom", at, { de: 0.8, a: 3, vida: 0.32, detras: false }); mundo.dibujo("aro", at, { de: 0.6, a: 5, vida: 0.45, detras: false }); brillos(at, 26, ["#fff3b0", "#ffb024", "#ffffff"], { up: 4, spread: 5, size: 0.4 }); mundo.humo(at, 6, { size: 0.9, color: "polvo", up: 0.8, spread: 2.4 }); } if (pasa("emp", t, 1300)) { fuera(); big(T("¡Empate!", "Tie!"), 1.9); for (const d of duelo) d.g.cara("ouch", 1); } return;
   }
   const W = duelo[won], L = duelo[1 - won], w = W.lado, l = L.lado, tipo = p[won], H = PEGA[tipo], cx = L.m.x, u = t - H; mundo.publico(u > 0 ? 1 : 0.18, u > 0 ? w : 0); if (u < 0) mundo.flashes(0); else mundo.flashes(1);
   if (pasa("carga", t, 900)) { audio.efecto("carga"); W.g.cara("happy", 3); L.g.cara("ouch", 9); }
-  const zoom = tramo(t, 850, H) * (1 - tramo(u, 250, 900)); juego(0.35 + zoom * 1.2, { at: [l * zoom * 0.35, mix(2.42, 1.98, k) + zoom * mix(0.1, 0.32, k), 0], tilt: 0.1 });
+  const zoom = tramo(t, 850, H) * (1 - tramo(u, 250, 900)); juego(0.35 + zoom * 1.2, { at: [l * zoom * mix(0.12, 0.35, k), ALTO() - zoom * 0.35, 0], tilt: 0.1 });
   if (tipo === 0) { // Piedra: toma vuelo y la rompe
-    const back = tramo(t, 900, 1420), go = clamp((t - 1500) / 150) ** 2; W.m.x = mix(mix(W.m.x, w * (xr + mix(1.15, 1.75, k)), back), l * 0.35, go); W.m.y += back * 0.42 * (1 - go); W.m.rz = w * mix(1.18, 1.5, back); W.m.s *= 1 + back * 0.14; W.sig = go ? 60 : 14;
+    const back = tramo(t, 900, 1420), go = clamp((t - 1500) / 150) ** 2; W.m.x = mix(mix(W.m.x, w * (xr + mix(0.98, 1.5, k)), back), l * 0.35, go); W.m.y -= back * 0.08 * (1 - go); W.m.rz = w * mix(1.18, 1.5, back); W.m.s *= 1 + back * 0.14; W.sig = go ? 60 : 14;
   } else if (tipo === 1) { // Papel: se abre, le cae encima y la aprieta
-    const up = tramo(t, 900, 1300), over = tramo(t, 1330, 1540); W.m.x = mix(mix(W.m.x, 0.1 * w, up), l * (xr - 0.08), over); W.m.y = YR + up * mix(0.8, 0.45, k) * (1 - over * 0.9); W.m.z += up * 0.34; W.m.rz = w * mix(1.18, 1.5, over); W.m.rx = up * 0.55 * (1 - over); W.m.s *= 1 + up * 0.12; W.sig = 20; if (t > 1500) W.mano.haz(0); if (t > 1500 && t < H) { L.m.s *= 0.72; const j = 0.05; L.m.x += (Math.random() - 0.5) * j; W.m.x += (Math.random() - 0.5) * j; W.m.y += (Math.random() - 0.5) * j; } if (pasa("env", t, 1500)) { audio.efecto("envuelve"); W.mano.crece(3); shake = 0.5; } if (u > 60) W.mano.haz(1);
+    const up = tramo(t, 900, 1300), over = tramo(t, 1330, 1540); W.m.x = mix(mix(W.m.x, 0.1 * w, up), l * (xr - 0.08), over); W.m.y = YR + up * 0.8 * (1 - over * 0.9); W.m.z += up * 0.34; W.m.rz = w * mix(1.18, 1.5, over); W.m.rx = up * 0.55 * (1 - over); W.m.s *= 1 + up * 0.12; W.sig = 20; if (t > 1500) W.mano.haz(0); if (t > 1500 && t < H) { L.m.s *= 0.72; const j = 0.05; L.m.x += (Math.random() - 0.5) * j; W.m.x += (Math.random() - 0.5) * j; W.m.y += (Math.random() - 0.5) * j; } if (pasa("env", t, 1500)) { audio.efecto("envuelve"); W.mano.crece(3); shake = 0.5; } if (u > 60) W.mano.haz(1);
   } else { // Tijera: tris, tras… y el tajo
     const go = tramo(t, 950, 1200); W.m.x = mix(W.m.x, w * (xr - 0.35), go); W.m.z += go * 0.3; W.m.s *= 1 + go * 0.1; W.sig = 22; let s = 0; for (const c of [1330, 1560, 1790]) { s = Math.max(s, 1 - Math.abs(t - c) / 80); if (pasa(`s${c}`, t, c)) { audio.efecto("snip"); shake = Math.max(shake, 0.4); mundo.dibujo("tajo", V(l * (xr + 0.3), YR + (c - 1560) / 620, M.z + 0.6), { de: 2.2, a: 3.4, vida: 0.22, giro: (c - 1560) / 500, ancho: 1, detras: false }); L.mano.crece(-1.5); } } W.mano.tijeretea(clamp(u > 0 && u < 260 ? 1 : s));
   }
@@ -251,7 +252,7 @@ function choca(v, t, ms) {
     const f = clamp(u / 700); Object.assign(L.m, { x: l * mix(xr + 0.9, 4.6, sale(f)), y: YR + Math.sin(f * PI) * 1.1 - f * 0.7, rz: l * (1.18 - f * 6.5), z: M.z - f, s: M.s * (1 - f) }); L.sig = 30; if (tipo === 1) L.mano.haz(1, false); if (tipo === 2) L.mano.haz(0, false);
     if (u > (tipo === 1 ? 420 : 900)) { W.m.x = w * M.x; W.m.y = M.y + 0.25 + Math.abs(Math.sin(ms / 210)) * 0.22; W.m.rz = w * 0.1 + Math.sin(ms / 260) * 0.1; W.m.rx = 0; W.m.s = fin && u > 1700 && k < 0.5 ? 0 : M.s * 1.05; W.sig = 8; W.mano.haz(tipo); }
     if (u > 420) { W.anim = "cheer"; W.g.cara("happy", 0.3); mirando(W, w * -0.25); }
-    L.vuela = true; const T1 = fin ? 1250 : 640, q = clamp(u / T1), to = fin ? [l * mix(3.1, 4.6, k), AGUA - 0.3, mix(5.7, 4.5, k)] : [l * mix(2.7, 4, k), 0, -0.25]; L.anim = q < 1 ? "panic" : "sit"; if (q < 1) L.giro2 = -l * q * (fin ? 15 : 6.283); else L.giro2 = 0;
+    L.vuela = true; const T1 = fin ? 1250 : 640, q = clamp(u / T1), to = fin ? [l * mix(3.1, 4.6, k), AGUA - 0.3, mix(5.7, 4.5, k)] : [l * mix(2.05, 4, k), 0, -0.25]; L.anim = q < 1 ? "panic" : "sit"; if (q < 1) L.giro2 = -l * q * (fin ? 15 : 6.283); else L.giro2 = 0;
     L.x = mix(l * X0, to[0], fin ? q : sale(q)); L.z = mix(0, to[2], q); L.y = to[1] * q + Math.sin(q * PI) * (fin ? 3.6 : 1.2); if (q >= 1) { mirando(L, -l * 0.5); L.g.cara(fin ? "cry" : "ouch", 0.3); if (fin) L.y += Math.sin(ms / 500) * 0.06; }
     if (q < 1 && ms > (L.estela ?? 0)) { L.estela = ms + 45; mundo.humo(V(L.x, L.y + 0.8, L.z), 1, { size: 0.7, up: 0.2, spread: 0.2, vida: 0.5 }); }
     if (pasa("vuela", u, 30)) audio.efecto("vuela"); if (pasa("cae", u, T1)) { if (fin) { mundo.chapuzon(V(to[0], AGUA, to[2]), 1.5); audio.efecto("splash"); shake = 0.7; } else { audio.efecto("cae"); shake = Math.max(shake, 0.5); mundo.humo(V(to[0], 0.1, 0), 6, { size: 0.9, color: "polvo", up: 0.6, spread: 1.8 }); mundo.parte(V(to[0], 0, to[2]), 2.2); } }
@@ -288,7 +289,7 @@ function camara(dt) {
 }
 let oscuro = 0;
 function letras() {
-  const cine = $("cine").classList.contains("on"), pie = piso(); tags.forEach((g, i) => { const d = duelo[i]; g.hidden = !d.g.root.visible || (cine && Boolean(puesto)) || (cine && idToma === "aire") || idToma === "palco"; if (g.hidden) return; const [x, y] = project(a1.set(d.x + Math.sin(view.yaw) * 0.55, d.vuela ? d.y : 0, d.z + Math.cos(view.yaw) * 0.55)); if (!ended && (x < -30 || x > innerWidth + 30)) { g.hidden = true; return; } if (ended) { const p = enPodio(g, x, y + 4); if (p) g.style.setProperty("--at", `translate(${p[0]}px,${p[1]}px) translateX(-50%)`); return; } const w = g.offsetWidth / 2 + 5; g.style.setProperty("--at", `translate(${clamp(x, w, innerWidth - w)}px,${Math.min(y + 4, pie - g.offsetHeight - 6)}px) translateX(-50%)`); });
+  const cine = $("cine").classList.contains("on"), pie = piso(), son = $("mute").getBoundingClientRect(); tags.forEach((g, i) => { const d = duelo[i]; g.hidden = !d.g.root.visible || (cine && Boolean(puesto)) || (cine && idToma === "aire") || idToma === "palco"; if (g.hidden) return; const [x, y] = project(a1.set(d.x + Math.sin(view.yaw) * 0.55, d.vuela ? d.y : 0, d.z + Math.cos(view.yaw) * 0.55)); if (!ended && (x < -30 || x > innerWidth + 30)) { g.hidden = true; return; } if (ended) { const p = enPodio(g, x, y + 4); if (p) g.style.setProperty("--at", `translate(${p[0]}px,${p[1]}px) translateX(-50%)`); return; } const w = g.offsetWidth / 2 + 5, yy = Math.min(y + 4, pie - g.offsetHeight - 6), min = son.left < innerWidth / 2 && yy + g.offsetHeight > son.top && yy < son.bottom ? son.right + 1 + w : w; g.style.setProperty("--at", `translate(${clamp(x, min, innerWidth - w)}px,${yy}px) translateX(-50%)`); });
   for (const e of $("pops").children) { const [x, y] = project(e.at()), w = e.offsetWidth / 2 + 4; e.style.setProperty("--x", `${clamp(x, w, innerWidth - w)}px`); e.style.setProperty("--y", `${y}px`); }
 }
 function reloj(v, t) {
@@ -300,7 +301,7 @@ function mueve(dt, ms) {
     const { g, mano, brazo, capa, h, m } = d, e = 1 - Math.exp(-dt * 9), snap = d.primera || d.corte; let q = d.gx - d.giro; d.giro += snap ? q : q * e; d.primera = d.corte = false; g.anima(d.anim); g.root.position.set(d.x, d.y, d.z); g.root.rotation.set(0, d.giro, 0); if (d.giro2) { g.root.rotation.z = d.giro2; g.root.position.y += Math.sin(Math.abs(d.giro2) / 2) ** 2 * 0.9; } else if (d.gz) g.root.rotation.z = d.gz; d.gz = 0; if (!playing() || room.view.phase !== "choca") { d.vuela = false; d.giro2 = 0; } g.update(dt);
     const r = 1 - Math.exp(-dt * (d.sig ?? 13)); d.sig = undefined; for (const key in h) h[key] += (m[key] - h[key]) * (snap && key !== "s" ? 1 : r); mano.haki = (d.hk = (d.hk ?? 0) + ((d.haki ?? 0) - (d.hk ?? 0)) * Math.min(1, dt * 26)); if (mano.haki > 0.5) mano.late(Math.sin(ms / 90) * 0.02); else mano.late(0);
     const on = h.s > 0.04 && g.root.visible; mano.root.visible = on; brazo.root.visible = on; mano.root.position.set(h.x, h.y, h.z); mano.root.rotation.set(h.rx, h.ry, h.rz); mano.root.scale.setScalar(Math.max(0.001, h.s)); mano.mueve(dt);
-    if (on) { mano.root.updateMatrixWorld(true); const muneca = V(0, -0.62, 0).applyMatrix4(mano.root.matrixWorld), eje = V(0, 1, 0).applyQuaternion(mano.root.quaternion), c = d.cerca; if (!d.giro2) { apunta(g, `upper${c}`, `fore${c}`, muneca); apunta(g, `fore${c}`, `hand${c}`, muneca); } g.bones[`hand${c}`].updateWorldMatrix(true, false); const de = V().setFromMatrixPosition(g.bones[`hand${c}`].matrixWorld); brazo.mueve(de, muneca, eje, { r0: 0.1, r1: 0.1 + 0.1 * h.s, cae: 0.4, onda: d.haki ? 0.02 : 0, t: ms / 1000 }); brazo.mat.color.set("#fdf6f0"); }
+    if (on) { mano.root.updateMatrixWorld(true); const muneca = V(0, -0.62, 0).applyMatrix4(mano.root.matrixWorld), eje = V(0, 1, 0).applyQuaternion(mano.root.quaternion), c = d.cerca; const hombro = V().setFromMatrixPosition(g.bones[`upper${c}`].matrixWorld), parada = clamp(eje.y * 1.3 - 0.15), codo = V(muneca.x, Math.min(hombro.y - 0.1, muneca.y - 0.4 * h.s), mix(hombro.z, muneca.z, 0.8)), va = muneca.clone().lerp(codo, parada); if (!d.giro2) { apunta(g, `upper${c}`, `fore${c}`, va); apunta(g, `fore${c}`, `hand${c}`, va); } g.bones[`hand${c}`].updateWorldMatrix(true, false); const de = V().setFromMatrixPosition(g.bones[`hand${c}`].matrixWorld); brazo.mueve(de, muneca, eje, { r0: 0.1, r1: 0.1 + 0.1 * h.s, cae: 0.4, codo: d.giro2 ? null : codo, dobla: parada, onda: d.haki ? 0.02 : 0, t: ms / 1000 }); brazo.mat.color.set("#fdf6f0"); }
     if (capa.root.visible) { g.bones.chest.updateWorldMatrix(true, false); d.pecho.setFromMatrixPosition(g.bones.chest.matrixWorld); if (snap && capa.puesta) capa.pon(); capa.mueve(dt, { chest: d.pecho, giro: d.giro, escala: SIZE, viento: d.anim === "walk" ? 1.35 : 1 }); }
   }
   doffy.update(dt);

@@ -17,7 +17,7 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
   }
   return function piensa(s, t) {
     const p = s.players[seat]; if (s.phase !== "play" || !R.vivo(p) || t < s.wait + 250 || t < sig) return null; if (t < p.t && !p.e) return null; if (p.e) return null;
-    const me = R.donde(p, t, s.r, s.f), key = `${s.carta}.${s.heat}.${s.hoyos.length}.${Boolean(s.f)}.${s.zona?.n}`;
+    const me = R.donde(p, t, s.r, s.f), key = `${s.carta}.${s.hoyos.length}.${Boolean(s.f)}.${s.zona?.n}`;
     if (key !== sabe) { sabe = key; meta = null; sig = t + 160 + azar() * (420 - listo * 260); return antes < 0 ? null : ((antes = -1), { d: -1 }); }
     const rival = R.puedePegar(p, t) ? R.alcance(s, seat, t) : -1, prisa = Boolean(s.f);
     if (rival >= 0 && azar() < (prisa ? 0.10 + listo * 0.12 : 0.012 + listo * 0.012)) { sig = t + 300; antes = -1; return { d: -1, g: 1 }; }

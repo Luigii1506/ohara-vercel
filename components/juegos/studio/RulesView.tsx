@@ -121,13 +121,13 @@ export function RulesView({ game }: { game: GameKey }) {
                 </>
               ) : game === "carta" ? (
                 <>
-                  <Choice label="¿Cuántas cartas se buscan?" columns="grid-cols-1 sm:grid-cols-3">
+                  <Choice label="¿Con cuántas cartas se gana?" columns="grid-cols-1 sm:grid-cols-3">
                     {([1, 2, 3] as const).map((cartas) => (
                       <Option
                         key={cartas}
                         active={settings.options.carta.cartas === cartas}
-                        title={cartas === 1 ? "Una sola" : `${cartas} cartas`}
-                        hint={cartas === 1 ? "Todo o nada. Como 1 minuto." : cartas === 2 ? "De día y de noche. Como 2 minutos." : "De día, al atardecer y de noche. De 2 a 3 minutos; en Extremo, como 4."}
+                        title={cartas === 1 ? "Una sola" : `El primero con ${cartas}`}
+                        hint={cartas === 1 ? "Todo o nada. Como 1 minuto." : cartas === 2 ? "De 2 a 5 cartas: como 2 minutos; en Extremo, casi 4." : "De 3 a 9 cartas: como 4 minutos; en Extremo, de 5 a 10."}
                         onClick={() => void save({ options: { ...settings.options, carta: { cartas } } })}
                       />
                     ))}
@@ -140,7 +140,7 @@ export function RulesView({ game }: { game: GameKey }) {
                     Con «Golpear» mandas volando a un rival (en la orilla cae al agua). Las bombas asoman en la arena: escarbas junto a una, la traes contigo y con «Bomba» la avientas al cofre; todos los que estén en el círculo rojo quedan mareados y pierden barra, también tú.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Si nadie la encuentra:</b> Robin marca la zona con un círculo, luego otro más chico y al final casi el lugar exacto. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos.
+                    <b className="font-semibold text-st-text">Si nadie la encuentra:</b> Robin marca la zona con un círculo, luego otro más chico y al final casi el lugar exacto. <b className="font-semibold text-st-text">Si van 1, 1, 1 y 1:</b> siguen jugando todos, hasta que alguien junte las que se piden.
                   </p>
                 </>
               ) : game === "mantra" ? (

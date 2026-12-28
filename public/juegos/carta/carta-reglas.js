@@ -10,7 +10,8 @@
 //   · Si tardan, Robin les enseña la zona con un círculo, luego otro más chico y al final casi el lugar exacto: así siempre se acaba.
 //   · Si nadie toca nada en `QUIETOS` (todos se fueron), esa carta se cierra para que la mesa no se quede colgada.
 //   · Sacrificio (dueño 2026-12-27): los dos mueren SOLO en esa carta; en la siguiente vuelven a jugar (`REGRESAN`, ver motor/sacrificio-reglas.js).
-//   · Se juegan `cartas` cartas (1–3). Gana quien junte más; empate en primer lugar = una carta más, solo ellos (máx. 2 veces).
+//   · Gana el PRIMERO que junte `cartas` cartas (1–3) (dueño 2026-12-28: «no importa si van 1 y 1, los otros tienen chance»): todos siguen jugando
+//     aunque vayan 1-1-1-1, hasta que alguien llegue. Sin desempates.
 // Nadie manda su posición: el teléfono manda hacia dónde camina y a qué hora, y la sala y todos los teléfonos sacan la MISMA cuenta (`donde`).
 //   { q: número, t: hora, d: rumbo 0–31 o −1 (parado), e: 1 = una palada, g: 1 = un palazo, b: 1 = avienta su bomba }
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md). `ligero` = lo que solo es caminar no manda todo el estado.
@@ -27,10 +28,10 @@ export const ALCANCE = 1.65, ATRAS_PEGA = 1.1, EMPUJE = 2.9, VUELO = 480, MAREO 
 export const SACA = 520, IMPULSO = 3500;
 /** Bomba: de qué tan lejos se recoge, hasta dónde se avienta, cuánto tarda en estallar, su círculo (el dibujado; en la pura orilla, `ORILLA`, perdona), qué tan lejos manda y cuánto marea. */
 export const AGARRA = 1.15, TIRO = 7, MECHA = 1050, BOOM = 2.5, ORILLA = 0.12, SOPLA = 2.5, ATURDE = 2100;
-export const INTRO = 5600, LISTOS = 3200, GANA = 5200, EMPATE = 4400, SIGUE = 2600;
+export const INTRO = 5600, LISTOS = 3200, GANA = 5200, SIGUE = 2600;
 /** Sin límite de tiempo: una hora que nunca llega. */
 export const NUNCA = 1e15, QUIETOS = 90_000;
-const ATRAS = 260, HEATS = 2;
+const ATRAS = 260;
 
 /** r = la isla · atina = así de cerca ya es la carta (tu hoyo toca el cofre) · bandas = ¡Ardiendo!, Caliente, Tibio (más lejos = Frío) · pala = ms de
  *  cada palada (un hoyo) · cofre = paladas para llenar la barra · quita = lo que te baja una bomba (de 100) · zona = a los cuántos segundos
@@ -82,10 +83,10 @@ export function blanco(s, p, at) {
   return null;
 }
 
-const nuevo = () => ({ in: true, out: null, lvl: 0, n: 0, pal: 0, gol: 0, hoy: 0, q: 0, x: 0, z: 0, t: 0, d: -1, f: 24, c: 0, co: 0, b: 0, l: 0, e: null, k: null, g: 0, w: null, inm: 0 });
+const nuevo = () => ({ in: true, out: null, n: 0, pal: 0, gol: 0, hoy: 0, q: 0, x: 0, z: 0, t: 0, d: -1, f: 24, c: 0, co: 0, b: 0, l: 0, e: null, k: null, g: 0, w: null, inm: 0 });
 export function create(count, seed, now, options) {
-  const level = NIVEL[options?.level] ? options.level : 2, cartas = [1, 2, 3].includes(options?.cartas) ? options.cartas : 3;
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, cartas, carta: 1, heat: 0, r: NIVEL[level].r, wait: 0, rng: seed >>> 0, m: null, oc: [], f: null, zona: null, hoyos: [], cosas: [], tiros: [], prox: 0, solos: NUNCA, g: null, players: Array.from({ length: count }, nuevo) };
+  const level = NIVEL[options?.level] ? options.level : 2, cartas = [1, 2, 3].includes(options?.cartas) ? options.cartas : 2;
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, cartas, carta: 1, r: NIVEL[level].r, wait: 0, rng: seed >>> 0, m: null, oc: [], f: null, zona: null, hoyos: [], cosas: [], tiros: [], prox: 0, solos: NUNCA, g: null, players: Array.from({ length: count }, nuevo) };
   entierra(s); return s;
 }
 /** Quien voló en un sacrificio vuelve en la siguiente carta. */
@@ -207,7 +208,7 @@ function sale(s, i) {
   if (p.otra && !p.k) { p.otra = false; escarba(s, p, t); } p.otra = false;
 }
 function gana(s, i, t) { // i = −1: todos se fueron y nadie la sacó
-  if (i >= 0) { s.players[i].n += 1; if (s.heat) s.players[i].lvl += 1; }
+  if (i >= 0) s.players[i].n += 1;
   s.phase = "gana"; s.g = { by: i, at: t, x: s.m.x, z: s.m.z }; s.tiros = []; s.at = t; s.until = t + GANA;
   for (const p of s.players) { const o = donde(p, t, s.r, s.f); if (!p.k || t >= p.k.u) { p.x = o.x; p.z = o.z; p.t = t; } p.d = -1; p.e = null; Object.assign(p, aparta(p, s.m, p.f)); }
 }
@@ -221,13 +222,12 @@ export function advance(s, now) {
     const n = s.zona?.n ?? 0, r = corta(s.r * ZONA[n]), a = next(s) * Math.PI * 2, l = next(s) * r * 0.62; s.zona = { x: corta(s.m.x + Math.cos(a) * l), z: corta(s.m.z + Math.sin(a) * l), r, n: n + 1, at: w }; return;
   }
   if (s.phase === "gana") {
-    regresa(s); const live = s.players.filter(vivo);
-    if (s.heat ? s.g.by < 0 && s.heat < HEATS : s.carta < s.cartas) { if (s.heat) s.heat += 1; else s.carta += 1; s.phase = s.heat ? "empate" : "listos"; s.at = now; s.until = now + (s.heat ? EMPATE : LISTOS); return entierra(s); }
-    const best = Math.max(...live.map((p) => p.n)), tied = live.filter((p) => p.n === best);
-    if (!s.heat && tied.length > 1 && (best > 0 || s.players.some((p) => p.hoy))) { for (const p of s.players) if (!tied.includes(p)) p.in = false; for (const p of tied) p.lvl += 1; s.heat = 1; s.phase = "empate"; s.at = now; s.until = now + EMPATE; return entierra(s); }
+    // Nadie la sacó = llevan rato todos fuera: se acaba, para que la mesa no se quede colgada.
+    if (s.g.by >= 0 && s.players[s.g.by].n < s.cartas) { regresa(s); s.carta += 1; s.phase = "listos"; s.at = now; s.until = now + LISTOS; return entierra(s); }
+    regresa(s);
     s.phase = "over"; s.over = true; s.at = s.until = now; return;
   }
-  s.phase = "play"; s.at = now; s.wait = 0; s.until = NUNCA; s.solos = now + QUIETOS; s.prox = now + OTRA; for (const p of s.players) p.t = now; // intro · listos · empate
+  s.phase = "play"; s.at = now; s.wait = 0; s.until = NUNCA; s.solos = now + QUIETOS; s.prox = now + OTRA; for (const p of s.players) p.t = now; // intro · listos
 }
 
 /** Después de una pausa (o de un sacrificio) todos siguen donde iban, parados, con 3, 2, 1 (`wait`). */
@@ -247,10 +247,10 @@ export function view({ rng, m, oc, prox, solos, ...s }) {
   const se = NIVEL[s.level].se, last = Math.max(s.at, ...s.hoyos.map((h) => h.at));
   return { ...s, hoyos: se ? s.hoyos.map((h) => (h.k < 4 && last - h.at > se + 1500 ? { ...h, k: -1 } : h)) : s.hoyos };
 }
-/** Lugares: más cartas; luego quien ganó el desempate, más paladas al cofre, más palazos, más hoyos. `score` = cartas. */
+/** Lugares: más cartas; luego más paladas al cofre, más palazos, más hoyos. `score` = cartas. */
 export function places(s) {
   if (!s.over) return null;
-  const rank = s.players.map((p, seat) => ({ seat, k: [p.lvl, p.n, p.pal, p.gol, p.hoy], score: p.n }));
+  const rank = s.players.map((p, seat) => ({ seat, k: [p.n, p.pal, p.gol, p.hoy], score: p.n }));
   rank.sort((a, b) => { for (let i = 0; i < a.k.length; i++) if (a.k[i] !== b.k[i]) return b.k[i] - a.k[i]; return a.seat - b.seat; });
   return rank.map((r, i) => ({ seat: r.seat, place: i + 1, score: r.score }));
 }

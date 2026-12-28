@@ -1010,19 +1010,21 @@ Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pa�
   los del círculo, también a quien la aventó. En la batalla sale otra cada ~4 s, a unos pasos del cofre. También hay carne enterrada (corres más).
 - Si tardan, Robin enseña un círculo, luego otro más chico y al final casi el lugar exacto.
 - **Sacrificio por carta** (dueño 2026-12-27: «cuando inicie la otra ronda deberían poder volver a jugar» y «no se entiende qué pasó»): los dos que vuelan
-  quedan fuera SOLO de esa carta y regresan en la siguiente (también al desempate), y en cada carta se puede uno sacrificar otra vez. Si jugaban tres, quien queda
+  quedan fuera SOLO de esa carta y regresan en la siguiente, y en cada carta se puede uno sacrificar otra vez. Si jugaban tres, quien queda
   se lleva esa carta. **Se ve en una escena aparte** (`reune()` en `carta.js`, `mundo.escena`): destello blanco, todos juntos de frente en el centro (quien se enciende
   adelante, los demás en fila), y otro destello para seguir donde iban; igual en los teléfonos y en OBS. Antes la cámara los perseguía por toda la isla. El estado no cambia.
   Un juego nuevo donde NO se ve a todos a la vez necesita lo mismo.
 - Reglas en Studio: Dificultad (`NIVEL`: tamaño de la isla, qué tan cerca hay que atinar, cuánto tarda la palada, la barra; en Difícil y Extremo las banderas se borran) y
-  **cuántas cartas** (`options.carta.cartas` 1–3, por defecto 3). Gana quien junte más; empate = una carta más solo ellos, de noche (máx. 2).
-  Con 3 cartas dura ~2 min en Fácil y Normal, 3 en Difícil y 4 en Extremo (la pelea sola, 13 a 27 s). La carta es del juego: el premio son Berries por lugar, nada físico.
+  **con cuántas cartas se gana** (`options.carta.cartas` 1–3, por defecto 2): gana el PRIMERO que las junte (dueño 2026-12-28: «no importa si van 1 y 1, los otros
+  tienen chance»): aunque vayan 1-1-1-1 siguen jugando TODOS, sin desempates. Antes eran N cartas fijas y solo jugaban el desempate los empatados.
+  A 2 salen de 2 a 5 cartas: ~1:30 en Fácil, 2:10 en Normal, 2:50 en Difícil y 3:40 en Extremo; a 3, casi el doble (4 min en Normal). De noche = con esa carta alguien
+  ya puede ganar. Si todos se fueron (`QUIETOS` y nadie la sacó) se acaba la partida. La carta es del juego: el premio son Berries por lugar, nada físico.
 - **Dónde está la carta NUNCA sale en `view`** (`m`, `oc`, `rng`): ni el teléfono lo sabe hasta que alguien le atina.
 - **Nadie manda su posición**: el teléfono manda rumbo (0–31) y hora, y `donde()` saca la MISMA cuenta en la sala y en los teléfonos; lo tuyo se mueve
   al instante (`yo` + `pend` en `carta.js`). `ligero` (opcional en el contrato) = caminar manda un pedacito a los demás, no todo el estado (~5 KB/s).
 - `carta.js` = control, cámara y gente · `mundo.js` = isla, ruinas, mar, cofre, hoyos, luces, todo en código · `carta-bot.js` · `carta-audio.js`. Los
   nombres nunca se meten detrás de los letreros de arriba (`techo`). Pruebas: `cloudflare-juegos/prueba-carta.mjs [--sim]`.
-- Probar: `/juegos/carta/index.html#prueba=1&d=2&c=3` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&lag=120` = como con internet).
+- Probar: `/juegos/carta/index.html#prueba=1&d=2&c=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&lag=120` = como con internet).
 
 ### 💣 Bombazo en Alabasta (`bombas`)
 

@@ -57,7 +57,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   carta: {
     name: { es: "La carta enterrada", en: "The Buried Card" },
     hint: { es: "Hay una carta enterrada en la isla: corre, escarba y la bandera te dice qué tan cerca estás. Cuando sale el cofre empieza la batalla: llena tu barra, da palazos y avienta bombas.", en: "There's a card buried on the island: run, dig, and the flag tells you how close you are. Once the chest is out, the battle begins: fill your bar, swing your shovel and throw bombs." },
-    goal: { es: "Se juega entre 4 personas del live en la misma isla. Gana quien saque más cartas.", en: "Four people from the live share the same island. Whoever digs up the most cards wins." },
+    goal: { es: "Se juega entre 4 personas del live en la misma isla. Gana el primero que junte las cartas que se piden; todos juegan hasta el final.", en: "Four people from the live share the same island. The first to collect the cards needed wins; everyone plays until the end." },
     cover: "/juegos/carta/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "carta" : "cartas"}`, en: `${n} ${n === 1 ? "card" : "cards"}` }),
     table: { min: 2, max: 4 },
@@ -396,7 +396,7 @@ const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
 };
 /** «Duelo en el Coliseo» y «Duelo de espadas»: a cuántas rondas ganadas es el duelo. */
 export type DuelOptions = { gana: 1 | 2 | 3 };
-/** «La carta enterrada»: cuántas cartas se buscan en una partida. */
+/** «La carta enterrada»: gana el primero que junte estas cartas. */
 export type CartaOptions = { cartas: 1 | 2 | 3 };
 /** «El Mantra de Enel»: cuántas cartas salen en una partida. */
 export type MantraOptions = { cartas: 5 | 6 | 8 };
@@ -450,7 +450,7 @@ export function readOptions(raw: unknown): GameOptions {
       puente: readKamikaze("puente", kamikaze.puente),
     },
     tren: { mode: tren.mode === "libre" ? "libre" : "clasico", libre: LIBRE_LEVELS.some((l) => l.value === tren.libre) ? (tren.libre as GameLevel) : 2 },
-    carta: { cartas: carta.cartas === 1 || carta.cartas === 2 ? carta.cartas : 3 },
+    carta: { cartas: carta.cartas === 1 || carta.cartas === 3 ? carta.cartas : 2 },
     mantra: { cartas: mantraCards(mantra.cartas) ?? 6 },
     bombas: { gana: bombas.gana === 1 || bombas.gana === 3 ? bombas.gana : 2 },
     puente: { gana: puente.gana === 1 || puente.gana === 3 ? puente.gana : 2 },

@@ -7,10 +7,10 @@ const T0 = 1_700_000_000_000, corre = (g, s, t) => { let w, n = 0; while ((w = g
 const azarDe = (seed) => () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Una partida entera de bots; `lag` = ms que tarda en llegar cada jugada. */
-function partida(seed, { level = 2, n = 4, cartas = 3, listo = [0.8, 0.65, 0.5, 0.35], g = G, extra } = {}) {
+function partida(seed, { level = 2, n = 4, cartas = 2, listo = [0.8, 0.65, 0.5, 0.35], g = G, extra } = {}) {
   const az = azarDe(seed * 77 + 1), s = g.create(n, seed, T0, { level, cartas }), bots = s.players.map((_, i) => crearBot(i, listo[i], az)), q = Array(n).fill(0), cola = []; let t = T0; const info = { durs: [], pelea: [], hoyos: [], at: 0 };
   while (!s.over && t < T0 + 1_500_000) {
-    t += 16; const fase = s.phase, c = s.carta + s.heat * 10; corre(g, s, t);
+    t += 16; const fase = s.phase; corre(g, s, t);
     if (s.phase === "gana" && fase === "play") { info.durs.push((s.g.at - s.at0) / 1000); if (s.f) info.pelea.push((s.g.at - s.f.at) / 1000); info.hoyos.push(s.hoyos.length); } if (s.phase === "play" && fase !== "play") s.at0 = t;
     bots.forEach((b, i) => { const m = b(g.view(s), t); if (m) { if (m.f !== undefined) { cola.push({ at: t + 40, i, d: { q: ++q[i], t, d: m.f } }); cola.push({ at: t + 41, i, d: { q: ++q[i], t: t + 1, d: -1, e: 1 } }); } else cola.push({ at: t + 40, i, d: { q: ++q[i], t, d: m.d, e: m.e, g: m.g, b: m.b } }); } });
     while (cola.length && cola[0].at <= t) { const m = cola.shift(); g.move(s, m.i, m.d, t); } extra?.(s, t);
@@ -69,11 +69,16 @@ function cofre(n, seed) { const M = mesa(n, seed), { s, N } = M; M.junto(0, -0.7
   const s = G.create(2, 3, T0, {}); let t = T0 + G.INTRO; corre(G, s, t); G.move(s, 0, { q: 1, t, d: 4 }, t); t += 700; const was = G.donde(s.players[0], t, s.r), falta = s.solos - t, tr = (s.tiros.push({ x0: 0, z0: 0, x: 1, z: 1, a: t, u: t + 800, by: 1 }), s.tiros[0]); G.resume(s, t + 9000, t); const now = G.donde(s.players[0], s.wait, s.r);
   ok(Math.abs(was.x - now.x) + Math.abs(was.z - now.z) < 1e-6 && s.solos - s.wait === falta && tr.u - s.wait === 800, "la pausa no mueve nada"); ok(!G.move(s, 0, { q: 2, t: t + 9000, d: 0 }, t + 9000), "durante el 3, 2, 1 nadie camina");
 }
+{ // Gana el primero que junte las que se piden; hasta entonces juegan TODOS
+  const uno = (s, i) => { corre(G, s, s.phase === "play" ? s.at : s.until); ok(s.phase === "play" && s.players.every(G.vivo), "en cada carta juegan todos"); const t = s.at, p = s.players[i]; Object.assign(p, { x: s.m.x - 0.72, z: s.m.z, t, f: 0, d: -1 }); s.oc = []; s.cosas = []; G.escarba(s, p, t); let n = 0; while (s.phase === "play" && n++ < 60) { const k = p.e ? p.e.u : p.t; corre(G, s, k); if (s.phase === "play" && !p.e) G.escarba(s, p, k); } ok(s.phase === "gana" && s.g.by === i, "la saca quien toca"); corre(G, s, s.until); };
+  const s = G.create(4, 8, T0, { cartas: 2 }); corre(G, s, s.until); for (const i of [0, 1, 2, 3]) { uno(s, i); ok(!s.over && s.phase === "listos" && s.players[i].n === 1, "con 1 todavía no gana"); } ok(s.carta === 5 && s.players.every((p) => p.n === 1 && p.in), "1-1-1-1 y siguen los cuatro"); uno(s, 2); ok(s.over && s.players[2].n === 2 && G.places(s)[0].seat === 2, "acaba en cuanto alguien llega a 2");
+  const u = G.create(3, 8, T0, { cartas: 1 }); corre(G, u, u.until); uno(u, 1); ok(u.over && G.places(u)[0].seat === 1, "con 1, la primera gana"); const d = G.create(2, 8, T0, { cartas: 2 }); corre(G, d, d.until); uno(d, 0); uno(d, 0); ok(d.over && d.carta === 2, "dos seguidas y se acaba"); ok(G.create(2, 1, T0, {}).cartas === 2, "por defecto, a 2");
+}
 { // Nadie juega: se acaba solo, sin quedarse colgado
   const s = G.create(4, 1, T0, { level: 4, cartas: 1 }); let t = T0, n = 0; while (!s.over && n++ < 50) { t = G.wakeAt(s); G.advance(s, t); } ok(s.over && G.places(s).length === 4, "se acaba aunque nadie toque nada");
 }
 { // Con sacrificio: mueren en esa carta y vuelven en la siguiente
-  const K = conSacrificio(G); let hechos = 0, fuera = true, vuelven = true; const uso = new Set(), cual = (s) => `${s.carta}.${s.heat}`;
+  const K = conSacrificio(G); let hechos = 0, fuera = true, vuelven = true; const uso = new Set(), cual = (s) => s.carta;
   const r = partida(21, { g: K, cartas: 3, extra: (s, t) => {
     if (s.phase === "play" && s.libre && t > s.libre + 50 && !uso.has(cual(s)) && K.move(s, 2, { x: 1 }, t)) { uso.add(cual(s)); hechos++; }
     if (s.sac?.fin) fuera &&= !G.vivo(s.players[s.sac.a]) && !G.vivo(s.players[s.sac.b]) && !K.move(s, 2, { q: 1e6, t, d: 1 }, t); if (s.phase === "listos") vuelven &&= s.players.every(G.vivo) && !s.sac && s.libre === null; } });
@@ -81,11 +86,11 @@ function cofre(n, seed) { const M = mesa(n, seed), { s, N } = M; M.junto(0, -0.7
   // De 3: quien queda se lleva la carta y la siguiente la juegan los tres
   for (let seed = 1; seed <= 60; seed++) { const s = K.create(3, seed, T0, { level: 1 + (seed % 4), cartas: 2, sac: { on: true, sec: 1 } }); let t = T0; const va = () => corre(K, s, t); t += G.INTRO; va(); t += 1500 + seed * 40; va(); if (s.phase !== "play") continue;
     ok(K.move(s, 0, { x: 1 }, t), "de 3 se puede"); const { b, vivos } = s.sac; t = s.sac.end; va(); ok(s.phase === "gana" && s.g.by === vivos[0] && s.g.solo && s.players[vivos[0]].n === 1 && !s.over && Math.hypot(s.g.x, s.g.z) < s.r, "quien queda se lleva la carta"); t = s.until; va(); ok(s.phase === "listos" && s.carta === 2 && s.players.every(G.vivo), "la siguiente la juegan los tres");
-    t = s.until; va(); t += 1200; va(); if (!K.move(s, b, { x: 1 }, t)) { ok(false, "se puede otra vez"); continue; } t = s.sac.end; va(); t = s.until; va(); ok(s.over || s.phase === "empate", "acaba, o empate con todos los que empataron"); if (s.heat) ok(s.players.filter(G.vivo).length === s.players.filter((p) => p.n === 1).length, "al desempate van también los que habían volado"); }
+    t = s.until; va(); t += 1200; va(); if (!K.move(s, b, { x: 1 }, t)) { ok(false, "se puede otra vez"); continue; } t = s.sac.end; va(); t = s.until; va(); ok(s.over === s.players.some((p) => p.n === 2) && s.players.every(G.vivo), "acaba solo si alguien juntó 2; si no, siguen los tres"); }
 }
-for (const level of [1, 2, 3, 4]) {
-  const pe = [], N = process.argv.includes("--sim") ? 200 : 40, d = [], h = [], all = [], wins = [0, 0, 0, 0], gol = []; let heats = 0, nadie = 0;
-  for (let i = 1; i <= N; i++) { const r = partida(i * 13 + level, { level }); ok(r.s.over, "termina"); d.push(...r.durs); h.push(...r.hoyos); pe.push(...r.pelea); all.push(r.secs); wins[G.places(r.s)[0].seat]++; gol.push(r.s.players.reduce((a, p) => a + p.gol, 0)); if (r.s.heat) heats++; if (r.s.players.every((p) => !p.n)) nadie++; }
-  const q = (a, k) => a.sort((x, y) => x - y)[Math.floor(a.length * k)], f = (x) => x.toFixed(0); console.log(`Nivel ${level}: por carta ${f(q(d, 0.1))}/${f(q(d, 0.5))}/${f(q(d, 0.9))} s · pelea ${f(q(pe, 0.1))}/${f(q(pe, 0.5))}/${f(q(pe, 0.9))} s · hoyos ${q(h, 0.5)} · partida ${f(q(all, 0.5))} s · palazos ${q(gol, 0.5)} · desempates ${heats}/${N} · ganan ${wins.join("/")} · nadie ${nadie}`);
+for (const CARTAS of process.argv.includes("--sim") ? [1, 2, 3] : [2]) for (const level of [1, 2, 3, 4]) {
+  const pe = [], N = process.argv.includes("--sim") ? 200 : 40, d = [], h = [], all = [], wins = [0, 0, 0, 0], gol = [], cu = []; let nadie = 0;
+  for (let i = 1; i <= N; i++) { const r = partida(i * 13 + level, { level, cartas: CARTAS }); ok(r.s.over, "termina"); d.push(...r.durs); h.push(...r.hoyos); pe.push(...r.pelea); all.push(r.secs); wins[G.places(r.s)[0].seat]++; gol.push(r.s.players.reduce((a, p) => a + p.gol, 0)); cu.push(r.s.carta); ok(r.s.players.filter((p) => p.n === CARTAS).length === 1, "solo uno llega"); if (r.s.players.every((p) => !p.n)) nadie++; }
+  const q = (a, k) => a.sort((x, y) => x - y)[Math.floor(a.length * k)], f = (x) => x.toFixed(0); console.log(`A ${CARTAS} · nivel ${level}: por carta ${f(q(d, 0.1))}/${f(q(d, 0.5))}/${f(q(d, 0.9))} s · pelea ${f(q(pe, 0.1))}/${f(q(pe, 0.5))}/${f(q(pe, 0.9))} s · hoyos ${q(h, 0.5)} · partida ${f(q(all, 0.1))}/${f(q(all, 0.5))}/${f(q(all, 0.9))} s · cartas ${q(cu, 0.1)}/${q(cu, 0.5)}/${q(cu, 0.99)} · palazos ${q(gol, 0.5)} · ganan ${wins.join("/")} · nadie ${nadie}`);
 }
 console.log(bad ? `${bad} MAL` : "TODO BIEN"); process.exit(bad ? 1 : 0);

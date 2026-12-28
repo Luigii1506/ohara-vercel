@@ -290,7 +290,7 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
         <StudioChips label="Dificultad" value={picked?.value ?? null} onChange={(next) => put({ level: next })} options={levels.map((l) => ({ value: l.value as GameLevel | null, label: l.label }))} />
         {picked ? <p className="text-xs text-st-subtle">{picked.hint}</p> : null}
       </Group>
-      {game === "carta" ? three("Cuántas cartas se buscan", options.carta.cartas, (n) => (n === 1 ? "1 carta" : `${n} cartas`), (cartas) => setOwn({ cartas })) : null}
+      {game === "carta" ? three("Cartas para ganar", options.carta.cartas, String, (cartas) => setOwn({ cartas })) : null}
       {game === "mantra" ? (
         <Group label="Cuántas cartas salen">
           <StudioChips label="Cuántas cartas salen" value={options.mantra.cartas} onChange={(cartas) => setOwn({ cartas })} options={MANTRA_CARDS.map((n) => ({ value: n, label: `${n} cartas` }))} />

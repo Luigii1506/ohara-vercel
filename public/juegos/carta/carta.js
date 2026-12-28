@@ -69,7 +69,7 @@ function arma(level) {
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); b.classList.toggle("alto", vista()?.phase === "gana"); b.classList.toggle("medio", vista()?.phase === "play" && Boolean(vista().f || vista().zona)); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.fontSize = ""; if (b.scrollWidth > b.clientWidth) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * b.clientWidth * 0.96) / b.scrollWidth}px`; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
-const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags, real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, lejos: "ruedo", regreso: () => (vista().heat || vista().carta < vista().cartas ? T("Vuelves en la siguiente carta", "You're back next card") : ""), suelta: (i) => { guys[i].pala.visible = guys[i].carne.visible = guys[i].bomba.visible = false; }, esconde: (i) => { guys[i].pala.visible = guys[i].bomba.visible = false; if (i === me()) mio.visible = caera.visible = punteria.visible = objetivo.visible = alcanza.visible = false; } });
+const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags, real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, lejos: "ruedo", regreso: () => (falta(vista()) > 1 ? T("Vuelves en la siguiente carta", "You're back next card") : T("Si nadie gana con esta, vuelves", "You're back if no one wins this one")), suelta: (i) => { guys[i].pala.visible = guys[i].carne.visible = guys[i].bomba.visible = false; }, esconde: (i) => { guys[i].pala.visible = guys[i].bomba.visible = false; if (i === me()) mio.visible = caera.visible = punteria.visible = objetivo.visible = alcanza.visible = false; } });
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
 function pop(at, text, k, otro) { if (calm && otro) return; const [x, y] = project(at), e = el("div", { className: `pop k${k}${otro ? " otro" : ""}`, textContent: text }); e.style.setProperty("--x", `${clamp(x, 60, innerWidth - 60)}px`); e.style.setProperty("--y", `${y}px`); $("pops").append(e); setTimeout(() => e.remove(), 950); }
@@ -104,7 +104,7 @@ function estado(m) {
   controles();
   if (!playing()) { if (before) m.seats.forEach((s, i) => { if (s.here && before.seats[i]?.here === false) { audio.efecto("entra"); const p = guys[i]?.root.position; if (p) mundo.humo(p.clone().setY(0.2), 4, { size: 0.7 }); } }); $("espera").hidden = false; waiting(); if (!ensayo) practica(); return; }
   if (ensayo) { ensayo = null; olvida(); }
-  $("espera").hidden = true; if (paused() !== quieto) pausa(); if (seenPhase !== `${v0.phase}${v0.carta}.${v0.heat}`) { seenPhase = `${v0.phase}${v0.carta}.${v0.heat}`; phase(v0); }
+  $("espera").hidden = true; if (paused() !== quieto) pausa(); if (seenPhase !== `${v0.phase}${v0.carta}`) { seenPhase = `${v0.phase}${v0.carta}`; phase(v0); }
   adelanta(); novedades(v0);
 }
 /** Llegó solo lo de alguien que caminó. */
@@ -114,11 +114,15 @@ function olvida() { sinBombas(); mundo.limpia(); mundo.zona(null); mundo.cofre.v
 olvida.hoyos = new Set();
 let quieto = false;
 function pausa() { quieto = paused(); $("pausa").hidden = !room.pausedAt || ended; $("big").hidden = true; audio.volumen(paused() ? 0.06 : 0.3); pend = []; }
-const HORA = (v) => (v.heat ? 2 : v.cartas === 1 ? 0 : ((v.carta - 1) * 2) / (v.cartas - 1));
+/** Cuántas le faltaban a quien va ganando cuando empezó esta carta. 1 = con esta puede ganar. */
+const falta = (v) => v.cartas - Math.max(...v.players.map((p, i) => p.n - (v.g?.by === i ? 1 : 0)));
+/** Empieza de día y se va haciendo tarde; de noche = con esta carta ya alguien puede ganar. */
+const HORA = (v) => (v.cartas === 1 ? 0 : ((v.cartas - falta(v)) * 2) / (v.cartas - 1));
+const meta = (v) => (v.cartas === 1 ? T("Gana quien la saque", "Whoever digs it up wins") : T(`Carta ${v.carta} · se gana con ${v.cartas}`, `Card ${v.carta} · ${v.cartas} to win`));
 function phase(v) {
   countdown = 9; pend = []; mundo.hora(HORA(v), seenPhase.startsWith("intro") || !phase.ya); phase.ya = true;
-  if (v.phase === "intro" || v.phase === "listos" || v.phase === "empate") { olvida(); audio.musica(v.phase === "intro" ? "suave" : "busca"); audio.volumen(0.3); guys.forEach((g, i) => { g.anima("idle"); g.cara("open"); g.root.rotation.set(0, g.root.rotation.y, 0); }); }
-  if (v.phase === "listos") big(T(`Carta ${v.carta}`, `Card ${v.carta}`), 1.4); if (v.phase === "empate") { big(T("¡Empate!", "It's a tie!"), 2); audio.efecto("turno"); }
+  if (v.phase === "intro" || v.phase === "listos") { olvida(); audio.musica(v.phase === "intro" ? "suave" : "busca"); audio.volumen(0.3); guys.forEach((g, i) => { g.anima("idle"); g.cara("open"); g.root.rotation.set(0, g.root.rotation.y, 0); }); }
+  if (v.phase === "listos") big(T(`Carta ${v.carta}`, `Card ${v.carta}`), 1.4);
   if (v.phase === "play") { audio.musica("busca"); if (!v.hoyos.length) { big(T("¡A escarbar!", "Dig!"), 1); audio.efecto("turno"); } }
   if (v.phase === "gana") sacaron(v);
   if (v.phase === "over") { ended = true; setTimeout(podium, 300); }
@@ -264,7 +268,6 @@ function mueve(dt, t, ms) {
     const own = i === me() && yo && !HASH.has("ver"), p = own ? yo : v.players[i], at = REGLAS.donde(p, t, v.r, v.f), pos = g.root.position, festeja = v.phase === "gana" || ended;
     g.bomba.visible = p.b > 0 && v.phase === "play" && vivo(p); if (g.bomba.visible) { g.bomba.position.y = 2.42 + Math.abs(Math.sin(ms / 160)) * 0.04; g.bomba.userData.arde(ms / 1000 + i); }
     if (!vivo(p) && v.sac && (i === v.sac.a || i === v.sac.b)) { g.root.visible = false; g.pala.visible = false; return; }
-    if (!p.in && !ended) { const n = v.players.slice(0, i).filter((q) => !q.in).length, a = ((-90 - 12 + n * 13) * Math.PI) / 180; pos.set(Math.cos(a) * (v.r + 0.72), 0, Math.sin(a) * (v.r + 0.72)); g.root.rotation.set(0, Math.atan2(-pos.x, -pos.z), 0); g.anima("sit"); g.update(dt); g.pala.visible = false; return; } // mira el desempate desde la orilla
     if (ended) { acomoda(pos, foto(i, v), lugar(v), dt); if (i !== (room.places ?? R.places(v))[0].seat) { g.anima("stand"); g.cara("cry"); } g.root.rotation.set(0, corre(g.root.rotation.y, view?.yaw ?? 0, Math.min(1, dt * 6)), 0); pos.y = 0; g.update(dt); g.pala.visible = false; return; }
     g.pala.visible = true; if (g.carne.visible) { if (ms > g.come) g.carne.visible = false; else { g.carne.position.set(0, 2.55 + Math.sin(ms / 120) * 0.05, 0); g.carne.rotation.y = ms / 300; } }
     // Volando, mareado o en el agua
@@ -331,7 +334,7 @@ function toma(v, t) {
     const e = (t - v.at) / 1000; if (e < 1.7) return { x: 0, y: 4.2 - e * 0.5, z: -isla - 9.4, w: 11 - e * 0.8, h: 8.4 - e * 0.5, yaw: 0.34 - e * 0.13, tilt: 0.1 + e * 0.02, dist: 24, e: 9 };
     if (e < 3.7) { const p = mundo.trono; return { x: p.x + 0.1, y: 1.75, z: p.z, w: 3.5 - (e - 1.7) * 0.2, h: 3.6 - (e - 1.7) * 0.2, yaw: -0.5 + (e - 1.7) * 0.09, tilt: 0.14, dist: 13, e: e < 1.76 ? 99 : 9 }; }
   }
-  const listos = v?.phase === "listos" || v?.phase === "empate" || (v?.phase === "intro" && t - v.at < REGLAS.INTRO - 1100);
+  const listos = v?.phase === "listos" || (v?.phase === "intro" && t - v.at < REGLAS.INTRO - 1100);
   if (me() < 0 || listos || !v || !vivo(v.players[me()])) { // a todos (o la isla entera)
     let x0 = 99, x1 = -99, z0 = 99, z1 = -99; if (v && !listos) guys.forEach((g, i) => { const p = v.players[i]; if (!vivo(p)) return; const q = g.root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }); else { x0 = z0 = -isla * 0.86; x1 = z1 = isla * 0.86; }
     if (v?.f && !listos) { // la batalla: el cofre y quienes andan cerca
@@ -379,19 +382,18 @@ function mapa(v, ms) {
 }
 const borrada = (v, h) => { const se = REGLAS.NIVEL[v.level].se; return se && h.k < 4 && now() - h.at > se; };
 function script(v, t) {
-  if (!v || ended) return; const own = v.players[me()], extra = v.heat ? T("Desempate", "Tiebreak") : T(`Carta ${v.carta} de ${v.cartas}`, `Card ${v.carta} of ${v.cartas}`); $("marca").hidden = false;
+  if (!v || ended) return; const own = v.players[me()], extra = meta(v); $("marca").hidden = false;
   if (ensayo && !playing()) return; if (paused()) { say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), extra); return; }
-  if (v.phase === "intro" || v.phase === "listos" || v.phase === "empate") {
-    const e = t - v.at, left = Math.ceil((v.until - t) / 1000); say(v.phase === "empate" ? empatados(v) : v.phase === "listos" ? T("Otra carta enterrada", "Another buried card") : e < 1700 ? T("La isla dorada", "The golden island") : e < 3700 ? T("Robin: «Hay una carta enterrada aquí»", "Robin: “There's a card buried here”") : T("Encuéntrala antes que los demás", "Find it before anyone else"), v.phase === "intro" && e < 3700 ? "" : extra);
+  if (v.phase === "intro" || v.phase === "listos") {
+    const e = t - v.at, left = Math.ceil((v.until - t) / 1000); say(v.phase === "listos" ? T("Otra carta enterrada", "Another buried card") : e < 1700 ? T("La isla dorada", "The golden island") : e < 3700 ? T("Robin: «Hay una carta enterrada aquí»", "Robin: “There's a card buried here”") : T("Encuéntrala antes que los demás", "Find it before anyone else"), v.phase === "intro" && e < 3700 ? "" : extra);
     if (left !== countdown && left <= (v.phase === "intro" ? 2 : 3) && left > 0 && (v.phase !== "listos" || left < 3)) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; return;
   }
   if (v.phase === "play") {
     const left = Math.ceil((v.wait - t) / 1000); if (left > 0 && left !== countdown) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; 
-    if (own && !vivo(own)) say(sacri.mirando() ?? T("Mirando el desempate…", "Watching the tiebreak…"), extra); else if (v.f) say(own ? T("¡Llena tu barra!", "Fill your bar!") : T("¡Batalla por el cofre!", "Battle for the chest!"), T("Solo las bombas te quitan barra", "Only bombs take your bar down")); else say(v.zona ? T("Está dentro del círculo", "It's inside the circle") : T("Busca la carta", "Find the card"), extra); return;
+    if (own && !vivo(own)) say(sacri.mirando() ?? T("Mirando…", "Watching…"), extra); else if (v.f) say(own ? T("¡Llena tu barra!", "Fill your bar!") : T("¡Batalla por el cofre!", "Battle for the chest!"), T("Solo las bombas te quitan barra", "Only bombs take your bar down")); else say(v.zona ? T("Está dentro del círculo", "It's inside the circle") : T("Busca la carta", "Find the card"), extra); return;
   }
   if (v.phase === "gana") say("");
 }
-function empatados(v) { const names = v.players.flatMap((p, i) => (p.in ? [i === me() ? T("tú", "you") : room.seats[i].name] : [])), end = names.pop(); return T(`Una carta más: ${names.join(", ")} y ${end}`, `One more card: ${names.join(", ")} and ${end}`); }
 /** Tu círculo, dónde caería la palada, a quién alcanzas y los botones. */
 function guia(v, t, ms) {
   const va = v && me() >= 0 && yo && v.phase === "play" && !ended && !paused() && vivo(yo) && !HASH.has("ver"), libre = va && !(yo.k && t < yo.k.u), pos = guys[me()]?.root.position; mio.visible = Boolean(libre); if (libre) mio.position.set(pos.x, 0.028, pos.z);
@@ -425,7 +427,7 @@ function demo() {
   const own = HASH.has("ver") || HASH.has("bucle") ? -1 : 0, level = Number(HASH.get("d")) || 2, names = ["@tu", "@roy", "@ana", "@beto"].map((x, i) => HASH.get("a")?.split(",")[i] || x), n = Number(HASH.get("n")) || 4, lag = Number(HASH.get("lag")) || 0, luego = (fn) => (lag ? setTimeout(fn, lag / 2) : fn());
   const m = { t: "s", me: own, level, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.slice(0, n).map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats[n - 1].here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
-  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, cartas: Number(HASH.get("c")) || 3, sac: sacDePrueba() }); if (location.hostname !== "www.oharatcg.com") globalThis.__s = s; const send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); };
+  const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, cartas: Number(HASH.get("c")) || 2, sac: sacDePrueba() }); if (location.hostname !== "www.oharatcg.com") globalThis.__s = s; const send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); };
   const juegan = s.players.map((_, i) => (i === own && !HASH.has("solo") ? null : crearBot(i, [0.6, 0.6, 0.45, 0.35][i]))), qs = Array(n).fill(0), entra = (i, d) => { if (!R.move(s, i, d, Date.now())) return; const bit = R.ligero(s, i, d); if (bit) { const c = JSON.parse(JSON.stringify(bit)); luego(() => pedacito(c)); } else send(); };
   sala = { jugada: (d) => luego(() => entra(own, d)), ahora: () => Date.now(), salir() {} };
   setInterval(() => {

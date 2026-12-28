@@ -1,5 +1,14 @@
 // Lo básico para hacer música y efectos con código. Cada juego pone su melodía y sus efectos encima.
 import { bajaMusica } from "./habla.js";
+/**
+ * Prende el sonido en cuanto el navegador lo deja. Si ya se tocó la página antes de entrar (el botón «Jugar», la sala), Android y computadora lo dejan
+ * desde el primer segundo (menos en las pruebas de Studio: ahí el micrófono del live está abierto); si no (iPhone, o un link abierto directo), con el primer toque: al SOLTAR el dedo, porque apoyarlo no cuenta como toque en Android.
+ */
+export function despierta(abrir) {
+  const ya = () => abrir(); let studio = false; try { studio = parent !== window && parent.location.pathname.startsWith("/studio"); } catch { /* otra página */ }
+  if (!studio) document.hidden ? document.addEventListener("visibilitychange", ya, { once: true }) : ya();
+  for (const n of ["pointerup", "touchend", "click", "keydown"]) addEventListener(n, ya, { passive: true, capture: true });
+}
 export function crearSonido() {
   let ctx, master, music, noise, muted = false, nextAt = 0, player = null;
   const hz = (n) => 440 * 2 ** ((n - 69) / 12);

@@ -1,7 +1,8 @@
 // El botón de sonido (#mute), igual en todos los juegos: Música · Efectos · Voz de Ohara, cada uno por su lado (dueño 2026-12-26). La voz solo
 // sale cuando el juego está abierto dentro de /juegos durante el live. Lo que elijas vale para todos los juegos.
-// `botonera({ T, abrir, efectos })`: `abrir()` despierta el sonido y `efectos(on)` los prende o apaga. En OBS no se usa.
+// `botonera({ T, abrir, efectos })`: `abrir()` despierta el sonido (aquí mismo se llama al entrar, `despierta`) y `efectos(on)` los prende o apaga. En OBS no se usa.
 import { ponMusica } from "./habla.js";
+import { despierta } from "./sonido.js";
 const lee = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin guardar */ } };
 const LLAVE = { musica: "ohara-juegos-musica", efectos: "ohara-juegos-efectos" };
 const ICONO = {
@@ -50,5 +51,5 @@ export function botonera({ T, abrir, efectos }) {
   document.addEventListener("pointerdown", (e) => { if (!caja.hidden && !boton.contains(e.target)) cierra(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !caja.hidden) { cierra(); boton.focus(); } }); addEventListener("resize", cierra);
   addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.ohara === "habla" && typeof e.data.voz === "boolean") { va.voz = e.data.voz; pinta(); } });
-  aplica(); return { aplica };
+  aplica(); despierta(abrir); return { aplica };
 }

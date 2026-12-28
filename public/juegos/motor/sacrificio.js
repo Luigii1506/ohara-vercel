@@ -6,7 +6,7 @@
 //   sacri.pinta(dt)                 en cada cuadro: después de mover a la gente y antes de `stage.pintar`
 import * as THREE from "three";
 import { calm } from "./escena.js";
-import { crearSonido } from "./sonido.js";
+import { crearSonido, despierta } from "./sonido.js";
 import { activos, puede, sale, volando } from "./sacrificio-reglas.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1), INK = "#14110f";
@@ -67,7 +67,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
   }
 
   // ---------- Sonido (aparte de la música del juego) ----------
-  addEventListener("pointerdown", () => son.abrir(), { passive: true, capture: true }); addEventListener("keydown", () => son.abrir(), { capture: true });
+  if (!HASH.has("obs")) despierta(() => son.abrir());
   function suena(name) {
     if (!son.listo || $("mute")?.classList.contains("off")) return; const t = son.hora, { nota, soplo, hz } = son;
     if (name === "enciende") { nota(90, t, 1.05, 0.2, "sawtooth", undefined, 330); soplo(t, 1.05, 0.12, 500, 4200); }

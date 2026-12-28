@@ -737,7 +737,8 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   privados) y al terminar el live se corta todo (`endLiveRoom`).
 - **Botón de sonido, igual en todos los juegos** (dueño 2026-12-26: «silenciar la música y silenciar el stream, pero siempre poder ver el chat»;
   `motor/botonera.js`, `botonera({ T, abrir, efectos })`): abre Música · Efectos · Voz de Ohara (esta solo durante el live), cada uno aparte; lo elegido
-  vale para todos los juegos (`ohara-juegos-musica`, `ohara-juegos-efectos`). La voz también se calla con los audífonos de la barra del live. Los
+  vale para todos los juegos (`ohara-juegos-musica`, `ohara-juegos-efectos`). La voz también se calla con los audífonos de la barra del live. **Suena desde que abre** (dueño 2026-12-27; `despierta` de
+  `motor/sonido.js`, la llama `botonera`): si ya tocaste la página («Jugar», la sala). Un link abierto directo y el iPhone piden un toque; en Studio también, a propósito. Los
   comentarios de la barra NO se pueden quitar.
 - **En cada juego**: la música pasa por `bajaMusica` (`motor/habla.js`): baja a 22 % mientras él habla, los efectos no. La orilla de arriba es
   `var(--sat, env(safe-area-inset-top))`: la barra del live ya la cuida.

@@ -203,6 +203,8 @@ export async function loadSales(
             platform: PALMSTREET,
             NOT: { liveId: LIVE_SANDBOX_LIVE_ID },
             status: { not: "REJECTED" },
+            // Lo que el dueño mete a mano en la fila es solo para el live: no es una compra (la de verdad llega sola de Palmstreet).
+            origin: { not: "manual" },
             ...(since ? { createdAt: { gte: since } } : {}),
             ...(orderScope ?? {}),
           },

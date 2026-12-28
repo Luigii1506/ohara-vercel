@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
+import { handTypedOnly } from "./handTyped";
 import { foldName, nameRank } from "./names";
 
 /**
@@ -148,4 +149,21 @@ export async function searchPeople(raw: string): Promise<FoundPerson[]> {
     .filter((p) => rankOf(p) < 9)
     .sort((a, b) => rankOf(a) - rankOf(b) || Number(b.customerId !== null) - Number(a.customerId !== null) || seenAt(b) - seenAt(a) || b.messages - a.messages)
     .slice(0, LIMIT);
+}
+
+/** Para los buscadores de Studio: sin los nombres que solo se escribieron a mano en la fila (lib/customers/handTyped.ts). */
+export async function searchRealPeople(raw: string): Promise<FoundPerson[]> {
+  const people = await searchPeople(raw);
+  const typed = await handTypedOnly(people.flatMap((p) => (p.customerId && p.key.startsWith("ps:name:") ? [{ id: p.customerId, identities: [{ key: p.key }] }] : [])));
+  return typed.size ? people.filter((p) => !p.customerId || !typed.has(p.customerId)) : people;
+}
+
+/**
+ * La cuenta de Palmstreet de quien el dueño mete a mano en la fila: la que eligió de la lista o, si solo la escribió, la que se llama
+ * EXACTAMENTE así (sin contar mayúsculas ni signos). null = nadie con ese nombre, o es de varios: se queda como la escribió.
+ */
+export async function palmstreetAccountNamed(username: string): Promise<{ userId: string; username: string; avatarUrl: string | null } | null> {
+  const q = foldName(username);
+  const same = (await searchPeople(username)).filter((p) => p.key.startsWith("ps:") && !p.key.startsWith("ps:name:") && foldName(p.name) === q);
+  return same.length === 1 ? { userId: same[0].key.slice(3), username: same[0].name, avatarUrl: same[0].avatarUrl } : null;
 }

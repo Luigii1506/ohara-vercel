@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { handTypedOnly } from "@/lib/customers/handTyped";
 import { kindOf } from "@/lib/customers";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
 import { tracksPacking, unpackedOf } from "@/lib/sales/packing";
@@ -454,10 +455,11 @@ export type GuideDirectoryRow = {
 export async function loadGuideDirectory() {
   const [board, customers] = await Promise.all([
     loadShippingBoard(),
-    prisma.customer.findMany({ where: { mergedIntoId: null }, select: { id: true } }),
+    prisma.customer.findMany({ where: { mergedIntoId: null }, select: { id: true, identities: { select: { key: true } } } }),
   ]);
+  const typed = await handTypedOnly(customers);
   const todoBy = new Map(board.todo.map((buyer) => [buyer.customerId, buyer]));
-  const buyers = await buyersOf(customers.map((c) => c.id));
+  const buyers = await buyersOf(customers.map((c) => c.id).filter((id) => !typed.has(id)));
   const destinations = await destinationsOf(buyers.filter((b) => !todoBy.has(b.customerId)));
 
   const psKeys = buyers.flatMap((b) => b.identities.filter((i) => i.kind === "ps").map((i) => i.key.slice(3)));

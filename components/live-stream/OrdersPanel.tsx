@@ -54,6 +54,7 @@ import Link from "next/link";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import VipDrawer from "@/components/customers/VipDrawer";
 import { customerHrefForViewer } from "@/lib/customers/links";
+import { personHint, personTitle, useFindPeople, useListCursor, type FoundPerson } from "@/components/customers/useFindPeople";
 import { Avatar, EmptyState, money, timeOf } from "@/components/live-stream/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -888,29 +889,104 @@ function SortableOrderRow({
   );
 }
 
+/**
+ * Agregar a mano: escribes y eliges a la persona, así la orden queda en SU cuenta (dueño 2026-12-28: «BigMOm» se volvía un cliente aparte).
+ * Quien no sale en la lista también se puede agregar: solo cuenta para la fila y su ficha, no crea cliente en Studio.
+ */
 function AddOrderForm({ act, busy, liveId, onDone }: { act: Act; busy: string | null; liveId: string | null; onDone: () => void }) {
   const [username, setUsername] = useState("");
+  const [person, setPerson] = useState<FoundPerson | null>(null);
+  const [open, setOpen] = useState(false);
   const [productName, setProductName] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const product = useRef<HTMLInputElement>(null);
+  const { people, ready } = useFindPeople(username, open && !person);
+  // Solo gente de Palmstreet: la fila es de ese live.
+  const shown = people.filter((p) => p.key.startsWith("ps:")).slice(0, 6);
+  const cursor = useListCursor(shown.map((p) => p.key), username);
+  const typed = username.replace(/^@+/, "").trim();
+  const listing = open && !person && typed.length >= 2 && (ready || shown.length > 0);
+  const choose = (picked: FoundPerson) => {
+    setPerson(picked);
+    setUsername(picked.name);
+    setOpen(false);
+    product.current?.focus();
+  };
+  const userId = person && !person.key.startsWith("ps:name:") ? person.key.slice(3) : undefined;
   return (
     <form
-      className={`${card} flex flex-col gap-2 p-3 sm:flex-row`}
+      // La lista de personas sale de la tarjeta: sin el recorte de `card`. El nombre va en su renglón: el riel del live es angosto.
+      className={`${card.replace("overflow-hidden", "")} relative z-20 flex flex-col gap-2 p-3`}
       onSubmit={async (event) => {
         event.preventDefault();
-        if (await act({ action: "add_order", username, productName, quantity, liveId }, "add-order")) onDone();
+        if (await act({ action: "add_order", username, userId, avatarUrl: userId ? person?.avatarUrl : undefined, productName, quantity, liveId }, "add-order")) onDone();
       }}
     >
-      <StudioInput autoFocus value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Usuario" className="min-w-0 flex-1" />
-      <StudioInput value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="Producto" className="min-w-0 flex-[2]" />
+      <div className="relative">
+        <StudioInput
+          autoFocus
+          value={username}
+          onChange={(e) => {
+            setUsername(e.target.value);
+            setPerson(null);
+            setOpen(true);
+          }}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(event) => {
+            if (!listing || !shown.length) return;
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              cursor.move(event.key === "ArrowDown" ? 1 : -1);
+            } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              if (ready && shown[cursor.index]) choose(shown[cursor.index]);
+            } else if (event.key === "Escape") {
+              setOpen(false);
+            }
+          }}
+          placeholder="¿Quién? Escribe su usuario"
+          aria-label="Quién compró"
+          role="combobox"
+          aria-expanded={listing}
+          aria-controls="add-order-people"
+          autoComplete="off"
+          spellCheck={false}
+          className={`w-full ${person ? "pl-10" : ""}`}
+        />
+        {person ? (
+          <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2">
+            <Avatar url={person.avatarUrl} name={person.name} size={24} />
+          </span>
+        ) : null}
+        {listing ? (
+          <ul id="add-order-people" role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-st-md border border-st-border bg-st-surface py-1 shadow-st-pop">
+            {shown.map((p, i) => (
+              <li key={p.key} role="option" aria-selected={i === cursor.index}>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  // El toque no le quita el foco al campo (si no, la lista se cerraría antes de elegir).
+                  onPointerDown={(event) => event.preventDefault()}
+                  onPointerMove={() => cursor.point(p.key)}
+                  onClick={() => choose(p)}
+                  className={`flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left ${i === cursor.index ? "bg-st-hover" : ""}`}
+                >
+                  <Avatar url={p.avatarUrl} name={p.name} size={28} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium text-st-ink">{personTitle(p)}</span>
+                    {personHint(p) ? <span className="truncate text-xs text-st-subtle">{personHint(p)}</span> : null}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {shown.length ? null : <li className="px-3 py-2.5 text-[13px] text-st-subtle">Nadie se llama así. Puedes agregarlo de todos modos: solo sale en la fila.</li>}
+          </ul>
+        ) : null}
+      </div>
       <div className="flex gap-2">
-        <StudioInput type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} aria-label="Cantidad" className="w-20" />
-        <StudioButton
-          type="submit"
-          variant="primary"
-          size="md"
-          disabled={busy === "add-order" || !username.trim() || !productName.trim()}
-          className="flex-1 sm:flex-none"
-        >
+        <StudioInput ref={product} value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="Producto" className="min-w-0 flex-1" />
+        <StudioInput type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} aria-label="Cantidad" className="w-16 shrink-0" />
+        <StudioButton type="submit" variant="primary" size="md" disabled={busy === "add-order" || !typed || !productName.trim()} className="shrink-0">
           Agregar
         </StudioButton>
       </div>

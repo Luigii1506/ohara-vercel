@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` (mesas de 2 a 4), `coliseo` | `espadas` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` (mesas de 2 a 4), `coliseo` | `espadas` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -1098,6 +1098,25 @@ Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra 
 - Probar: `/juegos/puente/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=200`,
   `&a=@uno,@dos` = nombres).
 
+### 😴 Kaido dormido (`kaido`)
+
+Mesa de 2 a 4 en vivo (dueño 2026-12-28: «avanzas de puntitas para robarle el tesoro. Si abre un ojo y te estabas moviendo, regresas al inicio. Gana el primero que
+lo saque… hermoso, profesional, adictivo»). De noche en Onigashima, **Ohara chan de Kaido** ronca sobre su cojín con su burbuja en la nariz; los cuatro van de ladrones
+(pañoleta de lunares y chaleco de su color). Entrada de 13 s: la isla, Kaido roncando y una jugada de muestra (una se detiene a tiempo; la otra sale volando).
+
+- **Un botón** (toda la pantalla; también Espacio/↑): MANTENER = caminar, cada vez más rápido (`V0` → `VMAX`); soltar = frena, pero no de golpe (`FRENO`): a toda velocidad te resbalas
+  0.4 s. La barrita del botón y el aro de tus pies van de verde a rojo. Vas por TU bulto, lo agarras (`AGARRA`) y lo sacas por la entrada.
+- **Kaido**: se le truena la burbuja y sale «?» (`aviso`) → abre un ojo (`mira`; todo rojo, latidos) o solo se queja (`finta`). Quien se mueva con el ojo abierto vuela de un soplido a la
+  entrada, pierde lo que traía y vuelve a intentar (`VUELVE` 1.9 s; hay que soltar y volver a mantener). Nadie queda fuera (solo por kamikaze). `PERDONA` 130 ms al abrir.
+- Gana el robo el primero que sale con su bulto; Kaido despierta y saca volando a los demás. Si se acaba el tiempo (`limite`), quien llegó más lejos.
+- Reglas en Studio: Dificultad (`NIVEL`: largo del camino, cuánto duerme, cuánto avisa, falsas alarmas, doble ojo) y **a cuántos robos** (`options.kaido.gana` 1–3, por defecto 2). Con 2
+  dura ~1:10 en Fácil y Normal, ~2 min en Difícil y ~2:40 en Extremo (simulado, con entrada).
+- **Cuándo va a abrir el ojo NUNCA sale en `view`** (`rng`, `cierra`): solo se ve `VISTA` 350 ms antes. El teléfono manda `{ n, h, t }` (numerado, apretó o soltó, a qué hora) y `corre()` saca la
+  MISMA cuenta en la sala y en el teléfono: lo tuyo se ve al instante (`yo` + `pend`).
+- `kaido-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kaido.mjs`) · `kaido.js` = control, Kaido, gente, cámara, podio · `mundo.js` = terraza, calavera, tesoro, mirada, fuego, todo en
+  código · `kaido-audio.js`. Trajes `kaido` y `ladron` en `motor/ropa.js`. En pantalla acostada el letrero va a la izquierda y el botón a la derecha, para no tapar el ojo ni a la gente.
+- Probar: `/juegos/kaido/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1112,7 +1131,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

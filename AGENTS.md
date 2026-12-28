@@ -697,7 +697,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   mismo en grande) · **Juegos** (`/studio/juegos/todos?juego=&ver=`: cada juego con Reglas, Resultados, Premios, En el stream, Probar con teléfonos o Links) ·
   **Personas** (fichas, vencimiento, qué pasó con cada una, − / +). Tocar a alguien = `PersonDrawer`: juego rápido, cambiarlo o quitarlo de su mesa.
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
-- **El control de la barra de arriba** (`GameButton`, toda la web pública): solo con la sala abierta. «¡Te toca!» dorado = directo a su mesa.
+- **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
+  escritorio y pestaña dorada al CENTRO en celular (Cartas · Carpetas · Juegos · Proxies · Más; la Tienda, en celular, es lo primero de «Más»). Ahí
+  mismo salen las fichas (número), la sala abierta (punto verde) y «¡Te toca!» (brilla, directo a su mesa). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
 
 ### 📻 El live dentro de los juegos (voz + comentarios)
 
@@ -1031,8 +1033,8 @@ live**; empate en primer lugar = partida de desempate.
   abre el juego). `extra` = ficha que dio el dueño · `gift` = juego rápido sin gastar ficha · `tiebreak` solo compara a los empatados.
 - **Dónde juega el cliente**: /juegos (el juego se abre ahí mismo cuando Ohara lo empieza). /perfil → sus fichas y lo que jugó. Al unir cuentas, `mergeCustomers`
   mueve sus fichas.
-- **En el menú** (dueño 2026-12-25): «Juegos» SIEMPRE en «Más» / menú de la foto (`MORE_NAV`). Con fichas: punto dorado y cuántas tiene (`pending.chests` de
-  `/api/perfil/pendientes`; vale aunque no haya vinculado).
+- **En el menú**: su propio botón y pestaña (ver La Sala), ya no en «Más» ni en el menú de la foto. Las fichas de quien tiene cuenta salen de `pending.chests`
+  (`/api/perfil/pendientes`; vale aunque no haya vinculado); el punto dorado de la foto es solo de Berries.
 - **Vitrina «Todos los juegos»** (dueño 2026-12-26: «que la sección de juegos sea hermosa… mostrar todos nuestros juegos»;
   `components/juegos/GameShowcase.tsx`): los 4 con su portada (el del live primero, borde dorado, «En vivo ahora» / «Juego del live»),
   y cuántos juegan. Lo de cada quien (su mesa, su lugar, sus fichas) va arriba en `SalaCard`.

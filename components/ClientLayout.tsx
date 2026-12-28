@@ -11,6 +11,7 @@ import PwaInstallHost from "@/components/pwa/PwaInstallHost";
 import PushHost from "@/components/push/PushHost";
 import { ThemeProvider } from "@/components/oh/theme";
 import { BottomTabs, TopBars, useShellState } from "@/components/oh/shell/AppShell";
+import { GameTurnProvider } from "@/components/oh/shell/GameButton";
 import type { Lang } from "@/lib/i18n/lang";
 
 // Idioma de la página: UN solo proveedor arriba de todo (si se montara uno por rama, pasar a /login o al pago lo
@@ -70,7 +71,7 @@ function ClientLayoutInner({
   return (
     <ThemeProvider paused={isAdminPage}>
       <RegionProvider>
-        <>
+        <GameTurnProvider>
           <AnnouncementGate />
           <main
             data-oh-app=""
@@ -89,7 +90,7 @@ function ClientLayoutInner({
           {isAdminPage ? null : <PwaInstallHost />}
           {/* Notificaciones: «¿Te avisamos?» dentro de la app instalada y los ajustes del menú (lib/push/). */}
           {isAdminPage ? null : <PushHost />}
-        </>
+        </GameTurnProvider>
       </RegionProvider>
     </ThemeProvider>
   );

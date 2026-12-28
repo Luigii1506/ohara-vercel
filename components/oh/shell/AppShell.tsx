@@ -18,7 +18,6 @@ import {
   Moon,
   MoreHorizontal,
   Shield,
-  Store,
   Sun,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -31,8 +30,8 @@ import { IconButton, Segmented } from "@/components/oh/primitives";
 import { Sheet } from "@/components/oh/overlays";
 import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/components/oh/shell/nav";
 import { OharaLogo } from "@/components/oh/OharaLogo";
-import { ChestPill, ChestsCallout, RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
-import { GameButton, useGameTurn, type GameTurn } from "@/components/oh/shell/GameButton";
+import { RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
+import { GamesButton, GamesTab, GamesTopButton, HideWhenCalled } from "@/components/oh/shell/GameButton";
 import { InstallAppMenuRow } from "@/components/pwa/InstallAppButton";
 import { PushMenuRow } from "@/components/push/PushSettings";
 
@@ -43,7 +42,7 @@ import { PushMenuRow } from "@/components/push/PushSettings";
  * Se renderizan las dos y CSS esconde una (md = 768 px).
  */
 
-const NAV_ICON = { "card-list": Layers, lists: Folder, tienda: Store, proxies: Copy } as const;
+const NAV_ICON = { "card-list": Layers, lists: Folder, proxies: Copy } as const;
 
 function Wordmark({ className, size }: { className?: string; size?: "sm" }) {
   const { tx } = useI18n();
@@ -182,19 +181,19 @@ function SocialRow() {
 const BAR_CONTROL =
   "oh-press flex h-10 items-center rounded-oh-control border border-white/15 bg-oh-bar-field text-oh-bar-subtle hover:bg-white/10 hover:text-oh-on-bar";
 
-function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | null }) {
+function DesktopBar({ onLogin }: { onLogin: () => void }) {
   const pathname = usePathname() ?? "";
   const { userId, role, loading } = useUser();
   const { selectedRegions } = useRegion();
   const { lang, tx } = useI18n();
   const isAdmin = role === "ADMIN";
-  const items = PRIMARY_NAV.filter((item) => !item.private || userId);
+  const items = PRIMARY_NAV.filter((item) => !item.special && (!item.private || userId));
   const pending = usePendingRewards();
 
   return (
-    <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-10 bg-oh-bar px-6 text-oh-on-bar md:flex lg:px-10">
+    <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-6 bg-oh-bar px-4 text-oh-on-bar md:flex lg:gap-10 lg:px-10">
       <Wordmark />
-      <nav aria-label={tx("Secciones", "Sections")} className="flex h-full items-center gap-7">
+      <nav aria-label={tx("Secciones", "Sections")} className="flex h-full items-center gap-4 lg:gap-7">
         {items.map((item) => {
           const active = isActive(pathname, item.match);
           return (
@@ -212,23 +211,24 @@ function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | n
             </Link>
           );
         })}
+        <GamesButton />
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
-        <GameButton turn={game} />
         <RP.Root>
           <RP.Trigger asChild>
             <button
               type="button"
               aria-label={tx("Idioma, tema y región", "Language, theme and region")}
-              className={cn(BAR_CONTROL, "gap-2 px-3.5 text-sm font-semibold")}
+              className={cn(BAR_CONTROL, "gap-2 px-3 text-sm font-semibold lg:px-3.5")}
             >
+              {/* En tablet solo el globo: que «Juegos» quepa siempre. */}
               <Globe className="h-4 w-4" aria-hidden />
-              <span className="font-oh-mono text-xs">
+              <span className="hidden font-oh-mono text-xs lg:inline">
                 {selectedRegions.length > 1 ? `${selectedRegions[0]}+${selectedRegions.length - 1}` : selectedRegions[0]}
               </span>
-              <span className="opacity-60">·</span>
-              <span className="font-oh-mono text-xs uppercase">{lang}</span>
+              <span className="hidden opacity-60 lg:inline">·</span>
+              <span className="hidden font-oh-mono text-xs uppercase lg:inline">{lang}</span>
             </button>
           </RP.Trigger>
           <RP.Portal>
@@ -238,17 +238,21 @@ function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | n
           </RP.Portal>
         </RP.Root>
 
-        <ThemeIconButton />
+        {/* En tablet el tema se cambia desde el globo. */}
+        <span className="hidden lg:block">
+          <ThemeIconButton />
+        </span>
 
         {isAdmin ? (
           <RP.Root>
             <RP.Trigger asChild>
               <button
                 type="button"
-                className={cn(BAR_CONTROL, "gap-1.5 px-3.5 text-sm font-semibold")}
+                aria-label="Admin"
+                className={cn(BAR_CONTROL, "gap-1.5 px-3 text-sm font-semibold lg:px-3.5")}
               >
                 <Shield className="h-4 w-4 text-oh-gold" aria-hidden />
-                Admin
+                <span className="hidden lg:inline">Admin</span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
               </button>
             </RP.Trigger>
@@ -321,17 +325,12 @@ function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | n
             </RP.Trigger>
             <RP.Portal>
               <RP.Content align="end" sideOffset={10} className="oh-fade z-50 max-h-[calc(100dvh-80px)] w-[320px] overflow-y-auto rounded-oh-modal border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
-                {pending?.chests ? (
-                  <RP.Close asChild>
-                    <ChestsCallout count={pending.chests} className="mb-1.5" />
-                  </RP.Close>
-                ) : null}
                 {hasRewardsCallout(pending) ? (
                   <RP.Close asChild>
                     <RewardsCallout pending={pending} className="mb-1.5" />
                   </RP.Close>
                 ) : null}
-                {MORE_NAV.map((item) => (
+                {MORE_NAV.filter((item) => !item.sheet).map((item) => (
                   <RP.Close asChild key={item.href}>
                     <Link href={item.href} className="flex items-center gap-3 rounded-oh-control px-3 py-2.5 transition-colors hover:bg-oh-muted">
                       <span className="flex min-w-0 flex-1 flex-col">
@@ -339,7 +338,6 @@ function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | n
                         <span className="text-xs text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
                       </span>
                       {item.href === "/perfil" ? <RewardPill /> : null}
-                      {item.href === "/juegos" ? <ChestPill /> : null}
                     </Link>
                   </RP.Close>
                 ))}
@@ -377,15 +375,17 @@ function DesktopBar({ onLogin, game }: { onLogin: () => void; game: GameTurn | n
 
 /* ─────────────── Celular ─────────────── */
 
-function MobileTopBar({ onLogin, onMore, game }: { onLogin: () => void; onMore: () => void; game: GameTurn | null }) {
+function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => void }) {
   const { userId, loading } = useUser();
   const { tx } = useI18n();
   return (
     <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between bg-oh-bar px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] text-oh-on-bar md:hidden">
       <Wordmark size="sm" />
       <div className="flex items-center gap-2">
-        <GameButton turn={game} size="sm" />
-        <ThemeIconButton size="sm" />
+        <GamesTopButton />
+        <HideWhenCalled>
+          <ThemeIconButton size="sm" />
+        </HideWhenCalled>
         {loading ? (
           <span className="h-9 w-9 rounded-full bg-oh-bar-field" />
         ) : userId ? (
@@ -397,9 +397,9 @@ function MobileTopBar({ onLogin, onMore, game }: { onLogin: () => void; onMore: 
           <button
             type="button"
             onClick={onLogin}
-            className="oh-press flex h-9 items-center gap-1.5 rounded-oh-control bg-oh-gold px-4 text-sm font-semibold text-oh-on-gold"
+            className="oh-press flex h-9 items-center gap-1.5 rounded-oh-control bg-oh-gold px-3 text-sm font-semibold text-oh-on-gold min-[375px]:px-4"
           >
-            <LogIn className="h-4 w-4" aria-hidden />
+            <LogIn className="hidden h-4 w-4 min-[375px]:block" aria-hidden />
             {tx("Entrar", "Sign in")}
           </button>
         )}
@@ -418,7 +418,8 @@ export function BottomTabs({ onMore, onLogin }: { onMore: () => void; onLogin: (
       className="oh-safe-b z-40 shrink-0 border-t border-oh-border bg-oh-surface/95 backdrop-blur-xl md:hidden"
     >
       <div className="grid h-[var(--oh-tabbar-h)] grid-cols-5 px-1.5">
-        {PRIMARY_NAV.map((item) => {
+        {PRIMARY_NAV.filter((item) => !item.bar).map((item) => {
+          if (item.special) return <GamesTab key={item.href} />;
           const active = isActive(pathname, item.match);
           const Icon = NAV_ICON[item.match as keyof typeof NAV_ICON] ?? Layers;
           const needsLogin = item.private && !userId;
@@ -497,11 +498,8 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
           </button>
         )}
 
-        {userId && (pending?.chests || hasRewardsCallout(pending)) ? (
-          <div className="-mt-3 flex flex-col gap-2">
-            {pending?.chests ? <ChestsCallout count={pending.chests} onClick={() => onOpenChange(false)} className="p-3.5" /> : null}
-            {hasRewardsCallout(pending) ? <RewardsCallout pending={pending} onClick={() => onOpenChange(false)} className="p-3.5" /> : null}
-          </div>
+        {userId && hasRewardsCallout(pending) ? (
+          <RewardsCallout pending={pending} onClick={() => onOpenChange(false)} className="-mt-3 p-3.5" />
         ) : null}
 
         <div className="flex flex-col">
@@ -517,7 +515,6 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
                 <span className="text-[13px] text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
               </span>
               {item.href === "/perfil" ? <RewardPill /> : null}
-              {item.href === "/juegos" ? <ChestPill /> : null}
             </Link>
           ))}
           <InstallAppMenuRow variant="sheet" onOpen={() => onOpenChange(false)} />
@@ -579,11 +576,10 @@ export function useShellState() {
 }
 
 export function TopBars({ shell }: { shell: ReturnType<typeof useShellState> }) {
-  const game = useGameTurn();
   return (
     <>
-      <DesktopBar game={game} onLogin={() => shell.setLoginOpen(true)} />
-      <MobileTopBar game={game} onLogin={() => shell.setLoginOpen(true)} onMore={() => shell.setMoreOpen(true)} />
+      <DesktopBar onLogin={() => shell.setLoginOpen(true)} />
+      <MobileTopBar onLogin={() => shell.setLoginOpen(true)} onMore={() => shell.setMoreOpen(true)} />
       <MoreSheet open={shell.moreOpen} onOpenChange={shell.setMoreOpen} onLogin={() => shell.setLoginOpen(true)} />
       <LoginModal isOpen={shell.loginOpen} onClose={() => shell.setLoginOpen(false)} />
     </>

@@ -12,6 +12,7 @@ import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
@@ -208,32 +209,27 @@ function practica() {
 }
 
 // ---------- Controles ----------
-const deDedo = new Map(); let base = null; const teclas = new Set(), R0 = 58;
-const TACTIL = matchMedia("(pointer: coarse)").matches;
-function controles() { const va = me() >= 0 && !MIRA && !ended && !HASH.has("ver"); $("pad").hidden = !va; $("palanca").hidden = !va || (!TACTIL && !base); $("teclas").hidden = !va || TACTIL; if (!TACTIL && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> escarbar · <kbd>J</kbd> golpear · <kbd>K</kbd> bomba", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> dig · <kbd>J</kbd> hit · <kbd>K</kbd> bomb"); if (va && !base) reposo(); }
-function reposo() { const k = innerHeight < 480 ? 86 : 92; $("palanca").style.setProperty("--x", `${k}px`); $("palanca").style.setProperty("--y", `${innerHeight - k - (innerHeight < 480 ? 4 : 18)}px`); $("palanca").style.setProperty("--dx", "0px"); $("palanca").style.setProperty("--dy", "0px"); $("palanca").classList.remove("on"); }
-addEventListener("resize", () => !base && reposo());
+const deDedo = new Map(), teclas = new Set(); let tactil = matchMedia("(pointer: coarse)").matches;
+const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 18)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
+function controles() { const va = me() >= 0 && !MIRA && !ended && !HASH.has("ver"); $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> escarbar · <kbd>J</kbd> golpear · <kbd>K</kbd> bomba", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> dig · <kbd>J</kbd> hit · <kbd>K</kbd> bomb"); if (va && !palo.puesta) palo.reposo(); }
 /** Hacia dónde apunta el dedo o las teclas. */
 function rumbea() {
-  if (base) { const x = base.dx, y = base.dy, l = Math.hypot(x, y); palanca = l < 9 ? -1 : REGLAS.rumbo(x, y); const k = l > R0 ? R0 / l : 1; $("palanca").style.setProperty("--dx", `${x * k}px`); $("palanca").style.setProperty("--dy", `${y * k}px`); return; }
+  if (palo.puesta) { palanca = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : REGLAS.rumbo(palo.dx, palo.dy); return; }
   const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); palanca = x || y ? REGLAS.rumbo(x, y) : -1;
 }
 const aprieta = (id, on) => { $(id).classList.toggle("on", on); if (id === "cava") { cavando = on; if (on) cavaYa = performance.now(); } else if (on) { if (id === "tira") tiraYa = performance.now(); else pegaYa = performance.now(); } };
 addEventListener("pointerdown", (e) => {
-  if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); const b = e.target.closest?.("#cava,#pega,#tira"); if (me() < 0 || ended) return;
-  if (b) { deDedo.set(e.pointerId, b.id); return aprieta(b.id, true); }
-  if (e.pointerType === "mouse" && !TACTIL) return;
-  if (!base && e.clientX < innerWidth * 0.62) { base = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; $("palanca").hidden = false; $("palanca").classList.add("on"); $("palanca").style.setProperty("--x", `${base.x}px`); $("palanca").style.setProperty("--y", `${base.y}px`); rumbea(); }
+  if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
+  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } const b = e.target.closest?.("#cava,#pega,#tira"); if (!b) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.set(e.pointerId, b.id); aprieta(b.id, true);
 }, { passive: false });
-addEventListener("pointermove", (e) => {
-  if (base?.id !== e.pointerId) return; base.dx = e.clientX - base.x; base.dy = e.clientY - base.y; const l = Math.hypot(base.dx, base.dy); // si se pasa, la palanca lo sigue: cambiar de rumbo siempre es rápido
-  if (l > R0 * 1.25) { const k = (l - R0 * 1.25) / l; base.x += base.dx * k; base.y += base.dy * k; base.dx = e.clientX - base.x; base.dy = e.clientY - base.y; $("palanca").style.setProperty("--x", `${base.x}px`); $("palanca").style.setProperty("--y", `${base.y}px`); } rumbea();
-}, { passive: true });
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (base?.id === e.pointerId) { base = null; reposo(); rumbea(); controles(); } const id = deDedo.get(e.pointerId); if (id) { deDedo.delete(e.pointerId); aprieta(id, false); } });
+/** Ya no hay dedos en la pantalla: ningún botón puede seguir apretado. */
+function sinDedos() { for (const id of deDedo.values()) aprieta(id, false); deDedo.clear(); }
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { const id = deDedo.get(e.pointerId); if (id) { deDedo.delete(e.pointerId); aprieta(id, false); } });
 const ACCION = { Space: "cava", KeyE: "cava", KeyJ: "pega", Enter: "pega", ShiftLeft: "pega", KeyK: "tira", KeyB: "tira" };
 addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) return; const a = ACCION[e.code], m = /^(Key[WASD]|Arrow)/.test(e.code); if (!a && !m) return; if (e.target.closest?.("#sonidos,#sacri,#panel") && (e.code === "Space" || e.code === "Enter")) return; e.preventDefault(); if (e.repeat || me() < 0) return; audio.abrir(); if (a) aprieta(a, true); else { teclas.add(e.code); rumbea(); } });
 addEventListener("keyup", (e) => { const a = ACCION[e.code]; if (a) aprieta(a, false); if (teclas.delete(e.code)) rumbea(); });
-const suelta = () => { teclas.clear(); deDedo.clear(); base = null; aprieta("cava", false); aprieta("pega", false); aprieta("tira", false); pegaYa = cavaYa = tiraYa = 0; reposo(); rumbea(); }; addEventListener("blur", suelta); document.addEventListener("visibilitychange", () => document.hidden && suelta());
+const suelta = () => { teclas.clear(); sinDedos(); palo.suelta(); aprieta("cava", false); pegaYa = cavaYa = tiraYa = 0; rumbea(); };
+addEventListener("blur", () => { teclas.clear(); if (!deDedo.size) aprieta("cava", false); rumbea(); }); document.addEventListener("visibilitychange", () => document.hidden && suelta()); // perder el foco solo suelta las teclas: los dedos siguen ahí
 
 // ---------- La gente ----------
 const pose = new THREE.Object3D(), corre = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };

@@ -801,6 +801,9 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
     juego nuevo la trae con `crearSacrificio` (ver `cloudflare-juegos/README.md`). Probar: `#prueba=1&sacri=1` = ese lugar se sacrifica
     solo en cuanto se puede. Pruebas: `prueba-sacrificio-reglas.mjs` (sin sala) y `prueba-sacrificio.mjs`.
+- **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
+  donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
+  se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
 - **Un link, un teléfono a la vez, y volver SIEMPRE deja entrar** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo
   link» y «si se salen… quiero tener eso súper blindado»; con o sin cuenta). La sala recuerda qué teléfono tiene cada lugar (`locks`; el
   teléfono manda `d` = `localStorage["ohara-juego-telefono"]`). Solo está ocupado (4003) si en el otro sigue abierto (`AWAY_MS` 20 s sin dar

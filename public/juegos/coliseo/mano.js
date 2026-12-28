@@ -83,15 +83,16 @@ export function crearMano({ grad, color, lado = 1 }) {
   me.pon(0); return me;
 }
 
-/** El brazo de goma: sale del hombro delgadito y llega gordo a la muñeca. `mueve(de, a, hacia)` = puntos del mundo y hacia dónde apunta la mano. */
+/** El brazo de goma: sale del hombro delgadito y llega gordo a la muñeca. `mueve(de, a, hacia)` = puntos del mundo y hacia dónde apunta la mano; `codo` + `dobla` (0–1) = por dónde
+ *  da la vuelta: sale derecho del hombro y ahí sube. */
 export function crearBrazo({ grad, scene }) {
   const R = 26, K = 12, g = new THREE.BufferGeometry(), pos = new Float32Array((R + 1) * K * 3), nor = new Float32Array(pos.length), idx = []; for (let i = 0; i < R; i++) for (let j = 0; j < K; j++) { const a = i * K + j, b = i * K + ((j + 1) % K); idx.push(a, b, a + K, b, b + K, a + K); }
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setIndex(idx);
   const mat = new THREE.MeshToonMaterial({ gradientMap: grad, color: PIEL }), ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }); ink.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normalize(normal) * 0.03;"); };
   const root = new THREE.Group(), m = new THREE.Mesh(g, mat), o = new THREE.Mesh(g, ink); m.castShadow = true; m.frustumCulled = o.frustumCulled = false; root.add(m, o); scene.add(root);
   const c = new THREE.CubicBezierCurve3(V(), V(), V(), V()), A = V(), B = V(), F = V(0, 0, 1), P = V(), Z = V();
-  return { root, mat, mueve(de, a, hacia, { r0 = 0.085, r1 = 0.26, cae = 0.35, onda = 0, t = 0 } = {}) {
-    const L = de.distanceTo(a); c.v0.copy(de); c.v3.copy(a); c.v1.copy(de).lerp(a, 0.35); c.v1.y -= cae * Math.min(1, L * 0.4); c.v2.copy(a).addScaledVector(hacia, -Math.min(1, L * 0.4)); let q = 0;
+  return { root, mat, mueve(de, a, hacia, { r0 = 0.085, r1 = 0.26, cae = 0.35, onda = 0, t = 0, codo = null, dobla = 0 } = {}) {
+    const L = de.distanceTo(a); c.v0.copy(de); c.v3.copy(a); c.v1.copy(de).lerp(a, 0.35); c.v1.y -= cae * Math.min(1, L * 0.4); c.v2.copy(a).addScaledVector(hacia, -Math.min(1, L * 0.4)); if (codo && dobla > 0) { P.copy(de).lerp(codo, 0.95); c.v1.lerp(P, dobla); P.copy(codo).lerp(a, 0.12); c.v2.lerp(P, dobla); } let q = 0;
     for (let i = 0; i <= R; i++) { const e = i / R; c.getPoint(e, P); c.getTangent(e, Z); if (onda) P.y += Math.sin(e * 15 - t * 26) * onda * Math.sin(e * Math.PI); A.copy(F).cross(Z).normalize(); B.crossVectors(Z, A); const r = r0 + (r1 - r0) * e ** 1.6; for (let j = 0; j < K; j++, q += 3) { const k = (j / K) * 6.28319, x = Math.cos(k), y = Math.sin(k); nor[q] = A.x * x + B.x * y; nor[q + 1] = A.y * x + B.y * y; nor[q + 2] = A.z * x + B.z * y; pos[q] = P.x + nor[q] * r; pos[q + 1] = P.y + nor[q + 1] * r; pos[q + 2] = P.z + nor[q + 2] * r; } }
     g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
   } };

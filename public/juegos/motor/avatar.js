@@ -132,7 +132,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
         }
       },
     };
-    me.viste({ color, ropa }); me.anima("idle"); return me;
+    me.lista = me.viste({ color, ropa }); me.anima("idle"); return me; // `lista` = ya trae todo puesto (hay piezas que se bajan aparte)
   }
   return { crear, piezas, listo: (renderer) => { for (const t of Object.values(faces)) renderer.initTexture(t); renderer.initTexture(straw.map); } };
 }

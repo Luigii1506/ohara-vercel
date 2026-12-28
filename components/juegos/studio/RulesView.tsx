@@ -184,6 +184,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Si sacan lo mismo:</b> esa ronda se repite. A quien no elija le toca una mano al azar.
                   </p>
                 </>
+              ) : game === "espadas" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.espadas.gana === gana}
+                        title={gana === 1 ? "Una sola" : `Gana quien llegue a ${gana}`}
+                        hint={gana === 1 ? "Todo o nada. Como medio minuto." : gana === 2 ? "2 o 3 rondas. Como 1 minuto." : "De 3 a 5 rondas. Como 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, espadas: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    De noche, en un lago de Wano, llegan Ohara chan de Zoro y Ohara chan de Mihawk; Ohara chan de Shanks es el testigo. Se quedan quietas, en silencio, y de pronto todo se pone rojo: quien toca primero corta. Quien toca antes pierde la ronda.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Es parejo:</b> cada teléfono mide lo suyo, así que no gana quien tiene mejor internet. <b className="font-semibold text-st-text">Si tocan casi a la vez:</b> chocan las espadas y se repite; a la tercera decide el milisegundo.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (

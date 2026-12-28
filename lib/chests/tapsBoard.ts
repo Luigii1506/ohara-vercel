@@ -1,24 +1,28 @@
 import prisma from "@/lib/prisma";
 import { livesOf } from "@/lib/chests";
-import { isTapLog, readTaps, type TapReport } from "@/lib/chests/taps";
+import { isReactionLog, readReactions, type ReactionReport } from "@/lib/chests/reactions";
+import { isTapLog, readTaps, type TapReport, type TapVerdict } from "@/lib/chests/taps";
 import { readSeats } from "@/lib/chests/tables";
 
-export type TapRow = { key: string; customerId: number | null; name: string; avatarUrl: string | null; color: number | null; score: number; place: number | null; at: string; report: TapReport };
+type Row<R> = { key: string; customerId: number | null; name: string; avatarUrl: string | null; color: number | null; score: number; place: number | null; at: string; report: R };
+export type TapRow = Row<TapReport>;
+export type ReactionRow = Row<ReactionReport>;
 
 const TESTS = 6;
 const ORDER = { maquina: 0, revisar: 1, normal: 2, poco: 3 } as const;
 
-/** Studio → Juegos → Dominó → Trampas: cómo tocó cada quien en un live, y en las últimas mesas de prueba. */
-export async function tapsBoard(live: string | null) {
-  const { lives, liveId } = await livesOf(live, "domino");
+/** Studio → Juegos → (Dominó | Duelo de espadas) → Trampas: cómo tocó cada quien en un live, y en las últimas mesas de prueba. */
+async function board<R extends { verdict: TapVerdict }>(game: "domino" | "espadas", live: string | null, read: (log: unknown) => R | null) {
+  const { lives, liveId } = await livesOf(live, game);
   const [plays, tables] = await Promise.all([
-    prisma.chestPlay.findMany({ where: { game: "domino", voidedAt: null, liveId, status: "DONE" }, orderBy: { id: "desc" }, take: 300, select: { id: true, customerId: true, name: true, keys: true, place: true, endedAt: true, createdAt: true, log: true } }),
-    prisma.gameTable.findMany({ where: { game: "domino", test: true, status: "DONE" }, orderBy: { id: "desc" }, take: TESTS, select: { id: true, endedAt: true, createdAt: true, seats: true } }),
+    prisma.chestPlay.findMany({ where: { game, voidedAt: null, liveId, status: "DONE" }, orderBy: { id: "desc" }, take: 300, select: { id: true, customerId: true, name: true, keys: true, place: true, endedAt: true, createdAt: true, log: true } }),
+    prisma.gameTable.findMany({ where: { game, test: true, status: "DONE" }, orderBy: { id: "desc" }, take: TESTS, select: { id: true, endedAt: true, createdAt: true, seats: true } }),
   ]);
   const faces = new Map((await prisma.customer.findMany({ where: { id: { in: Array.from(new Set(plays.map((p) => p.customerId))) } }, select: { id: true, avatarUrl: true } })).map((c) => [c.id, c.avatarUrl]));
-  const rows = plays.flatMap((p): TapRow[] =>
-    isTapLog(p.log) ? [{ key: `p${p.id}`, customerId: p.customerId, name: p.name, avatarUrl: faces.get(p.customerId) ?? null, color: null, score: p.keys, place: p.place, at: (p.endedAt ?? p.createdAt).toISOString(), report: readTaps(p.log) }] : [],
-  );
+  const rows = plays.flatMap((p): Row<R>[] => {
+    const report = read(p.log);
+    return report ? [{ key: `p${p.id}`, customerId: p.customerId, name: p.name, avatarUrl: faces.get(p.customerId) ?? null, color: null, score: p.keys, place: p.place, at: (p.endedAt ?? p.createdAt).toISOString(), report }] : [];
+  });
   return {
     lives,
     liveId,
@@ -27,8 +31,14 @@ export async function tapsBoard(live: string | null) {
     /** Partidas de antes de que se guardara cómo toca cada quien. */
     old: plays.length - rows.length,
     tests: tables.flatMap((t) =>
-      readSeats(t.seats).flatMap((s): TapRow[] => (isTapLog(s.taps) && s.taps.n ? [{ key: `t${t.id}-${s.color}`, customerId: null, name: s.name, avatarUrl: s.avatarUrl, color: s.color, score: s.score, place: s.place, at: (t.endedAt ?? t.createdAt).toISOString(), report: readTaps(s.taps) }] : [])),
+      readSeats(t.seats).flatMap((s): Row<R>[] => {
+        const report = read(s.taps);
+        return report ? [{ key: `t${t.id}-${s.color}`, customerId: null, name: s.name, avatarUrl: s.avatarUrl, color: s.color, score: s.score, place: s.place, at: (t.endedAt ?? t.createdAt).toISOString(), report }] : [];
+      }),
     ),
   };
 }
+export const tapsBoard = (live: string | null) => board("domino", live, (log) => (isTapLog(log) && log.n ? readTaps(log) : null));
+export const reactionsBoard = (live: string | null) => board("espadas", live, (log) => (isReactionLog(log) ? readReactions(log) : null));
 export type TapsBoard = Awaited<ReturnType<typeof tapsBoard>>;
+export type ReactionsBoard = Awaited<ReturnType<typeof reactionsBoard>>;

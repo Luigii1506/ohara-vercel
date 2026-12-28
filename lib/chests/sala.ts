@@ -11,6 +11,7 @@ import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
 import { FICHA_SOURCES, GAMES, gameOf, isGameKey, isTableGame, playHref, readBerries, tableHref, type GameKey, type GameLevel, type PrizeCard } from "@/lib/chests/rules";
+import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, seatOf, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
@@ -470,9 +471,9 @@ export async function salaBoard() {
   const shown = [...now.open, ...(last ? [last] : []), ...tests];
   const plays = await prisma.chestPlay.findMany({ where: { tableId: { in: shown.map((t) => t.id) } }, select: { tableId: true, customerId: true, status: true, keys: true, berries: true } });
   const prizes = await prisma.gamePrize.findMany({ where: { tableId: { in: shown.map((t) => t.id) } }, orderBy: { id: "asc" } });
-  const logs = last?.game === "domino" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
+  const logs = last?.game === "domino" || last?.game === "espadas" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
   /** La que acaba de terminar: a quién conviene revisarle cómo tocó. */
-  const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : [])));
+  const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : isReactionLog(p.log) ? [[p.customerId, readReactions(p.log).verdict] as const] : [])));
   const see = (table: GameTable, number: number) => {
     const room = rooms.get(table.id);
     const live = room && room !== "down" ? room : null;

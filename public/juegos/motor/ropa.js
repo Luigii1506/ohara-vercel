@@ -54,16 +54,9 @@ export const PIEZAS = [
   P("faja_roja", "cintura", "Fajín rojo", "Red sash"),
   P("zoro_pantalon", "piernas", "Pantalón negro", "Black pants"),
   P("botas_negras", "pies", "Botas negras", "Black boots"),
-  P("zoro_aretes", "orejas", "Aretes dorados", "Gold earrings"),
-  { id: "pelo_zoro", ranura: "pelo", es: "Pelo verde con pañoleta", en: "Green hair with bandana", tipo: "pieza", url: "../piezas/pelo_zoro.glb", hueso: "head", size: 1.5, at: [0, 1.45, 0.0] },
-  {
-    id: "zoro_espadas", ranura: "cadera", es: "Tres espadas", en: "Three swords", tipo: "pieza", // a la cadera izquierda, el mango hacia adelante
-    partes: [
-      { url: "../piezas/katana_wado.glb", hueso: "spine", size: 1.0, at: [0.55, 0.12, 0.26], rot: [0.45, 0, 0.72] },
-      { url: "../piezas/katana_shusui.glb", hueso: "spine", size: 1.0, at: [0.6, 0.09, 0.18], rot: [0.4, 0, 0.84] },
-      { url: "../piezas/katana_kitetsu.glb", hueso: "spine", size: 1.0, at: [0.64, 0.06, 0.1], rot: [0.35, 0, 0.96] },
-    ],
-  },
+  { id: "zoro_aretes", ranura: "orejas", es: "Aretes dorados", en: "Gold earrings", tipo: "codigo", hueso: "head" },
+  { id: "zoro_bandana", ranura: "cabeza", es: "Bandana de Zoro", en: "Zoro's bandana", tipo: "codigo", hueso: "head" },
+  { id: "zoro_espadas", ranura: "cadera", es: "Tres espadas", en: "Three swords", tipo: "codigo", hueso: "spine" }, // dos envainadas y la vaina de la que trae en la mano
   {
     id: "zoro_cicatriz_ojo", ranura: "cara", es: "Cicatriz del ojo", en: "Eye scar", tipo: "dibujo",
     dibuja(g, on) { g.beginPath(); [[0.43, 0.5], [0.47, 0.2], [0.44, -0.2]].forEach((p) => g.lineTo(...on(...p))); g.lineCap = "round"; g.strokeStyle = "#b8283a"; g.lineWidth = 8; g.stroke(); },
@@ -122,6 +115,35 @@ export const PIEZAS = [
   { id: "mr5_lentes", ranura: "nariz", es: "Lentes redondos", en: "Round sunglasses", tipo: "codigo", hueso: "head" },
   P("mr5_abrigo", "abrigo", "Gabardina café", "Brown trench coat", { malla: "garp_capa", tono: "#a8693a" }),
   P("mr5_pantalon", "piernas", "Pantalón café", "Brown pants", { malla: "garp_pantalon", tono: "#7a5236" }),
+  // Mihawk
+  { id: "pelo_mihawk", ranura: "pelo", es: "Pelo negro con patillas", en: "Black hair with sideburns", tipo: "codigo", hueso: "head" },
+  { id: "mihawk_sombrero", ranura: "cabeza", es: "Sombrero de pluma", en: "Plumed hat", tipo: "codigo", hueso: "head" },
+  { id: "mihawk_cruz", ranura: "cuello", es: "Cruz dorada", en: "Golden cross", tipo: "codigo", hueso: "chest" },
+  P("mihawk_abrigo", "abrigo", "Abrigo negro", "Black coat", { malla: "garp_capa", tono: "#5a4470" }),
+  P("mihawk_pantalon", "piernas", "Pantalón morado oscuro", "Dark purple pants", { malla: "garp_pantalon", tono: "#7d6a9c" }),
+  {
+    id: "mihawk_ojos", ranura: "cara", es: "Ojos de halcón, bigote y barba", en: "Hawk eyes, mustache and beard", tipo: "dibujo",
+    dibuja(g, on) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round";
+      for (const s of [-1, 1]) {
+        path([[s * 0.2, 0.33], [s * 0.42, 0.44], [s * 0.7, 0.5]]); g.strokeStyle = ink; g.lineWidth = 14; g.stroke(); // cejas de halcón
+        path([[s * 0.05, -0.2], [s * 0.2, -0.245], [s * 0.36, -0.2], [s * 0.44, -0.1]]); g.lineWidth = 9; g.stroke(); // bigote con la punta hacia arriba
+      }
+      g.beginPath(); [[-0.12, -0.8], [0.12, -0.8], [0, -1]].forEach((p) => g.lineTo(...on(...p))); g.closePath(); g.fillStyle = ink; g.fill(); g.lineWidth = 6; g.stroke();
+      for (const s of [-1, 1]) { const [x, y] = on(s * 0.455, 0.075); g.beginPath(); g.ellipse(x, y, 7.5, 11, 0, 0, 7); g.strokeStyle = "#ffc21f"; g.lineWidth = 5; g.stroke(); } // el anillo amarillo
+    },
+  },
+  // Shanks
+  { id: "pelo_shanks", ranura: "pelo", es: "Pelo rojo", en: "Red hair", tipo: "codigo", hueso: "head" },
+  P("shanks_capa", "abrigo", "Capa negra", "Black cape", { malla: "garp_capa", tono: "#4a4660" }),
+  P("shanks_pantalon", "piernas", "Pantalón café claro", "Light brown pants", { malla: "garp_pantalon", tono: "#d8a878" }),
+  {
+    id: "shanks_cicatriz", ranura: "cara", es: "Las tres cicatrices", en: "The three scars", tipo: "dibujo",
+    dibuja(g, on) {
+      g.lineCap = "round"; g.strokeStyle = "#c33a48"; g.lineWidth = 7; for (const d of [0, 0.1, 0.2]) { g.beginPath(); [[0.32 + d, 0.52 - d * 0.3], [0.38 + d, 0.2], [0.4 + d, -0.16 + d * 0.3]].forEach((p) => g.lineTo(...on(...p))); g.stroke(); }
+      g.fillStyle = "#c9b4b4"; for (let i = 0; i < 26; i++) { const a = -1.1 + (i / 25) * 2.2, k = i % 2 ? 0.9 : 0.8, [x, y] = on(Math.sin(a) * 0.55 * k, -0.42 - Math.cos(a) * 0.48 * k); g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
+    },
+  },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -129,7 +151,7 @@ export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 export const TRAJES = {
   luffy: { es: "Luffy", en: "Luffy", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   buggy: { es: "Buggy", en: "Buggy", ropa: ["pelo_buggy", "buggy_maquillaje", "buggy_nariz", "buggy_camisa", "buggy_abrigo", "buggy_panuelo", "faja_amarilla", "buggy_pantalon", "buggy_zapatos"] },
-  zoro: { es: "Zoro", en: "Zoro", ropa: ["pelo_zoro", "zoro_cicatriz_ojo", "zoro_cicatriz", "zoro_bata", "faja_roja", "zoro_pantalon", "botas_negras", "zoro_aretes", "zoro_espadas"] },
+  zoro: { es: "Zoro", en: "Zoro", ropa: ["zoro_bandana", "zoro_cicatriz_ojo", "zoro_cicatriz", "zoro_bata", "faja_roja", "zoro_pantalon", "botas_negras", "zoro_aretes", "zoro_espadas"] },
   garp: { es: "Garp", en: "Garp", ropa: ["pelo_garp", "garp_cicatriz", "garp_traje", "garp_capa", "garp_cinturon", "garp_pantalon", "zapatos_cafes"] },
   ace: { es: "Ace", en: "Ace", ropa: ["pelo_ace", "ace_sombrero", "ace_pecas", "ace_collar", "garp_cinturon", "ace_short", "botas_negras"] },
   sabo: { es: "Sabo", en: "Sabo", ropa: ["pelo_sabo", "sabo_sombrero", "sabo_cicatriz", "garp_traje", "sabo_saco", "sabo_corbata", "garp_cinturon", "garp_pantalon", "botas_negras"] },
@@ -139,6 +161,8 @@ export const TRAJES = {
   robin: { es: "Nico Robin", en: "Nico Robin", ropa: ["pelo_robin", "robin_sombrero", "robin_abrigo", "garp_cinturon", "robin_pantalon", "botas_negras"] },
   alabasta: { es: "Viajera de Alabasta", en: "Alabasta traveler", ropa: ["alabasta_manto", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   mr5: { es: "Mr. 5", en: "Mr. 5", ropa: ["pelo_mr5", "mr5_lentes", "garp_traje", "mr5_abrigo", "garp_cinturon", "mr5_pantalon", "botas_negras"] },
+  mihawk: { es: "Mihawk", en: "Mihawk", ropa: ["pelo_mihawk", "mihawk_sombrero", "mihawk_ojos", "mihawk_cruz", "mihawk_abrigo", "faja_roja", "mihawk_pantalon", "botas_negras"] },
+  shanks: { es: "Shanks", en: "Shanks", ropa: ["pelo_shanks", "shanks_cicatriz", "shanks_capa", "faja_roja", "shanks_pantalon", "luffy_sandalias"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

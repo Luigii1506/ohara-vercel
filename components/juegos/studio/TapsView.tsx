@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Hand } from "lucide-react";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { chestApi, errorText, liveLabel, sinceLabel } from "@/components/juegos/studio/shared";
@@ -8,7 +8,7 @@ import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBadge, StudioBanner, StudioCard, StudioCardHeader, StudioEmpty, StudioSelect } from "@/components/studio/ui";
 import { SEAT_COLORS, levelName } from "@/lib/chests/rules";
 import type { TapReport } from "@/lib/chests/taps";
-import type { TapRow, TapsBoard } from "@/lib/chests/tapsBoard";
+import type { ReactionRow, ReactionsBoard, TapRow, TapsBoard } from "@/lib/chests/tapsBoard";
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 10_000;
@@ -21,23 +21,42 @@ const VERDICT = {
 
 /** ¿Tocó una persona o un autoclicker? (dueño 2026-12-27). Solo avisa: nadie pierde su lugar ni sus Berries por esto. */
 export function TapsView() {
-  const [board, setBoard] = useState<TapsBoard | null>(null);
+  const [open, setOpen] = useState<TapRow | null>(null);
+  return (
+    <>
+      <Board<TapsBoard>
+        game="domino"
+        title="Cómo tocó cada quien"
+        empty="Sale aquí en cuanto termine una mesa de Dominó."
+        tests="Tus últimas pruebas. Juega una con el dedo y otra con un autoclicker para ver la diferencia."
+        rows={(rows) => <Rows rows={rows} onOpen={setOpen} />}
+      />
+      <TapDrawer row={open} onClose={() => setOpen(null)} />
+    </>
+  );
+}
+/** «Duelo de espadas»: qué tan rápido reaccionó cada quien. */
+export function ReactionsView() {
+  return <Board<ReactionsBoard> game="espadas" title="Qué tan rápido reaccionó cada quien" empty="Sale aquí en cuanto termine un duelo." tests="Tus últimas pruebas." rows={(rows) => <Reactions rows={rows} />} />;
+}
+
+function Board<B extends TapsBoard | ReactionsBoard>({ game, title, empty, tests, rows }: { game: "domino" | "espadas"; title: string; empty: string; tests: string; rows: (rows: B["rows"]) => ReactNode }) {
+  const [board, setBoard] = useState<B | null>(null);
   const [live, setLive] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<TapRow | null>(null);
   const wanted = useRef(live);
   wanted.current = live;
 
   const load = useCallback(async () => {
     try {
-      const next = await chestApi<TapsBoard>(`?${new URLSearchParams({ taps: "1", ...(live ? { live } : {}) })}`);
+      const next = await chestApi<B>(`?${new URLSearchParams({ taps: "1", game, ...(live ? { live } : {}) })}`);
       if (wanted.current !== live) return;
       setBoard(next);
       setError(null);
     } catch (e) {
       setError(errorText(e));
     }
-  }, [live]);
+  }, [game, live]);
   useEffect(() => {
     void load();
     const timer = window.setInterval(() => document.visibilityState === "visible" && void load(), POLL_MS);
@@ -59,19 +78,44 @@ export function TapsView() {
         </StudioSelect>
       ) : null}
       <StudioCard>
-        <StudioCardHeader title="Cómo tocó cada quien" description="Solo avisa: tú decides. Nadie pierde su lugar ni sus Berries por esto." />
-        {board.rows.length ? <Rows rows={board.rows} onOpen={setOpen} /> : <StudioEmpty icon={Hand} title="Todavía no hay partidas que revisar" description={board.old ? `Las ${board.old} de este live son de antes: no se guardó cómo tocaron.` : "Sale aquí en cuanto termine una mesa de Dominó."} />}
+        <StudioCardHeader title={title} description="Solo avisa: tú decides. Nadie pierde su lugar ni sus Berries por esto." />
+        {board.rows.length ? rows(board.rows) : <StudioEmpty icon={Hand} title="Todavía no hay partidas que revisar" description={board.old ? `Las ${board.old} de este live son de antes: no se guardó cómo tocaron.` : empty} />}
       </StudioCard>
       {board.tests.length ? (
         <StudioCard>
-          <StudioCardHeader title="Mesa de prueba" description="Tus últimas pruebas. Juega una con el dedo y otra con un autoclicker para ver la diferencia." />
-          <Rows rows={board.tests} onOpen={setOpen} />
+          <StudioCardHeader title="Mesa de prueba" description={tests} />
+          {rows(board.tests)}
         </StudioCard>
       ) : null}
-      <TapDrawer row={open} onClose={() => setOpen(null)} />
     </>
   );
 }
+
+function Reactions({ rows }: { rows: ReactionRow[] }) {
+  return (
+    <ul className="divide-y divide-st-border-soft">
+      {rows.map(({ report, ...row }) => (
+        <li key={row.key} className="flex items-center gap-3 px-4 py-3">
+          <Face row={row} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-sm font-medium text-st-ink">{row.color === null ? `@${row.name}` : row.name}</span>
+            <span className="text-xs text-st-subtle">
+              {[report.average === null ? "No alcanzó a tocar" : `${report.average} ms en promedio`, report.times.length > 1 ? `sus toques: ${report.times.join(", ")}` : "", report.early ? `se adelantó ${report.early}×` : "", levelName(report.level as 1), sinceLabel(row.at)].filter(Boolean).join(" · ")}
+            </span>
+            {report.signals.map((text) => (
+              <span key={text} className="text-[13px] text-st-text">
+                {text}
+              </span>
+            ))}
+          </span>
+          <StudioBadge tone={VERDICT[report.verdict].tone}>{report.verdict === "poco" ? "Muy pocos toques" : VERDICT[report.verdict].label}</StudioBadge>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const Face = ({ row }: { row: Pick<TapRow, "avatarUrl" | "name" | "color"> }) => (row.color === null ? <Avatar url={row.avatarUrl} name={row.name} size={32} /> : <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[row.color] }} />);
 
 function Rows({ rows, onOpen }: { rows: TapRow[]; onOpen: (row: TapRow) => void }) {
   return (
@@ -82,7 +126,7 @@ function Rows({ rows, onOpen }: { rows: TapRow[]; onOpen: (row: TapRow) => void 
         return (
           <li key={row.key}>
             <button type="button" onClick={() => onOpen(row)} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
-              {row.color === null ? <Avatar url={row.avatarUrl} name={row.name} size={32} /> : <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[row.color] }} />}
+              <Face row={row} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium text-st-ink">{row.color === null ? `@${row.name}` : row.name}</span>
                 <span className="truncate text-xs text-st-subtle">{[`${row.score} carteles`, `${report.speed} por segundo`, levelName(report.level as 1), sinceLabel(row.at)].join(" · ")}</span>

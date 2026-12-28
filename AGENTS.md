@@ -896,6 +896,7 @@ capa, casco de gladiador y su nombre en grande, y se miden cara a cara con un ch
 - **El brazo SIEMPRE sale del hombro y nunca cruza la cara ni el sombrero** (dueño 2026-12-27: «la mano sale de la frente de la persona»): al elegir, la mano va
   ENTRE las dos (`MANO`), junto a la cabeza y nunca encima, y el brazo da la vuelta en L por un codo (`codo`/`dobla` de `mano.js`); en el choque todo va a la
   altura del pecho (`YR`), como un puñetazo, y lo que sacó cada quien se lee arriba de su cabeza. Igual en teléfono, computadora y OBS.
+- **Al ganar, la mano desaparece con el golpe** (dueño 2026-12-27; `SUELTA`, ~0.3 s) y ahí mismo empieza el baile de victoria, sin cortes hasta el podio; en cada ronda igual.
 - **Lo tapado NUNCA sale en `view`**, ni si alguien cambió: ni el rival, ni el chat, ni OBS lo saben. Tu teléfono se acuerda de lo tuyo aunque recargue
   (`apunte`, sessionStorage) y lo vuelve a mandar cada segundo.
 - Reglas en Studio: Dificultad = los tiempos (`NIVEL`: 7+4 / 5+3 / 4+2.4 / 2.5+1.8 s) y **a cuántas rondas** (`options.coliseo.gana` 1–3, por defecto 2).

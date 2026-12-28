@@ -220,6 +220,8 @@ function tapa(v, t, ms) {
 }
 /** A qué hora pega cada mano: la piedra de golpe, el papel envuelve y la tijera corta. */
 const PEGA = [1650, 1980, 1980];
+/** Cuánto se queda la mano que ganó después de pegar: lo justo para ver el golpe (el papel, además, se vuelve a abrir). */
+const SUELTA = [280, 420, 320];
 function choca(v, t, ms) {
   const { p, won, suerte, fin } = v.vs, M = MANO(), X0 = PARADA(), [A, B] = duelo, YR = mix(0.8, 0.92, k), xr = mix(0.44, 0.72, k); say(""); mundo.luz(1); mundo.reflectores(0, [a0.set(-2, 0, 0), a1.set(2, 0, 0)]);
   for (const d of duelo) { d.haki = t < 40 ? 1 : 0; d.mano.haz(p[d.i], t > 60); d.sig = 24; if (!d.vuela) { d.x = d.lado * X0; d.z = d.y = 0; d.anim = "idle"; } mirando(d, -d.lado * 0.9); }
@@ -250,8 +252,8 @@ function choca(v, t, ms) {
   }
   if (u >= 0) { // La mano que perdió sale volando y su dueña también
     const f = clamp(u / 700); Object.assign(L.m, { x: l * mix(xr + 0.9, 4.6, sale(f)), y: YR + Math.sin(f * PI) * 1.1 - f * 0.7, rz: l * (1.18 - f * 6.5), z: M.z - f, s: M.s * (1 - f) }); L.sig = 30; if (tipo === 1) L.mano.haz(1, false); if (tipo === 2) L.mano.haz(0, false);
-    if (u > (tipo === 1 ? 420 : 900)) { W.m.x = w * M.x; W.m.y = M.y + 0.25 + Math.abs(Math.sin(ms / 210)) * 0.22; W.m.rz = w * 0.1 + Math.sin(ms / 260) * 0.1; W.m.rx = 0; W.m.s = fin && u > 1700 && k < 0.5 ? 0 : M.s * 1.05; W.sig = 8; W.mano.haz(tipo); }
-    if (u > 420) { W.anim = "cheer"; W.g.cara("happy", 0.3); mirando(W, w * -0.25); }
+    // Ya pegó: la mano regresa al hombro y desaparece, y ahí mismo empieza su baile de victoria, el mismo del podio (dueño 2026-12-27: «la manota debería desaparecer»).
+    if (u > SUELTA[tipo]) { Object.assign(W.m, { x: W.x - w * 0.3, y: 1.35, z: 0.35, s: 0 }); W.sig = 15; W.anim = "dance"; W.g.cara("happy", 0.3); mirando(W, w * -0.25); if (pasa("suelta", u, SUELTA[tipo])) fuera(); }
     L.vuela = true; const T1 = fin ? 1250 : 640, q = clamp(u / T1), to = fin ? [l * mix(3.1, 4.6, k), AGUA - 0.3, mix(5.7, 4.5, k)] : [l * mix(2.05, 4, k), 0, -0.25]; L.anim = q < 1 ? "panic" : "sit"; if (q < 1) L.giro2 = -l * q * (fin ? 15 : 6.283); else L.giro2 = 0;
     L.x = mix(l * X0, to[0], fin ? q : sale(q)); L.z = mix(0, to[2], q); L.y = to[1] * q + Math.sin(q * PI) * (fin ? 3.6 : 1.2); if (q >= 1) { mirando(L, -l * 0.5); L.g.cara(fin ? "cry" : "ouch", 0.3); if (fin) L.y += Math.sin(ms / 500) * 0.06; }
     if (q < 1 && ms > (L.estela ?? 0)) { L.estela = ms + 45; mundo.humo(V(L.x, L.y + 0.8, L.z), 1, { size: 0.7, up: 0.2, spread: 0.2, vida: 0.5 }); }
@@ -262,7 +264,7 @@ function choca(v, t, ms) {
     if (fin) {
       if (pasa("sinPad", u, 300)) { fuera(); $("pad").hidden = true; }
       if (u > 300 && u < 1900) toma("nocaut", { at: [l * mix(mix(1.8, 3.2, tramo(u, 300, 1250)), 2.8, k), mix(1.7, 0.7, tramo(u, 300, 1300)), mix(3, 2.6, k)], yaw: l * mix(-0.3, -0.08, k), tilt: 0.24, dist: 11, w: mix(4.4, 8.6, k), h: mix(5.6, 4.7, k) }, 7);
-      if (u >= 1900) { const z = tramo(u, 1900, 5200); toma("gana", { at: [W.x, 1.75, 0], yaw: -w * mix(0.3, -0.12, z), tilt: 0.03, dist: 8.5, w: mix(3.3, 6.4, k), h: mix(5, 4.1, k) }, 30); }
+      if (u >= 1900) { const z = tramo(u, 1900, 5200); toma("gana", { at: [W.x, mix(0.95, 0.75, k), 0], yaw: -w * mix(0.3, -0.12, z), tilt: 0.03, dist: 8.5, w: mix(3.3, 6.4, k), h: mix(5, 4.1, k) }, 30); }
       if (pasa("fin", u, 1950)) { fuera(); big(me() === won ? T("¡Ganaste!", "You win!") : T(`¡Gana ${soloNombre(won)}!`, `${soloNombre(won)} wins!`), 3.4, "abajo", lema); audio.efecto("punto"); audio.efecto("ruge", 1.6); mundo.llamarada([8, 9, 10, 11], 1.1, 1.6); } for (let n = 0; n < 7; n++) if (pasa(`q${n}`, u, 2000 + n * 480)) { cuete(); brillos(V(W.x, 2.6, 0.2), 16, CONFETI, { up: 5, spread: 3.4, size: 0.4, life: 1.5 }); }
     }
   }

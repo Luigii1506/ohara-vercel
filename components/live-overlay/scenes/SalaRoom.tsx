@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
+import { GAMES, SALA_SCENE_ID, SALA_URL, SEAT_COLORS, isTableGame, readSalaOnAir, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
+import type { LiveOverlayScene } from "@/lib/live-overlay/types";
+
+/**
+ * La sala en el stream (Studio → En vivo → Sala → «Sala en el stream»; lib/chests/sala.ts la pone al día): los lugares de la mesa que sigue, quién
+ * espera adentro y quién tiene ficha y no ha entrado. Ocupa la zona segura: mientras se ve, lo demás del HUD se esconde. Con una partida en pantalla se
+ * esconde ella y regresa sola.
+ */
+
+const OUT_MS = 300;
+/** Cada cuánto pasan los nombres cuando no caben todos. */
+const PAGE_MS = 5000;
+const SEAT_H = 40;
+const NAME_H = 27;
+/** Todo opaco: sobre el magenta del chroma, lo medio transparente sale morado. */
+const SOFT = "#E9E6DC";
+const GRAY = "#6B675C";
+
+export default function SalaRoomScene({ scenes, hidden, className, onShowing }: { scenes: LiveOverlayScene[]; hidden: boolean; className?: string; onShowing: (showing: boolean) => void }) {
+  const scene = scenes.find((s) => s.id === SALA_SCENE_ID);
+  const now = scene?.visible ? readSalaOnAir(scene.props).room : null;
+  const visible = now !== null && !hidden;
+  // Al quitarla se va con lo que decía.
+  const last = useRef<RoomOnStream | null>(null);
+  if (now) last.current = now;
+  const [mounted, setMounted] = useState(false);
+  const [inside, setInside] = useState(false);
+  useEffect(() => {
+    onShowing(visible);
+    if (visible) {
+      setMounted(true);
+      const timer = window.setTimeout(() => setInside(true), 30);
+      return () => window.clearTimeout(timer);
+    }
+    setInside(false);
+    const timer = window.setTimeout(() => setMounted(false), OUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [visible, onShowing]);
+
+  const room = last.current;
+  if (!mounted || !room) return null;
+  const mesa = isTableGame(room.game);
+  const here = room.seats.filter((s) => s.here === "here").length;
+  // Con menos lugares caben más nombres abajo.
+  const rows = room.size > 3 ? 3 : room.size > 2 ? 4 : 5;
+  const both = room.waitingCount > 0 && room.missingCount > 0;
+  return (
+    <div
+      className={className}
+      style={{
+        position: "absolute",
+        left: SAFE_ZONE.left,
+        top: SAFE_ZONE.top,
+        width: 526,
+        zIndex: 25,
+        pointerEvents: "none",
+        opacity: inside ? 1 : 0,
+        transform: inside ? "none" : "translateY(26px) scale(0.94)",
+        transition: `opacity ${OUT_MS}ms ease-out, transform ${OUT_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+        borderRadius: 20,
+        border: `5px solid ${PALM.ink}`,
+        background: PALM.white,
+        boxShadow: stickerShadow(7),
+        color: PALM.ink,
+        overflow: "hidden",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 12, background: PALM.yellow, borderBottom: `5px solid ${PALM.ink}`, padding: "7px 14px 8px" }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 17, lineHeight: 1.1 }}>{room.quick ? "¿Quién juega?" : `Mesa ${room.number}`}</div>
+          <div style={{ fontSize: 29, lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{GAMES[room.game].name.es}</div>
+        </div>
+        <div style={{ flexShrink: 0, fontSize: 24, lineHeight: 1, padding: "8px 12px 9px", borderRadius: 12, background: here >= room.size ? PALM.lime : PALM.white, border: `3px solid ${PALM.ink}` }}>
+          {here >= room.size ? "¡Completa!" : room.size - here === 1 ? "Falta 1" : `Faltan ${room.size - here}`}
+        </div>
+      </div>
+      <ul style={{ margin: 0, padding: "4px 14px", listStyle: "none" }}>
+        {Array.from({ length: room.size }, (_, color) => {
+          const seat = room.seats.find((s) => s.color === color);
+          return (
+            <li key={color} style={{ display: "flex", alignItems: "center", gap: 10, height: SEAT_H }}>
+              {seat ? <Photo who={seat} size={32} ring={mesa ? SEAT_COLORS[color] : PALM.ink} dim={seat.here !== "here"} /> : <span style={{ width: 32, height: 32, borderRadius: 999, border: `3px dashed ${GRAY}`, flexShrink: 0 }} />}
+              <Name text={seat ? `@${seat.name}` : room.open ? "Lugar libre" : "Por elegir"} size={25} width={326} color={seat ? PALM.ink : GRAY} />
+              {seat ? (
+                <span style={{ marginLeft: "auto", flexShrink: 0, fontSize: 18, lineHeight: 1, padding: "6px 10px 7px", borderRadius: 9, background: seat.here === "here" ? PALM.lime : PALM.ink, color: seat.here === "here" ? PALM.ink : PALM.white }}>
+                  {seat.here === "here" ? "Adentro" : seat.here ? "Se salió" : "Falta"}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {room.waitingCount || room.missingCount ? (
+        <div style={{ display: "grid", gridTemplateColumns: both ? "1fr 1fr" : "1fr", borderTop: `4px solid ${PALM.ink}`, background: SOFT }}>
+          {room.waitingCount ? <Group title="Adentro, esperando" total={room.waitingCount} people={room.waiting} rows={rows} wide={!both} /> : null}
+          {room.missingCount ? <Group title="Faltan de entrar" total={room.missingCount} people={room.missing} rows={rows} wide={!both} line={both} /> : null}
+        </div>
+      ) : null}
+      <div style={{ background: PALM.ink, color: PALM.white, fontSize: 25, lineHeight: 1, padding: "8px 14px 10px", textAlign: "center" }}>
+        Entra en <span style={{ color: PALM.yellow }}>{SALA_URL}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Una lista de gente; si no cabe, pasa de página sola. */
+function Group({ title, total, people, rows, wide, line = false }: { title: string; total: number; people: RoomPerson[]; rows: number; wide: boolean; line?: boolean }) {
+  const [tick, setTick] = useState(0);
+  const fit = rows * (wide ? 2 : 1);
+  const pages = Math.ceil(people.length / fit);
+  useEffect(() => {
+    if (pages < 2) return;
+    const timer = window.setInterval(() => setTick((n) => n + 1), PAGE_MS);
+    return () => window.clearInterval(timer);
+  }, [pages]);
+  const page = tick % pages;
+  // Con varias páginas la caja no cambia de alto.
+  const tall = Math.min(rows, Math.ceil(people.length / (wide ? 2 : 1)));
+  return (
+    <div style={{ minWidth: 0, padding: "5px 12px 6px", borderLeft: line ? `4px solid ${PALM.ink}` : undefined }}>
+      <div style={{ fontSize: 19, lineHeight: 1.1, marginBottom: 2 }}>
+        {title} · {total}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: wide ? "1fr 1fr" : "1fr", gridAutoRows: NAME_H, columnGap: 14, height: tall * NAME_H }}>
+        {people.slice(page * fit, page * fit + fit).map((p) => (
+          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <Photo who={p} size={22} ring={PALM.ink} />
+            <Name text={`@${p.name}`} size={19} width={202} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** El nombre completo en un renglón: si no cabe, se hace angosto. */
+function Name({ text, size, width, color = PALM.ink }: { text: string; size: number; width: number; color?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    let alive = true;
+    const measure = () => alive && ref.current && setFit(Math.min(1, width / Math.max(1, ref.current.offsetWidth)));
+    measure();
+    // La letra puede llegar después.
+    void document.fonts?.ready.then(measure);
+    return () => {
+      alive = false;
+    };
+  }, [text, size, width]);
+  return (
+    <span style={{ display: "block", width, flexShrink: 0, color, fontSize: size, lineHeight: 1.15 }}>
+      <span ref={ref} style={{ display: "inline-block", whiteSpace: "nowrap", transform: `scaleX(${fit})`, transformOrigin: "left center" }}>
+        {text}
+      </span>
+    </span>
+  );
+}
+
+function Photo({ who, size, ring, dim = false }: { who: Pick<RoomPerson, "name" | "avatarUrl">; size: number; ring: string; dim?: boolean }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  const style = { width: size, height: size, borderRadius: 999, border: `3px solid ${ring}`, flexShrink: 0, filter: dim ? "grayscale(1)" : undefined } as const;
+  return who.avatarUrl && broken !== who.avatarUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={who.avatarUrl} alt="" onError={() => setBroken(who.avatarUrl)} style={{ ...style, objectFit: "cover", background: PALM.white }} />
+  ) : (
+    <span style={{ ...style, display: "grid", placeItems: "center", background: PALM.white, fontSize: size * 0.5, lineHeight: 1, textTransform: "uppercase" }}>{who.name.charAt(0) || "?"}</span>
+  );
+}

@@ -10,7 +10,7 @@ import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
-import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
 
@@ -31,7 +31,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } | ficha_take { customerId } | ficha_back { ids } | product { name, on }
- *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | obs { playId, tableId, follow, sound, box }
+ *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | sala_show { show } | obs { playId, tableId, follow, sound, box }
  *     prize_add | prize_remove { key } | prize_return { id } | prize_give { prizeId, playId }
  */
 
@@ -90,6 +90,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   table_end: (body) => endMesa(body.id),
   table_free: (body) => freeSeat(body.id, body.place),
   notice: (body) => setNotice(body.show === true),
+  sala_show: (body) => showSala(body.show === true),
 };
 
 export async function POST(request: NextRequest) {

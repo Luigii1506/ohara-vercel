@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, Pause, Play, Plus, SkipForward, SlidersHorizontal, Square, Trophy, X, Zap } from "lucide-react";
+import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, SkipForward, SlidersHorizontal, Square, Trophy, X, Zap } from "lucide-react";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
@@ -91,9 +91,21 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
           )}
         </StudioCard>
       )}
-      <StudioButton size="lg" className="h-11 w-full" onClick={() => setQuick({ who: null })}>
-        <Zap className="h-4 w-4 text-st-gold-ink" /> Juego rápido
-      </StudioButton>
+      <div className="grid grid-cols-2 gap-2">
+        <StudioButton size="lg" className="h-11 w-full px-2" onClick={() => setQuick({ who: null })}>
+          <Zap className="h-4 w-4 text-st-gold-ink" /> Juego rápido
+        </StudioButton>
+        <StudioButton
+          size="lg"
+          variant={board.shown ? "gold" : "secondary"}
+          className="h-11 w-full px-2"
+          title={board.shown ? "Se ve en el stream quién está y quién falta" : board.open || now ? "Que el stream vea quién está y quién falta" : "Primero abre la sala"}
+          disabled={busy || board.shown === null || (!board.shown && !board.open && !now)}
+          onClick={() => void act({ op: "sala_show", show: !board.shown })}
+        >
+          {board.shown ? <MonitorX className="h-4 w-4" /> : <MonitorPlay className="h-4 w-4" />} {board.shown ? "Quitar del stream" : "Sala en el stream"}
+        </StudioButton>
+      </div>
 
       {rest.length ? (
         <StudioCard>

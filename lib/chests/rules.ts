@@ -753,6 +753,37 @@ export function readNotice(raw: unknown): GameNoticeOnAir {
   const offer = (r.offer && typeof r.offer === "object" ? r.offer : null) as Record<string, unknown> | null;
   return { pinned: r.pinned === true, offer: offer && isGameKey(offer.game) ? { game: offer.game, left: Number(offer.left) || 0, size: Number(offer.size) || 1 } : null };
 }
+/**
+ * La sala en el stream (dueño 2026-12-28: «quiénes están conectados, quiénes faltan… para que el stream sepa»): la mesa que sigue, quién espera
+ * adentro y quién tiene ficha y no ha entrado.
+ */
+export const SALA_SCENE_ID = "gameroom";
+export type RoomPerson = { id: number; name: string; avatarUrl: string | null };
+export type RoomOnStream = {
+  number: number;
+  game: GameKey;
+  size: number;
+  /** Un juego rápido para los más rápidos. */
+  quick: boolean;
+  /** Los lugares vacíos: los toma quien entre, o los escoge Ohara. */
+  open: boolean;
+  /** `here`: adentro; "away" = se salió hace un momento; null = no ha llegado. */
+  seats: (RoomPerson & { color: number; here: "here" | "away" | null })[];
+  /** Adentro, sin lugar en esta mesa. */
+  waiting: RoomPerson[];
+  /** Con ficha y sin entrar: primero los que compraron en este live. */
+  missing: RoomPerson[];
+  /** Cuántos son en total (las listas traen los primeros). */
+  waitingCount: number;
+  missingCount: number;
+};
+/** `pinned` = el dueño la dejó puesta. */
+export type SalaOnAir = { pinned: boolean; room: RoomOnStream | null };
+/** Lo guarda y lo lee solo Ohara. */
+export function readSalaOnAir(raw: unknown): SalaOnAir {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<SalaOnAir>;
+  return { pinned: r.pinned === true, room: r.room && isGameKey(r.room.game) ? r.room : null };
+}
 /** El juego dentro del overlay: sin botones, avisa cuando está listo y cuando terminó. */
 export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "tableId" | "watch" | "game" | "sound">) =>
   `${onAir.tableId ? tableHref(onAir.game, onAir.watch ?? "") : `${page(onAir.game)}#ver=${onAir.playId}`}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}`;

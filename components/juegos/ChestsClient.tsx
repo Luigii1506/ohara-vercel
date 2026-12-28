@@ -13,6 +13,7 @@ import { GameFrame } from "@/components/juegos/envivo/GameFrame";
 import { LivePanel } from "@/components/juegos/envivo/LivePanel";
 import { live as ohara, useLiveChannel } from "@/components/juegos/envivo/vivo";
 import { ask, forgetMe, useLobby, useMe, useSign } from "@/components/juegos/useSala";
+import { GuestRoomCard } from "@/components/juegos/invita/GuestRoomCard";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { PageBand, Skeleton } from "@/components/oh";
 import { ShopShell, btnGhost } from "@/components/shop/kit";
@@ -24,7 +25,7 @@ import { cn } from "@/lib/utils";
  * Ohara, lee el chat y, cuando le toca, su juego se abre SOLO aquí adentro (`GameFrame`); al terminar lo cierra y sigue en la sala.
  *   · Tener esta página abierta es «estar adentro» (`useLobby`): solo a quien está adentro se le sienta en una mesa.
  *   · Si se sale del juego con la mesa esperando, queda el botón para volver a entrar.
- *   · Un ADMIN juega todo cuando quiera (`GameShowcase`).
+ *   · Un ADMIN juega todo cuando quiera (`GameShowcase`) e invita a quien quiera a su sala privada, con o sin live (`GuestRoomCard`).
  * `#vivo` = probar la voz sin live · `#ir=<juego>` = viene del control de arriba, directo a ese juego.
  */
 const POLL_MS = 15_000;
@@ -36,7 +37,9 @@ export default function ChestsClient({ initial }: { initial: GameSign }) {
   const queryClient = useQueryClient();
   const sign = useSign(true, initial) ?? initial;
   const { me, ready, refresh } = useMe(true, POLL_MS);
-  const { who, sala } = me ?? { who: null, sala: null };
+  const who = me?.who ?? null;
+  // En su propia sala privada el admin no entra solo: la empieza él desde aquí (`GuestRoomCard`).
+  const sala = me?.sala?.table?.invited === "host" && !me.sala.table.playing ? { ...me.sala, table: null } : (me?.sala ?? null);
   useLobby(me?.lobby ?? null, refresh);
   const { data } = useQuery({
     queryKey: ["juego-mio", who?.name ?? null],
@@ -148,6 +151,7 @@ export default function ChestsClient({ initial }: { initial: GameSign }) {
         />
         <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
           <div className="flex min-w-0 flex-col gap-6 lg:order-2">
+            {admin ? <GuestRoomCard options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} /> : null}
             {!ready ? (
               <Skeleton className="h-44 w-full rounded-oh-card" />
             ) : !who ? (

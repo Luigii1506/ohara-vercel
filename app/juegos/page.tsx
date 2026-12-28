@@ -13,6 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GamesPage() {
-  const sign = await gameSign().catch(() => ({ on: false, online: false, game: null }));
+  const sign = await gameSign().catch(() => ({ on: false, online: false, game: null, guests: false }));
   return <ChestsClient initial={sign} />;
 }

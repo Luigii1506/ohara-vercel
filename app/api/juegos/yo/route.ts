@@ -38,14 +38,15 @@ export async function POST(request: NextRequest) {
       return json({ ok: true });
     }
     const auth = await getAuthenticatedUser();
-    const who = await whoPlays(auth.success && auth.user ? (auth.user.id as number) : null, body.key);
+    const userId = auth.success && auth.user ? (auth.user.id as number) : null;
+    const who = await whoPlays(userId, body.key);
     if (body.op === "quick") {
       if (!who) return json({ error: tx(lang, "Escribe primero tu usuario.", "Enter your username first.") }, 401);
       await joinQuick(Math.floor(Number(body.id)) || 0, who.id);
     }
     if (!who) return json({ who: null, sala: null, lobby: null });
     const url = roomsSocketUrl();
-    return json({ who: { name: who.name, avatarUrl: who.avatarUrl, own: who.own }, sala: await mySala(who.id, who.own), lobby: url && `${url}/lobby/ws?t=${salaToken(who.id, who.door)}` });
+    return json({ who: { name: who.name, avatarUrl: who.avatarUrl, own: who.own }, sala: await mySala(who.id, who.own, userId), lobby: url && `${url}/lobby/ws?t=${salaToken(who.id, who.door)}` });
   } catch (error) {
     if (error instanceof ChestError)
       return json({ error: error.message === "not_found" ? tx(lang, "No conocemos ese usuario.", "We don’t know that username.") : tx(lang, "Se llenó antes. Sigues en la fila.", "It filled up first. You’re still in line."), full: body.op === "quick" }, 409);

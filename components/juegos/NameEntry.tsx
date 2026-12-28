@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type CSSProperties, type FormEvent } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { useUser } from "@/app/context/UserContext";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -17,12 +17,12 @@ import { cn } from "@/lib/utils";
  */
 type Found = { name: string; avatarUrl: string | null };
 
-export function Avatar({ name, src, className }: { name: string; src: string | null; className?: string }) {
+export function Avatar({ name, src, className, style }: { name: string; src: string | null; className?: string; style?: CSSProperties }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" className={cn("shrink-0 rounded-full object-cover", className)} />
+    <img src={src} alt="" className={cn("shrink-0 rounded-full object-cover", className)} style={style} />
   ) : (
-    <span className={cn("grid shrink-0 place-items-center rounded-full bg-oh-gold font-oh-display uppercase text-oh-on-gold", className)} aria-hidden>
+    <span className={cn("grid shrink-0 place-items-center rounded-full bg-oh-gold font-oh-display uppercase text-oh-on-gold", className)} style={style} aria-hidden>
       {name.slice(0, 1)}
     </span>
   );

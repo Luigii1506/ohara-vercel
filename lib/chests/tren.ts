@@ -3,12 +3,11 @@ import type { ChestPlay, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { CLASICO, LIBRE, SALIDA, SALTO, replay } from "@/public/juegos/tren/tren-reglas.js";
 import { ChestError } from "@/lib/chests/errors";
-import { liveNow } from "@/lib/chests/onair";
 import { payPlays, soloBerries } from "@/lib/chests/pay";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
 import { FICHA_SOURCES, givesBerries, isPlayingNow, levelOf, normalizeCode, type ChestSource, type PrizeCard } from "@/lib/chests/rules";
 import { soloDone } from "@/lib/chests/sala";
-import { canStart, optionsOfPlay } from "@/lib/chests/tables";
+import { canStart, liveOfPlay, optionsOfPlay } from "@/lib/chests/tables";
 
 /**
  * «El expreso del tesoro» (dueño 2026-12-25): el tren por tres vías que junta berries, con una ruta difícil hacia una carta
@@ -97,7 +96,7 @@ export async function startTren(code: unknown) {
   const play = await byCode(code);
   if (play.status !== "READY") throw new ChestError("started");
   if (!(await canStart(play))) throw new ChestError("offline");
-  const liveId = (await liveNow()) ?? play.liveId;
+  const liveId = await liveOfPlay(play);
   const settings = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
   const options = await optionsOfPlay(play);
   const started = await prisma.$transaction(async (tx) => {

@@ -8,12 +8,14 @@ import { payPlays, soloBerries } from "@/lib/chests/pay";
 import { readSala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { soloDone } from "@/lib/chests/sala";
-import { applyOptions, canStart, optionsOfPlay } from "@/lib/chests/tables";
+import { applyOptions, canStart, liveOfPlay, optionsOfPlay } from "@/lib/chests/tables";
 import { closeAbandoned, watchTren } from "@/lib/chests/tren";
+import { openGuests } from "@/lib/chests/guests";
 import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
 import { isLiveOnline } from "@/lib/live-stream/types";
 import {
   MAX_CHANCES,
+  STREAM_TABLES,
   chestCount,
   CHEST_VERSION,
   chestKeyAt,
@@ -128,11 +130,11 @@ export async function gamesOfCustomer(customerId: number): Promise<MyGames> {
 /** El aviso del menú: cuántas fichas tiene si la sala está abierta ahorita. */
 export const pendingPlaysOf = async (customerId: number) => ((await readSala()).open ? prisma.chestPlay.count({ where: { customerId, ...goodFicha() } }) : 0);
 
-/** Lo mismo para todos (se guarda en el CDN): ¿la sala está abierta?, ¿hay live?, ¿qué se juega ahorita? */
+/** Lo mismo para todos (se guarda en el CDN): ¿la sala está abierta?, ¿hay live?, ¿qué se juega ahorita?, ¿hay alguien invitado a una sala privada? */
 export async function gameSign() {
-  const [{ open }, tables, online] = await Promise.all([readSala(), prisma.gameTable.findMany({ where: { status: { in: ["WAITING", "PLAYING"] }, test: false }, orderBy: { id: "asc" }, select: { game: true, status: true } }), gamesOnline()]);
+  const [{ open }, tables, online, guests] = await Promise.all([readSala(), prisma.gameTable.findMany({ where: { ...STREAM_TABLES, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "asc" }, select: { game: true, status: true } }), gamesOnline(), openGuests()]);
   const now = tables.find((t) => t.status === "PLAYING") ?? tables[0];
-  return { on: open || tables.length > 0, online, game: now ? gameOf(now.game) : null };
+  return { on: open || tables.length > 0, online, game: now ? gameOf(now.game) : null, guests: guests.length > 0 };
 }
 export type GameSign = Awaited<ReturnType<typeof gameSign>>;
 
@@ -200,7 +202,7 @@ export async function startPlay(rawCode: unknown): Promise<{ level: GameLevel } 
   const setup: ChestSetup = { level: (await optionsOfPlay(play)).levels.cofres, seed: randomInt(2 ** 32), v: CHEST_VERSION };
   const started = await prisma.chestPlay.updateMany({
     where: { id: play.id, status: "READY" },
-    data: { status: "PLAYING", startedAt: now, seenAt: now, liveId: (await getCurrentLiveId()) ?? play.liveId, setup },
+    data: { status: "PLAYING", startedAt: now, seenAt: now, liveId: await liveOfPlay(play), setup },
   });
   return { level: started.count ? setup.level : chestSetupOf((await playByCode(rawCode)) ?? play).level };
 }

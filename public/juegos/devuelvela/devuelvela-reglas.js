@@ -17,6 +17,8 @@ export const RONDA = 2500, PUNTO = 4300, FINAL = 9400, SAQUE = 1900;
 export const GRACIA = 380, PEGADA = { apenas: 70, bien: 85, perfecto: 120 };
 /** Lo primero que se ignora de cada bala (el segundo toque de quien le picó dos veces). */
 export const SORDO = 110;
+/** Hasta dónde se estira el puño para pegarle antes de que llegue (parte del vuelo): el golpe truena en el instante en que tocas, sin esperar a la bala. */
+export const ALCANZA = 0.3;
 /** `vuelo` = [el primero, el más rápido al que llega] · `sube` = qué tan pronto se acelera · ventanas en ms: [antes, después] de que llegue. */
 export const NIVEL = {
   1: { vuelo: [1600, 720], sube: 0.91, perfecto: [80, 70], bien: [175, 140], apenas: [270, 205] },
@@ -43,8 +45,8 @@ export function juzga(level, pel, t) { const d = t - pel.llega, v = ventanas(lev
 export function devuelve(v, seat, t, k) {
   const { pel, level } = v, q = juzga(level, pel, t); if (!q) return null; let racha = q === "perfecto" ? v.players[seat].racha + 1 : 0;
   let tipo = q === "apenas" ? "floja" : !k ? "globo" : q === "bien" ? "recta" : pel.tipo === "globo" ? "remate" : "fuego"; if (k && racha >= HAKI) { tipo = "haki"; racha = 0; }
-  const at = Math.max(t, pel.llega), n = pel.n + 1, sale = at + PEGADA[q] + (tipo === "haki" ? 90 : 0);
-  return { racha, golpe: { i: seat, q, k: k ? 1 : 0, t, at, n }, pel: { n, de: seat, a: 1 - seat, tipo, sale, llega: sale + vuelo(level, n, tipo), fallo: null } };
+  const dura = pel.llega - pel.sale, at = Math.max(t, pel.llega - dura * ALCANZA), n = pel.n + 1, sale = at + PEGADA[q] + (tipo === "haki" ? 90 : 0);
+  return { racha, golpe: { i: seat, q, k: k ? 1 : 0, t, at, n, u: Math.min(0, (at - pel.llega) / dura), de: pel.tipo }, pel: { n, de: seat, a: 1 - seat, tipo, sale, llega: sale + vuelo(level, n, tipo), fallo: null } };
 }
 
 export function create(count, seed, now, options) {

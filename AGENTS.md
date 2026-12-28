@@ -998,6 +998,11 @@ puñetazos; **Ohara chan de Usopp** dispara y presenta desde un barquito. Entrad
   y lenta. Pegarle al aire (antes de tiempo) o no tocar = le truena en la cara y es punto del otro.
 - **Cada golpe va más rápido** (`vuelo`) y desde el 9 lo verde se cierra (`justo`): ni pegándole siempre perfecto dura para siempre. **Globo** = va lento, para que
   el otro se adelante; cachado perfecto = **remate**. **3 perfectos seguidos** (`HAKI`) = golpe con haki. Saca Usopp, siempre hacia quien perdió el punto.
+- **Sencillo: solo GOLPE y GLOBO** (dueño 2026-12-28: «que sea simple»; probó cargar la bala, amagues, rondas cada vez más rápidas y números al final y NO le gustó:
+  no volver a ponerlos). Lo que sí importa es que se sienta calibrado:
+  - El golpe truena en el instante en que tocas (`ALCANZA`; `contacto()` = el puño le pega a la bala donde va), con su sonido; antes el que tocaba temprano esperaba a que llegara.
+  - La bala y el aro se dibujan donde van a estar cuando se VE el cuadro (`adelanto`) y cada teléfono se afina solo con tus toques (`afina`, máx. 40 ms, `ohara-devuelvela-afina`).
+  - Todo se sube a la tarjeta de video mientras carga (`calienta` → `mundo.prepara` y `crew.listo`, que ahora también sube las caras pintadas): nada se traba a media partida.
 - **Es parejo**: cada teléfono manda la hora de su toque y la sala espera `GRACIA` a que llegue; `devuelve()` es la MISMA cuenta en la sala y en el teléfono,
   así tu golpe se ve al instante. El azar (`rng`) nunca sale en `view`.
 - Reglas en Studio: Dificultad (`NIVEL`: vuelo, qué tanto acelera y las ventanas de perfecto / bien / apenas) y **a cuántos puntos** (`options.devuelvela.gana` 1–3, por

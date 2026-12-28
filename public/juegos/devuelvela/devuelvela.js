@@ -110,7 +110,7 @@ function estado(m) {
   if (before?.me >= 0 && m.me < 0) { sala?.salir(); return stop(T("Ohara le dio tu lugar a otra persona. Tu turno sigue guardado.", "Ohara gave your seat to someone else. Your turn is safe.")); }
   if (!playing()) { if (before) m.seats.forEach((s, i) => { if (s.here && before.seats[i]?.here === false) { duelo[i].g.salto(); audio.efecto("entra"); } }); $("espera").hidden = false; waiting(); return; }
   $("espera").hidden = true; if (paused() !== quieto) { quieto = paused(); $("pausa").hidden = !quieto || ended; audio.volumen(quieto ? 0.05 : 0.3); }
-  const v = m.view, key = `${v.phase}${v.round}`; if (mio && (v.round !== mio.r || v.phase !== "juego" || v.pel?.n !== mio.n)) mio = null;
+  const v = m.view, key = `${v.phase}${v.round}`; if (mio && (v.round !== mio.r || v.phase !== "juego" || v.pel?.n !== mio.n || now() - mio.t > 2600)) mio = null;
   if (seenPhase !== key) { seenPhase = key; hechos.clear(); phase(v); }
 }
 let quieto = false;
@@ -122,12 +122,17 @@ function phase(v) {
 }
 
 // ---------- Los dos botones ----------
+/** El dedo y la pantalla siempre van un poquito atrás: se resta lo que suele tardar ESTE teléfono (se afina solo con cada golpe, máximo 40 ms). */
+const AFINA = "ohara-devuelvela-afina"; let afina = 10; try { const x = localStorage.getItem(AFINA); if (x !== null && Number.isFinite(Number(x))) afina = clamp(Number(x), -8, 40); } catch { /* sin guardar */ }
+/** Lo que tarda en verse un cuadro en esta pantalla: la bala y el aro se dibujan donde van a estar cuando los veas. */
+let cuadro = 16.7; const adelanto = () => clamp(cuadro * 1.2, 10, 42);
 function toco(k1, e) {
   const b = $(k1 ? "golpe" : "globo"); b.classList.add("dale"); setTimeout(() => b.classList.remove("dale"), 130);
   if (!playing() || room.view.phase !== "juego" || !juego() || ended || paused() || (mio && mio.n === room.view.pel.n)) return; const v = room.view, { pel } = v; if (pel.a !== me() || pel.fallo !== null) return;
-  const pc = performance.now(), hace = e?.timeStamp > pc - 200 && e.timeStamp <= pc ? pc - e.timeStamp : 0, t = Math.round(now() - hace); if (t < pel.sale + R.SORDO) return;
-  const res = R.devuelve(v, me(), t, k1); if (!res && t >= pel.llega) return; const falta = pel.llega - t;
-  mio = { r: v.round, n: pel.n, t, k: k1, res }; sala.jugada({ r: mio.r, n: mio.n, t, k: k1 }); mundo.sella(falta, !res ? "#ff5a4a" : { perfecto: "#2fe07a", bien: "#ffd23a", apenas: "#ffffff" }[res.golpe.q]); audio.efecto("aire");
+  const pc = performance.now(), hace = e?.timeStamp > pc - 200 && e.timeStamp <= pc ? pc - e.timeStamp : 0, t = Math.round(now() - hace - afina); if (t < pel.sale + R.SORDO) return;
+  const res = R.devuelve(v, me(), t, k1), falta = pel.llega - t; if (!res && falta <= 0) { if (toco.tarde !== pel) { toco.tarde = pel; audio.efecto("aire"); pop(() => a1.copy(CARA(me())).setY(2.7), "sena mal", T("¡Muy tarde!", "Too late!")); } return; }
+  if (res && Math.abs(falta) < 130) { afina = clamp(afina - falta * 0.07, -8, 40); try { localStorage.setItem(AFINA, afina.toFixed(1)); } catch { /* sin guardar */ } }
+  mio = { r: v.round, n: pel.n, t, k: k1, res }; sala.jugada({ r: mio.r, n: mio.n, t, k: k1 }); mundo.sella(falta, !res ? "#ff5a4a" : { perfecto: "#2fe07a", bien: "#ffd23a", apenas: "#ffffff" }[res.golpe.q]); if (res) suena(res.golpe, res.pel.tipo); else audio.efecto("aire"); // el sonido sale con el toque, no con el siguiente cuadro
   if (!res) { navigator.vibrate?.([50, 40, 50]); pop(() => a1.copy(CARA(me())).setY(2.7), "sena mal", T("¡Muy pronto!", "Too soon!")); }
 }
 for (const [id, v] of [["globo", 0], ["golpe", 1]]) $(id).addEventListener("pointerdown", (e) => { e.preventDefault(); audio.abrir(); toco(v, e); });
@@ -152,27 +157,32 @@ const TOCA = (i) => a0.set((i ? 1 : -1) * (LADO - 1.78), 1.12, 0.22).clone(), CA
 const mira = (d, abre = 0.3) => { d.gx = -d.lado * (PI / 2 - abre); };
 
 /** Por dónde va la bala `pel` a la hora `h`. Va parejo de lado a lado: lo que se ve es cuándo llega. */
-function vuela(pel, h) {
-  const A = pel.de < 0 ? (pel.boca ??= mundo.boca()) : TOCA(pel.de), B = TOCA(pel.a), u = (h - pel.sale) / Math.max(1, pel.llega - pel.sale);
+const ALTO = { recta: 0.34, fuego: 0.16, remate: 0.05, haki: 0.04, floja: 0.95 }, altoDe = (tipo) => ALTO[tipo] ?? (tipo === "globo" ? mix(2.7, 2.1, k) : mix(1.5, 1.2, k));
+/** Dónde le pegó de verdad: si tocó un poquito antes, el puño se estira a encontrarla. */
+function contacto(g) { const p = TOCA(g.i), u = -(g.u ?? 0); if (!u) return p; if (g.de === "saque") p.lerp(mundo.boca(), u); else p.x -= (g.i ? 1 : -1) * u * 2 * (LADO - 1.78); p.y += altoDe(g.de) * 4 * u * (1 - u); return p; }
+function vuela(pel, h, golpe) {
+  const A = pel.de < 0 ? (pel.boca ??= mundo.boca()) : golpe?.n === pel.n ? contacto(golpe) : TOCA(pel.de), B = TOCA(pel.a), u = (h - pel.sale) / Math.max(1, pel.llega - pel.sale);
   if (u >= 1) { const e = clamp((h - pel.llega) / (room.view.phase === "intro" ? 260 : 620)); return B.lerp(CARA(pel.a), (1 - (1 - e) ** 2) * 0.78); } // no le pegó: se le va acercando a la cara
-  const alto = { saque: mix(1.5, 1.2, k), recta: 0.34, fuego: 0.16, remate: 0.05, haki: 0.04, floja: 0.95, globo: mix(2.7, 2.1, k) }[pel.tipo], q = clamp(u), p = A.lerp(B, q); p.y += alto * 4 * q * (1 - q); if (pel.tipo === "floja") { p.y += Math.sin(h / 45) * 0.09; p.z += Math.cos(h / 60) * 0.07; } return p;
+  const alto = altoDe(pel.tipo), q = clamp(u), p = A.lerp(B, q); p.y += alto * 4 * q * (1 - q); if (pel.tipo === "floja") { p.y += Math.sin(h / 45) * 0.09; p.z += Math.cos(h / 60) * 0.07; } return p;
 }
+/** El sonido del golpe, una sola vez (el tuyo sale al tocar). */
+let sono = ""; const suena = (g, tipo) => { const id = `${room.view.round}·${g.n}·${g.i}`; if (room.view.phase === "juego" && sono === id) return; sono = id; audio.efecto(tipo === "globo" ? "globo" : tipo === "haki" ? "haki" : g.q, g.n); if (tipo === "globo") audio.efecto("silba", 0.9); };
 const calorDe = (n) => clamp((n - 2) / 17), REACCION = { apenas: ["¡Apenas!", "Barely!"], bien: ["¡Bien!", "Good!"], perfecto: ["¡PERFECTO!", "PERFECT!"] }, DIBUJO = { apenas: "golpe", bien: "golpe", perfecto: "oro" };
 /** Lo que pasa cuando el puño toca la bala. */
 function pega(v, golpe, tipo) {
-  const { i, q, n } = golpe, d = duelo[i], at = TOCA(i), perf = q === "perfecto", hk = tipo === "haki", fuerte = hk || tipo === "remate"; at.x -= d.lado * 0.1; at.z += 0.45;
+  const { i, q, n } = golpe, d = duelo[i], at = contacto(golpe), perf = q === "perfecto", hk = tipo === "haki", fuerte = hk || tipo === "remate"; at.x -= d.lado * 0.1; at.z += 0.45;
   mundo.dibujo(hk ? "haki" : DIBUJO[q], at, { de: perf ? 1.1 : 0.7, a: hk ? 4.4 : perf ? 3 : q === "bien" ? 2.1 : 1.3, vida: perf ? 0.21 : 0.17, detras: false }); if (perf) { mundo.dibujo("rayas", at, { de: 3, a: 8, vida: 0.24, detras: false }); mundo.dibujo("aro", at, { de: 0.6, a: 4.8, vida: 0.32, alpha: 0.8, color: hk ? "#ff2f55" : "#ffe58a", detras: false }); }
   brillos(at, perf ? 22 : 8, hk ? ["#ff2f55", "#b06bff", "#ffffff"] : ["#ffd23a", "#ffffff", "#ff8a2b"], { up: 3, spread: perf ? 6 : 3.4, size: 0.42, life: 0.55 }); mundo.humo(V(at.x, at.y, at.z - 0.7), perf ? 6 : 3, { size: 0.5, up: 0.5, spread: 3.2, vida: 0.36, hacia: V(d.lado * 2) });
   if (hk) for (let a = 0; a < 7; a++) { const r = a * 0.9; mundo.rayo(at.clone(), at.clone().add(V(Math.cos(r) * 2.6, Math.sin(r) * 2.2, 0.2)), { color: a % 2 ? "#ff2f55" : "#b06bff", vida: 0.26, grosor: 0.1 }); }
-  audio.efecto(tipo === "globo" ? "globo" : hk ? "haki" : q, n); if (tipo === "globo") audio.efecto("silba", 0.9); shake = Math.max(shake, hk ? 1.5 : fuerte ? 1.25 : perf ? 0.95 : q === "bien" ? 0.5 : 0.25); if (fuerte) negativo(hk ? 90 : 60); if (perf) { rayas(fuerte ? 0.9 : 0.55, fuerte ? 380 : 240); empuja = fuerte ? 0.1 : 0.06; }
+  suena(golpe, tipo); shake = Math.max(shake, hk ? 1.5 : fuerte ? 1.25 : perf ? 0.95 : q === "bien" ? 0.5 : 0.25); if (fuerte) negativo(hk ? 90 : 60); if (perf) { rayas(fuerte ? 0.9 : 0.55, fuerte ? 380 : 240); empuja = fuerte ? 0.1 : 0.06; }
   if (i === me() && juego()) navigator.vibrate?.(hk ? [30, 20, 70] : perf ? 40 : 18); mundo.barcos[i].sacude(perf ? 0.5 : 0.22); usopp.salto(); usopp.cara(n > 14 ? "ouch" : perf ? "stars" : "happy", 0.6);
   const texto = hk ? T("¡HAKI!", "HAKI!") : tipo === "remate" ? T("¡REMATE!", "SMASH!") : tipo === "globo" ? T("¡Globo!", "Lob!") : T(...REACCION[q]); if (room.view.phase === "juego") { pop(() => a1.set(d.x, 2.75, 0), `sena ${hk ? "haki" : fuerte ? "gano" : tipo === "globo" ? "azul" : q}`, texto, perf ? 720 : 520); cuenta(n); if (n % 10 === 0) { big(n === 10 ? T("¡10 golpes!", "10 hits!") : n === 20 ? T("¡20 golpes! ¡Qué duelo!", "20 hits! What a duel!") : T(`¡${n} golpes! ¡Son unas bestias!`, `${n} hits! Total beasts!`), 1.15, "arriba"); audio.efecto("racha"); } }
 }
 let empuja = 0;
 /** Todo lo del intercambio: la bala, los golpes, el cielo y la mira. `h` = hora. */
 function peloteo(v, h, dt, { guia = me() } = {}) {
-  const { pel, golpe } = v; if (!pel) return; const id = `${v.round}·${pel.n}·${pel.de}`; if (ultima?.id !== id) { if (mundo.bala.visible) punto0.copy(mundo.bala.position); previa = ultima?.pel; ultima = { id, pel, nueva: true }; } else { if (pel.boca === undefined && ultima.pel.boca) pel.boca = ultima.pel.boca; ultima.pel = pel; }
-  const llego = golpe && golpe.n === pel.n && h < golpe.at && previa && previa.n === pel.n - 1, enPuno = golpe && golpe.n === pel.n && h < pel.sale, tipo = llego ? previa.tipo : pel.tipo, meta = llego ? vuela(previa, Math.min(h, previa.llega)) : enPuno ? TOCA(golpe.i) : vuela(pel, Math.max(h, pel.sale));
+  const { pel, golpe } = v; if (!pel) return; const id = `${v.round}·${pel.n}·${pel.de}`; if (ultima?.id !== id) { if (mundo.bala.visible) punto0.copy(mundo.bala.position); previa = ultima?.pel; previa &&= { ...previa, golpe: ultima.golpe }; ultima = { id, pel, golpe, nueva: true }; } else { if (pel.boca === undefined && ultima.pel.boca) pel.boca = ultima.pel.boca; ultima.pel = pel; ultima.golpe = golpe; }
+  const llego = golpe && golpe.n === pel.n && h < golpe.at && previa && previa.n === pel.n - 1, enPuno = golpe && golpe.n === pel.n && h < pel.sale, tipo = llego ? previa.tipo : pel.tipo, meta = llego ? vuela(previa, Math.min(h, previa.llega), previa.golpe) : enPuno ? contacto(golpe) : vuela(pel, Math.max(h, pel.sale), golpe);
   if (ultima.nueva) { ultima.nueva = false; if (mundo.bala.visible && previa) err.copy(punto0).sub(meta).clampLength(0, 3); else err.set(0, 0, 0); } err.multiplyScalar(Math.exp(-dt * 16)); meta.add(err);
   const n = pel.n, cal = clamp((n - 1) / 15 + (tipo === "fuego" || tipo === "remate" ? 0.3 : 0) - (tipo === "globo" || tipo === "floja" ? 0.25 : 0)); if (enPuno && !llego) { const z = clamp((h - golpe.at) / Math.max(1, pel.sale - golpe.at)); meta.x += -duelo[golpe.i].lado * Math.sin(z * PI) * -0.12; if (golpe.q === "perfecto") { meta.x += (Math.random() - 0.5) * 0.06; meta.y += (Math.random() - 0.5) * 0.06; } }
   if (h >= pel.sale || enPuno) mundo.pinta(meta, { t: tipo, cal, aplasta: enPuno && !llego ? 1 : 0, gira: h / (tipo === "globo" ? 210 : 70) * (pel.a ? -1 : 1) });
@@ -188,7 +198,7 @@ const base = (d) => { d.x = d.lado * LADO; d.y = d.z = d.rx = 0; d.visible = tru
 /** Cómo está parada cada quien y dónde trae el puño. */
 function guardia(d, h = 0) { const w = -d.lado; Object.assign(d.q, { lean: 0.1, twist: 0.12, legs: 0.62, down: 0.03 + Math.sin(h / 260 + d.i * 2) * 0.012 }); d.sig = 9; d.haki = 0; d.mano.haz(0, false); Object.assign(d.fq, { s: 0.56, sig: 13 }); d.fq.at.set(d.x + w * 0.62, d.y + 0.72 + Math.sin(h / 260 + d.i * 2) * 0.03, d.z + 0.5); d.fq.dir.set(w, 0.5, 0.1).normalize(); d.fq.palma.set(w * 0.3, -0.35, -1); }
 function pelea(d, v, h, tipo, llego) {
-  const { pel, golpe } = v, w = -d.lado, C = TOCA(d.i), garp = d.i === 1; base(d); guardia(d, h); d.g.cara("cat", 0.2);
+  const { pel, golpe } = v, w = -d.lado, C = golpe && golpe.i === d.i && golpe.n === pel.n ? contacto(golpe) : TOCA(d.i), garp = d.i === 1; base(d); guardia(d, h); d.g.cara("cat", 0.2);
   const suyo = golpe && golpe.i === d.i && golpe.n === pel.n, falla = pel.a === d.i && pel.fallo !== null;
   if (suyo && h < pel.sale + 460) { // ¡le pegó!
     const globo = pel.tipo === "globo", perf = golpe.q === "perfecto", s = globo ? 0.72 : perf ? 0.96 : 0.84, sale_ = pel.sale, dur = Math.max(58, golpe.at - golpe.t), a = clamp((h - golpe.t) / dur), ya = h >= golpe.at, sig = h > sale_ ? clamp((h - sale_) / 130) : 0; d.haki = pel.tipo === "haki" || (garp && perf) ? 1 : 0;
@@ -257,7 +267,7 @@ function ronda(v, t, ms, dt) {
   if (pasa("r", t, 180)) { audio.efecto("ronda"); big(todos ? T("¡Ronda final!", "Final round!") : T(`Ronda ${v.round}`, `Round ${v.round}`), 1.9, "arriba", punto && v.gana > 1 && !todos ? T("Punto de partido", "Match point") : v.round === 1 ? (v.gana > 1 ? T(`Gana quien llegue a ${v.gana}`, `First to ${v.gana} wins`) : T("Un solo punto decide", "A single point decides it")) : ""); }
 }
 function rally(v, t, ms, dt) {
-  $("cine").classList.remove("on"); const h = now(), w = vista(), viene = juego() && w.pel.a === me() && w.pel.fallo === null; tomaPelea(6); if (pasa("sq", t, 0)) { mundo.dispara(); audio.efecto("canon"); usopp.salto(); usopp.cara("happy", 0.8); }
+  $("cine").classList.remove("on"); const h = now() + adelanto(), w = vista(), viene = juego() && w.pel.a === me() && w.pel.fallo === null; tomaPelea(6); if (pasa("sq", t, 0)) { mundo.dispara(); audio.efecto("canon"); usopp.salto(); usopp.cara("happy", 0.8); }
   $("mandos").classList.toggle("va", viene && h > w.pel.sale); peloteo(w, h, dt); if (w.pel.n > 12) usopp.anima("panic");
 }
 
@@ -318,6 +328,7 @@ function mueve(dt, ms) {
   usopp.update(dt);
 }
 function loop(ms) {
+  { const d = ms - last; if (d > 4 && d < 60) cuadro += (d - cuadro) * 0.05; }
   const dt = Math.min(0.05, (ms - last) / 1000) * ritmo; last = ms; requestAnimationFrame(loop); if (!room || !crew || !duelo.length) return; k = suave((innerWidth / innerHeight - 0.62) / 0.85); const v = playing() ? room.view : null, dp = paused() ? 0.0001 : dt;
   if (!v) espera(ms, dt); else if (!ended) ({ intro, ronda, juego: rally, punto })[v.phase]?.(v, now() - v.at, ms, dp); else { const w = duelo[(room.places ?? R.places(room.view))[0].seat]; for (const d of duelo) { base(d); guardia(d, ms); d.visible = d === w; } w.gx = 0; w.anim = "dance"; w.suelta = true; mundo.apunta(TOCA(0), null, R.ventanas(1, 0), dt); calor *= Math.exp(-dt); mundo.calor(calor); }
   mueve(dp, ms); camara(dt); letras(); mundo.mueve(dp, ms); stage.pintar(dp);
@@ -330,8 +341,9 @@ addEventListener("pointerdown", () => !OBS && audio.abrir(), { passive: true });
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** Todo lo que truena se dibuja una vez mientras carga: así el primer golpe no se traba. */
 function calienta() {
+  crew.listo(stage.renderer); /* las caras ya pintadas (barba, cicatriz): si no, la primera vez que alguien hace un gesto se traba */
   stage.encuadre({ at: V(0, 1.3, 0), width: 12, height: 6, dist: 14 }, { top: 0, bottom: 0, left: 0, right: 0 }); for (const d of duelo) { base(d); guardia(d); } mundo.explota(V(0, 1, 0), 0.6); for (const n of ["golpe", "oro", "haki", "llama", "gota", "estrellita", "brillo", "sudor"]) mundo.dibujo(n, V(0, 1, 0), { vida: 0.05 }); mundo.rayo(V(-1, 1, 0), V(1, 1, 0), { vida: 0.05 });
-  for (const t of ["recta", "fuego", "haki"]) { mundo.pinta(V(0, 1, 0), { t, cal: 0.5 }); mundo.apunta(V(0, 1, 0), 200, R.ventanas(2, 1), 0.1); mueve(0.016, 0); mundo.mueve(0.016, 0); stage.pintar(0.016); } for (let i = 0; i < 60; i++) mundo.mueve(0.05, 0); mundo.limpia(); for (const d of duelo) d.primera = true;
+  for (const t of ["recta", "fuego", "haki"]) { mundo.pinta(V(0, 1, 0), { t, cal: 0.5 }); mundo.apunta(V(0, 1, 0), 200, R.ventanas(2, 1), 0.1); mueve(0.016, 0); mundo.mueve(0.016, 0); stage.pintar(0.016); } mundo.prepara([usopp.root, ...duelo.map((d) => d.g.root)]); /* la ropa escondida de cada quien no se sube */ for (let i = 0; i < 60; i++) mundo.mueve(0.05, 0); mundo.limpia(); for (const d of duelo) d.primera = true;
 }
 
 /** El reloj de la prueba: `__devuelvela.ritmo = 0.2` la pone en cámara lenta (0 = quieta) para revisar cada momento. */

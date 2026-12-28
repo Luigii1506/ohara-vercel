@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>El tesoro de Thriller Bark · Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c1140">
+<link rel="icon" href="/favicon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<style>
+:root{--ink:#120a22;--night:#1c1140;--glass:#1d1245e6;--gold:#ffc53a;--deep:#a8650c;--cream:#fff8e6;--red:#e0322f;--cell:min(27vw,118px);--fat:"Lilita One","Arial Black",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#1c1140;overscroll-behavior:none}
+body{font:700 16px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* Arriba: saltos, lo que dice y el sonido */
+#top{position:fixed;z-index:3;inset:0 0 auto;padding:0 12px;margin-top:calc(10px + var(--sat,env(safe-area-inset-top)));pointer-events:none;display:grid;grid-template-columns:auto 1fr 44px;align-items:start;gap:10px}
+#estudio{position:absolute;left:12px;right:12px;bottom:-9px;height:7px;border-radius:9px;background:var(--ink);overflow:hidden}#estudio i{display:block;height:100%;width:100%;background:var(--gold);transform-origin:0 50%}
+#say{position:relative;grid-column:1/3;grid-row:1;margin-left:44px;justify-self:center;max-width:100%;padding:9px 18px;border-radius:12px;background:var(--glass);font:400 19px/1.1 var(--fat);text-align:center;text-wrap:balance;display:grid;gap:3px}
+#say small{font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold)}#say small:empty{display:none}
+#mute{grid-column:3;grid-row:1;pointer-events:auto;width:44px;height:44px;border-radius:12px;background:var(--glass);display:grid;place-items:center}#mute svg{width:21px}#mute.off .on,#mute:not(.off) .no{display:none}
+/* El nombre, a sus pies */
+.tag{position:fixed;z-index:1;left:0;top:0;max-width:130px;pointer-events:none;transform:var(--at);display:flex;align-items:center;gap:4px;padding:1px 9px;border-radius:7px;background:var(--c);color:#fff;font:800 clamp(12px,1.2vw,17px)/1.45 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2px var(--ink)}
+.tag b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag.me{z-index:2;box-shadow:0 0 0 2px #fff;font-size:clamp(14px,1.4vw,19px)}
+.tag em{font:400 1.1em/1 var(--fat);color:var(--gold)}.tag em:empty{display:none}.tag.out{background:#3a375e;color:#c9c6ea}
+#big{position:fixed;z-index:3;inset:30% 8px auto;text-align:center;pointer-events:none;font:400 clamp(44px,min(15vw,16vh),104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-wrap:balance}
+#big.mal{color:#ff6a66}#big.show{animation:big var(--t,1.300s) both}@keyframes big{0%{transform:scale(.3);opacity:0}14%{transform:scale(1.1);opacity:1}24%,78%{transform:none;opacity:1}100%{opacity:0}}
+/* Cuánto lleva cada quien: su casa (guardado) y su costal (lo que se puede perder) */
+#marca{position:fixed;z-index:2;left:10px;right:10px;top:calc(80px + var(--sat,env(safe-area-inset-top)));display:grid;grid-template-columns:1fr 1fr;gap:5px;pointer-events:none}
+.ficha{position:relative;min-width:0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 7px;min-height:36px;padding:3px 9px 3px 15px;border-radius:10px;background:var(--glass);overflow:hidden;transition:background .25s,opacity .25s}
+.ficha::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--c)}.ficha.me{box-shadow:0 0 0 2px #fff}
+.ficha b{min-width:0;font:800 13px/1.12 "Plus Jakarta Sans",sans-serif;text-align:left}
+.ficha span{font:400 20px/1 var(--fat);color:var(--gold);font-variant-numeric:tabular-nums}
+.ficha em{grid-column:1/3;justify-self:end;font:800 13px/1.15 "Plus Jakarta Sans",sans-serif;color:#e6dcff}.ficha em:empty{display:none}.ficha.salvo em{color:#8ff0b4}.ficha.perdio em{color:#ff9a96}.ficha.perdio,.ficha.volo{opacity:.72}.ficha.salvo{background:#123d33e6}.ficha.ya em::before{content:"✓ ";color:#8ff0b4}
+/* Lo que dicen y lo que escogieron */
+.globo{position:fixed;z-index:2;left:0;top:0;transform:var(--at);max-width:190px;padding:6px 11px;border-radius:13px;background:#fff8e6;color:#120a22;font:800 14px/1.18 "Plus Jakarta Sans",sans-serif;text-align:center;text-wrap:balance;box-shadow:0 0 0 2.5px var(--ink);pointer-events:none}
+.globo>*{display:block;animation:sale .24s cubic-bezier(.2,1.7,.4,1) both}@keyframes sale{0%{transform:scale(.2);opacity:0}}
+.globo.duerme{background:#d9d0ff}.globo.sigo,.globo.voy{padding:7px 9px;font:400 clamp(17px,4.6vw,26px)/1 var(--fat);white-space:nowrap;border-radius:11px}.globo.sigo{background:var(--gold)}.globo.voy{background:#58e0a0}.globo.pierde{background:#ff5a56;color:#fff;font:400 20px/1 var(--fat)}.globo.gana{background:#58e0a0;font:400 20px/1 var(--fat)}
+.globo.llora{font-size:12.5px;max-width:104px;padding:5px 7px;background:#cfe6ff}
+#say.k0 span{color:#bfe0ff}#say.k1 span{color:#ffe08a}#say.k2 span{color:#ffab5c}#say.k3 span{color:#ff7d78}#say.k3{box-shadow:0 0 0 3px #ff4a4a}
+#estudio.poco i{background:#ff5a56}
+/* Me voy | Sigo */
+#pad{position:fixed;z-index:2;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;pointer-events:none}
+#pad button{pointer-events:auto;flex:1 1 0;max-width:270px;height:clamp(84px,12.5vh,112px);border-radius:24px;display:grid;place-content:center;justify-items:center;gap:3px;color:#2c1503;box-shadow:inset 0 3px 0 var(--l),inset 0 -3px 0 var(--d),0 7px 0 var(--p),0 12px 20px #0006;background:linear-gradient(var(--l),var(--m) 46%,var(--d));transition:transform .06s,box-shadow .06s,opacity .2s,filter .2s}
+#voy{--l:#b9ffd9;--m:#43d793;--d:#17995f;--p:#0a5535;color:#04301d!important}#sigo{--l:#fff0b0;--m:#ffc53a;--d:#e08a16;--p:#8a4d08}
+#pad b{font:400 clamp(27px,7.6vw,36px)/1 var(--fat);font-weight:400}#pad small{font-size:15px;font-weight:800;line-height:1.1}
+#pad button.on{transform:translateY(6px);box-shadow:inset 0 3px 0 var(--l),inset 0 -2px 0 var(--d),0 1px 0 var(--p),0 0 0 4px #fff}#pad.ya button:not(.on){opacity:.5;filter:saturate(.55)}
+#pad.no button{opacity:.38;filter:saturate(.4)}#pad.fue{visibility:hidden}
+@media(min-aspect-ratio:1/1){#pad button{height:min(21vh,96px);max-width:min(27vw,260px)}#marca{right:auto;width:min(25vw,230px);grid-template-columns:1fr;top:calc(12px + var(--sat,env(safe-area-inset-top)))}#top{padding-left:calc(min(25vw,230px) + 22px)}#pad{padding-left:0}}
+.pop{position:fixed;z-index:2;left:0;top:0;pointer-events:none;font:400 32px/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;animation:pop .9s ease-out forwards;white-space:nowrap}.pop.k2{color:var(--gold);font-size:34px}.pop.k3{color:#ff6352;font-size:46px}
+@keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-70%) scale(1.12);opacity:1}70%{opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-190%);opacity:0}}
+/* Resultado */
+#panel{position:fixed;z-index:2;left:50%;bottom:0;transform:translateX(-50%);width:min(480px,100%);display:grid;gap:9px;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#1c1140f5}
+#panel h2{margin:0 0 2px;font:400 29px/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance}#panel p{margin:0;text-align:center;font-size:15px;text-wrap:balance}
+#lista{display:grid;gap:6px}.row{display:grid;grid-template-columns:30px 36px 1fr auto;align-items:center;gap:9px;padding:7px 13px 7px 8px;border-radius:12px;background:#ffffff12}.row.me{background:#ffc53a2e}
+.row em{font:400 23px/1 var(--fat);text-align:center;color:var(--gold)}.row img,.row span.a{width:36px;height:36px;border-radius:50%;border:3px solid var(--c);background:var(--c);object-fit:cover;display:grid;place-items:center;font:400 16px/1 var(--fat)}.row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row small{font-size:14px;font-weight:800;color:var(--gold)}
+.premio{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;border-radius:12px;background:#ffc53a26;font-size:15px}.premio img{height:58px;border-radius:5px}
+.main{display:block;width:100%;min-height:56px;padding:13px 18px;border-radius:15px;background:linear-gradient(#ffdc7a,#ffb52a);color:#3a1c03;font:400 24px/1.2 var(--fat);box-shadow:inset 0 2px 0 #fff3c4,0 5px 0 #a8650c;text-align:center;text-decoration:none}
+#espera{position:fixed;z-index:1;left:12px;right:12px;top:calc(76px + var(--sat,env(safe-area-inset-top)));display:grid;gap:8px;justify-items:center;pointer-events:none}#espera .premio{background:var(--glass);padding:7px 14px;font-size:14px;line-height:1.35;text-align:center;max-width:520px;text-wrap:balance}#espera img{height:40px}
+#net{position:fixed;z-index:5;left:50%;top:calc(76px + var(--sat,env(safe-area-inset-top)));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--red);white-space:nowrap}
+#load{position:fixed;z-index:6;inset:0;display:grid;place-items:center;align-content:center;gap:18px;background:radial-gradient(circle at 50% 38%,#5d3f9e,#1c1140 70%);transition:opacity .5s;padding:24px;text-align:center}
+#load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(42px,12.5vw,78px)/.9 var(--fat);color:var(--gold);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-wrap:balance}#load p{margin:0;font-size:18px;max-width:30ch;text-wrap:balance}#bar{width:210px;height:12px;border-radius:9px;background:#ffffff26;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
+#pausa{position:fixed;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#1c1140b8;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
+.ver #mute{display:none}.ver #say{margin-left:0;grid-column:1/4}
+@media(min-aspect-ratio:1/1){#panel{left:auto;right:0;transform:none;width:min(400px,44vw);max-height:100%;border-radius:22px 0 0 0}}
+@media(max-width:600px){body:has(#oye) #say{margin-top:50px}body:has(#oye) #espera{top:calc(128px + var(--sat,env(safe-area-inset-top)))}body:has(#oye) #marca{top:calc(130px + var(--sat,env(safe-area-inset-top)))}}
+@media(max-height:480px){#top{margin-top:5px}#marca{top:6px;gap:3px;width:176px}#top{padding-left:190px}.ficha{min-height:26px;padding-block:2px}.ficha b{font-size:12px}.ficha span{font-size:16px}.ficha em{font-size:11.5px}#pad button{height:66px;border-radius:18px}#pad b{font-size:23px}#pad small{font-size:12.5px}#pad{bottom:8px;justify-content:space-between}#pad button{flex:0 0 min(27vw,220px)}#say{font-size:16px;padding:6px 14px}#espera{top:54px;gap:5px}#espera .premio{padding:4px 12px;font-size:13px}.row{padding:3px 10px 3px 4px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:46px;padding:8px;font-size:20px}.premio img{height:40px}}
+@media(prefers-reduced-motion:reduce){.pop,.globo>*{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="top"><div id="say" aria-live="polite" hidden><span></span><small></small><div id="estudio" hidden><i></i></div></div><button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
+<div id="espera" hidden></div>
+<div id="tags"></div>
+<div id="pops"></div>
+<div id="big" hidden></div>
+<div id="marca" hidden></div>
+<div id="globos"></div>
+<div id="pad" hidden><button type="button" id="voy"><b data-en="Leave">Me voy</b><small></small></button><button type="button" id="sigo"><b data-en="Stay">Sigo</b><small></small></button></div>
+<section id="panel" hidden></section>
+<div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
+<div id="net" hidden></div>
+<div id="load"><h1 data-en="The Treasure of Thriller Bark">El tesoro de Thriller Bark</h1><div id="bar"><i></i></div><p id="lt" data-en="Shhh… Moria is falling asleep…">Shhh… Moria se está durmiendo…</p><a class="main" id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>
+<script type="module" src="thriller.js"></script>
+</body>
+</html>

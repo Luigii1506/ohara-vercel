@@ -166,13 +166,7 @@ export function crearMundo(stage, R) {
     if (h.k >= 0 && h.k !== 4) { flag = new THREE.Group(); pon(flag, paloG, paloM, 0.014); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: MEDALLA[h.k] })); s.position.y = 1.05; s.scale.setScalar(h.k === 3 ? 0.66 : 0.56); flag.add(s); flag.position.set(0, 0, -0.12); g.add(flag); }
     scene.add(g); const o = { g, flag, h, k: nuevo ? 0 : 1, id: `${h.x},${h.z}` }; hoyos.push(o); if (nuevo) g.scale.setScalar(0.01); return o;
   }
-  /** Hoyos a medias (falta la segunda palada): una mordida en la arena con su montoncito, sin bandera. */
-  const medios = new Map(), montito = junta(many(4, (i) => { const a = -0.9 + i * 0.6; return new THREE.IcosahedronGeometry(0.1 + (i % 2) * 0.025, 1).scale(1.2, 0.7, 1).translate(Math.sin(a) * 0.36, 0.02, -Math.cos(a) * 0.3); }));
-  function aMedias(list, nuevas = true) {
-    const quedan = new Set(list.map((q) => `${q.x},${q.z}`)); for (const [id, o] of medios) if (!quedan.has(id)) { scene.remove(o.g); medios.delete(id); }
-    for (const q of list) if (!medios.has(`${q.x},${q.z}`)) { const g = new THREE.Group(), c = new THREE.Mesh(craterG, craterM); c.position.y = 0.013; c.scale.set(0.74, 1, 0.56); c.renderOrder = 1; g.add(c); pon(g, montito, arenaM, 0.016); g.position.set(q.x, 0, q.z); g.scale.setScalar(nuevas ? 0.01 : 1); scene.add(g); medios.set(`${q.x},${q.z}`, { g, k: nuevas ? 0 : 1 }); }
-  }
-  const limpia = () => { aMedias([]); for (const o of hoyos) { scene.remove(o.g); o.flag?.traverse((m) => m.isSprite && m.material.dispose()); } hoyos.length = 0; };
+  const limpia = () => { for (const o of hoyos) { scene.remove(o.g); o.flag?.traverse((m) => m.isSprite && m.material.dispose()); } hoyos.length = 0; };
 
   // ---------- Bombas que asoman: medio enterradas y con la mecha prendida ----------
   const asomadas = new Map(), idBomba = (q) => `${q.x},${q.z}`;
@@ -221,7 +215,6 @@ export function crearMundo(stage, R) {
     for (const p of palmas) p.crown.rotation.set(Math.sin(s * 1.1 + p.k) * 0.04, 0, Math.sin(s * 0.8 + p.k) * 0.045); barco.position.y = -0.5 + Math.sin(s * 0.7) * 0.12; barco.rotation.z = Math.sin(s * 0.6) * 0.022; barco.userData.flag.rotation.y = Math.sin(s * 2.4) * 0.25; repique = Math.max(0, repique - dt * 0.26); campana.rotation.z = Math.sin(s * 5.2) * 0.42 * repique;
     for (const c of cangrejos) { c.k += dt; const va = Math.sin(c.k * 0.6) > 0.1; if (va) c.a += Math.sin(c.k * 0.21) * dt * 0.13; c.g.position.set(Math.cos(c.a) * (R + 0.95), va ? Math.abs(Math.sin(c.k * 22)) * 0.02 : 0, Math.sin(c.a) * (R + 0.95)); c.g.rotation.y = -c.a + PI / 2; }
     for (const o of hoyos) { if (o.k < 1) { o.k = Math.min(1, o.k + dt / 0.34); const e = 1 + 2.7 * (o.k - 1) ** 3 + 1.7 * (o.k - 1) ** 2; o.g.scale.setScalar(Math.max(0.01, e)); } if (o.flag) { if (o.borra && o.borra > 0) { o.borra -= dt; o.flag.scale.setScalar(Math.max(0.001, o.borra / 0.5)); if (o.borra <= 0) o.flag.visible = false; } o.flag.rotation.z = Math.sin(s * 2 + o.h.x) * 0.05; } }
-    for (const o of medios.values()) if (o.k < 1) { o.k = Math.min(1, o.k + dt / 0.2); o.g.scale.setScalar(Math.max(0.01, 1 + 2.7 * (o.k - 1) ** 3 + 1.7 * (o.k - 1) ** 2)); }
     for (const o of asomadas.values()) { if (o.k < 1) { o.k = Math.min(1, o.k + dt / 0.4); o.g.scale.setScalar(Math.max(0.01, 1 + 2.7 * (o.k - 1) ** 3 + 1.7 * (o.k - 1) ** 2)); } const q = Math.sin(s * 5 + o.m); o.b.scale.setScalar(1 + q * 0.05); o.b.rotation.z = -0.25 + Math.sin(s * 9 + o.m) * 0.05; o.b.userData.arde(s + o.m); }
     if (zona || manos.visible) { if (zona) zona.k = Math.min(1, zona.k + dt * 1.4); const k = zona ? zona.k : 0; manos.visible = Boolean(zona); zonaM.visible = zonaF.visible = Boolean(zona); if (zona) { const e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; zonaM.scale.setScalar(zona.r * e); zonaF.scale.setScalar(zona.r * e); zonaF.material.opacity = 0.13 + Math.sin(s * 3) * 0.05; brazos.forEach((b, i) => { b.scale.setScalar(Math.max(0.01, e * 0.82)); b.rotation.z = Math.sin(s * 4 + i * 0.9) * 0.2; }); } }
     if (haz.visible) haz.rotation.y = s * 0.4; rayos.material.rotation = s * 0.5;
@@ -230,7 +223,7 @@ export function crearMundo(stage, R) {
   }
   /** En las tomas de cerca: la palmera que queda entre la cámara y la gente no se dibuja. */
   function despeja(at, ojo) { for (const g of orilla) { let tapa = false; if (at) { const dx = at.x - ojo.x, dz = at.z - ojo.z, l = Math.hypot(dx, dz), x = g.position.x - ojo.x, z = g.position.z - ojo.z, u = (x * dx + z * dz) / l; tapa = u < l + 0.8 && Math.abs(x * dz - z * dx) / l < 2.6; } g.visible = !tapa; } }
-  return { mueve, despeja, dibujo, humo, onda, chapuzon, tierra, hoyo, hoyos, aMedias, bombas, limpia, cofre, tapa, haz, carta, trono, zona: ponZona, contorno, toon, pon, repica: () => (repique = 1), /** 0 día · 1 atardecer · 2 noche */ hora: (h, ya) => { meta = h; if (ya) hora = h; }, get esDeNoche() { return hora > 1.5; }, DIBUJOS };
+  return { mueve, despeja, dibujo, humo, onda, chapuzon, tierra, hoyo, hoyos, bombas, limpia, cofre, tapa, haz, carta, trono, zona: ponZona, contorno, toon, pon, repica: () => (repique = 1), /** 0 día · 1 atardecer · 2 noche */ hora: (h, ya) => { meta = h; if (ya) hora = h; }, get esDeNoche() { return hora > 1.5; }, DIBUJOS };
 }
 
 /** La pala de cada quien: mango de madera, hoja de metal y agarradera de su color. El origen es donde la agarra; la hoja va hacia abajo (−y). */

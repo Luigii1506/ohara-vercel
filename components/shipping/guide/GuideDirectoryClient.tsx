@@ -18,6 +18,7 @@ import {
   Avatar,
   Drawer,
   ShipmentPanel,
+  type UnsavedGuide,
   Section,
   destinationBadge,
   shortDate,
@@ -33,7 +34,7 @@ import {
   useExtensionVersion,
 } from "@/components/shipping/extensionBridge";
 import type { AddressInput, JtGuidePayload } from "@/lib/shipping/address";
-import type { BoardDestination, GuideDirectory, GuideDirectoryRow } from "@/lib/shipping/board";
+import type { BoardDestination, BoardShipment, GuideDirectory, GuideDirectoryRow } from "@/lib/shipping/board";
 import { missingSummary, streetProblem } from "@/lib/shipping/addressDoctor";
 import { guideStateOf, type GuideState } from "@/lib/shipping/guideStatus";
 import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDrawer";
@@ -48,7 +49,7 @@ import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDr
 
 const API = "/api/admin/shipping/board";
 type Filter = "all" | "ready" | "review" | "missing" | "none" | "pending" | "colonia_ai";
-type Panel = { kind: "shipment"; id: number } | { kind: "address"; customerId: number } | null;
+type Panel = { kind: "draft"; shipment: BoardShipment } | { kind: "shipment"; id: number } | { kind: "address"; customerId: number } | null;
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -160,18 +161,21 @@ export default function GuideDirectoryClient() {
 
   // ─── Acciones ────────────────────────────────────────────────────────────
 
-  /** Genera su guía con lo de Mystery y Carpeta sin enviar y la abre para llenarla en J&T. */
+  /** Abre su guía para revisarla. NO guarda nada: se crea al dar «Llenar en J&T» (dueño 2026-12-28). */
   const start = (row: GuideDirectoryRow) =>
     run(`create-${row.customerId}`, async () => {
-      const { id } = await call<{ id: number }>({ op: "direct", customerId: row.customerId, presetKey: defaultKey });
-      await load(true);
-      setPanel({ kind: "shipment", id });
+      const { shipment } = await call<{ shipment: BoardShipment }>({ op: "draft", customerId: row.customerId, presetKey: defaultKey });
+      setPanel({ kind: "draft", shipment });
     });
 
-  const fill = (shipmentId: number, name: string, seen: AddressInput | null) =>
-    run(`fill-${shipmentId}`, async () => {
-      const { payload } = await call<{ payload: JtGuidePayload }>({ op: "fill", id: shipmentId, seen });
+  const fill = (shipment: BoardShipment, seen: AddressInput | null, unsaved?: UnsavedGuide) =>
+    run(`fill-${shipment.id}`, async () => {
+      const { name } = shipment;
+      const { payload, id } = unsaved
+        ? await call<{ payload: JtGuidePayload; id: number }>({ op: "send", customerId: shipment.customerId, seen, ...unsaved })
+        : { ...(await call<{ payload: JtGuidePayload }>({ op: "fill", id: shipment.id, seen })), id: shipment.id };
       await load(true);
+      setPanel({ kind: "shipment", id });
       const sent = extensionReady(ext) ? await sendGuideToExtension(payload) : false;
       if (sent) setFlash({ tone: "success", text: `Se abrió J&T con la guía de ${name}. Revisa y da «Realizar pedido»: el número de guía llega solo.` });
       else {
@@ -240,7 +244,7 @@ export default function GuideDirectoryClient() {
       else setFlash({ tone: "success", text: res.shipped ? `J&T: ${res.shipped} guía${res.shipped === 1 ? "" : "s"} nueva${res.shipped === 1 ? "" : "s"}.` : "J&T leído: nada nuevo." });
     });
 
-  const panelShipment = panel?.kind === "shipment" ? data?.shipments.find((s) => s.id === panel.id) ?? null : null;
+  const panelShipment = panel?.kind === "draft" ? panel.shipment : panel?.kind === "shipment" ? data?.shipments.find((s) => s.id === panel.id) ?? null : null;
   const panelAddress = panel?.kind === "address" ? rows.find((r) => r.customerId === panel.customerId) ?? null : null;
 
   // ─── Vista ───────────────────────────────────────────────────────────────
@@ -351,7 +355,7 @@ export default function GuideDirectoryClient() {
         <Drawer
           onClose={() => setPanel(null)}
           title={panelShipment.name}
-          subtitle={`${panelShipment.jtOrderId}${panelShipment.palmstreet ? ` · @${panelShipment.palmstreet.username}` : ""}`}
+          subtitle={[panelShipment.jtOrderId, panelShipment.palmstreet ? `@${panelShipment.palmstreet.username}` : ""].filter(Boolean).join(" · ")}
         >
           <ShipmentPanel
             key={`${panelShipment.id}-${panelShipment.updatedAt}`}
@@ -362,7 +366,7 @@ export default function GuideDirectoryClient() {
             ext={ext}
             run={run}
             reload={() => load(true)}
-            onFill={(seen) => fill(panelShipment.id, panelShipment.name, seen)}
+            onFill={(seen, unsaved) => fill(panelShipment, seen, unsaved)}
             onFlash={setFlash}
             onClose={() => setPanel(null)}
           />

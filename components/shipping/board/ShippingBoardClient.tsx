@@ -50,7 +50,7 @@ import {
 import { AddressDesk } from "@/components/shipping/guide/AddressDesk";
 import { unpackedOf } from "@/lib/sales/packing";
 import type { AddressFieldErrors, AddressInput, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
-import { guideRemarks, LABEL_REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
+import { guideRemarks, LABEL_REMARKS_MAX, validateAddress, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
 import { matchColonia } from "@/lib/shipping/colonia";
 import { guideBlock, guideLabel, guideStateOf } from "@/lib/shipping/guideStatus";
 import type {
@@ -998,7 +998,29 @@ const parcelDraft = (p: Parcel): ParcelDraft => ({
   insured: p.insured,
 });
 
-/** Panel de un envío (también lo usa Studio → Generar guía, components/shipping/guide). */
+/** Lo que lleva una guía que todavía no existe (Generar guía): se crea con esto al dar «Llenar en J&T». */
+export type UnsavedGuide = { parcel: Record<string, unknown>; keys: string[]; address?: AddressInput };
+
+const num = (v: string) => (v.trim() === "" ? null : Number(v));
+const parcelBody = (draft: ParcelDraft) => ({
+  presetKey: draft.presetKey,
+  lengthCm: num(draft.lengthCm),
+  widthCm: num(draft.widthCm),
+  heightCm: num(draft.heightCm),
+  weightKg: num(draft.weightKg) ?? undefined,
+  pieces: num(draft.pieces) ?? undefined,
+  content: draft.content,
+  remarks: "",
+  insured: draft.insured,
+  // Ya no se usan (dueño 2026-12-16): se limpian para que no salgan escondidos en la guía.
+  innerPackets: 0,
+  declared: linesOf(draft.declared),
+});
+
+/**
+ * Panel de un envío (también lo usa Studio → Generar guía, components/shipping/guide). `id: 0` = todavía no existe: nada se
+ * guarda hasta «Llenar en J&T», así que no hay nada que cancelar (dueño 2026-12-28).
+ */
 export function ShipmentPanel({
   shipment,
   presets,
@@ -1019,11 +1041,14 @@ export function ShipmentPanel({
   run: (key: string, fn: () => Promise<void>) => Promise<void>;
   reload: () => Promise<void>;
   /** `seen` = la dirección que está en pantalla: si cambió mientras tanto, el servidor no la manda. */
-  onFill: (seen: AddressInput | null) => void;
+  onFill: (seen: AddressInput | null, unsaved?: UnsavedGuide) => void;
   onFlash: (f: Flash) => void;
   onClose: () => void;
 }) {
   const editable = shipment.status === "prepared" || shipment.status === "opened";
+  const unsaved = shipment.id === 0;
+  /** Sin cuenta de Palmstreet: la dirección que se escribe aquí va solo en esta guía. */
+  const [typed, setTyped] = useState<AddressInput | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AddressDraft>(() => toDraft(shipment.destination.address));
   const [errors, setErrors] = useState<AddressFieldErrors>({});
@@ -1036,7 +1061,7 @@ export function ShipmentPanel({
   const chooser = editable && Boolean(ps) && Boolean(shipment.customerId) && shipment.destination.source !== "manual";
   // Lo que se acaba de leer o corregir en AddressDesk manda sobre la lista (que tarda en recargar).
   const [desk, setDesk] = useState<BoardDestination | null>(null);
-  const destination = (chooser && desk) || shipment.destination;
+  const destination: BoardDestination = typed ? { address: typed, source: "manual", missing: [], review: false, fixes: [] } : (chooser && desk) || shipment.destination;
   const [deskEditing, setDeskEditing] = useState(false);
   const block = deskEditing || editing ? "Guarda o cancela lo que estás editando." : guideBlock(destination);
 
@@ -1056,26 +1081,13 @@ export function ShipmentPanel({
   const persistParcel = useCallback(
     async (draft: ParcelDraft) => {
       const json = JSON.stringify(draft);
-      if (json === savedRef.current) return true;
-      const num = (v: string) => (v.trim() === "" ? null : Number(v));
+      if (unsaved || json === savedRef.current) return true;
       setSaveState("saving");
       try {
         await call({
           op: "update",
           id: shipment.id,
-          parcel: {
-            lengthCm: num(draft.lengthCm),
-            widthCm: num(draft.widthCm),
-            heightCm: num(draft.heightCm),
-            weightKg: num(draft.weightKg) ?? undefined,
-            pieces: num(draft.pieces) ?? undefined,
-            content: draft.content,
-            remarks: "",
-            insured: draft.insured,
-            // Ya no se usan (dueño 2026-12-16): se limpian para que no salgan escondidos en la guía.
-            innerPackets: 0,
-            declared: linesOf(draft.declared),
-          },
+          parcel: parcelBody(draft),
         });
         savedRef.current = json;
         setSaveState("saved");
@@ -1085,13 +1097,13 @@ export function ShipmentPanel({
         return false;
       }
     },
-    [shipment.id]
+    [shipment.id, unsaved]
   );
   useEffect(() => {
-    if (!editable || parcelJson === savedRef.current) return;
+    if (!editable || unsaved || parcelJson === savedRef.current) return;
     const timer = setTimeout(() => void persistParcel(JSON.parse(parcelJson) as ParcelDraft), 800);
     return () => clearTimeout(timer);
-  }, [editable, parcelJson, persistParcel]);
+  }, [editable, unsaved, parcelJson, persistParcel]);
   const latestParcel = useRef(parcel);
   latestParcel.current = parcel;
   useEffect(
@@ -1121,8 +1133,18 @@ export function ShipmentPanel({
     setParcel({ ...parcel, declared: parcel.declared.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const keysDirty = picked.size !== shipment.sales.length;
 
+  /** Escribir la dirección de una guía que aún no existe: se queda aquí hasta mandarla. */
+  const typeAddress = (raw: AddressDraft) => {
+    const valid = validateAddress(raw as unknown as Record<string, unknown>);
+    if (!valid.ok) return setErrors(valid.errors);
+    setErrors({});
+    setTyped(valid.address);
+    setEditing(false);
+  };
+
   const saveAddress = () =>
     run("address", async () => {
+      if (unsaved) return typeAddress(draft);
       const res = await call<{ ok: boolean; error?: string; errors?: AddressFieldErrors }>({ op: "update", id: shipment.id, address: draft });
       if (!res.ok) {
         setErrors(res.errors ?? {});
@@ -1135,11 +1157,19 @@ export function ShipmentPanel({
       onFlash({ tone: "success", text: ps ? "Dirección guardada (también para sus próximos envíos)." : "Dirección guardada para este envío." });
     });
 
-  const changePreset = (presetKey: string) =>
-    run("parcel", async () => {
+  const changePreset = (presetKey: string) => {
+    if (unsaved) {
+      // Otra caja = sus medidas; lo que lleva adentro se queda.
+      const p = presets.find((x) => x.key === presetKey);
+      if (!p) return;
+      const text = (n: number | null | undefined) => (n == null ? "" : String(n));
+      return setParcel({ ...parcel, presetKey, lengthCm: text(p.lengthCm), widthCm: text(p.widthCm), heightCm: text(p.heightCm), weightKg: text(p.weightKg), content: p.content || parcel.content });
+    }
+    return run("parcel", async () => {
       await call({ op: "update", id: shipment.id, presetKey });
       await reload();
     });
+  };
 
   const saveKeys = () =>
     run("keys", async () => {
@@ -1285,6 +1315,7 @@ export function ShipmentPanel({
                     const a = destination.address!;
                     // La que tenía (su fraccionamiento, el municipio…) no se pierde: pasa a referencias.
                     const references = [a.colonia, a.references].filter((x) => x && x.trim()).join(" · ").slice(0, 200);
+                    if (unsaved) return setTyped({ ...a, colonia, references });
                     const res = await call<{ ok: boolean; error?: string }>({ op: "update", id: shipment.id, address: { ...a, colonia, references } });
                     if (!res.ok) return onFlash({ tone: "warning", text: res.error ?? "No se pudo guardar la colonia." });
                     await reload();
@@ -1437,6 +1468,7 @@ export function ShipmentPanel({
               <span className="break-words text-xs text-st-text">{remarksPreview.text}</span>
               {remarksPreview.truncated ? <span className="text-[11px] text-st-live-ink">No cabe en la etiqueta: lo que pase de {LABEL_REMARKS_MAX} letras no se imprime. Junta productos o acorta nombres.</span> : null}
             </div>
+            {unsaved ? null : (
             <span className={cn("text-[11px]", saveState === "error" ? "text-st-live-ink" : "text-st-subtle")}>
               {saveState === "error"
                 ? "No se pudo guardar: revisa tu conexión (se vuelve a intentar al escribir)."
@@ -1446,6 +1478,7 @@ export function ShipmentPanel({
                     ? "Guardado ✓"
                     : "Se guarda solo."}
             </span>
+            )}
           </div>
         ) : (
           <span className="text-sm text-st-text">{parcelText(shipment.parcel, presets)}</span>
@@ -1457,7 +1490,7 @@ export function ShipmentPanel({
       <Section
         title={`Contenido · ${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"} · ${mxn(shipment.totalMxn)}`}
         action={
-          editable && keysDirty && picked.size ? (
+          editable && !unsaved && keysDirty && picked.size ? (
             <StudioButton size="xs" variant="secondary" disabled={busy === "keys"} onClick={saveKeys}>
               Quitar {shipment.sales.length - picked.size}
             </StudioButton>
@@ -1482,7 +1515,7 @@ export function ShipmentPanel({
       </Section>
       ) : null}
 
-      {editable ? (
+      {editable && !unsaved ? (
         <Section title="Ya tiene guía">
           <div className="flex gap-2">
             <StudioInput controlSize="sm" placeholder="Número de guía de J&T" value={tracking} onChange={(e) => setTracking(e.target.value)} />
@@ -1513,7 +1546,8 @@ export function ShipmentPanel({
               disabled={busy === `fill-${shipment.id}` || saveState === "saving" || Boolean(block)}
               onClick={async () => {
                 // Lo que acaba de escribir va en la guía: se guarda antes de llenar.
-                if (await persistParcel(parcel)) onFill(destination.address);
+                if (unsaved) onFill(destination.address, { parcel: parcelBody(parcel), keys: Array.from(picked), ...(typed ? { address: typed } : {}) });
+                else if (await persistParcel(parcel)) onFill(destination.address);
                 else onFlash({ tone: "warning", text: "No se pudo guardar el paquete: inténtalo otra vez." });
               }}
             >
@@ -1522,7 +1556,12 @@ export function ShipmentPanel({
             </StudioButton>
             {/* Dos maneras de regresar, con el nombre de a dónde va (antes «Regresar» y «Quitar envío» confundían). */}
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              {shipment.sales.length ? (
+              {unsaved ? (
+                // Todavía no existe: solo se cierra.
+                <StudioButton variant="ghost" onClick={onClose}>
+                  Cerrar
+                </StudioButton>
+              ) : shipment.sales.length ? (
               <StudioButton
                 variant="danger-ghost"
                 title="Deshace el envío: sus ventas regresan sueltas a «Por preparar»"

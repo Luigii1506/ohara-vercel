@@ -19,6 +19,7 @@ import {
 import { onlyNumberMissing } from "./addressDoctor";
 import { officialPlace } from "./places";
 import { addressPrint, chosenAddress, choiceOf, ownerAddressOf, palmstreetAddress, palmstreetFirst } from "./merge";
+import { needsReview } from "./review";
 
 /**
  * «Mis direcciones» en /envio (dueño 2026-12-21: «si ya tengo mi dirección, ¿no debería poder ver aquí mis direcciones
@@ -113,7 +114,7 @@ export async function getMyAddresses(user: WebUser): Promise<MyAddresses> {
     missing,
     colonias: base && missing.includes("colonia") ? base.catalog : [],
     streetNeedsNumber: Boolean(base && missing.includes("street") && onlyNumberMissing(base.address.street)),
-    pending: row?.pendingReview ? { at: row.updatedAt.toISOString() } : null,
+    pending: row && saved && needsReview(row, saved, fromPs) ? { at: row.updatedAt.toISOString() } : null,
   };
 }
 

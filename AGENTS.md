@@ -1992,12 +1992,14 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     (`loadGuideDirectory` → `GET /api/admin/shipping/board?view=directory`) con el destino con el que saldría su guía
     (mismo `destinationOf` + colonia oficial) y «N por enviar» = SOLO cartas de Mystery y Carpeta que siguen en «Por empacar»
     (`unpackedOf` / `toPackCards` en `lib/sales/packing.ts`; ya empacadas aunque falte enviarlas NO cuentan, dueño 2026-12-20,
-    caso Fanno; lo del stream/tienda tampoco; la ficha y la lista de Clientes usan la misma regla). **Sencillo** (dueño 2026-12-20: «nada de guías en curso, es confuso»): «Generar guía» = `op: direct`
-    (`createDirectShipment`) genera de una vez, sin preguntar qué va: Shipment `origin: "direct"` en Preparadas con sus
-    ventas de Mystery/Carpeta por enviar; si ya tiene una Preparada que no se mandó a J&T, la reutiliza (le suma esas ventas).
+    caso Fanno; lo del stream/tienda tampoco; la ficha y la lista de Clientes usan la misma regla). **Sencillo** (dueño 2026-12-20: «nada de guías en curso, es confuso»): «Generar guía» abre el panel sin preguntar qué va
+    (sus ventas de Mystery/Carpeta por enviar) y **NO guarda nada** (dueño 2026-12-28: «no tiene caso que guardemos eso si no lo hemos mandado a
+    J&T»): `op: draft` (`draftGuide`, `id: 0`). La guía nace hasta «Llenar en J&T» = `op: send` (`sendGuide`: primero los candados, luego un Shipment
+    `origin: "direct"` con el paquete de la pantalla; si ya tenía una Preparada sin mandar, reutiliza esa). Cerrar el panel no deja rastro.
     Sin «¿Qué va en esta guía?», sin etiquetas de guías en curso ni «última guía». Botones de la fila: «Corregir» y «Pedir
     datos» `secondary` con texto, «Generar guía» `primary`. Usa el MISMO `ShipmentPanel` del tablero (paquete, contenido,
-    «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. Sin ventas el panel dice «Cancelar guía». En el
+    «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. «Cancelar guía» solo sale en una que ya
+    se mandó o ya estaba en Preparadas. En el
     tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).
   - **Direcciones con errores: 3 capas** (dueño 2026-12-20, caso belze_deuz: «falta calle» y era la calle SIN número):
     1. **Se corrige solo lo seguro** (`readLine2` en `lib/shipping/merge.ts`, `typoColonia` en `colonia.ts`): línea 2 de
@@ -2061,6 +2063,10 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     - **Direcciones distintas** (`addressConflict` en `merge.ts`, `placeDiff` en `samePlace.ts`: escribirla de otra manera no cuenta): si dos llevan a
       lugares distintos y nadie ha dicho cuál, no está lista ni sale a J&T; se pregunta a cuál, con botones iguales. «Mandar aquí» en la que saldría hoy =
       `op: confirm_address`.
+    - **Qué cambió** (dueño 2026-12-28: «no me queda claro qué se cambió»; `lib/shipping/review.ts`): lo que escribe el cliente solo pide revisión si de verdad
+      cambia algo que sale en la guía (`needsReview`; usar eso, nunca `pendingReview` a secas). Cuadro «Antes | Ahora» solo con lo distinto y «Usar lo nuevo» /
+      «Dejar lo de antes» (regresa solo eso). La tabla dice qué: «Revisar: cambió teléfono · pidió otra dirección · dirección nueva».
+    - **Dos cuentas de Palmstreet unidas con casas distintas**: también se pregunta a cuál (`BuyerShipping.others`, `AddressDoctor.accounts`).
     - **Candados antes de J&T**: el servidor rechaza si hay que decidir o falta algo (sin teléfono sí deja), si la dirección cambió desde que se
       abrió el panel (`seen`), y el botón se apaga con una edición sin guardar. Abajo siempre dice «Se manda a: …». Los flujos viejos (`prepareSalesGuide`,
       `prepareGuide`) también se detienen.

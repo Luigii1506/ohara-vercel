@@ -2,6 +2,8 @@ import prisma from "@/lib/prisma";
 import { loadSales } from "@/lib/sales/center";
 import { isExtrasDraft, pickAddress, PLATFORM } from "./links";
 import type { AddressInput } from "./address";
+import { palmstreetAddress } from "./merge";
+import { needsReview } from "./review";
 
 /**
  * «Por confirmar» (panel de Envíos): a quién hay que mandarle su link de /envio.
@@ -182,7 +184,7 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
       const l = personalLinkByKey.get(k);
       if (l && (!link || +l.createdAt > +link.createdAt)) link = l;
     }
-    if (saved && !saved.pendingReview) continue; // ya está
+    if (saved && !needsReview(saved, pickAddress(saved) as AddressInput, snap ? palmstreetAddress(snap) : null)) continue; // ya está
     // Llave del link: la que tiene id de Palmstreet (si hay).
     const buyerKey = keys.find((k) => !k.startsWith("name:")) ?? saved?.buyerKey ?? snap?.buyerKey ?? keys[0];
     const nameKey = buyerKey.startsWith("name:") ? buyerKey.slice(5) : null;

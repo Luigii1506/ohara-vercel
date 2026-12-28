@@ -223,7 +223,13 @@ export function crearMundo(stage, R) {
   }
   /** En las tomas de cerca: la palmera que queda entre la cámara y la gente no se dibuja. */
   function despeja(at, ojo) { for (const g of orilla) { let tapa = false; if (at) { const dx = at.x - ojo.x, dz = at.z - ojo.z, l = Math.hypot(dx, dz), x = g.position.x - ojo.x, z = g.position.z - ojo.z, u = (x * dx + z * dz) / l; tapa = u < l + 0.8 && Math.abs(x * dz - z * dx) / l < 2.6; } g.visible = !tapa; } }
-  return { mueve, despeja, dibujo, humo, onda, chapuzon, tierra, hoyo, hoyos, bombas, limpia, cofre, tapa, haz, carta, trono, zona: ponZona, contorno, toon, pon, repica: () => (repique = 1), /** 0 día · 1 atardecer · 2 noche */ hora: (h, ya) => { meta = h; if (ya) hora = h; }, get esDeNoche() { return hora > 1.5; }, DIBUJOS };
+  /** Despeja el centro (hoyos, bombas y cofre) mientras alguien se sacrifica. null = como estaba. */
+  const quitados = new Set();
+  function escena(r) {
+    if (r === null) { for (const g of quitados) g.visible = true; quitados.clear(); return; } const cerca = (g) => Math.hypot(g.position.x, g.position.z) < r;
+    for (const g of [...[...hoyos, ...asomadas.values()].map((o) => o.g).filter(cerca), ...[cofre, haz, manos].filter(cerca).flatMap((g) => g.children)]) if (g.visible) { g.visible = false; quitados.add(g); } // del cofre solo lo de adentro: `cofre.visible` dice si ya salió
+  }
+  return { mueve, despeja, escena, dibujo, humo, onda, chapuzon, tierra, hoyo, hoyos, bombas, limpia, cofre, tapa, haz, carta, trono, zona: ponZona, contorno, toon, pon, repica: () => (repique = 1), /** 0 día · 1 atardecer · 2 noche */ hora: (h, ya) => { meta = h; if (ya) hora = h; }, get esDeNoche() { return hora > 1.5; }, DIBUJOS };
 }
 
 /** La pala de cada quien: mango de madera, hoja de metal y agarradera de su color. El origen es donde la agarra; la hoja va hacia abajo (−y). */

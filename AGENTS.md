@@ -793,6 +793,8 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
+  - **Juegos por rondas** (hoy solo La carta enterrada): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+    siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos.
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
     juego nuevo la trae con `crearSacrificio` (ver `cloudflare-juegos/README.md`). Probar: `#prueba=1&sacri=1` = ese lugar se sacrifica
     solo en cuanto se puede. Pruebas: `prueba-sacrificio-reglas.mjs` (sin sala) y `prueba-sacrificio.mjs`.
@@ -993,9 +995,10 @@ Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pa�
   cae en el cofre si alcanza (`TIRO` 7), si no en el rival más cercano; avisa con un círculo rojo y a los `MECHA` 1.05 s marea `ATURDE` 2.1 s a TODOS
   los del círculo, también a quien la aventó. En la batalla sale otra cada ~4 s, a unos pasos del cofre. También hay carne enterrada (corres más).
 - Si tardan, Robin enseña un círculo, luego otro más chico y al final casi el lugar exacto.
-- **El kamikaze se ve completo** (dueño 2026-12-27: «una vez me mató y parece que no pasó nada»): la cámara solo te seguía a ti y pasaba fuera de la pantalla.
-  `sacri.foco()` dice a quién ver (quien se enciende → la ruleta con todos → el abrazo, el vuelo y la explosión) y `toma()` va para allá, igual en todos
-  los teléfonos y en OBS; `lejos: true` = los dos voltean a la cámara, flecha grande y brilla el nombre señalado; `mundo.despeja` quita la palmera que estorba.
+- **Sacrificio por carta** (dueño 2026-12-27: «cuando inicie la otra ronda deberían poder volver a jugar» y «no se entiende qué pasó»): los dos que vuelan
+  quedan fuera SOLO de esa carta y regresan en la siguiente (también al desempate), y en cada carta se puede uno sacrificar otra vez. Si jugaban tres, quien queda
+  se lleva esa carta. **Se ve en una escena aparte** (`reune()` en `carta.js`, `mundo.escena`): destello blanco, todos juntos de frente en el centro (quien se enciende
+  adelante, los demás en fila), y otro destello para seguir donde iban; igual en los teléfonos y en OBS. Antes la cámara los perseguía por toda la isla. El estado no cambia.
   Un juego nuevo donde NO se ve a todos a la vez necesita lo mismo.
 - Reglas en Studio: Dificultad (`NIVEL`: tamaño de la isla, qué tan cerca hay que atinar, cuánto tarda la palada, la barra; en Difícil y Extremo las banderas se borran) y
   **cuántas cartas** (`options.carta.cartas` 1–3, por defecto 3). Gana quien junte más; empate = una carta más solo ellos, de noche (máx. 2).

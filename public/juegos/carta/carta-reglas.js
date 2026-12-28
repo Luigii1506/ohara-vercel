@@ -9,6 +9,7 @@
 //   · También hay carne enterrada (corres más). Nunca junto a la carta.
 //   · Si tardan, Robin les enseña la zona con un círculo, luego otro más chico y al final casi el lugar exacto: así siempre se acaba.
 //   · Si nadie toca nada en `QUIETOS` (todos se fueron), esa carta se cierra para que la mesa no se quede colgada.
+//   · Sacrificio (dueño 2026-12-27): los dos mueren SOLO en esa carta; en la siguiente vuelven a jugar (`REGRESAN`, ver motor/sacrificio-reglas.js).
 //   · Se juegan `cartas` cartas (1–3). Gana quien junte más; empate en primer lugar = una carta más, solo ellos (máx. 2 veces).
 // Nadie manda su posición: el teléfono manda hacia dónde camina y a qué hora, y la sala y todos los teléfonos sacan la MISMA cuenta (`donde`).
 //   { q: número, t: hora, d: rumbo 0–31 o −1 (parado), e: 1 = una palada, g: 1 = un palazo, b: 1 = avienta su bomba }
@@ -86,6 +87,14 @@ export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, cartas = [1, 2, 3].includes(options?.cartas) ? options.cartas : 3;
   const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, cartas, carta: 1, heat: 0, r: NIVEL[level].r, wait: 0, rng: seed >>> 0, m: null, oc: [], f: null, zona: null, hoyos: [], cosas: [], tiros: [], prox: 0, solos: NUNCA, g: null, players: Array.from({ length: count }, nuevo) };
   entierra(s); return s;
+}
+/** Quien voló en un sacrificio vuelve en la siguiente carta. */
+export const REGRESAN = true;
+const regresa = (s) => { for (const p of s.players) if (p.vuelve) { p.vuelve = false; p.in = true; } };
+/** Después de un sacrificio solo quedó una persona: la carta es suya (si nadie la había destapado, sale junto a ella). */
+export function queda(s, i, now, t0) {
+  resume(s, now, t0); const p = s.players[i]; p.k = null; p.t = now; if (!s.f) { const l = Math.hypot(p.x, p.z), h = l < 0.05 ? hacia(8) : { x: -p.x / l, z: -p.z / l }; s.m = { x: corta(p.x + h.x * 1.3), z: corta(p.z + h.z * 1.3) }; }
+  gana(s, i, now); s.g.solo = true;
 }
 /** Reparte a la gente en círculo y entierra la carta (y las sorpresas) lejos de donde empiezan. */
 function entierra(s) {
@@ -212,7 +221,7 @@ export function advance(s, now) {
     const n = s.zona?.n ?? 0, r = corta(s.r * ZONA[n]), a = next(s) * Math.PI * 2, l = next(s) * r * 0.62; s.zona = { x: corta(s.m.x + Math.cos(a) * l), z: corta(s.m.z + Math.sin(a) * l), r, n: n + 1, at: w }; return;
   }
   if (s.phase === "gana") {
-    const live = s.players.filter(vivo);
+    regresa(s); const live = s.players.filter(vivo);
     if (s.heat ? s.g.by < 0 && s.heat < HEATS : s.carta < s.cartas) { if (s.heat) s.heat += 1; else s.carta += 1; s.phase = s.heat ? "empate" : "listos"; s.at = now; s.until = now + (s.heat ? EMPATE : LISTOS); return entierra(s); }
     const best = Math.max(...live.map((p) => p.n)), tied = live.filter((p) => p.n === best);
     if (!s.heat && tied.length > 1 && (best > 0 || s.players.some((p) => p.hoy))) { for (const p of s.players) if (!tied.includes(p)) p.in = false; for (const p of tied) p.lvl += 1; s.heat = 1; s.phase = "empate"; s.at = now; s.until = now + EMPATE; return entierra(s); }

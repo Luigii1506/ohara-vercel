@@ -44,9 +44,10 @@ export const sacDePrueba = () => { const k = new URLSearchParams(location.hash.s
  * `room()`, `me()`, `guys()` y `tags()` (sus etiquetas en pantalla) = lo del juego · `real()` = la hora de la sala (o la de la pausa) · `mira` = OBS o muestra: sin
  * botón · `mueve` = en pausa el juego no mueve a nadie, hay que hacerlo aquí · `suelta(i)` = van a despegar: que deje lo que trae en las manos ·
  * `esconde(i)` = ya no está (en cada cuadro): quitar su sombra, su aro… · `lejos` = mapa grande donde la cámara va y viene (ver `foco`): los dos voltean a la
- * cámara y en la ruleta la flecha se ve grande y brilla el nombre señalado
+ * cámara y en la ruleta la flecha se ve grande y brilla el nombre señalado (`"ruedo"` = el juego los junta de cerca: la flecha va más pegada) · `regreso()` = solo mueren en esta ronda: qué se le dice a quien voló ("" = ya no
+ * hay otra)
  */
-export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, big, mira = false, mueve = false, suelta = () => {}, esconde = () => {}, lejos = false }) {
+export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, big, mira = false, mueve = false, suelta = () => {}, esconde = () => {}, lejos = false, regreso = null }) {
   const { scene, camera, brillos } = stage, $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), son = crearSonido();
   const vista = () => (room()?.view && (room().status === "playing" || room().status === "done") ? room().view : null), sac = () => vista()?.sac ?? null, activo = () => volando(vista());
   const nombre = (i) => room().seats[i]?.name ?? "", ido = (i) => { const s = sac(); return Boolean(s) && (i === s.a || i === s.b) && (s.fin || (real() - s.at) / 1000 >= PUM); };
@@ -127,7 +128,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     const n = calm ? 6 : 13; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + Math.random() * 0.3, f = z * (Math.sin(a) < 0 ? 0.35 : 0.6) * (0.8 + Math.random() * 0.9); pon(i % 3 ? "humo" : "hollin", at, { de: z * 0.2, a: z * (0.26 + Math.random() * 0.18), vida: 0.65 + Math.random() * 0.55, vel: V().addScaledVector(der, Math.cos(a) * f).addScaledVector(arr, Math.sin(a) * f), grav: 0.8, vuelta: (Math.random() - 0.5) * 2, orden: 58, alpha: 0.95 }); }
     brillos(at, 60, ["#ffd23a", "#ff7a2e", "#ffffff", ...[k.s.a, k.s.b].map((i) => getComputedStyle(tags()[i] ?? document.body).getPropertyValue("--c").trim() || "#ffffff")], { up: z * 1.1, spread: z * 1.1, size: z * 0.11, life: 1.3, grav: z * 0.9 });
     for (const i of [-1, 1]) pon("paja", tmp.copy(at).addScaledVector(der, i * z * 0.1), { de: z * 0.17, vida: 3, vel: V().addScaledVector(der, i * z * 0.16).addScaledVector(arr, z * 0.42), grav: z * 0.34, alto: 0.65, vaiven: z * 0.3, giro: 0, orden: 61 }); // solo regresan los sombreros
-    const left = k.s.vivos; big(left.length === 1 ? (left[0] === me() ? T("¡Quedas tú!", "You're the last one!") : T(`¡Queda ${nombre(left[0])}!`, `${nombre(left[0])} remains!`)) : T(`¡Quedan ${left.length}!`, `${left.length} left!`), 1.2);
+    const left = k.s.vivos; if (regreso) big(T("¡Volaron los dos!", "Both blown up!"), 1.2); else big(left.length === 1 ? (left[0] === me() ? T("¡Quedas tú!", "You're the last one!") : T(`¡Queda ${nombre(left[0])}!`, `${nombre(left[0])} remains!`)) : T(`¡Quedan ${left.length}!`, `${left.length} left!`), 1.2);
   }
   /** Por dónde vuelan (0–1): cohete derechito, remolino, o pateando el aire de un lado al otro. */
   function ruta(u) {
@@ -148,7 +149,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     // Ella se enciende; los rivales tiemblan cuando los señalan.
     if (e < BRINCA) { const f = suave(e / RULETA); A.anima("stand"); A.cara("cat"); A.root.position.copy(k.casa).addScaledVector(der, calm ? 0 : Math.sin(ms / 17) * 0.022 * f * H).setY(k.casa.y + Math.abs(Math.sin(e * 9)) * 0.04 * f * H); A.root.quaternion.copy(k.qa); if (lejos) A.root.quaternion.slerp(frente(), suave(e / 0.45)); turn(A, "upperL", Z, 0.62 * f); turn(A, "upperR", Z, -0.62 * f); turn(A, "foreL", Z, -1.1 * f); turn(A, "foreR", Z, 1.1 * f); turn(A, "head", X, 0.12 * f); if (!calm && Math.random() < dt * 26) brillos(tmp.copy(k.casa).setY(k.casa.y + H * 0.15), 1, ["#ffd23a", "#ff6a2e"], { up: H * 1.5, spread: 0.5, size: 0.24, life: 0.55, grav: -0.6 }); }
     if (e >= RULETA && e < BRINCA) { const u = clamp((e - RULETA) / (BRINCA - RULETA - 0.3)), i = Math.min(k.n, Math.floor(k.n * u ** 0.58 + 0.0001)); if (i !== k.hop) { k.hop = i; const g = gs[k.rivales[i % k.rivales.length]]; g?.cara("ouch", 0.3); suena(i === k.n ? "cae" : "tic"); if (i === k.n) { B.anima("panic"); B.cara("ouch", 2); } } }
-    const señala = e >= RULETA && e < ABRAZA, f = fijos.flecha; f.visible = señala; if (señala) { const g = gs[k.rivales[Math.max(0, k.hop) % k.rivales.length]], fijo = k.hop === k.n; f.position.copy(g.root.position).setY(g.root.position.y + H * (1.24 + Math.abs(Math.sin(e * (fijo ? 13 : 8))) * 0.09)).addScaledVector(haz, 0.3); const z = H * (fijo ? 0.42 : 0.34); f.scale.set(z, z * 1.1, 1); if (lejos) { const c = cabe(g.root.position), y = Math.max(z, c * 0.1); f.scale.set(y, y * 1.1, 1); if (e < BRINCA - 0.36) f.position.addScaledVector(arr, c * 0.115); } }
+    const señala = e >= RULETA && e < ABRAZA, f = fijos.flecha; f.visible = señala; if (señala) { const g = gs[k.rivales[Math.max(0, k.hop) % k.rivales.length]], fijo = k.hop === k.n; f.position.copy(g.root.position).setY(g.root.position.y + H * (1.24 + Math.abs(Math.sin(e * (fijo ? 13 : 8))) * 0.09)).addScaledVector(haz, 0.3); const z = H * (fijo ? 0.42 : 0.34); f.scale.set(z, z * 1.1, 1); if (lejos) { const c = cabe(g.root.position), y = Math.max(z, c * 0.1); f.scale.set(y, y * 1.1, 1); if (e < BRINCA - 0.36) f.position.addScaledVector(arr, c * (lejos === "ruedo" ? 0.028 : 0.115)); } }
     if (lejos) tags().forEach((t, i) => t.classList.toggle("sacri-elige", señala && e < BRINCA && i === k.rivales[Math.max(0, k.hop) % k.rivales.length]));
     if (e >= RULETA && e < VUELA) { B.root.position.copy(k.casaB); B.root.quaternion.copy(k.qb); if (lejos) B.root.quaternion.slerp(frente(), suave((e - BRINCA + 0.36) / 0.3)); if (k.hop === k.n && !calm) B.root.position.addScaledVector(der, Math.sin(ms / 15) * 0.02 * H); }
     // Brinca a abrazarlo
@@ -169,8 +170,10 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     // La mecha: late cada vez más rápido.
     const b = fijos.brasa, c = e < ABRAZA ? tmp.copy(A.root.position).setY(A.root.position.y + H * 0.5) : tmp.copy(medio), late = 0.5 + 0.5 * Math.sin(e * (6 + e * 7)); b.visible = true; b.position.copy(c).addScaledVector(haz, -0.45); const z = H * (1.5 + 0.35 * late) * suave(e / 0.5); b.scale.set(z, z, 1); b.material.color.set(late > 0.5 ? "#ff8a3a" : "#ff3a24"); b.material.opacity = 0.4 + 0.3 * late;
   }
+  const idos = new Set();
   function pinta(dt) {
     pintaBoton(); const v = vista(), s = v?.sac, va = volando(v); document.body.classList.toggle("sacri", va); if (s && !guys().length) return;
+    if (!s && idos.size) { for (const i of idos) { const g = guys()[i]; if (g) g.root.visible = true; tags()[i]?.classList.remove("sacri-ido"); } idos.clear(); document.body.classList.remove("sacri-fuera"); } // otra ronda: ya volvieron
     if (s) {
       arte ??= dibujos(); if (va && k?.id !== s.t0) arma(s);
       if (va && k) {
@@ -178,7 +181,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
         DICHO.forEach(([at, son2, fn], i) => { if (e >= at && k.paso < i) { k.paso = i; if (e - at < 0.5) { suena(son2); fn(); } } });
       }
       if ((ido(s.a) || !va) && fijos) fijos.flecha.visible = fijos.brasa.visible = false;
-      for (const i of [s.a, s.b]) if (ido(i)) { const g = guys()[i]; if (g) g.root.visible = false; esconde(i); tags()[i]?.classList.add("sacri-ido"); }
+      for (const i of [s.a, s.b]) if (ido(i)) { const g = guys()[i]; if (g) g.root.visible = false; idos.add(i); esconde(i); tags()[i]?.classList.add("sacri-ido"); }
       document.body.classList.toggle("sacri-fuera", ido(me()));
     }
     if (arte) vuelan(dt); if (tiembla > 0) { tiembla = Math.max(0, tiembla - dt * 2.2); if (!calm) { const q = tiembla * tiembla * 0.09, ms = performance.now(); camera.position.addScaledVector(der, Math.sin(ms / 14) * q).addScaledVector(arr, Math.sin(ms / 11) * q); camera.updateMatrixWorld(); } }
@@ -189,9 +192,9 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     foco() { const s = sac(); if (!s || s.fin || !guys().length) return null; const e = (real() - s.at) / 1000, de = e < RULETA - 0.1 ? "a" : e < BRINCA - 0.36 ? "todos" : "b", listo = k?.id === s.t0; return { de, at: de === "a" ? (listo ? k.casa : guys()[s.a].root.position) : listo ? k.casaB : guys()[s.b].root.position, gente: activos(vista()) }; },
     pinta, activo, ido, hora: (t) => { const s = sac(); return s && !s.fin ? Math.min(t, s.t0) : t; },
     /** Lo que se lee arriba mientras vuelan. */
-    frase() { const s = sac(), e = (real() - s.at) / 1000, yo = me(); return e < RULETA ? (s.a === yo ? T("¡Te sacrificas!", "You're sacrificing yourself!") : T(`${nombre(s.a)} se sacrifica`, `${nombre(s.a)} goes all in`)) : e < BRINCA - 0.3 ? T("¿A quién se lleva?", "Who's going down too?") : s.b === yo ? T(`Te lleva ${nombre(s.a)}`, `${nombre(s.a)} got you`) : T(`Se lleva a ${nombre(s.b)}`, `Taking ${nombre(s.b)}`); },
+    frase() { const s = sac(), e = (real() - s.at) / 1000, yo = me(); if (regreso && e >= PUM) return s.a === yo || s.b === yo ? T("Quedaste fuera de esta carta", "You're out for this card") : T(`${nombre(s.a)} y ${nombre(s.b)}: fuera de esta carta`, `${nombre(s.a)} and ${nombre(s.b)}: out for this card`); return e < RULETA ? (s.a === yo ? T("¡Te sacrificas!", "You're sacrificing yourself!") : T(`${nombre(s.a)} se sacrifica`, `${nombre(s.a)} goes all in`)) : e < BRINCA - 0.3 ? T("¿A quién se lleva?", "Who's going down too?") : s.b === yo ? T(`Te lleva ${nombre(s.a)}`, `${nombre(s.a)} got you`) : T(`Se lleva a ${nombre(s.b)}`, `Taking ${nombre(s.b)}`); },
     /** Lo que se lee si TÚ ya explotaste (null = no fue así). */
-    mirando() { const s = sac(); return !s || !ido(me()) ? null : s.a === me() ? T("Te sacrificaste · mirando", "You sacrificed · watching") : T("Te llevaron · mirando", "Taken out · watching"); },
+    mirando() { const s = sac(); return !s || !ido(me()) ? null : regreso?.() ? regreso() : s.a === me() ? T("Te sacrificaste · mirando", "You sacrificed · watching") : T("Te llevaron · mirando", "Taken out · watching"); },
     /** Solo en la prueba: `&sacri=1` = ese lugar se sacrifica solo en cuanto se puede. */
     prueba(R, s, t) { const i = HASH.get("sacri"); return i !== null && !s.sac && s.phase === "play" && R.move(s, Number(i), { x: 1 }, t); },
   };

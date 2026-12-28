@@ -9,6 +9,9 @@
 //   · Al acabar salen los dos. Si queda una sola persona, ganó. Si quedan más, el juego sigue con su 3, 2, 1 (`resume` del juego).
 //   · Lugares: primero los que se quedaron, luego a quien se llevaron, luego quien se sacrificó, y al final los que ya estaban fuera.
 //   · Con 4 personas solo puede pasar una vez: después quedan 2 (o 1).
+//   · Un juego por rondas puede decir `REGRESAN = true` (La carta enterrada, dueño 2026-12-27): mueren en ESA ronda y vuelven en la que sigue
+//     (el juego los regresa: `vuelve`). Por eso no los manda al final de la tabla, se puede otra vez en cada ronda y, si queda una sola persona,
+//     gana la ronda (`queda(s, quién, hora)`), no la partida.
 //   s.sac = { a: quién, b: a quién, v: animación, t0, at, end, vivos: [lugares que se quedan], fin }
 export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10, ESPERA_DE = { domino: 5, puente: 5 }, DE_UN_TOQUE = ["cuerda"];
 /** Lo que eligió el dueño, en ms (null = este juego no lo tiene). */
@@ -47,10 +50,11 @@ export function conSacrificio(G) {
       return true;
     },
     advance(s, now) {
-      if (!volando(s)) { G.advance(s, now); if (s.libre === null && s.espera && s.phase !== "intro" && s.phase !== "mira") s.libre = now + s.espera; return; }
+      if (!volando(s)) { G.advance(s, now); if (G.REGRESAN && s.sac && !s.players[s.sac.a].vuelve) s.sac = s.libre = null; if (s.libre === null && s.espera && (G.REGRESAN ? s.phase === "play" : s.phase !== "intro" && s.phase !== "mira")) s.libre = now + s.espera; return; }
       if (now < s.sac.end) return;
-      const { a, b, vivos, t0 } = s.sac; s.sac.fin = true; fuera(s, s.players[a]); fuera(s, s.players[b]);
+      const { a, b, vivos, t0 } = s.sac; s.sac.fin = true; fuera(s, s.players[a]); fuera(s, s.players[b]); if (G.REGRESAN) s.players[a].vuelve = s.players[b].vuelve = true;
       if (vivos.length > 1) return G.resume(s, now, t0);
+      if (G.queda) return G.queda(s, vivos[0], now, t0);
       s.phase = "over"; s.over = true; s.at = s.until = now;
     },
     /** El dueño pausó a media animación: se corre la animación; el juego ya estaba quieto desde `t0`. */

@@ -643,6 +643,15 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   largos), `cuida(tag)` (achica la letra si no cabe) y `enPodio`. En la caída del Dominó el nombre flota sobre cada quien; en la cuerda las etiquetas
   se separan solas (las del mar, arriba de su cabeza); el tren trae su placa (`#quien`) y los cofres su @ cuando se ven en OBS. En tu teléfono el
   tuyo dice «TÚ». Un juego nuevo lo usa igual; probar con nombres de 18+ letras.
+- **Todos abren con una entrada** (dueño 2026-12-27: «una animación perra… para dar un preview del juego» y «que todos tengan a un personaje relacionado al
+  tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
+  `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
+  dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes.
+  - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
+    tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
+    primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
+  - La muestra del tren es un viaje ya grabado (`VIAJE` en `tren.js`: semilla + movimientos): si cambian las reglas v4 o v5, buscar otro.
 - **Nada se prende** (dueño 2026-12-27): qué se juega lo dicen las mesas de la Sala. `ChestGameSettings.enabled / enabledAt / productMatch / game` ya no se usan.
 - **Cuándo se juega**: cuando su mesa empieza (`canStart` por la mesa); los links, a cualquier hora (`playsAnytime` en `lib/chests/rules.ts`).
 - **Dificultad** (`GAME_LEVELS`, `ChestGameSettings.options.levels`): 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo en todos, y «Los dos
@@ -834,6 +843,11 @@ rojo se leen de un vistazo.
   levantarlo. Los pies no salen de su bloque: se inclina, gira y estira la pierna (`POSE`, resorte de ~60 ms). Nunca aplastar la cabeza.
 - **Teléfono parado** (`solo`): TU carril llena la pantalla y las rivales salen en vivo en una franja de arriba (segunda cámara `strip`,
   están en `LEJOS`). Acostado, computadora u OBS: los cuatro en fila.
+  **Más lejos** (dueño 2026-12-27: «mi personaje está muy cerca… ver de lejos lo que viene»): se ven 7 unidades de alto (antes 4.6) y lo de TU carril se ve venir
+  `VE` 1.6 veces antes, sin cambiar a qué hora cae. Tus tres lugares van más separados (`AMPLIO`): lo que cae al lado pasa por fuera del cofre.
+- **La bomba pega si la TOCAS** (dueño 2026-12-27: «está raro el hitbox… es fácil esquivarlas»): basta haber estado ahí en cualquier momento desde 35 ms antes
+  hasta 40 después (`ROCE`). Antes pedía estar los tres momentos y un brinquito la libraba, aun ya tocándola. Comprobado en 40 partidas por nivel: siempre se puede
+  hacer perfecto con 140 ms o más entre cambios.
 - **Reglas** `public/juegos/lluvia/lluvia-reglas.js` (mismo contrato; sala + teléfono + `cloudflare-juegos/prueba-lluvia.mjs`): a todas les
   cae LO MISMO a la misma hora; nunca dos tesoros a la vez ni bomba donde hay que estar (siempre se puede hacer perfecto). Cae por
   FIGURAS (`figura`: escalera, zigzag, túnel entre bombas, trampa, muro…) con respiros; calienta de una en una y termina pegado.
@@ -842,7 +856,7 @@ rojo se leen de un vistazo.
   Extremo es nuevo (hasta 7 por segundo, >100 bombas); en 3–4 además `columpio` (bombas en medio: hay que cambiar de lado directo), bomba en
   los respiros y figuras que caen a distinta velocidad (`varia`). Comprobado: siempre se puede hacer perfecto con ≥ 110 ms entre cambios.
 - **El tesoro entra por ARRIBA del cofre** (dueño 2026-12-26: «no que entre de lado o por los pies»): cuenta si estás ahí mientras sigue por
-  encima de la boca (`TARDE` 15 ms después / irse `ANTES` 30; la bomba pide estar ahí ±`ROCE` 35). Más tarde = pega en la orilla y rebota
+  encima de la boca (`TARDE` 15 ms después / irse `ANTES` 30; la bomba, abajo). Más tarde = pega en la orilla y rebota
   afuera. `toco()` la usan la sala y el teléfono, así el punto sube al instante (`pts` = sala + lo que aquí ya pasó). A las rivales (y en OBS)
   se les ve `DEMORA` 140 ms atrás, cuerpo y tesoros juntos (`rastro`), para que nunca atrapen algo que ya iba abajo. El teléfono manda
   `{ s: lugar, t: hora }` (hasta 360 ms atrás); la sala decide 320 ms después (`hist`, nunca sale en `view`).
@@ -1052,7 +1066,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

@@ -128,6 +128,19 @@ export const CODIGO = {
     const mango = (i, tela, rombo) => { pon(pone(new THREE.CylinderGeometry(0.125, 0.125, 0.04, 24).scale(1, 1, 0.82).translate(0, 0, 0), i), "#ffcf4a", 0.018); pon(pone(new THREE.CapsuleGeometry(0.054, 0.3, 8, 14).translate(0, 0.2, 0), i), tela, 0.02); pon(pone(junta([0, 1, 2].map((k) => new THREE.OctahedronGeometry(0.045).scale(0.8, 1, 1.35).translate(0, 0.1 + k * 0.1, 0))), i), rombo, 0); pon(pone(new THREE.CylinderGeometry(0.06, 0.056, 0.05, 14).translate(0, 0.4, 0), i), "#ffcf4a", 0.012); };
     vaina(0, "#fbf7ff"); mango(0, "#fbf7ff", "#b9b2d6"); vaina(1, "#c8263a"); mango(1, "#c8263a", "#2b1420"); vaina(2, "#6a45a8");
   },
+  // ---------- Nami ----------
+  pelo_nami(pon) { // naranja y corto: los lados a la altura de la barbilla con la punta hacia adelante, y el fleco de lado
+    const list = [casco(1.055)]; for (const [az, w] of [[96, 1], [122, 0], [150, 1], [180, 0], [-150, 1], [-122, 0], [-96, 1]]) list.push(mechon(enCabeza(az, 6, 0.98), enCabeza(az, -26, 1.24), enCabeza(az + (w ? 8 : -8), -52, 1.12), 0.18, 0.55));
+    for (const s of [-1, 1]) list.push(mechon(enCabeza(s * 66, 34, 0.99), enCabeza(s * 80, -12, 1.2), enCabeza(s * 60, -50, 1.12), 0.15), mechon(enCabeza(s * 84, 20, 0.99), enCabeza(s * 96, -20, 1.24), enCabeza(s * 78, -56, 1.16), 0.17));
+    for (const [az, m, to, el, r] of [[22, 0, -30, 22, 0.13], [20, -20, -52, 14, 0.14], [18, -34, -68, 4, 0.13], [26, 40, 56, 16, 0.14], [30, 52, 70, 2, 0.12]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 42, 1.15), enCabeza(to, el, 1.1), r));
+    pon(junta(list), "#ff8a2a", 0.028);
+  },
+  nami_falda(pon) { // con tablitas y sus aros blancos
+    const N = 72, M = 6, pos = [], idx = []; for (let i = 0; i <= M; i++) for (let j = 0; j < N; j++) { const k = i / M, a = (j / N) * 6.28319, r = 0.435 + k * 0.17 + Math.cos(a * 12) * 0.022 * k; pos.push(Math.sin(a) * r, 0.16 - k * 0.32, Math.cos(a) * r * 0.86); }
+    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = i * N + j, w = i * N + ((j + 1) % N); idx.push(q, q + N, w, w, q + N, w + N); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "#ff9a35", 0.026);
+    pon(new THREE.TorusGeometry(0.44, 0.036, 8, 48).rotateX(Math.PI / 2).scale(1, 1, 0.86).translate(0, 0.16, 0), "#ffffff", 0.014);
+    for (const s of [-1, 1]) pon(new THREE.TorusGeometry(0.062, 0.016, 8, 24).rotateX(-0.48).rotateY(s * 0.5).translate(s * 0.245, 0.0, 0.485), "#ffffff", 0);
+  },
   // ---------- Enel (sin patillas y sin barba: el gorro le tapa todo el pelo) ----------
   enel_gorro(pon) {
     const k = 1.045, t = -0.24, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), a = 1.3, y = Math.cos(a) * 0.54 * k, r = Math.sin(a), dome = new THREE.SphereGeometry(1, 44, 26, 0, 6.2832, 0, a), p = dome.attributes.position;

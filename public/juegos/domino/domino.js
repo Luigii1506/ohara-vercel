@@ -8,6 +8,7 @@ import * as audio from "./domino-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -94,6 +95,29 @@ function filas(dt, t, v) {
   }
 }
 function vacia() { for (const g of guys) { Object.assign(g, { n: 0, goal: 0, off: 0, births: [], quieta: false, dirty: true, wait: 0 }); } topes.clear(); $("topes").replaceChildren(); clacs = -1; pateo = false; champion = -1; }
+
+// ---------- La entrada ----------
+/** Tomas (ms desde que empieza): el arco con el nombre · Garp · las cuatro plantan unos carteles, los patean y la fila más larga gana · 3, 2, 1. */
+const entra = crearEntrada(), E = { garp: 2200, juego: 4000, planta: 4250, corre: 5900, patea: 6700, fin: 8650 }, MUESTRA = [11, 14, 9, 12]; let u = null, muestra = null, corte = false;
+function entrada(v, t) {
+  u = entra.va(v, t, R.INTRO); muestra = null; $("pad").style.visibility = u >= E.corre && u < E.fin ? "hidden" : ""; if (u === null) return;
+  entra.pinta(u, { cine: E.juego, titulo: { de: 300, a: E.garp - 100, chico: T("Planta la fila más larga", "Plant the longest row"), grande: T("Dominó de recompensas", "Bounty Dominoes") }, fichas: [{ de: E.garp + 120, a: E.juego - 60, chico: T("Vigila el vicealmirante", "On watch, Vice Admiral"), grande: "Garp" }] });
+  if (entra.pasa("sube", u, 300)) audio.efecto("tope"); if (entra.pasa("garp", u, E.garp)) audio.efecto("entra"); if (entra.pasa("corta", u, E.juego) || entra.pasa("listo", u, E.fin)) entra.destello("#fff", 0.6);
+  if (u >= E.fin) { if (guys.some((g) => g.n)) { vacia(); for (const g of guys) { g.anima("stand"); g.gira = 0; g.root.position.z = 0; } corte = true; } return; }
+  if (u < E.juego) return;
+  // La jugada de muestra se dibuja con lo mismo de la partida: solo la hora y la cuenta son inventadas.
+  const players = v.players.map((p, i) => ({ ...p, in: true, n: MUESTRA[i] })), cae = u >= E.corre; muestra = { phase: cae ? "caida" : "play", level: 1, heat: 0, altos: [], players, at: cae ? t - u + E.patea - R.EMPUJE : t - u + E.juego };
+  guys.forEach((g, i) => (g.goal = Math.min(MUESTRA[i], Math.max(0, Math.ceil(((u - E.planta) / (E.corre - E.planta - 150)) * MUESTRA[i]))))); if (!cae && guys[me()] && guys[me()].n !== entra.n) { entra.n = guys[me()].n; const b = $("pad").firstElementChild; b.classList.add("a"); setTimeout(() => b.classList.remove("a"), 60); }
+  if (entra.pasa("patada", u, E.patea)) { shake = 1; audio.efecto("patada"); guys.forEach((g) => mundo.humo(V(g.x, 0.5, FRENTE), 5, 1.2)); }
+  const ms = u - E.patea, f = R.caidos(Math.max(...players.map((p) => p.n)), ms) - 1; if (f < 0) clacs = -1; else if (f > clacs) { clacs = f; audio.clac(f, players.filter((p) => p.n > f).length); }
+  if (entra.pasa("gana", u, E.patea + R.caida(MUESTRA[1] - 1) + 260)) { const g = guys[1]; audio.efecto("tope"); brillos(V(g.x, 0.75, zDe(g.n - 1) - 0.7), 18, [g.color, "#ffffff", "#f7b733"], { up: 4, spread: 2.6, size: 0.36, life: 0.9 }); }
+}
+/** La cámara de las tomas (null = la de la partida). */
+function plano() {
+  if (u === null || u >= E.juego || !juez) return null; const alta = innerWidth < innerHeight, k = calm ? 0.5 : paso(u, 0, E.garp), base = { yaw: 0, dist: 14 };
+  if (u < E.garp) return { ...base, x: 0, y: (alta ? 2.2 : 2.6) + (1 - k) * 1.2, z: -7, w: 11.5 - k * 2.6, h: 9.4 - k * 1.6, yaw: 0.1 - k * 0.1, tilt: 0.07 + k * 0.03, dist: 15 };
+  const q = calm ? 0.5 : (u - E.garp) / (E.juego - E.garp); juez.root.getWorldPosition(h1); return { ...base, x: 0.1, y: h1.y + 1.15, z: h1.z, w: 3.7 - q * 0.6, h: 3.5 - q * 0.6, yaw: 0.16 - q * 0.16, tilt: 0.02 };
+}
 
 // ---------- Mis toques ----------
 /** Lo mío = lo que ya contó la sala + mis toques que todavía no le llegan (con la misma regla). */
@@ -218,7 +242,7 @@ function camara(dt, t, v) {
     goal = { x: cx * 0.6, y: 0.35, z: zDe(f) - (ms < 0 ? 0 : wide ? 0.6 : -1.3), w: wide ? 8.5 : 6.8, h: wide ? 5.6 : 8, yaw: wide ? 2.35 : 2.72, tilt: wide ? 0.5 : 0.56, dist: 15 }; k = ms < 0 ? 2.6 : 5;
     if (ended) { const g = guys[(room.places ?? R.places(v))[0].seat]; goal = { x: g.x, y: 1, z: zDe(Math.max(0, g.n - 1)) - 0.6, w: 3.4, h: 3, yaw: 2.86, tilt: 0.26, dist: 7.5 }; k = 3.4; }
   }
-  if (!view) view = { ...goal, ...free }; const q = 1 - Math.exp(-(calm ? 60 : k) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * q;
+  if (muestra && falling(v)) k = 5.5; const toma = plano(); if (toma) { view = { ...toma, ...entra.libre }; corte = true; } else if (!view || corte) { view = { ...goal, ...free }; corte = false; } const q = toma ? 0 : 1 - Math.exp(-(calm ? 60 : k) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * q;
   shake = Math.max(0, shake - dt * 3); const p = V(view.x, view.y + (calm ? 0 : Math.sin(t / 17) * shake * 0.12), view.z); stage.encuadre({ at: p, width: view.w, height: view.h, tilt: view.tilt, dist: view.dist }, view);
   const c = Math.cos(view.tilt) * view.dist; camera.position.set(p.x + Math.sin(view.yaw) * c, p.y + Math.sin(view.tilt) * view.dist, p.z + Math.cos(view.yaw) * c); camera.lookAt(p); camera.updateMatrixWorld();
   mundo.arch.visible = Math.cos(view.yaw) > 0.55 && !falling(v); return p;
@@ -232,7 +256,7 @@ function etiquetas(v, t) {
     const p = guys[i].root.position, [x, y, z] = project(cae ? V(p.x, p.y + 2.35, p.z) : V(laneX(i), 0, 1.05)), fuera = ended || (cae && (topes.has(i) || z > 1 || x < 0 || x > innerWidth || y < 60 || y > innerHeight || (lista && x - 60 < lista.right && y - 30 < lista.bottom))); g.hidden = fuera; if (fuera) return;
     g.style.setProperty("--w", cae ? "max-content" : `${w}px`); g.style.setProperty("--at", cae ? `translate(${Math.min(innerWidth - 4 - g.offsetWidth / 2, Math.max(4 + g.offsetWidth / 2, x))}px,${y}px) translate(-50%,-100%)` : `translate(${x - w / 2}px,${Math.min(y + 4, pad - g.offsetHeight - 6)}px)`); g.classList.toggle("out", v ? !v.players[i].in : !room.seats[i].here);
   });
-  if (v?.phase !== "caida") return; const ms = t - v.at - R.EMPUJE; $("cuenta").hidden = ms < -400 || ended;
+  if (v?.phase !== "caida" || muestra) return; const ms = t - v.at - R.EMPUJE; $("cuenta").hidden = ms < -400 || ended;
   if (!pateo && ms >= 0) { pateo = true; shake = 1; audio.efecto("patada"); navigator.vibrate?.(60); guys.forEach((g, i) => v.players[i].in && mundo.humo(V(g.x, 0.5, FRENTE), 5, 1.2)); }
   const top = Math.max(0, ...v.players.map((p) => p.n)), f = R.caidos(top, ms) - 1; if (f > clacs) { clacs = f; audio.clac(f, v.players.filter((p) => p.n > f).length); }
   const order = v.players.map((p) => p.n).sort((a, b) => b - a);
@@ -249,8 +273,8 @@ function script(v, t) {
   const clock = $("reloj"); clock.hidden = !v || v.phase !== "play" || ended; if (!v || ended) return; const own = v.players[me()], heat = v.heat ? T(`Desempate ${v.heat}`, `Tiebreak ${v.heat}`) : "";
   if (paused()) { say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), heat); $("pad").classList.add("no"); return; }
   if (v.phase === "intro" || v.phase === "empate") {
-    const left = Math.ceil((v.until - t) / 1000); say(v.phase === "empate" ? tied(v) : v.level > 1 ? T("Toca rapidísimo… y para si Garp voltea", "Tap like crazy… and stop if Garp turns around") : T("Toca lo más rápido que puedas", "Tap as fast as you can"), heat);
-    if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; $("pad").classList.add("no");
+    const left = Math.ceil((v.until - t) / 1000); say(v.phase === "empate" ? tied(v) : v.level > 1 ? T("Toca rapidísimo… y para si Garp voltea", "Tap like crazy… and stop if Garp turns around") : T("Toca lo más rápido que puedas", "Tap as fast as you can"), heat); if (muestra?.phase === "caida") say(T("¡La fila más larga gana!", "The longest row wins!"), heat);
+    if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; $("pad").classList.toggle("no", muestra?.phase !== "play");
   }
   if (v.phase === "play") {
     const wait = Math.ceil((v.wait - t) / 1000); if (wait > 0 && wait !== -countdown) { big(String(wait), 0.9); audio.efecto("cuenta"); countdown = -wait; }
@@ -263,7 +287,7 @@ function tied(v) { const names = v.players.flatMap((p, i) => (p.in ? [i === me()
 let last = performance.now();
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now(), v = playing() ? room.view : null;
-  manda(); mandaHuella(); script(v, t); const p = camara(dt, t, v); gente(dt, t, v); filas(dt, t, v); etiquetas(v, t); mundo.mueve(dt, performance.now(), V(p.x, 0, p.z - (falling(v) ? 1 : 5))); sacri.pinta(dt); stage.pintar(dt);
+  entrada(v, t); const w = muestra ?? v; manda(); mandaHuella(); script(v, t); const p = camara(dt, t, w); gente(dt, t, w); filas(dt, t, w); etiquetas(w, t); mundo.mueve(dt, performance.now(), V(p.x, 0, p.z - (falling(w) ? 1 : 5))); sacri.pinta(dt); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------
@@ -271,8 +295,8 @@ function stop(text) { ended = true; $("load").classList.remove("bye"); $("bar").
 if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }); else if (HASH.has("s")) audio.abrir(); else audio.callar(true);
 
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
-/** Quien está en el arco: en Fácil, Ohara chan de capitana echando porras; con «¡ALTO!», vestida de Garp. */
-function sube(level) { juez = crew.crear({ color: COLORES[0], ropa: level > 1 ? TRAJES.garp.ropa : TRAJES.luffy.ropa }); juez.nivel = level; juez.root.scale.setScalar(0.95); juez.root.position.set(0, 4.44, 0.1); juez.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide) o.castShadow = true; }); mundo.arch.add(juez.root); }
+/** Quien está en el arco: Ohara chan de Garp. En Fácil echa porras; en los demás voltea («¡ALTO!»). */
+function sube(level) { juez = crew.crear({ color: COLORES[0], ropa: TRAJES.garp.ropa }); juez.nivel = level; juez.root.scale.setScalar(0.95); juez.root.position.set(0, 4.44, 0.1); juez.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide) o.castShadow = true; }); mundo.arch.add(juez.root); }
 
 /** En este aparato, sin internet: las mismas reglas y tres que juegan solos (cada una con su velocidad). */
 function demo() {

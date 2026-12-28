@@ -8,7 +8,9 @@
 //     principio de una en una; al final las figuras van pegadas (en Extremo, 7 tesoros por segundo: más que el original).
 //   · 3 lugares: izquierda, en medio, derecha. El teléfono manda a cuál se movió y a qué hora (la de la sala).
 //   · El tesoro entra por ARRIBA del cofre (dueño 2026-12-26: «no que entre de lado o por los pies»): cuenta si estás ahí
-//     mientras sigue por encima de la boca (llegar `TARDE` ms después o irse `ANTES`). Más tarde = pega afuera y se te va. La bomba solo pega si de verdad estabas ahí (`ROCE`).
+//     mientras sigue por encima de la boca (llegar `TARDE` ms después o irse `ANTES`). Más tarde = pega afuera y se te va.
+//   · La bomba pega si la TOCAS: si estuviste ahí en cualquier momento desde `ROCE[0]` ms antes de que llegue hasta `ROCE[1]` después, que es lo que
+//     se ve (dueño 2026-12-27: «está raro el hitbox, es fácil esquivarlas»; antes un parpadeo a un lado la libraba, aun ya tocándola).
 //   · Empate en primer lugar = desempate de `DESEMPATE` tesoros SOLO para ellas, las veces que haga falta (máx. 3; si nadie juega,
 //     ya no se repite).
 //
@@ -17,11 +19,13 @@ export const KEY = "lluvia", MIN = 2, MAX = 4;
 export const LUGARES = 3; // 0 izquierda · 1 en medio · 2 derecha
 export const MONEDA = 0, GEMA = 1, CORONA = 2, BOMBA = 3; // moneda, gema y corona valen lo mismo: solo se ven distinto
 export const VALOR = [1, 1, 1, 0];
-export const ANTES = 30, TARDE = 15, ROCE = 35;
+export const ANTES = 30, TARDE = 15, ROCE = [35, 40];
 export const CASTIGO = 5, MAREO = 900, DESEMPATE = 25, SIGUE = 2600;
 /** Tesoros por partida según el nivel (las bombas aparte). */
 export const TOTAL = { 1: 70, 2: 90, 3: 120, 4: 150 };
-const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3, CAP = 240000;
+/** La entrada (lluvia.js): la gruta, Nami, cuatro cosas de muestra y 3, 2, 1. */
+export const INTRO = 9600;
+const FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3, CAP = 240000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Cada nivel: [al empezar, al final]. paso = cada cuánto cae dentro de una figura (ms) · pausa = el respiro entre figuras · fall = cuánto
@@ -94,7 +98,7 @@ export function create(count, seed, now, options) {
 export function lugarA(hist, t) { for (let i = hist.length - 1; i >= 0; i--) if (hist[i][0] <= t) return hist[i][1]; return hist[0][1]; }
 /** ¿Le tocó? 1 = lo atrapó · 2 = le pegó la bomba · 0 = no. La usan la sala y el teléfono (que adivina con lo suyo). */
 export function toco(hist, d) {
-  if (d.k === BOMBA) return [d.at - ROCE, d.at, d.at + ROCE].every((t) => lugarA(hist, t) === d.s) ? 2 : 0;
+  if (d.k === BOMBA) { const a = d.at - ROCE[0], b = d.at + ROCE[1]; return lugarA(hist, a) === d.s || hist.some(([t, s]) => s === d.s && t > a && t < b) ? 2 : 0; }
   return lugarA(hist, d.at - ANTES) === d.s || lugarA(hist, d.at + TARDE) === d.s ? 1 : 0;
 }
 

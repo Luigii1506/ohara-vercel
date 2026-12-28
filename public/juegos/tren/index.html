@@ -67,6 +67,8 @@ h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 "Lilita One","Arial Black",sans-se
 @media(max-height:560px){h1{font-size:44px}#pts{font-size:62px}#menu{padding-top:56px}.steer,#jump{width:84px}#lvl{top:58px}#turbo{top:60px}#big{inset:46% 8px auto;font-size:clamp(38px,6vw,60px)}#say{top:66px}#ruta{top:60px;padding:4px 12px 7px}body:has(#ruta:not([hidden])) #say{top:114px}#premio{padding-top:62px;gap:4px}#premio b{font-size:34px}#premio img{height:42vh;margin:8px 0}#premio span{font-size:18px}#premio small{font-size:14px}}
 @media(min-aspect-ratio:11/10){#menu{right:auto;width:46%;justify-content:center;gap:22px;padding:20px 12px 20px calc(24px + env(safe-area-inset-left));background:linear-gradient(90deg,#0d2340d9,#0d234000)}h1{font-size:clamp(40px,6.4vw,82px)}}
 @media(prefers-reduced-motion:reduce){#say.pop,#cards.bump svg,.steer.no,#lives.hit{animation:none}}
+html.abriendo #say{top:calc(130px + var(--sat,env(safe-area-inset-top)))}
+@media(max-height:560px){html.abriendo #say{top:66px;max-width:min(60vw,760px)}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>

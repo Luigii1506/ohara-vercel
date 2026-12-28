@@ -2,7 +2,7 @@
 //   npm run dev   (otra ventana)   →   node prueba-cuerda.mjs
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
-const BASE = "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = 8799, key = `c${Date.now()}`;
+const BASE = process.env.SALA || "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = Number(process.env.PUERTO) || 8799, key = `c${Date.now()}`;
 let result = null;
 createServer((req, res) => { let body = ""; req.on("data", (c) => (body += c)).on("end", () => { const b = JSON.parse(body); if (b.op === "finish") result = b; res.writeHead(200, { "content-type": "application/json" }).end("{}"); }); }).listen(PORT);
 const sign = (d) => { const b = Buffer.from(JSON.stringify(d)).toString("base64url"); return `${b}.${createHmac("sha256", SECRET).update(`mesa:${b}`).digest("hex")}`; };
@@ -25,7 +25,7 @@ const ws = seats.map((s, i) => {
 const espera = async (fn, ms) => { const end = Date.now() + ms; while (!fn() && Date.now() < end) await new Promise((r) => setTimeout(r, 40)); return Boolean(fn()); };
 await espera(() => last?.seats.every((s) => s.here), 3000); ok("los 4 adentro", last?.seats.every((s) => s.here));
 await fetch(`${BASE}/mesa/${key}/start`, { method: "POST", headers: auth, body: JSON.stringify({ options: { level: 3 }, auto: false }) });
-ok("empezó con el nivel elegido", await espera(() => last.status === "playing" && last.view?.phase === "play" && last.view.level === 3, 9000));
+ok("empezó con el nivel elegido", await espera(() => last.status === "playing" && last.view?.phase === "play" && last.view.level === 3, 14000));
 ok("no manda el azar ni todos los saltos", !("rng" in last.view) && !("saltos" in last.view.players[0]));
 ok("quien no salta queda fuera en la primera", await espera(() => last.view.players[3].out === 1, 6000));
 await fetch(`${BASE}/mesa/${key}/pause`, { method: "POST", headers: auth }); await new Promise((r) => setTimeout(r, 600));

@@ -8,6 +8,7 @@ import * as audio from "./dice-audio.js";
 import { cargar, COLORES, PASOS } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
@@ -143,15 +144,43 @@ function press(m) {
   paint();
 }
 
+// ---------- La entrada ----------
+/** Tomas (ms desde que empieza): el barco con el nombre · la capitana · ella escribe tres pasos y las cuatro los repiten · 3, 2, 1. */
+const entra = crearEntrada(), E = { ella: 2200, juego: 3900, escribe: 4100, repite: 6100, fin: 7600 }, PASO = 560, COPIA = 430, MUESTRA = [0, 1, 2]; let u = null, corte = false;
+function entrada(v, t) {
+  u = entra.va(v, t, R.INTRO); if (u === null) return;
+  entra.pinta(u, { cine: E.juego, titulo: { de: 300, a: E.ella - 100, chico: T("Repite todo lo que", "Copy everything"), grande: T("Ohara\u00a0chan dice", "Ohara\u00a0chan Says") }, fichas: [{ de: E.ella + 120, a: E.juego - 60, chico: T("Te enseña los pasos, la capitana", "Teaching the moves, Captain"), grande: "Ohara chan" }] });
+  if (entra.pasa("sube", u, 300)) audio.efecto("entra"); if (entra.pasa("ella", u, E.ella)) { audio.efecto("turno"); captain.cara("happy", 1.6); } if (entra.pasa("corta", u, E.juego)) { entra.destello("#fff", 0.6); captain.anima("stand"); audio.efecto("mira"); }
+  MUESTRA.forEach((m, i) => {
+    if (entra.pasa(`e${i}`, u, E.escribe + i * PASO, 250)) { captain.gesto(PASOS[m], PASO * 0.00062); audio.gis(); audio.paso(m); }
+    if (entra.pasa(`r${i}`, u, E.repite + i * COPIA, 250)) { audio.paso(m, true); guys.forEach((g) => { g.gesto(PASOS[m], 0.3); const p = g.root.position; brillos(V(p.x, p.y + 1.1, 0.3), 4, COL[m], { up: 2.4, size: 0.26, life: 0.6 }); }); pad[m].classList.add("on"); setTimeout(() => pad[m].classList.remove("on"), 180); }
+  });
+  if (entra.pasa("turno", u, E.repite - 220)) { captain.anima("idle"); guys.forEach((g) => g.anima("stand")); audio.efecto("turno"); }
+  if (entra.pasa("bien", u, E.repite + 3 * COPIA)) { audio.efecto("bien"); captain.anima("cheer"); guys.forEach((g) => { g.anima("cheer"); g.cara("happy", 1.4); }); } if (entra.pasa("listo", u, E.fin + 500, 3000)) { captain.anima("wave"); guys.forEach((g) => g.anima("idle")); }
+}
+/** Lo que se ve en la pizarra en la jugada de muestra. */
+function muestra() {
+  if (u === null || u >= E.fin) return null; const n = MUESTRA.length;
+  if (u < E.escribe) return { modo: "texto", texto: u < E.juego ? T("¿Listos?", "Ready?") : T("¡Apréndetelo!", "Remember this!") };
+  const i = Math.min(n - 1, Math.floor((u - E.escribe) / PASO)); if (u < E.repite - 200) return { modo: "escribe", seq: MUESTRA, n: i + 1, k: Math.min(1, (u - E.escribe - i * PASO) / (PASO * 0.75)), tiempo: null };
+  return { modo: "repite", seq: MUESTRA, mias: true, n, hechas: Math.min(n, Math.max(0, Math.floor((u - E.repite) / COPIA) + 1)), tiempo: Math.max(0, 1 - (u - E.repite) / (E.fin - E.repite)) };
+}
+/** La cámara de las tomas (null = la de la partida). */
+function plano() {
+  if (u === null || u >= E.juego) return null; const alta = innerWidth < innerHeight, k = calm ? 0.5 : paso(u, 0, E.ella);
+  if (u < E.ella) return { x: 0, y: (alta ? 1.9 : 2.3) + (1 - k) * 1.3, z: -1, w: 10 - k * 3, h: 9 - k * 2, tilt: 0.3 - k * 0.12, dist: 15 };
+  const q = calm ? 0.5 : (u - E.ella) / (E.juego - E.ella), p = captain.root.position; return { x: p.x, y: p.y + 0.95, z: p.z, w: 3 - q * 0.5, h: 2.9 - q * 0.5, tilt: 0.06, dist: 9 };
+}
+
 // ---------- Cada cuadro ----------
 const box = new THREE.Vector3(); let placed = "", view = null, last = performance.now();
 const project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), c = shown($("cruz")), p = shown($("panel"));
   const block = p || c, free = { top: ended ? 20 : MIRA ? 50 : 66, bottom: (!wide && block ? H - block.top + 6 : 8) + (ended ? 0 : 62), left: 8, right: wide && block ? W - block.left + 14 : 8 };
-  const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.35, w: 2.7, h: 2.7 } : { x: 0, y: 2.86, w: 5.75, h: 5.75 };
-  if (!view) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [n, v] of Object.entries({ ...goal, ...free })) view[n] += (v - view[n]) * k;
-  stage.encuadre({ at: V(view.x, view.y, 0), width: view.w, height: view.h }, view); camera.updateMatrixWorld();
+  const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.35, w: 2.7, h: 2.7 } : { x: 0, y: 2.86, w: 5.75, h: 5.75 }; Object.assign(goal, { z: 0, tilt: 0.17, dist: 15 });
+  const toma = plano(); if (toma) { view = { ...toma, ...entra.libre }; corte = true; } else if (!view || corte) { view = { ...goal, ...free }; corte = false; } const k = toma ? 0 : 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [n, v] of Object.entries({ ...goal, ...free })) view[n] += (v - view[n]) * k;
+  stage.encuadre({ at: V(view.x, view.y, view.z), width: view.w, height: view.h, tilt: view.tilt, dist: view.dist }, view); camera.updateMatrixWorld();
   const key = `${W}×${H}`; const colW = Math.min(ended ? innerWidth / 3 - 10 : 150, 150, (project(V(1.4, 0, 0.6))[0] - project(V(0, 0, 0.6))[0]) - 5); if (key !== placed) placed = key;
   const piso = !wide && block ? block.top : H; // la etiqueta nunca se sale por abajo ni se mete en los botones
   tags.forEach((g, i) => { let [x, y] = project(V(guys[i].root.position.x, -0.02, 0.62)); if (ended) { const q = enPodio(g.t, x, y); if (!q) return; [x, y] = q; } else g.t.hidden = false; g.t.style.setProperty("--w", `${colW}px`); g.t.style.transform = `translate(${x - colW / 2}px,${Math.min(y, piso - g.t.offsetHeight - 4)}px)`; });
@@ -159,7 +188,7 @@ function frameCamera(dt) {
 let countdown = 9;
 /** Lo que dice la pizarra en este momento. */
 function tabla() {
-  const v = playing() ? room.view : null, t = now(); if (!v || ended || v.phase === "over") return { modo: "texto", texto: ended && room.view ? T("¡Bravo!", "Bravo!") : T("Ohara chan dice", "Ohara chan Says") };
+  const v = playing() ? room.view : null, t = now(); if (!v || ended || v.phase === "over") return { modo: "texto", texto: ended && room.view ? T("¡Bravo!", "Bravo!") : T("Ohara\u00a0chan dice", "Ohara\u00a0chan Says") };
   const n = v.seq.length, own = v.players[me()], study = v.study ?? 0, end = v.at + n * v.beat;
   if (paused()) return { modo: "texto", texto: room.pausedAt ? T("Pausa", "Paused") : T("¡Sacrificio!", "Sacrifice!") }; // en pausa no se puede memorizar
   if (v.phase === "show" && t < v.at) return { modo: "texto", texto: T("¡Apréndetelo!", "Remember this!") };
@@ -177,7 +206,7 @@ function script() {
   const v = playing() ? room.view : null; if (!v || ended) return; const t = now(), own = v.players[me()], round = ronda(v), n = v.seq.length;
   if (paused()) { say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), round); $("cruz").classList.add("no"); return; }
   if (v.phase === "empate") say(tied(v));
-  if (v.phase === "intro" || v.phase === "empate") { const left = Math.ceil((v.until - t) / 1000); if (v.phase === "intro") say(v.again ? T("¡Seguimos!", "Here we go!") : T("Aprende el patrón y repítelo", "Learn the pattern and repeat it"), v.again ? round : ""); if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; }
+  if (v.phase === "intro" || v.phase === "empate") { const left = Math.ceil((v.until - t) / 1000); if (v.phase === "intro") say(v.again ? T("¡Seguimos!", "Here we go!") : u !== null && u < E.repite - 200 ? T("Mira la pizarra…", "Watch the board…") : u !== null && u < E.fin ? T("…y repítelo igual", "…and repeat it") : T("Aprende el patrón y repítelo", "Learn the pattern and repeat it"), v.again ? round : ""); if (left !== countdown && left <= 3 && left > 0) { big(String(left), 0.9); audio.efecto("cuenta"); } countdown = left; }
   const go = v.phase === "play" || (v.phase === "show" && t >= v.until), i = Math.floor((t - v.at) / v.beat);
   if (v.phase === "show" && !go) {
     say(i < n ? T("Mira la pizarra…", "Watch the board…") : T("¡Memorízalo!", "Memorize it!"), round);
@@ -193,11 +222,11 @@ function script() {
     if (own && mine.r === v.round && own.state === "ok" && own.step < mine.step && Date.now() - mine.at > 700) { mine.at = Date.now(); for (let k = own.step; k < mine.step; k++) if (mine.sent[k]) sala.jugada(mine.sent[k]); }
   }
   if (v.phase === "reveal") say(round, "");
-  $("cruz").classList.toggle("no", !open(v)); $("paso").textContent = own?.lives && go ? `${mine.step}/${n}` : "";
+  $("cruz").classList.toggle("no", !open(v) && !(u >= E.repite - 220 && u < E.fin)); $("paso").textContent = own?.lives && go ? `${mine.step}/${n}` : "";
 }
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t; requestAnimationFrame(loop); if (!room || !crew) return;
-  script(); frameCamera(dt); pizarra.pinta(tabla(), dt); for (const g of guys) g.update(dt); captain.update(dt); if (glow.visible) { glow.scale.setScalar(1 + (calm ? 0 : Math.sin(t / 260) * 0.05)); glow.visible = !ended; } sacri.pinta(dt); stage.pintar(dt);
+  entrada(playing() ? room.view : null, now()); script(); frameCamera(dt); pizarra.pinta((!paused() && muestra()) || tabla(), dt); for (const g of guys) g.update(dt); captain.update(dt); if (glow.visible) { glow.scale.setScalar(1 + (calm ? 0 : Math.sin(t / 260) * 0.05)); glow.visible = !ended; } sacri.pinta(dt); stage.pintar(dt);
 }
 
 // ---------- Arranque ----------

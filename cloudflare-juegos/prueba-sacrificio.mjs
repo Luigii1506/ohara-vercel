@@ -2,7 +2,7 @@
 //   npm run dev   (otra ventana)   →   node prueba-sacrificio.mjs
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
-const BASE = "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = 8798, fin = {};
+const BASE = process.env.SALA || "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = Number(process.env.PUERTO) || 8798, fin = {};
 createServer((req, res) => { let body = ""; req.on("data", (c) => (body += c)).on("end", () => { const b = JSON.parse(body); if (b.op === "finish") fin[req.url.slice(1)] = b; res.writeHead(200, { "content-type": "application/json" }).end("{}"); }); }).listen(PORT);
 const sign = (d) => { const b = Buffer.from(JSON.stringify(d)).toString("base64url"); return `${b}.${createHmac("sha256", SECRET).update(`mesa:${b}`).digest("hex")}`; };
 const auth = { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/json" }, espera = (ms) => new Promise((r) => setTimeout(r, ms));

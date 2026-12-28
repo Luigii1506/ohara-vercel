@@ -21,7 +21,9 @@ export const TIEMPO = 10000, DESEMPATE = 5000, TOPE = 16, JUNTOS = 3, SIGUE = 26
 /** Lo que tardan en voltearse, correr y patear el primer cartel. */
 export const EMPUJE = 2900;
 export const ALTOS = { 1: 0, 2: 1, 3: 2, 4: 4 }, CASTIGO = { 1: 0, 2: 3, 3: 5, 4: 8 }, REACCION = { 1: 0, 2: 450, 3: 380, 4: 320 };
-const INTRO = 4600, EMPATE = 4200, GRACIA = 700, AVISO = 450, HEATS = 3, COLA = 2200, OTRA = 420, LOTE = 40;
+/** La entrada: el muelle, Garp y una jugada de muestra (domino.js, `entrada`). */
+export const INTRO = 11000;
+const EMPATE = 4200, GRACIA = 700, AVISO = 450, HEATS = 3, COLA = 2200, OTRA = 420, LOTE = 40;
 /** Lo que se guarda por persona (toda la partida, con desempates): la sala no puede con más. */
 const GUARDA = 700, LENTO = 3000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

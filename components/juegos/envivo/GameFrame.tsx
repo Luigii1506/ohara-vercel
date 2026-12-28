@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { From, LiveChat, useVoiceButton } from "@/components/juegos/envivo/LiveChat";
 import { Waves } from "@/components/juegos/envivo/LivePanel";
+import { callaJuego } from "@/components/juegos/envivo/sonido";
 import { live, useLive } from "@/components/juegos/envivo/vivo";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
  * teléfono pediría otro toque. La barra del live tiene su propio espacio arriba (en computadora, una columna a la derecha): nunca tapa el
  * juego ni le quita toques. Los últimos comentarios se ven SIEMPRE; tocarlos abre el chat completo encima.
  *
- * El juego no sabe que está adentro, salvo cuatro cosas: `--sat` (la orilla de arriba ya la cuida la barra), «habla» (baja su música,
+ * El juego no sabe que está adentro, salvo cinco cosas: el sonido que ya se prendió en la sala (./sonido.ts), `--sat` (la orilla de arriba ya la cuida la barra), «habla» (baja su música,
  * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
  * public/juegos/motor/botonera.js).
  */
@@ -31,6 +32,7 @@ export function GameFrame({ href, live: onAir, onClose }: { href: string; live: 
 
   const tellGame = useCallback(() => frame.current?.contentWindow?.postMessage({ ohara: "habla", ...voice.current }, window.location.origin), []);
   useEffect(tellGame, [talking, listening, tellGame]);
+  useEffect(() => callaJuego, []);
 
   // «Atrás» del teléfono cierra el juego, no la página.
   useEffect(() => {

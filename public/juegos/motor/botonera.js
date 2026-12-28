@@ -2,7 +2,7 @@
 // sale cuando el juego está abierto dentro de /juegos durante el live. Lo que elijas vale para todos los juegos.
 // `botonera({ T, abrir, efectos })`: `abrir()` despierta el sonido (aquí mismo se llama al entrar, `despierta`) y `efectos(on)` los prende o apaga. En OBS no se usa.
 import { ponMusica } from "./habla.js";
-import { despierta } from "./sonido.js";
+import { despierta, suena } from "./sonido.js";
 const lee = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, guarda = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin guardar */ } };
 const LLAVE = { musica: "ohara-juegos-musica", efectos: "ohara-juegos-efectos" };
 const ICONO = {
@@ -14,7 +14,8 @@ const CSS = `#sonidos{position:fixed;z-index:60;width:248px;max-width:calc(100vw
 #sonidos button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 10px;border-radius:10px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#sonidos button[hidden]{display:none}
 #sonidos button:focus-visible{outline:3px solid #fff;outline-offset:-3px}#sonidos svg{width:22px;height:22px;flex:none}#sonidos b{flex:1;font-weight:700}
 #sonidos i{position:relative;flex:none;width:46px;height:27px;border-radius:14px;background:#ffffff38;transition:background .15s}#sonidos i::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .15s}
-#sonidos [aria-checked=true] i{background:#e9b83f}#sonidos [aria-checked=true] i::after{transform:translateX(19px)}#sonidos [aria-checked=false] svg{opacity:.55}@media(prefers-reduced-motion:reduce){#sonidos i,#sonidos i::after{transition:none}}`;
+#sonidos [aria-checked=true] i{background:#e9b83f}#sonidos [aria-checked=true] i::after{transform:translateX(19px)}#sonidos [aria-checked=false] svg{opacity:.55}@media(prefers-reduced-motion:reduce){#sonidos i,#sonidos i::after{transition:none}}
+#oye{position:fixed;z-index:59;pointer-events:none;padding:7px 12px;border-radius:10px;background:#e9b83f;color:#0d2340;font:800 15px/1.2 "Plus Jakarta Sans",system-ui,sans-serif;box-shadow:0 4px 14px #0006}`;
 export function botonera({ T, abrir, efectos }) {
   const boton = document.getElementById("mute"), caja = document.createElement("div"), filas = {};
   // Quien tenía todo callado con el botón de antes sigue con todo callado.
@@ -51,5 +52,12 @@ export function botonera({ T, abrir, efectos }) {
   document.addEventListener("pointerdown", (e) => { if (!caja.hidden && !boton.contains(e.target)) cierra(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !caja.hidden) { cierra(); boton.focus(); } }); addEventListener("resize", cierra);
   addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.ohara === "habla" && typeof e.data.voz === "boolean") { va.voz = e.data.voz; pinta(); } });
-  aplica(); despierta(abrir); return { aplica };
+  // El teléfono todavía no lo deja sonar: se dice junto al botón y se quita con el primer toque (o solo, para no estorbar).
+  const pide = () => {
+    if (suena() || (!va.musica && !va.efectos) || !boton.offsetParent && getComputedStyle(boton).position !== "fixed") return; const r = boton.getBoundingClientRect(); if (!r.width) return;
+    const aviso = document.createElement("div"); aviso.id = "oye"; aviso.textContent = T("Toca para oír", "Tap for sound"); document.body.append(aviso);
+    const izq = r.left + r.width / 2 < innerWidth / 2; aviso.style.top = `${r.top + (r.height - aviso.offsetHeight) / 2}px`; aviso.style[izq ? "left" : "right"] = `${izq ? r.right + 8 : innerWidth - r.left + 8}px`;
+    const fin = Date.now() + 9000, reloj = setInterval(() => { if (suena() || Date.now() > fin) { clearInterval(reloj); aviso.remove(); } }, 150);
+  };
+  aplica(); despierta(abrir); setTimeout(pide, 1200); return { aplica };
 }

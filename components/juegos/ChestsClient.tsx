@@ -11,6 +11,7 @@ import { QuickCard, SalaCard } from "@/components/juegos/SalaCard";
 import { followTurnHere } from "@/components/juegos/TurnAlert";
 import { GameFrame } from "@/components/juegos/envivo/GameFrame";
 import { LivePanel } from "@/components/juegos/envivo/LivePanel";
+import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { live as ohara, useLiveChannel } from "@/components/juegos/envivo/vivo";
 import { ask, forgetMe, useLobby, useMe, useSign } from "@/components/juegos/useSala";
 import { GuestRoomCard } from "@/components/juegos/invita/GuestRoomCard";
@@ -51,6 +52,7 @@ export default function ChestsClient({ initial }: { initial: GameSign }) {
   const [testing, setTesting] = useState(false);
   const onAir = sign.online || testing;
   useLiveChannel(onAir);
+  useSonidoDeLaSala();
 
   /** El juego abierto aquí adentro, y de qué mesa es (null = una prueba o una repetición). */
   const [playing, setPlaying] = useState<{ href: string; table: number | null } | null>(null);

@@ -1,12 +1,13 @@
 // Música y efectos hechos con código (nada grabado). Melodía propia en 6/8, de barco pirata.
 import { bajaMusica } from "../motor/habla.js";
-let ctx, master, music, noise, beat = 0, nextAt = 0, chuf = 0, mode = 0, muted = false, level = 0, turbo = false;
+import { contexto } from "../motor/sonido.js";
+let ctx, mio, master, music, noise, beat = 0, nextAt = 0, chuf = 0, mode = 0, muted = false, level = 0, turbo = false;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const CH = [[45, 57, 60, 64], [45, 57, 60, 64], [43, 55, 59, 62], [43, 55, 59, 62], [41, 57, 60, 65], [48, 55, 60, 64], [40, 56, 59, 64], [45, 57, 60, 64]];
 const TUNE = [69, 0, 71, 72, 0, 69, 76, 0, 74, 72, 71, 69, 71, 0, 67, 74, 0, 71, 79, 0, 77, 74, 0, 71, 72, 0, 69, 77, 0, 76, 76, 0, 72, 67, 0, 72, 71, 0, 68, 76, 0, 74, 69, 0, 0, 81, 0, 0];
 export function unlock() {
   if (ctx) return ctx.resume();
-  ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(ctx.destination); music = ctx.createGain(); music.gain.value = 0.42; music.connect(bajaMusica(ctx, lim));
+  const c = contexto(); ctx = c.ctx; mio = c.mio; if (ctx.state !== "running") ctx.resume(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(c.salida); music = ctx.createGain(); music.gain.value = 0.42; music.connect(bajaMusica(ctx, lim));
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; nextAt = ctx.currentTime + 0.1; setInterval(schedule, 60);
 }
 export const setMuted = (m) => { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); };
@@ -14,7 +15,7 @@ export const setMusic = (v) => music?.gain.setTargetAtTime(v, ctx.currentTime, 0
 export const setZone = (z) => { mode = z; };
 export const setTurbo = (v) => { turbo = v; };
 export const setDrive = (v) => { level = v; };
-export const suspend = () => ctx?.suspend();
+export const suspend = () => mio && ctx?.suspend();
 export const resume = () => ctx?.resume();
 function tone(f, at, len, vol, type = "sine", out = master, slide = 0) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (slide) o.frequency.exponentialRampToValueAtTime(slide, at + len); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g).connect(out); o.start(at); o.stop(at + len + 0.03); }
 function hiss(at, len, vol, from, to, out = master) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = "bandpass"; f.Q.value = 0.8; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.4, len); }

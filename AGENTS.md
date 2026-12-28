@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` (mesas de 2 a 4), `coliseo` | `espadas` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `thriller` (mesas de 2 a 4), `coliseo` | `espadas` | `devuelvela` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · devuelvela = Usopp · thriller = Moria y Perona.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -795,17 +795,18 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo y las espadas, que son de dos, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas y ¡Devuélvela!, que son de dos, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
-  segundos se prende (por defecto sí, a los 10; Dominó y el puente a los 5, máx. 9). Viaja a la sala como `options.sac` y a la prueba como
+  segundos se prende (por defecto sí, a los 10; Dominó a los 5, máx. 9; el puente y Thriller Bark también a los 5). Viaja a la sala como `options.sac` y a la prueba como
   `&k=` (0 = sin kamikaze). Tu Ohara chan se enciende, el destino escoge a un rival AL AZAR, lo abraza, salen volando (una de 3 formas: cohete, remolino o
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
-  - **Juegos por rondas** (hoy solo La carta enterrada): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
-    siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos.
+  - **Juegos por rondas** (La carta enterrada y El tesoro de Thriller Bark): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+    siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos y `tramo` dice de qué quedaron fuera
+    («de esta carta», «de esta noche»).
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
     juego nuevo la trae con `crearSacrificio` (ver `cloudflare-juegos/README.md`). Probar: `#prueba=1&sacri=1` = ese lugar se sacrifica
     solo en cuanto se puede. Pruebas: `prueba-sacrificio-reglas.mjs` (sin sala) y `prueba-sacrificio.mjs`.
@@ -987,6 +988,25 @@ Shanks** de testigo. Entrada de ~17 s: el lago, llega cada quien con su nombre y
   gira para verse de plano (`d.pose === "arribaZ"`).
 - Probar: `/juegos/espadas/index.html#prueba=1&d=2&g=3` (`&ver=1` = las dos solas, `&ya=1` = sin entrada, `&a=@uno&b=@dos` = nombres).
 
+### 👊 ¡Devuélvela! (`devuelvela`)
+
+1 contra 1 (dueño 2026-12-28: «devuélvela de Garp contra Luffy… animaciones hermosas premium con intro y dificultad… que sea adictivo»). Frente a Water 7,
+**Ohara chan de Luffy** (lugar 1, sobre el león de su barco) y **Ohara chan de Garp** (lugar 2, sobre el perro del suyo) se regresan una bala de cañón a
+puñetazos; **Ohara chan de Usopp** dispara y presenta desde un barquito. Entrada de ~20 s: el mar, Usopp, llega cada quien, cara a cara y una jugada de muestra.
+
+- **Dos botones**: **Golpe** (también → / Espacio) y **Globo** (←). Se le pega cuando el aro llega a lo verde: ¡Perfecto! = sale en llamas · Bien = recta · Apenas = floja
+  y lenta. Pegarle al aire (antes de tiempo) o no tocar = le truena en la cara y es punto del otro.
+- **Cada golpe va más rápido** (`vuelo`) y desde el 9 lo verde se cierra (`justo`): ni pegándole siempre perfecto dura para siempre. **Globo** = va lento, para que
+  el otro se adelante; cachado perfecto = **remate**. **3 perfectos seguidos** (`HAKI`) = golpe con haki. Saca Usopp, siempre hacia quien perdió el punto.
+- **Es parejo**: cada teléfono manda la hora de su toque y la sala espera `GRACIA` a que llegue; `devuelve()` es la MISMA cuenta en la sala y en el teléfono,
+  así tu golpe se ve al instante. El azar (`rng`) nunca sale en `view`.
+- Reglas en Studio: Dificultad (`NIVEL`: vuelo, qué tanto acelera y las ventanas de perfecto / bien / apenas) y **a cuántos puntos** (`options.devuelvela.gana` 1–3, por
+  defecto 3). ~2 min en Normal, ~1:15 en Extremo (simulado). Berries 50 / 25. Sin Kamikaze.
+- `devuelvela-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-devuelvela.mjs`) · `devuelvela.js` = el director (tomas, puños, rondas, podio) · `mundo.js` = mar, Water 7,
+  barcos, bala, fuego, aro, explosiones, todo en código · `devuelvela-audio.js`. El puño y el brazo son los de `coliseo/mano.js` (cambiarlo cambia los dos juegos).
+- Tu pantalla es sobre el hombro (la bala viene hacia ti); de lado en OBS (`lado`, `anchas` = desde qué forma de ventana caben los dos completos).
+- Probar: `/juegos/devuelvela/index.html#prueba=1&d=2&g=3` (`&yo=2` = tú eres Garp, `&ver=1` = los dos solos, `&ya=1` = sin entrada, `&lag=120`, `&a=@uno&b=@dos` = nombres).
+
 ### 🃏 La carta enterrada (`carta`)
 
 Mesa de 4 en vivo (dueño 2026-12-27: «4 jugadores en un área para buscar la carta enterrada; podrán escarbar para ver si están en el lugar correcto o
@@ -1117,6 +1137,28 @@ lo saque… hermoso, profesional, adictivo»). De noche en Onigashima, **Ohara c
   código · `kaido-audio.js`. Trajes `kaido` y `ladron` en `motor/ropa.js`. En pantalla acostada el letrero va a la izquierda y el botón a la derecha, para no tapar el ojo ni a la gente.
 - Probar: `/juegos/kaido/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
 
+### 🦇 El tesoro de Thriller Bark (`thriller`)
+
+Mesa de 2 a 4 en vivo (dueño 2026-12-28, `docs/juegos-ideas-2.md`: «entran a robar a la mansión de Moria mientras duerme; más adentro, más oro»). Puro valor: seguir o irse.
+**Ohara chan de Gecko Moria** duerme sobre su tesoro y **Ohara chan de Perona**, con sus fantasmas, avisa cómo duerme. Entrada de 14 s: Thriller Bark en la niebla, Moria
+roncando, Perona y una jugada de muestra (una se va con su costal; la otra se queda y lo pierde).
+
+- **Cada noche** (`thriller-reglas.js`): afuera (`noche`) → entran a un cuarto, el oro se reparte entre los que siguen y Moria da una señal (`cuarto`) → cada quien escoge EN SECRETO
+  **«Me voy»** o **«Sigo»** (se puede cambiar hasta que se acaba el tiempo; también ← → ) → se destapan todas a la vez (`ensena`) → otro cuarto, o Moria despierta (`susto`) →
+  `cuentas`. Quien se va guarda su costal; quien sigue adentro cuando despierta pierde SOLO lo de esa noche. Quien no escoge a tiempo, se va solo con lo que trae.
+- **Señales** (`senal`): 0 ronca · 1 habla dormido · 2 se mueve su sombra · 3 abre un ojo. Avisan, pero no siempre dicen la verdad (`NIVEL.avisa`): en Fácil casi siempre; en
+  Extremo engañan mucho.
+- Todos juegan todas las noches y **la última vale doble**: cualquiera puede ganar. Empate en primer lugar = una noche más solo ellos (máx. 2); luego la mejor noche, los cuartos
+  que cruzó y la suerte.
+- **En qué cuarto despierta NUNCA sale en `view`** (`despierta`, `rng`, `suerte`), ni al terminar; tampoco qué escogió cada quien mientras se escoge: solo si ya escogió (`ya`). Tu teléfono se
+  acuerda de lo tuyo aunque recargue (`apunte`, sessionStorage).
+- Reglas en Studio: Dificultad (`NIVEL`: segundos para escoger 9 / 7.5 / 6 / 5, qué tan pronto despierta y cuánto avisa) y **cuántas noches** (`options.thriller.noches` 3–5, por
+  defecto 5). Con 5 dura ~3:50 en Fácil, 3:30 en Normal, 3:15 en Difícil y 3:00 en Extremo (simulado).
+- **Kamikaze** a los 5 s (se puede subir hasta 60): los dos que vuelan pierden solo esa noche y regresan en la siguiente (`REGRESAN`); si queda alguien solo, sigue adentro con todo el oro.
+- `thriller.js` = control, Moria, Perona, gente, cámara, podio · `mundo.js` = Thriller Bark, mansión, oro, costales, fantasmas, luces, todo en código · `thriller-audio.js`. Trajes
+  `moria` y `perona` en `motor/ropa.js`. Pruebas: `cloudflare-juegos/prueba-thriller.mjs`.
+- Probar: `/juegos/thriller/index.html#prueba=1&d=2&n=5` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1131,7 +1173,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, Garp de vicealmirante). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

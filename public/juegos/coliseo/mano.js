@@ -36,7 +36,8 @@ function llena(g, pts, side, radio, lado) {
   g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
 }
 
-export function crearMano({ grad, color, lado = 1 }) {
+/** `pulsera: false` = la mano sola (en «¡Devuélvela!» Luffy no trae). */
+export function crearMano({ grad, color, lado = 1, pulsera = true }) {
   const root = new THREE.Group(), carne = new THREE.Group(); root.add(carne);
   const uH = { value: 0 }, uRim = { value: new THREE.Color("#b03cff") }, piel = new THREE.Color(PIEL), negro = new THREE.Color("#211a2b");
   // El haki: se pone negra como metal, con filo de luz
@@ -53,8 +54,10 @@ export function crearMano({ grad, color, lado = 1 }) {
   const dedos = DEDOS.map(() => pon(tubo(lado))), pulgar = pon(tubo(lado));
   // Pulsera de gladiador: oro con su franja de color
   const oro = new THREE.MeshToonMaterial({ gradientMap: grad, color: "#f7c13a" }), franja = new THREE.MeshToonMaterial({ gradientMap: grad, color });
-  pon(new THREE.CylinderGeometry(0.35, 0.31, 0.34, 30).translate(0, -0.42, 0), franja); for (const [y, r] of [[-0.24, 0.36], [-0.6, 0.32]]) pon(new THREE.TorusGeometry(r, 0.05, 10, 34).rotateX(Math.PI / 2).translate(0, y, 0), oro);
-  pon(new THREE.OctahedronGeometry(0.11).scale(1, 1.25, 0.6).translate(0, -0.41, 0.34), oro);
+  if (pulsera) {
+    pon(new THREE.CylinderGeometry(0.35, 0.31, 0.34, 30).translate(0, -0.42, 0), franja); for (const [y, r] of [[-0.24, 0.36], [-0.6, 0.32]]) pon(new THREE.TorusGeometry(r, 0.05, 10, 34).rotateX(Math.PI / 2).translate(0, y, 0), oro);
+    pon(new THREE.OctahedronGeometry(0.11).scale(1, 1.25, 0.6).translate(0, -0.41, 0.34), oro);
+  }
 
   const w = [1, 0, 0], v = [0, 0, 0], puntos = Array.from({ length: N + 1 }, () => V()), ctrl = Array.from({ length: 4 }, () => V()), curva = new THREE.CatmullRomCurve3(ctrl); let sena = 0, snip = 0, late = 0, puff = 0, vp = 0;
   const dato = (f) => w.reduce((t, k, i) => t + k * f(SENAS[i]), 0);

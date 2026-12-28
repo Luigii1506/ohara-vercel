@@ -21,7 +21,9 @@ export const ANTES = 30, TARDE = 15, ROCE = 35;
 export const CASTIGO = 5, MAREO = 900, DESEMPATE = 25, SIGUE = 2600;
 /** Tesoros por partida según el nivel (las bombas aparte). */
 export const TOTAL = { 1: 70, 2: 90, 3: 120, 4: 150 };
-const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3, CAP = 240000;
+/** La entrada (lluvia.js): la gruta, Nami, cuatro cosas de muestra y 3, 2, 1. */
+export const INTRO = 9600;
+const FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3600, BORRA = 1600, HEATS = 3, CAP = 240000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Cada nivel: [al empezar, al final]. paso = cada cuánto cae dentro de una figura (ms) · pausa = el respiro entre figuras · fall = cuánto

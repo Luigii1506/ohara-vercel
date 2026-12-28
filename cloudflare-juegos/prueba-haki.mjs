@@ -2,7 +2,8 @@
 //   npm run dev   (otra ventana)   →   node prueba-haki.mjs
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
-const BASE = "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = 8799, key = `h${Date.now()}`;
+import { INTRO } from "../public/juegos/haki/haki-reglas.js";
+const BASE = process.env.SALA || "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = Number(process.env.PUERTO) || 8799, key = `h${Date.now()}`;
 let result = null;
 createServer((req, res) => { let body = ""; req.on("data", (c) => (body += c)).on("end", () => { const b = JSON.parse(body); if (b.op === "finish") result = b; res.writeHead(200, { "content-type": "application/json" }).end("{}"); }); }).listen(PORT);
 const sign = (d) => { const b = Buffer.from(JSON.stringify(d)).toString("base64url"); return `${b}.${createHmac("sha256", SECRET).update(`mesa:${b}`).digest("hex")}`; };
@@ -29,7 +30,7 @@ const ws = seats.map((s, i) => {
 await new Promise((r) => setTimeout(r, 900));
 ok("los 4 adentro", last?.seats.every((s) => s.here));
 await fetch(`${BASE}/mesa/${key}/start`, { method: "POST", headers: auth, body: JSON.stringify({ options: { level: 3 }, auto: false }) });
-await new Promise((r) => setTimeout(r, 6000));
+await new Promise((r) => setTimeout(r, INTRO + 1500));
 ok("empezó con el nivel elegido", last.status === "playing" && last.view.level === 3 && last.view.phase === "play");
 ok("no manda el azar, la fila de balas ni el historial", !("rng" in last.view) && !("queue" in last.view) && !("hist" in last.view.players[0]));
 ok("nunca enseña balas que aún no se encienden", last.view.shots.every((d) => d.at - d.f - 300 <= last.now + 50));

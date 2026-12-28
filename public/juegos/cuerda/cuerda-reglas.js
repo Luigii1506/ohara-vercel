@@ -14,7 +14,9 @@ export const KEY = "cuerda", MIN = 2, MAX = 4;
 /** Salto: un toque dura `CORTO`; manteniendo `AGARRA` ms o más, `LARGO`. `PIE` = lo que tarda en despegar (y en aterrizar) lo suficiente. */
 export const CORTO = 400, LARGO = 680, AGARRA = 260, PIE = 65, PELO = 75, ANTES = 110;
 export const TOPE = 150000, SIGUE = 2600, VISTA = 550, QUIETA = 0.13;
-const INTRO = 5200, EMPATE = 4400, FIN = 2600, GRACIA = 320, ATRAS = 360, HEATS = 3, TOQUE = 70;
+/** La entrada (cuerda.js): la playa, Ace y Sabo, dos vueltas de muestra y 3, 2, 1. */
+export const INTRO = 9600;
+const EMPATE = 4400, FIN = 2600, GRACIA = 320, ATRAS = 360, HEATS = 3, TOQUE = 70;
 
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 

@@ -27,7 +27,9 @@ export const VIDA = 100, GOLPE = 13, GASTO = 7, ATURDE = 150, PERFECTO = 120, TA
 /** Vida que quita cada resultado: 1 = bien · 2 = le pegó · 3 = perfecto · 4 = muy pronto. */
 export const CUESTA = { 1: 3, 2: GOLPE, 3: 0, 4: 7 };
 export const RAMPA = 30000, TOPE = 90000, DESEMPATE = 30000, SIGUE = 2600, MECHA = 300;
-const INTRO = 4200, FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3200, BORRA = 1600, HEATS = 3, LATE = 1000;
+/** La entrada (haki.js): el barco, la capitana Buggy, una bala de muestra y 3, 2, 1. */
+export const INTRO = 9600;
+const FIN = 2600, EMPATE = 4200, GRACIA = 320, ATRAS = 360, VISTA = 3200, BORRA = 1600, HEATS = 3, LATE = 1000;
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** Cada nivel: [al empezar, al llegar a RAMPA]. gap = cada cuánto cae una tanda (ms) · fly = cuánto tarda la bala en el aire ·

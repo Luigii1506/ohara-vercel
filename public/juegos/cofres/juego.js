@@ -12,6 +12,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as audio from "./audio.js";
 import { loadChan } from "./chan.js";
 import { botonera } from "../motor/botonera.js";
+import { crearEntrada, paso } from "../motor/entrada.js";
 
 // ---------- Reglas ----------
 // Infinito y a la primera: cada cofre con llave cuenta 1; el primero vacío termina la partida. Gana quien abra más cofres.
@@ -84,6 +85,29 @@ let goDo = null, againDo = null; const button = (text, run, text2, run2) => { go
 const tally = (pop = true) => { const e = $("purse"); $("num").textContent = keys; $("unit").textContent = noun(keys); $("rec").textContent = owner ? `@${owner}` : `Récord: ${best}`; e.classList.remove("bump"); void e.offsetWidth; if (keys && pop) e.classList.add("bump"); };
 function big(text) { const e = $("big"); e.textContent = text; e.hidden = false; e.classList.remove("show"); void e.offsetWidth; e.classList.add("show"); setTimeout(() => (e.hidden = true), 2600); }
 const dealt = () => { key.visible = rays.visible = false; $("tap").hidden = true; for (const c of chests) c.light = 0; };
+// ---------- La entrada ----------
+/** Una vez, antes de la primera partida: la tienda con el nombre · Ohara chan · una ronda de muestra (la llave entra, se revuelven y se abre el bueno). No es
+ *  parte de la partida: el servidor no se entera y nadie elige nada. */
+const entra = crearEntrada(), TOMA = { ella: 1800, juego: 3500 }; let vista = false, cineU = -1, abreAt = 0;
+function abre() {
+  mode = "cine"; cineU = 0; abreAt = level ? Infinity : TOMA.juego + 1000; say(""); does("wave", "happy", 3); entra.abre(T("Saltar", "Skip"), WATCH ? null : cierra);
+}
+function cierra() { if (cineU < 0) return; cineU = -1; entra.fuera(); for (const c of chests) { c.shake = 0; c.want = 0; } deal = null; mode = "deal"; say(live ? `Partida de @${owner}` : T("¡Va! Mucha suerte.", "Here we go! Good luck.")); next(); }
+function cine(dt) {
+  cineU += dt * 1000; const u = cineU, k = calm ? 0.5 : paso(u, 0, TOMA.ella);
+  entra.pinta(u, { cine: TOMA.juego, titulo: { de: 200, a: TOMA.ella - 100, chico: level ? T("Sigue la llave en", "Follow the key in") : T("¿Dónde está la llave?", "Where’s the key?"), grande: level ? T("Los cofres", "The Chests") : T("Los dos cofres", "Two Chests") }, fichas: [{ de: TOMA.ella + 120, a: TOMA.juego - 60, chico: T("Guarda la llave", "Keeper of the key"), grande: "Ohara chan" }] });
+  if (u < TOMA.ella) { eye.set(1.5 - k * 1.5, 3.9 - k * 0.7, 10.4 - k * 2.4); look.set(0, 2.2, -0.3); }
+  else if (u < TOMA.juego) { const q = calm ? 0.5 : (u - TOMA.ella) / (TOMA.juego - TOMA.ella); eye.set(0.5 - q * 0.4, 3, 3.5 - q * 0.5); look.set(0, 2.62, -1.45); }
+  if (entra.pasa("ella", u, TOMA.ella)) { audio.sfx("rare"); does("cheer", "wink", 1.7); }
+  if (entra.pasa("juego", u, TOMA.juego)) { entra.destello("#fff", 0.6); eye.set(0, 2.95, 7.5); look.set(0, 2.35, -0.3); if (level) show({ start: 1, swaps: [[1, 0], [0, 2]], dur: 480 }); else { say(T("Uno trae la llave y el otro está vacío", "One has the key, the other is empty")); does("chin", "cat", 1); for (const c of chests) c.shake = 0.5; audio.sfx("tick", 0.5); } }
+  if (mode === "cine2" && abreAt === Infinity) abreAt = u + 350;
+  if (u > abreAt) {
+    const c = level ? chests[keyAt(deal)] : chests[1], q = (u - abreAt) / 1000, up = soft(q / 0.5);
+    if (entra.pasa("abre", u, abreAt)) { for (const o of chests) o.shake = 0; c.want = 1; c.light = 1; key.visible = true; audio.sfx("creak"); audio.sfx("rare"); does("cheer", "stars", 1.8); say(level ? T("¡Aquí quedó! Síguela con la mirada.", "Here it is! Keep your eyes on it.") : T("¡La llave! Con un cofre vacío se acaba.", "The key! One empty chest and it’s over.")); burst(V(c.x, TOP + 0.5 * K, CZ), 30, "#ffd36b", { up: 4, spread: 2 }); }
+    key.position.set(c.x, TOP + lerp(0.25, 1.3, up) * (0.4 + 0.6 * K), CZ + 0.2); key.rotation.y = q * 4; key.scale.setScalar(Math.max(0.001, 1.6 * up * (0.4 + 0.6 * K))); rays.visible = true; rays.position.copy(key.position); rays.position.z -= 0.12; rays.material.uniforms.k.value = up;
+    if (q > 1.9) cierra();
+  }
+}
 const hang = () => hooks.forEach((h, i) => { h.visible = keys > 0 && i <= (keys - 1) % 5; h.userData.t = 9; });
 /** Pone la partida como iba después de `n` cofres (seguir una a medias o alcanzar a quien ya va jugando). */
 function jump(list, n) { round = n; keys = won(list.slice(0, n)); hang(); tally(false); }
@@ -101,7 +125,7 @@ async function begin() {
 function play(list = null, now = false) {
   wait.length = 0; const resume = !list && !DEMO ? log.length : 0; idle(); replay = list; live = now; if (!list && DEMO) log = []; jump(log, resume);
   $("rep").hidden = !list; $("rep").textContent = now ? "En vivo" : WATCH ? "Repetición" : T("Repetición · Salir", "Replay · Exit"); $("rep").disabled = !!WATCH; $("rep").classList.toggle("on", now); button(null); $("how").hidden = true;
-  say(now ? `Partida de @${owner}` : list ? (WATCH ? `Así jugó @${owner}` : T("Así fue tu partida.", "This was your game.")) : T("¡Va! Mucha suerte.", "Here we go! Good luck.")); does("cheer", "happy", 1.6); audio.sfx("rare"); mode = "deal"; later(0.7, next);
+  say(now ? `Partida de @${owner}` : list ? (WATCH ? `Así jugó @${owner}` : T("Así fue tu partida.", "This was your game.")) : T("¡Va! Mucha suerte.", "Here we go! Good luck.")); does("cheer", "happy", 1.6); audio.sfx("rare"); const primera = !vista && !round && (!list || (now && !list.length)); vista = true; if (primera) return abre(); mode = "deal"; later(0.7, next);
 }
 function next() {
   if (live && !OBS && replay.length > round + 1) jump(replay, replay.length - 1); // en Studio, si va atrasado alcanza a quien juega; en el stream salen TODAS las rondas
@@ -130,7 +154,7 @@ function mixing(dt) {
     return;
   }
   const dur = deal.dur / 1000, step = deal.swaps[mixAt];
-  if (!step) { mode = "pickwait"; t = 0; return; }
+  if (!step) { mode = cineU >= 0 ? "cine2" : "pickwait"; t = 0; return; }
   // Cada cofre que se mueve va de su lugar al nuevo; el que va a la derecha pasa por delante y el que va a la izquierda por detrás, más
   // lejos mientras más recorre: así dos que se cruzan (dos parejas o tres que rotan) nunca se atraviesan.
   const moves = movesOf(step).map(([from, to]) => [chests[from], from, to]), q = soft(Math.min(1, t / dur)), arc = Math.sin(q * Math.PI);
@@ -188,7 +212,7 @@ const HUES = [null, 0x18a558, 0x8a3fd6, 0xe0232f, 0x3a3f4d, 0x12a3a8, 0xe0559b, 
 const tmp = V(0, 0, 0), black = new THREE.Color(1, 1, 1);
 function frame(dt) {
   time += dt; for (let i = wait.length - 1; i >= 0; i--) if ((wait[i][0] -= dt) <= 0) { const f = wait.splice(i, 1)[0][1]; f(); }
-  if (mode === "show" || mode === "mix") mixing(dt); if (mode === "pickwait") ask2pick(); if (mode === "await" && replay?.[round - 1]) show(replay[round - 1]);
+  if (mode === "show" || mode === "mix") mixing(dt); if (cineU >= 0) cine(dt); if (mode === "pickwait") ask2pick(); if (mode === "await" && replay?.[round - 1]) show(replay[round - 1]);
   if (mode === "pick") { thought += dt; if (replay) ghost(); } if (mode === "open") opening(dt);
   const suspense = mode === "open" && t < REVEAL + 0.1; dim = lerp(dim, suspense ? 1 : 0, ease(suspense ? 3.5 : 7, dt)); const flick = 1 + (Math.sin(time * 7.3) + Math.sin(time * 11.9 + 1)) * 0.006, lit = lerp(1, FLOORDARK, dim) * flick;
   for (const m of room) m.color.copy(black).multiplyScalar(lit); hemi.intensity = 1.8 * lerp(1, 0.55, dim); sun.intensity = 1.75 * lerp(1, 0.5, dim); for (const l of lamps) l.material.opacity = 0.5 * lerp(1, 0.35, dim) * flick; dust.material.opacity = 0.55 * lerp(1, 0.4, dim);
@@ -208,7 +232,7 @@ function frame(dt) {
   back = lerp(back, (mode === "open" && t > 0.3) || chests.some((c) => c.want || c.open > 0.08) ? 1 : 0, ease(5, dt)); chan.root.position.z = -1.45 - back * BACK;
   chan.play(act, 0.2); chan.mood(mood); chan.update(dt); const want = mode === "open" ? chests[pick].x * 0.9 : over >= 0 ? chests[over].x * 0.9 : gaze.tx * 0.35, down = mode === "open" && t < REVEAL + 0.5 ? 0.3 : over >= 0 ? 0.2 : gaze.ty * 0.12; gaze.x = lerp(gaze.x, want, ease(6, dt)); gaze.y = lerp(gaze.y, down, ease(6, dt)); chan.bones.head.rotateY(gaze.x * 0.55); chan.bones.head.rotateX(gaze.y * 0.6);
   // Cámara
-  const f = mode === "open" ? soft((t - 0.1) / 1.4) : 0, c = chests[Math.max(0, pick)], close = f * (calm ? 0.3 : 1) * (t > REVEAL + 1.1 ? 0.35 : 1); goEye.set(c.x * 0.42 * close + (calm ? 0 : Math.sin(time * 0.35) * 0.05 + gaze.tx * 0.1), 2.95 - close * 0.25, 7.5 - close * 1.35); goLook.set(c.x * 0.5 * close, 2.35 - close * 0.3, -0.3); eye.lerp(goEye, ease(4, dt)); look.lerp(goLook, ease(4, dt)); camera.position.copy(eye); camera.lookAt(look); if (rays.visible) { rays.quaternion.copy(camera.quaternion); rays.material.uniforms.t.value = time; }
+  const f = mode === "open" ? soft((t - 0.1) / 1.4) : 0, c = chests[Math.max(0, pick)], close = f * (calm ? 0.3 : 1) * (t > REVEAL + 1.1 ? 0.35 : 1); goEye.set(c.x * 0.42 * close + (calm ? 0 : Math.sin(time * 0.35) * 0.05 + gaze.tx * 0.1), 2.95 - close * 0.25, 7.5 - close * 1.35); goLook.set(c.x * 0.5 * close, 2.35 - close * 0.3, -0.3); if (cineU < 0 || cineU >= TOMA.juego) { eye.lerp(goEye, ease(4, dt)); look.lerp(goLook, ease(4, dt)); } camera.position.copy(eye); camera.lookAt(look); if (rays.visible) { rays.quaternion.copy(camera.quaternion); rays.material.uniforms.t.value = time; }
   sky.uniforms.t.value = time; dust.position.y = (time * 0.05) % 1; dust.position.x = Math.sin(time * 0.2) * 0.1; moveBits(dt);
   renderer.render(scene, camera);
   if ((mode === "pick") === $("p0").hidden) for (let i = 0; i < 4; i++) $("p" + i).hidden = mode !== "pick" || i >= chests.length;
@@ -255,7 +279,7 @@ try {
     if (game.status === "PLAYING") start(); else say(`@${owner} todavía no empieza.`);
     for (;;) { await sleep(1000); const now = await ask(source).catch(() => null); if (!now) continue; for (const m of now.play.log.slice(log.length)) log.push(m); if (!started && now.play.status !== "READY") start(); if (now.play.status === "DONE") { live = false; return; } if (Q.has("q") && now.play.status === "PLAYING" && !now.play.here) return tell("done"); }
   };
-  if (CODE) setInterval(() => { if (!document.hidden && !replay && ["deal", "pick", "open", "won"].includes(mode)) server("here").catch(() => null); }, 15000);
+  if (CODE) setInterval(() => { if (!document.hidden && !replay && ["cine", "deal", "pick", "open", "won"].includes(mode)) server("here").catch(() => null); }, 15000);
   if (OBS && !muted) { audio.unlock(); audio.setMusic(0); } // en el live solo los efectos: la música taparía la voz
   begin(); frame(0.016); requestAnimationFrame((x) => { last = x; loop(x); $("load").classList.add("bye"); tell("ready"); });
 } catch (err) { console.error(err); tell("done"); $("lt").textContent = err.status === 404 ? err.message : T("No se pudo cargar. Recarga la página.", "It didn’t load. Reload the page."); $("bar").hidden = true; $("back").hidden = !CODE; }

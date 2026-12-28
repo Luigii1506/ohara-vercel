@@ -10,7 +10,9 @@ import * as audio from "./lluvia-audio.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
@@ -29,7 +31,7 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 const stage = crearEscena($("c")), { scene, camera, renderer, brillos } = stage, X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
 /** Cómo se para: tamaño, dónde va el cofre y qué tanto se mueve a los lados. */
 const POSE = { size: 0.78, cofre: [0, 0.4, 0.5], paso: 0.4, ladea: 0.15, gira: 0.3, brazo: [1.05, 0.34], ante: [0.5, 0.35] };
-let mundo, crew, guys = [], APEX = 5, CAE = 1, shake = 0, solo = false, fondo = 1; // APEX = de dónde caen (arriba de lo que se ve) · CAE = justo encima de la boca del cofre
+let mundo, crew, nami, guys = [], APEX = 5, CAE = 1, shake = 0, solo = false, fondo = 1; // APEX = de dónde caen (arriba de lo que se ve) · CAE = justo encima de la boca del cofre
 const TAM = 0.82, LEJOS = 40, strip = new THREE.PerspectiveCamera(20, 1, 1, 200); // las rivales, en el teléfono parado, están aparte y las ve esta cámara
 const laneX = (i) => { const n = room?.seats.length ?? 4; if (!solo) return (i - (n - 1) / 2) * ANCHO; if (i === me()) return 0; const k = i > me() ? i - 1 : i; return LEJOS + (k - (n - 2) / 2) * ANCHO; };
 /** Gira un hueso visto de frente (se suma a la animación; va después de `update`). */
@@ -154,6 +156,37 @@ addEventListener("keyup", (e) => { if (KEYS[e.code] !== undefined) release(e.cod
 const letGo = () => { held.length = 0; lit(); steer(); };
 addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 
+// ---------- La entrada ----------
+/** Tomas (ms desde que empieza): la gruta con el nombre · Nami levanta su Clima-Tact · cuatro cosas de muestra (izquierda, derecha, una bomba
+ *  que se esquiva y al centro) · 3, 2, 1. */
+const entra = crearEntrada(), E = { nami: 2400, juego: 4200 }, CAEN = [[5300, 0, R.MONEDA], [5950, 2, R.GEMA], [6600, 1, R.BOMBA], [6620, 0, R.MONEDA], [7300, 1, R.CORONA]]; let u = null, muestra = null, corte = false;
+function entrada(v, t) {
+  u = entra.va(v, t, R.INTRO); muestra = null; if (u === null) return;
+  entra.pinta(u, { cine: E.juego, titulo: { de: 350, a: E.nami - 100, chico: T("Atrapa la", "Catch the"), grande: T("Lluvia de tesoros", "Treasure Rain") }, fichas: [{ de: E.nami + 120, a: E.juego - 60, chico: T("La que hace llover oro", "She makes it rain gold"), grande: "Nami" }] });
+  if (entra.pasa("nami", u, E.nami)) audio.efecto("entra"); if (entra.pasa("vara", u, E.juego - 800)) { nami.orden = 1.6; audio.efecto("racha"); } if (entra.pasa("corta", u, E.juego)) entra.destello("#ffe9a0", 0.7);
+  if (u < E.juego || u > 7600) return;
+  // La jugada de muestra: las mismas cosas que caen en la partida, con horas inventadas, y las cuatro haciéndolo perfecto.
+  const t0 = t - u, sig = CAEN.find(([at, , k]) => k !== R.BOMBA && u < at + 130), slot = sig && u > sig[0] - 330 ? sig[1] : 1;
+  muestra = { ...v, slot, drops: CAEN.map(([at, s, k], i) => ({ id: 9001 + i, at: t0 + at, f: 1150, s, k, r: u >= at ? v.players.map(() => (k === R.BOMBA ? 0 : 1)) : null })) };
+  for (const [cls, s] of [[".izq", 0], [".der", 2]]) $("pad").querySelector(cls).classList.toggle("on", slot === s || held.some((h) => h.d === s - 1));
+}
+/** La cámara de las tomas (null = la de la partida). */
+function plano() {
+  if (u === null || u >= E.juego) return null; const alta = innerWidth < innerHeight, k = calm ? 0.5 : paso(u, 0, E.nami);
+  if (u < E.nami) return { x: 2.2 - k * 2.2, y: (alta ? 1.1 : 2.1) + (1 - k) * 0.7, z: -2, w: 12.5 - k * 3, h: 9.4 - k * 1.7, tilt: 0.03 + k * 0.03, dist: 26 };
+  const q = calm ? 0.5 : (u - E.nami) / (E.juego - E.nami), p = nami.root.position; return { x: p.x + 0.12, y: p.y + 0.95, z: p.z, w: 3 - q * 0.5, h: 2.9 - q * 0.5, tilt: 0.02, dist: 15 };
+}
+/** Nami, atrás en su peña: entre dos bloques, o a un lado en el teléfono parado. Levanta la vara de vez en cuando y al final. */
+const punta = V();
+function anfitriona(dt, t) {
+  const v = playing() ? room.view : null, n = room.seats.length, size = solo ? 0.74 : 0.92; nami.root.position.set(solo ? 1.2 : ended ? laneX((room.places ?? R.places(room.view))[0].seat) - 1.35 : n % 2 ? ANCHO / 2 : 0, solo ? 1.42 : 1.15, -4.2); nami.root.scale.setScalar(size); nami.root.rotation.y = solo ? -0.22 : 0; mundo.pena.position.copy(nami.root.position); mundo.pena.scale.setScalar(size);
+  if (v?.phase === "play" && !paused() && t > (nami.luego ?? 0)) { nami.luego = t + 5200; nami.orden = 1; }
+  nami.orden = Math.max(0, (nami.orden ?? 0) - dt); nami.alza = (nami.alza ?? 0) + ((nami.orden > 0 ? 1 : 0) - (nami.alza ?? 0)) * Math.min(1, dt * 9); nami.anima(ended || v?.phase === "fin" ? "dance" : "idle"); if (nami.orden > 0 || ended) nami.cara("happy", 0.3); nami.update(dt);
+  const a = nami.alza; if (!ended) { turn(nami, "upperR", Z, -0.35 - a * 1.1); turn(nami, "foreR", Z, -a * 0.35); turn(nami, "spine", Z, a * 0.08); } // el brazo va hacia afuera: nunca por encima de la cara
+  nami.root.updateMatrixWorld(true); const h = nami.bones.handR.getWorldPosition(dest); mundo.vara.scale.setScalar(size); mundo.vara.position.copy(h); mundo.vara.position.z += 0.16 * size; mundo.vara.rotation.set(0.1, 0, 0.5 - a * 0.35 + Math.sin(t / 90) * 0.12 * a);
+  if (nami.orden > 0.2 && !calm && t > (nami.brilla ?? 0)) { nami.brilla = t + 90; mundo.vara.updateMatrixWorld(true); punta.set(0, 0.63, 0).applyMatrix4(mundo.vara.matrixWorld); mundo.dibujo("aro", punta, { de: 0.15, a: 0.9 * size, vida: 0.4, color: "#ffe27a", alpha: 0.7, suma: true }); brillos(punta, 2, FIESTA, { up: 2.2, spread: 1.4, size: 0.2, life: 0.6 }); }
+}
+
 // ---------- Lo que cae ----------
 const caida = (p) => APEX - (APEX - CAE) * (0.5 * p + 0.5 * p * p), boca = (g, out = V()) => g.chest.root.localToWorld(out.set(0, g.chest.boca + 0.06, 0));
 /** Qué le pasó a esa cosa en ese carril (null = todavía no se sabe): lo dice la sala; mientras no contesta se adivina con la MISMA cuenta
@@ -179,7 +212,7 @@ function happen(it, r) {
 }
 const AVISO = [new THREE.Color("#ffd23a"), new THREE.Color("#ff3b2e")], quieta = new THREE.Color("#ffffff"), dest = V();
 function rain(hora) {
-  const v = playing() ? room.view : null, seen = new Set(), stop = paused(), ms = performance.now();
+  const v = muestra ?? (playing() ? room.view : null), seen = new Set(), stop = paused(), ms = performance.now();
   for (const g of guys) { g.sigue = null; g.avisa = [null, null, null]; }
   if (v && v.phase !== "over") for (const d of v.drops) for (let seat = 0; seat < v.players.length; seat++) {
     const g = guys[seat], t = reloj(seat, hora); if (!v.players[seat].in || !g) continue; const key = `${v.round}:${d.id}:${seat}`; let p = (t - (d.at - d.f)) / d.f; if (d.o != null) p = Math.max(p, d.o); if (p < 0) continue;
@@ -204,13 +237,13 @@ function rain(hora) {
 let view = null, last = performance.now(); const sky = V();
 function frameCamera(dt) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), wasSolo = solo, n = room.seats.length, vuelan = sacri.activo() || sacri.ido(me()); // con un sacrificio se ven las cuatro en fila
-  solo = me() >= 0 && !MIRA && W < H * 0.8 && !ended && !vuelan;
+  solo = me() >= 0 && !MIRA && W < H * 0.8 && !ended && !vuelan && !(u !== null && u < E.juego);
   document.body.classList.toggle("solo", solo); document.body.classList.toggle("fin", ended); const franja = solo ? $("rivales").getBoundingClientRect() : null, pad = !$("pad").hidden && !solo && !vuelan ? $("pad").querySelector(".izq").getBoundingClientRect() : null;
   const free = { top: ended ? 20 : franja ? franja.bottom : 0, bottom: pnl && !wide ? H - pnl.top + 6 : 0, left: pad ? pad.right + 6 : 4, right: wide && pnl ? W - pnl.left + 14 : pad ? pad.right + 6 : 4 };
   const w = ended ? guys[(room.places ?? R.places(room.view))[0].seat] : null, need = w ? { w: 3.4, h: 2.9 } : solo ? { w: 2.75, h: 4.6 } : { w: n * ANCHO + 0.1, h: 4.7 };
-  const fw = Math.max(80, W - free.left - free.right), fh = Math.max(80, H - free.top - free.bottom), tall = Math.max(need.h, (need.w * fh) / fw), bottom = solo ? -1.5 : Math.min(-1.12, -0.36 - (54 * tall) / fh), goal = w ? { x: laneX(guys.indexOf(w)) + 0.3, y: 1.12, w: need.w, h: need.h } : { x: 0, y: bottom + tall / 2, w: need.w, h: need.h }; fondo = Math.max(1, (tall * H) / fh / 6.4);
-  if (!view || wasSolo !== solo) view = { ...goal, ...free }; const k = 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
-  shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.13, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, 0.4), width: view.w, height: view.h, tilt: 0.075, dist: 21 }, view); camera.updateMatrixWorld();
+  const fw = Math.max(80, W - free.left - free.right), fh = Math.max(80, H - free.top - free.bottom), tall = Math.max(need.h, (need.w * fh) / fw), bottom = solo ? -1.5 : Math.min(-1.12, -0.36 - (54 * tall) / fh), goal = w ? { x: laneX(guys.indexOf(w)) + 0.3, y: 1.12, w: need.w, h: need.h } : { x: 0, y: bottom + tall / 2, w: need.w, h: need.h }, p = plano(); fondo = Math.max(1, (p ? Math.max(p.h, (p.w * H) / W) : (tall * H) / fh) / 6.4); Object.assign(goal, { z: 0.4, tilt: 0.075, dist: 21 });
+  if (p) { view = { ...p, ...entra.libre }; corte = true; } else if (!view || corte || wasSolo !== solo) { view = { ...goal, ...free }; corte = false; } const k = p ? 0 : 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
+  shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.13, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z), width: view.w, height: view.h, tilt: view.tilt, dist: view.dist }, view); camera.updateMatrixWorld();
   sky.set(0, 1 - (franja ? (2 * franja.bottom) / H : 0), 0.5).unproject(camera).sub(camera.position); APEX = Math.max(CAE + 2, camera.position.y + (sky.y * (1.15 - camera.position.z)) / sky.z + 0.45); // cae desde arriba de lo que se ve
   if (franja) { // las rivales
     const m = n - 1, aw = m * ANCHO + 0.1, ah = Math.max(2.3, (aw * franja.height) / franja.width), y = -0.42 + ah / 2; strip.aspect = franja.width / franja.height; strip.fov = (2 * Math.atan(ah / 2 / 21) * 180) / Math.PI; strip.position.set(LEJOS, y + 1.2, 21.4); strip.lookAt(LEJOS, y, 0.4); strip.updateProjectionMatrix(); strip.updateMatrixWorld();
@@ -250,7 +283,7 @@ const suave = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 
 function move(dt, t) {
   const v = playing() ? room.view : null;
   guys.forEach((g, i) => {
-    const p = v?.players[i], own = mia(i), dizzy = Boolean(v?.phase === "play" && p.in && (own ? t < myDizzy : t < p.dizzy)), dir = ended || v?.phase === "fin" ? 0 : (own ? mySlot : v?.phase === "play" && rastro[i] ? R.lugarA(rastro[i], reloj(i, t)) : (p?.slot ?? 1)) - 1;
+    const p = v?.players[i], own = mia(i), dizzy = Boolean(v?.phase === "play" && p.in && (own ? t < myDizzy : t < p.dizzy)), dir = ended || v?.phase === "fin" ? 0 : (muestra ? muestra.slot : own ? mySlot : v?.phase === "play" && rastro[i] ? R.lugarA(rastro[i], reloj(i, t)) : (p?.slot ?? 1)) - 1;
     // Resorte: se avienta con todo el cuerpo (~60 ms), se pasa un pelito y se acomoda.
     const steps = Math.ceil(dt / 0.008), h = dt / steps; for (let s = 0; s < steps; s++) { g.vx += ((dir - g.x) * 1500 - g.vx * 58) * h; g.x += g.vx * h; g.vh += (-g.hunde * 520 - g.vh * 24) * h; g.hunde += g.vh * h; }
     const a = g.x, hug = (g.hug = (g.hug ?? 1) + (g.abraza - (g.hug ?? 1)) * Math.min(1, dt * 7)), mareo = dizzy ? Math.sin(t / 85) : 0;
@@ -276,7 +309,7 @@ function rivales() { // la segunda vista: solo la franja de arriba
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew) return; const t = now();
-  script(); frameCamera(dt); steer(); move(dt, t); scene.updateMatrixWorld(); rain(t); mundo.mueve(dt); mundo.mira(view.x, 0, fondo); paint(); sacri.pinta(dt); stage.pintar(dt); if (solo) rivales();
+  entrada(playing() ? room.view : null, t); script(); frameCamera(dt); steer(); move(dt, t); anfitriona(dt, t); scene.updateMatrixWorld(); rain(t); mundo.mueve(dt); mundo.mira(view.x, 0, fondo); paint(); sacri.pinta(dt); stage.pintar(dt); if (solo) rivales();
 }
 
 // ---------- Arranque ----------
@@ -306,7 +339,7 @@ function demo() {
 }
 (async () => {
   try {
-    progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); mundo = crearMundo(stage); c.listo(stage.renderer); progress(80);
+    progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); mundo = crearMundo(stage); nami = c.crear({ color: COLORES[1], ropa: TRAJES.nami.ropa }); scene.add(nami.root); c.listo(stage.renderer); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }

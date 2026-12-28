@@ -643,6 +643,15 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   largos), `cuida(tag)` (achica la letra si no cabe) y `enPodio`. En la caída del Dominó el nombre flota sobre cada quien; en la cuerda las etiquetas
   se separan solas (las del mar, arriba de su cabeza); el tren trae su placa (`#quien`) y los cofres su @ cuando se ven en OBS. En tu teléfono el
   tuyo dice «TÚ». Un juego nuevo lo usa igual; probar con nombres de 18+ letras.
+- **Todos abren con una entrada** (dueño 2026-12-27: «una animación perra… para dar un preview del juego» y «que todos tengan a un personaje relacionado al
+  tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
+  `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
+  dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes.
+  - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
+    tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
+    primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
+  - La muestra del tren es un viaje ya grabado (`VIAJE` en `tren.js`: semilla + movimientos): si cambian las reglas v4 o v5, buscar otro.
 - **Nada se prende** (dueño 2026-12-27): qué se juega lo dicen las mesas de la Sala. `ChestGameSettings.enabled / enabledAt / productMatch / game` ya no se usan.
 - **Cuándo se juega**: cuando su mesa empieza (`canStart` por la mesa); los links, a cualquier hora (`playsAnytime` en `lib/chests/rules.ts`).
 - **Dificultad** (`GAME_LEVELS`, `ChestGameSettings.options.levels`): 1 Fácil · 2 Normal · 3 Difícil · 4 Extremo en todos, y «Los dos
@@ -1028,7 +1037,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Nami). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

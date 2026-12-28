@@ -156,6 +156,12 @@ export function crearMundo(stage) {
   }
   const guarda = (m) => { m.root.visible = false; scene.remove(m.root); pool[m.kind].push(m); };
 
+  // ---------- Donde se para Nami: una peña con oro y su Clima-Tact ----------
+  const pena = new THREE.Group(); { const alto = 9, g = new THREE.CylinderGeometry(0.62, 1.15, alto, 11, 7), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), f = Math.abs(y) > alto / 2 - 0.01 ? 1 : 1 + (((i * 7919) % 13) / 13 - 0.5) * 0.16; p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); } g.computeVertexNormals(); pon(pena, g.translate(0, -alto / 2, 0), toon("#3f7f8c", { map: piedra }), 0.035, false);
+    pon(pena, new THREE.SphereGeometry(0.72, 30, 12, 0, 6.3, 0, 1.57).scale(1, 0.24, 1).translate(0, -0.1, 0), new THREE.MeshMatcapMaterial({ matcap: ORO2 }), 0.02, false); const m = []; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.28 + ((i * 37) % 11) / 11 * 0.42; m.push(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 12).rotateX((i % 5) * 0.25 - 0.4).rotateZ((i % 3) * 0.3 - 0.3).translate(Math.cos(a) * r, 0.08 - r * r * 0.22, Math.sin(a) * r)); } pon(pena, junta(m), oroVivo, 0.012, false); scene.add(pena); }
+  /** El Clima-Tact: tres tramos azules con sus esferas. */
+  const vara = new THREE.Group(); pon(vara, junta([-0.42, 0, 0.42].map((y) => cyl(0.045, 0.045, 0.36, 0, y, 0, 14))), toon("#3f7fe6"), 0.022, false); pon(vara, junta([-0.63, -0.21, 0.21, 0.63].map((y) => new THREE.SphereGeometry(Math.abs(y) > 0.5 ? 0.085 : 0.06, 16, 12).translate(0, y, 0))), toon("#fff2c4"), 0.018, false); scene.add(vara);
+
   // ---------- Dibujos que saltan (golpes, aros, humo) y monedas que vuelan ----------
   const sprites = [], libre = () => { let s = sprites.find((q) => !q.visible); if (!s) { if (sprites.length > 110) return null; s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); sprites.push(s); scene.add(s); } return s; };
   function dibujo(name, at, { de = 0.5, a = 1.5, vida = 0.3, giro = Math.random() * 6, gira = 0, color = "#ffffff", v = null, alpha = 1, ancho = 1, detras = true, suma = false } = {}) {
@@ -174,7 +180,7 @@ export function crearMundo(stage) {
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const k = 1 - u.vida / u.todo, e = 1 - (1 - k) ** 3, z = u.de + (u.a - u.de) * e; q.scale.set(z * u.ancho, z, 1); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55); if (u.v) q.position.addScaledVector(u.v, dt); }
     for (const m of vuelan) if (m.visible) { const u = m.userData; if ((u.vida -= dt) <= 0 || m.position.y < -2) { m.visible = false; continue; } u.v.y -= 13 * dt; m.position.addScaledVector(u.v, dt); m.rotation.x += u.s.x * dt; m.rotation.y += u.s.y * dt; }
   }
-  return { bloque, bloques, cofre, saca, guarda, dibujo, humo, monedas, mira, mueve, contorno, sun };
+  return { pena, vara, bloque, bloques, cofre, saca, guarda, dibujo, humo, monedas, mira, mueve, contorno, sun };
 }
 
 /** Tizne de la bomba: oscurece a Ohara chan (0 = limpia, 1 = negra de hollín). La cara conserva los ojos. */

@@ -115,6 +115,9 @@ export const PIEZAS = [
   { id: "mr5_lentes", ranura: "nariz", es: "Lentes redondos", en: "Round sunglasses", tipo: "codigo", hueso: "head" },
   P("mr5_abrigo", "abrigo", "Gabardina café", "Brown trench coat", { malla: "garp_capa", tono: "#a8693a" }),
   P("mr5_pantalon", "piernas", "Pantalón café", "Brown pants", { malla: "garp_pantalon", tono: "#7a5236" }),
+  // Nami
+  { id: "pelo_nami", ranura: "pelo", es: "Pelo naranja", en: "Orange hair", tipo: "codigo", hueso: "head" },
+  { id: "nami_falda", ranura: "piernas", es: "Falda naranja", en: "Orange skirt", tipo: "codigo", hueso: "spine" },
   // Mihawk
   { id: "pelo_mihawk", ranura: "pelo", es: "Pelo negro con patillas", en: "Black hair with sideburns", tipo: "codigo", hueso: "head" },
   { id: "mihawk_sombrero", ranura: "cabeza", es: "Sombrero de pluma", en: "Plumed hat", tipo: "codigo", hueso: "head" },
@@ -163,6 +166,7 @@ export const TRAJES = {
   mr5: { es: "Mr. 5", en: "Mr. 5", ropa: ["pelo_mr5", "mr5_lentes", "garp_traje", "mr5_abrigo", "garp_cinturon", "mr5_pantalon", "botas_negras"] },
   mihawk: { es: "Mihawk", en: "Mihawk", ropa: ["pelo_mihawk", "mihawk_sombrero", "mihawk_ojos", "mihawk_cruz", "mihawk_abrigo", "faja_roja", "mihawk_pantalon", "botas_negras"] },
   shanks: { es: "Shanks", en: "Shanks", ropa: ["pelo_shanks", "shanks_cicatriz", "shanks_capa", "faja_roja", "shanks_pantalon", "luffy_sandalias"] },
+  nami: { es: "Nami", en: "Nami", ropa: ["pelo_nami", "buggy_camisa", "nami_falda", "zapatos_cafes"] }, // con la camisa de rayas en azul (color #2f7fe0)
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

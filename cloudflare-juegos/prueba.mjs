@@ -2,7 +2,7 @@
 //   npm run dev   (otra ventana)   →   node prueba.mjs
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
-const BASE = "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = 8799;
+const BASE = process.env.SALA || "http://127.0.0.1:8788", SECRET = "secreto-local", PORT = Number(process.env.PUERTO) || 8799;
 const key = `t${Date.now()}`, calls = [], ends = {};
 let failFinish = 1; // La primera vez Ohara «se cae»: el resultado no se pierde.
 createServer((req, res) => {

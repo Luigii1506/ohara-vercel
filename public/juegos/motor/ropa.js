@@ -77,6 +77,7 @@ export const PIEZAS = [
       g.beginPath(); [[0.52, 0.5], [0.6, 0.22], [0.58, -0.1]].forEach((p) => g.lineTo(...on(...p))); g.lineCap = "round"; g.strokeStyle = "#e58a98"; g.lineWidth = 9; g.stroke();
     },
   },
+  { id: "pelo_garp_corto", ranura: "pelo", es: "Pelo y barba de Garp, limpio", en: "Garp's hair and beard, clean", tipo: "codigo", hueso: "head" },
   // Ace
   { id: "pelo_ace", ranura: "pelo", es: "Pelo negro ondulado", en: "Wavy black hair", tipo: "codigo", hueso: "head" },
   { id: "ace_sombrero", ranura: "cabeza", es: "Sombrero naranja", en: "Orange hat", tipo: "codigo", hueso: "head" },
@@ -177,6 +178,12 @@ export const PIEZAS = [
       } else for (const s of [-1, 1]) { path([[s * 0.19, -0.2], [s * 0.07, -0.21], [s * 0.13, -0.4]]); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = ink; g.lineWidth = 5; g.stroke(); }
     },
   },
+  // Usopp
+  { id: "pelo_usopp", ranura: "pelo", es: "Pelo chino negro", en: "Curly black hair", tipo: "codigo", hueso: "head" },
+  { id: "usopp_panuelo", ranura: "cabeza", es: "Pañoleta con goggles", en: "Bandana with goggles", tipo: "codigo", hueso: "head" },
+  { id: "usopp_nariz", ranura: "nariz", es: "Nariz larga", en: "Long nose", tipo: "codigo", hueso: "head" },
+  { id: "usopp_tirantes", ranura: "torso", es: "Tirantes cafés", en: "Brown suspenders", tipo: "codigo", hueso: "chest" },
+  P("usopp_pantalon", "piernas", "Pantalón café claro", "Tan pants", { malla: "buggy_pantalon", tono: "#c79a58" }),
   // Isla del Cielo
   { id: "alas_cielo", ranura: "cadera", es: "Alitas del cielo", en: "Sky wings", tipo: "codigo", hueso: "chest" },
   // Shanks
@@ -228,6 +235,7 @@ export const TRAJES = {
   buggy: { es: "Buggy", en: "Buggy", ropa: ["pelo_buggy", "buggy_maquillaje", "buggy_nariz", "buggy_camisa", "buggy_abrigo", "buggy_panuelo", "faja_amarilla", "buggy_pantalon", "buggy_zapatos"] },
   zoro: { es: "Zoro", en: "Zoro", ropa: ["zoro_bandana", "zoro_cicatriz_ojo", "zoro_cicatriz", "zoro_bata", "faja_roja", "zoro_pantalon", "botas_negras", "zoro_aretes", "zoro_espadas"] },
   garp: { es: "Garp", en: "Garp", ropa: ["pelo_garp", "garp_cicatriz", "garp_traje", "garp_capa", "garp_cinturon", "garp_pantalon", "zapatos_cafes"] },
+  garp_vice: { es: "Garp (vicealmirante)", en: "Garp (vice admiral)", ropa: ["pelo_garp_corto", "garp_cicatriz", "garp_traje", "garp_capa", "garp_cinturon", "garp_pantalon", "zapatos_cafes"] },
   ace: { es: "Ace", en: "Ace", ropa: ["pelo_ace", "ace_sombrero", "ace_pecas", "ace_collar", "garp_cinturon", "ace_short", "botas_negras"] },
   sabo: { es: "Sabo", en: "Sabo", ropa: ["pelo_sabo", "sabo_sombrero", "sabo_cicatriz", "garp_traje", "sabo_saco", "sabo_corbata", "garp_cinturon", "garp_pantalon", "botas_negras"] },
   gladiador: { es: "Gladiador", en: "Gladiator", ropa: ["glad_casco", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
@@ -241,6 +249,7 @@ export const TRAJES = {
   nami: { es: "Nami", en: "Nami", ropa: ["pelo_nami", "buggy_camisa", "nami_falda", "zapatos_cafes"] }, // con la camisa de rayas en azul (color #2f7fe0)
   enel: { es: "Enel", en: "Enel", ropa: ["enel_gorro", "enel_cara", "enel_orejas", "enel_tambores", "enel_brazaletes", "enel_faja", "enel_pantalon"] },
   bartolomeo: { es: "Bartolomeo", en: "Bartolomeo", ropa: ["pelo_barto", "barto_cara", "barto_arete", "barto_cuello", "barto_abrigo", "garp_cinturon", "barto_pantalon", "botas_negras"] },
+  usopp: { es: "Usopp", en: "Usopp", ropa: ["pelo_usopp", "usopp_panuelo", "usopp_nariz", "usopp_tirantes", "faja_roja", "usopp_pantalon", "botas_negras"] },
   cielo: { es: "Isla del Cielo", en: "Sky Island", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias", "alas_cielo"] },
   kaido: { es: "Kaido", en: "Kaido", ropa: ["pelo_kaido", "kaido_cuernos", "kaido_cara", "kaido_bigote", "luffy_cicatriz", "kaido_abrigo", "kaido_cuello", "kaido_cuerda", "kaido_pantalon", "botas_negras"] },
   ladron: { es: "Ladrón de Wano", en: "Wano thief", ropa: ["ladron_panuelo", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "zoro_pantalon", "luffy_sandalias", "ladron_bulto"] },

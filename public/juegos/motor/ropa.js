@@ -3,7 +3,8 @@
 //   tipo "pieza"  = un modelo aparte (Meshy) que se pega a un hueso con pieza.js (pelo, armas).
 //   tipo "codigo" = hecha con código en motor/ropa-codigo.js (sombreros, pelo, collares): no se baja nada.
 //   `malla` + `tono` = una malla de ohara-avatar.glb con otro nombre y otro color (el saco de Sabo es la capa blanca teñida de azul).
-//   tipo "dibujo" = se pinta sobre la cara (cicatrices, maquillaje, barba): `dibuja(g, on)` con on(x, y) de la cara (−1…1, y hacia arriba).
+//     `partes` = varias piezas de código, cada una en su hueso (los brazaletes) · `lunares` = la tela lleva círculos de ese color.
+//   tipo "dibujo" = se pinta sobre la cara (cicatrices, maquillaje, barba): `dibuja(g, on, cara)` con on(x, y) de la cara (−1…1, y hacia arriba).
 // Una ranura lleva UNA pieza a la vez. Lo de los juegos (el malo, los jugadores) y el perfil usan los mismos ids.
 
 export const RANURAS = [
@@ -18,7 +19,7 @@ export const RANURAS = [
   { id: "piernas", es: "Piernas", en: "Legs" },
   { id: "pies", es: "Pies", en: "Feet" },
   { id: "orejas", es: "Orejas", en: "Ears" },
-  { id: "cadera", es: "Espadas", en: "Swords" },
+  { id: "cadera", es: "Espadas y espalda", en: "Swords and back" },
 ];
 
 const P = (id, ranura, es, en, extra = {}) => ({ id, ranura, es, en, tipo: "malla", ...extra });
@@ -136,6 +137,30 @@ export const PIEZAS = [
       for (const s of [-1, 1]) { const [x, y] = on(s * 0.455, 0.075); g.beginPath(); g.ellipse(x, y, 7.5, 11, 0, 0, 7); g.strokeStyle = "#ffc21f"; g.lineWidth = 5; g.stroke(); } // el anillo amarillo
     },
   },
+  // Enel
+  { id: "enel_gorro", ranura: "cabeza", es: "Gorro de Enel", en: "Enel's cap", tipo: "codigo", hueso: "head" },
+  { id: "enel_orejas", ranura: "orejas", es: "Orejas largas con oro", en: "Long golden earlobes", tipo: "codigo", hueso: "head" },
+  { id: "enel_tambores", ranura: "cadera", es: "Tambores del trueno", en: "Thunder drums", tipo: "codigo", hueso: "chest" },
+  { id: "enel_brazaletes", ranura: "abrigo", es: "Brazaletes dorados", en: "Golden bracelets", tipo: "codigo", partes: [{ id: "enel_brazo", hueso: "foreL" }, { id: "enel_brazo_d", hueso: "foreR" }] },
+  { id: "enel_faja", ranura: "cintura", es: "Tela azul cielo", en: "Sky blue cloth", tipo: "codigo", hueso: "spine" },
+  P("enel_pantalon", "piernas", "Pantalón de lunares", "Dotted pants", { malla: "buggy_pantalon", tono: "#ff9a2e", lunares: "#2a1a30" }),
+  {
+    id: "enel_cara", ranura: "cara", es: "Mirada de dios", en: "God's gaze", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }, oval = (x, y, rx, ry) => path(Array.from({ length: 41 }, (_, i) => [x + Math.cos((i / 40) * 6.2832) * rx, y + Math.sin((i / 40) * 6.2832) * ry])); g.lineCap = g.lineJoin = "round";
+      if (cara === "ouch") { // la cara de susto más famosa de One Piece: los ojos salidos y la boca hasta el piso
+        for (const s of [-1, 1]) { oval(s * 0.4, 0.2, 0.25, 0.36); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = ink; g.lineWidth = 9; g.stroke(); oval(s * 0.36, 0.17, 0.035, 0.05); g.fillStyle = ink; g.fill(); path([[s * 0.2, 0.68], [s * 0.42, 0.75], [s * 0.6, 0.66]]); g.lineWidth = 8; g.stroke(); }
+        oval(0, -0.6, 0.29, 0.36); g.fillStyle = "#8f1526"; g.fill(); g.save(); oval(0, -0.6, 0.29, 0.36); g.clip(); oval(0, -0.92, 0.24, 0.27); g.fillStyle = "#ff7f8c"; g.fill(); path([[-0.3, -0.24], [0.3, -0.24], [0.26, -0.35], [-0.26, -0.35]]); g.fillStyle = "#fff"; g.fill(); g.restore(); oval(0, -0.6, 0.29, 0.36); g.strokeStyle = ink; g.lineWidth = 10; g.stroke();
+        path([[0.07, -0.12], [0.1, -0.3], [0.075, -0.5], [0.05, -0.3]]); g.fillStyle = "#c8ecff"; g.fill(); g.lineWidth = 4; g.stroke(); return;
+      }
+      for (const s of [-1, 1]) {
+        path([[s * 0.24, 0.4], [s * 0.44, 0.47], [s * 0.66, 0.42]]); g.strokeStyle = "#5b4636"; g.lineWidth = 8; g.stroke(); // cejas delgadas
+        if (cara === "open" || cara === "cat" || (cara === "wink" && s < 0)) { path([[s * 0.3, 0.33], [s * 0.61, 0.33], [s * 0.61, 0.115], [s * 0.3, 0.135]]); g.closePath(); g.fillStyle = "#fff"; g.fill(); path([[s * 0.29, 0.13], [s * 0.45, 0.15], [s * 0.63, 0.105]]); g.strokeStyle = ink; g.lineWidth = 10; g.stroke(); } // los ojos a medio cerrar
+      }
+    },
+  },
+  // Isla del Cielo
+  { id: "alas_cielo", ranura: "cadera", es: "Alitas del cielo", en: "Sky wings", tipo: "codigo", hueso: "chest" },
   // Shanks
   { id: "pelo_shanks", ranura: "pelo", es: "Pelo rojo", en: "Red hair", tipo: "codigo", hueso: "head" },
   P("shanks_capa", "abrigo", "Capa negra", "Black cape", { malla: "garp_capa", tono: "#4a4660" }),
@@ -167,6 +192,8 @@ export const TRAJES = {
   mihawk: { es: "Mihawk", en: "Mihawk", ropa: ["pelo_mihawk", "mihawk_sombrero", "mihawk_ojos", "mihawk_cruz", "mihawk_abrigo", "faja_roja", "mihawk_pantalon", "botas_negras"] },
   shanks: { es: "Shanks", en: "Shanks", ropa: ["pelo_shanks", "shanks_cicatriz", "shanks_capa", "faja_roja", "shanks_pantalon", "luffy_sandalias"] },
   nami: { es: "Nami", en: "Nami", ropa: ["pelo_nami", "buggy_camisa", "nami_falda", "zapatos_cafes"] }, // con la camisa de rayas en azul (color #2f7fe0)
+  enel: { es: "Enel", en: "Enel", ropa: ["enel_gorro", "enel_cara", "enel_orejas", "enel_tambores", "enel_brazaletes", "enel_faja", "enel_pantalon"] },
+  cielo: { es: "Isla del Cielo", en: "Sky Island", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias", "alas_cielo"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

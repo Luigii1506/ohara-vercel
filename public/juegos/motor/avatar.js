@@ -38,7 +38,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     const key = ids.join(","); if (!key) return faces; if (marked.has(key)) return marked.get(key);
     const out = Object.fromEntries(MOODS.map((m) => {
       const src = faces[m], c = document.createElement("canvas"); c.width = src.image.width; c.height = src.image.height; const g = c.getContext("2d"); g.drawImage(src.image, 0, 0); g.save(); g.scale(c.width / 512, c.height / 512);
-      for (const id of ids) pieza(id).dibuja(g, onFace); g.restore();
+      for (const id of ids) pieza(id).dibuja(g, onFace, m); g.restore();
       const t = new THREE.CanvasTexture(c); for (const k of ["flipY", "colorSpace", "wrapS", "wrapT", "anisotropy", "offset", "repeat"]) if (t[k]?.copy) t[k].copy(src[k]); else t[k] = src[k]; return [m, t];
     }));
     marked.set(key, out); return out;
@@ -49,7 +49,14 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
   const inks = new Map(), tinta = (w) => { if (!inks.has(w)) { const m = ink.clone(); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(4)};`); }; m.customProgramCacheKey = () => `ropa${w}`; inks.set(w, m); } return inks.get(w); };
   const made = (id) => { if (!loaded.has(id)) { const g = new THREE.Group(); CODIGO[id]((geo, color, line) => { const m = new THREE.Mesh(geo, toon({ color: color === "jugador" ? "#ffffff" : color, side: THREE.DoubleSide })); if (color === "jugador") m.userData.jugador = true; m.castShadow = true; g.add(m); if (line) g.add(new THREE.Mesh(geo, tinta(line))); }); g.traverse((o) => (o.frustumCulled = false)); g.userData = { size: new THREE.Vector3() }; loaded.set(id, Promise.resolve(g)); } return loaded.get(id); };
   /** La misma ropa en otro color. */
-  const tonos = new Map(), tono = (c) => { if (!tonos.has(c)) tonos.set(c, toon({ vertexColors: true, color: c })); return tonos.get(c); };
+  const tonos = new Map(), tono = (c, lunares) => { const k = `${c}${lunares ?? ""}`; if (!tonos.has(k)) { const m = toon({ vertexColors: true, color: c }); if (lunares) conLunares(m, lunares); tonos.set(k, m); } return tonos.get(k); };
+  /** Círculos en la tela, alrededor de cada pierna (se quedan en su lugar aunque se mueva). */
+  function conLunares(m, color) {
+    m.onBeforeCompile = (s) => {
+      s.uniforms.lunar = { value: new THREE.Color(color) }; s.vertexShader = `varying vec3 vTela;\n${s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vTela = position;")}`;
+      s.fragmentShader = `varying vec3 vTela; uniform vec3 lunar;\n${s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n { float a = atan(vTela.z, abs(vTela.x) - .2) / 6.28319 * 8., y = vTela.y / .165, f = floor(y); a += mod(f, 2.) * .5; vec2 d = vec2(fract(a) - .5, fract(y) - .5) * vec2(.172, .165); diffuseColor.rgb = mix(diffuseColor.rgb, lunar, 1. - smoothstep(.05, .056, length(d))); }")}`;
+    }; m.customProgramCacheKey = () => `lunares${color}`;
+  }
   ink.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normalize(normal) * 0.036;"); };
   // Dónde quedan los pies parada: con eso el origen de cada una es el piso.
   const probe = clone(gltf.scene), pose = new THREE.AnimationMixer(probe); pose.clipAction(gltf.animations.find((a) => a.name === "stand")).play(); pose.setTime(0.01); probe.updateMatrixWorld(true);
@@ -83,13 +90,13 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     /** Pone la ropa: las mallas se prenden/apagan, lo pintado va a la cara y los modelos aparte se pegan a su hueso. */
     async function dress(ids) {
       const want = combina(ids), on = new Set(want); worn = want;
-      const dye = new Map(); for (const id of want) { const p = pieza(id); if (p.malla) { on.add(p.malla); dye.set(p.malla, p.tono); } }
-      for (const [id, list] of meshes) for (const m of list) { m.visible = on.has(id); if (m.material.vertexColors) m.material = dye.has(id) && !m.name.endsWith("_det") ? tono(dye.get(id)) : paint; }
+      const dye = new Map(); for (const id of want) { const p = pieza(id); if (p.malla) { on.add(p.malla); dye.set(p.malla, [p.tono, p.lunares]); } }
+      for (const [id, list] of meshes) for (const m of list) { m.visible = on.has(id); if (m.material.vertexColors) m.material = dye.has(id) && !m.name.endsWith("_det") ? tono(...dye.get(id)) : paint; }
       looks = facesWith(want.filter((id) => pieza(id).tipo === "dibujo"));
       for (const [id, objs] of extras) if (!on.has(id)) { objs.forEach((x) => x.removeFromParent()); extras.delete(id); }
       await Promise.all(want.map(async (id) => {
         const p = pieza(id); if ((p.tipo !== "pieza" && p.tipo !== "codigo") || extras.has(id)) return; const slot = []; extras.set(id, slot);
-        const got = await Promise.all(p.tipo === "codigo" ? [made(id).then((src) => [{ hueso: p.hueso, at: [0, 0, 0] }, src])] : (p.partes ?? [p]).map((q) => part(q).then((src) => [q, src])));
+        const got = await Promise.all(p.tipo === "codigo" ? (p.partes ?? [p]).map((q) => made(q.id).then((src) => [{ hueso: q.hueso, at: [0, 0, 0] }, src])) : (p.partes ?? [p]).map((q) => part(q).then((src) => [q, src])));
         if (extras.get(id) !== slot) return; // se la quitaron mientras bajaba
         // Se pega con ella en su pose de descanso (si no, la pieza queda chueca según la pose en que llegó). `at` = medidas del modelo.
         const saved = bonesList.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]), rp = root.position.clone(), rs = root.scale.clone();

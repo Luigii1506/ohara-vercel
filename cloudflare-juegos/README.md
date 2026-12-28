@@ -47,6 +47,7 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
    - `KEY`, `MIN`, `MAX`
    - `create(cuántos, seed, now, options)` → estado (JSON puro: si la sala se reinicia, sigue donde iba). `options` = lo que el dueño eligió
      en Studio → Juegos → Reglas
+     (`mantra` recibe además `options.lote` = las cartas con sus respuestas: las arma Ohara, quitarlo de `view`)
    - `move(state, seat, data, now)` → ¿valió la jugada? · `advance(state, now)` lo que pasa con el tiempo · `wakeAt(state)` cuándo despertar
    - `resume(state, now, pausedAt)` → seguir después de una pausa sin que nadie pierda por ella
    - `ligero(state, seat, data)` (opcional) → el pedacito que basta mandar cuando esa jugada fue solo caminar (`{ t: "v", d }`), o null = mandar todo.

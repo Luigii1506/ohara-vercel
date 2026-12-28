@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` (mesas de 2 a 4), `coliseo` | `espadas` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` (mesas de 2 a 4), `coliseo` | `espadas` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -1028,6 +1028,27 @@ funcionalidades extras… las mejores y más clásicas»): un toque de fuego y q
   practica solo mientras llegan los demás. Pruebas: `cloudflare-juegos/prueba-bombas.mjs`.
 - Probar: `/juegos/bombas/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&lag=160` = como con internet).
 
+### ⚡ El Mantra de Enel (`mantra`)
+
+Mesa de 2 a 4 en vivo (dueño 2026-12-27: «¿Qué carta es?… profesional, súper adictivo, competitivo, bien relacionado con One Piece»). Sobre el Arca Maxim,
+en plena tormenta, **Ohara chan de Enel** (gorro, orejas largas, aro de tambores, bastón; sin patillas) enseña una carta tapada que se va aclarando; los
+cuatro, con alitas de Skypiea, tocan quién es entre 4 nombres. Entrada de ~15 s: el Arca, Enel («Mi Mantra lo ve todo. ¿Y el tuyo?») y llega cada quien.
+
+- **Un solo toque por carta**: mientras antes, más puntos (1,000 → 200), +100 al primero y racha (+50…+200). Si fallas, te cae el rayo y esa carta ya no. La
+  última es dorada (vale doble). Empate en primer lugar = una carta más solo ellos (máx. 3); la decide el milisegundo.
+- Cuatro formas de aclararse (`MODOS`): la nube se despeja · de cerca a lejos · pedazo por pedazo · relámpagos. En 6 etapas (`ETAPAS`), iguales y a la misma hora para todos.
+- Reglas en Studio: Dificultad (`TIEMPO` 12 / 10 / 8.5 / 7 s por carta; también qué tan conocidos son los personajes y qué tanto se parecen los nombres) y
+  **cuántas cartas** (`options.mantra.cartas` 5 / 6 / 8). Con 6 dura ~1:45. Kamikaze como en las demás mesas.
+- **Las cartas salen solas del catálogo** (`lib/chests/mantra.ts`, región US): un personaje no se repite en la partida y sus otros nombres (`ALIAS`: Sogeking =
+  Usopp) nunca salen como opción mala. `FUERA` = grupos y animales. El dibujo se recorta donde no se ve nombre, código ni «SAMPLE»; al final sale la carta completa.
+- **Nadie sabe la respuesta antes de tiempo**: `mantraDeck` le manda a la sala las cartas con sus llaves y respuestas (`options.lote`, desde `rulesOf` de
+  `lib/chests/tables.ts`; NUNCA sale en `view`). El teléfono baja antes los dibujos CIFRADOS (`GET /api/juegos/mantra/<token>`, una llave por etapa) y la sala
+  suelta cada llave `VISTA` 400 ms antes. Así le sale a todos a la vez. Solo la prueba contra la computadora (`GET /api/juegos/mantra`) recibe todo.
+- `mantra-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-mantra.mjs`) · `mantra.js` = director, cámara, gente, podio · `arte.js` = descifrar y las 4
+  formas · `mundo.js` = Arca, nubes, marco, rayos, todo en código · `mantra-audio.js`. Trajes `enel` y `cielo` en `motor/ropa.js`.
+- Probar: `/juegos/mantra/index.html#prueba=1&d=2&n=6` (`&ver=1` = todos solos, `&ya=1` = sin entrada, `&a=@uno,@dos,@tres` = nombres). Las cartas las
+  da Ohara: necesita el servidor prendido.
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1042,7 +1063,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Nami). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

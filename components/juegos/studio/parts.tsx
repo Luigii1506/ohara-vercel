@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import { GAMES, GAME_KEYS, GAME_LEVELS, isTableGame, sizesOf, type GameKey, type GameLevel } from "@/lib/chests/rules";
 import { STUDIO_FOCUS, StudioChips, StudioSelect } from "@/components/studio/ui";
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils";
 /** Piezas que se repiten en los cajones de la sala. */
 
 /** Los juegos con su portada: tocar uno lo elige. */
-export function GamePick({ value, onChange }: { value: GameKey | null; onChange: (game: GameKey) => void }) {
+export function GamePick({ value, disabled, onChange }: { value: GameKey | null; disabled?: boolean; onChange: (game: GameKey) => void }) {
   return (
     <div role="radiogroup" aria-label="Juego" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
       {GAME_KEYS.map((game) => {
@@ -19,6 +20,7 @@ export function GamePick({ value, onChange }: { value: GameKey | null; onChange:
             type="button"
             role="radio"
             aria-checked={on}
+            disabled={disabled}
             onClick={() => onChange(game)}
             className={cn("relative flex flex-col overflow-hidden rounded-st-md border bg-st-surface text-left transition-colors", STUDIO_FOCUS, on ? "border-st-gold ring-[3px] ring-st-gold/20" : "border-st-border hover:border-st-subtle/40")}
           >
@@ -50,6 +52,17 @@ export function SizePick({ game, value, onChange }: { game: GameKey; value: numb
       <StudioChips label="Para cuántos" value={value} onChange={onChange} options={sizes.map((size) => ({ value: size, label: sizeLabel(size) }))} />
     </Group>
   );
+}
+
+/** Lo que se escribe se guarda al dejar de escribir. */
+export function useLater(value: string, saved: string, save: () => void) {
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(() => {
+    if (value === saved) return;
+    const timer = window.setTimeout(() => latest.current(), 700);
+    return () => window.clearTimeout(timer);
+  }, [value, saved]);
 }
 
 /** null = la que tiene en Juegos → Reglas. */

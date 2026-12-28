@@ -3,6 +3,7 @@
  *
  *   · Las mesas se llenan en orden con la fila. Nadie está amarrado a una mesa: si alguien se adelanta, todos se recorren un lugar.
  *   · `fixed` = lo puso el dueño a mano: ahí se queda y nadie más lo mueve.   · `out` = lo quitó de ESA mesa: pasa a la siguiente.
+ *   · `solo` = solo entra quien el dueño ponga: la fila no la llena.
  *   · Quien sigue en su mesa conserva su lugar (y su color).
  *   · En la fila alguien puede venir varias veces (una por ficha): nunca le tocan dos lugares en la misma mesa.
  */
@@ -12,6 +13,7 @@ export type Mesa = {
   now?: (number | null)[];
   fixed: number[];
   out: number[];
+  solo?: boolean;
 };
 
 export function repartir(mesas: Mesa[], line: number[], /** Se salió, pero su lugar lo espera mientras nadie más lo necesite. */ away: number[] = []): (number | null)[][] {
@@ -25,7 +27,7 @@ export function repartir(mesas: Mesa[], line: number[], /** Se salió, pero su l
   for (const id of fixedOf.flat()) use(id);
   return mesas.map((mesa, n) => {
     const chosen = [...fixedOf[n]];
-    for (let i = 0; i < left.length && chosen.length < mesa.size; ) {
+    for (let i = 0; !mesa.solo && i < left.length && chosen.length < mesa.size; ) {
       const id = left[i];
       if (chosen.includes(id) || mesa.out.includes(id)) i += 1;
       else {
@@ -34,7 +36,7 @@ export function repartir(mesas: Mesa[], line: number[], /** Se salió, pero su l
       }
     }
     for (const id of mesa.now ?? []) {
-      if (id === null || chosen.length >= mesa.size || !away.includes(id) || chosen.includes(id) || mesa.out.includes(id)) continue;
+      if (mesa.solo || id === null || chosen.length >= mesa.size || !away.includes(id) || chosen.includes(id) || mesa.out.includes(id)) continue;
       chosen.push(id);
     }
     const places: (number | null)[] = Array.from({ length: mesa.size }, (_, i) => {

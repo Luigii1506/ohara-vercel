@@ -4,9 +4,9 @@ import prisma from "@/lib/prisma";
 import { CLASICO, LIBRE, SALIDA, SALTO, replay } from "@/public/juegos/tren/tren-reglas.js";
 import { ChestError } from "@/lib/chests/errors";
 import { liveNow } from "@/lib/chests/onair";
-import { payPlays } from "@/lib/chests/pay";
+import { payPlays, soloBerries } from "@/lib/chests/pay";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
-import { FICHA_SOURCES, givesBerries, isPlayingNow, levelOf, normalizeCode, readBerries, type ChestSource, type PrizeCard } from "@/lib/chests/rules";
+import { FICHA_SOURCES, givesBerries, isPlayingNow, levelOf, normalizeCode, type ChestSource, type PrizeCard } from "@/lib/chests/rules";
 import { soloDone } from "@/lib/chests/sala";
 import { canStart, optionsOfPlay } from "@/lib/chests/tables";
 
@@ -69,11 +69,10 @@ const wonBy = async (playId: number) => (await prisma.gamePrize.count({ where: {
 
 async function view(play: ChestPlay, seat?: string) {
   const setup = play.setup ? readSetup(play.setup) : null;
-  const saved = await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { berries: true } });
   return {
     name: play.name,
     /** Berries que da esta partida como máximo, y los que ya dio (null = todavía no termina). */
-    tope: givesBerries(play.source) ? readBerries(saved?.berries).tren[0] : 0,
+    tope: givesBerries(play.source) ? (await soloBerries(play, "tren"))[0] : 0,
     paid: play.berries,
     status: play.status,
     setup: setup && { seed: setup.seed, level: setup.level, chances: setup.chances, v: setup.v ?? 1, dif: setup.dif ?? 3 },

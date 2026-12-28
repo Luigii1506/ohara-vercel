@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import type { SalaBoard } from "@/lib/chests/sala";
 
-/** Lo que se dijo al terminar algo; con `undo` sale «Deshacer». */
-export type SalaNotice = { text: string; undo?: Record<string, unknown> } | null;
+type Body = Record<string, unknown>;
+/** Lo que se dijo al terminar algo; con `undo` sale «Deshacer» y con `more`, otra cosa que suele seguir. */
+export type SalaNotice = { text: string; undo?: Body; more?: { label: string; body: Body; text: string; undo?: Body } } | null;
 
 /** Mientras haya mesas se mira seguido: quién entró y cómo va. */
 const BUSY_MS = 1500;
@@ -57,8 +58,8 @@ export function useSalaBoard() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  /** true = se pudo. */
-  const act = useCallback(async (body: Record<string, unknown>, done: SalaNotice = null) => {
+  /** Cómo quedó la sala; null = no se pudo. */
+  const act = useCallback(async (body: Body, done: SalaNotice = null) => {
     setBusy(true);
     turn.current += 1;
     try {
@@ -67,11 +68,11 @@ export function useSalaBoard() {
       if (sala) setBoard(sala);
       setError(null);
       setNotice(done);
-      return true;
+      return sala ?? true;
     } catch (e) {
       setNotice(null);
       setError(errorText(e));
-      return false;
+      return null;
     } finally {
       setBusy(false);
     }

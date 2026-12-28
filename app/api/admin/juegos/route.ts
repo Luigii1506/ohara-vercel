@@ -7,12 +7,12 @@ import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, take
 import { setNotice } from "@/lib/chests/notice";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
-import { addMesa, dropMesa, orderMesas, setMesa, setProduct } from "@/lib/chests/plan";
+import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
-import { closeSala, endMesa, mesaFirst, openSala, putIn, quickGame, salaBoard, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
-import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, tablePrize, testTable } from "@/lib/chests/tables";
+import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
 
 /**
  * Studio → Juegos y la Sala de En vivo (solo ADMIN, lo cuida middleware.ts).
@@ -23,10 +23,12 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *   GET ?taps=1&live=         → Dominó: cómo tocó cada quien, para revisar trampas (lib/chests/taps.ts); con &game=espadas, qué tan rápido reaccionó
  *   GET ?people=1&live=<id|all> · ?person=<cliente>                   → fichas de cada quien
  *   POST, casi todo contesta { ok } y las que mueven la sala, { sala }:
- *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { id, … } | mesa_drop { id } | mesa_order { ids }
- *     mesa_first { id } (↑) | put { ref, customerId } | out { ref, customerId, back } (ref = "t12" una que espera, o el id de la lista)
+ *     `ref` = "t12" (una mesa que espera) o el id de una de la lista.
+ *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
+ *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
+ *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
  *     quick { game, size, level, free, people } (juego rápido) | tiebreak { game, people }
- *     table_start | table_pause { stop } | table_end | table_prize { prizeId, add } | table_free { place } ← { id }
+ *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } | ficha_take { customerId } | ficha_back { ids } | product { name, on }
  *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | obs { playId, tableId, follow, sound, box }
@@ -72,18 +74,20 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   sala_open: openSala,
   sala_close: closeSala,
   mesa_add: async (body) => (await addMesa(body), syncSala()),
-  mesa_set: async (body) => (await setMesa(body.id, body), syncSala()),
-  mesa_drop: async (body) => (await dropMesa(body.id), syncSala()),
+  mesa_set: (body) => changeMesa(body.ref, body),
+  mesa_drop: (body) => removeMesa(body.ref),
+  mesa_back: async (body) => (await mesaBack(body.mesa, body.at), body.at === "now" ? mesaFirst((body.mesa as Body).id) : syncSala()),
+  mesa_prize: (body) => prizeFor(body.ref, body.prizeId, body.add === true),
   mesa_order: async (body) => (await orderMesas(body.ids), syncSala()),
   mesa_first: (body) => mesaFirst(body.id),
-  put: (body) => putIn(body.ref, body.customerId),
+  put: (body) => putIn(body.ref, body.customerId, { from: body.from, instead: body.instead, loose: body.loose }),
   out: (body) => takeOut(body.ref, body.customerId, body.back === true),
+  rest: (body) => restPerson(body.customerId, body.on === true),
   quick: quickGame,
   tiebreak: (body) => tiebreak(body.game, body.people),
   table_start: async (body) => (await startTable(body.id), syncSala()),
   table_pause: (body) => pauseTable(body.id, body.stop === true),
   table_end: (body) => endMesa(body.id),
-  table_prize: (body) => tablePrize(body.id, body.prizeId, body.add === true),
   table_free: (body) => freeSeat(body.id, body.place),
   notice: (body) => setNotice(body.show === true),
 };

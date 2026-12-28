@@ -7,7 +7,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, gameOf, isGameKey, hasKamikaze, isTableGame, playsAnytime, readOptions, tableHref, testName, withLevel, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, gameOf, isGameKey, hasKamikaze, isTableGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
@@ -47,25 +47,24 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
   return { berries: Array.isArray(table.berries) ? (table.berries as number[]) : [], prizes: prizes.map((p) => ({ name: p.name, image: p.imageUrl })) };
 }
 
-/** Lo que la sala le pasa al juego (create) y si empieza sola. «Empezar sola» es uno para todas las mesas. */
+/** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = (options: GameOptions, game: string): RoomRules => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
   const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "carta" || game === "bombas" ? options[game] : {}) };
   return { options: hasKamikaze(game) ? { ...own, sac: options.kamikaze[game] } : own, auto: options.dice.auto };
 };
-const currentRules = async (table: Pick<GameTable, "game" | "level">) => rulesOf(withOwnLevel(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table), table.game);
-/** La dificultad que se le puso solo a esta mesa. */
-const withOwnLevel = (options: GameOptions, table: Pick<GameTable, "game" | "level"> | null): GameOptions => {
-  if (!table || table.level === null || !isGameKey(table.game)) return options;
-  return withLevel(table.game, options, table.level as GameLevel);
-};
+type Ruled = Pick<GameTable, "game" | "level" | "own">;
+const currentRules = async (table: Ruled) => rulesOf(withOwn(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table), table.game);
+/** Con lo que se le cambió solo a esta mesa. */
+const withOwn = (options: GameOptions, table: Ruled | null): GameOptions =>
+  table && isGameKey(table.game) ? optionsOfMesa(table.game, options, table.level as GameLevel | null, readOwn(table.game, table.own)) : options;
 /** Cómo se juega la partida de un juego de una persona: lo de siempre o lo de su mesa. */
 export async function optionsOfPlay(play: { tableId: number | null }) {
   const [settings, table] = await Promise.all([
     prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }),
-    play.tableId ? prisma.gameTable.findUnique({ where: { id: play.tableId }, select: { game: true, level: true } }) : null,
+    play.tableId ? prisma.gameTable.findUnique({ where: { id: play.tableId }, select: { game: true, level: true, own: true } }) : null,
   ]);
-  return withOwnLevel(readOptions(settings?.options), table);
+  return withOwn(readOptions(settings?.options), table);
 }
 /** ¿Ya puede tocar «Jugar»? Cuando el dueño empezó su mesa; un link sin usuario, a cualquier hora. */
 export const canStart = async (play: { source: string; tableId: number | null }) =>
@@ -88,8 +87,15 @@ export async function arm(table: GameTable, seats: Seat[]) {
 
 /** Cambiaron las reglas en Studio: valen para la mesa que está esperando (la que ya empezó sigue con las suyas). */
 export async function applyOptions(options: GameOptions) {
-  const open = await prisma.gameTable.findMany({ where: { status: "WAITING" }, select: { key: true, game: true, level: true } });
-  for (const table of open) if (!isSolo(table)) await setRoomRules(table.key, rulesOf(withOwnLevel(options, table), table.game)).catch((error) => console.error("[juegos] reglas", error)); // al empezar se vuelven a mandar
+  const open = await prisma.gameTable.findMany({ where: { status: "WAITING" }, select: { key: true, game: true, level: true, own: true } });
+  for (const table of open) if (!isSolo(table)) await setRoomRules(table.key, rulesOf(withOwn(options, table), table.game)).catch((error) => console.error("[juegos] reglas", error)); // al empezar se vuelven a mandar
+}
+
+/** Cambiaron las reglas de una mesa que espera: se le dicen a su sala. Al empezar se vuelven a mandar. */
+export async function retell(table: GameTable) {
+  if (isSolo(table)) return;
+  await setRoomRules(table.key, await currentRules(table)).catch((error) => console.error("[juegos] reglas", error));
+  if (!table.test) await showStakes(table.key, await stakesOf(table)).catch(() => null);
 }
 
 // ─── Sentar gente ─────────────────────────────────────────────────────────

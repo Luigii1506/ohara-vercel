@@ -1,19 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Zap } from "lucide-react";
-import { ensurePerson, personHint, useFindPeople } from "@/components/customers/useFindPeople";
+import { Zap } from "lucide-react";
+import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
 import { GamePick, Group, LevelPick, SizePick, Switch } from "@/components/juegos/studio/parts";
-import { errorText, fichasLabel } from "@/components/juegos/studio/shared";
+import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
+import { errorText } from "@/components/juegos/studio/shared";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
-import { Avatar } from "@/components/live-stream/ui";
-import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
+import { StudioBanner, StudioButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
 import { sizesOf, type GameKey, type GameLevel } from "@/lib/chests/rules";
-import { foldName } from "@/lib/customers/names";
-import { cn } from "@/lib/utils";
-
-type Pick = { key: string; name: string; avatarUrl: string | null; customerId: number | null; hint: string; here: boolean; fichas: number };
 
 /**
  * Juego rápido (dueño 2026-12-27: «una persona de la mesa 4 ya se quiere ir y me pidió gastar su ficha en un juego de 1»): sale antes que las
@@ -29,12 +25,7 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
   const [picked, setPicked] = useState<Pick[]>([]);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
-  const { people } = useFindPeople(query, open && how === "pick");
-
-  const line = useMemo(
-    () => (board?.line ?? []).map((t): Pick => ({ key: `c${t.customerId}`, customerId: t.customerId, name: t.name, avatarUrl: t.avatarUrl, here: t.here === "here", fichas: t.fichas, hint: [fichasLabel(t.fichas), t.here === "here" ? "adentro" : "no ha llegado"].join(" · ") })).sort((a, b) => Number(b.here) - Number(a.here)),
-    [board],
-  );
+  const { line, found } = usePeople(board, query, open && how === "pick");
   const start = useMemo(() => line.find((p) => p.customerId === who) ?? null, [line, who]);
   useEffect(() => {
     if (!open) return;
@@ -59,14 +50,7 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
   };
   const toggle = (p: Pick) => setPicked((now) => (now.some((x) => x.key === p.key) ? now.filter((x) => x.key !== p.key) : max === 1 ? [p] : now.length < max ? [...now, p] : now));
 
-  // Escribiendo se busca a cualquiera; sin escribir, la fila.
-  const q = foldName(query.replace(/^@+/, "").trim());
-  const listed = q
-    ? [
-        ...line.filter((p) => foldName(p.name).includes(q)),
-        ...people.filter((p) => !line.some((l) => l.customerId === p.customerId)).slice(0, 8).map((p): Pick => ({ key: p.customerId ? `c${p.customerId}` : p.key, customerId: p.customerId ?? null, name: p.name, avatarUrl: p.avatarUrl, here: false, fichas: 0, hint: `sin fichas · ${personHint(p)}` })),
-      ]
-    : [...picked.filter((p) => !line.some((l) => l.key === p.key)), ...line];
+  const listed = found ?? [...picked.filter((p) => !line.some((l) => l.key === p.key)), ...line];
   const broke = spend ? picked.filter((p) => !p.fichas) : [];
   const few = how === "pick" && picked.length < min;
 
@@ -122,20 +106,9 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
           <ul className="flex flex-col gap-1">
             {listed.map((p) => {
               const on = picked.some((x) => x.key === p.key);
-              return (
-                <li key={p.key}>
-                  <button type="button" aria-pressed={on} disabled={!on && max > 1 && picked.length >= max} onClick={() => toggle(p)} className={cn("flex w-full items-center gap-3 rounded-st border px-3 py-2 text-left disabled:opacity-45", STUDIO_FOCUS, on ? "border-st-gold bg-st-gold-soft" : "border-transparent hover:bg-st-hover")}>
-                    <Avatar url={p.avatarUrl} name={p.name} size={32} />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-medium text-st-ink">@{p.name}</span>
-                      <span className={cn("truncate text-xs", p.here ? "text-st-ok-ink" : "text-st-subtle")}>{p.hint}</span>
-                    </span>
-                    {on ? <Check className="h-5 w-5 shrink-0 text-st-gold-ink" aria-hidden /> : null}
-                  </button>
-                </li>
-              );
+              return <PersonOption key={p.key} person={p} on={on} disabled={!on && max > 1 && picked.length >= max} onClick={() => toggle(p)} />;
             })}
-            {listed.length ? null : <li className="py-3 text-[13px] text-st-subtle">{q ? "Nadie con ese nombre." : "Todavía nadie tiene fichas. Búscalo por su usuario."}</li>}
+            {listed.length ? null : nobody(found !== null)}
           </ul>
         </div>
       )}

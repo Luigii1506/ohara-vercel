@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { GAME_LEVELS, isGameKey, productKey, sizesOf, type GameKey, type GameLevel } from "@/lib/chests/rules";
+import { GAME_LEVELS, isGameKey, productKey, readOwn, sizesOf, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 
 /**
  * Lo que el dueño deja listo antes de que entre la gente (dueño 2026-12-27; `ChestGameSettings.sala`): si la sala está abierta y la lista de
@@ -16,13 +16,18 @@ export type PlanMesa = {
   size: number;
   /** null = la dificultad de siempre. */
   level: GameLevel | null;
-  /** A quién puso y a quién quitó a mano (clientes). */
-  fixed: number[];
-  out: number[];
-};
+  /** Lo demás que tiene distinto a las reglas de siempre. */
+  own: MesaOwn;
+  /** Premios (`GamePrize`) apartados para su primer lugar. */
+  prizes: number[];
+} & Hand;
+/** A quién puso y a quién quitó a mano de una mesa (clientes). */
+export type Hand = { fixed: number[]; out: number[] };
 export type Sala = {
   open: boolean;
   mesas: PlanMesa[];
+  /** A quién sacó de la fila de juegos: conserva sus fichas y vuelve cuando el dueño lo regrese (o se cierre la sala). */
+  rest: number[];
   /** Productos que él prendió o apagó (`givesFicha`). */
   products: Record<string, boolean>;
 };
@@ -36,12 +41,12 @@ export const fitLevel = (game: GameKey, raw: unknown) => (GAME_LEVELS[game].some
 const readMesa = (raw: unknown): PlanMesa[] => {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (!isGameKey(r.game) || typeof r.id !== "string") return [];
-  return [{ id: r.id, game: r.game, size: fitSize(r.game, r.size), level: fitLevel(r.game, r.level), fixed: ids(r.fixed), out: ids(r.out) }];
+  return [{ id: r.id, game: r.game, size: fitSize(r.game, r.size), level: fitLevel(r.game, r.level), own: readOwn(r.game, r.own), prizes: ids(r.prizes), fixed: ids(r.fixed), out: ids(r.out) }];
 };
 function parse(raw: unknown): Sala {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const products = Object.entries((r.products && typeof r.products === "object" ? r.products : {}) as Record<string, unknown>).filter((e): e is [string, boolean] => typeof e[1] === "boolean");
-  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), products: Object.fromEntries(products) };
+  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), rest: ids(r.rest), products: Object.fromEntries(products) };
 }
 
 export const readSala = async () => parse((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { sala: true } }))?.sala);
@@ -57,7 +62,7 @@ export async function changeSala(change: (sala: Sala, tx: Prisma.TransactionClie
   });
 }
 
-const editMesa = (id: unknown, change: (mesa: PlanMesa) => PlanMesa) =>
+export const editMesa = (id: unknown, change: (mesa: PlanMesa) => PlanMesa) =>
   changeSala((sala) => {
     if (!sala.mesas.some((m) => m.id === id)) throw new ChestError("Esa mesa ya no está en la lista.");
     return { ...sala, mesas: sala.mesas.map((m) => (m.id === id ? change(m) : m)) };
@@ -65,37 +70,69 @@ const editMesa = (id: unknown, change: (mesa: PlanMesa) => PlanMesa) =>
 
 export const newMesa = (raw: { game?: unknown; size?: unknown; level?: unknown }): PlanMesa => {
   if (!isGameKey(raw.game)) throw new ChestError("Elige el juego.");
-  return { id: randomUUID().slice(0, 8), game: raw.game, size: fitSize(raw.game, raw.size), level: fitLevel(raw.game, raw.level), fixed: [], out: [] };
+  return { id: randomUUID().slice(0, 8), game: raw.game, size: fitSize(raw.game, raw.size), level: fitLevel(raw.game, raw.level), own: {}, prizes: [], fixed: [], out: [] };
 };
 export const addMesa = (raw: { game?: unknown; size?: unknown; level?: unknown }) =>
   changeSala((sala) => {
     if (sala.mesas.length >= MAX_MESAS) throw new ChestError(`Máximo ${MAX_MESAS} mesas en la lista.`);
     return { ...sala, mesas: [...sala.mesas, newMesa(raw)] };
   });
-export const setMesa = (id: unknown, raw: { game?: unknown; size?: unknown; level?: unknown }) =>
-  editMesa(id, (m) => {
-    const game = isGameKey(raw.game) ? raw.game : m.game;
-    return { ...m, game, size: fitSize(game, raw.size ?? m.size), level: raw.level === undefined && game === m.game ? m.level : fitLevel(game, raw.level) };
+/** Cambiar cualquier cosa de una mesa. Con otro juego empieza con las reglas de siempre de ese juego; su gente y su premio se quedan. */
+export type MesaChange = { game?: unknown; size?: unknown; level?: unknown; own?: unknown };
+export const changed = <T extends Pick<PlanMesa, "game" | "size" | "level" | "own">>(m: T, raw: MesaChange): T => {
+  const game = isGameKey(raw.game) ? raw.game : m.game;
+  const same = game === m.game;
+  return {
+    ...m,
+    game,
+    size: fitSize(game, raw.size ?? (same ? m.size : undefined)),
+    level: raw.level === undefined ? (same ? m.level : null) : fitLevel(game, raw.level),
+    own: raw.own === undefined ? (same ? m.own : m.own.manual ? { manual: true } : {}) : readOwn(game, raw.own),
+  };
+};
+export const setMesa = (id: unknown, raw: MesaChange) => editMesa(id, (m) => changed(m, raw));
+export const dropMesa = (id: unknown) =>
+  changeSala(async (sala, tx) => {
+    await freePrizes(tx, sala.mesas.find((m) => m.id === id)?.prizes ?? []);
+    return { ...sala, mesas: sala.mesas.filter((m) => m.id !== id) };
   });
-export const dropMesa = (id: unknown) => changeSala((sala) => ({ ...sala, mesas: sala.mesas.filter((m) => m.id !== id) }));
+/** «Deshacer» de quitarla: regresa a su lugar como estaba. */
+export const mesaBack = (raw: unknown, at: unknown) =>
+  changeSala(async (sala, tx) => {
+    const [mesa] = readMesa(raw);
+    if (!mesa || sala.mesas.some((m) => m.id === mesa.id)) return sala;
+    if (sala.mesas.length >= MAX_MESAS) throw new ChestError(`Máximo ${MAX_MESAS} mesas en la lista.`);
+    const next = { ...mesa, prizes: await holdPrizes(tx, mesa.prizes) };
+    const place = Math.min(sala.mesas.length, Math.max(0, Math.floor(Number(at)) || 0));
+    return { ...sala, mesas: [...sala.mesas.slice(0, place), next, ...sala.mesas.slice(place)] };
+  });
+
+/** Los premios de una mesa que todavía no se llena quedan apartados: nadie más los puede ganar ni elegir. Regresa los que sí se pudieron. */
+export async function holdPrizes(tx: Prisma.TransactionClient, prizes: number[]) {
+  const held: number[] = [];
+  for (const id of prizes) if ((await tx.gamePrize.updateMany({ where: { id, status: "AVAILABLE" }, data: { status: "HELD" } })).count) held.push(id);
+  return held;
+}
+export const freePrizes = (tx: Prisma.TransactionClient, prizes: number[]) => tx.gamePrize.updateMany({ where: { id: { in: prizes }, status: "HELD", tableId: null, playId: null }, data: { status: "AVAILABLE" } });
+export const mesaPrize = (id: unknown, rawPrize: unknown, add: boolean) =>
+  changeSala(async (sala, tx) => {
+    const mesa = sala.mesas.find((m) => m.id === id);
+    if (!mesa) throw new ChestError("Esa mesa ya no está en la lista.");
+    const prize = Math.floor(Number(rawPrize)) || 0;
+    if (add && !(await holdPrizes(tx, [prize])).length) throw new ChestError("Ese premio ya no está libre.");
+    if (!add) await freePrizes(tx, mesa.prizes.filter((x) => x === prize));
+    return { ...sala, mesas: sala.mesas.map((m) => (m === mesa ? { ...m, prizes: add ? [...m.prizes, prize] : m.prizes.filter((x) => x !== prize) } : m)) };
+  });
 export const orderMesas = (order: unknown) =>
   changeSala((sala) => {
     const at = (m: PlanMesa) => (Array.isArray(order) ? order.indexOf(m.id) : -1);
     return { ...sala, mesas: [...sala.mesas].sort((a, b) => (at(a) < 0 ? 99 : at(a)) - (at(b) < 0 ? 99 : at(b))) };
   });
 
-/** Poner a alguien a mano en una mesa que sigue: deja de estar puesto en las demás. */
-export const fixInMesa = (id: unknown, customerId: number) =>
-  changeSala((sala) => {
-    const mesa = sala.mesas.find((m) => m.id === id);
-    if (!mesa) throw new ChestError("Esa mesa ya no está en la lista.");
-    if (mesa.fixed.filter((x) => x !== customerId).length >= mesa.size) throw new ChestError("Esa mesa ya está llena de personas que pusiste tú.");
-    return { ...sala, mesas: sala.mesas.map((m) => ({ ...m, fixed: m.id === id ? [...m.fixed.filter((x) => x !== customerId), customerId] : m.fixed.filter((x) => x !== customerId), out: m.id === id ? m.out.filter((x) => x !== customerId) : m.out })) };
-  });
-export const outOfMesa = (id: unknown, customerId: number, back = false) =>
-  editMesa(id, (m) => ({ ...m, fixed: m.fixed.filter((x) => x !== customerId), out: back ? m.out.filter((x) => x !== customerId) : Array.from(new Set([...m.out, customerId])) }));
-/** Ya no está puesto a mano en ninguna de las que siguen. */
-export const unfix = (customerId: number) => changeSala((sala) => ({ ...sala, mesas: sala.mesas.map((m) => ({ ...m, fixed: m.fixed.filter((x) => x !== customerId) })) }));
+// Lo que se hace a mano con la gente de una mesa.
+export const pin = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: [...h.fixed.filter((x) => x !== id), id], out: h.out.filter((x) => x !== id) });
+export const unpin = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: h.fixed.filter((x) => x !== id) });
+export const kick = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: h.fixed.filter((x) => x !== id), out: [...h.out.filter((x) => x !== id), id] });
 
 export const setProduct = (name: unknown, on: boolean) =>
   changeSala((sala) => {

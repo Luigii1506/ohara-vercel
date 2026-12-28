@@ -13,7 +13,6 @@ export function PrizeThumb({ src }: { src: string | null }) {
 
 /** Elegir uno de los premios que ya están en Studio → Juegos → Premios: para una mesa o para quien ganó el live. */
 export function PrizePicker({ title, stock, busy, onPick, onClose }: { title: string | null; stock: PrizeGroup[]; busy: boolean; onPick: (prizeId: number) => void; onClose: () => void }) {
-  const free = stock.filter((g) => g.free.length);
   return (
     <BaseDrawer isOpen={title !== null} onClose={onClose} desktopModal desktopMaxWidth="max-w-lg">
       <div className="flex max-h-[80vh] flex-col gap-3 overflow-y-auto p-5">
@@ -23,34 +22,39 @@ export function PrizePicker({ title, stock, busy, onPick, onClose }: { title: st
             <X className="h-4 w-4" />
           </StudioIconButton>
         </div>
-        {free.length ? (
-          <ul className="divide-y divide-st-border-soft">
-            {free.map((group) => (
-              <li key={group.key} className="flex items-center gap-3 py-2.5">
-                <PrizeThumb src={group.card.image} />
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium text-st-ink">{group.card.name}</span>
-                  <span className="text-xs text-st-subtle">{[group.card.code, `${group.free.length} libre${group.free.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</span>
-                </div>
-                <StudioButton size="sm" disabled={busy} onClick={() => onPick(group.free[0])}>
-                  Elegir
-                </StudioButton>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <StudioEmpty
-            icon={Gift}
-            title="No hay premios libres"
-            description="Agrega cartas o productos primero."
-            action={
-              <Link href="/studio/juegos/todos?ver=premios" className="font-semibold text-st-ink underline underline-offset-2">
-                Ir a Premios
-              </Link>
-            }
-          />
-        )}
+        <PrizeList stock={stock} busy={busy} onPick={onPick} />
       </div>
     </BaseDrawer>
+  );
+}
+
+export function PrizeList({ stock, busy, onPick }: { stock: PrizeGroup[]; busy: boolean; onPick: (prizeId: number) => void }) {
+  const free = stock.filter((g) => g.free.length);
+  return free.length ? (
+    <ul className="divide-y divide-st-border-soft">
+      {free.map((group) => (
+        <li key={group.key} className="flex items-center gap-3 py-2.5">
+          <PrizeThumb src={group.card.image} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium text-st-ink">{group.card.name}</span>
+            <span className="text-xs text-st-subtle">{[group.card.code, `${group.free.length} libre${group.free.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</span>
+          </div>
+          <StudioButton size="sm" disabled={busy} onClick={() => onPick(group.free[0])}>
+            Elegir
+          </StudioButton>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <StudioEmpty
+      icon={Gift}
+      title="No hay premios libres"
+      description="Agrega cartas o productos primero."
+      action={
+        <Link href="/studio/juegos/todos?ver=premios" className="font-semibold text-st-ink underline underline-offset-2">
+          Ir a Premios
+        </Link>
+      }
+    />
   );
 }

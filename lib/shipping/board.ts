@@ -12,6 +12,9 @@ import { shippingForCustomers, snapshotAddress } from "./salesShipping";
 import { foldColonia, matchColonia, suggestColonias, typoColonia, type ColoniaSuggestion } from "./colonia";
 import { addressPrint, chosenAddress, choiceOf, ownerAddressOf, palmstreetFirst, palmstreetNotes, type AddressChoice } from "./merge";
 import { explainMissing, missingSummary, type AddressIssue } from "./addressDoctor";
+import { coloniaChecks, currentCheck } from "./coloniaChecks";
+import { coloniaInputKey, type ColoniaCheckView } from "./coloniaEvidence";
+import { findColonia } from "./coloniaFinder";
 
 /**
  * Pedidos → Envíos: el flujo de «Preparar órdenes» de Skydropx, con J&T.
@@ -415,6 +418,8 @@ export type GuideDirectoryRow = {
   avatarUrl: string | null;
   palmstreet: { buyerKey: string; username: string; userId: string | null } | null;
   destination: BoardDestination;
+  /** La colonia que buscó Ohara para esta dirección (qué encontró y con qué certeza); null = no se ha buscado. */
+  colonia: ColoniaCheckView | null;
   /**
    * Por enviar (dueño 2026-12-20): SOLO cartas de Mystery y Carpeta que aún no se envían (lo de Empaque), estén o no
    * en una guía a medias. Lo que compran en el stream no cuenta.
@@ -445,6 +450,7 @@ export async function loadGuideDirectory() {
       })
     : [];
   const historyBy = new Map(history.map((h) => [h.buyerKey, h]));
+  const checks = await coloniaChecks();
 
   const rows: GuideDirectoryRow[] = buyers.map((buyer) => {
     const todo = todoBy.get(buyer.customerId);
@@ -460,12 +466,15 @@ export async function loadGuideDirectory() {
       lastOrder = Math.max(lastOrder, h._max.orderedAt?.getTime() ?? 0);
     }
     if (todo) lastOrder = Math.max(lastOrder, Date.parse(todo.newestAt));
+    const palmstreet = psOf(buyer);
+    const destination = todo?.destination ?? destinations.get(buyer.customerId) ?? destinationOf(null, null, null);
     return {
       customerId: buyer.customerId,
       name: buyer.name,
       avatarUrl: buyer.avatarUrl,
-      palmstreet: psOf(buyer),
-      destination: todo?.destination ?? destinations.get(buyer.customerId) ?? destinationOf(null, null, null),
+      palmstreet,
+      destination,
+      colonia: palmstreet ? currentCheck(checks.get(palmstreet.buyerKey), destination) : null,
       pending: { count: unpackedOf(unsent), totalMxn: unsent.reduce((sum, s) => sum + (s.amountMxn ?? 0), 0) },
       orders: Math.max(orders, todo?.sales.length ?? 0),
       lastOrderAt: lastOrder ? new Date(lastOrder).toISOString() : null,
@@ -510,6 +519,8 @@ export type AddressDoctor = {
   use: AddressOptionKey;
   /** Elegiste otra y después Palmstreet cambió la suya: se avisa, no se cambia sola. */
   palmstreetChanged: boolean;
+  /** La colonia que buscó Ohara, con su evidencia. */
+  coloniaCheck: ColoniaCheckView | null;
   /** Capa 2: lo probable, que el dueño confirma con un clic (nunca se aplica solo). */
   suggestions: {
     /** Colonias oficiales que se parecen a lo que escribió. */
@@ -635,6 +646,8 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
 
   // ─── Sus direcciones (una para la guía) ─────────────────────────────────
   const owner = ownerAddressOf(savedRow?.ownerAddress);
+  const coloniaCheck = ps ? currentCheck((await coloniaChecks([ps.buyerKey])).get(ps.buyerKey), destination) : null;
+  const byOhara = use === "owner" && (coloniaCheck?.status === "auto" || coloniaCheck?.status === "accepted");
   const auto = fromPs ? palmstreetFirst(fromPs, saved ? { ...saved, useAddress: null } : null, use === "palmstreet" ? colonias : []) : null;
   const candidates: AddressOption[] = [
     ...(auto && snap ? [{ key: "palmstreet" as const, address: auto, at: snap.seenAt.toISOString(), note: "La de su pedido. Se actualiza sola cuando la cambia allá." }] : []),
@@ -646,7 +659,7 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
           note: savedRow.verifiedBy === "owner" ? "Guardada en Ohara (la corregiste tú)." : "La que llenó en su link o el formulario.",
         }]
       : []),
-    ...(owner && saved ? [{ key: "owner" as const, address: chosenAddress({ ...saved, useAddress: "owner" }, fromPs) ?? owner, at: savedRow?.updatedAt.toISOString() ?? null, note: "Escrita a mano en Ohara." }] : []),
+    ...(owner && saved ? [{ key: "owner" as const, address: chosenAddress({ ...saved, useAddress: "owner" }, fromPs) ?? owner, at: savedRow?.updatedAt.toISOString() ?? null, note: byOhara ? "Su misma dirección, con la colonia que encontró Ohara." : "Escrita a mano en Ohara." }] : []),
   ];
   // Sin repetir: si dos dicen lo mismo se queda la que está en uso (o la primera).
   const options: AddressOption[] = [];
@@ -664,6 +677,7 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
     options,
     use,
     palmstreetChanged,
+    coloniaCheck,
     suggestions,
     issues: destination.review ? [] : explainMissing(destination.address, destination.missing, { fromPalmstreet: destination.source !== "manual" && Boolean(fromPs) }),
     fromPalmstreet: fromPs && snap ? { ...fromPs, rawStreet: snap.street, rawLine2: snap.line2, seenAt: snap.seenAt.toISOString() } : null,
@@ -787,6 +801,132 @@ export async function chooseCustomerAddress(input: { customerId: unknown; use: u
     await prisma.shippingAddress.update({ where, data: { useAddress: "owner", useChosenPs: psPrint, ...REVIEWED } });
   }
   return { ok: true, doctor: await loadAddressDoctor(before.customerId) };
+}
+
+// ─── La colonia que falta (lib/shipping/coloniaFinder.ts) ───────────────────
+
+/** Máximo por pedido: cada una tarda ~15–30 s (la página manda las siguientes sola). */
+const COLONIA_BATCH = 4;
+
+/**
+ * Pone la colonia como «La que escribiste tú» (dueño 2026-12-28): la de Palmstreet y la que llenó quedan intactas. Nombre,
+ * teléfono y correo van vacíos para que sigan saliendo de las otras (si después da otro teléfono, se usa ese).
+ */
+async function applyColonia(doctor: AddressDoctor, colonia: string) {
+  const ps = doctor.palmstreet;
+  const address = doctor.destination.address;
+  if (!ps || !address) throw new BoardError("No tiene dirección que completar.");
+  const where = { platform_buyerKey: { platform: PLATFORM, buyerKey: ps.buyerKey } };
+  const row =
+    (await prisma.shippingAddress.findUnique({ where })) ??
+    (await upsertAddress({ username: ps.username, userId: ps.userId }, { ...address, colonia: "" }, "owner"));
+  const next: AddressInput = { ...address, colonia };
+  const owner = { ...next, recipientName: "", phone: "", email: null, useAddress: undefined, ownerAddress: undefined, fixesPalmstreetCp: undefined };
+  await prisma.shippingAddress.update({
+    where,
+    data: { ownerAddress: owner as unknown as Prisma.InputJsonValue, useAddress: "owner", useChosenPs: addressPrint(doctor.fromPalmstreet) },
+  });
+  return {
+    appliedPrint: addressPrint(ownerAddressOf(owner)),
+    previous: { useAddress: row.useAddress, useChosenPs: row.useChosenPs, ownerAddress: row.ownerAddress } as unknown as Prisma.InputJsonValue,
+  };
+}
+
+/** Lo que se busca de un cliente; null = no le falta la colonia o no se puede (sin dirección, en revisión). */
+export async function coloniaQuestion(customerId: number) {
+  const { destination, palmstreet: ps, fromPalmstreet } = await loadAddressDoctor(customerId);
+  const address = destination.address;
+  if (!ps || !address || destination.review || !destination.missing.includes("colonia")) return null;
+  const [buyer] = await buyersOf([customerId]);
+  return {
+    ps,
+    address,
+    question: {
+      buyerKeys: buyer.identities.filter((i) => i.kind === "ps").map((i) => i.key.slice(3)),
+      recipientName: address.recipientName,
+      street: address.street,
+      postalCode: address.postalCode,
+      hints: [fromPalmstreet?.rawLine2, address.colonia, address.references, ...address.street.split(",").slice(1)].filter((t): t is string => Boolean(t)),
+    },
+  };
+}
+
+/**
+ * Busca la colonia de estos clientes y pone SOLO las de certeza alta; las demás quedan con su evidencia para que el dueño
+ * decida. No toca a quien ya tiene colonia, a quien está en revisión ni la que el dueño quitó.
+ */
+export async function findMissingColonias(rawIds: unknown) {
+  const ids = Array.from(new Set((Array.isArray(rawIds) ? rawIds : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))).slice(0, COLONIA_BATCH);
+  if (!ids.length) throw new BoardError("Elige a quién buscarle la colonia.");
+  const results = await Promise.all(
+    ids.map(async (customerId): Promise<{ customerId: number; status: string }> => {
+      const asked = await coloniaQuestion(customerId);
+      if (!asked) return { customerId, status: "skipped" };
+      const { ps, address, question } = asked;
+      const where = { platform_buyerKey: { platform: PLATFORM, buyerKey: ps.buyerKey } };
+      const inputKey = coloniaInputKey(address);
+      const old = await prisma.addressColoniaCheck.findUnique({ where });
+      if (old?.status === "undone" && old.inputKey === inputKey) return { customerId, status: "skipped" };
+      const found = await findColonia(question);
+      // Tardó: si mientras tanto cambió su dirección o ya tiene colonia, no se pisa.
+      const now = await loadAddressDoctor(customerId);
+      const still = now.destination.address;
+      if (!still || now.destination.review || coloniaInputKey(still) !== inputKey || !now.destination.missing.includes("colonia")) return { customerId, status: "skipped" };
+      const auto = found.confidence === "high" && Boolean(found.colonia);
+      const applied = auto ? await applyColonia(now, found.colonia!) : null;
+      const status = auto ? "auto" : found.colonia ? "review" : "unknown";
+      const data = {
+        inputKey,
+        status,
+        confidence: found.confidence,
+        colonia: found.colonia,
+        alternatives: found.alternatives,
+        reason: found.reason,
+        sources: found.evidence as unknown as Prisma.InputJsonValue,
+        appliedPrint: applied?.appliedPrint ?? null,
+        previous: applied?.previous ?? Prisma.DbNull,
+      };
+      await prisma.addressColoniaCheck.upsert({ where, create: { platform: PLATFORM, buyerKey: ps.buyerKey, ...data }, update: data });
+      return { customerId, status };
+    })
+  ).catch((error: unknown) => {
+    console.error("[colonias]", error);
+    const text = error instanceof Error ? error.message : "";
+    throw new BoardError(/credits|402/i.test(text) ? "Gemini se quedó sin saldo." : /429|quota/i.test(text) ? "Gemini pidió esperar un momento: inténtalo en un minuto." : "Gemini no contestó: inténtalo otra vez.");
+  });
+  return { results };
+}
+
+/** El dueño acepta la propuesta (o elige otra de la lista del C.P.). */
+export async function acceptColonia(input: { customerId: unknown; colonia: unknown }) {
+  const doctor = await loadAddressDoctor(input.customerId);
+  const colonia = matchColonia(doctor.colonias, String(input.colonia ?? ""));
+  if (!colonia || !doctor.palmstreet || !doctor.destination.address) throw new BoardError("Esa colonia no es de su C.P.");
+  const where = { platform_buyerKey: { platform: PLATFORM, buyerKey: doctor.palmstreet.buyerKey } };
+  const check = await prisma.addressColoniaCheck.findUnique({ where });
+  if (!check || check.inputKey !== coloniaInputKey(doctor.destination.address)) throw new BoardError("Su dirección cambió: vuelve a buscar su colonia.");
+  const applied = await applyColonia(doctor, colonia);
+  await prisma.addressColoniaCheck.update({ where, data: { status: "accepted", colonia, ...applied } });
+  return { ok: true as const, doctor: await loadAddressDoctor(doctor.customerId) };
+}
+
+/** «Deshacer»: regresa lo que había y no se vuelve a poner sola. */
+export async function undoColonia(customerId: unknown) {
+  const doctor = await loadAddressDoctor(customerId);
+  if (!doctor.palmstreet || !doctor.coloniaCheck) throw new BoardError("No hay nada que deshacer.");
+  const where = { platform_buyerKey: { platform: PLATFORM, buyerKey: doctor.palmstreet.buyerKey } };
+  const [check, row] = await Promise.all([prisma.addressColoniaCheck.findUnique({ where }), prisma.shippingAddress.findUnique({ where })]);
+  if (!check || !row || (check.status !== "auto" && check.status !== "accepted")) throw new BoardError("No hay nada que deshacer.");
+  if (row.useAddress !== "owner" || addressPrint(ownerAddressOf(row.ownerAddress)) !== check.appliedPrint) throw new BoardError("Ya la editaste después: cámbiala en «Sus direcciones».");
+  const before = (check.previous ?? {}) as { useAddress?: string | null; useChosenPs?: string | null; ownerAddress?: Prisma.JsonValue };
+  await prisma.$transaction([
+    prisma.shippingAddress.update({
+      where,
+      data: { useAddress: before.useAddress ?? null, useChosenPs: before.useChosenPs ?? null, ownerAddress: (before.ownerAddress as Prisma.InputJsonValue) ?? Prisma.DbNull },
+    }),
+    prisma.addressColoniaCheck.update({ where, data: { status: "undone", appliedPrint: null, previous: Prisma.DbNull } }),
+  ]);
+  return { ok: true as const, doctor: await loadAddressDoctor(doctor.customerId) };
 }
 
 /**

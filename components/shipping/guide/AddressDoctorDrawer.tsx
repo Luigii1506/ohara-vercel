@@ -7,6 +7,7 @@ import { StudioBanner, StudioButton, StudioInput } from "@/components/studio/ui"
 import { Drawer, Section, shortDate } from "@/components/shipping/board/ShippingBoardClient";
 import { AddressFields, toDraft, type AddressDraft } from "@/components/shipping/AddressFields";
 import { AddressChooser, OPTION_LABEL } from "@/components/shipping/guide/AddressChooser";
+import { ColoniaEvidenceCard } from "@/components/shipping/guide/ColoniaEvidenceCard";
 import type { AddressFieldErrors, AddressInput } from "@/lib/shipping/address";
 import { houseNumber, streetProblem } from "@/lib/shipping/addressDoctor";
 import type { AddressDoctor } from "@/lib/shipping/board";
@@ -268,6 +269,19 @@ export function AddressDoctorDrawer({
               </div>
             ) : null}
           </Section>
+
+          {doctor.coloniaCheck || (doctor.palmstreet && !doctor.destination.review && address && !streetIssue && doctor.destination.missing.includes("colonia")) ? (
+            <Section title="Colonia que buscó Ohara">
+              <ColoniaEvidenceCard
+                customerId={customerId}
+                check={doctor.coloniaCheck}
+                onChanged={(next) => {
+                  take(next);
+                  onSaved();
+                }}
+              />
+            </Section>
+          ) : null}
 
           <Section title="Sus direcciones">
             <AddressChooser

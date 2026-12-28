@@ -2054,6 +2054,19 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     formularios del comprador (/envio, link personal, `AddressFields officialOnly`) ya NO dejan escribirla y el servidor
     (`officialColonia` en `lib/shipping/links.ts`) rechaza la que no es de su C.P.; solo se escribe si el C.P. no está en el
     catálogo. El panel del dueño sí puede escribirla. `/api/envio/cp/<cp>` es dinámica (CDN 1 día).
+  - **La colonia que falta, con IA** (dueño 2026-12-28: «solo cambiaremos las certezas altas… dejar evidencia»; casi nadie la escribe en
+    Palmstreet): Generar guía → «Buscar colonias (N)» (de 4 en 4, `op: find_colonias`) o en «Corregir». `lib/shipping/coloniaFinder.ts` busca en orden:
+    envíos por Skydropx a esa persona en ese C.P. (`PastDelivery`) y sus guías de J&T a esa calle (sin gastar IA) → Gemini en Google Maps Y en Google,
+    cada una con sus fuentes, y otra lectura elige de la lista OFICIAL del C.P. solo con lo que encontró (`searchWithGemini` en `lib/ai/json.ts`: en JSON
+    Gemini no da las fuentes, por eso son dos pasos). A Gemini va calle, C.P., municipio y lo que escribió de colonia; NUNCA nombre, usuario ni teléfono.
+    - **La certeza no la dice la IA** (sola, «segura» falla 1 de cada 10), la decide `decideColonia` (`coloniaEvidence.ts`, puro): **alta** = ya le
+      enviamos ahí, o Maps y Google coinciden, los dos seguros y con fuentes (medido: 26 de 27), o coinciden y es la que escribió → se pone sola · **media** = coinciden con dudas, o choca
+      con lo que escribió → «¿Es Col. X?» y el dueño la acepta · **baja** = no se toca. El C.P. nunca se cambia.
+    - Se guarda como «La que escribiste tú» (`ownerAddress`, `useAddress: "owner"`, sin nombre ni teléfono para que sigan saliendo de las otras). Si el
+      comprador cambia su dirección (Palmstreet, link o /envio) se suelta sola (`releaseColonia`), salvo que el dueño la haya editado después.
+    - **Evidencia** (`AddressColoniaCheck`, una por comprador; vale mientras no cambien calle y C.P.): etiqueta azul «Completa · colonia puesta por IA»,
+      filtros «Colonia puesta por IA · por confirmar · sin certeza» y, en «Corregir», qué dijo cada fuente con sus links + «Deshacer» (no se vuelve a
+      poner sola). Envíos de Skydropx: `npm run shipping:import-deliveries -- --file=…` (`nombre|C.P.|colonia`; el archivo nunca al repo).
   - **Estado y ciudad automáticos** (dueño 2026-12-21: «evitar errores»; `lib/shipping/states.ts` puro + `places.ts`): en los
     formularios del comprador (`AddressFields officialOnly`) NO se escriben: con C.P. del catálogo salen solos («Ciudad y
     estado», `cityOf`: la ciudad o, en CDMX, la alcaldía); con C.P. que no está se eligen de listas (32 estados →

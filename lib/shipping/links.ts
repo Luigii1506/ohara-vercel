@@ -10,6 +10,7 @@ import { lookupPostalCode, matchColonia } from "./postal";
 import { chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
 import { officialPlace } from "./places";
 import { cityOf } from "./states";
+import { releaseColonia } from "./coloniaChecks";
 
 /**
  * Cómo llega la dirección de cada comprador:
@@ -73,6 +74,8 @@ export async function upsertAddress(
     : verifiedBy === "owner"
       ? { pendingReview: false, previous: Prisma.DbNull }
       : {};
+  // El comprador escribió: lo suyo manda sobre la colonia que Ohara había puesto sola.
+  if (verifiedBy !== "owner") await releaseColonia(buyerKey);
   return prisma.shippingAddress.upsert({
     where: { platform_buyerKey: { platform: PLATFORM, buyerKey } },
     create: { platform: PLATFORM, buyerKey, username, userId: buyer.userId, verifiedBy, ...addressData(address), ...reviewData },

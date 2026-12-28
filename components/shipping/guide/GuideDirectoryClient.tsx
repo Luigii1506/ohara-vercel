@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, MapPin, RefreshCw, Send, Truck, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Loader2, MapPin, RefreshCw, Send, Sparkles, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBadge,
@@ -34,7 +34,7 @@ import {
 } from "@/components/shipping/extensionBridge";
 import type { JtGuidePayload } from "@/lib/shipping/address";
 import type { BoardDestination, GuideDirectory, GuideDirectoryRow } from "@/lib/shipping/board";
-import { missingSummary } from "@/lib/shipping/addressDoctor";
+import { missingSummary, streetProblem } from "@/lib/shipping/addressDoctor";
 import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDrawer";
 
 /**
@@ -46,7 +46,7 @@ import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDr
  */
 
 const API = "/api/admin/shipping/board";
-type Filter = "all" | "ready" | "missing" | "none" | "pending";
+type Filter = "all" | "ready" | "missing" | "none" | "pending" | "colonia_ai" | "colonia_review" | "colonia_unknown";
 type Panel = { kind: "shipment"; id: number } | { kind: "address"; customerId: number } | null;
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -59,8 +59,21 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 const missingText = (d: BoardDestination) => (d.address ? missingSummary(d.missing, d.address) : "toda la dirección");
 
 const ready = (d: BoardDestination) => Boolean(d.address) && !d.missing.length && !d.review;
-const filterOf = (row: GuideDirectoryRow): Exclude<Filter, "all" | "pending"> =>
+const filterOf = (row: GuideDirectoryRow): "ready" | "missing" | "none" =>
   ready(row.destination) ? "ready" : row.destination.address ? "missing" : "none";
+
+/** La colonia que buscó Ohara (lib/shipping/coloniaFinder.ts): puesta · por confirmar · sin certeza. */
+const coloniaFilterOf = (row: GuideDirectoryRow): "colonia_ai" | "colonia_review" | "colonia_unknown" | null => {
+  const status = row.colonia?.status;
+  if (status === "auto" || status === "accepted") return "colonia_ai";
+  return status === "review" ? "colonia_review" : status === "unknown" ? "colonia_unknown" : null;
+};
+/** Le falta la colonia, nadie se la ha buscado y su calle alcanza para buscarla. */
+const canSearchColonia = (row: GuideDirectoryRow) =>
+  Boolean(row.palmstreet && row.destination.address && !row.destination.review && !row.colonia) &&
+  row.destination.missing.includes("colonia") &&
+  !streetProblem(row.destination.address!.street);
+const FIND_BATCH = 4;
 
 /** La dirección COMPLETA con la que sale la guía (la misma del panel), en dos líneas. */
 const addressLines = (row: GuideDirectoryRow) => {
@@ -85,6 +98,8 @@ export default function GuideDirectoryClient() {
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
   const ext = useExtensionVersion();
+  const [finding, setFinding] = useState<{ done: number; total: number } | null>(null);
+  const stopFinding = useRef(false);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -134,8 +149,14 @@ export default function GuideDirectoryClient() {
     missing: searched.filter((r) => filterOf(r) === "missing").length,
     none: searched.filter((r) => filterOf(r) === "none").length,
     pending: searched.filter((r) => r.pending.count > 0).length,
+    colonia_ai: searched.filter((r) => coloniaFilterOf(r) === "colonia_ai").length,
+    colonia_review: searched.filter((r) => coloniaFilterOf(r) === "colonia_review").length,
+    colonia_unknown: searched.filter((r) => coloniaFilterOf(r) === "colonia_unknown").length,
   };
-  const shown = searched.filter((row) => (filter === "all" ? true : filter === "pending" ? row.pending.count > 0 : filterOf(row) === filter));
+  const shown = searched.filter((row) =>
+    filter === "all" ? true : filter === "pending" ? row.pending.count > 0 : filter.startsWith("colonia_") ? coloniaFilterOf(row) === filter : filterOf(row) === filter
+  );
+  const toSearch = rows.filter(canSearchColonia);
 
   // ─── Acciones ────────────────────────────────────────────────────────────
 
@@ -183,6 +204,34 @@ export default function GuideDirectoryClient() {
       }
     });
 
+  /** Busca las colonias que faltan de 4 en 4 (tarda): pone las seguras y deja las demás con su evidencia. */
+  const findColonias = () =>
+    run("colonias", async () => {
+      const ids = toSearch.map((r) => r.customerId);
+      const tally: Record<string, number> = {};
+      stopFinding.current = false;
+      setFinding({ done: 0, total: ids.length });
+      try {
+        for (let i = 0; i < ids.length && !stopFinding.current; i += FIND_BATCH) {
+          const { results } = await call<{ results: { status: string }[] }>({ op: "find_colonias", customerIds: ids.slice(i, i + FIND_BATCH) });
+          for (const r of results) tally[r.status] = (tally[r.status] ?? 0) + 1;
+          setFinding({ done: Math.min(i + FIND_BATCH, ids.length), total: ids.length });
+          await load(true);
+        }
+      } finally {
+        setFinding(null);
+        await load(true);
+      }
+      const { auto = 0, review = 0, unknown = 0 } = tally;
+      setFlash({ tone: "success", text: `Colonias: ${auto} puesta${auto === 1 ? "" : "s"} con certeza alta · ${review} por confirmar · ${unknown} sin certeza (no se tocaron).` });
+    });
+
+  const acceptColonia = (row: GuideDirectoryRow) =>
+    run(`colonia-${row.customerId}`, async () => {
+      await call({ op: "accept_colonia", customerId: row.customerId, colonia: row.colonia?.colonia });
+      await load(true);
+    });
+
   const syncNow = () =>
     run("sync", async () => {
       const res = await syncJtNow();
@@ -210,6 +259,22 @@ export default function GuideDirectoryClient() {
         }
         right={
           <>
+            {finding ? (
+              <StudioButton size="sm" onClick={() => (stopFinding.current = true)} title="Detener al terminar estas (lo encontrado se queda)">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Buscando colonias {finding.done} de {finding.total} · Detener
+              </StudioButton>
+            ) : toSearch.length ? (
+              <StudioButton
+                size="sm"
+                onClick={findColonias}
+                disabled={busy !== null}
+                title="Busca en envíos anteriores, Google Maps y Google. Solo pone las de certeza alta; las demás te las enseña para que decidas"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Buscar colonias ({toSearch.length})
+              </StudioButton>
+            ) : null}
             <StudioButton size="sm" onClick={syncNow} disabled={busy === "sync"} title="Lee «Pedidos en línea» de J&T y trae las guías">
               {busy === "sync" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
               Revisar J&T
@@ -238,6 +303,16 @@ export default function GuideDirectoryClient() {
               { value: "missing", label: "Les falta algo", count: counts.missing },
               { value: "none", label: "Sin dirección", count: counts.none },
               { value: "pending", label: "Por enviar", count: counts.pending },
+              // Solo salen cuando hay (o si estás parado en una que se acaba de vaciar).
+              ...(
+                [
+                  { value: "colonia_ai", label: "Colonia puesta por IA" },
+                  { value: "colonia_review", label: "Colonia por confirmar" },
+                  { value: "colonia_unknown", label: "Colonia sin certeza" },
+                ] as const
+              )
+                .filter((o) => counts[o.value] || filter === o.value)
+                .map((o) => ({ ...o, count: counts[o.value] })),
             ]}
           />
         </div>
@@ -256,6 +331,8 @@ export default function GuideDirectoryClient() {
                 row={row}
                 busy={busy === `create-${row.customerId}`}
                 asking={busy === `ask-${row.customerId}`}
+                accepting={busy === `colonia-${row.customerId}`}
+                onAccept={() => acceptColonia(row)}
                 onStart={() => start(row)}
                 onAsk={() => askData(row)}
                 onFix={() => setPanel({ kind: "address", customerId: row.customerId })}
@@ -307,6 +384,8 @@ function DirectoryRow({
   row,
   busy,
   asking,
+  accepting,
+  onAccept,
   onStart,
   onAsk,
   onFix,
@@ -314,6 +393,9 @@ function DirectoryRow({
   row: GuideDirectoryRow;
   busy: boolean;
   asking: boolean;
+  accepting: boolean;
+  /** Acepta la colonia que propuso Ohara. */
+  onAccept: () => void;
   onStart: () => void;
   onAsk: () => void;
   /** Abre «Corregir dirección»: qué falta, por qué y de dónde sale cada dato. */
@@ -321,7 +403,15 @@ function DirectoryRow({
 }) {
   // Le falta algo y tiene Palmstreet: se le puede pedir por su link (si ya cambió su dirección, se revisa en el panel).
   const canAsk = Boolean(row.palmstreet) && !row.destination.review && !ready(row.destination);
-  const badge = destinationBadge(row.destination);
+  const colonia = row.colonia;
+  const byAi = ready(row.destination) && coloniaFilterOf(row) === "colonia_ai";
+  const badge = byAi
+    ? {
+        tone: "info" as const,
+        text: colonia?.status === "accepted" ? "Completa · colonia de IA, la aceptaste" : "Completa · colonia puesta por IA",
+        title: `${colonia?.reason} Tócala para ver de dónde salió o deshacerla.`,
+      }
+    : destinationBadge(row.destination);
   const address = addressLines(row);
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
@@ -350,6 +440,19 @@ function DirectoryRow({
         ) : (
           <span className="text-xs text-st-subtle">Sin dirección</span>
         )}
+        {colonia?.status === "review" && colonia.colonia ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-snug text-st-text">
+            <span>
+              ¿Es <b className="font-semibold text-st-ink">Col. {colonia.colonia}</b>? <span className="text-st-subtle">{colonia.reason}</span>
+            </span>
+            <StudioButton size="xs" disabled={accepting} onClick={onAccept}>
+              {accepting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+              Sí, usarla
+            </StudioButton>
+          </div>
+        ) : colonia?.status === "unknown" ? (
+          <span className="text-xs leading-snug text-st-subtle">Colonia sin certeza: {colonia.reason}</span>
+        ) : null}
         <span className="truncate text-[11px] text-st-subtle tabular-nums">
           {[
             row.orders ? `${row.orders} compra${row.orders === 1 ? "" : "s"}` : null,

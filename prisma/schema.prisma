@@ -2373,6 +2373,51 @@ model PostalSettlement {
   @@index([postalCode])
 }
 
+/// Colonia que Ohara buscó para una dirección a la que le faltaba (lib/shipping/coloniaFinder.ts, dueño 2026-12-28):
+/// qué encontró, con qué certeza y de dónde salió. Una por comprador; solo vale mientras no cambien su calle y su C.P.
+model AddressColoniaCheck {
+  id           Int      @id @default(autoincrement())
+  platform     String   @default("palmstreet")
+  buyerKey     String
+  /// Huella de calle + C.P. con la que se buscó: si cambia, se vuelve a buscar.
+  inputKey     String
+  /// auto = certeza alta, se puso sola · review = la confirma el dueño · unknown = no se supo ·
+  /// accepted = la aceptó el dueño · undone = la quitó el dueño (no se vuelve a poner sola)
+  status       String
+  /// high | medium | low
+  confidence   String
+  colonia      String?
+  /// Otras colonias de ese C.P. que también podrían ser.
+  alternatives String[]
+  /// Por qué, en una frase.
+  reason       String
+  /// Evidencia: [{ kind, colonia, certainty, text, links: [{ title, url }] }].
+  sources      Json
+  /// Huella de la dirección que se guardó (para soltarla sola solo si nadie la editó después).
+  appliedPrint String?
+  /// Lo que había antes, para «Deshacer»: { useAddress, useChosenPs, ownerAddress }.
+  previous     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([platform, buyerKey])
+}
+
+/// Envíos hechos por fuera de Ohara (Skydropx): a esa persona, en ese C.P., se le mandó a esa colonia.
+/// `npm run shipping:import-deliveries -- --file=…`. Solo sirven de evidencia para buscar la colonia.
+model PastDelivery {
+  id            Int       @id @default(autoincrement())
+  source        String    @default("skydropx")
+  recipientName String
+  postalCode    String
+  colonia       String
+  shippedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([source, recipientName, postalCode, colonia])
+  @@index([postalCode])
+}
+
 /// Ajustes de las guías (uno solo, id = 1): paquete por defecto y tamaños guardados.
 model ShippingSettings {
   id        Int      @id @default(1)

@@ -45,9 +45,9 @@ export const sacDePrueba = () => { const k = new URLSearchParams(location.hash.s
  * botón · `mueve` = en pausa el juego no mueve a nadie, hay que hacerlo aquí · `suelta(i)` = van a despegar: que deje lo que trae en las manos ·
  * `esconde(i)` = ya no está (en cada cuadro): quitar su sombra, su aro… · `lejos` = mapa grande donde la cámara va y viene (ver `foco`): los dos voltean a la
  * cámara y en la ruleta la flecha se ve grande y brilla el nombre señalado (`"ruedo"` = el juego los junta de cerca: la flecha va más pegada) · `regreso()` = solo mueren en esta ronda: qué se le dice a quien voló ("" = ya no
- * hay otra)
+ * hay otra) · `ronda` = cómo se llama esa ronda, en español y en inglés
  */
-export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, big, mira = false, mueve = false, suelta = () => {}, esconde = () => {}, lejos = false, regreso = null }) {
+export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, big, mira = false, mueve = false, suelta = () => {}, esconde = () => {}, lejos = false, regreso = null, ronda = ["esta carta", "this card"] }) {
   const { scene, camera, brillos } = stage, $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), son = crearSonido();
   const vista = () => (room()?.view && (room().status === "playing" || room().status === "done") ? room().view : null), sac = () => vista()?.sac ?? null, activo = () => volando(vista());
   const nombre = (i) => room().seats[i]?.name ?? "", ido = (i) => { const s = sac(); return Boolean(s) && (i === s.a || i === s.b) && (s.fin || (real() - s.at) / 1000 >= PUM); };
@@ -192,7 +192,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     foco() { const s = sac(); if (!s || s.fin || !guys().length) return null; const e = (real() - s.at) / 1000, de = e < RULETA - 0.1 ? "a" : e < BRINCA - 0.36 ? "todos" : "b", listo = k?.id === s.t0; return { de, at: de === "a" ? (listo ? k.casa : guys()[s.a].root.position) : listo ? k.casaB : guys()[s.b].root.position, gente: activos(vista()) }; },
     pinta, activo, ido, hora: (t) => { const s = sac(); return s && !s.fin ? Math.min(t, s.t0) : t; },
     /** Lo que se lee arriba mientras vuelan. */
-    frase() { const s = sac(), e = (real() - s.at) / 1000, yo = me(); if (regreso && e >= PUM) return s.a === yo || s.b === yo ? T("Quedaste fuera de esta carta", "You're out for this card") : T(`${nombre(s.a)} y ${nombre(s.b)}: fuera de esta carta`, `${nombre(s.a)} and ${nombre(s.b)}: out for this card`); return e < RULETA ? (s.a === yo ? T("¡Te sacrificas!", "You're sacrificing yourself!") : T(`${nombre(s.a)} se sacrifica`, `${nombre(s.a)} goes all in`)) : e < BRINCA - 0.3 ? T("¿A quién se lleva?", "Who's going down too?") : s.b === yo ? T(`Te lleva ${nombre(s.a)}`, `${nombre(s.a)} got you`) : T(`Se lleva a ${nombre(s.b)}`, `Taking ${nombre(s.b)}`); },
+    frase() { const s = sac(), e = (real() - s.at) / 1000, yo = me(); if (regreso && e >= PUM) return s.a === yo || s.b === yo ? T(`Quedaste fuera de ${ronda[0]}`, `You're out for ${ronda[1]}`) : T(`${nombre(s.a)} y ${nombre(s.b)}: fuera de ${ronda[0]}`, `${nombre(s.a)} and ${nombre(s.b)}: out for ${ronda[1]}`); return e < RULETA ? (s.a === yo ? T("¡Te sacrificas!", "You're sacrificing yourself!") : T(`${nombre(s.a)} se sacrifica`, `${nombre(s.a)} goes all in`)) : e < BRINCA - 0.3 ? T("¿A quién se lleva?", "Who's going down too?") : s.b === yo ? T(`Te lleva ${nombre(s.a)}`, `${nombre(s.a)} got you`) : T(`Se lleva a ${nombre(s.b)}`, `Taking ${nombre(s.b)}`); },
     /** Lo que se lee si TÚ ya explotaste (null = no fue así). */
     mirando() { const s = sac(); return !s || !ido(me()) ? null : regreso?.() ? regreso() : s.a === me() ? T("Te sacrificaste · mirando", "You sacrificed · watching") : T("Te llevaron · mirando", "Taken out · watching"); },
     /** Solo en la prueba: `&sacri=1` = ese lugar se sacrifica solo en cuanto se puede. */

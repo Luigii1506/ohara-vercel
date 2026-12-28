@@ -203,10 +203,10 @@ export function RulesView({ game }: { game: GameKey }) {
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Kaido ronca junto a su tesoro y cada quien tiene ahí su bulto. Con el botón mantenido se camina de puntitas, cada vez más rápido; al soltarlo se frena, pero no de golpe. Hay que ir por el bulto y sacarlo por la entrada. Cuando a Kaido se le truena la burbuja de la nariz, puede abrir un ojo: a quien se esté moviendo lo manda volando al principio y pierde lo que traía.
+                    Kaido ronca junto a su tesoro y cada quien tiene ahí su bulto. Con el botón mantenido se camina de puntitas, cada vez más rápido; al soltarlo se detiene casi al instante. Hay que ir por el bulto y sacarlo por la entrada. Cuando a Kaido se le truena la burbuja de la nariz, puede abrir un ojo: a quien se esté moviendo lo manda volando al principio y pierde lo que traía.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Nadie queda fuera:</b> quien vuela vuelve a intentarlo. <b className="font-semibold text-st-text">Si se acaba el tiempo:</b> gana quien llegó más lejos.
+                    <b className="font-semibold text-st-text">Nadie queda fuera:</b> quien vuela vuelve a intentarlo, y los dos del Kamikaze regresan en el siguiente robo. <b className="font-semibold text-st-text">Si se acaba el tiempo:</b> gana quien trae su bulto y está más cerca de la salida; si nadie lo trae, nadie gana y se juega otro robo.
                   </p>
                 </>
               ) : game === "bombas" ? (

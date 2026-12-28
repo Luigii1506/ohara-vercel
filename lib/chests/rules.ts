@@ -246,7 +246,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 1, label: "Fácil", hint: "Duerme profundo: ratos largos para caminar, avisa como 1 segundo antes de abrir el ojo y nunca engaña." },
     { value: 2, label: "Normal", hint: "Avisa con menos de 1 segundo y a veces es falsa alarma: solo se queja y sigue dormido." },
     { value: 3, label: "Difícil", hint: "Avisa medio segundo antes, engaña seguido y a veces abre el ojo dos veces casi juntas." },
-    { value: 4, label: "Extremo", hint: "Duerme ratitos y avisa con menos de medio segundo. Si vas a toda velocidad, no alcanzas a frenar." },
+    { value: 4, label: "Extremo", hint: "Duerme ratitos y avisa con menos de medio segundo: hay que soltar en cuanto se le truena la burbuja." },
   ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },

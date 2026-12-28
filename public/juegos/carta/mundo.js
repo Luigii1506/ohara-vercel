@@ -68,7 +68,7 @@ export function crearMundo(stage, R) {
   const pon = (to, geo, mat, line = 0, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; to.add(m); if (line) m.add(new THREE.Mesh(geo, contorno(line))); return m; };
   const flat = (g) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
 
-  let sun, sea, sky, hemi; scene.traverse((o) => { if (o.isDirectionalLight) sun = o; if (o.isHemisphereLight) hemi = o; if (o.geometry?.parameters?.width === 560) sea = o; if (o.geometry?.parameters?.radius === 300) sky = o; });
+  let sun, sea, sky, hemi; scene.traverse((o) => { if (o.isDirectionalLight) sun = o; if (o.isHemisphereLight) hemi = o; if (o.userData.mar || o.geometry?.parameters?.width === 560) sea = o; if (o.geometry?.parameters?.radius === 300) sky = o; });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.05; Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 48 }); scene.add(sun.target);
 
   // ---------- Cielo y mar ----------
@@ -78,7 +78,7 @@ export function crearMundo(stage, R) {
     vec2 u=vec2(atan(e.x,-e.z)*22.,e.y*24.),i=floor(u),f=fract(u)-.5;float r=h2(i);vec2 o=vec2(h2(i+3.1),h2(i+7.7))*.6-.3;c+=vec3(.9,.95,1.)*luna*smoothstep(.02+.07*fract(r*9.),0.,length(f-o))*step(.6,r)*(.6+.4*sin(t*(1.+r*2.)+r*40.))*smoothstep(.03,.16,e.y);
     float q=distance(e,m);c+=vec3(.42,.5,.85)*exp(-q*7.)*.7*luna;c=mix(c,vec3(1.,.97,.84),smoothstep(.074,.071,q)*luna);
     vec2 k=vec2(atan(e.x,-e.z)*4.+t*.01,e.y*12.);float n=no(k)*.6+no(k*2.1)*.3+no(k*4.3)*.1,cl=smoothstep(.52,.58,n)*smoothstep(.0,.07,e.y)*smoothstep(.75,.35,e.y);c=mix(c,mix(nubes*.86,nubes,smoothstep(.55,.70,n)),cl*.9);gl_FragColor=vec4(c,1.);${FIN}` });
-  sea.geometry.dispose(); sea.geometry = new THREE.CircleGeometry(290, 72).rotateX(-PI / 2); sea.position.y = -0.36; const TX = R + 9.4; // el centro de las ruinas, atrás
+  sea.userData.mar = true; sea.geometry.dispose(); sea.geometry = new THREE.CircleGeometry(290, 72).rotateX(-PI / 2); sea.position.y = -0.36; const TX = R + 9.4; // el centro de las ruinas, atrás
   sea.material = new THREE.ShaderMaterial({ uniforms: { t: time, ...U }, vertexShader: "varying vec2 p;varying float q;void main(){p=position.xz;vec4 m=modelViewMatrix*vec4(position,1.);q=-m.z;gl_Position=projectionMatrix*m;}", fragmentShader: `uniform float t,luna;uniform vec3 m0,m1,m2,niebla;varying vec2 p;varying float q;${RUIDO}
     void main(){float r=length(p),a=atan(p.y,p.x),r2=length((p-vec2(0.,${(-TX).toFixed(2)}))*vec2(.62,1.))+${(ISLA - 5).toFixed(2)},rr=min(r,r2);float w=no(p*.16+t*.08);vec3 c=mix(m0,mix(m0,m1,.55),w);
     float sh=smoothstep(${(ISLA + 5.5).toFixed(2)},${ISLA.toFixed(2)},rr+w*1.4);c=mix(c,m1,sh);c=mix(c,m2,smoothstep(${(ISLA + 2).toFixed(2)},${(ISLA - 0.2).toFixed(2)},rr)*.7);

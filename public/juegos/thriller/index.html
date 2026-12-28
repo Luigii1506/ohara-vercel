@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
 <style>
-:root{--ink:#120a22;--night:#1c1140;--glass:#1d1245e6;--gold:#ffc53a;--deep:#a8650c;--cream:#fff8e6;--red:#e0322f;--cell:min(27vw,118px);--fat:"Lilita One","Arial Black",sans-serif}
+:root{--pad-h:clamp(84px,12.5vh,112px);--ink:#120a22;--night:#1c1140;--glass:#1d1245e6;--gold:#ffc53a;--deep:#a8650c;--cream:#fff8e6;--red:#e0322f;--cell:min(27vw,118px);--fat:"Lilita One","Arial Black",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#1c1140;overscroll-behavior:none}
 body{font:700 16px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
@@ -43,14 +43,21 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .globo.llora{font-size:12.5px;max-width:104px;padding:5px 7px;background:#cfe6ff}
 #say.k0 span{color:#bfe0ff}#say.k1 span{color:#ffe08a}#say.k2 span{color:#ffab5c}#say.k3 span{color:#ff7d78}#say.k3{box-shadow:0 0 0 3px #ff4a4a}
 #estudio.poco i{background:#ff5a56}
+/* El medidor de miedo: arriba de los botones, donde se decide */
+#miedo{--v:#7be8a8;position:fixed;z-index:2;left:50%;bottom:calc(16px + env(safe-area-inset-bottom) + var(--pad-h) + 17px);width:min(calc(100% - 24px),552px);transform:translateX(-50%);padding:8px 24px 15px;border-radius:16px;background:var(--glass);box-shadow:0 0 0 2.5px var(--ink);pointer-events:none;transition:background .3s,bottom .35s cubic-bezier(.3,1.3,.5,1)}
+#miedo.fue{visibility:hidden}#miedo.b0{--v:#7be8a8}#miedo.b1{--v:#ffd95e}#miedo.b2{--v:#ffa14f}#miedo.b3{--v:#ff8f8a;background:#4d1230ee}#miedo.b-1{--v:#cfc4f5}
+#miedo .dice{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 -10px 9px;color:var(--v)}#miedo b{font:400 21px/1.1 var(--fat);white-space:nowrap}#miedo span{font:800 15px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--cream);white-space:nowrap;font-variant-numeric:tabular-nums}
+#miedo .barra{position:relative;height:17px;border-radius:10px;box-shadow:0 0 0 3px var(--ink);background:linear-gradient(90deg,#37cf8a 0 7%,#ffd23f 20%,#ff9a2e 42%,#ff4a3d 68%,#e0124f)}
+#miedo .tapa{position:absolute;inset:0 0 0 auto;right:0;border-radius:0 10px 10px 0;background:#120a22b0}#miedo .aguja{position:absolute;top:50%;width:42px;height:42px;margin:-24px 0 0 -21px;transform-origin:50% 80%;filter:drop-shadow(0 3px 0 #120a2266)}#miedo svg{display:block;width:100%;height:100%;fill:#120a22}
+#miedo svg g{display:none}#miedo.b-1 .f0,#miedo.b0 .f0,#miedo.b1 .f1,#miedo.b2 .f2,#miedo.b3 .f3{display:block}#miedo.abajo{bottom:calc(16px + env(safe-area-inset-bottom))}
 /* Me voy | Sigo */
 #pad{position:fixed;z-index:2;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;pointer-events:none}
-#pad button{pointer-events:auto;flex:1 1 0;max-width:270px;height:clamp(84px,12.5vh,112px);border-radius:24px;display:grid;place-content:center;justify-items:center;gap:3px;color:#2c1503;box-shadow:inset 0 3px 0 var(--l),inset 0 -3px 0 var(--d),0 7px 0 var(--p),0 12px 20px #0006;background:linear-gradient(var(--l),var(--m) 46%,var(--d));transition:transform .06s,box-shadow .06s,opacity .2s,filter .2s}
+#pad button{pointer-events:auto;flex:1 1 0;max-width:270px;height:var(--pad-h);border-radius:24px;display:grid;place-content:center;justify-items:center;gap:3px;color:#2c1503;box-shadow:inset 0 3px 0 var(--l),inset 0 -3px 0 var(--d),0 7px 0 var(--p),0 12px 20px #0006;background:linear-gradient(var(--l),var(--m) 46%,var(--d));transition:transform .06s,box-shadow .06s,opacity .2s,filter .2s}
 #voy{--l:#b9ffd9;--m:#43d793;--d:#17995f;--p:#0a5535;color:#04301d!important}#sigo{--l:#fff0b0;--m:#ffc53a;--d:#e08a16;--p:#8a4d08}
 #pad b{font:400 clamp(27px,7.6vw,36px)/1 var(--fat);font-weight:400}#pad small{font-size:15px;font-weight:800;line-height:1.1}
 #pad button.on{transform:translateY(6px);box-shadow:inset 0 3px 0 var(--l),inset 0 -2px 0 var(--d),0 1px 0 var(--p),0 0 0 4px #fff}#pad.ya button:not(.on){opacity:.5;filter:saturate(.55)}
 #pad.no button{opacity:.38;filter:saturate(.4)}#pad.fue{visibility:hidden}
-@media(min-aspect-ratio:1/1){#pad button{height:min(21vh,96px);max-width:min(27vw,260px)}#marca{right:auto;width:min(25vw,230px);grid-template-columns:1fr;top:calc(12px + var(--sat,env(safe-area-inset-top)))}#top{padding-left:calc(min(25vw,230px) + 22px)}#pad{padding-left:0}}
+@media(min-aspect-ratio:1/1){:root{--pad-h:min(21vh,96px)}#pad button{max-width:min(27vw,260px)}#marca{right:auto;width:min(25vw,230px);grid-template-columns:1fr;top:calc(12px + var(--sat,env(safe-area-inset-top)))}#top{padding-left:calc(min(25vw,230px) + 22px)}#pad{padding-left:0}}
 .pop{position:fixed;z-index:2;left:0;top:0;pointer-events:none;font:400 32px/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;animation:pop .9s ease-out forwards;white-space:nowrap}.pop.k2{color:var(--gold);font-size:34px}.pop.k3{color:#ff6352;font-size:46px}
 @keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-70%) scale(1.12);opacity:1}70%{opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-190%);opacity:0}}
 /* Resultado */
@@ -68,7 +75,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .ver #mute{display:none}.ver #say{margin-left:0;grid-column:1/4}
 @media(min-aspect-ratio:1/1){#panel{left:auto;right:0;transform:none;width:min(400px,44vw);max-height:100%;border-radius:22px 0 0 0}}
 @media(max-width:600px){body:has(#oye) #say{margin-top:50px}body:has(#oye) #espera{top:calc(128px + var(--sat,env(safe-area-inset-top)))}body:has(#oye) #marca{top:calc(130px + var(--sat,env(safe-area-inset-top)))}}
-@media(max-height:480px){#top{margin-top:5px}#marca{top:6px;gap:3px;width:176px}#top{padding-left:190px}.ficha{min-height:26px;padding-block:2px}.ficha b{font-size:12px}.ficha span{font-size:16px}.ficha em{font-size:11.5px}#pad button{height:66px;border-radius:18px}#pad b{font-size:23px}#pad small{font-size:12.5px}#pad{bottom:8px;justify-content:space-between}#pad button{flex:0 0 min(27vw,220px)}#say{font-size:16px;padding:6px 14px}#espera{top:54px;gap:5px}#espera .premio{padding:4px 12px;font-size:13px}.row{padding:3px 10px 3px 4px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:46px;padding:8px;font-size:20px}.premio img{height:40px}}
+@media(max-height:480px){#top{margin-top:5px}#marca{top:6px;gap:3px;width:176px}#top{padding-left:190px}.ficha{min-height:26px;padding-block:2px}.ficha b{font-size:12px}.ficha span{font-size:16px}.ficha em{font-size:11.5px}#pad button{border-radius:18px}:root{--pad-h:66px}#pad b{font-size:23px}#pad small{font-size:12.5px}#pad{bottom:8px;justify-content:space-between}#pad button{flex:0 0 min(27vw,220px)}#miedo,#miedo.abajo{bottom:9px;width:calc(100% - 2*min(27vw,220px) - 52px);max-width:440px;padding-bottom:12px}#miedo b{font-size:18px}#miedo span{font-size:13px}#say{font-size:16px;padding:6px 14px}.globo.sigo,.globo.voy{font-size:17px;padding:5px 7px}#espera{top:54px;gap:5px}#espera .premio{padding:4px 12px;font-size:13px}.row{padding:3px 10px 3px 4px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:46px;padding:8px;font-size:20px}.premio img{height:40px}}
 @media(prefers-reduced-motion:reduce){.pop,.globo>*{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -82,6 +89,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="big" hidden></div>
 <div id="marca" hidden></div>
 <div id="globos"></div>
+<div id="miedo" class="fue" hidden></div>
 <div id="pad" hidden><button type="button" id="voy"><b data-en="Leave">Me voy</b><small></small></button><button type="button" id="sigo"><b data-en="Stay">Sigo</b><small></small></button></div>
 <section id="panel" hidden></section>
 <div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>

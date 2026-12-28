@@ -1151,6 +1151,10 @@ roncando, Perona y una jugada de muestra (una se va con su costal; la otra se qu
   `cuentas`. Quien se va guarda su costal; quien sigue adentro cuando despierta pierde SOLO lo de esa noche. Quien no escoge a tiempo, se va solo con lo que trae.
 - **Señales** (`senal`): 0 ronca · 1 habla dormido · 2 se mueve su sombra · 3 abre un ojo. Avisan, pero no siempre dicen la verdad (`NIVEL.avisa`): en Fácil casi siempre; en
   Extremo engañan mucho.
+- **Medidor de miedo** (dueño 2026-12-28: «no entiendo la finalidad… agrega un medidor de miedo para saber si me la juego o no»; `medidor.js`): arriba de los botones (abajo si ya saliste, y
+  en OBS), qué tan probable es que despierte si sigues UN cuarto más. Es la probabilidad de verdad (`riesgo`: señal + cuarto + dificultad, lo mismo que ven todos), no una pista: el
+  teléfono sigue sin saber cuándo despierta. Sin miedo < 10 % · Poco < 30 % · Mucho < 60 % · ¡¡Pánico!!. La cara y el consejo de Perona salen del medidor, no de la señal (antes ponía la
+  misma cara de miedo en 44 % y en 83 %). Si cambian `riesgo` o `avisa` en `NIVEL`, se ajusta solo.
 - Todos juegan todas las noches y **la última vale doble**: cualquiera puede ganar. Empate en primer lugar = una noche más solo ellos (máx. 2); luego la mejor noche, los cuartos
   que cruzó y la suerte.
 - **En qué cuarto despierta NUNCA sale en `view`** (`despierta`, `rng`, `suerte`), ni al terminar; tampoco qué escogió cada quien mientras se escoge: solo si ya escogió (`ya`). Tu teléfono se
@@ -1158,7 +1162,7 @@ roncando, Perona y una jugada de muestra (una se va con su costal; la otra se qu
 - Reglas en Studio: Dificultad (`NIVEL`: segundos para escoger 9 / 7.5 / 6 / 5, qué tan pronto despierta y cuánto avisa) y **cuántas noches** (`options.thriller.noches` 3–5, por
   defecto 5). Con 5 dura ~3:50 en Fácil, 3:30 en Normal, 3:15 en Difícil y 3:00 en Extremo (simulado).
 - **Kamikaze** a los 5 s (se puede subir hasta 60): los dos que vuelan pierden solo esa noche y regresan en la siguiente (`REGRESAN`); si queda alguien solo, sigue adentro con todo el oro.
-- `thriller.js` = control, Moria, Perona, gente, cámara, podio · `mundo.js` = Thriller Bark, mansión, oro, costales, fantasmas, luces, todo en código · `thriller-audio.js`. Trajes
+- `thriller.js` = control, Moria, Perona, gente, cámara, podio · `medidor.js` · `mundo.js` = Thriller Bark, mansión, oro, costales, fantasmas, luces, todo en código · `thriller-audio.js`. Trajes
   `moria` y `perona` en `motor/ropa.js`. Pruebas: `cloudflare-juegos/prueba-thriller.mjs`.
 - Probar: `/juegos/thriller/index.html#prueba=1&d=2&n=5` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
 

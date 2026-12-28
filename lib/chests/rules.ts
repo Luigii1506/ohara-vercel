@@ -80,7 +80,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   puente: {
     name: { es: "El puente Bari Bari", en: "The Bari Bari Bridge" },
-    hint: { es: "En cada paso hay dos cristales: uno aguanta y el otro se rompe. Memoriza el camino antes de que se borre y crúzalo de memoria: izquierda o derecha.", en: "Every step has two glass panes: one holds, the other breaks. Memorize the path before it fades and cross it from memory: left or right." },
+    hint: { es: "En cada paso hay dos cristales: uno aguanta y el otro se rompe. Nadie sabe el camino. Si te equivocas, te caes y vuelves a empezar: acuérdate de cuál era.", en: "Every step has two glass panes: one holds, the other breaks. Nobody knows the path. Pick wrong and you fall and start over: remember which one it was." },
     goal: { es: "Se juega entre 4 personas del live, todas a la vez en el mismo puente. Gana quien llega primero al otro lado.", en: "Four people from the live cross the same bridge at the same time. First one to the other side wins." },
     cover: "/juegos/puente/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "puente" : "puentes"}`, en: `${n} ${n === 1 ? "bridge" : "bridges"}` }),
@@ -221,10 +221,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Empiezan con 2 bombas, la mecha dura segundo y medio y las piedras caen antes y más rápido." },
   ],
   puente: [
-    { value: 1, label: "Fácil", hint: "8 pasos. El camino se ve completo 5 segundos y hay 10 para cruzar antes de que el puente se empiece a deshacer." },
-    { value: 2, label: "Normal", hint: "10 pasos. El camino se ve completo 4 segundos y medio, y a los 8 el puente se empieza a deshacer." },
-    { value: 3, label: "Difícil", hint: "12 pasos. El camino se va prendiendo de uno en uno y en cuanto se completa, se borra." },
-    { value: 4, label: "Extremo", hint: "14 pasos. El camino nunca se ve completo: pasa como una lucecita, dos veces. Y el puente se deshace rapidísimo." },
+    { value: 1, label: "Fácil", hint: "8 pasos. Cada cristal te aguanta 4 segundos parado y el que se rompe tarda 4 en volver: da tiempo de fijarse." },
+    { value: 2, label: "Normal", hint: "10 pasos. Cada cristal te aguanta 3 segundos parado y el que se rompe vuelve a los 2." },
+    { value: 3, label: "Difícil", hint: "12 pasos. Hay poco más de 2 segundos para decidir y el cristal roto vuelve luego luego, igualito a los demás." },
+    { value: 4, label: "Extremo", hint: "14 pasos. Hay menos de 2 segundos para decidir y el cristal roto vuelve casi al instante." },
   ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
@@ -387,8 +387,8 @@ export type TableGameKey = Exclude<GameKey, "tren" | "cofres">;
 /** Los que tienen kamikaze: pide más de 2 en pie, así que en un 1 contra 1 no existe. */
 export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas">;
 export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2;
-/** Dominó dura 10 segundos y un puente se cruza en unos 12: a los 5, y nunca después de los 9. */
-export const kamikazeMax = (game: KamikazeGame) => (game === "domino" || game === "puente" ? 9 : 60);
+/** Dominó dura 10 segundos: a los 5, y nunca después de los 9. El puente también empieza en 5, pero dura más y se puede subir. */
+export const kamikazeMax = (game: KamikazeGame) => (game === "domino" ? 9 : 60);
 const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const sec = Number.isInteger(r.sec) ? (r.sec as number) : game === "domino" || game === "puente" ? 5 : 10;

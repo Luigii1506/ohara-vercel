@@ -175,17 +175,17 @@ export function RulesView({ game }: { game: GameKey }) {
                         key={gana}
                         active={settings.options.puente.gana === gana}
                         title={gana === 1 ? "Uno solo" : `A ${gana} ganados`}
-                        hint={gana === 1 ? "Quien cruce primero, gana. Menos de 1 minuto." : gana === 2 ? "Gana quien junte 2 puentes. De 1 a 2 minutos y medio." : "Gana quien junte 3 puentes. De 2 a 4 minutos."}
+                        hint={gana === 1 ? "Quien cruce primero, gana. Como 1 minuto." : gana === 2 ? "Gana quien junte 2 puentes. De 1 a 2 minutos y medio." : "Gana quien junte 3 puentes. De 2 a 4 minutos."}
                         onClick={() => void save({ options: { ...settings.options, puente: { gana } } })}
                       />
                     ))}
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Bartolomeo hace un puente con sus barreras de cristal: en cada paso hay dos y solo una aguanta. El camino bueno se pinta de dorado unos segundos, se borra y las cuatro cruzan a la vez, de memoria. Quien pisa la mala se cae y todos ven cuál era: ir adelante gana, pero arriesga.
+                    Bartolomeo hace un puente con sus barreras de cristal: en cada paso hay dos y solo una aguanta. El camino es secreto y nunca se enseña, ni al final. Quien pisa la mala se cae y vuelve a empezar; el cristal también vuelve, igual que los demás. Gana quien se acuerda, y fijarse en los otros ayuda.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el puente se va deshaciendo desde el principio. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien avanzó más. Cada puente tiene un camino nuevo.
+                    <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> ningún cristal aguanta a alguien parado mucho rato, y cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien avanzó más. Cada puente tiene otro camino.
                   </p>
                 </>
               ) : game === "bombas" ? (

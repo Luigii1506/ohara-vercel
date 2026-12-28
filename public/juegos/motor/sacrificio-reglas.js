@@ -3,7 +3,7 @@
 //   const R = conSacrificio(juego)   → la usan la sala (cloudflare-juegos/) y el teléfono.
 //   · `move` con { x: 1 } = me sacrifico. El rival y la animación los escoge la sala; nadie los sabe antes.
 //   · El dueño decide en Studio → Juegos → Reglas → Kamikaze, juego por juego, si existe y a los cuántos segundos se prende el botón: `options.sac` =
-//     { on, sec } → `espera` (ms; null = no hay). Sin decir nada: a los 10 s; en Dominó, que dura 10, a los 5; en el puente también (sin contar mientras se enseña el camino). `libre` = a qué hora se prende.
+//     { on, sec } → `espera` (ms; null = no hay). Sin decir nada: a los 10 s; en Dominó, que dura 10, a los 5; en el puente también (sin contar mientras se ve el puente). `libre` = a qué hora se prende.
 //   · En la cuerda es de UN TOQUE (`toque`, dueño 2026-12-26): manteniendo el dedo te alcanzaba el fuego.
 //   · Mientras dura la animación (`DURA`) el juego está quieto, como en pausa: `t0` = la hora en que se quedó su reloj.
 //   · Al acabar salen los dos. Si queda una sola persona, ganó. Si quedan más, el juego sigue con su 3, 2, 1 (`resume` del juego).

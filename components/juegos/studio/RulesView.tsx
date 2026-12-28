@@ -185,7 +185,28 @@ export function RulesView({ game }: { game: GameKey }) {
                     Bartolomeo hace un puente con sus barreras de cristal: en cada paso hay dos y solo una aguanta. El camino es secreto y nunca se enseña, ni al final. Quien pisa la mala se cae, reaparece al principio y se queda mareado unos segundos antes de poder brincar; el cristal también vuelve, igual que los demás. Gana quien se acuerda, y fijarse en los otros ayuda.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> ningún cristal aguanta a alguien parado mucho rato, y cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien avanzó más. Cada puente tiene otro camino.
+                    <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el cristal se rompe al rato de que lo pisa el primero, y si llega otro la cuenta sigue, no se reinicia. Además, cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien avanzó más. Cada puente tiene otro camino.
+                  </p>
+                </>
+              ) : game === "kaido" ? (
+                <>
+                  <Choice label="¿A cuántos robos?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.kaido.gana === gana}
+                        title={gana === 1 ? "Uno solo" : `A ${gana} ganados`}
+                        hint={gana === 1 ? "Quien saque su tesoro primero, gana. Menos de 1 minuto." : gana === 2 ? "Gana quien junte 2 robos. De 1 a 3 minutos." : "Gana quien junte 3 robos. De 2 a 5 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, kaido: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Kaido ronca junto a su tesoro y cada quien tiene ahí su bulto. Con el botón mantenido se camina de puntitas, cada vez más rápido; al soltarlo se frena, pero no de golpe. Hay que ir por el bulto y sacarlo por la entrada. Cuando a Kaido se le truena la burbuja de la nariz, puede abrir un ojo: a quien se esté moviendo lo manda volando al principio y pierde lo que traía.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Nadie queda fuera:</b> quien vuela vuelve a intentarlo. <b className="font-semibold text-st-text">Si se acaba el tiempo:</b> gana quien llegó más lejos.
                   </p>
                 </>
               ) : game === "bombas" ? (

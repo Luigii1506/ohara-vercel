@@ -27,6 +27,8 @@ import {
   X,
 } from "lucide-react";
 import MergeDrawer from "@/components/customers/MergeDrawer";
+import ClueList from "@/components/customers/ClueList";
+import type { Clue } from "@/lib/customers/matching";
 import { CustomerLabelButton, LabelNoticeLine } from "@/components/live-stream/labels/LabelControls";
 import { LabelPrinterProvider, useLabelPrinterState, type LabelPrinter } from "@/components/live-stream/labels/useLabelPrinter";
 import { PalmstreetIcon, PlatformIcon, TikTokIcon } from "@/components/live-stream/PlatformIcon";
@@ -47,6 +49,7 @@ import {
   StudioSelect,
   StudioTabs,
   StudioTextarea,
+  studioButtonClass,
 } from "@/components/studio/ui";
 import type { CustomerProfile } from "@/lib/customers/profile";
 import { birthdaySoon, MONTH_NAMES, validBirthday } from "@/lib/customers/birthday";
@@ -190,6 +193,7 @@ function CustomerProfile({ refParam, printer }: { refParam: string; printer: Lab
           {/* Columna izquierda: ficha + notas privadas */}
           <div className="flex flex-col gap-4 lg:sticky lg:top-4">
             <Hero profile={profile} busy={busy} act={act} onMerge={() => setMerging(true)} />
+            <TwinsCard key={`t-${profile.id}-${profile.identities.length}`} customerId={profile.id} />
             <BirthdayCard key={`b-${profile.id}`} birthday={profile.birthday} busy={busy} act={act} />
             {profile.berries && (profile.berries.earned || profile.berries.moves.length) ? <BerriesCard berries={profile.berries} /> : null}
             <Notes key={profile.id} initial={profile.ownerNotes ?? ""} onSave={(notes) => act({ op: "notes", notes })} />
@@ -226,6 +230,40 @@ function CustomerProfile({ refParam, printer }: { refParam: string; printer: Lab
         </div>
       )}
     </StudioPage>
+  );
+}
+
+/** «Puede tener otra cuenta»: solo avisa; se compara y se une en Clientes. */
+function TwinsCard({ customerId }: { customerId: number }) {
+  const [twins, setTwins] = useState<{ id: number; name: string; clues: Clue[] }[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/customers/${customerId}?twins=1`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => live && setTwins(json?.twins ?? []))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [customerId]);
+  if (!twins.length) return null;
+  return (
+    <StudioCard className="flex flex-col gap-3 p-4">
+      <h3 className="text-sm font-semibold text-st-ink">Puede tener otra cuenta</h3>
+      <ul className="flex flex-col gap-3">
+        {twins.map((twin) => (
+          <li key={twin.id} className="flex min-w-0 flex-col gap-1">
+            <Link href={`/studio/clientes/${twin.id}`} className="truncate text-sm font-medium text-st-ink hover:underline">
+              {twin.name}
+            </Link>
+            <ClueList clues={twin.clues} />
+          </li>
+        ))}
+      </ul>
+      <Link href={`/studio/clientes?misma=${customerId}`} className={studioButtonClass("secondary", "sm", "self-start")}>
+        Comparar
+      </Link>
+    </StudioCard>
   );
 }
 

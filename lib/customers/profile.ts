@@ -8,6 +8,8 @@ import { loadSales, type Sale } from "@/lib/sales/center";
 import { berryStatement } from "@/lib/berries";
 import { platformHistoryOf } from "@/lib/palmstreet/orderExport";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
+import { customerFacts, notSameKeys, type WebAccount } from "./facts";
+import { areNotSame, cluesBetween, NO_FACTS, weightOf, type Clue, type CustomerFacts } from "./matching";
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
 import { TIKTOK } from "@/lib/tiktok/liveLog";
 import { tiktokIdentityKey, tiktokPeople, tiktokUserIdsOf } from "@/lib/tiktok/people";
@@ -87,6 +89,8 @@ export type CustomerListItem = {
   lives: number;
   firstSeenAt: string | null;
   optOut: boolean;
+  /** Sus datos para buscarla y para saber si tiene otra cuenta (lib/customers/matching.ts). */
+  facts: CustomerFacts;
 };
 
 export type CustomerVip = {
@@ -104,7 +108,7 @@ export type CustomerVip = {
  * Versión ligera para buscadores rápidos (ej. MergeDrawer: «¿Quién más es…?»)
  * sin cargar todo el historial de ventas ni perfiles de Muse.
  */
-export async function searchCustomersList(): Promise<{ customers: CustomerListItem[] }> {
+export async function searchCustomersList(): Promise<{ customers: CustomerListItem[]; notSame: string[] }> {
   const [customers, viewers] = await Promise.all([
     prisma.customer.findMany({
       // Sin cuentas = un link de juego sin usuario (lib/chests): no es un cliente.
@@ -116,9 +120,11 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
       select: { viewerKey: true, avatarUrl: true, messageCount: true, lastSeenAt: true },
     }),
   ]);
+  const [{ facts }, notSame] = await Promise.all([customerFacts(customers), notSameKeys()]);
   const viewerBy = new Map(viewers.map((v) => [v.viewerKey, v]));
   const emptyStats: CustomerStats = { salesCount: 0, totalMxn: 0, toPack: 0, toShip: 0, lastSaleAt: null };
   return {
+    notSame,
     customers: customers.map((customer) => {
       const ps = palmstreetOf(customer.identities);
       let messages = 0;
@@ -149,6 +155,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
         lives: 0,
         firstSeenAt: null,
         optOut: false,
+        facts: facts.get(customer.id) ?? NO_FACTS,
       };
     }),
   };
@@ -159,7 +166,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
  * aquí también se crea el de cada espectador del chat (la Comunidad de Muse vive
  * en Clientes), así que una persona que solo platica también tiene ficha.
  */
-export async function listCustomers(): Promise<{ customers: CustomerListItem[]; vips: CustomerVip[] }> {
+export async function listCustomers(): Promise<{ customers: CustomerListItem[]; vips: CustomerVip[]; web: WebAccount[]; notSame: string[] }> {
   const [{ sales }, vips, addresses, viewers, tiktok] = await Promise.all([
     loadSales(null, { includeShipping: false }),
     listVips(),
@@ -190,6 +197,7 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
     where: { mergedIntoId: null, identities: { some: {} } },
     select: { id: true, name: true, avatarUrl: true, ownerNotes: true, identities: { select: { key: true, label: true } } },
   });
+  const [{ facts, web }, notSame] = await Promise.all([customerFacts(customers), notSameKeys()]);
   const salesBy = new Map<string, Sale[]>();
   for (const sale of sales) {
     const list = salesBy.get(sale.buyerKey);
@@ -267,6 +275,7 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
         lives: seen.reduce((max, row) => Math.max(max, row.livesCount), 0) + onTiktok.reduce((max, row) => Math.max(max, row.lives), 0),
         firstSeenAt: firstSeen ? new Date(firstSeen).toISOString() : null,
         optOut,
+        facts: facts.get(customer.id) ?? NO_FACTS,
       };
     })
     .sort((a, b) => {
@@ -276,6 +285,8 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
 
   return {
     customers: list,
+    web,
+    notSame,
     vips: vips.map((vip) => ({
       id: vip.id,
       userId: vip.userId,
@@ -286,6 +297,20 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
       customerId: customerOfVip.get(vip.id) ?? null,
     })),
   };
+}
+
+/** Fichas que pueden ser la misma persona que `id` (aviso en su ficha; se comparan y se unen en Clientes). */
+export async function customerTwins(id: number): Promise<{ id: number; name: string; clues: Clue[] }[]> {
+  const { customers, notSame } = await searchCustomersList();
+  const me = customers.find((c) => c.id === id);
+  if (!me) return [];
+  const skip = new Set(notSame);
+  return customers
+    .filter((c) => c.id !== id && !areNotSame(me, c, skip))
+    .map((c) => ({ id: c.id, name: c.name, clues: cluesBetween(me, c) }))
+    .filter((c) => c.clues.length)
+    .sort((a, b) => weightOf(b.clues) - weightOf(a.clues))
+    .slice(0, 6);
 }
 
 export type CustomerProfile = Awaited<ReturnType<typeof customerProfile>>;

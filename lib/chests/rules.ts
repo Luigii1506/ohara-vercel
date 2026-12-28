@@ -215,7 +215,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 1, label: "Fácil", hint: "3 cofres que se revuelven despacio. Cada llave = un nivel: un poco más rápido." },
     { value: 2, label: "Normal", hint: "3 cofres. Cada llave sube el nivel: más cambios, más rápido y, desde el nivel 4, los tres rotan a la vez." },
     { value: 3, label: "Difícil", hint: "4 cofres y movimientos dobles desde el nivel 1 (dos parejas a la vez o tres que rotan). Cada llave: más cambios y más rápido." },
-    { value: 4, label: "Extremo", hint: "4 cofres rápidos y con movimientos dobles desde el principio. Cada llave: más cambios, más rápido y más dobles." },
+    { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
 const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, bombas: 2, coliseo: 2, espadas: 2, cofres: 0 };
@@ -229,7 +229,7 @@ export const chestCount = (level: GameLevel) => (level === 0 ? 2 : level <= 2 ? 
  * llave = nivel nuevo; los cambios se acortan un % por llave (`f`) y entran «combos» (`combo`): con 4 cofres, dos parejas a la vez o
  * tres que rotan; con 3, los tres rotan. Cambiar una versión que ya se jugó cambia lo que pasa a media partida: hacer una nueva.
  */
-export const CHEST_VERSION = 3;
+export const CHEST_VERSION = 4;
 const SHUFFLE_V1: Record<1 | 2 | 3 | 4, { swaps: number; per: number; ms: number; step: number; min: number }> = {
   1: { swaps: 3, per: 1 / 3, ms: 650, step: 15, min: 420 },
   2: { swaps: 5, per: 1 / 2, ms: 520, step: 15, min: 300 },
@@ -246,6 +246,27 @@ const SHUFFLE_V2: Record<1 | 2 | 3 | 4, { swaps: number; per: number; ms: number
  *  antes y Extremo: más cambios, más rápido y movimientos dobles desde el nivel 1. */
 const SHUFFLE_V3: typeof SHUFFLE_V2 = { ...SHUFFLE_V2, 3: { swaps: 7, per: 5 / 4, ms: 380, f: 0.91, min: 140, combo: (r) => Math.min(0.6, 0.15 + 0.08 * (r - 1)) } };
 /**
+ * Versión 4 (dueño 2026-12-27: «que sí se sienta más extremo que difícil», 4 cofres, y luego «máximo 4 cambios»): solo cambia Extremo. Pocos cambios
+ * (2 · 3 · 3 · 4 y ya nunca más), pero rapidísimos y todos dobles: el cofre de la llave se mueve en cada uno y ninguno deshace el anterior.
+ */
+const EXTREMO = { swaps: [2, 3, 3, 4], ms: 240, f: 0.92, min: 110 };
+function extremeShuffle(round: number, rand: () => number): ChestShuffle {
+  const any = (n: number) => Math.floor(rand() * n), start = any(4), swaps: ChestSwap[] = [];
+  const key = (moves: [number, number][]) => moves.map(String).sort().join("|");
+  let at = start, undo = "";
+  for (let left = EXTREMO.swaps[Math.min(round, EXTREMO.swaps.length) - 1]; left > 0; left--) {
+    let step: ChestSwap;
+    do {
+      const free = [0, 1, 2, 3];
+      step = Array.from({ length: rand() < 0.7 ? 4 : 3 }, () => free.splice(any(free.length), 1)[0]);
+    } while (!step.includes(at) || key(chestMoves(step)) === undo);
+    swaps.push(step);
+    undo = key(chestMoves(step).map(([from, to]) => [to, from]));
+    at = chestMoves(step).find(([from]) => from === at)![1];
+  }
+  return { start, swaps, dur: Math.round(Math.max(EXTREMO.min, EXTREMO.ms * EXTREMO.f ** (round - 1))) };
+}
+/**
  * Un movimiento: [a, b] = esos dos se cambian · [a, b, c, d] = dos parejas a la vez · [a, b, c] = rotan (el de a va a b, el de b a c y
  * el de c a a). Los lugares son posiciones (0 = izquierda).
  */
@@ -261,6 +282,7 @@ export const chestMoves = (step: ChestSwap): [number, number][] =>
 /** `rand` da números en [0, 1). Lo usa el servidor con su semilla secreta. */
 export function chestShuffle(level: GameLevel, round: number, rand: () => number, version = 1): ChestShuffle | null {
   if (level === 0) return null;
+  if (level === 4 && version >= 4) return extremeShuffle(round, rand);
   const n = chestCount(level);
   const pair = () => {
     const a = Math.floor(rand() * n);

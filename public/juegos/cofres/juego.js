@@ -28,9 +28,17 @@ const server = (op, more) => ask("/api/cofres", { op, code: CODE, ...more }), sl
 /** Quién decide: el servidor, DESPUÉS de elegir (el teléfono nunca sabe antes dónde está la llave). Sin internet, insiste con la MISMA ronda: si ya se había guardado, contesta lo que salió. */
 let forced = null;
 /** Lo mismo que `chestShuffle` de lib/chests/rules.ts, solo para la prueba (en una partida de verdad los cambios los da el servidor). */
-const SHUFFLE = { 1: [3, 1 / 2, 620, 0.95, 320, () => 0], 2: [4, 1, 520, 0.93, 220, (r) => (r < 4 ? 0 : Math.min(0.35, 0.07 * (r - 3)))], 3: [7, 5 / 4, 380, 0.91, 140, (r) => Math.min(0.6, 0.15 + 0.08 * (r - 1))], 4: [8, 3 / 2, 330, 0.9, 110, (r) => Math.min(0.75, 0.25 + 0.07 * (r - 1))] };
+const SHUFFLE = { 1: [3, 1 / 2, 620, 0.95, 320, () => 0], 2: [4, 1, 520, 0.93, 220, (r) => (r < 4 ? 0 : Math.min(0.35, 0.07 * (r - 3)))], 3: [7, 5 / 4, 380, 0.91, 140, (r) => Math.min(0.6, 0.15 + 0.08 * (r - 1))] };
 const countOf = (lv) => (lv ? (lv <= 2 ? 3 : 4) : 2);
+/** Extremo: igual que `extremeShuffle` de lib/chests/rules.ts (12 cambios de 240 ms, 3 dobles o más, sin deshacer el anterior). */
+function extremo(n) {
+  const many = Math.min(30, 12 + 2 * (n - 1)), start = dice(4), p = Math.min(0.8, 0.4 + 0.05 * (n - 1)), doble = Array.from({ length: many }, () => Math.random() < p), swaps = [], igual = (s) => movesOf(s).map(String).sort().join("|"); let at = start;
+  while (doble.filter(Boolean).length < 3) doble[dice(many)] = true;
+  for (const dos of doble) { const quieto = Math.random() < 0.2; let s; do { const left = [0, 1, 2, 3]; s = Array.from({ length: !dos ? 2 : Math.random() < 0.7 ? 4 : 3 }, () => left.splice(dice(left.length), 1)[0]); } while ((!quieto && !s.includes(at)) || (swaps.length && igual(s) === igual(swaps.at(-1)))); swaps.push(s); at = movesOf(s).find(([from]) => from === at)?.[1] ?? at; }
+  return { start, swaps, dur: Math.round(Math.max(110, 240 * 0.92 ** (n - 1))) };
+}
 function demoDeal(lv, n) {
+  if (lv === 4) return extremo(n);
   const [sw, per, ms, f, min, combo] = SHUFFLE[lv], c = countOf(lv), many = Math.min(30, sw + Math.floor((n - 1) * per)), p = combo(n), swaps = [];
   for (let k = 0; k < many; k++) { const a = dice(c); let b = dice(c - 1); if (b >= a) b++; if (Math.random() >= p) { swaps.push([a, b]); continue; } const rest = [...Array(c).keys()].filter((i) => i !== a && i !== b), x = rest[dice(rest.length)]; swaps.push(c === 4 && Math.random() < 0.7 ? [a, b, x, rest.find((i) => i !== x)] : [a, b, x]); }
   return { start: dice(c), swaps, dur: Math.round(Math.max(min, ms * f ** (n - 1))) };

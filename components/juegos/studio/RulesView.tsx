@@ -126,20 +126,20 @@ export function RulesView({ game }: { game: GameKey }) {
                         key={cartas}
                         active={settings.options.carta.cartas === cartas}
                         title={cartas === 1 ? "Una sola" : `${cartas} cartas`}
-                        hint={cartas === 1 ? "Todo o nada. Como 1 minuto." : cartas === 2 ? "De día y de noche. Como 2 minutos." : "De día, al atardecer y de noche. De 2 a 3 minutos; en Extremo, hasta 6."}
+                        hint={cartas === 1 ? "Todo o nada. Como 1 minuto." : cartas === 2 ? "De día y de noche. Como 2 minutos." : "De día, al atardecer y de noche. De 2 a 3 minutos; en Extremo, como 4."}
                         onClick={() => void save({ options: { ...settings.options, carta: { cartas } } })}
                       />
                     ))}
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Los cuatro corren por la misma isla. Al escarbar sale una bandera que ven todos: Frío, Tibio, Caliente o ¡Ardiendo! También hay carne (corres más rápido). Quien encuentra la carta destapa el cofre y empieza la batalla: cada quien llena su barra a paladas y se la lleva quien la llene primero. La barra se vacía sola si dejas de escarbar y pierdes un pedazo si te pegan, así que quien llega tarde todavía puede ganar. Si se acaba el tiempo, gana la barra más llena.
+                    Los cuatro corren por la misma isla. Cada hoyo son dos paladas y deja una bandera que ven todos: Frío, Tibio, Caliente o ¡Ardiendo! También hay carne (corres más rápido). Quien encuentra la carta destapa el cofre y empieza la batalla: cada quien llena su barra a paladas y se la lleva quien la llene primero. No hay límite de tiempo. La barra nunca baja sola ni con un palazo: solo una bomba te quita un pedazo.
                   </p>
                   <p className="text-sm text-st-text">
-                    Con «Golpear» mandas volando a un rival (en la orilla cae al agua). Las bombas asoman en la arena: escarbas junto a una, la traes contigo y con «Bomba» la avientas al cofre; todos los que estén en el círculo rojo quedan mareados, también tú.
+                    Con «Golpear» mandas volando a un rival (en la orilla cae al agua). Las bombas asoman en la arena: escarbas junto a una, la traes contigo y con «Bomba» la avientas al cofre; todos los que estén en el círculo rojo quedan mareados y pierden barra, también tú.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Si nadie la encuentra:</b> Robin marca la zona con un círculo y luego otro más chico. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos.
+                    <b className="font-semibold text-st-text">Si nadie la encuentra:</b> Robin marca la zona con un círculo, luego otro más chico y al final casi el lugar exacto. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos.
                   </p>
                 </>
               ) : game === "bombas" ? (

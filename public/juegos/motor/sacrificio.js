@@ -55,7 +55,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
   // ---------- Dibujitos que vuelan ----------
   let arte = null, turno = 0; const pool = [];
   function pon(tipo, at, { de = 1, a = de, vida = 0.5, vel = null, grav = 0, color = "#ffffff", alpha = 1, giro = Math.random() * 6.28, vuelta = 0, suma = false, orden = 60, alto = 1, vaiven = 0 } = {}) {
-    let p = pool.find((q) => !q.s.visible); if (!p) { if (pool.length < 70) { p = { s: new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false })) }; p.s.frustumCulled = false; scene.add(p.s); pool.push(p); } else p = pool[turno++ % pool.length]; }
+    let p = pool.find((q) => !q.s.visible); if (!p) { if (pool.length < 70) { p = { s: new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false })) }; p.s.frustumCulled = false; p.s.userData.fijo = true; scene.add(p.s); pool.push(p); } else p = pool[turno++ % pool.length]; }
     const m = p.s.material; m.map = arte[tipo]; m.color.set(color); m.blending = suma ? THREE.AdditiveBlending : THREE.NormalBlending; m.rotation = giro; m.opacity = alpha; m.needsUpdate = true;
     p.s.renderOrder = orden; p.s.position.copy(at); p.s.visible = true; Object.assign(p, { t: 0, de, a, vida, vel: vel?.clone() ?? V(), grav, alpha, vuelta, alto, vaiven, x0: Math.random() * 6 }); p.s.scale.set(de, de * alto, 1); return p;
   }
@@ -114,7 +114,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     k = { id: s.t0, s, n, rivales, H, casa: A.root.position.clone(), casaB: B.root.position.clone(), qa: A.root.quaternion.clone(), qb: B.root.quaternion.clone(), lado: tmp.copy(A.root.position).sub(B.root.position).dot(der) < 0 ? -1 : 1, paso: -1, hop: -1, humo: 0, soltaron: false, golpe: -1, S: A.root.scale.x };
     const S = sprites(); S.flecha.scale.set(H * 0.34, H * 0.374, 1);
   }
-  let fijos = null; const sprites = () => (fijos ??= Object.fromEntries([["flecha", 62, false], ["brasa", -1, true]].map(([n, orden, suma]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: arte[n], transparent: true, depthWrite: false, depthTest: !suma ? false : true, toneMapped: false, blending: suma ? THREE.AdditiveBlending : THREE.NormalBlending })); s.renderOrder = orden; s.visible = false; scene.add(s); return [n, s]; })));
+  let fijos = null; const sprites = () => (fijos ??= Object.fromEntries([["flecha", 62, false], ["brasa", -1, true]].map(([n, orden, suma]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: arte[n], transparent: true, depthWrite: false, depthTest: !suma ? false : true, toneMapped: false, blending: suma ? THREE.AdditiveBlending : THREE.NormalBlending })); s.renderOrder = orden; s.visible = false; s.userData.fijo = true; scene.add(s); return [n, s]; })));
   const DICHO = [
     [0, "enciende", () => { big(T("¡Sacrificio!", "Sacrifice!"), 1.5); if (k.s.a === me()) navigator.vibrate?.([40, 60, 40, 60, 40]); }],
     [BRINCA, "brinca", () => { const own = k.s.b === me(); if (own) navigator.vibrate?.([80, 40, 160]); big(own ? T("¡Te agarró!", "It's you!") : k.s.a === me() ? T(`¡A ${nombre(k.s.b)}!`, `${nombre(k.s.b)}!`) : T(`¡Agarró a ${nombre(k.s.b)}!`, `Grabbed ${nombre(k.s.b)}!`), 1.5, own); }],

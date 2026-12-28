@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` (mesas de 2 a 4), `coliseo` | `espadas` | `devuelvela` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` (mesas de 2 a 4), `coliseo` | `espadas` | `devuelvela` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · devuelvela = Usopp.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · devuelvela = Usopp.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -804,7 +804,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
-  - **Juegos por rondas** (La carta enterrada, Kaido dormido y Cacería en Thriller Bark): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark y Davy Back): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
     siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos y `tramo` dice de qué quedaron fuera
     («de esta carta», «de este robo»).
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
@@ -1167,6 +1167,27 @@ murciélagos y los cuatro los cazan con resortera (pañoleta con goggles de su c
   `caceria-audio.js`. Traje `cazador` en `motor/ropa.js`. Mientras se caza, el fondo se oscurece (`apaga`) para que se lean los murciélagos.
 - Probar: `/juegos/caceria/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&ola=4` = directo al gigante, `&lag=160`, `&a=@uno,@dos` = nombres).
 
+### 🏴‍☠️ Davy Back: ¡al saqueo! (`saqueo`)
+
+Mesa de 2 a 4 en vivo (dueño 2026-12-28: «juegos donde tienes una misión pero te puedes chingar al enemigo»; «sigue el mismo patrón»). En Long Ring Long Land (pasto larguísimo, animales
+estirados), **Ohara chan de Foxy** organiza un Davy Back desde su tarima. Los cuatro van con parche y pañoleta de su color. Entrada de 14.2 s con una jugada de muestra (agarra, golpea, roba).
+
+- **Palanca y un solo botón: Golpear** (guante de resorte; también WASD/flechas y Espacio). Agarrar, dejar y robar es solo: pasas encima de un tesoro, llegas a tu barco, o te paras en el
+  barco de otro con las manos libres (`roba` ms) y te llevas lo de hasta arriba. Uno a la vez; una moneda se cambia por algo mejor.
+- Moneda 1 · corona 3 · cofre 6 · gigante 8: mientras más vale, más te frena. Un golpe te hace soltar lo que traes. Ese barco queda protegido `PROTEGE` 5 s después de un robo.
+- **Linterna de Foxy** = cámara lenta para el rival más cercano. En Difícil y Extremo Foxy dispara su rayo a donde estás parado (avisa con un círculo); en Extremo cruzan animales que tumban.
+- Los últimos 20 s (tarde dorada) lo que dejes vale DOBLE y cae el cofre gigante. ~1:30 en todos los niveles.
+- **El marcador de la pantalla ES el resultado**: gana quien tenga más tesoro en su barco; lo que traigas cargando no cuenta. Empate en primer lugar = cae una corona solo para ellos y el
+  primero que la lleve gana (máx. 40 s; si nadie, quien lo juntó primero).
+- **Nadie manda su posición ni qué agarró**: el teléfono manda `{ q, t, d, g }` (número, hora, rumbo, golpe) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`base` = lo de la
+  sala, `eco` = eso + lo mío que falta). Lo que va a caer (`rng`, `prox…`) NUNCA sale en `view`. `ligero` = un movimiento manda un pedacito.
+- **Los barcos** salen de `angulo(n, i)` (reglas), también en el dibujo: repartidos parejo y nunca donde está la tarima. Con 3, uno queda enfrente.
+- **Kamikaze**: los dos que vuelan regresan a su barco a los 3.5 s con su tesoro; uno por partida. Mientras no están nadie les roba. Se ve en una escena aparte (`reune`), como en La carta.
+- Reglas en Studio: solo Dificultad (`NIVEL`: tamaño de la isla, cuánto tarda robar, rayos y animales).
+- `saqueo-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-saqueo.mjs`) · `saqueo.js` = control, gente, cámara, podio · `mundo.js` = isla, barcos, tesoro, tarima, guante, todo en código ·
+  `saqueo-bot.js` · `saqueo-audio.js`. Trajes `foxy` y `saqueador` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
+- Probar: `/juegos/saqueo/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1181,7 +1202,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Garp de vicealmirante). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

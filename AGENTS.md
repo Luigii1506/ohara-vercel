@@ -908,19 +908,26 @@ Mesa de 4 en vivo (dueño 2026-12-27: «4 jugadores en un área para buscar la c
 molestar a su enemigo… profesional, hermosa, premium»). En una isla con las ruinas de Shandora y su campana de oro, **Ohara chan de Robin** en su
 Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pañuelo con calavera de su color) y con pala.
 
-- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay botones: **Escarbar** (Espacio), **Golpear** (J) y, si traes una, **Bomba** (K). Cada hoyo deja una
-  bandera que ven TODOS: Frío · Tibio · Caliente · ¡Ardiendo! El palazo manda volando al rival (cerca de la orilla, al agua: tarda más en volver).
-- **Quien le atina destapa el cofre y empieza la batalla campal** (dueño 2026-12-27: «que no sea tan fácil cogerla… puntos que sean una barra y se baje
-  con el tiempo, así tienes más chance aunque llegues tarde»): cada quien llena SU barra a paladas (10–15; `co` 0–100, `lleva()`); aguanta `AGUANTA`
-  0.9 s y luego se vacía sola (`baja` %/s), y si te pegan pierdes un pedazo (`quita`) y sigue bajando mientras estás mareado. Quien la llena se la
-  lleva; si se acaba el tiempo (`pelea` 34–48 s), la más llena. A los demás les da un impulso para llegar. En la batalla ya nadie hace hoyos.
+- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay botones: **Escarbar** (Espacio), **Golpear** (J) y, si traes una, **Bomba** (K). Cada hoyo son
+  **DOS paladas** (dueño 2026-12-27; la primera lo deja a medias en `medios`, sin pista, y cualquiera lo puede acabar; dos toques rápidos cuentan los dos y
+  dejar apretado sigue de corrido) y deja una bandera que ven TODOS: Frío · Tibio · Caliente · ¡Ardiendo! El palazo manda volando al rival (cerca de la
+  orilla, al agua: tarda más en volver).
+- **Quien le atina destapa el cofre y empieza la batalla campal**: cada quien llena SU barra a paladas (12–20; `co` 0–100) y quien la llena se la lleva.
+  **La barra nunca baja sola ni con un palazo** (solo te tumba); **solo una bomba** te quita un pedazo (`quita` 20–26). A los demás les da un impulso
+  para llegar. En la batalla ya nadie hace hoyos.
+- **Sin límite de tiempo**, ni buscando ni en la pelea (dueño 2026-12-27; `until` = `NUNCA`). Solo si NADIE toca nada en `QUIETOS` (90 s: todos se
+  fueron) se cierra esa carta, para que la mesa no se quede colgada. Los hoyos van más juntos (`SEPARA`) que `atina`: ninguno puede tapar la carta.
+- **Lo que se ve es lo que cuenta** (dueño: «afinar los hitbox»): el cofre es sólido (`SOLIDO` .9; `rodea()` en `donde()`: te resbalas por su orilla, y al
+  salir hace a un lado a quien esté encima), el aro dorado en el piso es desde donde le alcanzas (`ALCANCE_COFRE`), el palazo llega enfrente lo que mide la
+  pala (`ALCANCE` 1.65) y atrás o a los lados solo si está pegado (`ATRAS_PEGA` 1.1), y el círculo rojo de la bomba perdona en la pura orilla (`ORILLA`).
+- **Al ganar nadie toca el cofre**: queda en medio y de frente, quien ganó a un lado y los demás en fila; llegan dándole la vuelta (`foto`, `acomoda`).
 - **Bombas de Buggy = arma, ya no trampa**: asoman en la arena (las ven todos), escarbas junto a una y la traes en la cabeza (una a la vez). Al aventarla
   cae en el cofre si alcanza (`TIRO` 7), si no en el rival más cercano; avisa con un círculo rojo y a los `MECHA` 1.05 s marea `ATURDE` 2.1 s a TODOS
   los del círculo, también a quien la aventó. En la batalla sale otra cada ~4 s, a unos pasos del cofre. También hay carne enterrada (corres más).
-- Si tardan, Robin enseña un círculo y luego otro más chico.
+- Si tardan, Robin enseña un círculo, luego otro más chico y al final casi el lugar exacto.
 - Reglas en Studio: Dificultad (`NIVEL`: tamaño de la isla, qué tan cerca hay que atinar, cuánto tarda la palada, la barra; en Difícil y Extremo las banderas se borran) y
   **cuántas cartas** (`options.carta.cartas` 1–3, por defecto 3). Gana quien junte más; empate = una carta más solo ellos, de noche (máx. 2).
-  Con 3 cartas dura ~2 min en Fácil, 2.5 en Normal, 4 en Difícil y 5.5 en Extremo. La carta es del juego: el premio son Berries por lugar, nada físico.
+  Con 3 cartas dura ~2 min en Fácil y Normal, 3 en Difícil y 4 en Extremo (la pelea sola, 13 a 27 s). La carta es del juego: el premio son Berries por lugar, nada físico.
 - **Dónde está la carta NUNCA sale en `view`** (`m`, `oc`, `rng`): ni el teléfono lo sabe hasta que alguien le atina.
 - **Nadie manda su posición**: el teléfono manda rumbo (0–31) y hora, y `donde()` saca la MISMA cuenta en la sala y en los teléfonos; lo tuyo se mueve
   al instante (`yo` + `pend` en `carta.js`). `ligero` (opcional en el contrato) = caminar manda un pedacito a los demás, no todo el estado (~5 KB/s).

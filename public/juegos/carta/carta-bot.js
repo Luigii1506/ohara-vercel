@@ -17,18 +17,20 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
   }
   return function piensa(s, t) {
     const p = s.players[seat]; if (s.phase !== "play" || !R.vivo(p) || t < s.wait + 250 || t < sig) return null; if (t < p.t && !p.e) return null; if (p.e) return null;
-    const me = R.donde(p, t, s.r), key = `${s.carta}.${s.heat}.${s.hoyos.length}.${Boolean(s.f)}.${s.zona?.n}`;
+    const me = R.donde(p, t, s.r, s.f), key = `${s.carta}.${s.heat}.${s.hoyos.length}.${Boolean(s.f)}.${s.zona?.n}`;
     if (key !== sabe) { sabe = key; meta = null; sig = t + 160 + azar() * (420 - listo * 260); return antes < 0 ? null : ((antes = -1), { d: -1 }); }
     const rival = R.puedePegar(p, t) ? R.alcance(s, seat, t) : -1, prisa = Boolean(s.f);
     if (rival >= 0 && azar() < (prisa ? 0.10 + listo * 0.12 : 0.012 + listo * 0.012)) { sig = t + 300; antes = -1; return { d: -1, g: 1 }; }
     // La bomba: al cofre cuando hay gente pegada y yo estoy fuera del círculo; buscando, al que se acerque
     if (p.b && R.puedeTirar(p, t)) {
-      const q = R.mira(s, seat, t), yo = lejos(q, me) > R.BOOM + 0.25, van = s.players.filter((o, i) => i !== seat && R.vivo(o) && t >= o.inm && !(o.k && t < o.k.u) && lejos(R.donde(o, t, s.r), q) < R.BOOM - 0.3).length;
+      const q = R.mira(s, seat, t), yo = lejos(q, me) > R.BOOM + 0.25, van = s.players.filter((o, i) => i !== seat && R.vivo(o) && t >= o.inm && !(o.k && t < o.k.u) && lejos(R.donde(o, t, s.r, s.f), q) < R.BOOM - 0.3).length;
       if (yo && van && (s.f ? lejos(q, s.f) < 0.1 : azar() < 0.02) && azar() < 0.05 + listo * 0.1) { sig = t + 350; antes = -1; meta = null; return { d: -1, b: 1 }; }
     }
+    // El hoyo a medias: lo acaba (el suyo siempre; el de otro, a veces)
+    const medio = s.f ? null : s.medios.find((q) => lejos(q, me) < R.ADELANTE + 0.3 && (q.by === seat || azar() < 0.05)); if (medio) { sig = t + 60 + azar() * (140 - listo * 90); antes = -1; return { d: -1, e: 1, f: R.rumbo(medio.x - me.x, medio.z - me.z) }; }
     if (!meta || t > terco) {
-      const cerca = p.b ? null : s.cosas.filter((q) => lejos(q, me) < (s.f ? 6.5 : 3)).sort((a, b) => lejos(a, me) - lejos(b, me))[0], mia = s.f ? R.lleva(p, t, s.level) : 0, alta = s.f ? Math.max(...s.players.map((o) => R.lleva(o, t, s.level))) : 0;
-      quiere = cerca && azar() < (s.f ? (mia < alta ? 0.45 * listo : 0.1) : 0.4) ? 1 : 0; meta = quiere ? { x: cerca.x, z: cerca.z } : s.f ? { x: s.f.x, z: s.f.z } : busca(s, me); terco = t + (s.f ? 2600 : 5200);
+      const cerca = p.b ? null : s.cosas.filter((q) => lejos(q, me) < (s.f ? 6.5 : 3)).sort((a, b) => lejos(a, me) - lejos(b, me))[0], mia = s.f ? p.co : 0, alta = s.f ? Math.max(...s.players.map((o) => o.co)) : 0;
+      quiere = cerca && azar() < (s.f ? (mia < alta ? 0.6 * listo : 0.18) : 0.4) ? 1 : 0; meta = quiere ? { x: cerca.x, z: cerca.z } : s.f ? { x: s.f.x, z: s.f.z } : busca(s, me); terco = t + (s.f ? 2600 : 5200);
     }
     if (quiere && (p.b || !s.cosas.some((q) => q.x === meta.x && q.z === meta.z))) { meta = null; quiere = 0; return null; }
     const d = lejos(meta, me), llega = quiere ? R.AGARRA - 0.3 : s.f ? R.ALCANCE_COFRE - 0.35 : R.ADELANTE + 0.12;

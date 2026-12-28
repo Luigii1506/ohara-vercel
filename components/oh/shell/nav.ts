@@ -22,21 +22,26 @@ import { siDiscord, siFacebook, siInstagram, siTiktok, siYoutube } from "simple-
  * `labelEn` = inglés; el menú usa el idioma de la página. El de Admin va solo en español (solo lo ve el dueño).
  */
 
-export type NavItem = { href: string; label: string; labelEn: string; match: string; private?: boolean };
+/** `bar` = solo en la barra de escritorio (en celular va en «Más»). `special` = botón dorado, siempre a la vista. */
+export type NavItem = { href: string; label: string; labelEn: string; match: string; private?: boolean; bar?: boolean; special?: boolean };
 
-/** Las 4 secciones principales: barra de escritorio y pestañas de abajo en celular. */
+/**
+ * Las secciones principales: barra de escritorio y pestañas de abajo en celular (en este orden, Juegos al centro).
+ * Dueño 2026-12-27: mucha gente entra por los juegos → Juegos siempre a la vista en dorado; la Tienda, en celular, se va a «Más».
+ */
 export const PRIMARY_NAV: NavItem[] = [
   { href: "/card-list", label: "Cartas", labelEn: "Cards", match: "card-list" },
   { href: "/lists", label: "Carpetas", labelEn: "Folders", match: "lists", private: true },
-  { href: "/tienda", label: "Tienda", labelEn: "Shop", match: "tienda" },
+  { href: "/juegos", label: "Juegos", labelEn: "Games", match: "juegos", special: true },
+  { href: "/tienda", label: "Tienda", labelEn: "Shop", match: "tienda", bar: true },
   { href: "/proxies", label: "Proxies", labelEn: "Proxies", match: "proxies" },
 ];
 
-/** Lo que va en «Más» (celular) y en el menú de la cuenta (escritorio). */
-export const MORE_NAV: { href: string; label: string; labelEn: string; hint: string; hintEn: string }[] = [
+/** Lo que va en «Más» (celular) y en el menú de la cuenta (escritorio). `sheet` = solo en «Más»: en escritorio ya está en la barra. */
+export const MORE_NAV: { href: string; label: string; labelEn: string; hint: string; hintEn: string; sheet?: boolean }[] = [
+  { href: "/tienda", label: "Tienda", labelEn: "Shop", hint: "Cartas a la venta, Mystery y el ranking", hintEn: "Cards for sale, Mystery and the ranking", sheet: true },
   { href: "/perfil", label: "Mi perfil", labelEn: "My profile", hint: "Tus Berries, compras y números", hintEn: "Your Berries, purchases and stats" },
   { href: "/canje", label: "Canje de Berries", labelEn: "Redeem Berries", hint: "Cambia tus Berries por premios", hintEn: "Trade your Berries for rewards" },
-  { href: "/juegos", label: "Juegos", labelEn: "Games", hint: "Juega con Ohara chan", hintEn: "Play with Ohara chan" },
   { href: "/compras", label: "Mis compras", labelEn: "My purchases", hint: "Lo que compraste en nuestras carpetas", hintEn: "What you bought from our folders" },
   { href: "/intercambios", label: "Intercambios", labelEn: "Trades", hint: "Dale cartas a alguien del live", hintEn: "Give cards to someone from the live" },
   { href: "/envio", label: "Mi dirección", labelEn: "My address", hint: "Para enviarte por J&T", hintEn: "So we can ship to you with J&T" },

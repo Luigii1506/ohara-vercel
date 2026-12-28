@@ -4,7 +4,7 @@ import { timeZoneHeaders } from "@/lib/time/localZone";
 import Link from "next/link";
 import { forwardRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Clock, Gamepad2, Link2 } from "lucide-react";
+import { ChevronRight, Clock, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/app/context/UserContext";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -16,7 +16,7 @@ import type { PendingReward, PendingRewards } from "@/lib/berries/pending";
  *   · Tarjeta arriba del menú: «+55 ฿ por reclamar», qué es y si algo se pierde pronto (los lives a las 48 h).
  *   · «+55 ฿» junto a «Mi perfil».
  * Sin Palmstreet vinculado: sin punto (no puede reclamar nada); la tarjeta le invita a vincular.
- * También avisa si tiene partidas de los juegos (dueño 2026-12-25): el mismo punto, su tarjeta y «1 turno» en el menú.
+ * Las fichas de los juegos NO van aquí: su número sale en el botón «Juegos», siempre a la vista (GameButton.tsx).
  * Una sola consulta para todos (TanStack Query): /perfil la refresca al reclamar.
  */
 
@@ -46,10 +46,10 @@ export function usePendingRewards(): PendingRewards | null {
 export function RewardDot({ tone = "bar", className }: { tone?: "bar" | "surface"; className?: string }) {
   const pending = usePendingRewards();
   const { tx } = useI18n();
-  if (!pending?.total && !pending?.chests) return null;
+  if (!pending?.total) return null;
   return (
     <span
-      key={`${pending.total}-${pending.chests}`}
+      key={pending.total}
       className={cn(
         "oh-reward-dot pointer-events-none absolute ring-2",
         tone === "bar" ? "ring-oh-bar" : "ring-oh-surface",
@@ -57,8 +57,7 @@ export function RewardDot({ tone = "bar", className }: { tone?: "bar" | "surface
       )}
     >
       <span className="sr-only">
-        {pending.total ? tx(`Tienes ${pending.total} Berries por reclamar. `, `You have ${pending.total} Berries to claim. `) : null}
-        {pending.chests ? tx("Tienes fichas para jugar.", "You have tickets to play.") : null}
+        {tx(`Tienes ${pending.total} Berries por reclamar.`, `You have ${pending.total} Berries to claim.`)}
       </span>
     </span>
   );
@@ -79,51 +78,6 @@ export function RewardPill({ className }: { className?: string }) {
     </span>
   );
 }
-
-const gamesLabel = (n: number, tx: (es: string, en: string) => string) =>
-  n === 1 ? tx("1 ficha", "1 ticket") : tx(`${n} fichas`, `${n} tickets`);
-
-/** «1 ficha» junto a «Juegos». */
-export function ChestPill({ className }: { className?: string }) {
-  const pending = usePendingRewards();
-  const { tx } = useI18n();
-  if (!pending?.chests) return null;
-  return (
-    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full bg-oh-gold px-2 text-[12px] font-bold tabular-nums text-oh-on-gold", className)}>
-      {gamesLabel(pending.chests, tx)}
-    </span>
-  );
-}
-
-/** Tarjeta del menú, con la sala abierta: «Tienes 1 ficha». Solo se monta si `pending.chests`. */
-export const ChestsCallout = forwardRef<
-  HTMLAnchorElement,
-  { count: number; className?: string; onClick?: React.MouseEventHandler<HTMLAnchorElement> }
->(function ChestsCallout({ count, className, ...props }, ref) {
-  const { tx } = useI18n();
-  return (
-    <Link
-      ref={ref}
-      href="/juegos"
-      className={cn(
-        "oh-press group flex items-center gap-3 rounded-oh-card border border-oh-gold/45 bg-oh-gold-soft p-3 transition-shadow hover:shadow-[0_8px_22px_-12px_rgb(var(--oh-gold)/0.8)]",
-        className,
-      )}
-      {...props}
-    >
-      <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-oh-gold text-oh-on-gold">
-        <Gamepad2 className="h-5 w-5" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[14.5px] font-bold leading-tight text-oh-heading">
-          {tx(`Tienes ${gamesLabel(count, tx)} para jugar`, `You have ${gamesLabel(count, tx)} to play`)}
-        </span>
-        <span className="text-[12.5px] leading-snug text-oh-subtle">{tx("La sala está abierta: entra a jugar", "The game room is open: come play")}</span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-oh-gold-ink transition-transform group-hover:translate-x-0.5" aria-hidden />
-    </Link>
-  );
-});
 
 /** ¿Hay algo que enseñar en la tarjeta del menú? */
 export const hasRewardsCallout = (pending: PendingRewards | null): pending is PendingRewards =>

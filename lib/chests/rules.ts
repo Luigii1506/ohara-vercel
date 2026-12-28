@@ -96,7 +96,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   thriller: {
     name: { es: "El tesoro de Thriller Bark", en: "The Treasure of Thriller Bark" },
-    hint: { es: "Moria duerme y en cada cuarto hay más oro. Escoge en secreto: ¿sigues o te vas con lo tuyo? Si despierta y sigues adentro, pierdes lo de esa noche.", en: "Moria is asleep and every room holds more gold. Choose in secret: keep going or leave with yours? If he wakes up while you're inside, you lose that night's gold." },
+    hint: { es: "Moria duerme y en cada cuarto hay más oro. Fíjate en el medidor de miedo y escoge en secreto: ¿sigues o te vas con lo tuyo? Si despierta y sigues adentro, pierdes lo de esa noche.", en: "Moria is asleep and every room holds more gold. Watch the fear meter and choose in secret: keep going or leave with yours? If he wakes up while you're inside, you lose that night's gold." },
     goal: { es: "Se juega entre 4 personas del live en la misma mansión. Gana quien guarde más oro.", en: "Four people from the live rob the same mansion. Whoever saves the most gold wins." },
     cover: "/juegos/thriller/portada.webp",
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} de oro`, en: `${n.toLocaleString("en-US")} gold` }),

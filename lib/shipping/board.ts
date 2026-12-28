@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { NOT_CANCELED } from "@/lib/palmstreet/orderExport";
 import { handTypedOnly } from "@/lib/customers/handTyped";
 import { kindOf } from "@/lib/customers";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
@@ -344,7 +345,9 @@ export async function loadShippingBoard() {
   todo.sort((a, b) => b.newestAt.localeCompare(a.newestAt));
   await verifyColonias([...todo.map((b) => b.destination), ...shipments.filter((s) => s.status !== "created").map((s) => s.destination)]);
 
-  return { todo, shipments, presets: settings.presets, defaults: settings.defaults, products: settings.products };
+  /** Quién tiene ventas en Ohara (un Mystery que se quedó sin carta se reembolsa: no cuenta). */
+  const boughtIds = Array.from(new Set(sales.filter((sale) => sale.flag !== "no_card").map((sale) => Number(sale.buyerKey.slice(2)))));
+  return { todo, shipments, boughtIds, presets: settings.presets, defaults: settings.defaults, products: settings.products };
 }
 
 /**
@@ -449,9 +452,11 @@ export type GuideDirectoryRow = {
   /** Pedidos en el historial de Palmstreet (export) + ventas en Ohara. */
   orders: number;
   lastOrderAt: string | null;
+  /** Ha comprado algo (o ya tiene una guía en curso). Los demás solo salen al buscarlos (dueño 2026-12-28). */
+  bought: boolean;
 };
 
-/** Studio → Generar guía: TODOS los clientes, con la dirección con la que saldría su guía. */
+/** Studio → Generar guía: los clientes con la dirección con la que saldría su guía. Quien no ha comprado va con `bought: false`. */
 export async function loadGuideDirectory() {
   const [board, customers] = await Promise.all([
     loadShippingBoard(),
@@ -466,13 +471,14 @@ export async function loadGuideDirectory() {
   const history = psKeys.length
     ? await prisma.platformOrderRecord.groupBy({
         by: ["buyerKey"],
-        where: { platform: PLATFORM, buyerKey: { in: psKeys } },
+        where: { platform: PLATFORM, buyerKey: { in: psKeys }, ...NOT_CANCELED },
         _count: { orderNumber: true },
         _max: { orderedAt: true },
       })
     : [];
   const historyBy = new Map(history.map((h) => [h.buyerKey, h]));
   const checks = await coloniaChecks();
+  const bought = new Set(board.boughtIds);
 
   const rows: GuideDirectoryRow[] = buyers.map((buyer) => {
     const todo = todoBy.get(buyer.customerId);
@@ -500,6 +506,7 @@ export async function loadGuideDirectory() {
       pending: { count: unpackedOf(unsent), totalMxn: unsent.reduce((sum, s) => sum + (s.amountMxn ?? 0), 0) },
       orders: Math.max(orders, todo?.sales.length ?? 0),
       lastOrderAt: lastOrder ? new Date(lastOrder).toISOString() : null,
+      bought: orders > 0 || bought.has(buyer.customerId) || inProgress.length > 0,
     };
   });
   rows.sort((a, b) => (b.lastOrderAt ?? "").localeCompare(a.lastOrderAt ?? "") || a.name.localeCompare(b.name));

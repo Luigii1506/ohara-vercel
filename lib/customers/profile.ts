@@ -6,7 +6,7 @@ import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "
 
 import { loadSales, type Sale } from "@/lib/sales/center";
 import { berryStatement } from "@/lib/berries";
-import { platformHistoryOf } from "@/lib/palmstreet/orderExport";
+import { platformBuyerKeys, platformHistoryOf } from "@/lib/palmstreet/orderExport";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { customerFacts, notSameKeys, type WebAccount } from "./facts";
 import { handTypedOnly } from "./handTyped";
@@ -78,6 +78,8 @@ export type CustomerListItem = {
   avatarUrl: string | null;
   identities: { key: string; label: string; kind: IdentityKind }[];
   stats: CustomerStats;
+  /** Ha comprado algo: en Ohara o en el historial de Palmstreet (lo de antes del 5 dic). */
+  bought: boolean;
   vip: boolean;
   hasAddress: boolean;
   hasMuse: boolean;
@@ -147,6 +149,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
         avatarUrl,
         identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
         stats: emptyStats,
+        bought: false,
         vip: false,
         hasAddress: false,
         hasMuse: false,
@@ -170,7 +173,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
  * en Clientes), así que una persona que solo platica también tiene ficha.
  */
 export async function listCustomers(): Promise<{ customers: CustomerListItem[]; vips: CustomerVip[]; web: WebAccount[]; notSame: string[] }> {
-  const [{ sales }, vips, addresses, viewers, tiktok] = await Promise.all([
+  const [{ sales }, vips, addresses, viewers, tiktok, historyKeys] = await Promise.all([
     loadSales(null, { includeShipping: false }),
     listVips(),
     prisma.shippingAddress.findMany({ where: { platform: PALMSTREET }, select: { buyerKey: true } }),
@@ -190,6 +193,7 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
       },
     }),
     tiktokPeople(),
+    platformBuyerKeys(),
   ]);
   await ensureCustomers([
     ...viewers.map((row) => ({ key: `ps:${row.viewerKey}`, label: row.username, avatarUrl: row.avatarUrl })),
@@ -262,12 +266,14 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
       const firstSeen = seenAt.map((row) => row.firstSeenAt.getTime()).sort((a, b) => a - b)[0];
       const optOut = seen.some((row) => row.optOut);
       const summary = optOut ? null : seen.map((row) => normalizeViewerProfile(row.profile)?.summary).find(Boolean) ?? null;
+      const stats = statsOf(salesBy.get(`c:${customer.id}`) ?? []);
       return {
         id: customer.id,
         name: customer.name,
         avatarUrl: customer.avatarUrl ?? seenAt.find((row) => row.avatarUrl)?.avatarUrl ?? null,
         identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
-        stats: statsOf(salesBy.get(`c:${customer.id}`) ?? []),
+        stats,
+        bought: stats.salesCount > 0 || ps.viewerKeys.some((key) => historyKeys.has(key)),
         vip: isVip,
         hasAddress: ps.viewerKeys.some((key) => withAddress.has(key)),
         hasMuse: Boolean(summary),

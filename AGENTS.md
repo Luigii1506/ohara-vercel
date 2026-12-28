@@ -2006,6 +2006,8 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. «Cancelar guía» solo sale en una que ya
     se mandó o ya estaba en Preparadas. En el
     tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).
+    **Solo quien ha comprado** (dueño 2026-12-28: «si no tengo compras de un cliente, que no me aparezca»; `bought` = ventas en Ohara o en el historial de
+    Palmstreet sin canceladas, o guía en curso): los demás solo salen al buscarlos. Clientes igual: abre en «Compraron»; «En el chat» y «Todos» siguen ahí.
   - **Direcciones con errores: 3 capas** (dueño 2026-12-20, caso belze_deuz: «falta calle» y era la calle SIN número):
     1. **Se corrige solo lo seguro** (`readLine2` en `lib/shipping/merge.ts`, `typoColonia` en `colonia.ts`): línea 2 de
        Palmstreet «50 int 89» = exterior + interior, «Lt.22»/«Mz 4 Lt 3» se pega a la calle sin número, «D 201»/«local 1»/

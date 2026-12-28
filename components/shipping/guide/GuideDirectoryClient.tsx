@@ -136,7 +136,8 @@ export default function GuideDirectoryClient() {
   const searched = useMemo(
     () =>
       rows.filter((row) => {
-        if (!q) return true;
+        // Quien no ha comprado no estorba en la lista; buscándolo sí sale (por si le mandas un regalo).
+        if (!q) return row.bought;
         const a = row.destination.address;
         return [row.name, row.palmstreet?.username ?? "", a?.street ?? "", a?.colonia ?? "", a?.city ?? "", a?.state ?? "", a?.postalCode ?? "", a?.recipientName ?? "", a?.phone ?? ""]
           .join(" ")
@@ -157,7 +158,7 @@ export default function GuideDirectoryClient() {
   const shown = searched.filter((row) =>
     filter === "all" ? true : filter === "pending" ? row.pending.count > 0 : filter === "colonia_ai" ? byAi(row) : filterOf(row) === filter
   );
-  const toSearch = rows.filter(canSearchColonia);
+  const toSearch = rows.filter((row) => row.bought && canSearchColonia(row));
 
   // ─── Acciones ────────────────────────────────────────────────────────────
 
@@ -458,6 +459,7 @@ function DirectoryRow({
         ) : null}
         <span className="truncate text-[11px] text-st-subtle tabular-nums">
           {[
+            row.bought ? null : "Sin compras",
             row.orders ? `${row.orders} compra${row.orders === 1 ? "" : "s"}` : null,
             row.lastOrderAt ? `última ${shortDate(row.lastOrderAt)}` : null,
           ]

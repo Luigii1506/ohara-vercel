@@ -35,6 +35,12 @@ function panoleta(pon, color, linea) {
   return { gira, k };
 }
 
+/** La pañoleta de Usopp: con los goggles de francotirador en la frente. */
+function conGoggles(pon, color, linea) {
+  const { gira, k } = panoleta(pon, color, linea), o = [], l = [];
+  for (const s of [-1, 1]) { const [x, y, z] = enCabeza(s * 19, 30, k * 1.03), at = (g) => g.rotateX(-0.5).rotateY(s * 0.32).translate(x, y, z); o.push(at(new THREE.TorusGeometry(0.15, 0.04, 10, 26))); l.push(at(new THREE.CylinderGeometry(0.145, 0.145, 0.05, 24).rotateX(Math.PI / 2))); }
+  o.push(new THREE.TorusGeometry(1, 0.04, 8, 56).rotateX(Math.PI / 2).scale(0.69 * k * 0.93, 1.3, 0.6 * k * 0.93).translate(0, HEAD[1] + 0.21, 0)); pon(gira(junta(o)), "#3a3440", 0.018); pon(gira(junta(l)), "#ffd45a", 0);
+}
 export const CODIGO = {
   // ---------- Ace ----------
   pelo_ace(pon) {
@@ -65,11 +71,8 @@ export const CODIGO = {
     const list = [casco(1.03)]; for (let r = 0; r < 4; r++) { const el = [16, -4, -24, -42][r], n = [13, 13, 12, 9][r]; for (let i = 0; i < n; i++) { const az = 64 + r * 2 + (i / (n - 1)) * (232 - r * 4), [x, y, z] = enCabeza(az, el, [1.05, 1.16, 1.2, 1.14][r]); list.push(new THREE.SphereGeometry([0.15, 0.175, 0.18, 0.16][r] + (i % 2) * 0.02, 12, 9).translate(x, y, z)); } }
     pon(junta(list), "#241f2a", 0.026);
   },
-  usopp_panuelo(pon) { // la pañoleta verde olivo con sus goggles de francotirador
-    const { gira, k } = panoleta(pon, "#8f9a3e", "#5d6526"), o = [], l = [];
-    for (const s of [-1, 1]) { const [x, y, z] = enCabeza(s * 19, 30, k * 1.03), at = (g) => g.rotateX(-0.5).rotateY(s * 0.32).translate(x, y, z); o.push(at(new THREE.TorusGeometry(0.15, 0.04, 10, 26))); l.push(at(new THREE.CylinderGeometry(0.145, 0.145, 0.05, 24).rotateX(Math.PI / 2))); }
-    o.push(new THREE.TorusGeometry(1, 0.04, 8, 56).rotateX(Math.PI / 2).scale(0.69 * k * 0.93, 1.3, 0.6 * k * 0.93).translate(0, HEAD[1] + 0.21, 0)); pon(gira(junta(o)), "#3a3440", 0.018); pon(gira(junta(l)), "#ffd45a", 0);
-  },
+  usopp_panuelo(pon) { conGoggles(pon, "#8f9a3e", "#5d6526"); }, // la pañoleta verde olivo con sus goggles de francotirador
+  cazador_panuelo(pon) { conGoggles(pon, "jugador", "#2a1220"); }, // la misma, del color de quien juega
   usopp_nariz(pon) { pon(new THREE.CapsuleGeometry(0.075, 0.44, 8, 18).rotateX(Math.PI / 2 - 0.1).translate(0, 1.03, 0.83), "#fdf6f0", 0.026); }, // la nariz que lo dice todo
   usopp_tirantes(pon) { // el overol café: peto y tirantes
     pon(junta([-1, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.17, 0.2, 0.36), V(s * 0.2, 0.42, 0.3), V(s * 0.2, 0.55, 0.05), V(s * 0.17, 0.4, -0.26), V(s * 0.1, 0.1, -0.36)]), 22, 0.05, 8))), "#b98a4a", 0.02);

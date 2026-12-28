@@ -181,6 +181,7 @@ export const PIEZAS = [
   // Usopp
   { id: "pelo_usopp", ranura: "pelo", es: "Pelo chino negro", en: "Curly black hair", tipo: "codigo", hueso: "head" },
   { id: "usopp_panuelo", ranura: "cabeza", es: "Pañoleta con goggles", en: "Bandana with goggles", tipo: "codigo", hueso: "head" },
+  { id: "cazador_panuelo", ranura: "cabeza", es: "Pañoleta de cazador", en: "Hunter bandana", tipo: "codigo", hueso: "head" },
   { id: "usopp_nariz", ranura: "nariz", es: "Nariz larga", en: "Long nose", tipo: "codigo", hueso: "head" },
   { id: "usopp_tirantes", ranura: "torso", es: "Tirantes cafés", en: "Brown suspenders", tipo: "codigo", hueso: "chest" },
   P("usopp_pantalon", "piernas", "Pantalón café claro", "Tan pants", { malla: "buggy_pantalon", tono: "#c79a58" }),
@@ -281,6 +282,7 @@ export const TRAJES = {
   nami: { es: "Nami", en: "Nami", ropa: ["pelo_nami", "buggy_camisa", "nami_falda", "zapatos_cafes"] }, // con la camisa de rayas en azul (color #2f7fe0)
   enel: { es: "Enel", en: "Enel", ropa: ["enel_gorro", "enel_cara", "enel_orejas", "enel_tambores", "enel_brazaletes", "enel_faja", "enel_pantalon"] },
   bartolomeo: { es: "Bartolomeo", en: "Bartolomeo", ropa: ["pelo_barto", "barto_cara", "barto_arete", "barto_cuello", "barto_abrigo", "garp_cinturon", "barto_pantalon", "botas_negras"] },
+  cazador: { es: "Cazador de murciélagos", en: "Bat hunter", ropa: ["cazador_panuelo", "luffy_chaleco", "luffy_cicatriz", "usopp_tirantes", "faja_amarilla", "luffy_short", "botas_negras"] },
   usopp: { es: "Usopp", en: "Usopp", ropa: ["pelo_usopp", "usopp_panuelo", "usopp_nariz", "usopp_tirantes", "faja_roja", "usopp_pantalon", "botas_negras"] },
   cielo: { es: "Isla del Cielo", en: "Sky Island", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias", "alas_cielo"] },
   moria: { es: "Gecko Moria", en: "Gecko Moria", ropa: ["pelo_moria", "moria_cuernos", "moria_orejas", "moria_cara", "moria_cuello", "moria_abrigo", "faja_roja", "moria_pantalon", "botas_negras"] },

@@ -188,6 +188,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el cristal se rompe al rato de que lo pisa el primero, y si llega otro la cuenta sigue, no se reinicia. Además, cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien esté parado más adelante cuando se acaba el tiempo; si todos se cayeron, nadie gana y se hace otro. Cada puente tiene otro camino.
                   </p>
                 </>
+              ) : game === "caceria" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    A todos les salen los mismos murciélagos y son de quien les dé primero. Normal +1, dorado +5. El de rayo te da un rayo para aventárselo a un rival, que se queda 2 segundos sin disparar. La bomba quita 3 puntos y te deja 1 segundo sin disparar. Son tres oleadas y al final sale el dorado gigante: cada golpe +1 y el último +10. Dura unos 2 minutos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien tenga más puntos en la pantalla:</b> el marcador es el resultado. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos con sus puntos. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> sale un dorado solo para ellos y quien le dé, gana. Si nadie le da, gana quien juntó sus puntos primero.
+                  </p>
+                </>
               ) : game === "kaido" ? (
                 <>
                   <Choice label="¿A cuántos robos?" columns="grid-cols-1 sm:grid-cols-3">

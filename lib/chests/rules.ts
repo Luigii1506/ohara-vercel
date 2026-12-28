@@ -215,7 +215,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 1, label: "Fácil", hint: "3 cofres que se revuelven despacio. Cada llave = un nivel: un poco más rápido." },
     { value: 2, label: "Normal", hint: "3 cofres. Cada llave sube el nivel: más cambios, más rápido y, desde el nivel 4, los tres rotan a la vez." },
     { value: 3, label: "Difícil", hint: "4 cofres y movimientos dobles desde el nivel 1 (dos parejas a la vez o tres que rotan). Cada llave: más cambios y más rápido." },
-    { value: 4, label: "Extremo", hint: "4 cofres que arrancan rapidísimo: 12 cambios casi sin descanso y varios dobles desde la primera llave. Sacar una ya es de presumir." },
+    { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
 const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, bombas: 2, coliseo: 2, espadas: 2, cofres: 0 };
@@ -246,28 +246,23 @@ const SHUFFLE_V2: Record<1 | 2 | 3 | 4, { swaps: number; per: number; ms: number
  *  antes y Extremo: más cambios, más rápido y movimientos dobles desde el nivel 1. */
 const SHUFFLE_V3: typeof SHUFFLE_V2 = { ...SHUFFLE_V2, 3: { swaps: 7, per: 5 / 4, ms: 380, f: 0.91, min: 140, combo: (r) => Math.min(0.6, 0.15 + 0.08 * (r - 1)) } };
 /**
- * Versión 4 (dueño 2026-12-27: «que sí se sienta más extremo que difícil»): solo cambia Extremo. Antes le sacaba a Difícil un cambio y 50 ms por
- * llave: se sentían igual. Ahora la primera llave trae 12 cambios de 240 ms (lo que Difícil trae por la sexta), siempre con 3 movimientos dobles o más,
- * nunca se deshace el cambio anterior y casi siempre se mueve el cofre de la llave (`QUIETO` = las veces que no, para despistar).
+ * Versión 4 (dueño 2026-12-27: «que sí se sienta más extremo que difícil», 4 cofres, y luego «máximo 4 cambios»): solo cambia Extremo. Pocos cambios
+ * (2 · 3 · 3 · 4 y ya nunca más), pero rapidísimos y todos dobles: el cofre de la llave se mueve en cada uno y ninguno deshace el anterior.
  */
-const EXTREMO = { swaps: 12, per: 2, ms: 240, f: 0.92, min: 110, dobles: 3, combo: (round: number) => Math.min(0.8, 0.4 + 0.05 * (round - 1)) };
-const QUIETO = 0.2;
+const EXTREMO = { swaps: [2, 3, 3, 4], ms: 240, f: 0.92, min: 110 };
 function extremeShuffle(round: number, rand: () => number): ChestShuffle {
-  const any = (n: number) => Math.floor(rand() * n), many = Math.min(30, EXTREMO.swaps + EXTREMO.per * (round - 1)), start = any(4);
-  const double = Array.from({ length: many }, () => rand() < EXTREMO.combo(round));
-  while (double.filter(Boolean).length < EXTREMO.dobles) double[any(many)] = true;
-  const swaps: ChestSwap[] = [];
-  const same = (step: ChestSwap) => chestMoves(step).map(String).sort().join("|");
-  let at = start;
-  for (const two of double) {
-    const still = rand() < QUIETO;
+  const any = (n: number) => Math.floor(rand() * n), start = any(4), swaps: ChestSwap[] = [];
+  const key = (moves: [number, number][]) => moves.map(String).sort().join("|");
+  let at = start, undo = "";
+  for (let left = EXTREMO.swaps[Math.min(round, EXTREMO.swaps.length) - 1]; left > 0; left--) {
     let step: ChestSwap;
     do {
-      const left = [0, 1, 2, 3], take = () => left.splice(any(left.length), 1)[0];
-      step = Array.from({ length: !two ? 2 : rand() < 0.7 ? 4 : 3 }, take);
-    } while ((!still && !step.includes(at)) || (swaps.length > 0 && same(step) === same(swaps[swaps.length - 1])));
+      const free = [0, 1, 2, 3];
+      step = Array.from({ length: rand() < 0.7 ? 4 : 3 }, () => free.splice(any(free.length), 1)[0]);
+    } while (!step.includes(at) || key(chestMoves(step)) === undo);
     swaps.push(step);
-    at = chestMoves(step).find(([from]) => from === at)?.[1] ?? at;
+    undo = key(chestMoves(step).map(([from, to]) => [to, from]));
+    at = chestMoves(step).find(([from]) => from === at)![1];
   }
   return { start, swaps, dur: Math.round(Math.max(EXTREMO.min, EXTREMO.ms * EXTREMO.f ** (round - 1))) };
 }

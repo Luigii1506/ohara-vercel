@@ -657,8 +657,8 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     me hizo muy fácil»; `setup.v`, sin `v` = la 1): cada llave = un nivel («¡Nivel N! Más rápido»), cada cambio un % más corto (Extremo
     330 ms → 110 ms) y movimientos dobles (`[a,b,c,d]` = dos parejas a la vez, `[a,b,c]` = tres que rotan; `chestMoves`). **Versión 3** (dueño 2026-12-26): solo Difícil, un escalón
     más (entre el de antes y Extremo; quien llega al nivel 5 gana premio). La copia de la prueba está en `juego.js` (`SHUFFLE`, `extremo`, `movesOf`):
-    cambiar las dos. **Versión 4** (dueño 2026-12-27: Extremo «parecía mucho a Difícil»; se queda con 4 cofres): solo Extremo (`extremeShuffle`): 12 cambios
-    de 240 ms desde la primera llave (+2 cambios y 8 % más rápido por llave), 3 dobles o más, nunca deshace el cambio anterior y casi siempre se mueve la llave.
+    cambiar las dos. **Versión 4** (dueño 2026-12-27: Extremo «parecía mucho a Difícil»; se queda con 4 cofres): solo Extremo (`extremeShuffle`): 2 · 3 · 3 · 4
+    cambios (nunca más de 4: 12 le pareció «de más»), de 240 ms y 8 % más rápido por llave, todos dobles, siempre mueven la llave y ninguno deshace el anterior.
     **En OBS se ve completo** (dueño 2026-12-27: «parece que se mochan unos cambios»): `readLog` acepta movimientos de 2, 3 y 4 lugares; `fullLog` vuelve
     a sacar los cambios de la semilla (partidas viejas también) y el stream nunca se salta rondas aunque vaya atrasado (en Studio sí alcanza a quien juega).
     El revuelto sale en OBS DESPUÉS de que la persona elige: antes, el chat o la repetición le dirían dónde quedó la llave.

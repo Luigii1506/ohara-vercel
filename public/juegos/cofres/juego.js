@@ -30,11 +30,10 @@ let forced = null;
 /** Lo mismo que `chestShuffle` de lib/chests/rules.ts, solo para la prueba (en una partida de verdad los cambios los da el servidor). */
 const SHUFFLE = { 1: [3, 1 / 2, 620, 0.95, 320, () => 0], 2: [4, 1, 520, 0.93, 220, (r) => (r < 4 ? 0 : Math.min(0.35, 0.07 * (r - 3)))], 3: [7, 5 / 4, 380, 0.91, 140, (r) => Math.min(0.6, 0.15 + 0.08 * (r - 1))] };
 const countOf = (lv) => (lv ? (lv <= 2 ? 3 : 4) : 2);
-/** Extremo: igual que `extremeShuffle` de lib/chests/rules.ts (12 cambios de 240 ms, 3 dobles o más, sin deshacer el anterior). */
+/** Extremo: igual que `extremeShuffle` de lib/chests/rules.ts (2 · 3 · 3 · 4 cambios de 240 ms, todos dobles, sin deshacer el anterior). */
 function extremo(n) {
-  const many = Math.min(30, 12 + 2 * (n - 1)), start = dice(4), p = Math.min(0.8, 0.4 + 0.05 * (n - 1)), doble = Array.from({ length: many }, () => Math.random() < p), swaps = [], igual = (s) => movesOf(s).map(String).sort().join("|"); let at = start;
-  while (doble.filter(Boolean).length < 3) doble[dice(many)] = true;
-  for (const dos of doble) { const quieto = Math.random() < 0.2; let s; do { const left = [0, 1, 2, 3]; s = Array.from({ length: !dos ? 2 : Math.random() < 0.7 ? 4 : 3 }, () => left.splice(dice(left.length), 1)[0]); } while ((!quieto && !s.includes(at)) || (swaps.length && igual(s) === igual(swaps.at(-1)))); swaps.push(s); at = movesOf(s).find(([from]) => from === at)?.[1] ?? at; }
+  const start = dice(4), swaps = [], junta = (m) => m.map(String).sort().join("|"); let at = start, undo = "";
+  for (let left = [2, 3, 3, 4][Math.min(n, 4) - 1]; left > 0; left--) { let s; do { const free = [0, 1, 2, 3]; s = Array.from({ length: Math.random() < 0.7 ? 4 : 3 }, () => free.splice(dice(free.length), 1)[0]); } while (!s.includes(at) || junta(movesOf(s)) === undo); swaps.push(s); undo = junta(movesOf(s).map(([a, b]) => [b, a])); at = movesOf(s).find(([from]) => from === at)[1]; }
   return { start, swaps, dur: Math.round(Math.max(110, 240 * 0.92 ** (n - 1))) };
 }
 function demoDeal(lv, n) {

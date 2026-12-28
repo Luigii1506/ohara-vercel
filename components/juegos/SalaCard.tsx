@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Hourglass, Loader2, Play, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Hourglass, Loader2, Play, Volume2, Zap } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { TurnAlert } from "@/components/juegos/TurnAlert";
+import { useSonidoListo } from "@/components/juegos/envivo/sonido";
 import { Button } from "@/components/oh";
 import { btnInk } from "@/components/shop/kit";
 import type { MySala } from "@/lib/chests/sala";
@@ -55,8 +56,36 @@ export function SalaCard({ sala }: { sala: MySala }) {
           <p className="text-[15px] text-oh-subtle">{text}</p>
         </div>
       </div>
+      {waiting ? <SoundAsk /> : null}
       {waiting ? <TurnAlert /> : null}
     </section>
+  );
+}
+
+/**
+ * Espera sin haber tocado nada: el teléfono no dejaría sonar su juego cuando se abra solo. Cualquier toque de la página lo prende (./envivo/sonido.ts);
+ * esto solo lo pide. Ya prendido se queda en su lugar, para que nada brinque bajo el dedo.
+ */
+function SoundAsk() {
+  const { tx } = useI18n();
+  const ready = useSonidoListo();
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    // Un momento: al llegar, el teléfono tarda un poquito en decir que ya puede sonar.
+    const timer = window.setTimeout(() => setAsked((was) => was || !ready), 900);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+  if (!asked) return null;
+  return ready ? (
+    <p className="flex h-12 items-center justify-center gap-2 text-[15px] font-semibold text-oh-ink">
+      <Check className="h-5 w-5" aria-hidden />
+      {tx("Sonido listo", "Sound is on")}
+    </p>
+  ) : (
+    <Button className="h-12 text-[15px]">
+      <Volume2 className="mr-2 h-5 w-5" aria-hidden />
+      {tx("Activar el sonido del juego", "Turn on game sound")}
+    </Button>
   );
 }
 

@@ -1,14 +1,15 @@
 // Música y efectos hechos con código (nada grabado). Melodía propia, tranquila, como caja de música.
 import { bajaMusica } from "../motor/habla.js";
-let ctx, master, music, noise, timer, beat = 0, nextAt = 0, rainy = false;
+import { contexto } from "../motor/sonido.js";
+let ctx, mio, master, music, noise, timer, beat = 0, nextAt = 0, rainy = false;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const CHORDS = [[48, 64, 67, 71], [45, 64, 67, 72], [41, 60, 65, 69], [43, 59, 65, 69]];
 const TUNE = [76, 0, 79, 0, 83, 81, 0, 79, 76, 0, 72, 0, 74, 76, 0, 0, 77, 0, 81, 0, 84, 83, 0, 81, 79, 0, 74, 0, 71, 74, 0, 0];
 export function unlock() {
   if (ctx) return ctx.resume();
-  ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.connect(ctx.destination);
-  music = ctx.createGain(); music.gain.value = 0.5; music.connect(bajaMusica(ctx, ctx.destination));
+  const c = contexto(); ctx = c.ctx; mio = c.mio; if (ctx.state !== "running") ctx.resume();
+  master = ctx.createGain(); master.connect(c.salida);
+  music = ctx.createGain(); music.gain.value = 0.5; music.connect(bajaMusica(ctx, c.salida));
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   nextAt = ctx.currentTime + 0.1; timer = setInterval(schedule, 60);
@@ -16,7 +17,7 @@ export function unlock() {
 export const setMuted = (m) => { if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); };
 export const setMusic = (vol) => { if (music) music.gain.value = vol; };
 export const setRain = (r) => { rainy = r; };
-export const suspend = () => ctx?.suspend();
+export const suspend = () => mio && ctx?.suspend();
 export const resume = () => ctx?.resume();
 function tone(f, at, len, vol, type = "sine", out = master, slide = 0) {
   const o = ctx.createOscillator(), g = ctx.createGain();

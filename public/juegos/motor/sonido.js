@@ -1,5 +1,27 @@
 // Lo básico para hacer música y efectos con código. Cada juego pone su melodía y sus efectos encima.
 import { bajaMusica } from "./habla.js";
+/**
+ * De dónde sale el sonido: abierto dentro de /juegos usa el que la gente ya prendió en la sala (components/juegos/envivo/sonido.ts): así suena
+ * también en iPhone y aunque el juego se haya abierto solo. Si no, uno propio (`mio`). El prestado NUNCA se pausa aquí: al cerrarse el juego se
+ * quedaría pausado para el que sigue; lo cuida la sala.
+ */
+let ultimo = null;
+export function contexto() {
+  let s = null; try { if (parent !== window) s = parent.oharaSonido?.() ?? null; } catch { /* otra página */ }
+  if (!s) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; const ctx = new AC(); s = { ctx, salida: ctx.destination, mio: true }; }
+  ultimo = s.ctx; return s;
+}
+/** ¿Ya se oye? (null = todavía no se intenta) */
+export const suena = () => ultimo && ultimo.state === "running";
+/**
+ * Prende el sonido en cuanto el navegador lo deja. Si ya se tocó la página antes de entrar (el botón «Jugar», la sala), Android y computadora lo dejan
+ * desde el primer segundo (menos en las pruebas de Studio: ahí el micrófono del live está abierto); si no (iPhone, o un link abierto directo), con el primer toque: al SOLTAR el dedo, porque apoyarlo no cuenta como toque en Android.
+ */
+export function despierta(abrir) {
+  const ya = () => abrir(); let studio = false; try { studio = parent !== window && parent.location.pathname.startsWith("/studio"); } catch { /* otra página */ }
+  if (!studio) document.hidden ? document.addEventListener("visibilitychange", ya, { once: true }) : ya();
+  for (const n of ["pointerup", "touchend", "click", "keydown"]) addEventListener(n, ya, { passive: true, capture: true });
+}
 export function crearSonido() {
   let ctx, master, music, noise, muted = false, nextAt = 0, player = null;
   const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -8,10 +30,10 @@ export function crearSonido() {
     /** Los navegadores solo dejan sonar después de tocar la pantalla. */
     abrir() {
       if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; const fin = ctx.createDynamicsCompressor(); fin.connect(ctx.destination); master.connect(fin);
+      const c = contexto(); if (!c) return; ctx = c.ctx; if (ctx.state !== "running") ctx.resume(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1; const fin = ctx.createDynamicsCompressor(); fin.connect(c.salida); master.connect(fin);
       music = ctx.createGain(); music.gain.value = 0.36; music.connect(bajaMusica(ctx, fin)); noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       nextAt = ctx.currentTime + 0.1; setInterval(() => { if (ctx.state !== "running" || !player) return; if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05; while (nextAt < ctx.currentTime + 0.2) nextAt += player(nextAt); }, 60);
-      document.addEventListener("visibilitychange", () => (document.hidden ? ctx.suspend() : ctx.resume()));
+      if (c.mio) document.addEventListener("visibilitychange", () => (document.hidden ? ctx.suspend() : ctx.resume()));
     },
     /** Solo los efectos: la música tiene su propia salida (habla.js). */
     callar(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); },

@@ -83,15 +83,15 @@ export function crearMundo(stage) {
   // ---------- Las barreras ----------
   const placa = new THREE.ExtrudeGeometry(rect(ANCHO, FONDO, 0.26), { depth: 0.1, bevelEnabled: false, curveSegments: 6 }).rotateX(-PI / 2).translate(0, -0.1, 0), marcoS = rect(ANCHO + 0.1, FONDO + 0.1, 0.3); marcoS.holes.push(rect(ANCHO - 0.16, FONDO - 0.16, 0.2, THREE.Path)); const marcoG = new THREE.ExtrudeGeometry(marcoS, { depth: 0.13, bevelEnabled: false, curveSegments: 6 }).rotateX(-PI / 2).translate(0, -0.115, 0);
   const salidaG = new THREE.ExtrudeGeometry(rect(5.3, 2.3, 0.4), { depth: 0.12, bevelEnabled: false, curveSegments: 8 }).rotateX(-PI / 2).translate(0, -0.12, 0), marcoL = rect(5.42, 2.42, 0.45); marcoL.holes.push(rect(5.16, 2.16, 0.34, THREE.Path)); const salidaM = new THREE.ExtrudeGeometry(marcoL, { depth: 0.15, bevelEnabled: false, curveSegments: 8 }).rotateX(-PI / 2).translate(0, -0.135, 0);
-  const vidrio = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: time, prende: { value: 0 }, mal: { value: 0 }, va: { value: 0 }, pisa: { value: 0 }, a: { value: 1 }, s: { value: rnd() * 9 } }, vertexShader: "varying vec3 p;varying vec3 n;void main(){p=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `uniform float t,prende,mal,va,pisa,a,s;varying vec3 p;varying vec3 n;
+  const vidrio = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: time, va: { value: 0 }, pisa: { value: 0 }, a: { value: 1 }, s: { value: rnd() * 9 } }, vertexShader: "varying vec3 p;varying vec3 n;void main(){p=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `uniform float t,va,pisa,a,s;varying vec3 p;varying vec3 n;
     float hex(vec2 q){q.x*=1.1547;q.y+=mod(floor(q.x),2.)*.5;q=abs(fract(q)-.5);return abs(max(q.x*1.5+q.y,q.y*2.)-1.);}
     void main(){vec2 q=p.xz;float h=smoothstep(.10,.03,hex(q*2.5)),b=max(smoothstep(.62,.92,abs(q.x)),smoothstep(.46,.76,abs(q.y)));float w=fract((q.x+q.y*.7)*.24-t*.16+s),br=smoothstep(.0,.03,w)*smoothstep(.13,.10,w)+.6*smoothstep(.16,.18,w)*smoothstep(.22,.20,w);
     vec3 c=mix(vec3(.10,.62,.68),vec3(.36,.95,.90),h*.75+b*.35);float o=.52+h*.28+b*.12+br*.28;c=mix(c,vec3(1.),br*.7);if(n.y<.5){c*=.72;o=.85;}
-    vec3 g=mix(vec3(1.,.74,.10),vec3(1.,.97,.60),h*.8+br*.5);c=mix(c,g,prende);o=mix(o,.98,prende);c=mix(c,vec3(.55,1.,.62)+br*.3,pisa*.75);o=mix(o,.95,pisa*.7);
-    c=mix(c,vec3(1.,.26,.24)+h*.25,mal);o=mix(o,.9,mal);float f=.5+.5*sin(t*26.);c=mix(c,mix(vec3(1.,.36,.30),vec3(1.),f),va);gl_FragColor=vec4(c,o*a);${FIN}` });
+    c=mix(c,vec3(.55,1.,.62)+br*.3,pisa*.75);o=mix(o,.95,pisa*.7);
+    float f=.5+.5*sin(t*26.);c=mix(c,mix(vec3(1.,.36,.30),vec3(1.),f),va);gl_FragColor=vec4(c,o*a);${FIN}` });
   const barreras = new Map(), MAX = 14;
-  function barrera(geo, marco, x, z) { const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); const mat = vidrio(), m = new THREE.Mesh(geo, mat); m.renderOrder = 1; g.add(m); const filo = toon("#25cdbb"); pon(g, marco, filo, 0.032); return { g, mat, u: mat.uniforms, filo, x, z, nace: 1, rota: false, hunde: 0, prende: 0 }; }
-  const filoN = new THREE.Color("#25cdbb"), filoP = new THREE.Color("#ffc21f"), filoM = new THREE.Color("#ff4a44"), filoB = new THREE.Color("#5be080");
+  function barrera(geo, marco, x, z) { const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); const mat = vidrio(), m = new THREE.Mesh(geo, mat); m.renderOrder = 1; g.add(m); const filo = toon("#25cdbb"); pon(g, marco, filo, 0.032); return { g, mat, u: mat.uniforms, filo, x, z, nace: 1, rota: false, hunde: 0 }; }
+  const filoN = new THREE.Color("#25cdbb"), filoM = new THREE.Color("#ff4a44"), filoB = new THREE.Color("#5be080");
   for (let f = 0; f < MAX; f++) for (const s of [0, 1]) { const b = barrera(placa, marcoG, s ? LADO : -LADO, zFila(f)); barreras.set(`${f}${s}`, b); }
   const salida = barrera(salidaG, salidaM, 0, 0.55);
   let filas = 10; function largo(n) { filas = n; alla.position.z = zMeta(n); for (const [k, b] of barreras) b.g.visible = Number(k.slice(0, -1)) < n; } largo(10);
@@ -112,18 +112,18 @@ export function crearMundo(stage) {
   const burbuja = () => { const m = new THREE.Mesh(burbujaG, burbujaM); m.renderOrder = 4; m.visible = false; scene.add(m); return m; };
 
   /**
-   * El puente a esta hora. `e` = { nace: 0–1 (se va formando de aquí para allá), prende(f, s) 0–1, mal(f, s), va(f) 0–1 (tiembla, ya se va) | 2 (ya no está),
-   * rota(f, s), piso(f, s) = cuántos hay encima }. Lo que se rompe truena una vez, aquí mismo.
+   * El puente a esta hora. `e` = { nace: 0–1 (se va formando de aquí para allá), va(f, s) 0–1 (tiembla, ya no aguanta) | 2 (cedió),
+   * rota(f, s), piso(f, s) = cuántos hay encima }. Lo que se rompe truena una vez, aquí mismo; al volver se ve igual que las demás.
    */
   function puente(e, dt) {
     const uno = (b, f, s) => {
-      const quiere = clamp(e.nace * (filas + 2.5) - (f + 1)), va = e.va(f), rota = f >= 0 && e.rota(f, s), fuera = rota || va >= 2, u = b.u;
+      const quiere = clamp(e.nace * (filas + 2.5) - (f + 1)), va = e.va(f, s), rota = f >= 0 && e.rota(f, s), fuera = rota || va >= 2, u = b.u;
       if (rota && !b.rota && e.vivo) { quiebra(b.x, b.z); dibujo("crac", V(b.x, 0.12, b.z), { de: 0.8, a: 2.9, vida: 0.26 }); brillos(V(b.x, 0.1, b.z), 14, ["#ffffff", "#7ff5e6", "#c8fff6"], { up: 3.2, spread: 3, size: 0.3, life: 0.7 }); }
       if (!rota && va >= 2 && !b.ido && e.vivo && b.nace > 0.5) brillos(V(b.x, 0, b.z), 10, ["#ffffff", "#7ff5e6"], { up: 1.6, spread: 2, size: 0.26, life: 0.6 });
       b.rota = rota; b.ido = va >= 2; b.nace += ((fuera ? 0 : quiere) - b.nace) * (fuera ? 1 : Math.min(1, dt * 12)); if (!e.vivo) b.nace = fuera ? 0 : quiere;
-      const k = b.nace; b.g.visible = f < filas && k > 0.02; if (!b.g.visible) return; const p = f < 0 ? 0 : e.prende(f, s), m = f < 0 ? 0 : e.mal(f, s), n = e.piso(f, s); b.hunde += ((n ? 0.07 : 0) - b.hunde) * Math.min(1, dt * 16); b.pisa = (b.pisa ?? 0) + ((n && f >= 0 ? 1 : 0) - (b.pisa ?? 0)) * Math.min(1, dt * 12); b.prende += (p - b.prende) * Math.min(1, dt * 26);
-      const w = va > 0 ? va : 0; b.g.position.set(b.x + azar(0.035) * w * (calm ? 0 : 1), -b.hunde + b.prende * 0.1 + (1 - k) * -0.9, b.z); b.g.scale.setScalar(0.35 + 0.65 * k * (2 - k)); u.a.value = k; u.prende.value = b.prende; u.mal.value = m; u.va.value = w; u.pisa.value = b.pisa * (1 - w);
-      b.filo.color.copy(filoN).lerp(filoP, b.prende).lerp(filoB, b.pisa * 0.8 * (1 - b.prende)).lerp(filoM, Math.max(m, w));
+      const k = b.nace; b.g.visible = f < filas && k > 0.02; if (!b.g.visible) return; const n = e.piso(f, s); b.hunde += ((n ? 0.07 : 0) - b.hunde) * Math.min(1, dt * 16); b.pisa = (b.pisa ?? 0) + ((n && f >= 0 ? 1 : 0) - (b.pisa ?? 0)) * Math.min(1, dt * 12);
+      const w = va > 0 ? va : 0; b.g.position.set(b.x + azar(0.035) * w * (calm ? 0 : 1), -b.hunde + (1 - k) * -0.9, b.z); b.g.scale.setScalar(0.35 + 0.65 * k * (2 - k)); u.a.value = k; u.va.value = w; u.pisa.value = b.pisa * (1 - w);
+      b.filo.color.copy(filoN).lerp(filoB, b.pisa * 0.8).lerp(filoM, w);
     };
     uno(salida, -1, 0); for (const [k, b] of barreras) { const f = Number(k.slice(0, -1)); if (f < filas) uno(b, f, Number(k.slice(-1))); }
   }

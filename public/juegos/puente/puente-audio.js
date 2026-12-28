@@ -5,14 +5,11 @@ export const abrir = s.abrir, callar = s.callar, volumen = s.volumen;
 // Tonada propia en 12 tiempos, en mi frigio
 const TUNE = [76, 0, 77, 76, 74, 0, 72, 0, 74, 76, 0, 0, 74, 0, 76, 74, 72, 0, 71, 0, 72, 74, 0, 0, 72, 0, 74, 72, 71, 0, 69, 0, 71, 72, 0, 0, 77, 76, 74, 72, 71, 0, 72, 71, 69, 68, 69, 71, 76, 0, 79, 77, 76, 0, 74, 0, 76, 77, 0, 0, 74, 0, 77, 76, 74, 0, 72, 0, 74, 76, 0, 0, 72, 71, 72, 74, 76, 0, 77, 0, 76, 74, 72, 0, 71, 0, 74, 72, 71, 0, 68, 0, 71, 0, 64, 0];
 const BASS = [45, 43, 41, 40, 45, 43, 41, 40], CHORD = [[57, 60, 64], [55, 59, 62], [53, 57, 60], [52, 56, 59], [57, 60, 64], [55, 59, 62], [53, 57, 60], [52, 56, 59]], PALMA = new Set([2, 5, 7, 9, 11]);
-let beat = 0, paso = 0.135, calla = false;
-/** Se apura conforme se deshace el puente. */
+let beat = 0, paso = 0.135;
+/** Se apura cuando se acaba el tiempo. */
 export const apura = (k) => (paso = 0.135 - Math.min(1, Math.max(0, k)) * 0.034);
-/** Mientras se enseña el camino: solo un latido, para concentrarse. */
-export const silencio = (si) => (calla = si);
 s.melodia((at) => {
   const i = beat++ % 192, m = s.musica, bar = Math.floor(i / 12) % 8, q = i % 12, n = TUNE[i % 96];
-  if (calla) { if (q === 0 || q === 2) nota(q ? 62 : 72, at, 0.2, q ? 0.24 : 0.34, "sine", m, 38); if (q % 4 === 0) nota(hz(88), at, 0.04, 0.02, "triangle", m); return 0.135; }
   if (q === 0 || q === 6) nota(88, at, 0.18, 0.34, "sine", m, 44);
   if (PALMA.has(q)) { soplo(at, 0.05, 0.16, 2100, 1400, m); soplo(at + 0.011, 0.045, 0.09, 2600, 1700, m); }
   if (q % 3 === 0) { nota(hz(BASS[bar]), at, 0.26, 0.17, "triangle", m); CHORD[bar].forEach((c, k) => nota(hz(c), at + k * 0.012, 0.2, 0.032, "sawtooth", m)); }
@@ -26,8 +23,6 @@ export function efecto(name, v = 0) {
   if (name === "salta") { nota(320, t, 0.12, 0.11, "triangle", undefined, 690); soplo(t, 0.06, 0.05, 900, 2400); }
   if (name === "tin") { const n = 76 + ESCALA[v % 5] + 12 * Math.floor(v / 5); nota(hz(n), t, 0.5, 0.15, "sine"); nota(hz(n + 12), t, 0.3, 0.06, "sine"); nota(hz(n) * 2.76, t, 0.12, 0.04, "sine"); }
   if (name === "luz") { const n = 79 + ESCALA[v % 5]; nota(hz(n), t, 0.22, 0.07, "sine"); nota(hz(n + 12), t, 0.12, 0.03, "sine"); }
-  if (name === "camino") { up([76, 79, 83, 88, 91], 0.05, 0.6, 0.09, "sine"); soplo(t, 0.4, 0.05, 2500, 7000); }
-  if (name === "borra") { up([88, 83, 79, 74], 0.05, 0.2, 0.07, "sine"); soplo(t, 0.35, 0.08, 5200, 900); }
   if (name === "quiebra") { soplo(t, 0.09, 0.5, 7200, 3600); soplo(t + 0.03, 0.4, 0.22, 5200, 2400); nota(190, t, 0.12, 0.3, "square", undefined, 70); for (let i = 0; i < 11; i++) nota(1900 + ((i * 733) % 2600), t + 0.03 + i * 0.034 + ((i * 7) % 3) * 0.012, 0.09, 0.055, "sine"); }
   if (name === "cae") { nota(980, t, 0.85, 0.12, "triangle", undefined, 150); soplo(t, 0.8, 0.08, 2400, 400); }
   if (name === "burbuja") { nota(260, t, 0.22, 0.16, "sine", undefined, 880); nota(420, t + 0.09, 0.18, 0.08, "sine", undefined, 1250); }

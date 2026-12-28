@@ -1059,19 +1059,21 @@ cuatro, con alitas de Skypiea, tocan quién es entre 4 nombres. Entrada de ~15 s
 ### 🌉 El puente Bari Bari (`puente`)
 
 Mesa de 2 a 4 en vivo (dueño 2026-12-27: «El puente de cristal… puede que el mejor sea Bartolomeo por el cristal»). Al atardecer en Dressrosa (molinos,
-girasoles, palacio), **Ohara chan de Bartolomeo** hace un puente con sus barreras: en cada fila hay dos y solo UNA aguanta. El camino dorado se enseña unos
-segundos, se borra y se cruza de memoria. Entrada de ~10 s: el valle, Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra.
+girasoles, palacio), **Ohara chan de Bartolomeo** hace un puente con sus barreras: en cada fila hay dos y solo UNA aguanta. Entrada de ~11 s: el valle,
+Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra (se cae, vuelve a empezar y se acuerda).
 
-- **Todos a la vez** (no por turnos). Dos botones: Izquierda y Derecha (también tocar ese lado, ← → o A/D). La mala se rompe, caes en una burbuja y TODOS ven
-  cuál era: quien va adelante gana pero arriesga; quien va atrás aprende. Para que nadie se quede esperando, **el puente se va deshaciendo desde el principio**.
-- Gana el puente el primero que cruza; si nadie llega, quien avanzó más; si ya solo queda uno en pie y va más lejos que todos, ganó. Al final se enseña el camino.
-- Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto se ve el camino y cuándo se empieza a deshacer; en Difícil se va prendiendo fila por
-  fila y en Extremo pasa como una lucecita, dos veces, y nunca se ve completo) y **a cuántos puentes** (`options.puente.gana` 1–3, por defecto 2).
-- **El camino NUNCA sale en `view` mientras se cruza** (`camino`, `rng`): solo mientras se enseña y al terminar. Límite: quien le tome foto al camino hace trampa.
-- El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (no cuenta mientras se
-  enseña el camino).
-- `puente-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-puente.mjs`) · `puente.js` = control, cámara, gente, podio · `mundo.js` = valle, palacio,
-  barreras, vidrios, burbuja, todo en código · `puente-audio.js`. Traje `bartolomeo` en `motor/ropa.js` (rayas del pantalón = `rayas`).
+- **El camino es SECRETO: nunca se enseña**, ni al empezar, ni al final, ni sale en `view` (`camino`, `cierra`, `rng`) (dueño 2026-12-27: «que sea secreto y
+  cuando se rompen los vidrios vuelves a aparecer; si muestras pueden hacer trampa y tomarle foto»; antes se enseñaba unos segundos). Solo se sabe pisando.
+- **Todos a la vez** (no por turnos). Dos botones: Izquierda y Derecha (también tocar ese lado, ← → o A/D). La mala se rompe, caes y reapareces en la salida a
+  los `VUELVE` 1.5 s; nadie queda fuera (solo por kamikaze). El cristal también vuelve (`cura`), igual a los demás, sin marca: hay que acordarse, y
+  fijarse en los otros ayuda.
+- Un cristal bueno no aguanta a alguien parado más de `aguanta` (tiembla antes; si otro brinca al mismo, cuenta de nuevo): así nadie espera a que los demás prueben.
+- Gana el puente el primero que cruza; si se acaba el tiempo (`limite`), quien llegó más lejos y antes. Cada puente trae otro camino.
+- Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto aguanta un cristal, cuánto tarda en volver y el tiempo límite) y **a cuántos puentes**
+  (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:10 en Fácil y ~1:25 en Normal, casi 2 min en Extremo (simulado).
+- El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (se puede subir hasta 60).
+- `puente-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-puente.mjs`, que revisa que el camino no se escape) · `puente.js` = control, cámara, gente,
+  podio · `mundo.js` = valle, palacio, barreras, vidrios, burbuja, todo en código · `puente-audio.js`. Traje `bartolomeo` en `motor/ropa.js` (rayas = `rayas`).
 - Probar: `/juegos/puente/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=200`,
   `&a=@uno,@dos` = nombres).
 

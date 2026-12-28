@@ -167,6 +167,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una carta más, solo ellos, hasta 3 veces.
                   </p>
                 </>
+              ) : game === "puente" ? (
+                <>
+                  <Choice label="¿A cuántos puentes?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.puente.gana === gana}
+                        title={gana === 1 ? "Uno solo" : `A ${gana} ganados`}
+                        hint={gana === 1 ? "Quien cruce primero, gana. Menos de 1 minuto." : gana === 2 ? "Gana quien junte 2 puentes. De 1 a 2 minutos y medio." : "Gana quien junte 3 puentes. De 2 a 4 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, puente: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Bartolomeo hace un puente con sus barreras de cristal: en cada paso hay dos y solo una aguanta. El camino bueno se pinta de dorado unos segundos, se borra y las cuatro cruzan a la vez, de memoria. Quien pisa la mala se cae y todos ven cuál era: ir adelante gana, pero arriesga.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el puente se va deshaciendo desde el principio. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien avanzó más. Cada puente tiene un camino nuevo.
+                  </p>
+                </>
               ) : game === "bombas" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">

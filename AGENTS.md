@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` (mesas de 2 a 4), `coliseo` | `espadas` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` (mesas de 2 a 4), `coliseo` | `espadas` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -781,7 +781,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
-  segundos se prende (por defecto sí, a los 10; Dominó a los 5, máx. 9 porque dura 10). Viaja a la sala como `options.sac` y a la prueba como
+  segundos se prende (por defecto sí, a los 10; Dominó y el puente a los 5, máx. 9). Viaja a la sala como `options.sac` y a la prueba como
   `&k=` (0 = sin kamikaze). Tu Ohara chan se enciende, el destino escoge a un rival AL AZAR, lo abraza, salen volando (una de 3 formas: cohete, remolino o
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
@@ -1049,6 +1049,25 @@ cuatro, con alitas de Skypiea, tocan quién es entre 4 nombres. Entrada de ~15 s
 - Probar: `/juegos/mantra/index.html#prueba=1&d=2&n=6` (`&ver=1` = todos solos, `&ya=1` = sin entrada, `&a=@uno,@dos,@tres` = nombres). Las cartas las
   da Ohara: necesita el servidor prendido.
 
+### 🌉 El puente Bari Bari (`puente`)
+
+Mesa de 2 a 4 en vivo (dueño 2026-12-27: «El puente de cristal… puede que el mejor sea Bartolomeo por el cristal»). Al atardecer en Dressrosa (molinos,
+girasoles, palacio), **Ohara chan de Bartolomeo** hace un puente con sus barreras: en cada fila hay dos y solo UNA aguanta. El camino dorado se enseña unos
+segundos, se borra y se cruza de memoria. Entrada de ~10 s: el valle, Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra.
+
+- **Todos a la vez** (no por turnos). Dos botones: Izquierda y Derecha (también tocar ese lado, ← → o A/D). La mala se rompe, caes en una burbuja y TODOS ven
+  cuál era: quien va adelante gana pero arriesga; quien va atrás aprende. Para que nadie se quede esperando, **el puente se va deshaciendo desde el principio**.
+- Gana el puente el primero que cruza; si nadie llega, quien avanzó más; si ya solo queda uno en pie y va más lejos que todos, ganó. Al final se enseña el camino.
+- Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto se ve el camino y cuándo se empieza a deshacer; en Difícil se va prendiendo fila por
+  fila y en Extremo pasa como una lucecita, dos veces, y nunca se ve completo) y **a cuántos puentes** (`options.puente.gana` 1–3, por defecto 2).
+- **El camino NUNCA sale en `view` mientras se cruza** (`camino`, `rng`): solo mientras se enseña y al terminar. Límite: quien le tome foto al camino hace trampa.
+- El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (no cuenta mientras se
+  enseña el camino).
+- `puente-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-puente.mjs`) · `puente.js` = control, cámara, gente, podio · `mundo.js` = valle, palacio,
+  barreras, vidrios, burbuja, todo en código · `puente-audio.js`. Traje `bartolomeo` en `motor/ropa.js` (rayas del pantalón = `rayas`).
+- Probar: `/juegos/puente/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=200`,
+  `&a=@uno,@dos` = nombres).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1063,7 +1082,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

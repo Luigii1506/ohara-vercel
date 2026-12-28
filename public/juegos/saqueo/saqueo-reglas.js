@@ -176,9 +176,10 @@ export function forma(s, m) { let k = s.cola.length; while (k > 0 && (s.cola[k -
 
 /** Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
 export function move(s, seat, data, now) {
-  const p = s.players[seat]; if (!p || s.phase !== "play" || !vivo(p) || now < s.wait - 400 || now >= s.until + GRACIA) return false;
+  const p = s.players[seat], llega = p?.vuelve && !p.in && p.regresa ? Math.ceil(p.regresa / PASO) * PASO + 1 : 0; // la sala cuenta `GRACIA` atrás: quien ya regresó en su pantalla aquí todavía no, y sus primeros pasos sí valen
+  if (!p || s.phase !== "play" || !(vivo(p) || (llega && now >= llega)) || now < s.wait - 400 || now >= s.until + GRACIA) return false;
   if (!Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000 || !Number.isInteger(data.d) || data.d < -1 || data.d >= RUMBOS) return false;
-  cuenta(s, now - GRACIA); const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > s.until || s.cola.length > 200) return false;
+  cuenta(s, now - GRACIA); const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, llega, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > s.until || s.cola.length > 200) return false;
   p.q = data.q; forma(s, { i: seat, q: data.q, t, d: data.d, ...(data.g === 1 ? { g: 1 } : {}) }); s.jugado = true; return true;
 }
 /** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. */

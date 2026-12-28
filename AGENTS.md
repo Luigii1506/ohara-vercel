@@ -813,6 +813,10 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
   donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
+- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back y La carta enterrada; un juego nuevo donde se camina usa esa). El golpe se
+  sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
+- **Las mesas nacen del lado oeste** (`locationHint: "wnam"` en `cloudflare-juegos/src/index.ts`), cerca de quienes juegan: sin eso nacen junto a Vercel (costa este). El estado completo de un juego
+  donde se camina sale a hora fija, nunca contado desde el último movimiento.
 - **Un link, un teléfono a la vez, y volver SIEMPRE deja entrar** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo
   link» y «si se salen… quiero tener eso súper blindado»; con o sin cuenta). La sala recuerda qué teléfono tiene cada lugar (`locks`; el
   teléfono manda `d` = `localStorage["ohara-juego-telefono"]`). Solo está ocupado (4003) si en el otro sigue abierto (`AWAY_MS` 20 s sin dar
@@ -1187,7 +1191,7 @@ estirados), **Ohara chan de Foxy** organiza un Davy Back desde su tarima. Los cu
 - **Nadie manda su posición ni qué agarró**: el teléfono manda `{ q, t, d, g }` (número, hora, rumbo, golpe) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`base` = lo de la
   sala, `eco` = eso + lo mío que falta). Lo que va a caer (`rng`, `prox…`) NUNCA sale en `view`. `ligero` = un movimiento manda un pedacito.
   La sala manda el estado completo a hora fija (`foto`, cada `LATIDO`), nunca contado desde el último movimiento: con todos corriendo se posponía y luego todos brincaban de lugar (dueño 2026-12-28).
-  En pantalla el vuelo de un golpe sale de donde se te ve y siempre completo (`g.vuelo`), y una corrección se camina rápido, no se brinca (`CORRIGE`).
+  Los primeros pasos de quien regresa de un sacrificio sí valen (`llega` en `move`: la sala cuenta `GRACIA` atrás).
 - **Los barcos** salen de `angulo(n, i)` (reglas), también en el dibujo: repartidos parejo y nunca donde está la tarima. Con 3, uno queda enfrente.
 - **Kamikaze**: los dos que vuelan regresan a su barco a los 3.5 s con su tesoro; uno por partida. Mientras no están nadie les roba. Se ve en una escena aparte (`reune`), como en La carta.
 - Reglas en Studio: solo Dificultad (`NIVEL`: tamaño de la isla, cuánto tarda robar, rayos y animales).

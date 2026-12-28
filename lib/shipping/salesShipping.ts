@@ -5,6 +5,7 @@ import { PLATFORM, pickAddress } from "./links";
 import { addressesFor, buildParcel } from "./shipments";
 import { lookupPostalCode, matchColonia } from "./postal";
 import { addressConflict, chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
+import { needsReview } from "./review";
 
 /**
  * Envíos desde Pedidos (Ohara Studio → /studio/pedidos): cada CLIENTE con su
@@ -35,6 +36,10 @@ export type BuyerShipping = {
   palmstreet: { buyerKey: string; username: string; userId: string | null } | null;
   address: (AddressInput & { verifiedBy: string; updatedAt: string }) | null;
   previous: AddressInput | null;
+  /** Cuál de sus cuentas de Palmstreet da la dirección (siempre la misma en la tabla, el panel y la guía). */
+  snapshotKey: string | null;
+  /** Las direcciones de sus OTRAS cuentas unidas: si van a otro lugar, se pregunta. */
+  others: { username: string; address: AddressInput }[];
   /** La de Palmstreet (sin teléfono), solo ciudad y estado para la tarjeta. */
   base: { city: string; state: string } | null;
   /** Guía abierta en J&T sin número todavía. */
@@ -64,7 +69,6 @@ export async function shippingForCustomers(customers: CustomerIdentities[]) {
     buyerKeys.length
       ? prisma.platformShippingSnapshot.findMany({
           where: { platform: PLATFORM, buyerKey: { in: buyerKeys } },
-          select: { buyerKey: true, city: true, state: true },
         })
       : Promise.resolve([]),
     buyerKeys.length
@@ -86,25 +90,42 @@ export async function shippingForCustomers(customers: CustomerIdentities[]) {
   for (const customer of customers) {
     const mine = psIdentities(customer);
     if (!mine.length) {
-      result.set(customer.customerId, { state: "web", palmstreet: null, address: null, previous: null, base: null, shipment: null });
+      result.set(customer.customerId, { state: "web", palmstreet: null, address: null, previous: null, snapshotKey: null, others: [], base: null, shipment: null });
       continue;
     }
-    const withAddress = mine.find((ps) => addresses.get(ps.buyerKey));
-    const account = withAddress ?? mine[0];
-    const row = withAddress ? addresses.get(withAddress.buyerKey)! : null;
-    const snap = mine.map((ps) => snapByKey.get(ps.buyerKey)).find(Boolean) ?? null;
+    // Con varias cuentas: la guardada más reciente y la lectura más reciente de Palmstreet (empate = la de esa misma cuenta).
+    const withAddress = mine
+      .flatMap((ps) => (addresses.get(ps.buyerKey) ? [{ ps, row: addresses.get(ps.buyerKey)! }] : []))
+      .filter((x, i, all) => all.findIndex((y) => y.row.id === x.row.id) === i)
+      .sort((a, b) => +b.row.updatedAt - +a.row.updatedAt || a.row.id - b.row.id);
+    const account = withAddress[0]?.ps ?? mine[0];
+    const row = withAddress[0]?.row ?? null;
+    const snaps = mine
+      .flatMap((ps) => (snapByKey.get(ps.buyerKey) ? [{ ps, snap: snapByKey.get(ps.buyerKey)! }] : []))
+      .sort((a, b) => +b.snap.seenAt - +a.snap.seenAt || Number(b.ps.buyerKey === account.buyerKey) - Number(a.ps.buyerKey === account.buyerKey) || a.snap.id - b.snap.id);
+    const snap = snaps[0]?.snap ?? null;
+    const others = [
+      ...snaps.slice(1).map((x) => ({ username: x.ps.username, address: palmstreetAddress(x.snap) })),
+      ...withAddress.slice(1).map((x) => {
+        const saved = pickAddress(x.row) as AddressInput;
+        return { username: x.ps.username, address: chosenAddress(saved) ?? saved };
+      }),
+    ];
+    const review = Boolean(row && needsReview(row, pickAddress(row) as AddressInput, snap ? palmstreetAddress(snap) : null));
     let shipment: (typeof shipments)[number] | null = null;
     for (const ps of mine) {
       const hit = shipmentByKey.get(ps.buyerKey);
       if (hit && (!shipment || hit.id > shipment.id)) shipment = hit;
     }
     result.set(customer.customerId, {
-      state: row ? (row.pendingReview ? "review" : "ready") : snap ? "extras" : "missing",
+      state: row ? (review ? "review" : "ready") : snap ? "extras" : "missing",
       palmstreet: account,
       address: row
         ? { ...(pickAddress(row) as AddressInput), verifiedBy: row.verifiedBy, updatedAt: row.updatedAt.toISOString() }
         : null,
-      previous: row?.pendingReview && row.previous ? (row.previous as AddressInput) : null,
+      previous: review && row?.previous ? (row.previous as AddressInput) : null,
+      snapshotKey: snap?.buyerKey ?? null,
+      others,
       base: snap ? { city: snap.city, state: snap.state } : null,
       shipment: shipment ? { id: shipment.id, saleKeys: shipment.saleKeys, createdAt: shipment.createdAt.toISOString() } : null,
     });
@@ -142,11 +163,12 @@ export async function prepareSalesGuide(input: {
   const notes: string[] = [];
   // Palmstreet manda (lib/shipping/merge.ts): de lo guardado solo teléfono, correo y respaldo de colonia.
   const saved = info.address ? (pickAddress(info.address) as AddressInput) : null;
-  const fromPlatform = await platformAddressOf(customer.identities);
+  const psRow = info.snapshotKey ? await prisma.platformShippingSnapshot.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey: info.snapshotKey } } }) : null;
+  const fromPlatform = psRow ? snapshotAddress(psRow) : null;
   if (fromPlatform) {
     const catalog = (await lookupPostalCode(effectivePostalCode(fromPlatform.postalCode, saved)).catch(() => null))?.colonias ?? [];
     address = palmstreetFirst(fromPlatform, saved, catalog);
-    if (addressConflict(address, fromPlatform, saved, catalog)) {
+    if (addressConflict(address, fromPlatform, saved, catalog, info.others.map((o) => o.address))) {
       return { ok: false as const, error: "Tiene direcciones que llevan a lugares distintos: elige la buena en Studio → Generar guía." };
     }
     if (!saved) notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
@@ -194,21 +216,6 @@ export async function prepareSalesGuide(input: {
       notes,
     }),
   };
-}
-
-/**
- * La dirección que Palmstreet tiene del cliente (la más reciente de sus cuentas),
- * en forma de guía: sin teléfono (Palmstreet no lo da). Colonia = la adivinada por
- * el C.P. o lo que escribió en la línea 2 (J&T la busca en su lista).
- */
-async function platformAddressOf(identities: { key: string; label: string }[]): Promise<AddressInput | null> {
-  const buyerKeys = identities.filter((identity) => identity.key.startsWith("ps:")).map((identity) => identity.key.slice(3));
-  if (!buyerKeys.length) return null;
-  const snap = await prisma.platformShippingSnapshot.findFirst({
-    where: { platform: PLATFORM, buyerKey: { in: buyerKeys } },
-    orderBy: { seenAt: "desc" },
-  });
-  return snap ? snapshotAddress(snap) : null;
 }
 
 /** Una dirección de Palmstreet (PlatformShippingSnapshot) en forma de guía, sin teléfono. */

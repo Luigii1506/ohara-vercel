@@ -12,6 +12,7 @@ import { shippingForCustomers, snapshotAddress } from "./salesShipping";
 import { foldColonia, matchColonia, suggestColonias, typoColonia, type ColoniaSuggestion } from "./colonia";
 import { guideBlock, guideStateOf } from "./guideStatus";
 import { addressConflict, addressPrint, chosenAddress, choiceOf, decisionPrint, ownerAddressOf, palmstreetFirst, palmstreetNotes, type AddressChoice, type AddressConflict } from "./merge";
+import { reviewInfo, type ReviewInfo } from "./review";
 import { placeDiff, type PlaceField } from "./samePlace";
 import { explainMissing, missingSummary, type AddressIssue } from "./addressDoctor";
 import { coloniaChecks, currentCheck } from "./coloniaChecks";
@@ -55,6 +56,8 @@ export type BoardDestination = {
   missing: MissingField[];
   /** Cambió su dirección por el link: el dueño la acepta antes de la guía. */
   review: boolean;
+  /** Qué cambió (lib/shipping/review.ts), si hay que revisar. */
+  change?: ReviewInfo | null;
   /** Lo que Ohara corrigió solo (línea 2 de Palmstreet, colonia con error de dedo). Vacío = nada. */
   fixes: string[];
   /** El dueño eligió otra dirección para sus guías (la que llenó o la suya): null = automático (Palmstreet manda). */
@@ -134,6 +137,10 @@ export const missingText = (missing: MissingField[], address: AddressInput | nul
 
 type StoredAddress = AddressInput & { source?: AddressSource };
 
+/** Con varias cuentas de Palmstreet, la dirección sale siempre de la misma (`BuyerShipping.snapshotKey`). */
+const isMainSnapshot = (buyer: SaleBuyer, buyerKey: string, taken: Map<number, unknown>) =>
+  buyer.shipping?.snapshotKey ? buyer.shipping.snapshotKey === buyerKey : !taken.has(buyer.customerId);
+
 const psOf = (buyer: SaleBuyer) => {
   const ps = buyer.shipping?.palmstreet;
   if (ps) return ps;
@@ -144,7 +151,10 @@ const psOf = (buyer: SaleBuyer) => {
 };
 
 /** De qué se armó cada destino con Palmstreet (verifyColonias lo vuelve a juntar con el catálogo). */
-const mergeSources = new WeakMap<BoardDestination, { snapshot: AddressInput; saved: AddressInput | null }>();
+const mergeSources = new WeakMap<BoardDestination, { snapshot: AddressInput; saved: AddressInput | null; others: AddressInput[] }>();
+
+const changeOf = (buyer: SaleBuyer | null, used: AddressInput, saved: AddressInput, snapshot: AddressInput | null) =>
+  buyer?.shipping?.state === "review" ? reviewInfo({ used, saved, snapshot, previous: buyer.shipping.previous, at: buyer.shipping.address?.updatedAt ?? null }) : null;
 
 function destinationOf(
   buyer: SaleBuyer | null,
@@ -166,16 +176,17 @@ function destinationOf(
       source: saved ? "saved" : "palmstreet",
       missing: missingOf(address),
       review: Boolean(saved) && buyer?.shipping?.state === "review",
+      change: saved ? changeOf(buyer, address, saved, snapshot) : null,
       // Lo corregido de la línea 2 solo cuenta si la guía usa la calle de Palmstreet (no la guardada).
       fixes: chosen ? [] : notes.filter(() => !saved || address.street === snapshot.street),
       chosen,
     };
-    mergeSources.set(destination, { snapshot, saved });
+    mergeSources.set(destination, { snapshot, saved, others: (buyer?.shipping?.others ?? []).map((o) => o.address) });
     return destination;
   }
   if (saved) {
     const address = chosenAddress(saved) ?? saved;
-    return { address, source: "saved", missing: missingOf(address), review: buyer?.shipping?.state === "review", fixes: [], chosen };
+    return { address, source: "saved", missing: missingOf(address), review: buyer?.shipping?.state === "review", change: changeOf(buyer, address, saved, null), fixes: [], chosen };
   }
   if (stored && stored.street) {
     const address = pickAddress(stored) as AddressInput;
@@ -259,7 +270,7 @@ export async function loadShippingBoard() {
   const notesByCustomer = new Map<number, string[]>();
   for (const snap of snapshots) {
     const buyer = buyerByPs.get(snap.buyerKey);
-    if (buyer && !snapshotByCustomer.has(buyer.customerId)) {
+    if (buyer && isMainSnapshot(buyer, snap.buyerKey, snapshotByCustomer)) {
       snapshotByCustomer.set(buyer.customerId, snapshotAddress(snap));
       notesByCustomer.set(buyer.customerId, palmstreetNotes(snap));
     }
@@ -353,7 +364,7 @@ async function verifyColonias(destinations: BoardDestination[]) {
     if (!d.address) continue;
     const sources = mergeSources.get(d);
     if (!list) {
-      if (sources) d.conflict = addressConflict(d.address, sources.snapshot, sources.saved);
+      if (sources) d.conflict = addressConflict(d.address, sources.snapshot, sources.saved, [], sources.others);
       continue;
     }
     if (sources) {
@@ -368,7 +379,7 @@ async function verifyColonias(destinations: BoardDestination[]) {
     const official = matchColonia(list, d.address.colonia);
     if (official) d.address = { ...d.address, colonia: official };
     else if (!d.missing.includes("colonia")) d.missing = [...d.missing, "colonia"];
-    if (sources) d.conflict = addressConflict(d.address, sources.snapshot, sources.saved, list);
+    if (sources) d.conflict = addressConflict(d.address, sources.snapshot, sources.saved, list, sources.others);
   }
 }
 
@@ -410,7 +421,7 @@ async function destinationsOf(buyers: SaleBuyer[]) {
   const notesOf = new Map<number, string[]>();
   for (const snap of snapshots) {
     const buyer = byPs.get(snap.buyerKey);
-    if (buyer && !snapshotOf.has(buyer.customerId)) {
+    if (buyer && isMainSnapshot(buyer, snap.buyerKey, snapshotOf)) {
       snapshotOf.set(buyer.customerId, snapshotAddress(snap));
       notesOf.set(buyer.customerId, palmstreetNotes(snap));
     }
@@ -518,6 +529,8 @@ export type AddressDoctor = {
   use: AddressOptionKey;
   /** Cambió su dirección por su link: la que había antes (si es distinta a las de arriba). */
   previous: { address: AddressInput; diff: PlaceField[] } | null;
+  /** Las de sus otras cuentas de Palmstreet que llevan a OTRO lugar. */
+  accounts: { username: string; address: AddressInput; diff: PlaceField[] }[];
   /** La colonia que buscó Ohara, con su evidencia. */
   coloniaCheck: ColoniaCheckView | null;
   /** Capa 2: lo probable, que el dueño confirma con un clic (nunca se aplica solo). */
@@ -584,11 +597,11 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
   const [buyer] = await buyersOf([customerId]);
   if (!buyer) throw new BoardError("No encontré a ese cliente.");
   const ps = psOf(buyer);
-  const psKeys = buyer.identities.filter((i) => i.kind === "ps").map((i) => i.key.slice(3));
+  const snapshotKey = buyer.shipping?.snapshotKey;
   const [destinations, snap, savedRow] = await Promise.all([
     destinationsOf([buyer]),
-    psKeys.length
-      ? prisma.platformShippingSnapshot.findFirst({ where: { platform: PLATFORM, buyerKey: { in: psKeys } }, orderBy: { seenAt: "desc" } })
+    snapshotKey
+      ? prisma.platformShippingSnapshot.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey: snapshotKey } } })
       : Promise.resolve(null),
     ps ? prisma.shippingAddress.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey: ps.buyerKey } } }) : Promise.resolve(null),
   ]);
@@ -647,6 +660,12 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
   options.sort((a, b) => candidates.indexOf(a) - candidates.indexOf(b));
   const diffOf = (other: AddressInput) => (address ? placeDiff(address, other, colonias) : []);
   const before = buyer.shipping?.previous ?? null;
+  // Una tarjeta por casa: si dos dicen la misma, la que trae colonia.
+  const accounts: AddressDoctor["accounts"] = [];
+  for (const o of [...(buyer.shipping?.others ?? [])].sort((a, b) => Number(Boolean(b.address.colonia)) - Number(Boolean(a.address.colonia)))) {
+    const diff = diffOf(o.address);
+    if (diff.length && ![...options, ...accounts].some((x) => !placeDiff(x.address, o.address, colonias).length)) accounts.push({ ...o, diff });
+  }
 
   return {
     customerId,
@@ -656,6 +675,7 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
     options: options.map((option) => ({ ...option, diff: option.key === use ? [] : diffOf(option.address) })),
     use,
     previous: before && !options.some((o) => addressPrint(o.address) === addressPrint(before)) ? { address: before, diff: diffOf(before) } : null,
+    accounts,
     coloniaCheck,
     suggestions,
     issues: destination.review ? [] : explainMissing(destination.address, destination.missing, { fromPalmstreet: destination.source !== "manual" && Boolean(fromPs) }),
@@ -703,7 +723,7 @@ export async function saveCustomerAddress(input: { customerId: unknown; address:
     // Elegiste la tuya: corregir es corregir ESA (la que llenó no se toca).
     await prisma.shippingAddress.update({
       where: { platform_buyerKey: { platform: PLATFORM, buyerKey: ps.buyerKey } },
-      data: { ownerAddress: valid.address as unknown as Prisma.InputJsonValue },
+      data: { ownerAddress: valid.address as unknown as Prisma.InputJsonValue, ...REVIEWED },
     });
   } else {
     const row = await upsertAddress({ username: ps.username, userId: ps.userId }, valid.address, "owner");
@@ -745,17 +765,20 @@ function sameAsSeen(destination: BoardDestination, seen: unknown) {
   if (addressPrint(seen as AddressInput) !== addressPrint(destination.address)) throw new BoardError("Su dirección acaba de cambiar. Ciérralo, ábrelo otra vez y revísala.");
 }
 
+const otherAccounts = async (customerId: number) => ((await buyersOf([customerId]))[0]?.shipping?.others ?? []).map((o) => o.address);
+
 /** «Sí, es esta»: el dueño vio las direcciones y la de la guía es la buena. Se vuelve a preguntar solo si alguna cambia. */
 export async function confirmAddress(input: { customerId: unknown; seen: unknown }) {
   const doctor = await loadAddressDoctor(input.customerId);
-  if (!doctor.palmstreet) throw new BoardError("No tiene cuenta de Palmstreet.");
+  if (!doctor.palmstreet || !doctor.destination.address) throw new BoardError("No tiene dirección que confirmar.");
   sameAsSeen(doctor.destination, input.seen);
   const where = { platform_buyerKey: { platform: PLATFORM, buyerKey: doctor.palmstreet.buyerKey } };
-  const row = await prisma.shippingAddress.findUnique({ where });
-  if (row) {
-    const seen = doctor.use === "palmstreet" ? decisionPrint(doctor.fromPalmstreet, pickAddress(row) as AddressInput) : addressPrint(doctor.fromPalmstreet);
-    await prisma.shippingAddress.update({ where, data: { useChosenPs: seen, ...REVIEWED } });
-  }
+  // Sin nada guardado (dos cuentas de Palmstreet, dos casas): la decisión necesita dónde quedar.
+  const row =
+    (await prisma.shippingAddress.findUnique({ where })) ??
+    (await upsertAddress({ username: doctor.palmstreet.username, userId: doctor.palmstreet.userId }, doctor.destination.address!, "owner"));
+  const seen = doctor.use === "palmstreet" ? decisionPrint(doctor.fromPalmstreet, pickAddress(row) as AddressInput, await otherAccounts(doctor.customerId)) : addressPrint(doctor.fromPalmstreet);
+  await prisma.shippingAddress.update({ where, data: { useChosenPs: seen, ...REVIEWED } });
   return { ok: true as const, doctor: await loadAddressDoctor(doctor.customerId) };
 }
 
@@ -784,7 +807,7 @@ export async function chooseCustomerAddress(input: { customerId: unknown; use: u
   if (use === null && !input.address) {
     // Elegir Palmstreet también es decidir: no se vuelve a preguntar mientras ninguna cambie.
     const saved = row ? (pickAddress(row) as AddressInput) : null;
-    if (row) await prisma.shippingAddress.update({ where, data: { useAddress: null, useChosenPs: decisionPrint(before.fromPalmstreet, saved), ...REVIEWED } });
+    if (row) await prisma.shippingAddress.update({ where, data: { useAddress: null, useChosenPs: decisionPrint(before.fromPalmstreet, saved, await otherAccounts(before.customerId)), ...REVIEWED } });
   } else if (use === "saved" && !input.address) {
     if (!row) return { ok: false, error: "No tiene dirección guardada." };
     await prisma.shippingAddress.update({ where, data: { useAddress: "saved", useChosenPs: psPrint, ...REVIEWED } });
@@ -949,22 +972,13 @@ export async function undoColonia(customerId: unknown) {
 }
 
 /**
- * Generar guía para un cliente: si ya tiene una en curso, esa; si no, una nueva en «Preparadas»
- * (sin ventas, o con sus ventas por enviar si `includeSales`). `another` = otra guía aunque ya tenga
- * una en curso (dueño 2026-12-19: N guías por cliente, una por caja; cada una con su OHARA-<id>).
- * Las ventas solo entran a una: `includeSales` toma las que no están en ninguna guía.
+ * Studio → Generar guía. Abrir el panel NO guarda nada (dueño 2026-12-28: «no tiene caso que guardemos eso si no lo hemos
+ * mandado a J&T»): `draftGuide` solo arma lo que se ve (dirección, paquete de siempre y lo de Mystery y Carpeta sin enviar) y
+ * `sendGuide` crea la guía al dar «Llenar en J&T». Si tenía una caja preparada que nunca se mandó a J&T se usa esa, para no
+ * duplicar; si ya está en J&T, sale una nueva.
  */
-/**
- * Studio → Generar guía (dueño 2026-12-20: «se debe generar la guía», sin preguntar qué va y sin guías en curso a la
- * vista): lleva SOLO lo de Mystery y Carpeta sin enviar de ese cliente. Si tiene una caja preparada que nunca se mandó
- * a J&T se reutiliza (se le suma lo nuevo) para no duplicar guías; si ya está en J&T, sale una nueva.
- */
-export async function createDirectShipment(input: {
-  customerId: unknown;
-  presetKey?: unknown;
-  createdBy?: string | null;
-}) {
-  let customerId = Number(input.customerId);
+async function guideContext(customerIdRaw: unknown) {
+  let customerId = Number(customerIdRaw);
   if (!Number.isInteger(customerId) || customerId <= 0) throw new BoardError("Elige un cliente.");
   // Si lo unieron con otro, va el vigente.
   for (let i = 0; i < 5; i += 1) {
@@ -974,41 +988,83 @@ export async function createDirectShipment(input: {
     customerId = row.mergedIntoId;
   }
   const board = await loadShippingBoard();
+  const prepared = board.shipments.find((s) => s.customerId === customerId && s.status === "prepared") ?? null;
   const todo = board.todo.find((b) => b.customerId === customerId) ?? null;
-  const packable = (todo?.sales ?? []).filter((s) => tracksPacking(s.channel)).map((s) => s.key);
-  const prepared = board.shipments.find((s) => s.customerId === customerId && s.status === "prepared");
-  if (prepared) {
-    if (packable.length) {
-      await prisma.shipment.update({
-        where: { id: prepared.id },
-        data: { saleKeys: Array.from(new Set([...prepared.sales.map((s) => s.key), ...packable])) },
-      });
-    }
-    return { id: prepared.id, existing: true };
+  const [buyer] = await buyersOf([customerId]);
+  if (!buyer) throw new BoardError("No encontré a ese cliente.");
+  const own = (await destinationsOf([buyer])).get(customerId) ?? destinationOf(null, null, null);
+  const ps = psOf(buyer);
+  // Sin cuenta de Palmstreet la dirección vive en la caja: se conserva la que ya se le había escrito.
+  const destination = !ps && !own.address && prepared ? prepared.destination : own;
+  const sales = [...(prepared?.sales ?? []), ...(todo?.sales ?? []).filter((s) => tracksPacking(s.channel))];
+  return { customerId, buyer, ps, destination, prepared, sales };
+}
+
+/** Lo que enseña el panel, SIN guardar nada (`id: 0`). */
+export async function draftGuide(input: { customerId: unknown; presetKey?: unknown }): Promise<BoardShipment> {
+  const { customerId, buyer, ps, destination, prepared, sales } = await guideContext(input.customerId);
+  const now = new Date().toISOString();
+  return {
+    customerId,
+    name: buyer.name,
+    avatarUrl: buyer.avatarUrl,
+    palmstreet: ps,
+    destination,
+    id: 0,
+    status: "prepared",
+    jtOrderId: "",
+    sales,
+    totalMxn: sumMxn(sales),
+    parcel: prepared?.parcel ?? (await buildParcel(typeof input.presetKey === "string" ? input.presetKey : null)),
+    trackingNumber: null,
+    carrierStatus: null,
+    printedAt: null,
+    pickedAt: null,
+    freightMxn: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** «Llenar en J&T»: aquí sí se crea la guía, con lo que está en pantalla. Si algo no deja mandarla, no queda nada guardado. */
+export async function sendGuide(input: { customerId: unknown; parcel?: unknown; keys?: unknown; address?: unknown; seen?: unknown; createdBy?: string | null }) {
+  const { customerId, buyer, ps, destination: own, prepared, sales } = await guideContext(input.customerId);
+  let destination = own;
+  if (!ps && input.address) {
+    const valid = validateAddress(input.address as Record<string, unknown>);
+    if (!valid.ok) throw new BoardError("Revisa la dirección: le falta un dato.");
+    destination = { address: valid.address, source: "manual", missing: missingOf(valid.address), review: false, fixes: [] };
   }
-  const [buyer] = todo ? [null] : await buyersOf([customerId]);
-  const destination = todo?.destination ?? (buyer ? (await destinationsOf([buyer])).get(customerId) : null) ?? destinationOf(null, null, null);
-  const ps = todo?.palmstreet ?? (buyer ? psOf(buyer) : null);
-  const name = todo?.name ?? buyer?.name ?? `Cliente ${customerId}`;
-  const keys = packable;
-  const parcel = await buildParcel(typeof input.presetKey === "string" ? input.presetKey : null);
-  const row = await prisma.shipment.create({
-    data: {
-      platform: PLATFORM,
-      buyerKey: ps?.buyerKey ?? `c:${customerId}`,
-      username: ps?.username ?? name,
-      customerId,
-      liveId: null,
-      orderIds: [],
-      saleKeys: keys,
-      origin: DIRECT,
-      status: "prepared",
-      address: storedOf(destination),
-      parcel: parcel as unknown as Prisma.InputJsonValue,
-      createdBy: input.createdBy ?? null,
-    },
-  });
-  return { id: row.id, existing: false };
+  sameAsSeen(destination, input.seen);
+  const block = guideBlock(destination);
+  if (block) throw new BoardError(block);
+  const override = (input.parcel && typeof input.parcel === "object" ? input.parcel : {}) as Partial<Parcel>;
+  const parcel = (await buildParcel(override.presetKey, override)) as unknown as Prisma.InputJsonValue;
+  const allowed = new Set(sales.map((s) => s.key));
+  const saleKeys = input.keys === undefined ? Array.from(allowed) : cleanKeys(input.keys).filter((key) => allowed.has(key));
+  const data = { saleKeys, parcel, address: storedOf(destination) };
+  const row = prepared
+    ? await prisma.shipment.update({ where: { id: prepared.id }, data })
+    : await prisma.shipment.create({
+        data: {
+          ...data,
+          platform: PLATFORM,
+          buyerKey: ps?.buyerKey ?? `c:${customerId}`,
+          username: ps?.username ?? buyer.name,
+          customerId,
+          liveId: null,
+          orderIds: [],
+          origin: DIRECT,
+          status: "prepared",
+          createdBy: input.createdBy ?? null,
+        },
+      });
+  try {
+    return { id: row.id, payload: await fillShipment(row.id, input.seen) };
+  } catch (error) {
+    if (!prepared) await prisma.shipment.delete({ where: { id: row.id } }).catch(() => null);
+    throw error;
+  }
 }
 
 // ─── Preparar ──────────────────────────────────────────────────────────────

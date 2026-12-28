@@ -78,8 +78,8 @@ export const addressPrint = (address: AddressInput | null | undefined) =>
   address ? [address.postalCode, address.colonia, address.street, address.interior].map((t) => plainKey(t)).join("|") : null;
 
 /** Huella de TODO lo que tenemos de él, para guardar «Sí, es esta» sin haber elegido otra. */
-export const decisionPrint = (snapshot: AddressInput | null, saved: AddressInput | null) =>
-  `auto:${[snapshot, saved, ownerAddressOf(saved?.ownerAddress)].map((a) => addressPrint(a) ?? "").join("~")}`;
+export const decisionPrint = (snapshot: AddressInput | null, saved: AddressInput | null, others: AddressInput[] = []) =>
+  `auto:${[snapshot, saved, ownerAddressOf(saved?.ownerAddress), ...others].map((a) => addressPrint(a) ?? "").join("~")}`;
 
 export type AddressConflict = {
   /** differ = hay otra dirección a otro lugar y nadie ha dicho cuál es · palmstreet_changed = después de elegir, Palmstreet cambió. */
@@ -90,14 +90,20 @@ export type AddressConflict = {
  * ¿Hay duda de a DÓNDE se manda? (dueño 2026-12-28: «no quiero mandar ningún paquete por error»). Solo si dos direcciones
  * llevan a lugares distintos (`placeDiff`) y el dueño no ha dicho cuál es: mientras, no está lista ni se puede mandar a J&T.
  */
-export function addressConflict(used: AddressInput, snapshot: AddressInput | null, saved: AddressInput | null, colonias: string[] = []): AddressConflict | null {
-  if (!saved) return null;
-  if (choiceOf(saved) && chosenAddress(saved, snapshot)) {
+export function addressConflict(
+  used: AddressInput,
+  snapshot: AddressInput | null,
+  saved: AddressInput | null,
+  colonias: string[] = [],
+  /** Las de sus OTRAS cuentas de Palmstreet unidas (dos cuentas, dos casas: también hay que preguntar). */
+  accounts: AddressInput[] = []
+): AddressConflict | null {
+  if (saved && choiceOf(saved) && chosenAddress(saved, snapshot)) {
     const changed = Boolean(snapshot && saved.useChosenPs && addressPrint(snapshot) !== saved.useChosenPs);
     return changed && placeDiff(used, snapshot!, colonias).length ? { kind: "palmstreet_changed" } : null;
   }
-  if (saved.useChosenPs === decisionPrint(snapshot, saved)) return null;
-  const others = [saved, ownerAddressOf(saved.ownerAddress)].filter((a): a is AddressInput => Boolean(a));
+  if (saved?.useChosenPs && saved.useChosenPs === decisionPrint(snapshot, saved, accounts)) return null;
+  const others = [saved, ownerAddressOf(saved?.ownerAddress), ...accounts].filter((a): a is AddressInput => Boolean(a));
   return others.some((other) => placeDiff(used, other, colonias).length) ? { kind: "differ" } : null;
 }
 
@@ -142,6 +148,8 @@ export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | nu
   };
 }
 
+/** Mayúsculas, acentos, espacios y signos no cuentan. */
+export const addressPlain = (text: string | null | undefined) => plainKey(text);
 const plainKey = (text: string | null | undefined) =>
   (text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Referencias que solo repiten la colonia (oficial), el interior o el número de la calle no se mandan. */

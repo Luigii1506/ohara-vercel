@@ -7,10 +7,11 @@ import { StudioBadge, StudioBanner, StudioButton, StudioInput, StudioSelect } fr
 import { AddressFields, EMPTY_ADDRESS, toDraft, type AddressDraft } from "@/components/shipping/AddressFields";
 import { ColoniaEvidence } from "@/components/shipping/guide/ColoniaEvidence";
 import type { AddressFieldErrors, AddressInput } from "@/lib/shipping/address";
-import { addressChanges, houseNumber, streetProblem } from "@/lib/shipping/addressDoctor";
+import { houseNumber, streetProblem } from "@/lib/shipping/addressDoctor";
 import { guideLabel, guideStateOf } from "@/lib/shipping/guideStatus";
 import type { AddressDoctor, AddressOption, AddressOptionKey } from "@/lib/shipping/board";
 import type { PlaceField } from "@/lib/shipping/samePlace";
+import { compareAddresses, reviewTitle, type AddressChange, type ReviewInfo } from "@/lib/shipping/review";
 
 /**
  * A dónde se manda (dueño 2026-12-28: «necesito que sea muy visual y fácil de entender, y que ahí mismo pueda hacer lo que
@@ -172,7 +173,16 @@ export function AddressDesk({
   const others = doctor.options.filter((o) => o.key !== use);
   const byAi = check?.status === "auto" || check?.status === "accepted";
   /** Alguna lleva a otro lugar (si no, solo cambió un dato y se acepta). */
-  const away = others.some((o) => o.diff.length) || Boolean(doctor.previous?.diff.length);
+  const away = others.some((o) => o.diff.length) || Boolean(doctor.previous?.diff.length) || doctor.accounts.length > 0;
+  /** Al decidir solo cuentan las que van a OTRO lugar; las que son la misma casa van plegadas. */
+  const far = others.filter((o) => o.diff.length);
+  const near = others.filter((o) => !o.diff.length);
+  const change = d.review ? d.change ?? null : null;
+  /** Cuál es la que acaba de pedir el cliente. */
+  const asked: AddressOptionKey | null = change?.kind === "place" ? (use === "palmstreet" ? "saved" : use) : null;
+  const ageOf = (key: AddressOptionKey) => (deciding && asked ? (key === asked ? "La nueva" : "La de antes") : null);
+  const rival = far[0]?.address ?? doctor.accounts[0]?.address;
+  const clash = deciding && !change && address && rival ? compareAddresses(address, rival) : null;
 
   const otherName = (a: AddressInput) => (a.recipientName && a.recipientName !== address?.recipientName ? a.recipientName : null);
 
@@ -212,14 +222,15 @@ export function AddressDesk({
     </StudioBadge>
   ) : null;
 
-  const rest = (
-    <>
-      {others.map((option) =>
+  const cards = (list: AddressOption[]) =>
+    list.map((option) =>
         editing === option.key ? (
           <div key={option.key}>{form}</div>
         ) : (
           <Other
             key={option.key}
+            number={deciding && option.diff.length ? far.indexOf(option) + 2 : null}
+            age={option.diff.length ? ageOf(option.key) : null}
             title={NAME[option.key]}
             at={option.at}
             address={option.address}
@@ -232,9 +243,30 @@ export function AddressDesk({
             onEdit={() => startEdit(option.key, option.address)}
           />
         )
-      )}
+      );
+  const before = (
+    <>
+      {doctor.accounts.map((a, i) => (
+        <Other
+          key={`${a.username}-${i}`}
+          number={deciding ? far.length + 2 + i : null}
+          age={null}
+          title={`De su otra cuenta, @${a.username}`}
+          at={null}
+          address={a.address}
+          diff={a.diff}
+          name={otherName(a.address)}
+          strong={deciding && away}
+          busy={busy === `account-${i}`}
+          disabled={busy !== null}
+          // Sin colonia no se puede guardar así: se abre para completarla.
+          onUse={() => (a.address.colonia ? act(`account-${i}`, { op: "use_address", use: "owner", address: toDraft(a.address) }) : startEdit("new", a.address))}
+        />
+      ))}
       {doctor.previous?.diff.length ? (
         <Other
+          number={deciding ? far.length + doctor.accounts.length + 2 : null}
+          age={deciding ? "La de antes" : null}
           title="La que tenía antes de cambiarla"
           at={null}
           address={doctor.previous.address}
@@ -252,6 +284,8 @@ export function AddressDesk({
   return (
     <div className="flex flex-col gap-3">
       <Verdict doctor={doctor} away={away} />
+      {change ? <Compare changes={change.changes} added={change.added} from="Antes" to={change.at ? `Ahora · ${day(change.at)}` : "Ahora"} /> : null}
+      {clash ? <Compare changes={clash.changes} from="Opción 1" to="Opción 2" /> : null}
       {notice ? (
         <StudioBanner tone="warning" onDismiss={() => setNotice(null)}>
           {notice}
@@ -262,7 +296,10 @@ export function AddressDesk({
         <div className={cn("flex flex-col gap-3 rounded-st-md border-2 bg-st-raised p-3.5", deciding ? "border-st-warn-line" : state === "ready" ? "border-st-ok-line" : "border-st-live-line")}>
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-col">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">{deciding && away ? "Opción 1 · la que saldría hoy" : "Se manda a"}</span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">{deciding && away ? "Opción 1" : "Se manda a"}</span>
+                {away ? <Age text={ageOf(use)} /> : null}
+              </span>
               <span className="text-[12px] text-st-subtle">{from}</span>
             </div>
             {doctor.palmstreet ? (
@@ -272,14 +309,20 @@ export function AddressDesk({
             ) : null}
           </div>
           <Label address={address} missing={d.missing} big tag={aiTag} />
-          {deciding && !away && doctor.previous ? <Changes before={doctor.previous.address} after={address} /> : null}
           {doctor.suggestions.cityDoubt && !deciding ? <p className="rounded-st-md bg-st-info-soft px-2.5 py-2 text-[13px] leading-snug text-st-info-ink">{doctor.suggestions.cityDoubt}</p> : null}
           {deciding ? (
             // Con dos opciones ningún botón pesa más que el otro: la decisión es suya.
-            <StudioButton size="sm" variant={away ? "secondary" : "primary"} className="self-start" disabled={busy !== null} onClick={() => act("confirm", { op: "confirm_address", seen: address })}>
-              {busy === "confirm" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : away ? null : <Check className="h-3.5 w-3.5" />}
-              {away ? "Mandar aquí" : "Está bien, usarla"}
-            </StudioButton>
+            <div className="flex flex-wrap gap-2">
+              <StudioButton size="sm" variant={away ? "secondary" : "primary"} disabled={busy !== null} onClick={() => act("confirm", { op: "confirm_address", seen: address })}>
+                {busy === "confirm" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : away ? null : <Check className="h-3.5 w-3.5" />}
+                {away ? "Mandar aquí" : change?.changes.length ? "Usar lo nuevo" : "Está bien, usarla"}
+              </StudioButton>
+              {!away && change?.kind === "data" && change.changes.length ? (
+                <StudioButton size="sm" variant="secondary" disabled={busy !== null} onClick={() => patch("back", Object.fromEntries(change.changes.map((c) => [c.field, c.before])))}>
+                  {busy === "back" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Dejar lo de antes
+                </StudioButton>
+              ) : null}
+            </div>
           ) : doctor.palmstreet ? (
             <Fixes doctor={doctor} busy={busy} act={act} patch={patch} />
           ) : null}
@@ -296,18 +339,22 @@ export function AddressDesk({
       ) : null}
       {editing === use || editing === "new" ? form : null}
 
-      {!others.length && !away ? null : away || others.some((o) => o.key === editing) ? (
+      {away ? (
         <div className="flex flex-col gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">{deciding ? "Las otras opciones" : "Otras direcciones que tenemos (no se usan)"}</span>
-          {rest}
+          {deciding ? null : <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">Otras direcciones que tenemos (no se usan)</span>}
+          {cards(far)}
+          {before}
         </div>
+      ) : null}
+      {!near.length ? null : near.some((o) => o.key === editing) ? (
+        cards(near)
       ) : (
         // Es la misma casa escrita de otra manera: no hay nada que decidir, va plegado.
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center gap-1 text-[13px] text-st-subtle hover:text-st-ink [&::-webkit-details-marker]:hidden">
-            <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" /> Tenemos {others.length} más, y {others.length === 1 ? "es" : "son"} la misma casa
+            <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" /> Tenemos {near.length} más, y {near.length === 1 ? "es" : "son"} la misma casa
           </summary>
-          <div className="mt-2 flex flex-col gap-2">{rest}</div>
+          <div className="mt-2 flex flex-col gap-2">{cards(near)}</div>
         </details>
       )}
 
@@ -327,21 +374,51 @@ export function AddressDesk({
   );
 }
 
-/** Qué cambió el cliente: antes y ahora. */
-function Changes({ before, after }: { before: AddressInput; after: AddressInput }) {
-  const changes = addressChanges(before, after);
-  if (!changes.length) return null;
+/** Lo ÚNICO distinto, lado a lado: es lo que hay que mirar para decidir. */
+function Compare({ changes, added = [], from, to }: { changes: AddressChange[]; added?: string[]; from: string; to: string }) {
+  if (!changes.length && !added.length) return null;
   return (
-    <ul className="flex flex-col gap-1.5 rounded-st-md bg-st-warn-soft px-3 py-2.5 text-[13px] leading-snug">
-      {changes.map((c) => (
-        <li key={c.label} className="break-words">
-          <b className="font-semibold text-st-ink">{c.label}:</b> {c.before ? <span className="text-st-subtle line-through">{c.before}</span> : <span className="text-st-subtle">no había</span>} →{" "}
-          <span className="font-semibold text-st-warn-ink">{c.after || "vacío"}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="overflow-hidden rounded-st-md border border-st-warn-line">
+      <span className="block bg-st-warn-soft px-3 py-2 text-[13px] font-semibold text-st-warn-ink">{changes.length ? "Esto es lo distinto" : "Esto es lo nuevo"}</span>
+      {changes.length ? (
+        <table className="w-full table-fixed text-left text-[13px] leading-snug">
+          <thead className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">
+            <tr>
+              <th className="w-[24%] px-3 pb-1 pt-2">
+                <span className="sr-only">Dato</span>
+              </th>
+              <th className="px-2 pb-1 pt-2">{from}</th>
+              <th className="px-3 pb-1 pt-2">{to}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-st-border-soft">
+            {changes.map((c) => (
+              <tr key={c.field}>
+                <td className="px-3 py-2 align-top text-st-subtle">{c.label}</td>
+                <td className="break-words px-2 py-2 align-top text-st-text">{c.before}</td>
+                <td className="break-words px-3 py-2 align-top font-semibold text-st-ink">{c.after}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <span className="block border-t border-st-border-soft px-3 py-2 text-[13px] text-st-subtle">
+        {added.length ? `${changes.length ? "También agregó" : "Agregó"}: ${added.join(", ")}. ` : ""}Lo demás es igual.
+      </span>
+    </div>
   );
 }
+
+/** Qué pasó y qué tienes que contestar. */
+function reviewText(change: ReviewInfo | null | undefined, away: boolean): [string, string] {
+  const when = change?.at ? ` el ${day(change.at)}` : "";
+  if (away) return ["¿A cuál se manda?", `El cliente pidió otra dirección${when}. Elige la buena.`];
+  if (!change || change.kind === "new") return ["Dirección nueva: revísala", `La escribió el cliente${when} y no tenemos otra para comparar. Si se ve bien, acéptala.`];
+  return [reviewTitle(change), change.changes.length ? `El cliente lo escribió${when}. ¿Cuál es el bueno?` : `El cliente lo escribió${when}. Si se ve bien, acéptalo.`];
+}
+
+/** «La nueva» (la que acaba de pedir) o «La de antes». */
+const Age = ({ text }: { text: string | null }) => (text ? <StudioBadge tone={text === "La nueva" ? "info" : "neutral"}>{text}</StudioBadge> : null);
 
 /** El letrero: lo primero que se ve. */
 function Verdict({ doctor, away }: { doctor: AddressDoctor; away: boolean }) {
@@ -353,10 +430,8 @@ function Verdict({ doctor, away }: { doctor: AddressDoctor; away: boolean }) {
     state === "ready"
       ? ["Lista para mandar", doctor.options.length > 1 && doctor.options.some((o) => o.diff.length) ? "Ya dijiste que esta es la buena." : "No le falta nada."]
       : state === "review"
-        ? d.review && !away
-          ? ["Revisa lo que cambió", "El cliente cambió un dato por su link. Si está bien, acéptalo."]
-          : d.review
-          ? ["¿A cuál se manda?", "El cliente cambió su dirección por su link. Elige la buena."]
+        ? d.review
+          ? reviewText(d.change, away)
           : d.conflict?.kind === "palmstreet_changed"
             ? ["¿A cuál se manda?", "Después de que elegiste, su dirección de Palmstreet cambió a otro lugar."]
             : ["¿A cuál se manda?", "Tenemos direcciones que llevan a lugares distintos. Elige la buena."]
@@ -519,6 +594,8 @@ function ColoniaFix({ doctor, busy, act, patch }: { doctor: AddressDoctor; busy:
 }
 
 function Other({
+  number,
+  age,
   title,
   at,
   address,
@@ -530,6 +607,9 @@ function Other({
   onUse,
   onEdit,
 }: {
+  /** Al decidir: «Opción 2»… */
+  number: number | null;
+  age: string | null;
   title: string;
   at: string | null;
   address: AddressInput;
@@ -545,10 +625,16 @@ function Other({
 }) {
   return (
     <div className={cn("flex flex-col gap-2 rounded-st-md border p-3", strong ? "border-2 border-st-warn-line bg-st-raised" : "border-st-border")}>
+      {number ? (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">Opción {number}</span>
+          <Age text={age} />
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[13px] font-semibold text-st-ink">{title}</span>
-        {at ? <span className="text-[11px] text-st-subtle">{day(at)}</span> : null}
-        {diff.length ? (
+        <span className={number ? "text-[12px] text-st-subtle" : "text-[13px] font-semibold text-st-ink"}>{number ? [title, at ? day(at) : null].filter(Boolean).join(" · ") : title}</span>
+        {at && !number ? <span className="text-[11px] text-st-subtle">{day(at)}</span> : null}
+        {number ? null : diff.length ? (
           <StudioBadge tone="warning">
             <MapPin className="h-3 w-3" /> Otro lugar
           </StudioBadge>

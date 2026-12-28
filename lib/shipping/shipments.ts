@@ -18,6 +18,7 @@ import {
 } from "./address";
 import { buyerKeyOf, pendingDrafts, pickAddress, PLATFORM } from "./links";
 import { chosenAddress, palmstreetAddress, palmstreetFirst } from "./merge";
+import { needsReview } from "./review";
 import { placeDiff } from "./samePlace";
 
 /**
@@ -191,7 +192,7 @@ export async function shippingOverview(liveId: string | null, options?: { addres
     else groups.set(key, [order]);
   }
   const buyers = Array.from(groups.entries()).map(([buyerKey, rows]) => ({ buyerKey, username: rows[0].username }));
-  const [addresses, shipments] = await Promise.all([
+  const [addresses, shipments, snaps] = await Promise.all([
     addressesFor(buyers),
     liveId && buyers.length
       ? prisma.shipment.findMany({
@@ -199,7 +200,9 @@ export async function shippingOverview(liveId: string | null, options?: { addres
           orderBy: { id: "desc" },
         })
       : Promise.resolve([]),
+    buyers.length ? prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: buyers.map((b) => b.buyerKey) } } }) : Promise.resolve([]),
   ]);
+  const snapByKey = new Map(snaps.map((s) => [s.buyerKey, palmstreetAddress(s)]));
   const shipmentByKey = new Map<string, (typeof shipments)[number]>();
   for (const s of shipments) {
     if (!shipmentByKey.has(s.buyerKey)) shipmentByKey.set(s.buyerKey, s);
@@ -235,7 +238,7 @@ export async function shippingOverview(liveId: string | null, options?: { addres
               verifiedBy: address.verifiedBy,
               updatedAt: address.updatedAt,
               lastUsedAt: address.lastUsedAt,
-              pendingReview: address.pendingReview,
+              pendingReview: needsReview(address, pickAddress(address) as AddressInput, snapByKey.get(buyerKey) ?? null),
             }
           : null,
         shipment: shipment
@@ -298,14 +301,14 @@ export async function prepareGuide(input: {
   const username = orders[0].username;
   const address = (await addressesFor([{ buyerKey: input.buyerKey, username }])).get(input.buyerKey);
   if (!address) return { ok: false as const, error: "Falta su dirección." };
-  if (address.pendingReview) {
+  const psRow = await prisma.platformShippingSnapshot.findFirst({ where: { platform: PLATFORM, buyerKey: input.buyerKey }, orderBy: { seenAt: "desc" } });
+  if (needsReview(address, pickAddress(address) as AddressInput, psRow ? palmstreetAddress(psRow) : null)) {
     return { ok: false as const, error: "Cambió su dirección por el link: revísala en «Por confirmar» antes de la guía." };
   }
 
   const parcel = await buildParcel(input.presetKey, input.parcel);
   const snapshot = chosenAddress(pickAddress(address) as AddressInput) ?? (pickAddress(address) as AddressInput);
   // Este flujo usa la guardada: si la que saldría en Generar guía va a otro lugar, no se manda desde aquí.
-  const psRow = await prisma.platformShippingSnapshot.findFirst({ where: { platform: PLATFORM, buyerKey: input.buyerKey }, orderBy: { seenAt: "desc" } });
   if (psRow && placeDiff(palmstreetFirst(palmstreetAddress(psRow), pickAddress(address) as AddressInput), snapshot).length) {
     return { ok: false as const, error: "Su dirección de Palmstreet va a otro lugar: elige la buena en Studio → Generar guía y haz ahí su guía." };
   }

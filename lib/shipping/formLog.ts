@@ -1,5 +1,8 @@
 import prisma from "@/lib/prisma";
-import { isExtrasDraft, PLATFORM } from "./links";
+import type { AddressInput } from "./address";
+import { isExtrasDraft, pickAddress, PLATFORM } from "./links";
+import { palmstreetAddress } from "./merge";
+import { needsReview } from "./review";
 
 /**
  * «Llenaron el formulario» (/envio): cada envío con a quién se unió y cómo quedó.
@@ -49,7 +52,7 @@ export async function formSubmissions(days = 30): Promise<Submission[]> {
   const [addresses, snaps, orderNames, identities] = keys.length
     ? await Promise.all([
         prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } } }),
-        prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } }, select: { buyerKey: true } }),
+        prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } } }),
         names.length
           ? prisma.liveStreamOrder.findMany({
               where: { platform: PLATFORM, username: { in: names, mode: "insensitive" } },
@@ -64,7 +67,7 @@ export async function formSubmissions(days = 30): Promise<Submission[]> {
       ])
     : [[], [], [], []];
   const addressBy = new Map(addresses.map((a) => [a.buyerKey, a]));
-  const snapKeys = new Set(snaps.map((s) => s.buyerKey));
+  const snapKeys = new Map(snaps.map((s) => [s.buyerKey, palmstreetAddress(s)]));
   const orderSet = new Set(orderNames.map((o) => (o.username ?? "").toLowerCase()));
   const customerBy = new Map(identities.map((i) => [i.key.slice(3), i.customer]));
 
@@ -72,10 +75,11 @@ export async function formSubmissions(days = 30): Promise<Submission[]> {
     const key = link.buyerKey;
     const address = key ? addressBy.get(key) : undefined;
     const known = Boolean(key && (!key.startsWith("name:") || snapKeys.has(key) || orderSet.has(key.slice(5))));
+    const review = Boolean(key && address && needsReview(address, pickAddress(address) as AddressInput, snapKeys.get(key) ?? null));
     const status: SubmissionStatus = !key
       ? "code"
       : address
-        ? address.pendingReview
+        ? review
           ? "review"
           : "saved"
         : known
@@ -90,7 +94,7 @@ export async function formSubmissions(days = 30): Promise<Submission[]> {
           ? `tel. ${draft.phone} · col. ${draft.colonia}`
           : line(draft)
         : null;
-    const prev = address?.pendingReview && address.previous && typeof address.previous === "object" ? line(address.previous as Record<string, unknown>) : null;
+    const prev = review && address?.previous && typeof address.previous === "object" ? line(address.previous as Record<string, unknown>) : null;
     return {
       id: link.id,
       typed: link.claimedUsername ?? "",

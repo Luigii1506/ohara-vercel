@@ -8,7 +8,8 @@ import {
   confirmAddress,
   findMissingColonias,
   undoColonia,
-  createDirectShipment,
+  draftGuide,
+  sendGuide,
   fillShipment,
   loadAddressDoctor,
   loadGuideDirectory,
@@ -35,8 +36,8 @@ import { loadCustomsLog } from "@/lib/shipping/customs";
  *  GET ?view=customs                Pedidos → Aduanas: las guías ya impresas con lo declarado (lib/shipping/customs)
  *  GET ?view=directory               Studio → Generar guía: todos los clientes con su destino
  *  GET ?view=address&customerId=N    «Corregir»: qué falta y por qué, Palmstreet vs guardada, qué manda Palmstreet
- *  POST op=direct   { customerId, presetKey?, includeSales?, another? } → { id, existing } guía suelta (o la que ya
- *                   tiene; con another: true, otra más: N guías por cliente)
+ *  POST op=draft    { customerId, presetKey? }           → { shipment } lo que enseña «Generar guía», SIN guardar nada
+ *  POST op=send     { customerId, parcel, keys, seen, address? } → { id, payload } la crea y la llena en J&T
  *  POST op=prepare  { customerIds, presetKey?, keys? }   → Preparadas
  *  POST op=update   { id, presetKey?, parcel?, keys?, address? }
  *  POST op=remove   { id }                               → vuelve a Por preparar
@@ -96,12 +97,17 @@ export async function POST(request: NextRequest) {
           })
         );
       }
-      case "direct": {
+      case "draft":
+        return NextResponse.json({ shipment: await draftGuide({ customerId: body.customerId, presetKey: body.presetKey }) });
+      case "send": {
         const session = await getServerSession(authOptions);
         return NextResponse.json(
-          await createDirectShipment({
+          await sendGuide({
             customerId: body.customerId,
-            presetKey: body.presetKey,
+            parcel: body.parcel,
+            keys: body.keys,
+            address: body.address,
+            seen: body.seen,
             createdBy: session?.user?.email ?? null,
           })
         );
@@ -153,7 +159,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, presets: saved.presets, products: saved.products });
       }
       default:
-        return NextResponse.json({ error: "op: prepare | direct | update | save_address | use_address | confirm_address | find_colonias | accept_colonia | undo_colonia | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
+        return NextResponse.json({ error: "op: prepare | draft | send | update | save_address | use_address | confirm_address | find_colonias | accept_colonia | undo_colonia | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
     }
   } catch (error) {
     if (error instanceof BoardError) return NextResponse.json({ error: error.message }, { status: 409 });

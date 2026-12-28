@@ -928,6 +928,10 @@ Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pa�
   cae en el cofre si alcanza (`TIRO` 7), si no en el rival más cercano; avisa con un círculo rojo y a los `MECHA` 1.05 s marea `ATURDE` 2.1 s a TODOS
   los del círculo, también a quien la aventó. En la batalla sale otra cada ~4 s, a unos pasos del cofre. También hay carne enterrada (corres más).
 - Si tardan, Robin enseña un círculo, luego otro más chico y al final casi el lugar exacto.
+- **El kamikaze se ve completo** (dueño 2026-12-27: «una vez me mató y parece que no pasó nada»): la cámara solo te seguía a ti y pasaba fuera de la pantalla.
+  `sacri.foco()` dice a quién ver (quien se enciende → la ruleta con todos → el abrazo, el vuelo y la explosión) y `toma()` va para allá, igual en todos
+  los teléfonos y en OBS; `lejos: true` = los dos voltean a la cámara, flecha grande y brilla el nombre señalado; `mundo.despeja` quita la palmera que estorba.
+  Un juego nuevo donde NO se ve a todos a la vez necesita lo mismo.
 - Reglas en Studio: Dificultad (`NIVEL`: tamaño de la isla, qué tan cerca hay que atinar, cuánto tarda la palada, la barra; en Difícil y Extremo las banderas se borran) y
   **cuántas cartas** (`options.carta.cartas` 1–3, por defecto 3). Gana quien junte más; empate = una carta más solo ellos, de noche (máx. 2).
   Con 3 cartas dura ~2 min en Fácil y Normal, 3 en Difícil y 4 en Extremo (la pelea sola, 13 a 27 s). La carta es del juego: el premio son Berries por lugar, nada físico.

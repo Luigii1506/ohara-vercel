@@ -33,6 +33,7 @@ const CSS = `#sacri{position:fixed;z-index:3;right:calc(9px + env(safe-area-inse
 #sacri i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,#241017e6 80%,#0000 82%),conic-gradient(#ff4a36 calc(var(--k,0)*1turn),#ffffff66 0);transition:transform .12s}#sacri svg{width:27px;display:block}
 #sacri.on i{transform:scale(1.18)}#sacri.aun svg{opacity:.4;filter:grayscale(1)}#sacri.aun i{background:radial-gradient(closest-side,#241017b0 80%,#0000 82%),conic-gradient(#ffffffb0 calc(var(--k,0)*1turn),#ffffff2e 0)}#sacri.ya i{animation:sacri-ya .5s}@keyframes sacri-ya{40%{transform:scale(1.28)}}#sacri:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:12px}
 #sacri-dice{position:fixed;z-index:3;right:calc(70px + env(safe-area-inset-right));top:calc(var(--sacri-top,70px) + 5px + var(--sat,env(safe-area-inset-top)));max-width:190px;padding:7px 11px;border-radius:11px;background:#1a0f14e6;color:#fff;font:700 13px/1.25 "Plus Jakarta Sans",sans-serif;pointer-events:none}#sacri-dice.corta{max-width:96px;font-size:12px;text-align:center}
+.sacri-elige{outline:4px solid #e23a2e;outline-offset:3px;z-index:2!important}
 body.sacri #pad,body.sacri #cruz,body.sacri-fuera #pad,body.sacri-fuera #cruz,.sacri-ido{visibility:hidden!important}
 @media(max-height:480px){#sacri{top:calc(var(--sacri-top-bajo,56px) + var(--sat,env(safe-area-inset-top)))}#sacri i{width:42px;height:42px}#sacri-dice{top:calc(var(--sacri-top-bajo,56px) + 4px + var(--sat,env(safe-area-inset-top)))}}`;
 
@@ -42,9 +43,10 @@ export const sacDePrueba = () => { const k = new URLSearchParams(location.hash.s
 /**
  * `room()`, `me()`, `guys()` y `tags()` (sus etiquetas en pantalla) = lo del juego · `real()` = la hora de la sala (o la de la pausa) · `mira` = OBS o muestra: sin
  * botón · `mueve` = en pausa el juego no mueve a nadie, hay que hacerlo aquí · `suelta(i)` = van a despegar: que deje lo que trae en las manos ·
- * `esconde(i)` = ya no está (en cada cuadro): quitar su sombra, su aro…
+ * `esconde(i)` = ya no está (en cada cuadro): quitar su sombra, su aro… · `lejos` = mapa grande donde la cámara va y viene (ver `foco`): los dos voltean a la
+ * cámara y en la ruleta la flecha se ve grande y brilla el nombre señalado
  */
-export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, big, mira = false, mueve = false, suelta = () => {}, esconde = () => {} }) {
+export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, big, mira = false, mueve = false, suelta = () => {}, esconde = () => {}, lejos = false }) {
   const { scene, camera, brillos } = stage, $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), son = crearSonido();
   const vista = () => (room()?.view && (room().status === "playing" || room().status === "done") ? room().view : null), sac = () => vista()?.sac ?? null, activo = () => volando(vista());
   const nombre = (i) => room().seats[i]?.name ?? "", ido = (i) => { const s = sac(); return Boolean(s) && (i === s.a || i === s.b) && (s.fin || (real() - s.at) / 1000 >= PUM); };
@@ -139,19 +141,22 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     const gs = guys(), base = qa.setFromAxisAngle(Y, Math.atan2(haz.x, haz.z)), todo = new THREE.Quaternion().setFromAxisAngle(haz, ladeo).multiply(base).multiply(new THREE.Quaternion().setFromAxisAngle(Y, giro)), H = k.H;
     for (const [i, lado] of [[k.s.a, k.lado], [k.s.b, -k.lado]]) { const g = gs[i], c = V(lado * H * (0.2 + 0.05 * (1 - junta)), -H * 0.5, i === k.s.a ? 0.02 : -0.02).applyQuaternion(todo); g.root.position.copy(medio).add(c); g.root.quaternion.copy(todo).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -lado * 1.12 * junta)); }
   }
+  const frente = () => qa.setFromAxisAngle(Y, Math.atan2(haz.x, haz.z));
   function gente(e, dt) {
     const { s, H } = k, gs = guys(), A = gs[s.a], B = gs[s.b], ms = performance.now();
     for (const g of [A, B]) g.update(mueve ? dt : 0); // deja el cuerpo como estaba antes de la pose del juego
     // Ella se enciende; los rivales tiemblan cuando los señalan.
-    if (e < BRINCA) { const f = suave(e / RULETA); A.anima("stand"); A.cara("cat"); A.root.position.copy(k.casa).addScaledVector(der, calm ? 0 : Math.sin(ms / 17) * 0.022 * f * H).setY(k.casa.y + Math.abs(Math.sin(e * 9)) * 0.04 * f * H); A.root.quaternion.copy(k.qa); turn(A, "upperL", Z, 0.62 * f); turn(A, "upperR", Z, -0.62 * f); turn(A, "foreL", Z, -1.1 * f); turn(A, "foreR", Z, 1.1 * f); turn(A, "head", X, 0.12 * f); if (!calm && Math.random() < dt * 26) brillos(tmp.copy(k.casa).setY(k.casa.y + H * 0.15), 1, ["#ffd23a", "#ff6a2e"], { up: H * 1.5, spread: 0.5, size: 0.24, life: 0.55, grav: -0.6 }); }
+    if (e < BRINCA) { const f = suave(e / RULETA); A.anima("stand"); A.cara("cat"); A.root.position.copy(k.casa).addScaledVector(der, calm ? 0 : Math.sin(ms / 17) * 0.022 * f * H).setY(k.casa.y + Math.abs(Math.sin(e * 9)) * 0.04 * f * H); A.root.quaternion.copy(k.qa); if (lejos) A.root.quaternion.slerp(frente(), suave(e / 0.45)); turn(A, "upperL", Z, 0.62 * f); turn(A, "upperR", Z, -0.62 * f); turn(A, "foreL", Z, -1.1 * f); turn(A, "foreR", Z, 1.1 * f); turn(A, "head", X, 0.12 * f); if (!calm && Math.random() < dt * 26) brillos(tmp.copy(k.casa).setY(k.casa.y + H * 0.15), 1, ["#ffd23a", "#ff6a2e"], { up: H * 1.5, spread: 0.5, size: 0.24, life: 0.55, grav: -0.6 }); }
     if (e >= RULETA && e < BRINCA) { const u = clamp((e - RULETA) / (BRINCA - RULETA - 0.3)), i = Math.min(k.n, Math.floor(k.n * u ** 0.58 + 0.0001)); if (i !== k.hop) { k.hop = i; const g = gs[k.rivales[i % k.rivales.length]]; g?.cara("ouch", 0.3); suena(i === k.n ? "cae" : "tic"); if (i === k.n) { B.anima("panic"); B.cara("ouch", 2); } } }
-    const señala = e >= RULETA && e < ABRAZA, f = fijos.flecha; f.visible = señala; if (señala) { const g = gs[k.rivales[Math.max(0, k.hop) % k.rivales.length]], fijo = k.hop === k.n; f.position.copy(g.root.position).setY(g.root.position.y + H * (1.24 + Math.abs(Math.sin(e * (fijo ? 13 : 8))) * 0.09)).addScaledVector(haz, 0.3); const z = H * (fijo ? 0.42 : 0.34); f.scale.set(z, z * 1.1, 1); }
-    if (e >= RULETA && e < VUELA) { B.root.position.copy(k.casaB); B.root.quaternion.copy(k.qb); if (k.hop === k.n && !calm) B.root.position.addScaledVector(der, Math.sin(ms / 15) * 0.02 * H); }
+    const señala = e >= RULETA && e < ABRAZA, f = fijos.flecha; f.visible = señala; if (señala) { const g = gs[k.rivales[Math.max(0, k.hop) % k.rivales.length]], fijo = k.hop === k.n; f.position.copy(g.root.position).setY(g.root.position.y + H * (1.24 + Math.abs(Math.sin(e * (fijo ? 13 : 8))) * 0.09)).addScaledVector(haz, 0.3); const z = H * (fijo ? 0.42 : 0.34); f.scale.set(z, z * 1.1, 1); if (lejos) { const c = cabe(g.root.position), y = Math.max(z, c * 0.1); f.scale.set(y, y * 1.1, 1); if (e < BRINCA - 0.36) f.position.addScaledVector(arr, c * 0.115); } }
+    if (lejos) tags().forEach((t, i) => t.classList.toggle("sacri-elige", señala && e < BRINCA && i === k.rivales[Math.max(0, k.hop) % k.rivales.length]));
+    if (e >= RULETA && e < VUELA) { B.root.position.copy(k.casaB); B.root.quaternion.copy(k.qb); if (lejos) B.root.quaternion.slerp(frente(), suave((e - BRINCA + 0.36) / 0.3)); if (k.hop === k.n && !calm) B.root.position.addScaledVector(der, Math.sin(ms / 15) * 0.02 * H); }
     // Brinca a abrazarlo
     suelo.copy(k.casaB).addScaledVector(der, k.lado * H * 0.2).addScaledVector(haz, 0.35);
     if (e >= BRINCA && e < VUELA) {
       const u = clamp((e - BRINCA) / (ABRAZA - BRINCA)), j = suave((e - ABRAZA + 0.1) / 0.18), a = tmp.copy(suelo).addScaledVector(der, k.lado * H * 0.22).clone(); A.cara("happy"); A.anima("stand");
-      A.root.position.lerpVectors(k.casa, a, suave(u)).setY(k.casa.y + (a.y - k.casa.y) * u + Math.sin(Math.PI * u) * H * 0.55); const gira = q1.setFromAxisAngle(Y, Math.atan2(haz.x, haz.z) - k.lado * 1.12).clone(); A.root.quaternion.copy(k.qa).slerp(gira, suave(u * 1.4)); turn(A, "upperL", X, -1.15 * u); turn(A, "upperR", X, -1.15 * u); turn(A, "spine", X, 0.25 * Math.sin(Math.PI * u));
+      A.root.position.lerpVectors(k.casa, a, suave(u)).setY(k.casa.y + (a.y - k.casa.y) * u + Math.sin(Math.PI * u) * (H * 0.55 + (lejos ? 1 : 0) * Math.max(0, k.casa.distanceTo(k.casaB) - 3) * 0.2)); // de lejos, brinca más alto
+      const gira = q1.setFromAxisAngle(Y, Math.atan2(haz.x, haz.z) - k.lado * 1.12).clone(); A.root.quaternion.copy(lejos ? frente() : k.qa).slerp(gira, suave(u * 1.4)); turn(A, "upperL", X, -1.15 * u); turn(A, "upperR", X, -1.15 * u); turn(A, "spine", X, 0.25 * Math.sin(Math.PI * u));
       if (j > 0) { medio.copy(suelo).setY(suelo.y + H * 0.5); const p = [A, B].map((g) => [g.root.position.clone(), g.root.quaternion.clone()]); abrazados(0, 0, 1); [A, B].forEach((g, i) => { g.root.position.lerpVectors(p[i][0], g.root.position, j); g.root.quaternion.copy(p[i][1].slerp(g.root.quaternion, j)); }); }
     }
     // Y vuelan
@@ -179,6 +184,9 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
     if (arte) vuelan(dt); if (tiembla > 0) { tiembla = Math.max(0, tiembla - dt * 2.2); if (!calm) { const q = tiembla * tiembla * 0.09, ms = performance.now(); camera.position.addScaledVector(der, Math.sin(ms / 14) * q).addScaledVector(arr, Math.sin(ms / 11) * q); camera.updateMatrixWorld(); } }
   }
   return {
+    /** Para los juegos donde no se ve a todos (mapa grande): a quién debe ver la cámara ahorita. `de` = "a" (se enciende) · "todos" (la ruleta) · "b" (el
+     *  abrazo, el vuelo y la explosión; aquí la cámara ya no se mueve, el cielo se mide con ella) · `at` = dónde está parado. null = nadie se sacrifica. */
+    foco() { const s = sac(); if (!s || s.fin || !guys().length) return null; const e = (real() - s.at) / 1000, de = e < RULETA - 0.1 ? "a" : e < BRINCA - 0.36 ? "todos" : "b", listo = k?.id === s.t0; return { de, at: de === "a" ? (listo ? k.casa : guys()[s.a].root.position) : listo ? k.casaB : guys()[s.b].root.position, gente: activos(vista()) }; },
     pinta, activo, ido, hora: (t) => { const s = sac(); return s && !s.fin ? Math.min(t, s.t0) : t; },
     /** Lo que se lee arriba mientras vuelan. */
     frase() { const s = sac(), e = (real() - s.at) / 1000, yo = me(); return e < RULETA ? (s.a === yo ? T("¡Te sacrificas!", "You're sacrificing yourself!") : T(`${nombre(s.a)} se sacrifica`, `${nombre(s.a)} goes all in`)) : e < BRINCA - 0.3 ? T("¿A quién se lleva?", "Who's going down too?") : s.b === yo ? T(`Te lleva ${nombre(s.a)}`, `${nombre(s.a)} got you`) : T(`Se lleva a ${nombre(s.b)}`, `Taking ${nombre(s.b)}`); },

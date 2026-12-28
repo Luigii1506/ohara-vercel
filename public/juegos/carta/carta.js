@@ -68,7 +68,7 @@ function arma(level) {
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); b.classList.toggle("alto", vista()?.phase === "gana"); b.classList.toggle("medio", vista()?.phase === "play" && Boolean(vista().f || vista().zona)); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.fontSize = ""; if (b.scrollWidth > b.clientWidth) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * b.clientWidth * 0.96) / b.scrollWidth}px`; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
-const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags, real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, suelta: (i) => { guys[i].pala.visible = guys[i].carne.visible = guys[i].bomba.visible = false; }, esconde: (i) => { guys[i].pala.visible = guys[i].bomba.visible = false; if (i === me()) mio.visible = caera.visible = punteria.visible = objetivo.visible = alcanza.visible = false; } });
+const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags, real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, lejos: true, suelta: (i) => { guys[i].pala.visible = guys[i].carne.visible = guys[i].bomba.visible = false; }, esconde: (i) => { guys[i].pala.visible = guys[i].bomba.visible = false; if (i === me()) mio.visible = caera.visible = punteria.visible = objetivo.visible = alcanza.visible = false; } });
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
 function pop(at, text, k, otro) { if (calm && otro) return; const [x, y] = project(at), e = el("div", { className: `pop k${k}${otro ? " otro" : ""}`, textContent: text }); e.style.setProperty("--x", `${clamp(x, 60, innerWidth - 60)}px`); e.style.setProperty("--y", `${y}px`); $("pops").append(e); setTimeout(() => e.remove(), 950); }
@@ -258,7 +258,7 @@ function mueve(dt, t, ms) {
     g.bomba.visible = p.b > 0 && v.phase === "play" && vivo(p); if (g.bomba.visible) { g.bomba.position.y = 2.42 + Math.abs(Math.sin(ms / 160)) * 0.04; g.bomba.userData.arde(ms / 1000 + i); }
     if (!vivo(p) && v.sac && (i === v.sac.a || i === v.sac.b)) { g.root.visible = false; g.pala.visible = false; return; }
     if (!p.in && !ended) { const n = v.players.slice(0, i).filter((q) => !q.in).length, a = ((-90 - 12 + n * 13) * Math.PI) / 180; pos.set(Math.cos(a) * (v.r + 0.72), 0, Math.sin(a) * (v.r + 0.72)); g.root.rotation.set(0, Math.atan2(-pos.x, -pos.z), 0); g.anima("sit"); g.update(dt); g.pala.visible = false; return; } // mira el desempate desde la orilla
-    if (ended) { acomoda(pos, foto(i, v), v.g, dt); if (i !== (room.places ?? R.places(v))[0].seat) { g.anima("stand"); g.cara("cry"); } g.root.rotation.set(0, corre(g.root.rotation.y, view?.yaw ?? 0, Math.min(1, dt * 6)), 0); pos.y = 0; g.update(dt); g.pala.visible = false; return; }
+    if (ended) { acomoda(pos, foto(i, v), lugar(v), dt); if (i !== (room.places ?? R.places(v))[0].seat) { g.anima("stand"); g.cara("cry"); } g.root.rotation.set(0, corre(g.root.rotation.y, view?.yaw ?? 0, Math.min(1, dt * 6)), 0); pos.y = 0; g.update(dt); g.pala.visible = false; return; }
     g.pala.visible = true; if (g.carne.visible) { if (ms > g.come) g.carne.visible = false; else { g.carne.position.set(0, 2.55 + Math.sin(ms / 120) * 0.05, 0); g.carne.rotation.y = ms / 300; } }
     // Volando, mareado o en el agua
     if (p.k && t < p.k.u) {
@@ -287,11 +287,13 @@ function mueve(dt, t, ms) {
   for (let k = mareos; k < ESTRELLAS.length; k++) ESTRELLAS[k].visible = false;
 }
 function estrella(k, pos, a) { let s = ESTRELLAS[k]; if (!s) { s = ESTRELLAS[k] = new THREE.Sprite(new THREE.SpriteMaterial({ map: mundo.DIBUJOS.estrellita, transparent: true, depthWrite: false })); s.scale.setScalar(0.24); s.renderOrder = 10; scene.add(s); } s.visible = true; s.position.set(pos.x + Math.cos(a) * 0.52, pos.y + 1.36 + Math.sin(a * 2) * 0.04, pos.z + Math.sin(a) * 0.34); }
-/** La foto: el cofre en medio, quien la sacó a un lado y los demás en fila; nadie encima ni atrás del cofre (la tapa se abre para allá). */
+/** Dónde fue lo último: donde se ganó la carta o, si un sacrificio acabó la partida, donde iban (el cofre o el centro). */
+const lugar = (v) => v.g ?? v.f ?? { x: 0, z: 0 };
 const yawDe = (g) => Math.atan2(g.x, g.z + isla + 9.4);
+/** La foto: el cofre en medio, quien la sacó a un lado y los demás en fila; nadie encima ni atrás del cofre (la tapa se abre para allá). */
 function foto(i, v) {
-  const yaw = yawDe(v.g), fx = Math.sin(yaw), fz = Math.cos(yaw), won = ended ? (room.places ?? R.places(room.view))[0].seat : v.g.by, n = i === won ? 0 : 1 + v.players.slice(0, i).filter((p, k) => k !== won && (p.in || ended)).length, [side, back] = [[1.08, -0.12], [-1.12, 0.1], [2.14, 0.4], [-2.16, 0.46]][n];
-  return a3.set(v.g.x + fz * side - fx * back, 0, v.g.z - fx * side - fz * back);
+  const g = lugar(v), yaw = yawDe(g), solos = ended && !mundo.cofre.visible, fx = Math.sin(yaw), fz = Math.cos(yaw), won = ended ? (room.places ?? R.places(room.view))[0].seat : v.g.by, n = i === won ? 0 : 1 + v.players.slice(0, i).filter((p, k) => k !== won && (p.in || ended)).length, [side, back] = (solos ? [[0, -0.12], [-1.2, 0.2], [1.2, 0.2], [-2.3, 0.46]] : [[1.08, -0.12], [-1.12, 0.1], [2.14, 0.4], [-2.16, 0.46]])[n];
+  return a3.set(g.x + fz * side - fx * back, 0, g.z - fx * side - fz * back);
 }
 /** Camina a su lugar de la foto dándole la vuelta al cofre, nunca a través de él. */
 function acomoda(pos, q, g, dt) {
@@ -313,7 +315,11 @@ const retrato = (g, y, h, tilt, e) => { const yaw = yawDe(g), n = guys.length, d
 /** De dónde se ve: la llegada por las ruinas, atrás de ti (o de todos, en OBS) y de cerca a quien la sacó. */
 function toma(v, t) {
   const wide = ancho(), k = suave((innerWidth / innerHeight - 0.62) / 0.95);
-  if (ended) return retrato(v.g, 1.1, 3.1, 0.13, 4);
+  if (ended) return retrato(lugar(v), 1.1, 3.1, 0.13, 4);
+  const f0 = sacri.foco(); if (f0) { // alguien se sacrifica: se ve completo, pase donde pase en la isla
+    if (f0.de !== "todos") { const g = f0.at, b = f0.de === "b"; return { x: g.x, y: b ? 2.1 : 1, z: g.z, w: b ? 4.4 : 3.4, h: b ? 5 : 3.4, yaw: yawDe(g), tilt: b ? 0.16 : 0.24, dist: 11, e: b ? 9 : 7 }; }
+    let x0 = 99, x1 = -99, z0 = 99, z1 = -99; for (const i of f0.gente) { const q = guys[i].root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); } return { x: (x0 + x1) / 2, y: 0.9, z: (z0 + z1) / 2, w: Math.max(6, x1 - x0 + 4.4), h: Math.max(5, (z1 - z0) * 0.74 + 4.4), yaw: 0, tilt: 0.8, dist: 26, e: 8 };
+  }
   if (v?.phase === "gana") return retrato(v.g, v.g.by >= 0 ? 1.3 : 0.6, 3.7, 0.12, 3.6);
   if (v?.phase === "intro") { // de la campana de Shandora a Robin en su Poneglyph, y luego a la arena
     const e = (t - v.at) / 1000; if (e < 1.7) return { x: 0, y: 4.2 - e * 0.5, z: -isla - 9.4, w: 11 - e * 0.8, h: 8.4 - e * 0.5, yaw: 0.34 - e * 0.13, tilt: 0.1 + e * 0.02, dist: 24, e: 9 };
@@ -335,7 +341,7 @@ function frameCamera(dt, v, t) {
   const esp = shown($("espera")), free = { top: esp ? (wide ? 8 : esp.bottom + 6) : ended ? 20 : wide ? 8 : 104, bottom: pnl && !wide ? H - pnl.top + 30 : pad ? 110 : wide ? 8 : 30, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 }, g = toma(v, t), goal = { ...g, ...free }; delete goal.e; if (!view) view = { ...goal }; const e = 1 - Math.exp(-(calm ? Math.max(20, g.e) : g.e) * dt);
   for (const key in goal) view[key] = key === "yaw" ? corre(view.yaw, goal.yaw, e) : view[key] + (goal[key] - view[key]) * e;
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.16, ms = performance.now(); mira.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at: mira, width: view.w, height: view.h, dist: view.dist }, view);
-  camera.position.set(view.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, view.y + Math.sin(view.tilt) * view.dist, view.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(mira); camera.updateMatrixWorld(); etiquetas(v, W, H);
+  camera.position.set(view.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, view.y + Math.sin(view.tilt) * view.dist, view.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(mira); camera.updateMatrixWorld(); mundo.despeja(cerca && v?.phase !== "intro" || (sacri.foco()?.de ?? "todos") !== "todos" ? mira : null, camera.position); etiquetas(v, W, H);
 }
 /** Hasta dónde bajan los letreros de arriba en ese pedazo de la pantalla: ningún nombre se mete detrás de ellos. */
 const LETREROS = ["marca", "say", "mapa", "mute", "sacri"].map((id) => () => document.getElementById(id));
@@ -346,7 +352,7 @@ function etiquetas(v, W, H) {
   const cine = v?.phase === "intro" && now() - v.at < 3900, puestos = [], arriba = cine || ended ? [] : letreros();
   tags.map((g, i) => {
     const w = guys[i], p = v?.players[i]; g.hidden = cine || !w.root.visible || Boolean(p && !vivo(p) && !p.in && v.sac && (i === v.sac.a || i === v.sac.b)); if (g.hidden) return null; const at = w.root.position, alto = v?.phase === "gana" && festejo?.i === i ? -0.02 : p?.b && v.phase === "play" ? 2.02 : 1.52, [x, y] = project(cam.set(at.x, Math.max(0, at.y) + alto, at.z));
-    if (ended) { const pies = Math.hypot(at.x - v.g.x, at.z - v.g.z) < 1.6, q = enPodio(g, x, pies ? project(cam.set(at.x, -0.04, at.z))[1] + 3 : y - g.offsetHeight); // junto al cofre, a los pies; los de las orillas, arriba: así no se enciman
+    if (ended) { const pies = Math.hypot(at.x - lugar(v).x, at.z - lugar(v).z) < 1.6, q = enPodio(g, x, pies ? project(cam.set(at.x, -0.04, at.z))[1] + 3 : y - g.offsetHeight); // junto al cofre, a los pies; los de las orillas, arriba: así no se enciman
       return q && { g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true }; }
     const a = g.offsetWidth, pal = g.firstChild.hidden ? 0 : g.firstChild.offsetHeight + 6, h = g.offsetHeight + pal; if (x < -a / 2 || x > W + a / 2 || y < -10 || y > H + 60) { g.hidden = true; return null; } return { g, own: i === me(), x: clamp(x, a / 2 + 4, W - a / 2 - 4), y: alto < 0 ? y + 4 : y - g.offsetHeight, w: pal ? Math.max(a, g.firstChild.offsetWidth) : a, h, pal };
   }).filter(Boolean).sort((a, b) => (a.own ? -1 : b.own ? 1 : b.y - a.y)).forEach((t) => {
@@ -357,7 +363,7 @@ function etiquetas(v, W, H) {
 }
 /** El mapa: la isla completa, con las banderas y todos. */
 function mapa(v, ms) {
-  $("mapa").hidden = !v || ended || me() < 0 || v.phase !== "play" || Boolean(ensayo && !playing()); if ($("mapa").hidden || ms < mapaAt) return; mapaAt = ms + 70; const c = $("mapa"), x = c.getContext("2d"), S = c.width, m = S / 2, k = (m - 16) / v.r, P = (q) => [m + q.x * k, m + q.z * k]; x.clearRect(0, 0, S, S);
+  $("mapa").hidden = !v || ended || sacri.activo() || me() < 0 || v.phase !== "play" || Boolean(ensayo && !playing()); if ($("mapa").hidden || ms < mapaAt) return; mapaAt = ms + 70; const c = $("mapa"), x = c.getContext("2d"), S = c.width, m = S / 2, k = (m - 16) / v.r, P = (q) => [m + q.x * k, m + q.z * k]; x.clearRect(0, 0, S, S);
   const disco = (q, r, f, s, w = 5) => { x.beginPath(); x.arc(...P(q), r, 0, 7); x.fillStyle = f; x.fill(); if (s) { x.lineWidth = w; x.strokeStyle = s; x.stroke(); } };
   disco({ x: 0, z: 0 }, m - 5, "#f3d79c", "#7a4a26", 8); x.strokeStyle = "#7a4a2640"; x.lineWidth = 4; x.setLineDash([12, 12]); x.beginPath(); x.arc(m, m, m * 0.5, 0, 7); x.stroke(); x.setLineDash([]);
   if (v.zona && !v.f) disco(v.zona, v.zona.r * k, "#ff6fae40", "#ff4f9c", 6); for (const h of v.hoyos) if (h.k !== 4) disco(h, h.k === 3 ? 13 : 10, h.k < 0 || borrada(v, h) ? "#a87a48" : PISTA[h.k], h.k < 0 ? null : "#ffffff", 3);
@@ -393,7 +399,7 @@ function guia(v, t, ms) {
 function cosas(v, t, dt) {
   const c = mundo.cofre, u = c.userData; if (!v) return; if (v.f) mundo.haz.userData.fuerza.value = 1 - 0.68 * clamp((t - v.f.at - 1200) / 900); // en la batalla casi no se ve: tapaba a quien pasa detrás
   for (const o of mundo.hoyos) if (o.flag) o.flag.visible = v.phase !== "gana" && !(v.f && Math.hypot(o.h.x - v.f.x, o.h.z - v.f.z) < 2.2); $("pad").style.opacity = $("teclas").style.opacity = v.phase === "gana" ? 0 : 1; const se = REGLAS.NIVEL[v.level].se; if (se) for (const o of mundo.hoyos) if (o.flag && !o.borra && o.h.k < 4 && t - o.h.at > se) o.borra = 0.5;
-  if (c.visible) { const abierto = v.phase === "gana" || ended, mas = Math.max(0, ...v.players.map((p) => p.co)), sube = abierto ? 0.08 : -0.42 + mas * 0.004; u.brinca = Math.max(0, (u.brinca ?? 0) - dt * 5); c.position.y += (sube - c.position.y) * Math.min(1, dt * 9); c.scale.set(1 + Math.sin(u.brinca * 9) * 0.05, 1 + Math.sin(u.brinca * 7) * 0.1 * u.brinca, 1); c.rotation.z = Math.sin(u.brinca * 14) * 0.08 * u.brinca; const abre = abierto ? -1.9 : -0.05 * u.brinca; mundo.tapa.rotation.x += (abre - mundo.tapa.rotation.x) * Math.min(1, dt * 12); if (abierto) c.rotation.y = corre(c.rotation.y, yawDe(v.g), Math.min(1, dt * 8)); } // de frente a la cámara
+  if (c.visible) { const abierto = v.phase === "gana" || ended, mas = Math.max(0, ...v.players.map((p) => p.co)), sube = abierto ? 0.08 : -0.42 + mas * 0.004; u.brinca = Math.max(0, (u.brinca ?? 0) - dt * 5); c.position.y += (sube - c.position.y) * Math.min(1, dt * 9); c.scale.set(1 + Math.sin(u.brinca * 9) * 0.05, 1 + Math.sin(u.brinca * 7) * 0.1 * u.brinca, 1); c.rotation.z = Math.sin(u.brinca * 14) * 0.08 * u.brinca; const abre = abierto ? -1.9 : -0.05 * u.brinca; mundo.tapa.rotation.x += (abre - mundo.tapa.rotation.x) * Math.min(1, dt * 12); if (abierto) c.rotation.y = corre(c.rotation.y, yawDe(lugar(v)), Math.min(1, dt * 8)); } // de frente a la cámara
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return; let v = vista(); const t = reloj(v, now());

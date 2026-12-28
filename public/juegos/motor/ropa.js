@@ -190,6 +190,38 @@ export const PIEZAS = [
       g.fillStyle = "#c9b4b4"; for (let i = 0; i < 26; i++) { const a = -1.1 + (i / 25) * 2.2, k = i % 2 ? 0.9 : 0.8, [x, y] = on(Math.sin(a) * 0.55 * k, -0.42 - Math.cos(a) * 0.48 * k); g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
     },
   },
+  // Gecko Moria
+  { id: "pelo_moria", ranura: "pelo", es: "Pelo morado en picos", en: "Spiky purple hair", tipo: "codigo", hueso: "head" },
+  { id: "moria_cuernos", ranura: "cabeza", es: "Cuernos de Moria", en: "Moria's horns", tipo: "codigo", hueso: "head" },
+  { id: "moria_orejas", ranura: "orejas", es: "Orejas puntiagudas", en: "Pointy ears", tipo: "codigo", hueso: "head" },
+  { id: "moria_cuello", ranura: "cuello", es: "Cuello alto y cruz", en: "High collar and cross", tipo: "codigo", hueso: "chest" },
+  P("moria_abrigo", "abrigo", "Abrigo gótico", "Gothic coat", { malla: "garp_capa", tono: "#4d3a6b" }),
+  P("moria_pantalon", "piernas", "Pantalón de rayas moradas", "Purple striped pants", { malla: "buggy_pantalon", tono: "#6d55a0", rayas: "#3c2b60" }),
+  {
+    id: "moria_cara", ranura: "cara", es: "Cara cosida y colmillos", en: "Stitched face and fangs", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }, fill = (pts, c, w = 6) => { path(pts); g.closePath(); g.fillStyle = c; g.fill(); if (w) { g.strokeStyle = ink; g.lineWidth = w; g.stroke(); } }; g.lineCap = g.lineJoin = "round";
+      path([[0, 0.98], [0.012, 0.7], [-0.01, 0.42], [0, 0.16]]); g.strokeStyle = "#5b3f86"; g.lineWidth = 6; g.stroke(); for (let i = 0; i < 6; i++) { const y = 0.9 - i * 0.135; path([[-0.075, y + 0.015], [0.075, y - 0.015]]); g.lineWidth = 5; g.stroke(); } // la cosida de la frente
+      for (const s of [-1, 1]) { path([[s * 0.2, 0.36], [s * 0.42, 0.52], [s * 0.7, 0.56]]); g.strokeStyle = "#5b2f8f"; g.lineWidth = 14; g.stroke(); path([[s * 0.24, 0.0], [s * 0.45, -0.1], [s * 0.66, 0.0]]); g.strokeStyle = "#a98bd6"; g.lineWidth = 8; g.stroke(); } // cejas y ojeras
+      const dientes = (n, w, arriba, abajo, boca, y0) => { const m = []; for (let i = 0; i <= 14; i++) { const u = -1 + i / 7; m.push([u * w, arriba(u)]); } for (let i = 14; i >= 0; i--) { const u = -1 + i / 7; m.push([u * w, abajo(u)]); } fill(m, boca, 0); g.save(); path(m); g.closePath(); g.clip(); for (let i = 0; i < n; i++) { const u = -1 + ((i + 0.5) / n) * 2, d = 1 / n; fill([[(u - d) * w, arriba(u - d) + 0.03], [(u + d) * w, arriba(u + d) + 0.03], [u * w, arriba(u) - y0]], "#fff", 3); fill([[(u - d) * w, abajo(u - d) - 0.03], [(u + d) * w, abajo(u + d) - 0.03], [u * w, abajo(u) + y0 * 0.8]], "#fff", 3); } g.restore(); path([...m, m[0]]); g.strokeStyle = ink; g.lineWidth = 9; g.stroke(); };
+      if (cara === "blink") { fill([[-0.19, -0.27], [0, -0.2], [0.19, -0.27], [0.18, -0.5], [0.09, -0.65], [0, -0.68], [-0.09, -0.65], [-0.18, -0.5]], "#7a1f3c"); for (const s of [-1, 1]) fill([[s * 0.16, -0.26], [s * 0.05, -0.215], [s * 0.1, -0.4]], "#fff", 3); fill([[0.15, -0.5], [0.2, -0.68], [0.165, -0.82], [0.12, -0.68]], "#bfe6ff", 4); } // dormido, con la baba
+      else if (cara === "ouch") dientes(7, 0.5, (u) => -0.12 - 0.1 * u * u, (u) => -0.86 + 0.42 * u * u, "#8f1526", 0.17); // el grito
+      else if (cara === "wink") dientes(7, 0.4, (u) => -0.22 + 0.07 * u * u, (u) => -0.65 + 0.3 * u * u, "#7a1f3c", 0.12);
+      else dientes(9, 0.55, (u) => -0.19 + 0.12 * u * u, (u) => -0.7 + 0.46 * u * u, "#8f1526", 0.13);
+    },
+  },
+  // Perona
+  { id: "pelo_perona", ranura: "pelo", es: "Coletas rosas de caireles", en: "Pink ringlet pigtails", tipo: "codigo", hueso: "head" },
+  { id: "perona_corona", ranura: "cabeza", es: "Coronita dorada", en: "Little gold crown", tipo: "codigo", hueso: "head" },
+  { id: "perona_capa", ranura: "abrigo", es: "Capita roja", en: "Little red cape", tipo: "codigo", hueso: "chest" },
+  { id: "perona_falda", ranura: "piernas", es: "Falda negra con encaje", en: "Black lace skirt", tipo: "codigo", hueso: "spine" },
+  { id: "perona_sombrilla", ranura: "cadera", es: "Sombrilla roja", en: "Red parasol", tipo: "codigo", hueso: "chest" },
+  {
+    id: "perona_cara", ranura: "cara", es: "Pestañas y chapitas", en: "Lashes and blush", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      g.lineCap = "round"; for (const s of [-1, 1]) { if (cara !== "ouch" && cara !== "stars") for (const [a, b] of [[[0.58, 0.28], [0.74, 0.4]], [[0.62, 0.2], [0.8, 0.26]], [[0.52, 0.34], [0.62, 0.5]]]) { g.beginPath(); g.lineTo(...on(s * a[0], a[1])); g.lineTo(...on(s * b[0], b[1])); g.strokeStyle = ink; g.lineWidth = 6; g.stroke(); } const [x, y] = on(s * 0.58, -0.17); g.beginPath(); g.ellipse(x, y, 13, 7.5, 0, 0, 7); g.fillStyle = "#ff9fb8b8"; g.fill(); }
+    },
+  },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -213,6 +245,8 @@ export const TRAJES = {
   enel: { es: "Enel", en: "Enel", ropa: ["enel_gorro", "enel_cara", "enel_orejas", "enel_tambores", "enel_brazaletes", "enel_faja", "enel_pantalon"] },
   bartolomeo: { es: "Bartolomeo", en: "Bartolomeo", ropa: ["pelo_barto", "barto_cara", "barto_arete", "barto_cuello", "barto_abrigo", "garp_cinturon", "barto_pantalon", "botas_negras"] },
   cielo: { es: "Isla del Cielo", en: "Sky Island", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "luffy_short", "luffy_sandalias", "alas_cielo"] },
+  moria: { es: "Gecko Moria", en: "Gecko Moria", ropa: ["pelo_moria", "moria_cuernos", "moria_orejas", "moria_cara", "moria_cuello", "moria_abrigo", "faja_roja", "moria_pantalon", "botas_negras"] },
+  perona: { es: "Perona", en: "Perona", ropa: ["pelo_perona", "perona_corona", "perona_cara", "perona_capa", "perona_falda", "perona_sombrilla", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

@@ -1,23 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUp, Check, ChevronRight, DoorOpen, Eye, Gift, Megaphone, Pause, Play, Plus, SkipForward, Square, Trophy, X, Zap } from "lucide-react";
-import { MesaDrawer } from "@/components/juegos/studio/MesaDrawer";
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
+import { getEventCoordinates } from "@dnd-kit/utilities";
+import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, Pause, Play, Plus, SkipForward, SlidersHorizontal, Square, Trophy, X, Zap } from "lucide-react";
+import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
+import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
 import { LEVELS, chestApi, errorText, fichasLabel, score } from "@/components/juegos/studio/shared";
+import { gameName, keyOf, moves, roomIn, rulesLine, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioAlerts, StudioBadge, StudioBanner, StudioButton, StudioCard, StudioIconButton } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, SALA_URL, SEAT_COLORS, isTableGame, levelName } from "@/lib/chests/rules";
-import type { MesaView, NextMesa, SalaBoard, Turn } from "@/lib/chests/sala";
+import { GAMES, SALA_URL, SEAT_COLORS, isTableGame } from "@/lib/chests/rules";
+import type { MesaView, SalaBoard, Turn } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
 /**
  * La sala de juegos para manejarla en pleno live (dueño 2026-12-27: «que todo sea muy fácil de usar, estaré en stream»): la mesa de ahorita con
- * UN botón que va cambiando, juego rápido, las que siguen y la fila. La misma en En vivo (columna de la derecha) y, `wide`, en Juegos → Sala.
+ * UN botón que va cambiando, juego rápido, las que siguen y la fila. Cada mesa enseña sus lugares: ✕ quita, «Agregar» sienta y arrastrar a alguien
+ * lo pasa de mesa (soltarlo sobre otra persona = cambian de lugar; sobre la fila = sale de su mesa). La misma en En vivo (columna de la derecha) y, `wide`, en Juegos → Sala.
  */
 const BIG = "h-14 w-full text-base";
 const FIRST = 12;
@@ -25,17 +30,33 @@ const FIRST = 12;
 const RESULT_MS = 10 * 60_000;
 
 export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: boolean }) {
-  const { board, error, notice, busy, act, setNotice, setError } = sala;
+  const { board, error, busy, act, setError } = sala;
   const [quick, setQuick] = useState<{ who: number | null } | null>(null);
-  const [mesa, setMesa] = useState<NextMesa | "new" | null>(null);
-  const [person, setPerson] = useState<number | null>(null);
+  const [mesa, setMesa] = useState<MesaOpen | null>(null);
+  const [person, setPersonIn] = useState<{ id: number; into?: string } | null>(null);
+  const setPerson = (id: number) => setPersonIn({ id });
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }));
   const [prize, setPrize] = useState<{ table: MesaView; stock: PrizeGroup[] } | null>(null);
   if (!board) return error ? <StudioBanner tone="danger">{error}</StudioBanner> : <div className="h-48 animate-pulse rounded-st-lg bg-st-muted" />;
 
   const now = board.playing[0] ?? board.waiting[0] ?? null;
-  const waiting = board.waiting.filter((t) => t !== now);
+  const spots = spotsOf(board);
+  const current = spots.find((s) => s.ref === now?.ref) ?? null;
+  const rest = spots.filter((s) => s !== current);
   const last = board.last && Date.now() - Date.parse(board.last.endedAt ?? "") < RESULT_MS ? board.last : null;
   const inside = board.line.filter((t) => t.here === "here").length;
+  const drop = ({ active, over }: DragEndEvent) => {
+    const { who, from } = active.data.current as Dragged;
+    const to = over?.data.current as DropAt | undefined;
+    if (!to) return;
+    if (to.line) return void (from && moves(sala).kick(who, from));
+    const spot = to.spot!;
+    if (spot === from || spot.ref === from?.ref || spot.people.some((p) => p.customerId === who.customerId)) return;
+    if (to.instead) void moves(sala).put(who, spot, { from, instead: to.instead });
+    else if (roomIn(spot)) void moves(sala).put(who, spot, { from });
+    else setPersonIn({ id: who.customerId, into: spot.ref });
+  };
+  const open = (s: Spot, view?: "people") => setMesa({ key: keyOf(s), view });
   const pickPrize = (table: MesaView) =>
     chestApi<{ stock: PrizeGroup[] }>("?prizes=1")
       .then(({ stock }) => setPrize({ table, stock }))
@@ -50,24 +71,9 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
           ...(board.ready && !board.presence ? [{ key: "presence", tone: "warning" as const, content: "La sala no contesta: ahorita no se sabe quién está adentro." }] : []),
         ]}
       />
-      {notice ? (
-        <StudioBanner
-          tone="success"
-          onDismiss={() => setNotice(null)}
-          action={
-            notice.undo ? (
-              <StudioButton size="sm" disabled={busy} onClick={() => void act(notice.undo!)}>
-                Deshacer
-              </StudioButton>
-            ) : undefined
-          }
-        >
-          {notice.text}
-        </StudioBanner>
-      ) : null}
       {last ? <Result key={last.id} table={last} busy={busy} onPerson={setPerson} onPrize={() => void pickPrize(last)} /> : null}
       {now ? (
-        <NowCard key={now.id} table={now} sala={sala} onPerson={setPerson} onPrize={() => void pickPrize(now)} />
+        <NowCard key={now.id} table={now} spot={current} rules={board.rules} sala={sala} onPerson={setPerson} onOpen={(view) => current && open(current, view)} onPrize={() => void pickPrize(now)} />
       ) : (
         <StudioCard className="flex flex-col gap-3 p-4">
           <div className="flex flex-col gap-0.5">
@@ -79,7 +85,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
               <DoorOpen className="h-5 w-5" /> Abrir sala
             </StudioButton>
           ) : (
-            <StudioButton variant="primary" className={BIG} onClick={() => setMesa("new")}>
+            <StudioButton variant="primary" className={BIG} onClick={() => setMesa({ key: null })}>
               <Plus className="h-5 w-5" /> Agregar mesa
             </StudioButton>
           )}
@@ -89,26 +95,21 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
         <Zap className="h-4 w-4 text-st-gold-ink" /> Juego rápido
       </StudioButton>
 
-      {waiting.length || board.next.length ? (
+      {rest.length ? (
         <StudioCard>
-          <Heading title="Siguen" />
+          <Heading title="Siguen" note="Arrastra a alguien para pasarlo de mesa" />
           <ul className="divide-y divide-st-border-soft">
-            {waiting.map((t) => (
-              <MesaRow key={t.ref} number={t.number} game={t.game} size={t.size} level={t.level} tag={t.mode === "fila" ? null : "Juego rápido"} people={t.seats} onPerson={setPerson}>
-                <StudioIconButton label={`Quitar la Mesa ${t.number}`} disabled={busy} onClick={() => void act({ op: "table_end", id: t.id }, { text: `Se quitó la Mesa ${t.number}. Nadie perdió su ficha.` })}>
-                  <X className="h-4 w-4" />
-                </StudioIconButton>
-              </MesaRow>
-            ))}
-            {board.next.map((m) => (
-              <MesaRow key={m.id} number={m.number} game={m.game} size={m.size} level={m.level} tag={null} people={m.people} onOpen={() => setMesa(m)} onPerson={setPerson}>
-                <StudioIconButton label={`Que siga la Mesa ${m.number}`} title="Que siga esta" variant="secondary" disabled={busy} onClick={() => void act({ op: "mesa_first", id: m.id })}>
-                  <ArrowUp className="h-4 w-4" />
-                </StudioIconButton>
+            {rest.map((s) => (
+              <MesaRow key={`${s.ref}-${s.number}`} spot={s} rules={board.rules} busy={busy} onOpen={(view) => open(s, view)} onPerson={setPerson} onKick={(p) => void moves(sala).kick(p, s)}>
+                {s.kind === "next" ? (
+                  <StudioIconButton label={`Que siga la Mesa ${s.number}`} title="Que siga esta" variant="secondary" disabled={busy} onClick={() => void act({ op: "mesa_first", id: s.ref })}>
+                    <ArrowUp className="h-4 w-4" />
+                  </StudioIconButton>
+                ) : null}
               </MesaRow>
             ))}
           </ul>
-          <button type="button" onClick={() => setMesa("new")} className={cn("flex h-11 w-full items-center justify-center gap-1.5 border-t border-st-border-soft text-[13px] font-semibold text-st-ink hover:bg-st-hover", STUDIO_FOCUS)}>
+          <button type="button" onClick={() => setMesa({ key: null })} className={cn("flex h-11 w-full items-center justify-center gap-1.5 border-t border-st-border-soft text-[13px] font-semibold text-st-ink hover:bg-st-hover", STUDIO_FOCUS)}>
             <Plus className="h-4 w-4" /> Agregar mesa
           </button>
         </StudioCard>
@@ -148,18 +149,35 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
 
   return (
     <>
-      <div className={cn("grid items-start gap-3", wide && "gap-[18px] lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]")}>
-        {main}
-        {side}
+      <DndContext sensors={sensors} collisionDetection={seatFirst} onDragEnd={drop}>
+        <div className={cn("grid items-start gap-3", wide && "gap-[18px] lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]")}>
+          {main}
+          {side}
+        </div>
+        <Carried />
+      </DndContext>
+      {/* Flota: si empujara la página, el siguiente toque caería en otro botón. */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-30 flex justify-center md:bottom-6">
+        <div className="pointer-events-auto w-full max-w-xl rounded-st shadow-st-pop empty:hidden">{mesa || person || quick ? null : <NoticeBar sala={sala} />}</div>
       </div>
       <QuickDrawer open={quick !== null} who={quick?.who ?? null} sala={sala} onClose={() => setQuick(null)} />
-      <MesaDrawer target={mesa} sala={sala} onClose={() => setMesa(null)} />
-      <PersonDrawer
-        id={person}
+      <MesaDrawer
+        target={mesa}
         sala={sala}
-        onClose={() => setPerson(null)}
+        onTarget={setMesa}
+        onPerson={(id) => {
+          setMesa(null);
+          setPerson(id);
+        }}
+        onClose={() => setMesa(null)}
+      />
+      <PersonDrawer
+        id={person?.id ?? null}
+        into={person?.into}
+        sala={sala}
+        onClose={() => setPersonIn(null)}
         onQuick={(who) => {
-          setPerson(null);
+          setPersonIn(null);
           setQuick({ who });
         }}
       />
@@ -171,7 +189,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
         onPick={(prizeId) => {
           const table = prize!.table;
           setPrize(null);
-          void act({ op: "table_prize", id: table.id, prizeId, add: true }, { text: table.status === "DONE" ? "Listo: ya está en Pedidos → Empaque a su nombre." : "Premio puesto." });
+          void act({ op: "mesa_prize", ref: table.ref, prizeId, add: true }, { text: table.status === "DONE" ? "Listo: ya está en Pedidos → Empaque a su nombre." : "Premio puesto." });
         }}
       />
     </>
@@ -185,11 +203,44 @@ const Heading = ({ title, note }: { title: string; note?: string }) => (
   </div>
 );
 
-const sizeOf = (size: number) => (size === 1 ? "1 persona" : size === 2 ? "1 vs 1" : `${size} personas`);
+// ─── Arrastrar ───────────────────────────────────────────────────────────
+type Dragged = { who: Pick<SpotPerson, "customerId" | "name" | "avatarUrl" | "fixed">; from: Spot | null };
+type DropAt = { spot?: Spot; instead?: SpotPerson; line?: boolean };
+/** Encima de alguien manda el lugar de esa persona, no la mesa completa. */
+const seatFirst: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  const seats = hits.filter((h) => String(h.id).startsWith("seat:"));
+  return seats.length ? seats : hits;
+};
+const useDrag = (id: string, who: Dragged["who"], from: Spot | null, disabled = false) => useDraggable({ id, data: { who, from } satisfies Dragged, disabled });
+const useCarried = () => (useDndContext().active?.data.current as Dragged | undefined) ?? null;
+/** La etiqueta va junto al dedo o el mouse, no en la orilla del renglón del que salió. */
+const atPointer: Modifier = ({ activatorEvent, activeNodeRect, transform }) => {
+  const at = activatorEvent && getEventCoordinates(activatorEvent);
+  return at && activeNodeRect ? { ...transform, x: transform.x + at.x - activeNodeRect.left - 24, y: transform.y + at.y - activeNodeRect.top - 20 } : transform;
+};
+/** A quién trae en la mano. */
+function Carried() {
+  const it = useCarried();
+  return (
+    <DragOverlay dropAnimation={null} modifiers={[atPointer]}>
+      {it ? (
+        <span className="inline-flex h-10 max-w-[220px] cursor-grabbing items-center gap-2 rounded-st border border-st-gold bg-st-surface pl-2 pr-3 text-sm font-semibold text-st-ink shadow-st-pop">
+          <Avatar url={it.who.avatarUrl} name={it.who.name} size={26} />
+          <span className="truncate">@{it.who.name}</span>
+        </span>
+      ) : null}
+    </DragOverlay>
+  );
+}
+/** `touch-manipulation`: con el dedo se arrastra dejándolo puesto; deslizar sigue moviendo la página. */
+const GRAB = "touch-manipulation select-none";
+const OVER = "outline outline-2 -outline-offset-1 outline-st-gold";
 
-/** La mesa de ahorita: quién está listo y el botón grande. */
-function NowCard({ table, sala, onPerson, onPrize }: { table: MesaView; sala: SalaState; onPerson: (id: number) => void; onPrize: () => void }) {
+/** La mesa de ahorita: quién está listo y el botón grande. `spot` = se puede acomodar (todavía no empieza). */
+function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { table: MesaView; spot: Spot | null; rules: SalaBoard["rules"]; sala: SalaState; onPerson: (id: number) => void; onOpen: (view?: "people") => void; onPrize: () => void }) {
   const { busy, act } = sala;
+  const area = useDroppable({ id: `mesa:${table.ref}`, data: { spot } satisfies { spot: Spot | null }, disabled: !spot });
   const [ending, setEnding] = useState(false);
   const game = GAMES[table.game];
   const playing = table.status === "PLAYING";
@@ -214,13 +265,15 @@ function NowCard({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sa
           : null;
 
   return (
-    <StudioCard className={cn(playing ? "border-st-live-line" : ready >= min && "border-st-gold")}>
+    <div ref={area.setNodeRef}>
+    <StudioCard className={cn(playing ? "border-st-live-line" : ready >= min && "border-st-gold", area.isOver && OVER)}>
       <div className="flex items-center gap-3 px-4 pt-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={game.cover} alt="" className="h-12 w-12 shrink-0 rounded-st bg-st-muted object-cover" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, table.mode === "fila" ? "" : table.free ? "Regalo" : "Juego rápido", table.level === null ? "" : levelName(table.level)].filter(Boolean).join(" · ")}</span>
+          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, table.mode === "fila" ? "" : table.free ? "Regalo" : "Juego rápido"].filter(Boolean).join(" · ")}</span>
           <span className="truncate text-lg font-semibold leading-tight text-st-ink">{game.name.es}</span>
+          <span className="truncate text-xs text-st-subtle">{rulesLine(table, rules)}</span>
         </div>
         {playing ? (
           <StudioBadge tone={table.paused ? "warning" : "live"}>{table.paused ? "Pausa" : table.tiebreak ? "Desempate" : table.round ? `Ronda ${table.round}` : "Jugando"}</StudioBadge>
@@ -232,29 +285,32 @@ function NowCard({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sa
         {table.error ? <StudioBanner tone="danger">{table.error}</StudioBanner> : null}
         <ul className="flex flex-col gap-1">
           {table.seats.map((seat) => (
-            <li key={seat.color}>
-              <button type="button" disabled={seat.customerId === null} onClick={() => seat.customerId !== null && onPerson(seat.customerId)} className={cn("flex h-12 w-full items-center gap-2.5 rounded-st bg-st-muted/60 px-3 text-left enabled:hover:bg-st-hover", STUDIO_FOCUS)}>
-                {mesa ? <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SEAT_COLORS[seat.color] }} /> : null}
-                <Avatar url={seat.avatarUrl} name={seat.name} size={28} />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">@{seat.name}</span>
-                {playing ? (
-                  <span className={cn("shrink-0 text-xs", seat.ready ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready ? (mesa ? "En juego" : score(table.game, seat.score)) : "Se salió"}</span>
-                ) : (
-                  <span className={cn("flex shrink-0 items-center gap-1 text-xs font-medium", seat.ready ? "text-st-ok-ink" : "text-st-warn-ink")}>
-                    {seat.ready ? <Check className="h-4 w-4" aria-hidden /> : null}
-                    {seat.ready ? "Listo" : seat.away ? "Se salió" : "Entrando…"}
-                  </span>
-                )}
-              </button>
-            </li>
+            <SeatRow key={seat.color} seat={seat} spot={spot} color={mesa ? SEAT_COLORS[seat.color] : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)}>
+              {playing ? (
+                <span className={cn("shrink-0 text-xs", seat.ready ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready ? (mesa ? "En juego" : score(table.game, seat.score)) : "Se salió"}</span>
+              ) : (
+                <span className={cn("flex shrink-0 items-center gap-1 text-xs font-medium", seat.ready ? "text-st-ok-ink" : seat.away || seat.inside ? "text-st-warn-ink" : "text-st-subtle")}>
+                  {seat.ready ? <Check className="h-4 w-4" aria-hidden /> : null}
+                  {seat.ready ? "Listo" : seat.away ? "Se salió" : seat.inside ? "Entrando…" : "No ha llegado"}
+                </span>
+              )}
+            </SeatRow>
           ))}
-          {playing ? null : free.map((i) => <li key={`libre-${i}`} className="flex h-12 items-center rounded-st border border-dashed border-st-border px-3 text-[13px] text-st-subtle">Lugar libre</li>)}
+          {spot
+            ? free.map((i) => (
+                <li key={`libre-${i}`}>
+                  <button type="button" onClick={() => onOpen("people")} className={cn("flex h-12 w-full items-center gap-2 rounded-st border border-dashed border-st-border px-3 text-[13px] font-medium text-st-text hover:border-st-subtle/40 hover:bg-st-hover", STUDIO_FOCUS)}>
+                    <Plus className="h-4 w-4" aria-hidden /> Agregar persona
+                  </button>
+                </li>
+              ))
+            : null}
         </ul>
         {table.prizes.map((p) => (
           <div key={p.id} className="flex items-center gap-2 text-[13px] text-st-gold-ink">
             <Gift className="h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate font-medium">{[p.name, p.code].filter(Boolean).join(" ")}</span>
-            <StudioIconButton label={`Quitar el premio ${p.name}`} disabled={busy} onClick={() => void act({ op: "table_prize", id: table.id, prizeId: p.id, add: false })}>
+            <StudioIconButton label={`Quitar el premio ${p.name}`} disabled={busy} onClick={() => void act({ op: "mesa_prize", ref: table.ref, prizeId: p.id, add: false })}>
               <X className="h-4 w-4" />
             </StudioIconButton>
           </div>
@@ -286,7 +342,12 @@ function NowCard({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sa
           </StudioButton>
         )}
         {hint ? <p className="text-center text-xs text-st-subtle">{hint}</p> : null}
-        <div className="-mb-1.5 flex items-center justify-center gap-1">
+        <div className="-mb-1.5 flex flex-wrap items-center justify-center gap-1">
+          {spot ? (
+            <StudioButton size="sm" onClick={() => onOpen()}>
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Cambiar mesa
+            </StudioButton>
+          ) : null}
           {table.watch ? (
             <a href={table.watch} target="_blank" rel="noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-st-sm px-2.5 text-xs font-medium text-st-subtle hover:bg-st-hover hover:text-st-ink", STUDIO_FOCUS)}>
               <Eye className="h-3.5 w-3.5" /> Ver
@@ -302,13 +363,37 @@ function NowCard({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sa
               <Square className="h-3.5 w-3.5" /> Terminar
             </StudioButton>
           ) : (
-            <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void act({ op: "table_end", id: table.id }, { text: table.mode === "fila" ? "Mesa saltada: su gente pasa a la que sigue." : "Juego rápido cancelado. Nadie perdió su ficha." })}>
+            <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void act({ op: "table_end", id: table.id }, { text: table.mode === "fila" ? "Mesa saltada: queda al final y su gente pasa a la que sigue." : "Juego rápido cancelado. Nadie perdió su ficha." })}>
               {table.mode === "fila" ? <SkipForward className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} {table.mode === "fila" ? "Saltar mesa" : "Cancelar"}
             </StudioButton>
           )}
         </div>
       </div>
     </StudioCard>
+    </div>
+  );
+}
+
+function SeatRow({ seat, spot, color, busy, children, onPerson, onKick }: { seat: MesaView["seats"][number]; spot: Spot | null; color: string | null; busy: boolean; children: React.ReactNode; onPerson: (id: number) => void; onKick: () => void }) {
+  const id = seat.customerId;
+  const who = spot?.people.find((p) => p.customerId === id) ?? null;
+  const drag = useDrag(`de:${spot?.ref}:${id}`, who ?? { customerId: 0, name: seat.name, avatarUrl: null, fixed: false }, spot, !who || busy);
+  const over = useDroppable({ id: `seat:${spot?.ref}:${id}`, data: { spot, instead: who }, disabled: !who });
+  return (
+    <li ref={over.setNodeRef} className={cn("flex h-12 items-center gap-1 rounded-st bg-st-muted/60", spot && "pr-1.5", over.isOver && !drag.isDragging && OVER, drag.isDragging && "opacity-40")}>
+      <button ref={drag.setNodeRef} {...(who ? drag.listeners : {})} type="button" disabled={id === null} onClick={() => id !== null && onPerson(id)} className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-st px-3 text-left enabled:hover:bg-st-hover", who && GRAB, STUDIO_FOCUS)}>
+        {color ? <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} /> : null}
+        <Avatar url={seat.avatarUrl} name={seat.name} size={28} />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">@{seat.name}</span>
+        <PinMark on={seat.fixed && spot?.kind === "now"} />
+        {children}
+      </button>
+      {who ? (
+        <StudioIconButton label={`Quitar a @${seat.name}`} title="Quitar de esta mesa" disabled={busy} onClick={onKick}>
+          <X className="h-4 w-4" />
+        </StudioIconButton>
+      ) : null}
+    </li>
   );
 }
 
@@ -354,51 +439,74 @@ function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boo
   );
 }
 
-/** Una de las que siguen: su juego y quién va ahí si todo sigue igual. */
-function MesaRow({ number, game, size, level, tag, people, onOpen, onPerson, children }: { number: number; game: NextMesa["game"]; size: number; level: NextMesa["level"]; tag: string | null; people: { customerId: number | null; name: string; avatarUrl: string | null }[]; onOpen?: () => void; onPerson: (id: number) => void; children: React.ReactNode }) {
-  const head = (
-    <>
-      <span className="w-5 shrink-0 text-center text-sm font-semibold tabular-nums text-st-subtle">{number}</span>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={GAMES[game].cover} alt="" className="h-9 w-9 shrink-0 rounded-st-sm bg-st-muted object-cover" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium text-st-ink">{GAMES[game].name.es}</span>
-        <span className="truncate text-xs text-st-subtle">{[tag, sizeOf(size), level === null ? "" : levelName(level)].filter(Boolean).join(" · ")}</span>
-      </span>
-      {onOpen ? <ChevronRight className="h-4 w-4 shrink-0 text-st-faint" aria-hidden /> : null}
-    </>
-  );
-  const row = "flex min-w-0 flex-1 items-center gap-2.5 rounded-st-sm text-left";
+/** Una de las que siguen: su juego y sus lugares. */
+function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, children }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onOpen: (view?: "people") => void; onPerson: (id: number) => void; onKick: (p: SpotPerson) => void; children: React.ReactNode }) {
+  const area = useDroppable({ id: `mesa:${spot.ref}`, data: { spot } });
+  const left = roomIn(spot);
   return (
-    <li className="flex flex-col gap-1.5 px-3 py-2.5">
+    <li ref={area.setNodeRef} className={cn("flex flex-col gap-2 p-3", area.isOver && OVER)}>
       <div className="flex items-center gap-2">
-        {onOpen ? (
-          <button type="button" onClick={onOpen} aria-label={`Cambiar la Mesa ${number}`} className={cn(row, STUDIO_FOCUS)}>
-            {head}
-          </button>
-        ) : (
-          <div className={row}>{head}</div>
-        )}
+        <button type="button" onClick={() => onOpen()} aria-label={`Cambiar la Mesa ${spot.number}`} className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-st-sm text-left", STUDIO_FOCUS)}>
+          <span className="w-4 shrink-0 text-center text-sm font-semibold tabular-nums text-st-subtle">{spot.number}</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={GAMES[spot.game].cover} alt="" className="h-9 w-9 shrink-0 rounded-st-sm bg-st-muted object-cover" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium text-st-ink">{gameName(spot.game)}</span>
+            <span className="truncate text-xs text-st-subtle">{[spot.kind === "quick" ? "Juego rápido" : spot.repeat ? "Otra vuelta" : "", rulesLine(spot, rules)].filter(Boolean).join(" · ")}</span>
+          </span>
+        </button>
         {children}
+        <StudioButton size="sm" onClick={() => onOpen()}>
+          Cambiar
+        </StudioButton>
       </div>
-      {people.length ? (
-        <div className="flex flex-wrap gap-1 pl-[30px]">
-          {people.map((p) =>
-            p.customerId === null ? null : (
-              <button key={p.customerId} type="button" onClick={() => onPerson(p.customerId!)} className={cn("inline-flex h-7 max-w-[150px] items-center gap-1.5 rounded-full border border-st-border bg-st-surface pl-1 pr-2.5 text-xs text-st-text hover:border-st-subtle/40", STUDIO_FOCUS)}>
-                <Avatar url={p.avatarUrl} name={p.name} size={20} />
-                <span className="truncate">{p.name}</span>
-              </button>
-            ),
-          )}
-        </div>
+      <ul className="grid grid-cols-2 gap-1.5">
+        {spot.people.map((p) => (
+          <SeatChip key={p.customerId} person={p} spot={spot} busy={busy} onPerson={() => onPerson(p.customerId)} onKick={() => onKick(p)} />
+        ))}
+        {left ? (
+          <li className={cn(!spot.people.length && "col-span-2")}>
+            <button type="button" onClick={() => onOpen("people")} aria-label={`Agregar persona a la Mesa ${spot.number}`} className={cn("flex h-9 w-full items-center gap-1.5 rounded-st-sm border border-dashed border-st-border px-2 text-xs font-medium text-st-text hover:border-st-subtle/40 hover:bg-st-hover hover:text-st-ink", STUDIO_FOCUS)}>
+              <Plus className="h-3.5 w-3.5" aria-hidden /> {spot.people.length ? "Agregar" : "Agregar persona"}
+              <span className="ml-auto text-st-subtle">{left === 1 ? "1 lugar" : `${left} lugares`}</span>
+            </button>
+          </li>
+        ) : null}
+      </ul>
+      {spot.prizes.length ? (
+        <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-st-gold-ink">
+          <Gift className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{spot.prizes.map((p) => [p.name, p.code].filter(Boolean).join(" ")).join(", ")}</span>
+        </span>
       ) : null}
+    </li>
+  );
+}
+
+function SeatChip({ person, spot, busy, onPerson, onKick }: { person: SpotPerson; spot: Spot; busy: boolean; onPerson: () => void; onKick: () => void }) {
+  const drag = useDrag(`de:${spot.ref}:${person.customerId}`, person, spot, busy);
+  const over = useDroppable({ id: `seat:${spot.ref}:${person.customerId}`, data: { spot, instead: person } });
+  return (
+    <li ref={over.setNodeRef} className={cn("flex h-9 min-w-0 items-center rounded-st-sm bg-st-muted/60 pr-0.5", over.isOver && !drag.isDragging && OVER, drag.isDragging && "opacity-40")}>
+      <button ref={drag.setNodeRef} {...drag.listeners} type="button" onClick={onPerson} title={person.inside ? "Adentro de la sala" : "No ha llegado"} className={cn("flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-st-sm pl-1.5 text-left hover:bg-st-hover", GRAB, STUDIO_FOCUS)}>
+        <span className={cn("flex shrink-0", !person.inside && "opacity-45")}>
+          <Avatar url={person.avatarUrl} name={person.name} size={22} />
+        </span>
+        <span className={cn("min-w-0 flex-1 truncate text-xs font-medium", person.inside ? "text-st-ink" : "text-st-subtle")}>{person.name}</span>
+        <PinMark on={person.fixed && spot.kind === "next"} />
+      </button>
+      <button type="button" disabled={busy} onClick={onKick} aria-label={`Quitar a @${person.name}`} title="Quitar de esta mesa" className={cn("grid h-8 w-7 shrink-0 place-items-center rounded-st-sm text-st-subtle hover:bg-st-hover hover:text-st-ink disabled:opacity-45", STUDIO_FOCUS)}>
+        <X className="h-3.5 w-3.5" />
+      </button>
     </li>
   );
 }
 
 /** Quién tiene fichas, en qué orden y quién ya está adentro. */
 function Line({ board, inside, wide, onPerson }: { board: SalaBoard; inside: number; wide: boolean; onPerson: (id: number) => void }) {
+  const area = useDroppable({ id: "line", data: { line: true } });
+  /** Trae a alguien de una mesa: soltarlo aquí lo quita. */
+  const dropping = Boolean(useCarried()?.from);
   const [all, setAll] = useState(false);
   const mesaOf = new Map<number, number>();
   for (const m of board.next.slice().reverse()) for (const p of m.people) mesaOf.set(p.customerId, m.number);
@@ -406,29 +514,28 @@ function Line({ board, inside, wide, onPerson }: { board: SalaBoard; inside: num
   const playing = new Set(board.playing.flatMap((t) => t.seats.map((s) => s.customerId)));
   const { line } = board;
   const shown = all || wide ? line : line.slice(0, FIRST);
-  const state = (t: Turn) => (playing.has(t.customerId) ? ["Jugando", "text-st-live-ink"] : t.here === "here" ? [mesaOf.has(t.customerId) ? `Mesa ${mesaOf.get(t.customerId)}` : "Adentro", "text-st-ok-ink"] : t.here === "away" ? ["Se salió", "text-st-warn-ink"] : ["No ha llegado", "text-st-subtle"]);
+  const state = (t: Turn) => (t.rest ? ["Fuera", "text-st-warn-ink"] : playing.has(t.customerId) ? ["Jugando", "text-st-live-ink"] : t.here === "here" ? [mesaOf.has(t.customerId) ? `Mesa ${mesaOf.get(t.customerId)}` : "Adentro", "text-st-ok-ink"] : t.here === "away" ? ["Se salió", "text-st-warn-ink"] : ["No ha llegado", "text-st-subtle"]);
   return (
-    <StudioCard>
-      <Heading title="Fila de juegos" note={line.length ? `${inside} de ${line.length} adentro` : undefined} />
+    <div ref={area.setNodeRef}>
+    <StudioCard className={cn(dropping && "outline-dashed outline-2 -outline-offset-1 outline-st-border", dropping && area.isOver && OVER)}>
+      <Heading title="Fila de juegos" note={dropping ? "Suéltalo aquí para quitarlo" : line.length ? `${inside} de ${line.length} adentro` : undefined} />
       {line.length ? (
         <ol className="divide-y divide-st-border-soft">
           {shown.map((t, i) => {
             const [text, tone] = state(t);
             return (
-              <li key={t.customerId}>
-                <button type="button" onClick={() => onPerson(t.customerId)} className={cn("flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
-                  <span className="w-5 shrink-0 text-center text-xs tabular-nums text-st-subtle">{i + 1}</span>
-                  <Avatar url={t.avatarUrl} name={t.name} size={28} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate text-sm font-medium text-st-ink">@{t.name}</span>
-                      {t.level ? <StudioBadge tone="gold">{LEVELS[t.level]}</StudioBadge> : null}
-                    </span>
-                    <span className="truncate text-xs text-st-subtle">{[fichasLabel(t.fichas), t.played ? (t.played === 1 ? "ya jugó 1 vez" : `ya jugó ${t.played} veces`) : "", t.today ? "" : "de otro live"].filter(Boolean).join(" · ")}</span>
+              <LineRow key={t.customerId} turn={t} onPerson={() => onPerson(t.customerId)}>
+                <span className="w-5 shrink-0 text-center text-xs tabular-nums text-st-subtle">{i + 1}</span>
+                <Avatar url={t.avatarUrl} name={t.name} size={28} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-sm font-medium text-st-ink">@{t.name}</span>
+                    {t.level ? <StudioBadge tone="gold">{LEVELS[t.level]}</StudioBadge> : null}
                   </span>
-                  <span className={cn("shrink-0 text-xs font-medium", tone)}>{text}</span>
-                </button>
-              </li>
+                  <span className="truncate text-xs text-st-subtle">{[fichasLabel(t.fichas), t.played ? (t.played === 1 ? "ya jugó 1 vez" : `ya jugó ${t.played} veces`) : "", t.today ? "" : "de otro live"].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className={cn("shrink-0 text-xs font-medium", tone)}>{text}</span>
+              </LineRow>
             );
           })}
         </ol>
@@ -441,6 +548,18 @@ function Line({ board, inside, wide, onPerson }: { board: SalaBoard; inside: num
         </button>
       ) : null}
     </StudioCard>
+    </div>
+  );
+}
+
+function LineRow({ turn, children, onPerson }: { turn: Turn; children: React.ReactNode; onPerson: () => void }) {
+  const drag = useDrag(`fila:${turn.customerId}`, { ...turn, fixed: false }, null);
+  return (
+    <li className={cn(drag.isDragging && "opacity-40")}>
+      <button ref={drag.setNodeRef} {...drag.listeners} type="button" onClick={onPerson} className={cn("flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-st-hover", GRAB, STUDIO_FOCUS, turn.rest && "opacity-60")}>
+        {children}
+      </button>
+    </li>
   );
 }
 

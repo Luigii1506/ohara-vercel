@@ -56,7 +56,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   carta: {
     name: { es: "La carta enterrada", en: "The Buried Card" },
-    hint: { es: "Hay una carta enterrada en la isla: corre, dale dos paladas al mismo lugar y la bandera te dice qué tan cerca estás. Cuando sale el cofre empieza la batalla: llena tu barra, da palazos y avienta bombas.", en: "There's a card buried on the island: run, dig twice in the same spot, and the flag tells you how close you are. Once the chest is out, the battle begins: fill your bar, swing your shovel and throw bombs." },
+    hint: { es: "Hay una carta enterrada en la isla: corre, escarba y la bandera te dice qué tan cerca estás. Cuando sale el cofre empieza la batalla: llena tu barra, da palazos y avienta bombas.", en: "There's a card buried on the island: run, dig, and the flag tells you how close you are. Once the chest is out, the battle begins: fill your bar, swing your shovel and throw bombs." },
     goal: { es: "Se juega entre 4 personas del live en la misma isla. Gana quien saque más cartas.", en: "Four people from the live share the same island. Whoever digs up the most cards wins." },
     cover: "/juegos/carta/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "carta" : "cartas"}`, en: `${n} ${n === 1 ? "card" : "cards"}` }),

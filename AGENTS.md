@@ -937,9 +937,8 @@ Mesa de 4 en vivo (dueño 2026-12-27: «4 jugadores en un área para buscar la c
 molestar a su enemigo… profesional, hermosa, premium»). En una isla con las ruinas de Shandora y su campana de oro, **Ohara chan de Robin** en su
 Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pañuelo con calavera de su color) y con pala.
 
-- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay botones: **Escarbar** (Espacio), **Golpear** (J) y, si traes una, **Bomba** (K). Cada hoyo son
-  **DOS paladas** (dueño 2026-12-27; la primera lo deja a medias en `medios`, sin pista, y cualquiera lo puede acabar; dos toques rápidos cuentan los dos y
-  dejar apretado sigue de corrido) y deja una bandera que ven TODOS: Frío · Tibio · Caliente · ¡Ardiendo! El palazo manda volando al rival (cerca de la
+- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay botones: **Escarbar** (Espacio), **Golpear** (J) y, si traes una, **Bomba** (K). Cada hoyo es
+  **UNA palada** (dueño 2026-12-27: probó con dos y regresó a una) y deja una bandera que ven TODOS: Frío · Tibio · Caliente · ¡Ardiendo! El palazo manda volando al rival (cerca de la
   orilla, al agua: tarda más en volver).
 - **Quien le atina destapa el cofre y empieza la batalla campal**: cada quien llena SU barra a paladas (12–20; `co` 0–100) y quien la llena se la lleva.
   **La barra nunca baja sola ni con un palazo** (solo te tumba); **solo una bomba** te quita un pedazo (`quita` 20–26). A los demás les da un impulso

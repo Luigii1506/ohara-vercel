@@ -1207,7 +1207,7 @@ estirados), **Ohara chan de Foxy** organiza un Davy Back desde su tarima. Los cu
 ### 💘 La mirada de Hancock (`hancock`)
 
 **Uno contra los demás**, mesa de 2 a 4 en vivo (dueño 2026-12-28: pidió juegos de 3 contra 1 partiendo de los que ya funcionan, «no te inventes»; es la mecánica de *Look Away* de Mario
-Party; los demás en `docs/juegos-ideas-4.md`). En Amazon Lily, al atardecer, cada quien es **Hancock** un turno, parada sobre Salome; los otros van de guerreras Kuja con su color en
+Party). En Amazon Lily, al atardecer, cada quien es **Hancock** un turno, parada sobre Salome; los otros van de guerreras Kuja con su color en
 sus pedestales. **Quien voltea al mismo lado que Hancock se hace de piedra** y regresa en el turno siguiente. Entrada de 12.5 s: la isla, la verdadera Boa Hancock y una mirada de muestra.
 
 - **Cuatro flechas** (también deslizando o ↑ → ↓ ←). Cada mirada: `abre` = todos ven hacia dónde voltea cada quien, se vale engañar · `tapa` = corazones los cubren y TODAVÍA se puede cambiar ·

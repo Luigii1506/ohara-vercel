@@ -43,7 +43,7 @@ export function studioButtonClass(
   className?: string
 ) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100",
+    "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100 [&>svg]:shrink-0",
     STUDIO_FOCUS,
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],

@@ -553,7 +553,7 @@ export default function WordGamePanel({
         </div>
       ) : null}
 
-      <div className={`grid gap-4 p-4 ${wide ? "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : ""}`}>
+      <div className={`grid gap-4 p-4 ${wide ? "grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))]" : ""}`}>
         {/* Izquierda: mesa + puntos */}
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-4 rounded-xl border border-st-border bg-st-surface p-4">

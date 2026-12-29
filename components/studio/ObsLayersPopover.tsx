@@ -15,6 +15,7 @@ import {
   PanelTop,
   Swords,
   Tag,
+  Ticket,
   Vote,
   X,
   MessagesSquare,
@@ -23,6 +24,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioButton, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
 import type { LiveOverlayCard } from "@/lib/live-overlay/types";
+import { fichasSide } from "@/lib/live-overlay/queueLanes";
 import { OVERLAY_PRICE_LABEL, type OverlayPriceSource } from "@/lib/live-overlay/price";
 import type { Act, QueueInfo } from "@/components/live-stream/OrdersPanel";
 import type { Poll } from "@/components/live-stream/PollsPanel";
@@ -30,7 +32,7 @@ import type { Poll } from "@/components/live-stream/PollsPanel";
 /**
  * Controlador único de TODO lo que afecta el OBS en /studio/en-vivo:
  *   - Carta en pantalla + qué precio sale (Market / Median)
- *   - Fila de compras (Oculta / Mini / Lista / Avatares + lado + Tablero completo)
+ *   - Fila de compras y fila de fichas (Oculta / Mini / Lista / Avatares / Carrusel + lado + Tablero completo), cada una con lo suyo
  *   - Contadores (ON / OFF)
  *   - Encuesta activa (ON / OFF + Arriba / Abajo)
  *   - Juegos (Duelo 1vs1, Break de colores y Adivina la palabra ON / OFF)
@@ -45,6 +47,87 @@ const QUEUE_VIEWS = [
   { value: "avatars", label: "Avatares" },
   { value: "carousel", label: "Carrusel" },
 ] as const;
+
+type QueueView = NonNullable<QueueInfo["view"]>;
+
+/** Una fila del stream (compras o fichas): cómo se ve, de qué lado y toda la fila. */
+function QueueRow({
+  icon: Icon,
+  label,
+  view,
+  side,
+  strip,
+  flip,
+  boardOn,
+  empty,
+  busy,
+  disabled,
+  of,
+  act,
+}: {
+  icon: typeof Hash;
+  label: string;
+  view: QueueView;
+  /** Donde se ve ESTA fila. */
+  side: "left" | "right";
+  strip: "top" | "bottom";
+  /** Lo que se pide para cambiarla de lado (las dos comparten el lugar: al mover una, la otra se acomoda). */
+  flip: { side: "left" | "right"; strip: "top" | "bottom" };
+  boardOn: boolean;
+  empty: boolean;
+  busy: boolean;
+  disabled: boolean;
+  of?: "fichas";
+  act: Act;
+}) {
+  const position =
+    view === "mini"
+      ? { icon: strip === "top" ? PanelTop : PanelBottom, label: strip === "top" ? "Arriba" : "Abajo", other: flip.strip }
+      : { icon: side === "right" ? PanelRight : PanelLeft, label: side === "right" ? "Derecha" : "Izquierda", other: flip.side };
+  const tag = of ? `queue-${of}` : "queue";
+  return (
+    <div className="flex flex-col gap-2 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-xs font-medium text-st-ink">
+          <Icon className="h-3.5 w-3.5 text-st-subtle" />
+          {label}
+        </span>
+        <div className="flex items-center gap-1">
+          {/* El carrusel siempre va hasta arriba: no tiene lado. */}
+          {view !== "off" && view !== "carousel" ? (
+            <StudioIconButton
+              label={`${label}, posición: ${position.label}. Cambiar lado`}
+              title={`${position.label} · cambiar lado`}
+              variant="secondary"
+              size="icon-sm"
+              className="h-7 w-7"
+              disabled={busy}
+              onClick={() => act({ action: "queue_position", position: position.other }, `${tag}-pos-${position.other}`)}
+            >
+              <position.icon className="h-3.5 w-3.5" />
+            </StudioIconButton>
+          ) : null}
+          <StudioButton
+            variant={boardOn ? "gold" : "secondary"}
+            size="xs"
+            disabled={busy || (empty && !boardOn)}
+            onClick={() => act({ action: "queue_board", show: !boardOn, of }, `${tag}-board`)}
+            title={of ? "Mostrar en pantalla a todos los que tienen fichas" : "Mostrar toda la fila en pantalla"}
+          >
+            <ListOrdered className="h-3 w-3" /> Toda
+          </StudioButton>
+        </div>
+      </div>
+      <StudioSegmented
+        fullWidth
+        size="xs"
+        value={view}
+        onChange={(v) => act({ action: "queue_view", view: v, of }, `${tag}-view-${v}`)}
+        options={QUEUE_VIEWS.map((opt) => ({ ...opt, disabled: busy || disabled }))}
+      />
+    </div>
+  );
+}
 
 function SwitchRow({
   icon: Icon,
@@ -152,12 +235,16 @@ export default function ObsLayersPopover({
   actionLoading: string | null;
 }) {
   const queueView = queue?.view ?? "off";
-  const boardOn = Boolean(queue?.boardUntil && Date.parse(queue.boardUntil) > Date.now());
+  const fichasView = queue?.fichas?.view ?? "off";
+  const isOn = (until?: string | null) => Boolean(until && Date.parse(until) > Date.now());
+  const boardOn = isOn(queue?.boardUntil);
+  const fichasBoardOn = isOn(queue?.fichas?.boardUntil);
   const pollOnScreen = Boolean(focusPoll?.showOnOverlay);
 
   const activeCount =
     (liveCard ? 1 : 0) +
     (queueView !== "off" || boardOn ? 1 : 0) +
+    (fichasView !== "off" || fichasBoardOn ? 1 : 0) +
     (countersEnabled && countersCount > 0 ? 1 : 0) +
     (pollOnScreen ? 1 : 0) +
     (duelActive ? 1 : 0) +
@@ -168,15 +255,9 @@ export default function ObsLayersPopover({
     (gameNotice ? 1 : 0) +
     (gameRoom ? 1 : 0);
 
-  const position =
-    queueView === "mini"
-      ? (queue?.strip ?? "top") === "top"
-        ? { icon: PanelTop, label: "Arriba", other: "bottom" }
-        : { icon: PanelBottom, label: "Abajo", other: "top" }
-      : (queue?.side ?? "right") === "right"
-        ? { icon: PanelRight, label: "Derecha", other: "left" }
-        : { icon: PanelLeft, label: "Izquierda", other: "right" };
-
+  const side = queue?.side ?? "right";
+  const strip = queue?.strip ?? "top";
+  const flip = { side: side === "right" ? ("left" as const) : ("right" as const), strip: strip === "top" ? ("bottom" as const) : ("top" as const) };
   const queueBusy = Boolean(streamBusy?.startsWith("queue"));
 
   return (
@@ -206,7 +287,7 @@ export default function ObsLayersPopover({
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[340px] rounded-xl border-st-border p-0 shadow-lg">
+      <PopoverContent align="end" className="max-h-[var(--radix-popover-content-available-height)] w-[340px] overflow-y-auto rounded-xl border-st-border p-0 shadow-lg">
         <div className="flex items-center justify-between border-b border-st-border-soft px-3.5 py-2.5">
           <div className="flex flex-col">
             <span className="text-xs font-semibold text-st-ink">Capas en OBS</span>
@@ -262,53 +343,37 @@ export default function ObsLayersPopover({
             />
           </div>
 
-          {/* 2. Fila de compras en OBS */}
+          {/* 2. Fila de compras y fila de fichas: cada una se prende aparte y nunca se enciman (lib/live-overlay/queueLanes.ts) */}
           {queue && streamAct ? (
-            <div className="flex flex-col gap-2 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-xs font-medium text-st-ink">
-                  <Package className="h-3.5 w-3.5 text-st-subtle" />
-                  Fila de compras
-                </span>
-                <div className="flex items-center gap-1">
-                  {/* El carrusel siempre va hasta arriba: no tiene lado. */}
-                  {queueView !== "off" && queueView !== "carousel" ? (
-                    <StudioIconButton
-                      label={`Posición: ${position.label}. Cambiar lado`}
-                      title={`${position.label} · cambiar lado`}
-                      variant="secondary"
-                      size="icon-sm"
-                      className="h-7 w-7"
-                      disabled={queueBusy}
-                      onClick={() =>
-                        streamAct({ action: "queue_position", position: position.other }, `queue-pos-${position.other}`)
-                      }
-                    >
-                      <position.icon className="h-3.5 w-3.5" />
-                    </StudioIconButton>
-                  ) : null}
-                  <StudioButton
-                    variant={boardOn ? "gold" : "secondary"}
-                    size="xs"
-                    disabled={queueBusy || (queue.total === 0 && !boardOn)}
-                    onClick={() => streamAct({ action: "queue_board", show: !boardOn }, "queue-board")}
-                    title="Mostrar toda la fila en pantalla"
-                  >
-                    <ListOrdered className="h-3 w-3" /> Toda
-                  </StudioButton>
-                </div>
-              </div>
-              <StudioSegmented
-                fullWidth
-                size="xs"
-                value={queueView}
-                onChange={(v) => streamAct({ action: "queue_view", view: v }, `queue-view-${v}`)}
-                options={QUEUE_VIEWS.map((opt) => ({
-                  ...opt,
-                  disabled: queueBusy || queue.view === null,
-                }))}
-              />
-            </div>
+            <QueueRow
+              icon={Package}
+              label="Fila de compras"
+              view={queueView}
+              side={side}
+              strip={strip}
+              flip={flip}
+              boardOn={boardOn}
+              empty={queue.total === 0}
+              busy={queueBusy}
+              disabled={queue.view === null}
+              act={streamAct}
+            />
+          ) : null}
+          {queue?.fichas && streamAct ? (
+            <QueueRow
+              icon={Ticket}
+              label="Fila de fichas"
+              view={fichasView}
+              side={fichasSide(side, queueView, fichasView)}
+              strip={strip}
+              flip={flip}
+              boardOn={fichasBoardOn}
+              empty={false}
+              busy={queueBusy}
+              disabled={false}
+              of="fichas"
+              act={streamAct}
+            />
           ) : null}
 
           {/* 3. Contadores */}

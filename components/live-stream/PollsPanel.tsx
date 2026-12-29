@@ -560,7 +560,7 @@ export default function PollsPanel({
             className="font-medium"
           />
 
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-2">
             {options.map((option, index) => (
               <div key={index} className="flex items-center gap-2 rounded-lg border border-st-border bg-st-hover/50 p-2">
                 <span

@@ -147,7 +147,7 @@ export default function ColorBreakPanel({
         </div>
 
         {/* Lugares */}
-        <div className={`grid gap-3 ${variant === "desktop" ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2"}`}>
+        <div className={`grid gap-3 ${variant === "desktop" ? "grid-cols-[repeat(auto-fill,minmax(max(200px,30%),1fr))]" : "grid-cols-2"}`}>
           {cb.seats.map((seat) => (
             <SeatCard
               key={seat.color}

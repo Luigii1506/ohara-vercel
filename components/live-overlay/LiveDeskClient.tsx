@@ -1233,15 +1233,15 @@ export default function LiveDeskClient({
   const bracketInput = studioControlClass;
 
   const scenesPanel = (
-    <div className="grid w-full gap-4 lg:grid-cols-2">
+    <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-4">
       {/* Columna izquierda: Efectos visuales + Sonidos rápidos */}
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <section className="rounded-xl border border-st-border bg-st-surface p-4 shadow-st-xs">
           <div className="mb-3 flex flex-col">
             <h2 className="text-sm font-semibold text-st-ink">Efectos en pantalla</h2>
             <span className="text-xs text-st-subtle">Se disparan al instante sobre el overlay de OBS.</span>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))] gap-2">
             {[
               { key: "confetti", emoji: "🎊", label: "Confeti", onClick: triggerConfetti },
               { key: "coins", emoji: "🪙", label: "Monedas", onClick: () => triggerFx("coins") },
@@ -1267,7 +1267,7 @@ export default function LiveDeskClient({
             <h2 className="text-sm font-semibold text-st-ink">Sonidos rápidos</h2>
             <span className="text-xs text-st-subtle">Suenan en OBS al hacer clic.</span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(94px,1fr))] gap-2">
             {LIVE_OVERLAY_SFX.map((s) => (
               <button
                 key={s.id}
@@ -1284,9 +1284,9 @@ export default function LiveDeskClient({
       </div>
 
       {/* Columna derecha: Clips propios (audio / video) */}
-      <section className="flex flex-col rounded-xl border border-st-border bg-st-surface p-4 shadow-st-xs">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex flex-col">
+      <section className="flex min-w-0 flex-col rounded-xl border border-st-border bg-st-surface p-4 shadow-st-xs">
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col">
             <h2 className="text-sm font-semibold text-st-ink">Clips de audio y video</h2>
             <span className="text-xs text-st-subtle">Sube tus propios sonidos (.mp3) o videos (.mp4) y dispáralos en 1 clic.</span>
           </div>
@@ -1452,11 +1452,11 @@ export default function LiveDeskClient({
         ) : null}
       </section>
       {/* Chat de Palmstreet + TikTok en pantalla (todo el ancho) */}
-      <div className="lg:col-span-2">
+      <div className="col-span-full min-w-0">
         <ChatOverlayPanel scenes={state.scenes} feed={state.chatFeed} runAction={runAction} actionLoading={actionLoading} />
       </div>
       {/* Carrusel de fotos con @usuario en una esquina (todo el ancho) */}
-      <div className="lg:col-span-2">
+      <div className="col-span-full min-w-0">
         <GalleryPanel scenes={state.scenes} runAction={runAction} actionLoading={actionLoading} />
       </div>
     </div>
@@ -2349,7 +2349,7 @@ export default function LiveDeskClient({
   const fmtPrice = (value: number, currency?: string | null) =>
     new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   const resultsGrid = (
-    <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
+    <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-[repeat(auto-fill,minmax(max(100px,15%),1fr))]">
       {renderedResults.map((item) => {
         const isLive = liveCardId === item.id;
         const busy =
@@ -2718,7 +2718,7 @@ export default function LiveDeskClient({
       {/* ===================== DESKTOP (≥ xl) — barra única 44px + contenido ======== */}
       <div className="hidden min-h-0 flex-1 flex-col xl:flex">
         <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-st-border bg-st-surface px-4">
-          <nav role="tablist" aria-label="Secciones del overlay" className="flex h-full min-w-0 items-center gap-0.5 overflow-x-auto">
+          <nav role="tablist" aria-label="Secciones del overlay" className="flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [container-type:inline-size]">
             {deskTabs.map((tab) => {
               const Icon = tab.icon;
               const active = desktopTab === tab.key;
@@ -2737,13 +2737,16 @@ export default function LiveDeskClient({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-label={tab.label}
+                  title={tab.label}
                   onClick={() => setDesktopTab(tab.key)}
-                  className={`relative inline-flex h-full shrink-0 items-center gap-1.5 px-2.5 text-[13px] font-medium transition-colors ${FOCUS_RING} ${
+                  className={`relative inline-flex h-full shrink-0 items-center gap-1 px-1.5 text-[13px] font-medium transition-colors [@container(min-width:260px)]:gap-1.5 [@container(min-width:260px)]:px-2 [@container(min-width:480px)]:px-2.5 ${FOCUS_RING} ${
                     active ? "font-semibold text-st-ink" : "text-st-subtle hover:text-st-ink"
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 ${active ? "text-st-ink" : "text-st-subtle"}`} />
-                  {tab.label}
+                  <Icon className={`h-4 w-4 shrink-0 [@container(min-width:480px)]:h-3.5 [@container(min-width:480px)]:w-3.5 ${active ? "text-st-ink" : "text-st-subtle"}`} />
+                  {/* Con la barra angosta (Despacho y Sala abiertas) solo la elegida lleva su nombre: así caben todas. */}
+                  <span className={active ? undefined : "hidden [@container(min-width:480px)]:inline"}>{tab.label}</span>
                   {showPollLive ? (
                     <span className="inline-flex items-center gap-1 rounded bg-st-info-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-st-info-ink">
                       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-info-dot" />
@@ -2776,7 +2779,7 @@ export default function LiveDeskClient({
                 target="_blank"
                 rel="noreferrer"
                 title="Abrir vista previa del overlay en otra pestaña"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text transition-colors hover:bg-st-hover hover:text-st-ink"
+                className="hidden h-8 min-[1400px]:inline-flex items-center gap-1.5 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text transition-colors hover:bg-st-hover hover:text-st-ink"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span className="hidden 2xl:inline">Ver overlay</span>
@@ -2872,6 +2875,7 @@ export default function LiveDeskClient({
               <div className="flex w-full flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <StudioSegmented
+                    className="flex-wrap"
                     value={gameTab}
                     onChange={setGameTab}
                     options={[

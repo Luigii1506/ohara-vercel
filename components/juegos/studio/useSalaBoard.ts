@@ -58,16 +58,17 @@ export function useSalaBoard() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  /** Cómo quedó la sala; null = no se pudo. */
-  const act = useCallback(async (body: Body, done: SalaNotice = null) => {
+  /** Cómo quedó la sala; null = no se pudo. `done` puede salir de lo que contestó. */
+  const act = useCallback(async (body: Body, done: SalaNotice | ((res: Body) => SalaNotice) = null) => {
     setBusy(true);
     turn.current += 1;
     try {
-      const { sala } = await chestApi<{ sala?: SalaBoard }>("", body);
+      const res = await chestApi<Body & { sala?: SalaBoard }>("", body);
+      const { sala } = res;
       turn.current += 1;
       if (sala) setBoard(sala);
       setError(null);
-      setNotice(done);
+      setNotice(typeof done === "function" ? done(res) : done);
       return sala ?? true;
     } catch (e) {
       setNotice(null);

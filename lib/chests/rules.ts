@@ -9,8 +9,8 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "corte" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "corte" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "corte" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "corte" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De parejas: los lugares 1 y 2 contra el 3 y 4. */ teams?: true } }> = {
@@ -190,6 +190,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: `${n} m`, en: `${n} m` }),
     table: { min: 2, max: 4 },
   },
+  banquete: {
+    name: { es: "La mesa de Luffy", en: "Luffy's Table" },
+    hint: { es: "Come lo más que puedas en 60 segundos: toca tu plato. ¿Se acabó? Estira el brazo de goma y róbale a los demás. Si una mano viene por tu comida, tócala y clávale el tenedor. Y está el chile: no te da nada, solo deja a alguien echando lumbre.", en: "Eat as much as you can in 60 seconds: tap your plate. All gone? Stretch your rubber arm and steal from everyone else. If a hand comes for your food, tap it and stab it with your fork. And then there's the chili: it gives you nothing, it just leaves someone breathing fire." },
+    goal: { es: "Se juega entre 2 y 8 personas del live en el comedor del Sunny. Gana quien coma más bocados. En los últimos segundos los números se tapan y al final se descubren uno por uno, a eructos.", en: "2 to 8 people from the live play in the Sunny's dining room. Whoever eats the most bites wins. The numbers are hidden for the last few seconds and then revealed one by one, burp by burp." },
+    cover: "/juegos/banquete/portada.webp",
+    score: (n) => ({ es: n === 1 ? "1 bocado" : `${n} bocados`, en: n === 1 ? "1 bite" : `${n} bites` }),
+    table: { min: 2, max: 8 },
+  },
   coliseo: {
     name: { es: "Duelo en el Coliseo", en: "Colosseum Duel" },
     hint: { es: "Piedra, papel o tijera en el Coliseo Corrida. Primero todos ven tu mano: ¡engaña! Luego se cubre de haki y todavía puedes cambiar en secreto.", en: "Rock, paper, scissors at the Corrida Colosseum. First everyone sees your hand: bluff! Then haki covers it and you can still switch in secret." },
@@ -277,7 +285,7 @@ export const MAX_BERRIES = 1000;
 const BY_PLACE = [50, 25, 15, 10];
 /** Los de más de 4 personas: del 5.º en adelante, por haber jugado. */
 const BY_PLACE_8 = [...BY_PLACE, 5, 5, 5, 5];
-const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], corte: [40, 10], tren: [50], cofres: [10, 50] };
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, banquete: BY_PLACE_8, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], corte: [40, 10], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
 const readAmounts = (game: GameKey, raw: unknown) =>
@@ -289,7 +297,7 @@ export function readBerries(raw: unknown): GameBerries {
   const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const saved = all.v === BERRIES_V ? all : {};
   const read = (game: GameKey) => readAmounts(game, saved[game]);
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), corte: read("corte"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), banquete: read("banquete"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), corte: read("corte"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
 export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
@@ -448,6 +456,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Playa más grande, cuesta más construir y caen rayos de Enel donde estás parado (avisan con un círculo)." },
     { value: 4, label: "Extremo", hint: "Rayos de dos en dos, la patada casi no avisa y construir cuesta todavía más." },
   ],
+  banquete: [
+    { value: 1, label: "Fácil", hint: "Los brazos van despacio: da tiempo de sobra para ver venir la mano y pincharla." },
+    { value: 2, label: "Normal", hint: "Los brazos van más rápido: hay que estar atento a quien estira la mano." },
+    { value: 3, label: "Difícil", hint: "Todavía más rápidos, y Sanji voltea de vez en cuando: a quien cacha robando lo patea (avisa antes)." },
+    { value: 4, label: "Extremo", hint: "Las manos casi no se ven venir y Sanji voltea más seguido; a veces solo amaga." },
+  ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
     { value: 2, label: "Normal", hint: "5 segundos para elegir a la vista y 3 tapados." },
@@ -486,7 +500,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, corte: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, banquete: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, corte: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -710,6 +724,7 @@ export function readOptions(raw: unknown): GameOptions {
     estampida: isLevelOf("estampida", saved.estampida) ? saved.estampida : DEFAULT_LEVELS.estampida,
     libro: isLevelOf("libro", saved.libro) ? saved.libro : DEFAULT_LEVELS.libro,
     castillo: isLevelOf("castillo", saved.castillo) ? saved.castillo : DEFAULT_LEVELS.castillo,
+    banquete: isLevelOf("banquete", saved.banquete) ? saved.banquete : DEFAULT_LEVELS.banquete,
     coliseo: isLevelOf("coliseo", saved.coliseo) ? saved.coliseo : DEFAULT_LEVELS.coliseo,
     espadas: isLevelOf("espadas", saved.espadas) ? saved.espadas : DEFAULT_LEVELS.espadas,
     devuelvela: isLevelOf("devuelvela", saved.devuelvela) ? saved.devuelvela : DEFAULT_LEVELS.devuelvela,
@@ -742,6 +757,7 @@ export function readOptions(raw: unknown): GameOptions {
       estampida: readKamikaze("estampida", kamikaze.estampida),
       libro: readKamikaze("libro", kamikaze.libro),
       castillo: readKamikaze("castillo", kamikaze.castillo),
+      banquete: readKamikaze("banquete", kamikaze.banquete),
     },
     tren: { mode: tren.mode === "libre" ? "libre" : "clasico", libre: LIBRE_LEVELS.some((l) => l.value === tren.libre) ? (tren.libre as GameLevel) : 2 },
     carta: { cartas: carta.cartas === 1 || carta.cartas === 3 ? carta.cartas : 2 },

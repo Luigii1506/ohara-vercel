@@ -289,6 +289,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana el castillo más alto:</b> los metros que se ven son los que cuentan. <b className="font-semibold text-st-text">Para comentar:</b> quien más ha tirado lleva un diablito, y al final se dice cuántos metros tiró cada quien. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y una nube cuida su castillo mientras. <b className="font-semibold text-st-text">Si empatan:</b> gana quien tiró menos y, si también es igual, quien llegó primero a esa altura.
                   </p>
                 </>
+              ) : game === "banquete" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en el comedor del Sunny, todos con hambre de Luffy. Tocan su plato para comer y Sanji sirve cada vez más seguido, pero la comida no alcanza: el brazo es de goma y se le puede robar a cualquiera. Si una mano viene por tu comida, la tocas y le clavas el tenedor: suelta lo que traía y le duele un momento. También está <b className="font-semibold">el chile, que es pura maldad</b>: quien lo agarra se lo echa a otro y lo deja echando lumbre sin poder comer, pero no gana ni un bocado. De vez en cuando cae una carne con hueso (5 bocados) y los últimos 12 segundos cae la carne del Rey Marino, que es de todos. Dura 60 segundos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien coma más bocados:</b> el número que se ve es el que cuenta. En los últimos 12 segundos se tapan los de los demás y al final se descubren uno por uno. <b className="font-semibold text-st-text">Para comentar:</b> al final se dice quién robó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y una campana cuida su plato mientras. <b className="font-semibold text-st-text">Si empatan:</b> gana quien robó menos y, si también es igual, quien llegó primero a ese número.
+                  </p>
+                </>
               ) : game === "libro" ? (
                 <>
                   {start}

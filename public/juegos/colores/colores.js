@@ -294,7 +294,7 @@ let view = null, last = performance.now(); const at = V(), cam = V(), ancho = ()
 const lider = (v) => { const top = Math.max(...v.players.map((p) => p.score)), van = v.players.flatMap((p, i) => (p.score === top ? [i] : [])); return { top, van }; };
 /** La isla completa con el mantel de Miss Goldenweek atrás: siempre la misma toma, para todos. */
 const todo = () => ({ x: 0, y: 0.35, z: innerWidth >= innerHeight ? -1.05 : -1.35, w: A * 2 + 0.9, h: (B * 2 + 4.2) * (innerWidth >= innerHeight ? 0.905 : 0.86), tilt: 1.02, dist: 36, e: 5 });
-const deCuenta = () => ({ x: 0, y: 2.35, z: 0.9, w: guys.length * 1.7 + 0.9, h: innerWidth >= innerHeight ? 7.6 : 6.4, tilt: 0.34, dist: 17, e: 5 });
+const deCuenta = () => ({ x: 0, y: innerWidth >= innerHeight ? 2.7 : 2.35, z: 0.9, w: guys.length * 1.7 + 0.9, h: innerWidth >= innerHeight ? 8 : 6.4, tilt: 0.34, dist: 17, e: 5 });
 function toma(v, t) {
   if (ended) return { ...deCuenta(), y: innerWidth >= innerHeight ? 3.05 : 2.95, h: innerWidth >= innerHeight ? 7.3 : 6.7, tilt: 0.2, dist: 15, e: 6 }; const f = v && sacri.foco();
   if (f) return f.de === "a" ? { x: 0, y: 1.1, z: 2.8, w: 4.6, h: 4.4, tilt: 0.36, dist: 12, e: 7 } : f.de === "todos" ? { x: 0, y: 0.9, z: 1.3, w: 5.6, h: 5.1, tilt: 0.44, dist: 14, e: 9 } : { x: 0, y: 2, z: 0, w: 5.6, h: 5.2, tilt: 0.16, dist: 14, e: 7 };
@@ -309,7 +309,7 @@ function plano() {
 }
 const raiz = document.documentElement.style; let topes = ""; const pone = (a, b) => { const k = `${a}·${b}`; if (k === topes) return; topes = k; raiz.setProperty("--mapa-top", `${a}px`); raiz.setProperty("--sacri-top", `calc(${b}px - var(--sat,env(safe-area-inset-top)))`); };
 function frameCamera(dt, v, t) {
-  const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")); if (marca) { const y = Math.round(marca.bottom) + 8; pone(y, wide ? 70 : y); $("reloj").style.top = wide ? `${Math.round((shown($("say")) || marca).bottom) + 8}px` : ""; } document.body.classList.toggle("lado", Boolean(marca) && wide);
+  const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")); if (marca) { const y = Math.round(marca.bottom) + 8; pone(y, wide ? 70 : y); $("reloj").style.top = wide ? `${Math.round((shown($("say")) || marca).bottom) + 8}px` : ""; } document.body.classList.toggle("lado", Boolean(marca) && wide); document.body.classList.toggle("cuentan", contando(v, t) && !ended);
   const free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 10 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 10 : !$("pad").hidden ? 112 : 20, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
   const goal = { yaw: 0, ...free, ...toma(v, t) }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.15, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);

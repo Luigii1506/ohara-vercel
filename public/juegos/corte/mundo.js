@@ -9,7 +9,7 @@ import { ALTO, crearCarne, cruces } from "./carne.js";
 const INK = "#14110f", PI = Math.PI, ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 export const ROJO = "#e23b32", AZUL = "#2f7fe0", EQUIPO = [ROJO, AZUL];
 /** Dónde está cada tabla (x = ±LADO), a qué altura está la madera, dónde se paran los cocineros y dónde está la mesa de los platos. */
-export const LADO = 4.55, MADERA = 0.4, PARADO = D + 0.86, MESA = { y: 0.82, z: 1.1, x: 1.98 }, TAM = 0.52;
+export const LADO = 4.85, MADERA = 0.4, PARADO = D + 0.86, MESA = { y: 0.82, z: 1.1, x: 1.98 }, TAM = 0.52;
 const MAR = -1.5;
 let seedR = 47; const rnd = () => ((seedR = (seedR * 16807) % 2147483647) / 2147483647), many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), azar = (a) => (Math.random() - 0.5) * 2 * a, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sale = (x) => 1 - (1 - clamp(x)) ** 3;

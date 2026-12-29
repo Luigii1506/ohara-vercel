@@ -13,7 +13,8 @@ import type { MySala } from "@/lib/chests/sala";
  */
 const KEY = "ohara-juego-soy";
 const CHANGED = "ohara-juego-soy";
-const read = () => {
+/** La llave de este teléfono o computadora; null = nunca ha puesto su nombre aquí. */
+export const phoneKey = () => {
   try {
     return localStorage.getItem(KEY);
   } catch {
@@ -33,7 +34,7 @@ function save(key: string | null) {
 export function usePhoneKey() {
   const [key, setKey] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    const load = () => setKey(read());
+    const load = () => setKey(phoneKey());
     load();
     window.addEventListener(CHANGED, load);
     window.addEventListener("storage", load);
@@ -46,7 +47,7 @@ export function usePhoneKey() {
 }
 
 export async function ask<T>(body: Record<string, unknown>, url = "/api/juegos/yo"): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: read(), ...body }) });
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: phoneKey(), ...body }) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || String(res.status));
   return json as T;

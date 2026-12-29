@@ -4,13 +4,14 @@ export const maxDuration = 30;
 import { NextRequest, NextResponse } from "next/server";
 import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChestSettings, saveChestSettings, watchPlay } from "@/lib/chests";
 import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, takeBackFichas, takeFicha } from "@/lib/chests/fichas";
+import { hostOf, meOf } from "@/lib/chests/invita";
 import { setNotice } from "@/lib/chests/notice";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
-import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, quickMe, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
@@ -32,7 +33,8 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
  *     mesa_teams { ref, back } (El corte de Sanji: otra forma de armar las parejas)
  *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
- *     quick { game, size, level, free, people } (juego rápido) | tiebreak { game, people }
+ *     quick { game, size, level, own, free, people, prizes, me, key } (juego rápido; `me` = el dueño también juega, `key` = la llave de su teléfono)
+ *     quick_me { ref, on, key } (meterse o salirse de uno que espera) | me { key } → con quién juega el dueño | tiebreak { game, people }
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } → { ids } | ficha_take { customerId } (una) o { ids } (deshacer) | ficha_back { ids } | product { name, on }
@@ -78,6 +80,13 @@ export async function GET(request: NextRequest) {
 }
 
 type Body = Record<string, unknown>;
+/** Con qué cliente juega el dueño. */
+async function meFor(body: Body) {
+  const host = await hostOf(body.key);
+  if (!host) throw new ChestError("No encontramos tu cuenta.");
+  const { id: customerId, name, avatarUrl } = await meOf(host);
+  return { customerId, name, avatarUrl };
+}
 /** Lo que mueve la sala: contesta cómo quedó, para verlo al instante. */
 const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   sala_open: openSala,
@@ -93,7 +102,8 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   put: (body) => putIn(body.ref, body.customerId, { from: body.from, instead: body.instead, loose: body.loose }),
   out: (body) => takeOut(body.ref, body.customerId, body.back === true),
   rest: (body) => restPerson(body.customerId, body.on === true),
-  quick: quickGame,
+  quick: async (body) => quickGame(body, body.me === true ? await meFor(body) : null),
+  quick_me: async (body) => quickMe(body.ref, body.on === true ? await meFor(body) : null),
   tiebreak: (body) => tiebreak(body.game, body.people),
   table_start: async (body) => (await startTable(body.id), syncSala()),
   table_pause: (body) => pauseTable(body.id, body.stop === true),
@@ -112,6 +122,8 @@ export async function POST(request: NextRequest) {
       return json({ sala: await salaBoard() });
     }
     switch (body.op) {
+      case "me":
+        return json({ me: await meFor(body) });
       case "test":
         await testTable(body.game);
         return json({ sala: await salaBoard() });

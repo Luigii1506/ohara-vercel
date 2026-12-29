@@ -721,8 +721,15 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     tren), Kamikaze, empieza sola, Berries, premio y «Los llena la fila | Solo entra quien yo ponga». Lo que cambie va en `own` (`MesaOwn`,
     `optionsOfMesa`); lo demás sigue a Juegos → Reglas. Se queda para cuando esa mesa se repita. Un premio puesto en una que todavía no se llena queda
     apartado (`HELD` sin `tableId`).
-- **Juego rápido** (`quickGame`): fuera de la lista y sin mover a nadie más. «Tú eliges» o «Los más rápidos» («¿Quién juega?» sale en los teléfonos y en el
-  stream). Gasta ficha y da Berries; apagando «Gasta ficha» es regalo: conserva su ficha y su lugar, sin Berries, y sirve para quien no tiene fichas.
+- **Juego rápido** (`quickGame`, `QuickDrawer`): fuera de la lista y sin mover a nadie más. Primero el juego (portadas, por cuántas personas) y luego, a un lado «¿Quién juega?» y al otro «Cómo se
+  juega». «Tú eliges» (a quien no tenga ficha se le da 1; si se cancela, se va: `dropGiven`) o «Los primeros que toquen» («¿Quién juega?» sale en el stream y en los teléfonos de quien está en la sala sin mesa;
+  solo entra quien tenga ficha). Gasta ficha y da Berries; apagando «Gasta su ficha» es regalo: conserva su ficha y su lugar, sin Berries, y sirve para quien no tiene fichas.
+  - **Todas las opciones de cada juego** (dueño 2026-12-29: «falta poner todas las opciones»): dificultad, rondas, Kamikaze, Maldad, «Empieza sola», Berries y premio, solo para esa partida. Son las mismas de «Cambiar»
+    una mesa: una sola pieza, `components/juegos/studio/MesaRules.tsx`. Una opción nueva se agrega ahí.
+  - **«Yo también juego»** (dueño 2026-12-29: «quiero jugar, inclusive los 1 vs 1»; solo juegos de mesa): al armarlo o después, en «Cambiar mesa» (`quick_me`; si está lleno y el juego acepta a uno más, se le hace lugar). Su
+    lugar lleva `host`: sin ficha, sin Berries y sin premio (si gana, el premio regresa a Premios; en parejas es de su compañero). «Empezar y jugar» abre su juego ahí mismo en Studio y la partida arranca cuando ya
+    cargó (`useHostGame`); si lo cierra, «Volver a mi juego». También puede jugar desde su teléfono en /juegos, con su cuenta. El podio no le pone nada (`sinHost` en `public/juegos/motor/sala.js`; en Sanji, `corte.js`).
+  - «Empieza sola» en un juego rápido espera a que se llene; en las demás mesas, desde el mínimo (`whenFull`).
 - **Sala privada: «Invitar a jugar»** (dueño 2026-12-27: «invitar a uno de mis seguidores… aunque no exista el live… que no tenga que ver con las monedas»; en /juegos,
   solo ADMIN: `components/juegos/invita/`, `lib/chests/invita.ts`, `POST /api/admin/juegos/invita` `op: set | start | pause | close`). Busca a cualquiera (`useFindPeople`),
   elige juego y dificultad, y juega él también o solo mira. **Sin live, sin fichas, sin Berries**, ni en las tablas.

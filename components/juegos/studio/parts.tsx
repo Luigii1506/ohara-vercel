@@ -1,43 +1,65 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { GAMES, GAME_KEYS, GAME_LEVELS, isTableGame, isTeamGame, sizeLabel, sizesOf, type GameKey, type GameLevel } from "@/lib/chests/rules";
-import { STUDIO_FOCUS, StudioChips, StudioSelect } from "@/components/studio/ui";
+import { GAMES, GAME_KEYS, isTeamGame, sizeLabel, sizesOf, type GameKey } from "@/lib/chests/rules";
+import { STUDIO_FOCUS, StudioChips } from "@/components/studio/ui";
 import { cn } from "@/lib/utils";
 
 /** Piezas que se repiten en los cajones de la sala. */
 
+/** Para cuántos es: así se buscan entre tantos. */
+const KINDS = [
+  { value: "solo", label: "1 persona" },
+  { value: "duel", label: "1 vs 1" },
+  { value: "teams", label: "2 vs 2" },
+  { value: "four", label: "Hasta 4" },
+  { value: "party", label: "Hasta 8" },
+] as const;
+type Kind = (typeof KINDS)[number]["value"];
+const kindOf = (game: GameKey): Kind => {
+  const max = sizesOf(game).at(-1)!;
+  return max === 1 ? "solo" : max === 2 ? "duel" : isTeamGame(game) ? "teams" : max > 4 ? "party" : "four";
+};
+export const kindLabel = (game: GameKey) => {
+  const [kind, sizes] = [kindOf(game), sizesOf(game)];
+  return kind === "four" || kind === "party" ? `${sizes[0]} a ${sizes.at(-1)}` : KINDS.find((k) => k.value === kind)!.label;
+};
+
 /** Los juegos con su portada: tocar uno lo elige. */
 export function GamePick({ value, disabled, onChange }: { value: GameKey | null; disabled?: boolean; onChange: (game: GameKey) => void }) {
+  const [kind, setKind] = useState<Kind | null>(null);
   return (
-    <div role="radiogroup" aria-label="Juego" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-      {GAME_KEYS.map((game) => {
-        const on = value === game;
-        return (
-          <button
-            key={game}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            disabled={disabled}
-            onClick={() => onChange(game)}
-            className={cn("relative flex flex-col overflow-hidden rounded-st-md border bg-st-surface text-left transition-colors", STUDIO_FOCUS, on ? "border-st-gold ring-[3px] ring-st-gold/20" : "border-st-border hover:border-st-subtle/40")}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={GAMES[game].cover} alt="" className="aspect-[4/3] w-full bg-st-muted object-cover" />
-            <span className="flex flex-1 flex-col px-2 py-1.5">
-              <span className="line-clamp-2 text-[13px] font-semibold leading-tight text-st-ink">{GAMES[game].name.es}</span>
-              <span className="mt-auto pt-0.5 text-[11px] text-st-subtle">{isTableGame(game) ? GAMES[game].table?.max === 2 ? "1 vs 1" : isTeamGame(game) ? "2 vs 2" : `${GAMES[game].table?.min} a ${GAMES[game].table?.max}` : "1 persona"}</span>
-            </span>
-            {on ? (
-              <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-st-gold text-st-on-primary">
-                <Check className="h-4 w-4" aria-hidden />
+    <div className="flex flex-col gap-4">
+      <StudioChips label="Para cuántas personas" value={kind} onChange={setKind} options={[{ value: null, label: "Todos", count: GAME_KEYS.length }, ...KINDS.map((k) => ({ ...k, count: GAME_KEYS.filter((g) => kindOf(g) === k.value).length }))]} />
+      <div role="radiogroup" aria-label="Juego" className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:gap-3">
+        {GAME_KEYS.filter((game) => !kind || kindOf(game) === kind).map((game) => {
+          const on = value === game;
+          return (
+            <button
+              key={game}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={() => onChange(game)}
+              className={cn("relative flex flex-col overflow-hidden rounded-st-md border bg-st-surface text-left transition-colors", STUDIO_FOCUS, on ? "border-st-gold ring-[3px] ring-st-gold/20" : "border-st-border hover:border-st-subtle/40")}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={GAMES[game].cover} alt="" className="aspect-[4/3] w-full bg-st-muted object-cover" />
+              <span className="flex flex-1 flex-col px-2 py-1.5">
+                <span className="line-clamp-2 text-[13px] font-semibold leading-tight text-st-ink">{GAMES[game].name.es}</span>
+                <span className="mt-auto pt-0.5 text-[11px] text-st-subtle">{kindLabel(game)}</span>
               </span>
-            ) : null}
-          </button>
-        );
-      })}
+              {on ? (
+                <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-st-gold text-st-on-primary">
+                  <Check className="h-4 w-4" aria-hidden />
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -49,6 +71,7 @@ export function SizePick({ game, value, onChange }: { game: GameKey; value: numb
   return (
     <Group label="Para cuántos">
       <StudioChips label="Para cuántos" value={value} onChange={onChange} options={sizes.map((size) => ({ value: size, label: sizeLabel(game, size) }))} />
+      {isTeamGame(game) && value < 4 ? <p className="text-xs text-st-subtle">Son parejas: a quien le falte, la computadora le ayuda.</p> : null}
     </Group>
   );
 }
@@ -62,22 +85,6 @@ export function useLater(value: string, saved: string, save: () => void) {
     const timer = window.setTimeout(() => latest.current(), 700);
     return () => window.clearTimeout(timer);
   }, [value, saved]);
-}
-
-/** null = la que tiene en Juegos → Reglas. */
-export function LevelPick({ game, value, onChange }: { game: GameKey; value: GameLevel | null; onChange: (level: GameLevel | null) => void }) {
-  return (
-    <Group label="Dificultad">
-      <StudioSelect aria-label="Dificultad" value={value === null ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : (Number(e.target.value) as GameLevel))}>
-        <option value="">La de siempre</option>
-        {GAME_LEVELS[game].map((level) => (
-          <option key={level.value} value={level.value}>
-            {level.label}
-          </option>
-        ))}
-      </StudioSelect>
-    </Group>
-  );
 }
 
 export function Group({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {

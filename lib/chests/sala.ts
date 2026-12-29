@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "util";
 import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { giveByHand, goodFicha, issueFichas, takeByHand, voidCancelledPlays } from "@/lib/chests/fichas";
+import { dropGiven, giveByHand, goodFicha, issueFichas, takeByHand, voidCancelledPlays } from "@/lib/chests/fichas";
 import { hostKey, openGuests } from "@/lib/chests/guests";
 import { putSala, salaOnAir, showNotice, syncOffer } from "@/lib/chests/notice";
 import { syncObs } from "@/lib/chests/obs";
@@ -36,7 +36,8 @@ import { getVipMatcher } from "@/lib/live-stream/vips";
  *     vuelve en su orden.
  *   · La mesa que se está llenando es una `GameTable` WAITING (sale de la lista del dueño, lib/chests/plan.ts); las que siguen solo se calculan.
  *   · La sala privada de un admin (lib/chests/invita.ts) no pasa por aquí: solo se cuela en `mySala`, para que el invitado entre.
- *   · Se juega UNA a la vez, para el stream. Juego rápido: una mesa fuera de la lista que entra antes que todas y no mueve a las demás.
+ *   · Se juega UNA a la vez, para el stream. Juego rápido: una mesa fuera de la lista que entra antes que todas y no mueve a las demás. El dueño también
+ *     puede jugar (dueño 2026-12-29): su lugar lleva `host`, no gasta ficha, no da Berries ni se lleva premio, y entra al tocar «Empezar» en Studio.
  *
  * `syncSala` pone todo al día. Lo llaman la fila de compras, el worker (alguien entró o se fue), cada cosa que hace el dueño y su pantalla.
  */
@@ -283,7 +284,7 @@ function roomOf(now: Now): RoomOnStream | null {
     size: table.size,
     quick: table.mode === "rapidos",
     open: table.mode === "rapidos" || (table.mode === "fila" && !ownOf(table).manual),
-    seats: seats.map((s, i) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, ...(teams[i] === null ? {} : { team: teams[i] }), here: here(s.customerId) })),
+    seats: seats.map((s, i) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, ...(teams[i] === null ? {} : { team: teams[i] }), here: s.host ? "here" : here(s.customerId) })),
     waiting: people(waiting),
     missing: people(missing),
     waitingCount: waiting.length,
@@ -372,7 +373,8 @@ export async function mesaFirst(id: unknown) {
 /** Terminar la que se juega o quitar la que espera (sin regresarla al principio: pasa a la que sigue). */
 export async function endMesa(id: unknown) {
   const table = await prisma.gameTable.findUnique({ where: { id: Math.floor(Number(id)) || 0 } });
-  if (table?.status === "WAITING") await dropWaiting(table, true);
+  if (table?.status === "WAITING" && table.mode !== "fila") await cancelQuick(table);
+  else if (table?.status === "WAITING") await dropWaiting(table, true);
   else await cancelTable(id);
   await syncSala();
 }
@@ -423,7 +425,8 @@ export async function removeMesa(ref: unknown) {
   if (tableId === null) await dropMesa(ref);
   else {
     const table = await waiting(tableId);
-    await cancelTable(table.id);
+    if (table.mode === "fila") await cancelTable(table.id);
+    else await cancelQuick(table);
     if (table.mode === "fila" && table.mesaId) await dropMesa(table.mesaId);
   }
   await syncSala();
@@ -522,25 +525,73 @@ export async function restPerson(rawId: unknown, on: boolean) {
 
 // ─── Juego rápido ─────────────────────────────────────────────────────────
 
-/** Una mesa fuera de la lista (dueño 2026-12-27). `people` = tú eliges; sin nadie = «¿Quién juega?», entran los más rápidos. */
-export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; free?: unknown; people?: unknown }) {
+/**
+ * Una mesa fuera de la lista (dueño 2026-12-27). `people` = tú eliges (a quien no tenga fichas se le da una); sin nadie = «¿Quién juega?», entran los
+ * primeros que toquen. `me` = el dueño también juega. `own` = sus reglas, como las de cualquier mesa.
+ */
+export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; own?: unknown; free?: unknown; people?: unknown; prizes?: unknown }, me: Person | null = null) {
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
   const game: GameKey = input.game;
-  const people = Array.from(new Set((Array.isArray(input.people) ? input.people : []).map((id) => Math.floor(Number(id)) || 0).filter(Boolean)));
-  const size = fitSize(game, people.length > 1 ? people.length : (input.size ?? Math.max(people.length, GAMES[game].table?.min ?? 1)));
-  if (people.length > size) throw new ChestError(`«${GAMES[game].name.es}» es para ${size === 1 ? "una persona" : `${size} personas`}.`);
-  const table = await createTable(prisma, { game, size, level: fitLevel(game, input.level), mode: people.length ? "elige" : "rapidos", free: input.free === true, liveId: await liveNow() });
-  await arm(table, []);
+  if (me && !isTableGame(game)) throw new ChestError("Ese juego es de una persona: elige quién lo juega.");
+  const list = (value: unknown) => Array.from(new Set((Array.isArray(value) ? value : []).map((id) => Math.floor(Number(id)) || 0).filter(Boolean)));
+  const people = list(input.people).filter((id) => id !== me?.customerId);
+  const picks = people.length > 0;
+  const seated = people.length + (me ? 1 : 0);
+  const size = fitSize(game, picks && seated > 1 ? seated : (input.size ?? Math.max(seated, GAMES[game].table?.min ?? 1)));
+  if (seated > size) throw new ChestError(`«${GAMES[game].name.es}» es para ${size === 1 ? "una persona" : `${size} personas`}.`);
+  const { manual: _manual, obs: _obs, ...own } = readOwn(game, input.own);
+  // Se ofrece hasta que el dueño ya tiene su lugar: si no, alguien podría ganárselo.
+  const table = await createTable(prisma, { game, size, level: fitLevel(game, input.level), own, mode: "elige", free: input.free === true, liveId: await liveNow() });
   try {
-    for (const id of people) await joinQuick(table.id, (await personOf(id)).customerId, false);
+    await arm(table, []);
+    for (const id of list(input.prizes).slice(0, 10)) await tablePrize(table.id, id, true);
+    if (me) await sitHost(table.id, me);
+    for (const id of people) await joinQuick(table.id, (await personOf(id)).customerId, false, "gift", true);
+    if (!picks) await prisma.gameTable.update({ where: { id: table.id }, data: { mode: "rapidos" } });
   } catch (error) {
-    await cancelTable(table.id).catch(() => null);
+    await cancelQuick(await prisma.gameTable.findUniqueOrThrow({ where: { id: table.id } })).catch(() => null);
     await syncSala();
     throw error;
   }
   await syncSala();
 }
+
+/** Se cancela sin jugarse: cada quien recupera su ficha, y las que se dieron al armarlo se van. */
+async function cancelQuick(table: GameTable) {
+  await cancelTable(table.id);
+  await dropGiven(readSeats(table.seats).flatMap((s) => s.playId ?? []));
+}
+
+/** El dueño toma un lugar del juego rápido: no gasta ficha ni da Berries, aunque los demás sí. */
+async function sitHost(tableId: number, me: Person) {
+  const table = await waiting(tableId);
+  const seats = readSeats(table.seats);
+  if (seats.some((s) => s.customerId === me.customerId)) throw new ChestError("Ya estás en esa mesa.");
+  const color = freeColor(table, seats);
+  const playId = await freePlay(me.customerId, me.name, gameOf(table.game));
+  try {
+    await reseat(table, [...seats, { ...seatOf({ ...me, playId }, color, true), host: true }]);
+  } catch (error) {
+    await dropFree([playId]);
+    throw error;
+  }
+}
+/** El dueño se mete a un juego rápido que espera, o se sale (`me` null). Si está lleno y el juego acepta a más, se le hace lugar. */
+export async function quickMe(ref: unknown, me: Person | null) {
+  const table = await quickOf(ref);
+  if (!table || !isTableGame(gameOf(table.game))) throw new ChestError("Solo puedes jugar en un juego rápido de mesa.");
+  if (me) {
+    if (readSeats(table.seats).length >= table.size) await prisma.gameTable.updateMany({ where: { id: table.id, status: "WAITING", size: table.size }, data: { size: fitSize(gameOf(table.game), table.size + 1) } });
+    await sitHost(table.id, me);
+  } else await reseat(table, readSeats(table.seats).filter((s) => !s.host));
+  await syncSala();
+}
+const freeColor = (table: GameTable, seats: Seat[]) => {
+  const color = Array.from({ length: table.size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c));
+  if (color === undefined) throw new ChestError("Ya se llenó.");
+  return color;
+};
 
 /** Empate en un juego de una persona: una mesa para cada quien, una tras otra. No gasta ficha y solo se comparan entre ellos (`rankPlays`). */
 export async function tiebreak(rawGame: unknown, people: unknown) {
@@ -560,8 +611,7 @@ export async function joinQuick(tableId: number, customerId: number, sync = true
     if (table.mode === "fila" || table.mode === GUEST_MODE || table.test) throw new ChestError("Esa mesa no es de juego rápido.");
     const seats = readSeats(table.seats);
     if (seats.some((s) => s.customerId === customerId)) return;
-    const color = Array.from({ length: table.size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c));
-    if (color === undefined) throw new ChestError("Ya se llenó.");
+    const color = freeColor(table, seats);
     const who = await personOf(customerId);
     let playId: number | undefined;
     if (table.free) playId = await freePlay(customerId, who.name, gameOf(table.game), source);
@@ -734,6 +784,8 @@ export async function salaBoard() {
             /** De qué equipo es, en los de parejas. */
             team: teams[i],
             fixed: s.fixed ?? false,
+            /** Es el dueño: entra al tocar «Empezar». */
+            host: s.host ?? false,
             /** Está adentro de la sala. */
             inside: s.customerId !== null && Boolean(now.presence?.here.has(s.customerId)),
             /** Ya tiene el juego abierto y listo. */
@@ -743,9 +795,9 @@ export async function salaBoard() {
             place: s.place,
             taps: (table.id === last?.id && s.customerId !== null && odd.get(s.customerId)) || null,
             score: play?.status === "PLAYING" ? play.keys : s.score,
-            berries: play?.berries ?? (s.place && !table.test && !table.free ? (berries[s.place - 1] ?? 0) : 0),
-            // Solo en la de prueba: en las de verdad cada quien entra con su nombre.
-            href: table.test ? tableHref(game, roomToken(table.key, s.k, { test: true })) : null,
+            berries: play?.berries ?? (s.place && !table.test && !table.free && !s.host ? (berries[s.place - 1] ?? 0) : 0),
+            // En la de prueba y el lugar del dueño: en las de verdad cada quien entra con su nombre.
+            href: table.test ? tableHref(game, roomToken(table.key, s.k, { test: true })) : s.host ? tableHref(game, roomToken(table.key, s.k, { own: true })) : null,
           };
         })
         .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || (a.team ?? 0) - (b.team ?? 0) || a.color - b.color),

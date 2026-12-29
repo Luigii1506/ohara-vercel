@@ -118,6 +118,8 @@ export async function takeBackFichas(ids: number[]) {
 /** La que se da sola al poner a mano a alguien sin fichas (dueño 2026-12-28): se gasta al jugar como cualquiera, y si lo quitas antes, se va. */
 const HAND = "mano:";
 export const giveByHand = (person: { customerId: number; name: string }) => createPlay({ game: "cofres", customerId: person.customerId, name: person.name, source: "extra", sourceKey: `${HAND}${randomUUID()}`, liveId: null });
+/** Las que se dieron al armar un juego rápido que se canceló: solo esas, por si tiene otra dada para una mesa. */
+export const dropGiven = (playIds: number[]) => prisma.chestPlay.updateMany({ where: { id: { in: playIds }, sourceKey: { startsWith: HAND }, status: "READY", tableId: null, voidedAt: null }, data: { voidedAt: new Date() } });
 export const takeByHand = (customerId: number) => prisma.chestPlay.updateMany({ where: { customerId, sourceKey: { startsWith: HAND }, status: "READY", tableId: null, voidedAt: null }, data: { voidedAt: new Date() } });
 
 /** Quitarle UNA: primero de las que dio el dueño y luego de su compra más nueva. Regresa cuál, para «Deshacer». */

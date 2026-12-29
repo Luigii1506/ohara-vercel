@@ -239,6 +239,7 @@ function gente(v, t0, ms, dt) {
   guys.forEach((g, i) => {
     const p = v.players[i], own = i === yo && u === null, pos = g.root.position; vacia(g); if (!p.in && v.sac && (v.sac.a === i || v.sac.b === i)) return; // lo mueve (o ya se lo llevó) el sacrificio
     g.root.visible = (p.in || !p.juega) && !(u !== null && u >= E.attachan && u < E.muestra); if (p.in && g.fuera) { g.fuera = false; g.lejos = true; } if (!g.root.visible) return;
+    if (u !== null && u < E.attachan) { pos.set([-1.5, 1.5, -3.05, 3.05][i], 0, -plaza + 0.9); g.root.rotation.set(0, -pos.x * 0.07, 0); g.anima(["cheer", "wave", "dance", "cheer"][i]); g.cara("happy"); g.lejos = true; return g.update(dt); } // la primera toma: todos saludando junto al fotógrafo
     if (!p.in) { pos.copy(orilla(i)); g.root.rotation.set(0, Math.atan2(-pos.x, -pos.z), 0); g.anima(ensayo ? "idle" : "cheer"); g.cara("open"); g.lejos = true; return g.update(dt); }
     const at = toma?.quien[i] && t0 < clic + APARECE ? toma.quien[i] : REGLAS.donde(p, t, v.r), vuela = p.k && t < p.k.u && (v.phase === "play" || toma);
     if (vuela) {
@@ -306,7 +307,7 @@ function plano() {
 const raiz = document.documentElement.style; let topes = ""; const pone = (b) => { const k = String(b); if (k === topes) return; topes = k; raiz.setProperty("--sacri-top", `calc(${b}px - var(--sat,env(safe-area-inset-top)))`); };
 function frameCamera(dt, v, t) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")); if (marca) pone(wide ? 70 : Math.round(marca.bottom) + 8);
-  const free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 10 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 40 : ended ? 60 : wide ? 10 : !$("pad").hidden ? 158 : 24, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
+  const free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 10 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 74 : ended ? 60 : wide ? 10 : !$("pad").hidden ? 158 : 24, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
   const goal = { yaw: 0, ...free, ...toma(v, t) }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.15, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
   camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W, H); pintaGlobos();
@@ -316,7 +317,7 @@ const LETREROS = ["marca", "espera", "say", "mute", "sacri"], letreros = () => L
 function etiquetas(v, W, H) {
   const puestos = [], arriba = ended ? [] : letreros().filter((b) => b.top < H * 0.4), cine = u !== null && u < E.muestra + MFIN, techo = (x, w) => arriba.reduce((y, b) => (b.left < x + w / 2 + 4 && b.right > x - w / 2 - 4 ? Math.max(y, b.bottom + 4) : y), 4), lista = [];
   tags.forEach((g, i) => {
-    const w = guys[i]; g.hidden = cine || !w.root.visible; if (g.hidden) return; const o = w.root.position; if (ended && w.podio) { const [x, y] = project(cam.set(o.x, o.y, o.z + 0.5)), q = enPodio(g, x, y); if (q) lista.push({ g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true, orden: 0 }); return; }
+    const w = guys[i]; g.hidden = cine || !w.root.visible; if (g.hidden) return; const o = w.root.position; if (ended && w.podio) { const [x, y] = project(cam.set(o.x, o.y, o.z + 0.5)), q = enPodio(g, x, y); if (q) lista.push({ g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true, orden: -w.podio.y }); return; }
     const [x, y] = project(cam.set(o.x, Math.max(0, o.y) + 1.95, o.z)), a = g.offsetWidth, h = g.offsetHeight; if (x < -a / 2 || x > W + a / 2 || y < -10 || y > H + 60) { g.hidden = true; return; } lista.push({ g, own: i === me(), x: clamp(x, a / 2 + 4, W - a / 2 - 4), y: y - h, w: a, h, orden: i === me() ? 0 : 1 });
   });
   lista.sort((a, b) => a.orden - b.orden || b.y - a.y).forEach((q) => {

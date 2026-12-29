@@ -175,7 +175,7 @@ export async function loadCustomsLog(): Promise<{ guides: CustomsGuide[] }> {
         heightCm: num(parcel.heightCm),
         pieces: num(parcel.pieces) ?? 1,
         itemType: text(parcel.itemType),
-        content: text(parcel.content),
+        content: text(parcel.sentContent) ?? text(parcel.content),
         insured: text(parcel.insured),
         service: text(parcel.service),
       },

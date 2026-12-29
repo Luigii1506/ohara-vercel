@@ -387,12 +387,16 @@ export type Parcel = {
   declared?: DeclaredLine[];
   /** Paquetitos dentro de la caja (no son «Piezas» de J&T: esas son los bultos con etiqueta). */
   innerPackets?: number | null;
+  /** Lo que se escribió en «Contenido» de J&T al mandarla (para Aduanas). */
+  sentContent?: string;
 } & GuideDefaults;
 
 // ─── Contenido declarado (va en «Observaciones» de la guía) ──────────────
 
 export type DeclaredLine = { name: string; qty: number; unitMxn: number };
 
+/** J&T: Contenido = 20 letras. */
+export const CONTENT_MAX = 20;
 /** J&T: Observaciones = 256 letras. */
 export const REMARKS_MAX = 256;
 /**
@@ -483,6 +487,20 @@ export function guideRemarks(input: { declared: DeclaredLine[] }) {
   return { text: text.slice(0, REMARKS_MAX), truncated: !fit, total };
 }
 
+/**
+ * «Contenido» de J&T: lo mismo que «Qué lleva», sin el valor porque solo caben 20 letras (dueño 2026-12-28):
+ * «11 x (50 Cartas)». El valor va en Observaciones. Si no cabe o no hay nada declarado, el texto general
+ * («Cartas TCG»): nunca una lista cortada a la mitad.
+ */
+export function guideContent(input: { declared?: DeclaredLine[]; content: string }) {
+  const lines = input.declared ?? [];
+  const general = input.content.slice(0, CONTENT_MAX);
+  if (!lines.length) return { text: general, general: true };
+  const options = [lines.map((l) => `${l.qty} x (${l.name})`).join(", "), lines.map((l) => `${l.qty}x(${l.name})`).join(",")];
+  const fit = options.find((o) => o.length <= CONTENT_MAX);
+  return { text: fit ?? general, general: !fit };
+}
+
 /** Lo que la extensión escribe en J&T (nombres = `for` de cada campo del formulario). */
 export type JtGuidePayload = {
   shipmentId: number;
@@ -552,7 +570,7 @@ export function jtPayload(input: {
     },
     goods: {
       goods: p.itemType,
-      goodsName: p.content.slice(0, 20),
+      goodsName: guideContent(p).text,
       packageNumber: String(Math.min(Math.max(Math.round(p.pieces) || 1, 1), 999)),
       netWeight: num(p.weightKg),
       packageTotalWeight: num(p.weightKg),

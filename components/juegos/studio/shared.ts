@@ -1,5 +1,6 @@
 import type { ChestBoard, ChestPerson, OwnerChestPlay } from "@/lib/chests";
 import { GAMES, type GameKey } from "@/lib/chests/rules";
+import type { SacrificeCount } from "@/lib/chests/sacrifices";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 
 export async function chestApi<T>(query = "", body?: Record<string, unknown>): Promise<T> {
@@ -19,6 +20,9 @@ export const handle = (person: ChestPerson | undefined, plays: OwnerChestPlay[])
   return `@${name.replace(/^@+/, "")}`;
 };
 export const fichasLabel = (n: number) => (n === 1 ? "1 ficha" : `${n} fichas`);
+export const timesLabel = (n: number) => (n === 1 ? "1 vez" : `${n} veces`);
+/** Sacrificios: «@roy ×2, @ana». */
+export const whoLabel = (all: SacrificeCount[]) => all.map((p) => `@${p.name}${p.times > 1 ? `\u00a0×${p.times}` : ""}`).join(", ");
 /** Rey, Yonko o VIP. */
 export const LEVELS = ["", "VIP", "Yonko", "Rey"];
 

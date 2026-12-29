@@ -5,6 +5,7 @@ import { goodFicha, issueFichas, voidCancelledPlays } from "@/lib/chests/fichas"
 import { cardOf } from "@/lib/chests/prizes";
 import { readPresence } from "@/lib/chests/room";
 import { FICHA_SOURCES, fichaEnds, gameOf, type ChestSource, type GameKey, type PrizeCard } from "@/lib/chests/rules";
+import { sacrificesOf } from "@/lib/chests/sacrifices";
 import { whoIs } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
 import { getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
@@ -113,15 +114,17 @@ export async function personBoard(rawId: number) {
   if (!id) throw new ChestError("Esa persona ya no está en Clientes.");
   await issueFichas().catch((error) => console.error("[juegos] fichas", error));
   const all = await prisma.chestPlay.findMany({ where: { customerId: id }, orderBy: { id: "desc" }, take: 200, select: { ...PLAY, game: true, keys: true, tableId: true, orderId: true, voidedAt: true } });
-  const [orders, prizes, [person]] = await Promise.all([
+  const [orders, prizes, [person], sacrifices] = await Promise.all([
     prisma.liveStreamOrder.findMany({ where: { id: { in: all.flatMap((p) => p.orderId ?? []) } }, select: { id: true, productName: true, platformStatus: true, paymentStatus: true } }),
     prisma.gamePrize.findMany({ where: { status: "WON", playId: { in: all.map((p) => p.id) } } }),
     describe([id], all.filter((p) => !p.voidedAt)),
+    sacrificesOf(id),
   ]);
   const orderOf = new Map(orders.map((o) => [o.id, o]));
   const prizeOf = new Map(prizes.map((p) => [p.playId, cardOf(p)]));
   return {
     person,
+    sacrifices,
     fichas: all
       // Un juego regalado que no se jugó no dejó nada.
       .filter((p) => FICHA_SOURCES.includes(p.source) || !p.voidedAt)

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, ChevronRight, Minus, Plus, RotateCcw, UserMinus, X, Zap } from "lucide-react";
 import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
-import { chestApi, dayLabel, errorText, score, sinceLabel } from "@/components/juegos/studio/shared";
+import { chestApi, dayLabel, errorText, score, sinceLabel, timesLabel, whoLabel } from "@/components/juegos/studio/shared";
 import { gameName, moves, roomIn, spotName, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
@@ -65,6 +65,7 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
   };
 
   const person = data?.person ?? null;
+  const deeds = data?.sacrifices;
     const board = sala?.board ?? null;
   const turn = board?.line.find((t) => t.customerId === id);
   const spots = spotsOf(board);
@@ -173,6 +174,21 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
             <Fact label="Premios" value={person.prizes.length} />
             <Fact label="Berries" value={person.berries} />
           </dl>
+          {deeds && (deeds.kills || deeds.deaths) ? (
+            <section className="flex flex-col gap-1 text-[13px] text-st-text">
+              <h3 className="font-semibold">Sacrificios</h3>
+              {deeds.kills ? (
+                <p>
+                  <b className="font-semibold text-st-gold-ink">Se sacrificó {timesLabel(deeds.kills)}.</b> Mató a {whoLabel(deeds.killed)}
+                </p>
+              ) : null}
+              {deeds.deaths ? (
+                <p>
+                  <b className="font-semibold text-st-ink">Murió {timesLabel(deeds.deaths)}</b> a manos de {whoLabel(deeds.killedBy)}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
           <section className="flex flex-col gap-1">
             <h3 className="text-[13px] font-semibold text-st-text">Qué pasó con cada ficha</h3>
             {data!.fichas.length ? (

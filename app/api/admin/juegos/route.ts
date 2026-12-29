@@ -11,6 +11,7 @@ import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
 import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { sacrificeBoard } from "@/lib/chests/sacrifices";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
 
@@ -22,6 +23,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *   GET ?prizes=1 · ?links=1  → premios · links sin usuario           · ?play=<id>  → una partida, para verla
  *   GET ?taps=1&live=         → Dominó: cómo tocó cada quien, para revisar trampas (lib/chests/taps.ts); con &game=espadas, qué tan rápido reaccionó
  *   GET ?people=1&live=<id|all> · ?person=<cliente>                   → fichas de cada quien
+ *   GET ?sacrifices=1&live=<id|all|guest>                            → quién se sacrificó y a quién se llevó
  *   POST, casi todo contesta { ok } y las que mueven la sala, { sala }:
  *     `ref` = "t12" (una mesa que espera) o el id de una de la lista.
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
@@ -57,6 +59,7 @@ export async function GET(request: NextRequest) {
     }
     if (params.has("taps")) return json(await (params.get("game") === "espadas" ? reactionsBoard : tapsBoard)(params.get("live")));
     if (params.has("people")) return json(await peopleBoard(params.get("live")));
+    if (params.has("sacrifices")) return json(await sacrificeBoard(params.get("live")));
     if (params.has("person")) return json(await personBoard(int(params.get("person"))));
     if (params.has("products")) return json({ products: await fichaProducts() });
     if (params.has("prizes")) return json(await prizes());

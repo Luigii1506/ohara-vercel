@@ -63,6 +63,7 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { href: "/studio/juegos", label: "Sala" },
       { href: "/studio/juegos/todos", label: "Juegos" },
       { href: "/studio/juegos/personas", label: "Personas" },
+      { href: "/studio/juegos/sacrificios", label: "Sacrificios" },
     ],
   },
   { key: "muse", group: "live", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },

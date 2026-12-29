@@ -13,6 +13,8 @@
 //     (el juego los regresa: `vuelve`). Por eso no los manda al final de la tabla, se puede otra vez en cada ronda y, si queda una sola persona,
 //     gana la ronda (`queda(s, quién, hora)`), no la partida.
 //   s.sac = { a: quién, b: a quién, v: animación, t0, at, end, vivos: [lugares que se quedan], fin }
+//   s.muertes = [[quién, a quién, a qué hora], …] todos los de la partida (`sac` solo es el último). No sale a los teléfonos: al terminar la sala se lo
+//     manda a Ohara (`sacrificios`), que lleva el récord (lib/chests/sacrifices.ts).
 export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10, ESPERA_DE = { domino: 5, puente: 5 }, DE_UN_TOQUE = ["cuerda"];
 /** Lo que eligió el dueño, en ms (null = este juego no lo tiene). */
 const esperaDe = (key, sac) => (sac?.on === false ? null : Math.round(1000 * Math.min(60, Math.max(1, Number(sac?.sec) || ESPERA_DE[key] || ESPERA))));
@@ -39,7 +41,9 @@ function fuera(s, p) {
 export function conSacrificio(G) {
   return {
     ...G,
-    create: (count, seed, now, options) => ({ ...G.create(count, seed, now, options), sac: null, libre: null, espera: esperaDe(G.KEY, options?.sac), toque: DE_UN_TOQUE.includes(G.KEY) }),
+    create: (count, seed, now, options) => ({ ...G.create(count, seed, now, options), sac: null, libre: null, muertes: [], espera: esperaDe(G.KEY, options?.sac), toque: DE_UN_TOQUE.includes(G.KEY) }),
+    view: ({ muertes, ...s }) => G.view(s),
+    sacrificios: (s) => s.muertes ?? [],
     wakeAt: (s) => (volando(s) ? s.sac.end : G.wakeAt(s)),
     move(s, seat, data, now) {
       if (volando(s)) return false;
@@ -52,7 +56,7 @@ export function conSacrificio(G) {
     advance(s, now) {
       if (!volando(s)) { G.advance(s, now); if (G.REGRESAN && s.sac && !s.players[s.sac.a].vuelve) s.sac = s.libre = null; if (s.libre === null && s.espera && (G.REGRESAN ? s.phase === "play" : s.phase !== "intro" && s.phase !== "mira")) s.libre = now + s.espera; return; }
       if (now < s.sac.end) return;
-      const { a, b, vivos, t0 } = s.sac; s.sac.fin = true; fuera(s, s.players[a]); fuera(s, s.players[b]); if (G.REGRESAN) s.players[a].vuelve = s.players[b].vuelve = true;
+      const { a, b, vivos, t0 } = s.sac; s.sac.fin = true; (s.muertes ??= []).push([a, b, t0]); fuera(s, s.players[a]); fuera(s, s.players[b]); if (G.REGRESAN) s.players[a].vuelve = s.players[b].vuelve = true;
       if (vivos.length > 1) return G.resume(s, now, t0);
       if (G.queda) return G.queda(s, vivos[0], now, t0);
       s.phase = "over"; s.over = true; s.at = s.until = now;

@@ -453,6 +453,18 @@ export const CODIGO = {
   pelo_samurai(pon) { // negro, corto, con su colita
     const list = [liso(1.05, 0.08, 0.06)]; for (const s of [-1, 1]) for (const [az, m, to, el] of [[8, 22, 44, 26], [34, 56, 76, 16], [62, 82, 98, 0]]) list.push(mechon(enCabeza(s * az, 66, 0.99), enCabeza(s * m, 48, 1.12), enCabeza(s * to, el, 1.07), 0.15)); list.push(mechon([0, 1.3, -0.56], [0.03, 1.36, -0.98], [0, 0.86, -1.02], 0.16, 0.8)); pon(junta(list), "#2f2838", 0.026); pon(new THREE.TorusGeometry(0.12, 0.045, 8, 20).rotateX(0.35).translate(0, 1.3, -0.66), "#ffc93c", 0.014);
   },
+  // ---------- Discípulos de los dugongos: la gorra de su color (desde arriba es lo que se ve) con rayas de caparazón y la cinta de Kung-Fu amarrada atrás ----------
+  pelo_discipulo(pon) { // negro y corto: solo asoma bajo la gorra
+    const list = [liso(1.06, 0.075, 0.03)]; for (const s of [-1, 1]) for (const [az, m, to, el] of [[34, 56, 76, 16], [62, 82, 98, 0]]) list.push(mechon(enCabeza(s * az, 60, 0.99), enCabeza(s * m, 46, 1.08), enCabeza(s * to, el, 1.06), 0.14)); pon(junta(list), "#2f2838", 0.026);
+  },
+  discipulo_cinta(pon) {
+    { const giro = (g) => g.translate(0, -HEAD[1], 0).rotateX(-0.2).translate(0, HEAD[1], 0), E = [0.69 * 1.13, 0.54 * 1.2, 0.6 * 1.17], en = (el, az, e = 1.006) => { const c = Math.cos(el) * e; return V(Math.sin(az) * c * E[0], HEAD[1] + 0.045 + Math.sin(el) * e * E[1], Math.cos(az) * c * E[2] - 0.045); }, raya = (...q) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q), 14, 0.021, 6);
+      pon(giro(new THREE.SphereGeometry(1, 48, 20, 0, 6.2832, 0, 1.36).scale(...E).translate(0, HEAD[1] + 0.045, -0.045)), "jugador", 0.03);
+      const l = []; for (let k = 0; k < 6; k++) { const az = (k / 6) * 6.2832, az2 = ((k + 1) / 6) * 6.2832; l.push(raya(en(1.08, az), en(1.1, (az + az2) / 2), en(1.08, az2)), raya(en(1.08, az), en(0.72, az), en(0.3, az))); } pon(giro(junta(l)), "#fff6df", 0); }
+    const t = -0.2, k = 1.135, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), Y = HEAD[1] + 0.2, r = 0.93; pon(gira(new THREE.TorusGeometry(1, 0.075, 10, 60).rotateX(Math.PI / 2).scale(0.69 * k * r, 1.45, 0.6 * k * r).translate(0, Y, 0)), "jugador", 0.026);
+    const z = -0.6 * k * r - 0.05; pon(gira(junta([new THREE.SphereGeometry(0.14, 14, 10).scale(1, 0.9, 0.8).translate(0, Y, z), mechon([0.04, Y, z], [0.42, Y + 0.16, z - 0.24], [0.72, Y - 0.26, z - 0.42], 0.17, 0.26), mechon([-0.04, Y, z], [-0.34, Y + 0.26, z - 0.3], [-0.82, Y - 0.04, z - 0.5], 0.17, 0.26)])), "jugador", 0.024);
+    const [x0, y0, z0] = [0, Y + 0.035, 0.6 * k * r + 0.075]; pon(gira(junta([new THREE.CylinderGeometry(0.13, 0.13, 0.05, 24).rotateX(Math.PI / 2 - 0.1).translate(x0, y0, z0)])), "#fff6df", 0.016); pon(gira(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.045, 12, 9).scale(1, 0.95, 0.5).translate(s * 0.045, y0 - 0.02, z0 + 0.03)))), "#8a5634", 0);
+  },
   // ---------- La foto de SE BUSCA: el tricornio del color de quien juega y la gorra del fotógrafo de la Marina ----------
   novato_sombrero(pon0) {
     const E = 0.87, pon = (g, ...a) => pon0(g.translate(0, -1.3, 0).scale(E, E, E).translate(0, 1.3, 0), ...a);

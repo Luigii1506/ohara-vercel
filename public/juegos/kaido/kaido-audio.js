@@ -17,6 +17,9 @@ export function efecto(name, v = 0) {
   if (name === "ronca") { for (let k = 0; k < 9; k++) nota(74 + (k % 2) * 9, t + k * 0.075, 0.08, 0.1 * (0.5 + k / 14), "sawtooth"); soplo(t, 0.75, 0.05, 260, 620); }
   if (name === "sopla") { soplo(t, 0.9, 0.055, 1500, 420); nota(660, t, 0.75, 0.022, "sine", undefined, 440); }
   if (name === "paso") { nota(150 + (v % 2) * 26, t, 0.05, 0.13, "sine", undefined, 90); soplo(t, 0.03, 0.035, 1500, 900); }
+  if (name === "tira") { soplo(t, 0.2, 0.3, 700, 3400); nota(300, t, 0.16, 0.12, "triangle", undefined, 760); }
+  if (name === "toc") { nota(980, t, 0.07, 0.34, "square", undefined, 300); nota(240, t, 0.16, 0.42, "sine", undefined, 80); soplo(t, 0.05, 0.3, 4200, 1200); }
+  if (name === "malo") up([62, 65, 61, 58], 0.085, 0.13, 0.13);
   if (name === "pop") { nota(420, t, 0.09, 0.3, "sine", undefined, 1500); soplo(t, 0.05, 0.22, 3200, 5200); nota(105, t + 0.09, 0.34, 0.2, "sawtooth", undefined, 72); }
   if (name === "queja") { nota(98, t, 0.34, 0.16, "sawtooth", undefined, 78); nota(84, t + 0.3, 0.42, 0.13, "sawtooth", undefined, 66); }
   if (name === "abre") { nota(92, t, 0.9, 0.7, "sine", undefined, 34); soplo(t, 0.16, 0.42, 900, 200); nota(hz(88), t, 0.6, 0.1, "sawtooth", undefined, hz(87)); nota(hz(82), t, 0.6, 0.09, "sawtooth", undefined, hz(81)); nota(hz(100), t, 0.24, 0.07, "square"); }

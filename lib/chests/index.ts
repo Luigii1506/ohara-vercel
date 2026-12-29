@@ -95,6 +95,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
       manotas: { ...current.options.manotas, ...((input.options as { manotas?: object } | undefined)?.manotas ?? {}) },
       levels: { ...current.options.levels, ...((input.options as { levels?: object } | undefined)?.levels ?? {}) },
       kamikaze: { ...current.options.kamikaze, ...((input.options as { kamikaze?: object } | undefined)?.kamikaze ?? {}) },
+      maldad: { ...current.options.maldad, ...((input.options as { maldad?: object } | undefined)?.maldad ?? {}) },
     }),
   };
   await prisma.chestGameSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });

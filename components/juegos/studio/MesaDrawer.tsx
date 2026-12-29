@@ -14,7 +14,7 @@ import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, MANTRA_CARDS, MAX_BERRIES, TEAMS, TREN_MODES, berryLabels, hasKamikaze, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, optionsOfMesa, sizeLabel, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { GAMES, MALDADES, MANTRA_CARDS, MAX_BERRIES, TEAMS, TREN_MODES, berryLabels, hasKamikaze, hasMaldad, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, optionsOfMesa, sizeLabel, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -326,6 +326,7 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
           ) : null}
         </div>
       ) : null}
+      {hasMaldad(game) ? <Switch label={`Maldad: ${MALDADES[game].name.toLowerCase()}`} hint={options.maldad[game] ? MALDADES[game].hint : "Apagada: se juega como siempre."} checked={options.maldad[game]} onChange={(maldad) => setOwn({ maldad })} /> : null}
       {table ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => setOwn({ auto })} /> : null}
       {spot.free ? null : <BerryInputs key={berries.length} game={game} size={size} saved={berries} onSave={(next) => setOwn({ berries: next })} />}
       <Group label={isTeamGame(game) ? "Premio al equipo ganador" : table ? "Premio al 1.er lugar" : "Premio"}>

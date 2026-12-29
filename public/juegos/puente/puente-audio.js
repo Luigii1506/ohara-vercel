@@ -36,5 +36,8 @@ export function efecto(name, v = 0) {
   if (name === "entra") up([76, 83], 0.08, 0.25, 0.14);
   if (name === "barto") { up([64, 68, 71, 76, 0, 76, 77, 76], 0.075, 0.3, 0.13, "square"); soplo(t, 0.3, 0.12, 900, 3600); }
   if (name === "llora") { nota(720, t, 0.5, 0.09, "triangle", undefined, 560); nota(760, t + 0.55, 0.75, 0.09, "triangle", undefined, 480); }
+  if (name === "aire") { soplo(t, 0.16, 0.16 * v, 700, 2400); nota(190, t, 0.2, 0.07 * v, "triangle", undefined, 430); }
+  if (name === "empuja") { soplo(t, 0.07, 0.5 * v, 3200, 500); nota(180, t, 0.17, 0.5 * v, "sine", undefined, 54); nota(640, t, 0.06, 0.12 * v, "square", undefined, 190); }
+  if (name === "malo") up([62, 65, 61, 58], 0.085, 0.13, 0.13, "square");
   if (name === "gana") { up([64, 68, 71, 76, 0, 71, 76, 80, 83, 88, 92], 0.11, 0.7, 0.16); for (let i = 0; i < 12; i++) nota(hz(98 + ESCALA[i % 5]), t + 1.2 + i * 0.07, 0.3, 0.05); }
 }

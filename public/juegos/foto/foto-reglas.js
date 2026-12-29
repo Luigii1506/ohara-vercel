@@ -3,13 +3,14 @@
 //   · Caminas y un solo botón: Empujar. Son `FOTOS` = 7 fotos y gana quien junte más puntos.
 //   · Enfrente de la cámara hay un blanco pintado en el piso y ESO es lo que cuenta: el centro dorado 5, el aro de en medio 2, el de afuera 1. Cuenta dónde están tus pies
 //     en el momento del clic. Si estás tirado o fuera del blanco, 0.
-//   · Un empujón cada 2 s (`ENFRIA`): hay que escoger a quién y cuándo; si le das al aire, te quedas sin él.
+//   · Se empuja las veces que quieras (dueño 2026-12-28: antes era uno cada 2 s y costaba darle a quien tenías cerca): lo que tarda el golpe (`ENFRIA`) y ya. Cada golpe te detiene un
+//     instante (`AMAGO`), así que picarle a lo loco no gana. Quien vuela se para luego luego (`MAREO`) y parpadea un ratito (`INMUNE`): ahí nadie le puede dar, para que no lo traigan rebotando.
 //   · Los cuerpos chocan (`CUERPO`) y el centro mide casi lo mismo que una persona: ahí SOLO cabe uno. Caminando contra alguien lo mueves poquito; empujando, sale volando.
 //   · Attachan grita «¡Fuego!» y dispara un momentito después, nunca igual: nadie se puede aprender el tiempo.
 //   · La última foto vale doble. Empate en primer lugar = otra foto solo entre ellos: gana quien quede más cerca del centro.
 //   · Sacrificio: los dos que vuelan se pierden ESA foto y regresan en la siguiente. Uno por partida.
 //
-// Nadie manda su posición: el teléfono manda { q: número, t: hora, d: rumbo 0–31 o −1, g: 1 = un empujón }. La sala lo forma en `cola` y espera `GRACIA` antes de contarlo, para
+// Nadie manda su posición: el teléfono manda { q: número, t: hora, d: rumbo 0–31 o −1, g: 1 = un empujón, v: a quién le dio en su pantalla }. La sala lo forma en `cola` y espera `GRACIA` antes de contarlo, para
 // que lo de todos llegue; `cuenta` es la MISMA en la sala y en cada teléfono. La foto se decide con lo de todos A LA HORA del clic, no con el orden en que llegó.
 // Cuándo grita, cuándo dispara y a dónde se cambia (`plan`, `rng`) nunca salen en `view`: se avisa `VISTA` ms antes para que en todas las pantallas pase a la vez.
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
@@ -21,8 +22,11 @@ export const CUERPO = 0.5, ORO = 0.49, PLATA = 1.4, BRONCE = 2.3;
 export const PUNTOS = [5, 2, 1];
 /** Qué tan adentro de la orilla queda el centro del blanco. */
 export const ADENTRO = 2.45;
-/** El empujón: hasta dónde llega enfrente y a los lados, qué tan lejos manda, cuánto vuela, cuánto queda tirado, cuánto después no lo pueden volver a empujar, cada cuánto se puede y cuánto te detiene. */
-export const ALCANCE = 1.65, ATRAS_PEGA = 1.15, EMPUJE = 2.4, VUELO = 400, MAREO = 750, INMUNE = 700, ENFRIA = 2000, AMAGO = 180;
+/** El empujón: hasta dónde llega enfrente y atrás (de centro a centro), qué tanto es «enfrente», qué tan lejos manda, cuánto vuela, cuánto queda tirado, cuánto después no lo pueden volver a empujar, cada cuánto se puede y cuánto te detiene. */
+export const ALCANCE = 1.95, ATRAS_PEGA = 1.5, FRENTE = 0.1, EMPUJE = 2.4, VUELO = 360, MAREO = 500, INMUNE = 550, ENFRIA = 350, AMAGO = 110;
+/** Para que se sienta justo: el golpe sigue vivo un ratito (`ACTIVO`) por si alguien se cruza; si en TU pantalla le diste, cuenta aunque aquí ya vaya `TOLERA` más lejos; si los dos se
+ *  pegan casi a la vez (`CHOQUE`), vuelan los dos; y al pegar te acercas hasta `IMAN` para que el golpe se vea de cuerpo a cuerpo. */
+export const ACTIVO = 170, TOLERA = 0.7, CHOQUE = 160, IMAN = 0.55;
 /** Qué tanto mueves a quien está parado al caminar contra él (0–1) y lo más que se separan dos por paso. */
 export const CEDE = 0.15, SEPARA = 0.45;
 /** La entrada: la plaza con el nombre · Attachan · una foto de muestra (y 3, 2, 1). */
@@ -86,24 +90,40 @@ const pon = (p, x, z, t, f) => Object.assign(p, { x, z, t, d: -1, f, k: null, w:
 const di = (s, h) => s.hechos.push(h);
 
 // ---------- Empujones ----------
+/** Va saliendo volando: quien le pega casi a la vez que otro también le da. */
+const saliendo = (p, t) => Boolean(p.k && t >= p.k.a && t - p.k.a <= CHOQUE);
+/** Lo acaban de golpear hace nada: su golpe, que ya venía, también cuenta. */
+const alaVez = (p, t) => saliendo(p, t) && p.g < p.k.a;
 export const puedePegar = (p, t) => vivo(p) && t >= p.g + ENFRIA && !tirado(p, t);
-/** A quién le daría: enfrente hasta donde llega, a los lados o atrás solo si está pegado. −1 = a nadie. */
-export function alcance(s, seat, t) {
-  const p = s.players[seat], o = donde(p, t, s.r), h = hacia(p.f); let who = -1, best = Infinity;
+/** Dónde estaba al empezar a volar, o donde está. */
+const desde = (s, p, t) => (saliendo(p, t) ? { x: p.k.x0, z: p.k.z0 } : donde(p, t, s.r));
+/** Se le puede dar: ni tirado ni recién parado. */
+export const blandito = (p, t) => vivo(p) && (saliendo(p, t) || (t >= p.inm && !tirado(p, t)));
+/** A quién le daría: enfrente (`FRENTE` = medio círculo) hasta donde llega; atrás, si está cerca. `v` = a quién le dio en la pantalla de quien pegó: ese manda. −1 = a nadie. */
+export function alcance(s, seat, t, v = -1) {
+  const p = s.players[seat], o = desde(s, p, t), h = hacia(p.f); let who = -1, best = Infinity;
   s.players.forEach((q, i) => {
-    if (i === seat || !vivo(q) || t < q.inm || tirado(q, t)) return; const at = donde(q, t, s.r), l = lejos(at, o), frente = l > 0.01 ? ((at.x - o.x) * h.x + (at.z - o.z) * h.z) / l : 1;
-    if (l > (frente > 0.35 ? ALCANCE : ATRAS_PEGA)) return; const k = l - 0.5 * frente; if (k < best) { best = k; who = i; }
+    if (i === seat || !blandito(q, t)) return; const at = desde(s, q, t), l = lejos(at, o), frente = l > 0.01 ? ((at.x - o.x) * h.x + (at.z - o.z) * h.z) / l : 1;
+    if (l > (frente > FRENTE ? ALCANCE : ATRAS_PEGA) + (i === v ? TOLERA : 0)) return; const k = l - 0.5 * frente - (i === v ? 9 : 0); if (k < best) { best = k; who = i; }
   });
   return who;
 }
-function pega(s, i, t, q) {
-  const p = s.players[i]; if (!puedePegar(p, t)) return; const who = alcance(s, i, t); clava(s, p, t); p.g = t; p.t = Math.max(p.t, t + AMAGO); p.w = { a: t, v: who };
-  if (who < 0) return void di(s, { h: "aire", key: `g${i}.${q}`, i, t, x: p.x, z: p.z });
-  const v = s.players[who], o = donde(v, t, s.r); let dx = o.x - p.x, dz = o.z - p.z; const l = Math.hypot(dx, dz); if (l < 0.05) ({ x: dx, z: dz } = hacia(p.f)); else { dx /= l; dz /= l; }
-  p.f = rumbo(dx, dz); p.gol += 1; const x1 = o.x + dx * EMPUJE, z1 = o.z + dz * EMPUJE, m = Math.min(1, s.r / Math.hypot(x1, z1));
-  v.k = { x0: corta(o.x), z0: corta(o.z), x1: corta(x1 * m), z1: corta(z1 * m), a: t, u: t + MAREO, by: i }; v.x = v.k.x1; v.z = v.k.z1; v.t = v.k.u; v.inm = v.k.u + INMUNE; v.w = null;
-  di(s, { h: "pega", key: `g${i}.${q}`, i, j: who, t, x: corta(o.x), z: corta(o.z) });
+/** Lo mismo, si empuja viendo hacia `d`: es lo que manda el teléfono (`v`). */
+export const apunta = (s, seat, t, d) => { const p = s.players[seat], f = p.f; if (d >= 0) p.f = d; const who = alcance(s, seat, t); p.f = f; return who; };
+function pega(s, i, t, q, v) {
+  const p = s.players[i], cruza = alaVez(p, t); if (!vivo(p) || t < p.g + ENFRIA || (tirado(p, t) && !cruza)) return; const who = alcance(s, i, t, v); if (cruza && who < 0) return;
+  if (!cruza) { clava(s, p, t); p.t = Math.max(p.t, t + AMAGO); } p.g = t; p.w = { a: t, q, v: who }; di(s, { h: "aire", key: `g${i}.${q}`, i, t, x: p.x, z: p.z }); if (who >= 0) dale(s, i, who, t, q);
 }
+/** El golpe le dio: sale volando y quien pegó se le acerca. */
+function dale(s, i, who, t, q) {
+  const p = s.players[i], v = s.players[who], d = desde(s, p, t), entreDos = saliendo(v, t), o = desde(s, v, t); let dx = o.x - d.x, dz = o.z - d.z; const l = Math.hypot(dx, dz); if (l < 0.05) ({ x: dx, z: dz } = hacia(p.f)); else { dx /= l; dz /= l; }
+  p.f = rumbo(dx, dz); p.gol += 1; p.w.v = who; if (!tirado(p, t)) { clava(s, p, t); mueve(s, p, dx * Math.min(IMAN, Math.max(0, l - CUERPO * 2)), dz * Math.min(IMAN, Math.max(0, l - CUERPO * 2))); }
+  const x1 = (entreDos ? v.k.x1 : o.x) + dx * EMPUJE * (entreDos ? 0.6 : 1), z1 = (entreDos ? v.k.z1 : o.z) + dz * EMPUJE * (entreDos ? 0.6 : 1), m = Math.min(1, s.r / Math.hypot(x1, z1)), a = entreDos ? v.k.a : t;
+  v.k = { x0: corta(o.x), z0: corta(o.z), x1: corta(x1 * m), z1: corta(z1 * m), a, u: a + MAREO, by: i }; v.x = v.k.x1; v.z = v.k.z1; v.t = v.k.u; v.inm = v.k.u + INMUNE;
+  di(s, { h: "pega", key: `h${i}.${q}`, i, j: who, t, x: corta(o.x), z: corta(o.z) });
+}
+/** Los golpes al aire que siguen vivos: si alguien se cruza, le dan. */
+function sigue(s, t) { s.players.forEach((p, i) => { if (!p.w || p.w.v >= 0 || t > p.w.a + ACTIVO || !vivo(p) || tirado(p, t)) return; const who = alcance(s, i, t); if (who >= 0) dale(s, i, who, t, p.w.q); }); }
 
 // ---------- La cuenta ----------
 /** Un paso: nadie se encima. El que camina se detiene casi todo; el que está parado cede un poquito. */
@@ -114,11 +134,11 @@ function pasa(s, t) {
     if (l < 0.001) { const h = hacia((i * 7 + j * 3) % RUMBOS); dx = h.x; dz = h.z; } else { dx /= l; dz /= l; }
     const wa = a.d >= 0 && t > a.t ? 1 : CEDE, wb = b.d >= 0 && t > b.t ? 1 : CEDE, sep = Math.min(CUERPO * 2 - l, SEPARA), ka = (sep * wa) / (wa + wb), kb = sep - ka; clava(s, a, t); clava(s, b, t); mueve(s, a, -dx * ka, -dz * ka); mueve(s, b, dx * kb, dz * kb);
   }
-  if (s.hechos.length) s.hechos = s.hechos.filter((h) => h.t > t - BORRA);
+  sigue(s, t); if (s.hechos.length) s.hechos = s.hechos.filter((h) => h.t > t - BORRA);
 }
 function mueve(s, p, dx, dz) { const x = p.x + dx, z = p.z + dz, l = Math.hypot(x, z), m = l > s.r ? s.r / l : 1; p.x = x * m; p.z = z * m; }
 /** Lo de una persona, a su hora. */
-function hace(s, m) { const p = s.players[m.i]; if (!vivo(p)) return; if (m.d !== p.d) { clava(s, p, m.t); p.d = m.d; } if (m.d >= 0) p.f = m.d; if (m.g) pega(s, m.i, m.t, m.q); }
+function hace(s, m) { const p = s.players[m.i]; if (!vivo(p)) return; if (m.d !== p.d) { clava(s, p, m.t); p.d = m.d; } if (m.d >= 0) p.f = m.d; if (m.g) pega(s, m.i, m.t, m.q, m.v); }
 /** Avanza el juego hasta esa hora con lo que mandó cada quien. Nunca pasa del clic. */
 export function cuenta(s, hasta) {
   const fin = s.clic ?? s.until;
@@ -136,7 +156,7 @@ export function move(s, seat, data, now) {
   const p = s.players[seat]; if (!p || s.phase !== "play" || !vivo(p) || now < s.wait - 400 || now >= (s.clic ?? s.until) + GRACIA) return false;
   if (!Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000 || !Number.isInteger(data.d) || data.d < -1 || data.d >= RUMBOS) return false;
   cuenta(s, now - GRACIA); const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > (s.clic ?? s.until) || s.cola.length > 200) return false;
-  p.q = data.q; forma(s, { i: seat, q: data.q, t, d: data.d, ...(data.g === 1 ? { g: 1 } : {}) }); s.jugado = true; return true;
+  p.q = data.q; forma(s, { i: seat, q: data.q, t, d: data.d, ...(data.g === 1 ? { g: 1, ...(Number.isInteger(data.v) && s.players[data.v] ? { v: data.v } : {}) } : {}) }); s.jugado = true; return true;
 }
 /** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. */
 export const ligero = (s, seat, data) => { const m = s.cola.findLast((q) => q.i === seat && q.q === data.q); return m ? { m } : null; };

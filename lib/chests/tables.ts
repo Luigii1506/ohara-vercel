@@ -8,7 +8,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, hasKamikaze, isTableGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, hasKamikaze, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
@@ -51,7 +51,7 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" ? options[game] : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "mueca" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
   const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
   return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}) }, auto: options.dice.auto };
@@ -314,9 +314,11 @@ export async function finishTable(id: number, present: string[], places: RoomPla
     if (table.status !== "DONE") {
       // Quien entró a la sala pero no estuvo en la partida no ocupa lugar y recupera su ficha.
       const played = places.filter((p) => !p.out);
+      // De parejas: los dos que ganan son 1.º y los otros dos, 2.º.
+      const above = (place: number) => (isTeamGame(gameOf(table.game)) ? new Set(played.flatMap((p) => (p.place < place ? [p.place] : []))).size : played.filter((p) => p.place < place).length);
       const seats = readSeats(table.seats).map((s) => {
         const mine = played.find((p) => present[p.seat] === s.k);
-        return { ...s, place: mine ? 1 + played.filter((p) => p.place < mine.place).length : null, score: mine?.score ?? 0 };
+        return { ...s, place: mine ? 1 + above(mine.place) : null, score: mine?.score ?? 0 };
       });
       const absent = seats.flatMap((s) => (s.playId && places.some((p) => p.out && present[p.seat] === s.k) ? [s.playId] : []));
       const mine = await tx.gameTable.updateMany({ where: { id, status: "PLAYING" }, data: { status: "DONE", endedAt: now, seats: json(seats) } });
@@ -361,9 +363,20 @@ export async function finishSolo(playId: number) {
   return done;
 }
 
-/** Los premios de la mesa son del primer lugar. */
+/** Los premios de la mesa son del primer lugar. En los de parejas, uno para cada quien: el primero que se puso es del primero de los dos. */
 async function givePrizes(tx: Prisma.TransactionClient, tableId: number) {
-  const winner = await tx.chestPlay.findFirst({ where: { tableId, place: 1, voidedAt: null }, select: { id: true, customerId: true } });
+  const winners = await tx.chestPlay.findMany({ where: { tableId, place: 1, voidedAt: null }, select: { id: true, customerId: true, game: true } });
+  const [winner] = winners;
+  if (winners.length > 1 && isTeamGame(gameOf(winner.game))) {
+    const [table, prizes] = [await tx.gameTable.findUniqueOrThrow({ where: { id: tableId }, select: { seats: true } }), await tx.gamePrize.findMany({ where: { tableId, status: { in: ["HELD", "WON"] } }, orderBy: { id: "asc" }, select: { id: true, status: true, playId: true } })];
+    const has = readSeats(table.seats).flatMap((s) => winners.filter((w) => w.id === s.playId)).map((play) => ({ play, prizes: prizes.filter((p) => p.playId === play.id).length }));
+    for (const prize of prizes.filter((p) => p.status === "HELD")) {
+      const next = has.reduce((a, b) => (b.prizes < a.prizes ? b : a));
+      await tx.gamePrize.update({ where: { id: prize.id }, data: { status: "WON", playId: next.play.id, customerId: next.play.customerId, wonAt: new Date() } });
+      next.prizes += 1;
+    }
+    return;
+  }
   await tx.gamePrize.updateMany({
     where: { tableId, status: "HELD" },
     data: winner ? { status: "WON", playId: winner.id, customerId: winner.customerId, wonAt: new Date() } : { status: "AVAILABLE", tableId: null },

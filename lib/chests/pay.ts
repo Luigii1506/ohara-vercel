@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { award } from "@/lib/berries";
-import { FICHA_SOURCES, GAMES, berriesFor, gameOf, isTableGame, readBerries } from "@/lib/chests/rules";
+import { FICHA_SOURCES, GAMES, berriesFor, gameOf, isTableGame, placeText, readBerries } from "@/lib/chests/rules";
 
 /**
  * Berries por jugar (dueño 2026-12-25). Llegan al saldo AL INSTANTE de terminar, sin reclamar, y una sola vez por partida; la
@@ -27,7 +27,7 @@ export async function payPlays(ids?: number[]) {
     const list = isTableGame(game) || own?.length ? own : prices[game];
     const amount = berriesFor(game, list ?? [], play);
     const name = GAMES[game].name.es;
-    if (amount > 0) await award(play.customerId, { amount, kind: "game", sourceKey: `game:${play.id}`, label: play.place ? `«${name}»: ${play.place}.º lugar` : `Jugaste «${name}»` });
+    if (amount > 0) await award(play.customerId, { amount, kind: "game", sourceKey: `game:${play.id}`, label: play.place ? `«${name}»: ${placeText(game, play.place).es.toLowerCase()}` : `Jugaste «${name}»` });
     await prisma.chestPlay.updateMany({ where: { id: play.id, berries: null }, data: { berries: amount } });
   }
 }

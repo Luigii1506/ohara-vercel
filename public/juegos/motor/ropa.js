@@ -401,6 +401,45 @@ export const PIEZAS = [
   { id: "spandam_mascara", ranura: "nariz", es: "Máscara de cuero", en: "Leather face brace", tipo: "codigo", hueso: "head" },
   P("spandam_saco", "abrigo", "Saco morado de Spandam", "Spandam's purple coat", { malla: "garp_capa", tono: "#8d74bd" }),
   P("spandam_pantalon", "piernas", "Pantalón gris", "Grey pants", { malla: "garp_pantalon", tono: "#9a94ad" }),
+  // Mr. 2 Bon Clay (La cara de Mr. 2)
+  { id: "pelo_mr2", ranura: "pelo", es: "Pelo negro de bailarín", en: "Dancer's black hair", tipo: "codigo", hueso: "head" },
+  {
+    id: "mr2_cara", ranura: "cara", es: "Maquillaje de Mr. 2", en: "Mr. 2's makeup", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts, cierra) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); if (cierra) g.closePath(); }, arco = (x, y, w, h, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [x + (t - 0.5) * 2 * w, y + h * (1 - (2 * t - 1) ** 2)]; }); g.lineCap = g.lineJoin = "round";
+      for (const s of [-1, 1]) {
+        if (cara !== "stars" && cara !== "ouch") { path([...arco(s * 0.455, 0.27, 0.21, 0.2), ...arco(s * 0.455, 0.27, 0.15, 0.05).reverse()], true); g.fillStyle = "#38b6e0"; g.fill(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); for (const [a, b] of [[0.18, 0.33], [0.22, 0.24], [0.2, 0.14]]) { path([[s * (0.455 + a - 0.06), b - 0.03], [s * (0.455 + a + 0.09), b + 0.07]]); g.lineWidth = 7; g.stroke(); } }
+        path([[s * 0.26, 0.55], [s * 0.46, 0.66], [s * 0.68, 0.58]]); g.strokeStyle = ink; g.lineWidth = 8; g.stroke();
+      }
+      if (cara === "cat") { path(arco(0, -0.36, 0.17, -0.13)); g.strokeStyle = "#e8326e"; g.lineWidth = 15; g.stroke(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); }
+      else if (cara !== "ouch" && cara !== "cry") { const w = cara === "happy" || cara === "stars" ? 0.33 : 0.31; for (const dy of [0]) { path([[-w, -0.31 + dy], [-w * 0.55, -0.225], [-0.05, -0.25], [0, -0.262], [0.05, -0.25], [w * 0.55, -0.225], [w, -0.31], [w * 0.5, -0.335], [0, -0.34], [-w * 0.5, -0.335]], true); g.fillStyle = "#ff3f7f"; g.fill(); g.strokeStyle = ink; g.lineWidth = 3.5; g.stroke(); } }
+      g.fillStyle = "#7b8198"; for (let i = 0; i < 13; i++) { const x = (i - 6) * 0.085, y = -0.885 + 0.012 * Math.abs(i - 6) + (i % 2) * 0.035; const [a, b] = on(x, y); g.beginPath(); g.arc(a, b, 2.1, 0, 7); g.fill(); } // la barba rasurada
+    },
+  },
+  P("mr2_abrigo", "abrigo", "Abrigo rosa de Mr. 2", "Mr. 2's pink coat", { malla: "garp_capa", tono: "#ff8fc0" }),
+  { id: "mr2_cisnes", ranura: "cuello", es: "Los dos cisnes", en: "The two swans", tipo: "codigo", hueso: "chest" },
+  { id: "mr2_tutu", ranura: "piernas", es: "Tutú de ballet", en: "Ballet tutu", tipo: "codigo", hueso: "spine" },
+  { id: "bailarina_tutu", ranura: "piernas", es: "Tutú de tu color", en: "Tutu in your color", tipo: "codigo", hueso: "spine" },
+  { id: "mr2_zapatillas", ranura: "pies", es: "Zapatillas de ballet", en: "Ballet slippers", tipo: "codigo", partes: [{ id: "mr2_zapatillaL", hueso: "footL" }, { id: "mr2_zapatillaR", hueso: "footR" }] },
+  // Sanji
+  { id: "pelo_sanji", ranura: "pelo", es: "Pelo rubio de lado", en: "Side-swept blond hair", tipo: "codigo", hueso: "head" },
+  { id: "sanji_cigarro", ranura: "nariz", es: "Cigarro", en: "Cigarette", tipo: "codigo", hueso: "head" },
+  { id: "sanji_corbata", ranura: "cuello", es: "Corbata negra", en: "Black tie", tipo: "codigo", hueso: "chest" },
+  P("sanji_saco", "abrigo", "Traje negro", "Black suit", { malla: "garp_capa", tono: "#4a4560" }),
+  {
+    id: "sanji_ceja", ranura: "cara", es: "Ceja en espiral", en: "Swirly eyebrow", tipo: "dibujo",
+    dibuja(g, on, cara) { // la ceja que se enrosca y su barbita
+      const susto = cara === "ouch" || cara === "cry" ? 0.05 : 0; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#a8680f"; g.lineWidth = 9;
+      g.beginPath(); for (let i = 0; i <= 10; i++) g.lineTo(...on(-0.17 - i * 0.038, 0.38 + susto + Math.sin((i / 10) * 1.9) * 0.075)); for (let i = 0; i <= 30; i++) { const a = 1.35 - (i / 30) * 9.4, r = 0.115 * (1 - (i / 30) * 0.82); g.lineTo(...on(-0.6 - Math.cos(a) * r, 0.335 + susto + Math.sin(a) * r)); } g.stroke();
+      g.fillStyle = "#e0a93a"; g.beginPath(); [[-0.09, -0.74], [0.09, -0.74], [0.05, -0.88], [0, -0.96], [-0.05, -0.88]].forEach((p) => g.lineTo(...on(...p))); g.closePath(); g.fill();
+    },
+  },
+  // Cocineros del Baratie
+  { id: "cocinero_gorro", ranura: "cabeza", es: "Gorro de chef", en: "Chef hat", tipo: "codigo", hueso: "head" },
+  { id: "cocinero_filipina", ranura: "cuello", es: "Pañuelo de chef", en: "Chef neckerchief", tipo: "codigo", hueso: "chest" },
+  { id: "cocinero_punos", ranura: "cadera", es: "Puños de color", en: "Colored cuffs", tipo: "codigo", partes: [{ id: "cocinero_puno", hueso: "foreL" }, { id: "cocinero_puno_d", hueso: "foreR" }] },
+  { id: "cocinero_mandil", ranura: "cintura", es: "Mandil", en: "Apron", tipo: "codigo", hueso: "spine" },
+  P("cocinero_pantalon", "piernas", "Pantalón de cocina", "Kitchen pants", { malla: "garp_pantalon", tono: "#8b93ad" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -446,6 +485,10 @@ export const TRAJES = {
   spandam: { es: "Spandam", en: "Spandam", ropa: ["pelo_spandam", "spandam_mascara", "garp_traje", "spandam_saco", "garp_cinturon", "spandam_pantalon", "botas_negras"] },
   novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
+  mr2: { es: "Mr. 2 Bon Clay", en: "Mr. 2 Bon Clay", ropa: ["pelo_mr2", "mr2_cara", "buggy_camisa", "mr2_abrigo", "mr2_cisnes", "mr2_tutu", "mr2_zapatillas"] }, // con la camisa en celeste (color #59bdea)
+  bailarina: { es: "Bailarina de Mr. 2", en: "Mr. 2's dancer", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "bailarina_tutu", "mr2_zapatillas"] },
+  sanji: { es: "Sanji", en: "Sanji", ropa: ["pelo_sanji", "sanji_ceja", "sanji_cigarro", "buggy_camisa", "sanji_saco", "sanji_corbata", "lucci_pantalon", "botas_negras"] }, // la camisa de rayas en azul (color #2f7fe0)
+  cocinero: { es: "Cocinero del Baratie", en: "Baratie cook", ropa: ["pelo_pintor", "cocinero_gorro", "cocinero_filipina", "cocinero_punos", "cocinero_mandil", "cocinero_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

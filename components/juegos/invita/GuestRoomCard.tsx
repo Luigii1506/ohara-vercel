@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Eye, Loader2, Pause, Play, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { Check, Copy, Eye, Loader2, Pause, Play, Plus, RotateCcw, Shuffle, SlidersHorizontal, X } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { levelName } from "@/components/juegos/GameShowcase";
 import { Avatar } from "@/components/juegos/NameEntry";
@@ -9,7 +9,7 @@ import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
 import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAMES, SEAT_COLORS, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isTeamGame, placeText, seatColor, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -59,7 +59,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
   const here = guests.filter((s) => s.state === "ready").length;
   const count = here + (room.plays ? 1 : 0);
   const people = room.seats.map((s) => s.customerId);
-  const winner = room.seats.find((s) => s.place === 1);
+  const winners = room.seats.filter((s) => s.place === 1).map((s) => s.name);
   const set = (body: Record<string, unknown>) => act({ op: "set", game: room.game, level: room.level, ...body });
 
   const start = async () => {
@@ -112,7 +112,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
           </IconButton>
         ) : null}
       </div>
-      {room.status === "DONE" ? <p className="font-oh-display text-2xl text-oh-heading">{winner ? tx(`Ganó ${winner.name}`, `${winner.name} won`) : tx("Nadie ganó", "Nobody won")}</p> : null}
+      {room.status === "DONE" ? <p className="font-oh-display text-2xl text-oh-heading">{winners.length > 1 ? tx(`Ganaron ${winners.join(" y ")}`, `${winners.join(" and ")} won`) : winners.length ? tx(`Ganó ${winners[0]}`, `${winners[0]} won`) : tx("Nadie ganó", "Nobody won")}</p> : null}
       <ul className="flex flex-col divide-y divide-oh-border border-y border-oh-border">
         {room.seats.map((s) => (
           <SeatRow key={s.customerId} seat={s} room={room} disabled={busy || starting} onRemove={room.seats.length > 1 && guests.length > (s.me ? 0 : 1) ? () => void set({ id: room.id, people: people.filter((id) => id !== s.customerId) }) : null} />
@@ -128,6 +128,12 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
           </li>
         ) : null}
       </ul>
+      {room.status === "WAITING" && isTeamGame(room.game) && room.seats.length > 2 ? (
+        <Button variant="secondary" disabled={busy || starting} onClick={() => void act({ op: "teams", id: room.id })}>
+          <Shuffle className="h-4 w-4" aria-hidden />
+          {tx("Cambiar parejas", "Change teams")}
+        </Button>
+      ) : null}
       {room.obs ? <ObsToggle key={room.id} room={room} obs={room.obs} onChange={(on) => act({ op: "obs", id: room.id, on })} /> : null}
       {error || room.error ? (
         <p role="alert" className="text-sm font-medium text-oh-live">
@@ -199,15 +205,16 @@ function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRo
           : { tone: "neutral" as const, text: tx("No ha llegado", "Not here yet") };
   return (
     <li className="flex min-h-[64px] items-center gap-3 py-2">
-      <Avatar name={seat.name} src={seat.avatarUrl} className="h-10 w-10 ring-2 ring-offset-2 ring-offset-oh-surface [--tw-ring-color:var(--lugar)]" style={{ "--lugar": SEAT_COLORS[seat.color] } as React.CSSProperties} />
+      <Avatar name={seat.name} src={seat.avatarUrl} className="h-10 w-10 ring-2 ring-offset-2 ring-offset-oh-surface [--tw-ring-color:var(--lugar)]" style={{ "--lugar": seatColor(seat) } as React.CSSProperties} />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="max-w-full truncate text-[15px] font-semibold text-oh-heading">
           {seat.name}
           {seat.me ? <span className="font-normal text-oh-subtle"> · {tx("tú", "you")}</span> : null}
         </span>
         {status && room.status !== "DONE" ? <Badge tone={status.tone}>{status.text}</Badge> : null}
+        {seat.team == null ? null : <span className="text-[13px] text-oh-subtle">{TEAMS[seat.team].name[lang]}</span>}
       </div>
-      {room.status === "DONE" && seat.place ? <span className="font-oh-display text-xl tabular-nums text-oh-heading">{tx(`${seat.place}.º`, `#${seat.place}`)}</span> : null}
+      {room.status === "DONE" && seat.place ? <span className="font-oh-display text-xl tabular-nums text-oh-heading">{isTeamGame(room.game) ? (seat.place === 1 ? tx("Ganó", "Won") : null) : tx(`${seat.place}.º`, `#${seat.place}`)}</span> : null}
       {waiting && !seat.me && seat.state === "none" ? (
         <Button variant="secondary" size="sm" className="h-10" onClick={() => void copy()}>
           {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}

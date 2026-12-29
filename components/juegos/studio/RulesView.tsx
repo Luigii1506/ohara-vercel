@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, demoHref, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -212,7 +212,7 @@ export function RulesView({ game }: { game: GameKey }) {
                 <>
                   {start}
                   <p className="text-sm text-st-text">
-                    Un fotógrafo de la Marina le apunta a un blanco pintado en la plaza de Loguetown. Grita «¡Fuego!» y dispara un momentito después, nunca al mismo tiempo. Cada quien cuenta según dónde quedó parado: 5 en el centro (solo cabe una persona), 2 en medio y 1 en la orilla. Se pueden empujar cada 2 segundos; quien está tirado cuando dispara no cuenta. Después de cada foto el blanco cambia de lugar. Son 7 fotos y la última vale doble. Dura 1 minuto y medio.
+                    Un fotógrafo de la Marina le apunta a un blanco pintado en la plaza de Loguetown. Grita «¡Fuego!» y dispara un momentito después, nunca al mismo tiempo. Cada quien cuenta según dónde quedó parado: 5 en el centro (solo cabe una persona), 2 en medio y 1 en la orilla. Se pueden empujar todo lo que quieran; quien está tirado cuando dispara no cuenta. Después de cada foto el blanco cambia de lugar. Son 7 fotos y la última vale doble. Dura 1 minuto y medio.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> el marcador es el resultado. Después de cada foto sale el cartel de «SE BUSCA» con quien quedó más al centro. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos se pierden esa foto y regresan en la siguiente con sus puntos. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una foto más solo entre ellos y gana quien quede más cerca del centro.
@@ -226,6 +226,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Gana quien haga más estatuas</b> cuando le toque ser Hancock; si empatan, quien usó menos miradas. <b className="font-semibold text-st-text">Si siguen empatados en primer lugar:</b> la verdadera Hancock voltea al azar y gana quien no se haga de piedra. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los de piedra regresan en el siguiente turno. Quien no toca nada cuenta como piedra. Con 2 personas, cada quien es Hancock dos veces. No tiene kamikaze.
+                  </p>
+                </>
+              ) : game === "mueca" ? (
+                <>
+                  <Choice label="¿Cuántas caras?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((caras) => (
+                      <Option
+                        key={caras}
+                        active={settings.options.mueca.caras === caras}
+                        title={caras === 1 ? "Una sola" : `${caras} caras`}
+                        hint={caras === 1 ? "Todo o nada. Menos de 1 minuto." : caras === 2 ? "Como 1 minuto y medio." : "Cada una más jalada que la anterior. Poco más de 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, mueca: { caras } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En el teatro de su barco cisne, Ohara chan de Mr. 2 copia a alguien y hace una mueca. Todos traen la misma cara, de hule, y la jalan con el dedo (o el mouse) para que quede igual: frente, ojos, nariz, boca, cachetes y barbilla. Lo jalado se queda donde lo sueltan y «Soltar» la regresa como estaba. Todos juegan a la vez y cada quien ve cómo van los demás.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> cada cara se califica del 0 al 100 según qué tanto se parece a la de Mr. 2, y quien no jala nada saca 0. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una cara más de 15 segundos solo entre ellos. <b className="font-semibold text-st-text">Nadie queda fuera</b> y no tiene kamikaze.
                   </p>
                 </>
               ) : game === "plaga" ? (
@@ -384,6 +405,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Cinco manotazos</b> y pierdes la ronda; al minuto la pierde quien lleve más. <b className="font-semibold text-st-text">Si nadie se anima,</b> Robin se aburre y les pega a los dos. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono.
                   </p>
                 </>
+              ) : game === "corte" ? (
+                <>
+                  <p className="text-sm text-st-text">
+                    Son 2 contra 2 en el Baratie. Cada pareja tiene la misma carne y un cuchillo larguísimo: uno mueve la punta de cerca y el otro la de lejos, y a los 10 segundos se corta donde quedó. Son 3 cortes; al final salen los platos, uno por uno, y se ve cuánto pesó cada mitad. Dura menos de 2 minutos.
+                  </p>
+                  {start}
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Cada corte lo gana</b> la pareja que quedó más cerca de 50 y 50. <b className="font-semibold text-st-text">Si van iguales después de los 3:</b> una carne más. <b className="font-semibold text-st-text">Las parejas:</b> los lugares 1 y 2 son el equipo rojo y el 3 y 4 el azul; en la Sala, «Cambiar parejas» las arma de otra forma. <b className="font-semibold text-st-text">Si son menos de 4,</b> la computadora completa; también ayuda a quien se salga. <b className="font-semibold text-st-text">Ganan los dos:</b> Berries para cada quien y, si pones 2 premios, uno para cada uno. No tiene kamikaze.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (
@@ -424,7 +455,7 @@ export function RulesView({ game }: { game: GameKey }) {
             <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{isTableGame(game) ? `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}. No guarda nada.` : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? `${isTeamGame(game) ? "Tu pareja y los otros dos juegan solos" : `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}`}. No guarda nada.` : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>
@@ -495,8 +526,8 @@ function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: 
 function Berries({ game, settings, save }: { game: GameKey; settings: ChestSettings; save: Save }) {
   const [draft, setDraft] = useState(settings.berries[game]);
   const table = isTableGame(game);
-  const labels = table ? draft.map((_, i) => `${i + 1}.º lugar`) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
-  const how = table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
+  const labels = table ? berryLabels(game, draft.length) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
+  const how = isTeamGame(game) ? "Ganan los dos de la pareja." : table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
   useLater(draft.join(), settings.berries[game].join(), () => void save({ berries: { ...settings.berries, [game]: draft } }));
   return (
     <StudioCard>

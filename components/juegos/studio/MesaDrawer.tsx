@@ -305,6 +305,7 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
       ) : null}
       {game === "puente" ? three("Puentes para ganar", options.puente.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "kaido" ? three("Robos para ganar", options.kaido.gana, String, (gana) => setOwn({ gana })) : null}
+      {game === "mueca" ? three("Cuántas caras", options.mueca.caras, String, (caras) => setOwn({ caras })) : null}
       {game === "bombas" ? three("Rondas para ganar", options.bombas.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "coliseo" ? three("Rondas para ganar", options.coliseo.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "espadas" ? three("Rondas para ganar", options.espadas.gana, String, (gana) => setOwn({ gana })) : null}

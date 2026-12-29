@@ -228,6 +228,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien haga más estatuas</b> cuando le toque ser Hancock; si empatan, quien usó menos miradas. <b className="font-semibold text-st-text">Si siguen empatados en primer lugar:</b> la verdadera Hancock voltea al azar y gana quien no se haga de piedra. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los de piedra regresan en el siguiente turno. Quien no toca nada cuenta como piedra. Con 2 personas, cada quien es Hancock dos veces. No tiene kamikaze.
                   </p>
                 </>
+              ) : game === "mueca" ? (
+                <>
+                  <Choice label="¿Cuántas caras?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((caras) => (
+                      <Option
+                        key={caras}
+                        active={settings.options.mueca.caras === caras}
+                        title={caras === 1 ? "Una sola" : `${caras} caras`}
+                        hint={caras === 1 ? "Todo o nada. Menos de 1 minuto." : caras === 2 ? "Como 1 minuto y medio." : "Cada una más jalada que la anterior. Poco más de 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, mueca: { caras } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En el teatro de su barco cisne, Ohara chan de Mr. 2 copia a alguien y hace una mueca. Todos traen la misma cara, de hule, y la jalan con el dedo (o el mouse) para que quede igual: frente, ojos, nariz, boca, cachetes y barbilla. Lo jalado se queda donde lo sueltan y «Soltar» la regresa como estaba. Todos juegan a la vez y cada quien ve cómo van los demás.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> cada cara se califica del 0 al 100 según qué tanto se parece a la de Mr. 2, y quien no jala nada saca 0. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una cara más de 15 segundos solo entre ellos. <b className="font-semibold text-st-text">Nadie queda fuera</b> y no tiene kamikaze.
+                  </p>
+                </>
               ) : game === "plaga" ? (
                 <>
                   {start}

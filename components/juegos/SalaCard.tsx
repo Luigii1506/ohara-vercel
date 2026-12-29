@@ -16,7 +16,7 @@ const box = "flex flex-col gap-4 rounded-oh-card border p-5 shadow-oh-card md:p-
 /** Lo suyo en la sala, en una frase: le toca, qué mesa le toca, su lugar en la fila o qué hacer. */
 export function SalaCard({ sala }: { sala: MySala }) {
   const { tx, lang } = useI18n();
-  const { table, soon, next, ahead, fichas } = sala;
+  const { table, soon, soonInvited, next, ahead, fichas } = sala;
   if (table)
     return (
       <section className={cn(box, "border-oh-gold bg-oh-gold-soft")} aria-live="polite">
@@ -34,7 +34,10 @@ export function SalaCard({ sala }: { sala: MySala }) {
       </section>
     );
   const [title, text] = soon
-    ? [tx("¡Te toca!", "Your turn!"), tx(`«${GAMES[soon].name.es}» se abre aquí solo en cuanto Ohara lo empiece.`, `“${GAMES[soon].name.en}” opens right here as soon as Ohara starts it.`)]
+    ? [
+        soonInvited ? tx("Ohara te invitó a jugar", "Ohara invited you to play") : tx("¡Te toca!", "Your turn!"),
+        tx(`«${GAMES[soon].name.es}» se abre aquí solo en cuanto Ohara lo empiece.`, `“${GAMES[soon].name.en}” opens right here as soon as Ohara starts it.`) + (soonInvited ? tx(" Gratis, no usa fichas.", " Free, no tickets needed.") : ""),
+      ]
     : next
       ? [tx(`Te toca en la Mesa ${next.number}`, `You’re at Table ${next.number}`), tx(`«${GAMES[next.game].name.es}». Quédate en esta página: entras solo.`, `“${GAMES[next.game].name.en}”. Stay on this page: you’ll go in automatically.`)]
       : ahead !== null && sala.open

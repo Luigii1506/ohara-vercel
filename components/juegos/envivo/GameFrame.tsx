@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
  * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
  * public/juegos/motor/botonera.js).
  */
-export function GameFrame({ href, live: onAir, onClose }: { href: string; live: boolean; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
+export function GameFrame({ href, live: onAir, watching, onClose }: { href: string; live: boolean; /** Solo la está viendo (la sala privada del admin): lleva su propia barra para salirse, que el juego no trae. */ watching: boolean; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
   const { tx } = useI18n();
   const { habla, oigo, quiero } = useLive();
   const listening = quiero && oigo !== "toca";
@@ -61,7 +61,7 @@ export function GameFrame({ href, live: onAir, onClose }: { href: string; live: 
     if (!page) return;
     // Se salió del juego por su cuenta: aquí ya está /juegos.
     if (!/^\/juegos\/[a-z]+\/(index\.html)?$/.test(page.location.pathname)) return close.current(false);
-    if (onAir) page.document.documentElement.style.setProperty("--sat", "0px");
+    if (onAir || watching) page.document.documentElement.style.setProperty("--sat", "0px");
     // «Volver a Ohara», «Salir»: cierran esto en vez de abrir la web adentro.
     page.document.addEventListener(
       "click",
@@ -84,7 +84,19 @@ export function GameFrame({ href, live: onAir, onClose }: { href: string; live: 
   return createPortal(
     <div className="fixed inset-0 z-[9000] flex h-[100dvh] flex-col bg-[#0d2340] font-oh-sans text-white lg:flex-row-reverse" role="dialog" aria-modal="true" aria-label={tx("Juego", "Game")}>
       {onAir ? <LiveBar /> : null}
-      <iframe ref={frame} src={href} title={tx("Juego de Ohara chan", "Ohara chan’s game")} allow="autoplay; fullscreen; screen-wake-lock; vibrate" onLoad={loaded} className="min-h-0 w-full min-w-0 flex-1 border-0" />
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+        {watching ? (
+          <div className={cn("shrink-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]", !onAir && "pt-[env(safe-area-inset-top)]")}>
+            <div className="flex h-[54px] items-center justify-between gap-3">
+              <span className="truncate text-[15px] font-semibold">{tx("Viendo la partida", "Watching the game")}</span>
+              <button type="button" onClick={() => close.current(false)} className="oh-press h-10 shrink-0 rounded-oh-control bg-white/10 px-4 text-sm font-bold">
+                {tx("Salir", "Exit")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        <iframe ref={frame} src={href} title={tx("Juego de Ohara chan", "Ohara chan’s game")} allow="autoplay; fullscreen; screen-wake-lock; vibrate" onLoad={loaded} className="min-h-0 w-full min-w-0 flex-1 border-0" />
+      </div>
     </div>,
     document.body,
   );

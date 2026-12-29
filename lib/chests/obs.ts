@@ -73,6 +73,8 @@ function showOf(table: { id: number; key: string; game: string; seats: unknown }
   return seat?.playId ? { playId: seat.playId, tableId: null, watch: null, game, name: seat.name } : null;
 }
 
+const sameShow = (a: Pick<Show, "playId" | "tableId"> | null, b: Show | null) => Boolean(a && b && a.playId === b.playId && a.tableId === b.tableId);
+
 /** Pone en OBS lo que toca según la sala. */
 export async function syncObs() {
   const overlay = getLiveOverlayToken();
@@ -80,12 +82,12 @@ export async function syncObs() {
   const { onAir, visible, shownAt } = await readScene(overlay);
   const open = await prisma.gameTable.findMany({ where: { OR: [...(onAir.follow ? [STREAM_TABLES] : []), OBS_GUESTS], status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "asc" } });
   if (!onAir.follow && !open.length) return onAir.hold && visible ? save(overlay, () => NOTHING) : undefined;
-  const is = (show: Show) => visible && onAir.playId === show.playId && onAir.tableId === show.tableId;
+  const is = (show: Show) => visible && sameShow(onAir, show);
   // Una del live y una privada pueden jugarse a la vez: la que ya está en pantalla se queda hasta su podio, y luego entra la otra.
   const all = open.filter((t) => t.status === "PLAYING");
-  const playing = all.find((t) => visible && t.id === onAir.tableId) ?? all[0];
+  const playing = all.find((t) => visible && sameShow(onAir, showOf(t))) ?? all[0];
   const show = playing ? showOf(playing) : null;
-  if (playing && show && !is(show) && visible && !onAir.hold && onAir.tableId && (await onPodium(onAir.tableId, playing.startedAt))) return;
+  if (playing && show && !is(show) && visible && !onAir.hold && (await onPodium(onAir, playing.startedAt))) return;
   if (show) {
     if (!is(show)) await save(overlay, () => ({ visible: true, again: true, hold: false, ...show }));
     else if (onAir.hold) await save(overlay, () => ({ hold: false }));
@@ -99,18 +101,23 @@ export async function syncObs() {
   else if (!soon && visible) await save(overlay, () => NOTHING);
 }
 
+/** De qué mesa es lo que está en pantalla. */
+const airTable = async (onAir: ChestsOnAir) => onAir.tableId ?? (onAir.playId ? ((await prisma.chestPlay.findUnique({ where: { id: onAir.playId }, select: { tableId: true } }))?.tableId ?? null) : null);
+
 /** La que está en pantalla terminó cuando la otra ya se jugaba: se deja acabar su podio. */
-async function onPodium(tableId: number, since: Date | null) {
-  const table = await prisma.gameTable.findUnique({ where: { id: tableId }, select: { status: true, endedAt: true } });
+async function onPodium(onAir: ChestsOnAir, since: Date | null) {
+  const tableId = await airTable(onAir);
+  const table = tableId ? await prisma.gameTable.findUnique({ where: { id: tableId }, select: { status: true, endedAt: true } }) : null;
   return table?.status === "DONE" && Boolean(since && table.endedAt && since < table.endedAt && Date.now() - table.endedAt.getTime() < PODIUM_MS);
 }
 
-/** Quedó «en pantalla» una que ya terminó hace rato: OBS se cerró y nunca avisó. */
+/** Quedó «en pantalla» una que ya terminó hace rato (OBS se cerró y nunca avisó) o de una persona que se canceló sin empezar (nunca va a avisar). */
 async function stuck(onAir: ChestsOnAir, shownAt: string | null) {
   if (!onAir.playId && !onAir.tableId) return true;
+  const play = onAir.playId ? await prisma.chestPlay.findUnique({ where: { id: onAir.playId }, select: { status: true, seenAt: true, voidedAt: true, tableId: true } }) : null;
+  if (play && (play.voidedAt || (play.status === "READY" && !play.tableId))) return true;
   if (shownAt && Date.now() - Date.parse(shownAt) < 5 * 60_000) return false;
   if (onAir.tableId) return !(await prisma.gameTable.count({ where: { id: onAir.tableId, status: { in: ["WAITING", "PLAYING"] } } }));
-  const play = await prisma.chestPlay.findUnique({ where: { id: onAir.playId! }, select: { status: true, seenAt: true } });
   return !play || (play.status !== "READY" && !isPlayingNow(play));
 }
 
@@ -127,15 +134,15 @@ export async function guestOnObs(where: Prisma.GameTableWhereInput, on: boolean)
   if (!table) throw new ChestError("Esa partida ya terminó.");
   const show = showOf(table);
   if (on && show && table.status === "PLAYING") await save(overlay, () => ({ visible: true, again: true, hold: false, ...show }));
-  else if (!on) await save(overlay, (now) => (now.onAir.tableId === table.id ? NOTHING : null));
+  else if (!on) await save(overlay, (now) => (sameShow(now.onAir, show) ? NOTHING : null));
   await syncObs();
 }
 /** ¿La mesa se está viendo, y hay un OBS abierto? null = no hay overlay configurado. */
-export async function obsOf(tableId: number) {
+export async function obsOf(table: Parameters<typeof showOf>[0]) {
   const overlay = getLiveOverlayToken();
   if (!overlay) return null;
   const [air, row] = await Promise.all([chestsOnAir(), prisma.liveOverlayState.findUnique({ where: { token: overlay }, select: { mainSeenAt: true } })]);
-  return { showing: air?.tableId === tableId, open: Boolean(row?.mainSeenAt && Date.now() - row.mainSeenAt.getTime() < OBS_OPEN_MS) };
+  return { showing: sameShow(air, showOf(table)), open: Boolean(row?.mainSeenAt && Date.now() - row.mainSeenAt.getTime() < OBS_OPEN_MS) };
 }
 
 /** El overlay de OBS terminó de enseñar la que apareció en `shownAt`. */
@@ -150,7 +157,8 @@ export async function setChestsOnAir(input: { playId?: unknown; tableId?: unknow
   if (input.playId === null) {
     // Una privada que se quita ya no regresa sola.
     const { onAir } = await readScene(overlay);
-    if (onAir.tableId) await markGuest({ id: onAir.tableId, mode: GUEST_MODE }, false);
+    const tableId = await airTable(onAir);
+    if (tableId) await markGuest({ id: tableId, mode: GUEST_MODE }, false);
     await save(overlay, () => NOTHING);
   } else if (input.playId !== undefined) {
     const play = await prisma.chestPlay.findFirst({ where: { id: Math.floor(Number(input.playId)) || 0, voidedAt: null }, select: { id: true, game: true, name: true } });

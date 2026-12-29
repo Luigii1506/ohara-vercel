@@ -1,21 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, SkipForward, SlidersHorizontal, Square, Trophy, X, Zap } from "lucide-react";
+import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Trophy, X, Zap } from "lucide-react";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
 import { LEVELS, chestApi, errorText, fichasLabel, score } from "@/components/juegos/studio/shared";
-import { gameName, keyOf, moves, roomIn, rulesLine, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioAlerts, StudioBadge, StudioBanner, StudioButton, StudioCard, StudioIconButton } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, SALA_URL, SEAT_COLORS, isTableGame } from "@/lib/chests/rules";
+import { GAMES, SALA_URL, TEAMS, isTableGame, isTeamGame, seatColor } from "@/lib/chests/rules";
 import type { MesaView, SalaBoard, Turn } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -194,7 +194,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
         }}
       />
       <PrizePicker
-        title={prize ? `Premio para ${prize.table.status === "DONE" ? "quien ganó" : "el 1.er lugar"} · Mesa ${prize.table.number}` : null}
+        title={prize ? `Premio para ${prize.table.status === "DONE" ? "quien ganó" : isTeamGame(prize.table.game) ? "el equipo ganador" : "el 1.er lugar"} · Mesa ${prize.table.number}` : null}
         stock={prize?.stock ?? []}
         busy={busy}
         onClose={() => setPrize(null)}
@@ -258,6 +258,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
   const playing = table.status === "PLAYING";
   const mesa = isTableGame(table.game);
   const min = game.table?.min ?? 1;
+  const teams = isTeamGame(table.game);
   const ready = table.seats.filter((s) => s.ready).length;
   const late = table.seats.filter((s) => !s.ready);
   const free = Array.from({ length: table.size }, (_, i) => i).filter((i) => !table.seats.some((s) => s.color === i));
@@ -274,7 +275,9 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
           : `${names(late)} se salió: puedes empezar o quitarlo.`
         : late.length
           ? `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
-          : null;
+          : teams && ready < 4
+            ? "Si empiezas así, la computadora completa las parejas."
+            : null;
 
   return (
     <div ref={area.setNodeRef}>
@@ -296,8 +299,10 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
       <div className="flex flex-col gap-3 p-4">
         {table.error ? <StudioBanner tone="danger">{table.error}</StudioBanner> : null}
         <ul className="flex flex-col gap-1">
-          {table.seats.map((seat) => (
-            <SeatRow key={seat.color} seat={seat} spot={spot} color={mesa ? SEAT_COLORS[seat.color] : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)}>
+          {table.seats.map((seat, i) => (
+            <Fragment key={seat.customerId ?? seat.color}>
+            {seat.team !== null && seat.team !== table.seats[i - 1]?.team ? <li className={cn("px-1 text-xs font-medium text-st-subtle", i > 0 && "pt-1.5")}>{TEAMS[seat.team].name.es}</li> : null}
+            <SeatRow seat={seat} spot={spot} color={mesa ? seatColor(seat) : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)}>
               {playing ? (
                 <span className={cn("shrink-0 text-xs", seat.ready ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready ? (mesa ? "En juego" : score(table.game, seat.score)) : "Se salió"}</span>
               ) : (
@@ -307,6 +312,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
                 </span>
               )}
             </SeatRow>
+            </Fragment>
           ))}
           {spot
             ? free.map((i) => (
@@ -360,6 +366,11 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               <SlidersHorizontal className="h-3.5 w-3.5" /> Cambiar mesa
             </StudioButton>
           ) : null}
+          {spot && canSwap(spot) ? (
+            <StudioButton size="sm" disabled={busy} onClick={() => void moves(sala).swap(spot)}>
+              <Shuffle className="h-3.5 w-3.5" /> Cambiar parejas
+            </StudioButton>
+          ) : null}
           {table.watch ? (
             <a href={table.watch} target="_blank" rel="noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-st-sm px-2.5 text-xs font-medium text-st-subtle hover:bg-st-hover hover:text-st-ink", STUDIO_FOCUS)}>
               <Eye className="h-3.5 w-3.5" /> Ver
@@ -367,7 +378,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
           ) : null}
           {table.prizes.length ? null : (
             <StudioButton size="sm" variant="ghost" disabled={busy} onClick={onPrize}>
-              <Gift className="h-3.5 w-3.5" /> {mesa ? "Premio al 1.º" : "Darle un premio"}
+              <Gift className="h-3.5 w-3.5" /> {teams ? "Premio al equipo" : mesa ? "Premio al 1.º" : "Darle un premio"}
             </StudioButton>
           )}
           {playing ? (
@@ -413,6 +424,7 @@ function SeatRow({ seat, spot, color, busy, children, onPerson, onKick }: { seat
 function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boolean; onPerson: (id: number) => void; onPrize: () => void }) {
   const [gone, setGone] = useState(false);
   const winner = table.seats[0];
+  const won = isTeamGame(table.game) ? table.seats.filter((s) => s.place === 1) : [];
   if (gone || !winner) return null;
   const solo = !isTableGame(table.game);
   const odd = table.seats.filter((s) => s.taps === "maquina" || s.taps === "revisar");
@@ -421,11 +433,11 @@ function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boo
       <div className="flex items-center gap-2.5 rounded-st-md border border-st-gold/50 bg-st-gold-soft px-3 py-2">
         <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
         <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
-          <span className="truncate text-[13px] font-semibold text-st-ink">{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : `Ganó @${winner.name}`}</span>
-          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿` : ""].filter(Boolean).join(" · ")}</span>
+          <span className="truncate text-[13px] font-semibold text-st-ink">{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => `@${s.name}`).join(" y ")}` : `Ganó @${winner.name}`}</span>
+          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : ""].filter(Boolean).join(" · ")}</span>
         </button>
         {table.prizes.length ? (
-          <StudioBadge tone="gold">{table.prizes[0].code || table.prizes[0].name}</StudioBadge>
+          <StudioBadge tone="gold">{table.prizes.length > 1 ? `${table.prizes.length} premios` : table.prizes[0].code || table.prizes[0].name}</StudioBadge>
         ) : (
           <StudioButton size="sm" disabled={busy} onClick={onPrize}>
             <Gift className="h-3.5 w-3.5" /> Premio

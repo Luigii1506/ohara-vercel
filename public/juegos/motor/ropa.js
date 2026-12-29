@@ -346,6 +346,41 @@ export const PIEZAS = [
       if (cara === "ouch" || cara === "cry") return; oval(0, -0.42, 0.26, 0.17); g.fillStyle = "#5a0f2c"; g.fill(); g.save(); oval(0, -0.42, 0.26, 0.17); g.clip(); for (const x of [-0.19, -0.065, 0.065, 0.19]) { path([[x - 0.065, -0.22], [x + 0.065, -0.22], [x, -0.42]]); g.closePath(); g.fillStyle = "#fff"; g.fill(); path([[x - 0.02, -0.62], [x + 0.1, -0.62], [x + 0.04, -0.46]]); g.closePath(); g.fill(); } g.restore(); oval(0, -0.42, 0.26, 0.17); g.strokeStyle = ink; g.lineWidth = 8; g.stroke();
     },
   },
+  // Franky
+  { id: "pelo_franky", ranura: "pelo", es: "Copete azul", en: "Blue pompadour", tipo: "codigo", hueso: "head" },
+  { id: "franky_lentes", ranura: "cabeza", es: "Lentes en la frente", en: "Sunglasses on forehead", tipo: "codigo", hueso: "head" },
+  { id: "franky_nariz", ranura: "nariz", es: "Nariz de metal", en: "Metal nose", tipo: "codigo", hueso: "head" },
+  { id: "franky_cadena", ranura: "cuello", es: "Cadena de oro", en: "Gold chain", tipo: "codigo", hueso: "chest" },
+  { id: "franky_brazos", ranura: "cadera", es: "Brazotes con estrellas", en: "Big star arms", tipo: "codigo", partes: [{ id: "franky_brazo", hueso: "foreL" }, { id: "franky_brazo_d", hueso: "foreR" }] },
+  P("franky_short", "piernas", "Short azul", "Blue shorts", { malla: "luffy_short", tono: "#4f7fd0" }),
+  {
+    id: "franky_cara", ranura: "cara", es: "Cejas y barba de Franky", en: "Franky's brows and beard", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round"; const susto = cara === "ouch" || cara === "cry";
+      for (const s of [-1, 1]) { path(susto ? [[s * 0.22, 0.5], [s * 0.44, 0.45], [s * 0.66, 0.34]] : [[s * 0.2, 0.32], [s * 0.44, 0.46], [s * 0.7, 0.46]]); g.strokeStyle = "#1f8fc4"; g.lineWidth = 15; g.stroke(); }
+      path([[-0.07, -0.72], [0.07, -0.72], [0.045, -0.92], [0, -0.98], [-0.045, -0.92]]); g.closePath(); g.fillStyle = "#38c6f0"; g.fill(); g.strokeStyle = "#1f8fc4"; g.lineWidth = 5; g.stroke();
+    },
+  },
+  // Rob Lucci
+  { id: "pelo_lucci", ranura: "pelo", es: "Melena negra", en: "Long black hair", tipo: "codigo", hueso: "head" },
+  { id: "lucci_sombrero", ranura: "cabeza", es: "Sombrero de copa negro", en: "Black top hat", tipo: "codigo", hueso: "head" },
+  { id: "lucci_corbata", ranura: "cuello", es: "Corbata del CP9", en: "CP9 tie", tipo: "codigo", hueso: "chest" },
+  { id: "lucci_hattori", ranura: "cadera", es: "Hattori, la paloma", en: "Hattori the pigeon", tipo: "codigo", hueso: "head" },
+  P("lucci_saco", "abrigo", "Saco negro", "Black jacket", { malla: "garp_capa", tono: "#57506a" }),
+  P("lucci_pantalon", "piernas", "Pantalón negro de vestir", "Black dress pants", { malla: "garp_pantalon", tono: "#6d6784" }),
+  {
+    id: "lucci_cara", ranura: "cara", es: "Mirada de leopardo", en: "Leopard's glare", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round"; const susto = cara === "ouch" || cara === "cry";
+      for (const s of [-1, 1]) { path(susto ? [[s * 0.22, 0.5], [s * 0.44, 0.46], [s * 0.64, 0.34]] : [[s * 0.18, 0.3], [s * 0.36, 0.42], [s * 0.52, 0.42], [s * 0.7, 0.54]]); g.strokeStyle = ink; g.lineWidth = 10; g.stroke(); }
+      path([[-0.1, -0.76], [0.1, -0.76], [0.06, -0.9], [0, -0.99], [-0.06, -0.9]]); g.closePath(); g.fillStyle = ink; g.fill(); for (const s of [-1, 1]) { path([[s * 0.1, -0.78], [s * 0.22, -0.7]]); g.lineWidth = 6; g.stroke(); }
+    },
+  },
+  // Spandam
+  { id: "pelo_spandam", ranura: "pelo", es: "Pelo lila despeinado", en: "Messy lilac hair", tipo: "codigo", hueso: "head" },
+  { id: "spandam_mascara", ranura: "nariz", es: "Máscara de cuero", en: "Leather face brace", tipo: "codigo", hueso: "head" },
+  P("spandam_saco", "abrigo", "Saco morado de Spandam", "Spandam's purple coat", { malla: "garp_capa", tono: "#8d74bd" }),
+  P("spandam_pantalon", "piernas", "Pantalón gris", "Grey pants", { malla: "garp_pantalon", tono: "#9a94ad" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -385,6 +420,9 @@ export const TRAJES = {
   queen: { es: "Queen", en: "Queen", ropa: ["pelo_queen", "queen_lentes", "queen_bigote", "queen_tirantes", "queen_brazo", "faja_roja", "queen_pantalon", "botas_negras"] },
   samurai: { es: "Samurái de Wano", en: "Wano samurai", ropa: ["samurai_kasa", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
   plaga: { es: "Con la plaga", en: "Plagued", ropa: ["plaga_cuernos", "plaga_cara", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
+  franky: { es: "Franky", en: "Franky", ropa: ["pelo_franky", "franky_lentes", "franky_nariz", "franky_cara", "franky_cadena", "luffy_chaleco", "franky_brazos", "franky_short", "luffy_sandalias"] },
+  lucci: { es: "Rob Lucci", en: "Rob Lucci", ropa: ["pelo_lucci", "lucci_sombrero", "lucci_cara", "garp_traje", "lucci_saco", "lucci_corbata", "lucci_hattori", "lucci_pantalon", "botas_negras"] },
+  spandam: { es: "Spandam", en: "Spandam", ropa: ["pelo_spandam", "spandam_mascara", "garp_traje", "spandam_saco", "garp_cinturon", "spandam_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

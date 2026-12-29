@@ -35,6 +35,7 @@ import * as cuerda from "../../public/juegos/cuerda/cuerda-reglas.js";
 import * as coliseo from "../../public/juegos/coliseo/coliseo-reglas.js";
 import * as espadas from "../../public/juegos/espadas/espadas-reglas.js";
 import * as devuelvela from "../../public/juegos/devuelvela/devuelvela-reglas.js";
+import * as manotas from "../../public/juegos/manotas/manotas-reglas.js";
 import * as carta from "../../public/juegos/carta/carta-reglas.js";
 import * as mantra from "../../public/juegos/mantra/mantra-reglas.js";
 import * as bombas from "../../public/juegos/bombas/bombas-reglas.js";
@@ -76,7 +77,7 @@ interface Rules {
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), colores: mesa(colores), plaga: mesa(plaga), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, hancock: hancock as unknown as Rules }; // los de 1 contra 1 y «La mirada de Hancock» van sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), colores: mesa(colores), plaga: mesa(plaga), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, hancock: hancock as unknown as Rules }; // los de 1 contra 1 y «La mirada de Hancock» van sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";

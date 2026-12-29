@@ -11,6 +11,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, pin, readSala, setMesa, unpin, type Hand, type MesaChange, type PlanMesa, type Sala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
+import { resultsOnAir, syncResults } from "@/lib/chests/results";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
 import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, gameOf, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
@@ -250,6 +251,7 @@ async function onStream(now: Now) {
   await syncObs().catch(ignore("OBS"));
   await syncOffer(offer && { game: gameOf(offer.game), left: offer.size - readSeats(offer.seats).length, size: offer.size }).catch(ignore("aviso"));
   await syncRoom(now).catch(ignore("sala en el stream"));
+  await syncResults(now.open).catch(ignore("resultados en el stream"));
   await tellLine(now).catch(ignore("fila de fichas"));
 }
 let told = "";
@@ -782,7 +784,7 @@ export async function salaBoard() {
     })),
     /** Las reglas de siempre (Juegos → Reglas): lo que cada mesa usa si no tiene lo suyo. */
     rules: { options: readOptions(settings?.options), berries: readBerries(settings?.berries) },
-    last: last ? see(last, now.before) : null,
+    last: last ? see(last, now.before - playing.length) : null,
     test: tests[0] ? see(tests[0], 0) : null,
     line: now.line.map(({ at: _at, free: _free, seated: _seated, busy: _busy, ...turn }): Turn => ({ ...turn, rest: now.sala.rest.includes(turn.customerId) })),
     /** Cuántos teléfonos hay adentro, también los de quien no tiene fichas. */
@@ -790,6 +792,8 @@ export async function salaBoard() {
     notice: await showNotice(),
     /** La sala (quién está y quién falta) puesta en el stream. */
     shown: await syncRoom(now),
+    /** Cuántas mesas de este live ya terminaron, y cuál está puesta en el stream. */
+    results: { count: now.before - playing.length, show: (await resultsOnAir())?.show ?? null },
   };
 }
 export type SalaBoard = Awaited<ReturnType<typeof salaBoard>>;

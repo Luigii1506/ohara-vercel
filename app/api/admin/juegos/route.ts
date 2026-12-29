@@ -10,6 +10,7 @@ import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
+import { dayResults, showResults } from "@/lib/chests/results";
 import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
@@ -36,7 +37,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } → { ids } | ficha_take { customerId } (una) o { ids } (deshacer) | ficha_back { ids } | product { name, on }
- *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | sala_show { show } | obs { playId, tableId, follow, sound, box }
+ *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | sala_show { show } | results_show { show: id | "all" | null } | obs { playId, tableId, follow, sound, box }
  *     rank_out { playId, out } (que la partida de alguien no cuente en el ranking)
  *     prize_add | prize_remove { key } | prize_return { id } | prize_give { prizeId, playId }
  */
@@ -61,6 +62,7 @@ export async function GET(request: NextRequest) {
       return play ? json({ play }) : json({ error: "Esa partida no existe" }, 404);
     }
     if (params.has("taps")) return json(await (params.get("game") === "espadas" ? reactionsBoard : tapsBoard)(params.get("live")));
+    if (params.has("results")) return json(await dayResults());
     if (params.has("people")) return json(await peopleBoard(params.get("live")));
     if (params.has("sacrifices")) return json(await sacrificeBoard(params.get("live")));
     if (params.has("ranking")) return json(await studioRanking(params.get("game"), params.get("live")));
@@ -101,6 +103,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   table_free: (body) => freeSeat(body.id, body.place),
   notice: (body) => setNotice(body.show === true),
   sala_show: (body) => showSala(body.show === true),
+  results_show: (body) => showResults(body.show),
 };
 
 export async function POST(request: NextRequest) {

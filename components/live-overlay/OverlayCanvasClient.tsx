@@ -47,6 +47,7 @@ import { WORD_BAR_H, WORD_BOARD_W, WordGameBar, WordGameSplash, WordLeaderboard 
 import RouletteScene from "@/components/live-overlay/scenes/Roulette";
 import ChestsScene from "@/components/live-overlay/scenes/Chests";
 import GameNoticeScene from "@/components/live-overlay/scenes/GameNotice";
+import GameResultsScene from "@/components/live-overlay/scenes/GameResults";
 import SalaRoomScene from "@/components/live-overlay/scenes/SalaRoom";
 import GalleryScene from "@/components/live-overlay/scenes/Gallery";
 import UnifiedChatScene from "@/components/live-overlay/scenes/UnifiedChat";
@@ -1067,6 +1068,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
   const [rouletteShowing, setRouletteShowing] = useState(false);
   const [chestsShowing, setChestsShowing] = useState(false);
   const [salaShowing, setSalaShowing] = useState(false);
+  const [resultsShowing, setResultsShowing] = useState(false);
   const stageH =
     SAFE_ZONE.height -
     (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
@@ -1434,7 +1436,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
             // Mientras se revela un mystery pack, la escena usa toda la zona segura.
             // (y mientras sale un ¡HIT! del escáner).
             // (y mientras sale una escena de «Adivina la palabra»).
-            opacity: mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || chestsShowing || salaShowing || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
+            opacity: mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || chestsShowing || salaShowing || resultsShowing || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
             transition: "opacity 250ms ease",
           }}
         >
@@ -1735,13 +1737,20 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
           onShowing={setChestsShowing}
         />
         {/* «¡Les toca! @a @b…» o la invitación a jugar (Studio → Juegos → Aviso en el stream) */}
-        <GameNoticeScene scenes={state.scenes} hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || salaShowing} className={hudFont.className} />
+        <GameNoticeScene scenes={state.scenes} hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || salaShowing || resultsShowing} className={hudFont.className} />
         {/* La sala: quién está en la mesa que sigue y quién falta (En vivo → Sala → «Sala en el stream»); con una partida en pantalla se esconde */}
         <SalaRoomScene
           scenes={state.scenes}
-          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || chestsShowing}
+          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || chestsShowing || resultsShowing}
           className={hudFont.className}
           onShowing={setSalaShowing}
+        />
+        {/* Cómo quedó una mesa o todas las de hoy (En vivo → Sala → «Resultados»): va por encima de la sala, que regresa al quitarlo */}
+        <GameResultsScene
+          scenes={state.scenes}
+          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || chestsShowing}
+          className={hudFont.className}
+          onShowing={setResultsShowing}
         />
 
         {/* Ruleta (Juegos → Ruleta): gira con la hora del servidor; Mystery, ¡HIT! y Ranking pasan por encima */}

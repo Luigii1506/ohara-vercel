@@ -19,6 +19,7 @@ import {
   Vote,
   X,
   MessagesSquare,
+  Trophy,
   Users,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -195,6 +196,8 @@ export default function ObsLayersPopover({
   onToggleGameNotice,
   gameRoom = false,
   onToggleGameRoom,
+  gameResults = false,
+  onToggleGameResults,
   queue,
   streamAct,
   streamBusy,
@@ -227,6 +230,9 @@ export default function ObsLayersPopover({
   /** La sala de los juegos (quién está y quién falta), puesta en el stream. */
   gameRoom?: boolean;
   onToggleGameRoom?: () => void;
+  /** Los resultados de las mesas de hoy (o de una) en el stream. */
+  gameResults?: boolean;
+  onToggleGameResults?: () => void;
   queue: QueueInfo | null;
   streamAct?: Act;
   streamBusy?: string | null;
@@ -253,7 +259,8 @@ export default function ObsLayersPopover({
     (chatOnScreen ? 1 : 0) +
     (chests?.on ? 1 : 0) +
     (gameNotice ? 1 : 0) +
-    (gameRoom ? 1 : 0);
+    (gameRoom ? 1 : 0) +
+    (gameResults ? 1 : 0);
 
   const side = queue?.side ?? "right";
   const strip = queue?.strip ?? "top";
@@ -508,6 +515,16 @@ export default function ObsLayersPopover({
               checked={gameRoom}
               disabled={actionLoading === "game-room"}
               onToggle={onToggleGameRoom}
+            />
+          ) : null}
+          {onToggleGameResults ? (
+            <SwitchRow
+              icon={Trophy}
+              label="Resultados de los juegos"
+              sub={gameResults ? "Se quitan solos al empezar otra mesa" : "Quién ganó cada mesa de hoy"}
+              checked={gameResults}
+              disabled={actionLoading === "game-results"}
+              onToggle={onToggleGameResults}
             />
           ) : null}
         </div>

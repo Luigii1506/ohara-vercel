@@ -17,16 +17,13 @@ const PAGE_MS = 5000;
 const SEAT_H = 40;
 const NAME_H = 27;
 /** Todo opaco: sobre el magenta del chroma, lo medio transparente sale morado. */
-const SOFT = "#E9E6DC";
-const GRAY = "#6B675C";
+export const SOFT = "#E9E6DC";
+export const GRAY = "#6B675C";
 
-export default function SalaRoomScene({ scenes, hidden, className, onShowing }: { scenes: LiveOverlayScene[]; hidden: boolean; className?: string; onShowing: (showing: boolean) => void }) {
-  const scene = scenes.find((s) => s.id === SALA_SCENE_ID);
-  const now = scene?.visible ? readSalaOnAir(scene.props).room : null;
-  const visible = now !== null && !hidden;
-  // Al quitarla se va con lo que decía.
-  const last = useRef<RoomOnStream | null>(null);
-  if (now) last.current = now;
+type SceneProps = { scenes: LiveOverlayScene[]; hidden: boolean; className?: string; onShowing: (showing: boolean) => void };
+
+/** La tarjeta que llena la zona segura: entra y sale con lo que decía. La usan la sala y los resultados. */
+export function StageCard({ visible, className, onShowing, children }: Pick<SceneProps, "className" | "onShowing"> & { visible: boolean; children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [inside, setInside] = useState(false);
   useEffect(() => {
@@ -41,15 +38,7 @@ export default function SalaRoomScene({ scenes, hidden, className, onShowing }: 
     return () => window.clearTimeout(timer);
   }, [visible, onShowing]);
 
-  const room = last.current;
-  if (!mounted || !room) return null;
-  const mesa = isTableGame(room.game);
-  const here = room.seats.filter((s) => s.here === "here").length;
-  // Con menos lugares caben más nombres abajo.
-  const wide = room.size > 4; // de 5 a 8 lugares van en dos columnas
-  const rows = room.size > 3 ? 3 : room.size > 2 ? 4 : 5;
-  const both = room.waitingCount > 0 && room.missingCount > 0;
-  return (
+  return mounted ? (
     <div
       className={className}
       style={{
@@ -70,6 +59,38 @@ export default function SalaRoomScene({ scenes, hidden, className, onShowing }: 
         overflow: "hidden",
       }}
     >
+      {children}
+    </div>
+  ) : null;
+}
+
+/** Lo que se ve; al quitarlo, lo último que se vio (mientras sale). */
+export function useLastSeen<T>(now: T | null) {
+  const last = useRef<T | null>(null);
+  if (now) last.current = now;
+  return last.current;
+}
+
+export default function SalaRoomScene({ scenes, hidden, className, onShowing }: SceneProps) {
+  const scene = scenes.find((s) => s.id === SALA_SCENE_ID);
+  const now = scene?.visible ? readSalaOnAir(scene.props).room : null;
+  const room = useLastSeen(now);
+  return (
+    <StageCard visible={now !== null && !hidden} className={className} onShowing={onShowing}>
+      {room ? <Room room={room} /> : null}
+    </StageCard>
+  );
+}
+
+function Room({ room }: { room: RoomOnStream }) {
+  const mesa = isTableGame(room.game);
+  const here = room.seats.filter((s) => s.here === "here").length;
+  // Con menos lugares caben más nombres abajo.
+  const wide = room.size > 4; // de 5 a 8 lugares van en dos columnas
+  const rows = room.size > 3 ? 3 : room.size > 2 ? 4 : 5;
+  const both = room.waitingCount > 0 && room.missingCount > 0;
+  return (
+    <>
       <div style={{ display: "flex", alignItems: "center", gap: 12, background: PALM.yellow, borderBottom: `5px solid ${PALM.ink}`, padding: "7px 14px 8px" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 17, lineHeight: 1.1 }}>{room.quick ? "¿Quién juega?" : `Mesa ${room.number}`}</div>
@@ -106,7 +127,7 @@ export default function SalaRoomScene({ scenes, hidden, className, onShowing }: 
       <div style={{ background: PALM.ink, color: PALM.white, fontSize: 25, lineHeight: 1, padding: "8px 14px 10px", textAlign: "center" }}>
         Entra en <span style={{ color: PALM.yellow }}>{SALA_URL}</span>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -141,7 +162,7 @@ function Group({ title, total, people, rows, wide, line = false }: { title: stri
 }
 
 /** El nombre completo en un renglón: si no cabe, se hace angosto. */
-function Name({ text, size, width, color = PALM.ink }: { text: string; size: number; width: number; color?: string }) {
+export function Name({ text, size, width, color = PALM.ink }: { text: string; size: number; width: number; color?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [fit, setFit] = useState(1);
   useEffect(() => {
@@ -163,7 +184,7 @@ function Name({ text, size, width, color = PALM.ink }: { text: string; size: num
   );
 }
 
-function Photo({ who, size, ring, dim = false }: { who: Pick<RoomPerson, "name" | "avatarUrl">; size: number; ring: string; dim?: boolean }) {
+export function Photo({ who, size, ring, dim = false }: { who: Pick<RoomPerson, "name" | "avatarUrl">; size: number; ring: string; dim?: boolean }) {
   const [broken, setBroken] = useState<string | null>(null);
   const style = { width: size, height: size, borderRadius: 999, border: `3px solid ${ring}`, flexShrink: 0, filter: dim ? "grayscale(1)" : undefined } as const;
   return who.avatarUrl && broken !== who.avatarUrl ? (

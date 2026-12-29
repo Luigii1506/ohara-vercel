@@ -13,7 +13,11 @@ import { cn } from "@/lib/utils";
 
 /** Alguien elegido. `customerId: null` = solo ha entrado al live: su ficha se crea al invitarlo. */
 type Pick = { key: string; customerId: number | null; name: string; label: string; avatarUrl: string | null };
-const TABLE_GAMES = GAME_KEYS.filter(isTableGame);
+/** Los de una persona van primero y aparte: son los únicos que se pueden con un solo invitado sin que él juegue. */
+const GROUPS = [
+  { title: { es: "Para 1 persona", en: "For 1 person" }, games: GAME_KEYS.filter((key) => !isTableGame(key)) },
+  { title: { es: "Para 2 o más", en: "For 2 or more" }, games: GAME_KEYS.filter(isTableGame) },
+];
 
 /** Hacer la sala o cambiarla: qué se juega, a quién invitas y qué tan difícil. */
 export function InviteModal({ open, room, state, options, onClose }: { open: boolean; /** La que ya existe (también la que acaba de terminar). */ room: GuestRoom | null; state: GuestRoomState; options: GameOptions; onClose: () => void }) {
@@ -35,22 +39,26 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     setGame(next);
     setLevel(room?.level ?? levelOf(next, options));
     setPicked((room?.seats ?? []).filter((s) => !s.me).map((s) => ({ key: `c:${s.customerId}`, customerId: s.customerId, name: s.name, label: s.name, avatarUrl: s.avatarUrl })));
-    setPlaying(room?.plays ?? true);
+    setPlaying(room && isTableGame(room.game) ? room.plays : true);
     setQuery("");
     setError(null);
     // Solo al abrirla: lo que ya eligió no se borra cuando la sala se vuelve a preguntar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const { min, max } = GAMES[game].table!;
-  const total = picked.length + (playing ? 1 : 0);
+  const { min, max } = GAMES[game].table ?? { min: 1, max: 1 };
+  /** En los de una persona juega solo el invitado. */
+  const joins = playing && isTableGame(game);
+  const total = picked.length + (joins ? 1 : 0);
   const has = (p: { key: string; customerId: number | null }) => picked.some((x) => x.key === p.key || (p.customerId !== null && x.customerId === p.customerId));
   const problem = !picked.length
     ? tx("Elige a quién invitas", "Pick who to invite")
     : total > max
-      ? tx(`Este juego es para ${max}: quita a alguien`, `This game is for ${max}: remove someone`)
+      ? max === 1
+        ? tx("Este juego es para 1: deja a una persona", "This game is for 1: keep one person")
+        : tx(`Este juego es para ${max}: quita a alguien`, `This game is for ${max}: remove someone`)
       : total < min
-        ? tx("Falta alguien más", "You need one more person")
+        ? tx(`Este juego es para ${min} o más`, `This game is for ${min} or more`)
         : null;
 
   const save = async () => {
@@ -58,7 +66,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     try {
       const ids = await Promise.all(picked.map((p) => p.customerId ?? ensurePerson(p)));
       const editing = room && room.status === "WAITING" ? room.id : null;
-      if (await act({ op: "set", id: editing, game, level, people: [...(playing && me ? [me.customerId] : []), ...ids] })) onClose();
+      if (await act({ op: "set", id: editing, game, level, people: [...(joins && me ? [me.customerId] : []), ...ids] })) onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -95,7 +103,8 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
             <ul className="flex max-h-72 flex-col overflow-y-auto rounded-oh-card border border-oh-border">
               {found.map((p) => {
                 const on = has(p);
-                const full = !on && total >= max;
+                // En los de una persona se puede elegir a otro: el botón dice que sobra alguien.
+                const full = !on && max > 1 && total >= max;
                 return (
                   <li key={p.key} className="border-b border-oh-border last:border-b-0">
                     <button
@@ -128,7 +137,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
             </ul>
           ) : null}
           <ul className="flex flex-wrap gap-2">
-            {me ? (
+            {me && isTableGame(game) ? (
               <li>
                 <Chip active={playing} onClick={() => setPlaying((v) => !v)}>
                   {playing ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
@@ -148,31 +157,25 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
           </ul>
         </Group>
         <Group title={tx("¿Qué juegan?", "What are you playing?")}>
-          <div role="radiogroup" aria-label={tx("Juego", "Game")} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {TABLE_GAMES.map((key) => {
-              const on = key === game;
-              const table = GAMES[key].table!;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => {
-                    setGame(key);
-                    setLevel(levelOf(key, options));
-                  }}
-                  className={cn("oh-press flex flex-col overflow-hidden rounded-oh-card border bg-oh-surface text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold", on ? "border-oh-primary ring-2 ring-oh-primary" : "border-oh-border hover:border-oh-heading")}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={GAMES[key].cover} alt="" width={960} height={540} loading="lazy" className="aspect-[16/9] w-full object-cover" />
-                  <span className="flex flex-col px-3 py-2">
-                    <span className="text-sm font-semibold leading-tight text-oh-heading">{GAMES[key].name[lang]}</span>
-                    <span className="text-[13px] text-oh-subtle">{table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`)}</span>
-                  </span>
-                </button>
-              );
-            })}
+          <div role="radiogroup" aria-label={tx("Juego", "Game")} className="flex flex-col gap-5">
+            {GROUPS.map(({ title, games }) => (
+              <div key={title.es} className="flex flex-col gap-2">
+                <h4 className="text-sm text-oh-subtle">{title[lang]}</h4>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {games.map((key) => (
+                    <GameOption
+                      key={key}
+                      game={key}
+                      on={key === game}
+                      onPick={() => {
+                        setGame(key);
+                        setLevel(levelOf(key, options));
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </Group>
         <Group title={tx("Dificultad", "Difficulty")}>
@@ -186,6 +189,29 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
         </Group>
       </div>
     </ResponsiveModal>
+  );
+}
+
+function GameOption({ game, on, onPick }: { game: GameKey; on: boolean; onPick: () => void }) {
+  const { tx, lang } = useI18n();
+  const { name, cover, table } = GAMES[game];
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onPick}
+      className={cn("oh-press flex flex-col overflow-hidden rounded-oh-card border bg-oh-surface text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold", on ? "border-oh-primary ring-2 ring-oh-primary" : "border-oh-border hover:border-oh-heading")}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={cover} alt="" width={960} height={540} loading="lazy" className="aspect-[16/9] w-full object-cover" />
+      <span className="flex flex-col px-3 py-2">
+        <span className="text-sm font-semibold leading-tight text-oh-heading">{name[lang]}</span>
+        <span className="text-[13px] text-oh-subtle">
+          {!table ? tx("Juega solo tu invitado", "Only your guest plays") : table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`)}
+        </span>
+      </span>
+    </button>
   );
 }
 

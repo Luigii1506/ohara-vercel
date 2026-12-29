@@ -6,7 +6,7 @@ import { hostKey } from "@/lib/chests/guests";
 import { guestOnObs, obsOf } from "@/lib/chests/obs";
 import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, readOwn, tableHref, type GameLevel } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameLevel } from "@/lib/chests/rules";
 import { createTable, personOf, syncSala } from "@/lib/chests/sala";
 import { cancelTable, dropFree, freePlay, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
 import { teamsOf, turnTeams } from "@/lib/chests/teams";
@@ -21,6 +21,8 @@ import { shortLabelName } from "@/lib/live-stream/orderLabel";
  *   · No toca nada del live: ni la fila, ni las mesas de la Sala, ni los resultados (`STREAM_TABLES`); se puede jugar al mismo tiempo.
  *   · En OBS solo sale si él lo prende en su sala (`own.obs`, lib/chests/obs.ts); se queda prendido en «Otra vez».
  *   · Los invitados entran solos al abrir /juegos. El admin no: se queda viendo quién llegó, y entra al tocar «Empezar».
+ *   · También los juegos de UNA persona (dueño 2026-12-29: «poder crear de 1 persona aunque yo no juegue»): juega solo el invitado, se le abre al
+ *     empezar y el admin lo puede ver. Esos no tienen sala en Cloudflare: la partida es un `ChestPlay`.
  */
 export type Host = { userId: number; name: string; avatarUrl: string | null; /** La llave de su teléfono en los juegos. */ key: unknown };
 
@@ -52,14 +54,14 @@ async function own(host: Host, id: unknown) {
 /** Invitar, sacar gente, cambiar la dificultad o el juego, y «Otra vez»: cómo queda la sala. */
 export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; people?: unknown }) {
   if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
-  if (!isGameKey(input.game) || !isTableGame(input.game)) throw new ChestError("Elige el juego.");
+  if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   const game = input.game;
-  const size = GAMES[game].table!.max;
+  const size = GAMES[game].table?.max ?? 1;
   const level = fitLevel(game, input.level);
   const ids = Array.from(new Set((Array.isArray(input.people) ? input.people : []).slice(0, 10).map((id) => Math.floor(Number(id)) || 0).filter(Boolean)));
   const people = new Map((await Promise.all(ids.map(guestOf))).map((p) => [p.customerId, p]));
   if (!people.size) throw new ChestError("Invita al menos a una persona.");
-  if (people.size > size) throw new ChestError(`«${GAMES[game].name.es}» es para ${size}. Quita a alguien.`);
+  if (people.size > size) throw new ChestError(`«${GAMES[game].name.es}» es para ${size === 1 ? "una persona: deja solo a quien va a jugar" : `${size}. Quita a alguien`}.`);
 
   const open = await prisma.gameTable.findMany({ where: { ...mine(host), status: { in: ["WAITING", "PLAYING"] } } });
   if (open.some((t) => t.status === "PLAYING")) throw new ChestError("Tu partida sigue en juego. Termínala primero.");
@@ -135,17 +137,19 @@ export async function guestRoom(host: Host) {
     return base;
   }
   const running = found.status !== "DONE";
-  let [state, presence] = await Promise.all([running ? readRoom(found.key) : null, readPresence()]);
+  const solo = !isTableGame(gameOf(found.game));
+  let [state, presence] = await Promise.all([running && !solo ? readRoom(found.key) : null, readPresence()]);
   if (running) {
     const moved = await tidy(found, state).catch((error) => (console.error("[juegos] sala privada", error), false));
-    if (moved || !state) state = await readRoom(found.key);
+    if (!solo && (moved || !state)) state = await readRoom(found.key);
   }
   const table = await prisma.gameTable.findUniqueOrThrow({ where: { id: found.id } });
   if (table.status === "CANCELLED") return base;
   const game = gameOf(table.game);
   const room = state && state !== "down" ? state : null;
   const own = readSeats(table.seats).find((s) => s.customerId === me.id);
-  const obs = running ? await obsOf(table.id) : null;
+  const playId = solo ? readSeats(table.seats)[0]?.playId : null;
+  const obs = running ? await obsOf(table) : null;
   const teams = teamsOf(game, readSeats(table.seats));
   return {
     ...base,
@@ -158,7 +162,7 @@ export async function guestRoom(host: Host) {
       error: room?.error ?? (state === "down" ? "Las mesas no contestan." : null),
       paused: Boolean(room?.pausedAt),
       /** A dónde entra el admin: a su lugar o, si no juega, a ver. */
-      href: running ? tableHref(game, own ? roomToken(table.key, own.k, { own: true }) : roomToken(table.key)) : null,
+      href: !running ? null : solo ? (playId ? watchHref({ game, id: playId }) : null) : tableHref(game, own ? roomToken(table.key, own.k, { own: true }) : roomToken(table.key)),
       plays: Boolean(own),
       /** Si su partida sale en OBS; null = no hay overlay. */
       obs: obs && { ...obs, on: Boolean(readOwn(game, table.own).obs) },
@@ -173,9 +177,10 @@ export async function guestRoom(host: Host) {
             color: s.color,
             team: teams[i],
             me: id === me.id,
-            /** Con el juego abierto · se salió un momento · en /juegos, a punto de entrar · todavía no llega. */
-            state: there?.here ? ("ready" as const) : there?.taken ? ("away" as const) : presence?.here.has(id) ? ("inside" as const) : ("none" as const),
+            /** Con el juego abierto (en uno de una persona, en /juegos: ahí se le abre al empezar) · se salió un momento · en /juegos, a punto de entrar · todavía no llega. */
+            state: solo ? (presence?.here.has(id) ? ("ready" as const) : presence?.away.has(id) ? ("away" as const) : ("none" as const)) : there?.here ? ("ready" as const) : there?.taken ? ("away" as const) : presence?.here.has(id) ? ("inside" as const) : ("none" as const),
             place: s.place,
+            score: s.score,
           };
         })
         .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || (a.team ?? 0) - (b.team ?? 0) || a.color - b.color),

@@ -8,7 +8,7 @@ import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
 import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAMES, TEAMS, isTeamGame, levelName, placeText, seatColor, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isTableGame, isTeamGame, levelName, seatColor, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,7 +20,7 @@ const card = "flex flex-col gap-5 rounded-oh-card border bg-oh-surface p-5 shado
 const LOAD_MS = 25_000;
 type Seat = GuestRoom["seats"][number];
 
-export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: { options: GameOptions; /** La mesa del juego abierto en esta página. */ openTable: number | null; onOpen: (href: string, table: number) => void; onShut: () => void; /** Hay otra sala: volver a preguntar quién soy y qué me toca. */ onChange: () => void }) {
+export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: { options: GameOptions; /** La mesa del juego abierto en esta página. */ openTable: number | null; onOpen: (href: string, table: number, watching?: boolean) => void; onShut: () => void; /** Hay otra sala: volver a preguntar quién soy y qué me toca. */ onChange: () => void }) {
   const { tx, lang } = useI18n();
   const state = useGuestRoom();
   const { board, busy, error, setError, act, look } = state;
@@ -53,7 +53,9 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
       </section>
     );
 
-  const { min } = GAMES[room.game].table!;
+  /** Un juego de una persona: juega solo el invitado y se le abre al tocar «Empezar». */
+  const solo = !isTableGame(room.game);
+  const min = GAMES[room.game].table?.min ?? 1;
   const guests = room.seats.filter((s) => !s.me);
   const here = guests.filter((s) => s.state === "ready").length;
   const count = here + (room.plays ? 1 : 0);
@@ -111,7 +113,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
           </IconButton>
         ) : null}
       </div>
-      {room.status === "DONE" ? <p className="font-oh-display text-2xl text-oh-heading">{winners.length > 1 ? tx(`Ganaron ${winners.join(" y ")}`, `${winners.join(" and ")} won`) : winners.length ? tx(`Ganó ${winners[0]}`, `${winners[0]} won`) : tx("Nadie ganó", "Nobody won")}</p> : null}
+      {room.status === "DONE" ? <p className="font-oh-display text-2xl text-oh-heading">{solo ? `${room.seats[0]?.name}: ${GAMES[room.game].score(room.seats[0]?.score ?? 0)[lang]}` : winners.length > 1 ? tx(`Ganaron ${winners.join(" y ")}`, `${winners.join(" and ")} won`) : winners.length ? tx(`Ganó ${winners[0]}`, `${winners[0]} won`) : tx("Nadie ganó", "Nobody won")}</p> : null}
       <ul className="flex flex-col divide-y divide-oh-border border-y border-oh-border">
         {room.seats.map((s) => (
           <SeatRow key={s.customerId} seat={s} room={room} disabled={busy || starting} onRemove={room.seats.length > 1 && guests.length > (s.me ? 0 : 1) ? () => void set({ id: room.id, people: people.filter((id) => id !== s.customerId) }) : null} />
@@ -143,21 +145,24 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
         <div className="flex flex-col gap-2">
           <Button size="lg" disabled={busy || starting || count < min} onClick={() => void start()}>
             {starting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : count < min ? null : <Play className="h-5 w-5 fill-current" aria-hidden />}
-            {count < min ? tx("Esperando a que entren…", "Waiting for them to join…") : here < guests.length ? tx(`Empezar con ${count}`, `Start with ${count}`) : tx("Empezar", "Start")}
+            {count < min ? (solo ? tx("Esperando a que entre…", "Waiting for them to join…") : tx("Esperando a que entren…", "Waiting for them to join…")) : here < guests.length ? tx(`Empezar con ${count}`, `Start with ${count}`) : tx("Empezar", "Start")}
           </Button>
           <SureButton label={tx("Cancelar sala", "Cancel room")} sure={tx("Sí, cancelar", "Yes, cancel")} disabled={busy || starting} onSure={() => void act({ op: "close", id: room.id })} />
         </div>
       ) : room.status === "PLAYING" ? (
         <div className="grid grid-cols-2 gap-2">
-          <Button size="lg" className="col-span-2" onClick={() => onOpen(room.href!, room.id)}>
+          <Button size="lg" className="col-span-2" onClick={() => onOpen(room.href!, room.id, !room.plays)}>
             {room.plays ? <Play className="h-5 w-5 fill-current" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}
             {room.plays ? tx("Seguir jugando", "Keep playing") : tx("Ver la partida", "Watch the game")}
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={() => void act({ op: "pause", id: room.id, stop: !room.paused })}>
-            {room.paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
-            {room.paused ? tx("Reanudar", "Resume") : tx("Pausar", "Pause")}
-          </Button>
-          <SureButton label={tx("Terminar", "End")} sure={tx("Sí, terminar", "Yes, end it")} disabled={busy} onSure={() => void act({ op: "close", id: room.id })} />
+          {/* Los de una persona no se pausan. */}
+          {solo ? null : (
+            <Button variant="secondary" disabled={busy} onClick={() => void act({ op: "pause", id: room.id, stop: !room.paused })}>
+              {room.paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
+              {room.paused ? tx("Reanudar", "Resume") : tx("Pausar", "Pause")}
+            </Button>
+          )}
+          <SureButton className={solo ? "col-span-2" : undefined} label={tx("Terminar", "End")} sure={tx("Sí, terminar", "Yes, end it")} disabled={busy} onSure={() => void act({ op: "close", id: room.id })} />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
@@ -261,7 +266,7 @@ function ObsToggle({ room, obs, onChange }: { room: GuestRoom; obs: NonNullable<
 }
 
 /** Pide un segundo toque: hay gente adentro. */
-function SureButton({ label, sure, disabled, onSure }: { label: string; sure: string; disabled: boolean; onSure: () => void }) {
+function SureButton({ label, sure, disabled, className, onSure }: { label: string; sure: string; disabled: boolean; className?: string; onSure: () => void }) {
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!asking) return;
@@ -269,7 +274,7 @@ function SureButton({ label, sure, disabled, onSure }: { label: string; sure: st
     return () => window.clearTimeout(timer);
   }, [asking]);
   return (
-    <Button variant="secondary" disabled={disabled} className={cn(asking && "border-oh-live text-oh-live")} onClick={() => (asking ? (setAsking(false), onSure()) : setAsking(true))}>
+    <Button variant="secondary" disabled={disabled} className={cn(className, asking && "border-oh-live text-oh-live")} onClick={() => (asking ? (setAsking(false), onSure()) : setAsking(true))}>
       {asking ? sure : label}
     </Button>
   );

@@ -64,13 +64,13 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
   useSonidoDeLaSala();
 
   /** El juego abierto aquí adentro, y de qué mesa es (null = una prueba o una repetición). */
-  const [playing, setPlaying] = useState<{ href: string; table: number | null } | null>(null);
+  const [playing, setPlaying] = useState<{ href: string; table: number | null; watching: boolean } | null>(null);
   /** La última mesa a la que entró solo: si se sale, no se le vuelve a meter. */
   const entered = useRef<number | null>(null);
-  const go = useCallback((href: string, table: number | null = null) => {
+  const go = useCallback((href: string, table: number | null = null, watching = false) => {
     if (table) entered.current = table;
     ohara.oir();
-    setPlaying({ href, table });
+    setPlaying({ href, table, watching });
   }, []);
 
   useEffect(() => {
@@ -155,7 +155,7 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
         go(href, href === table?.href ? table.id : null);
       }}
     >
-      {playing ? <GameFrame key={playing.href} href={playing.href} live={onAir} onClose={close} /> : null}
+      {playing ? <GameFrame key={playing.href} href={playing.href} live={onAir} watching={playing.watching} onClose={close} /> : null}
       <ShopShell>
         <PageBand
           title={tx("Juegos", "Games")}

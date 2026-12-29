@@ -608,6 +608,8 @@ export type MySala = {
   table: { id: number; game: GameKey; href: string; playing: boolean; /** Es una sala privada: lo invitaron (`guest`) o es la suya (`host`). */ invited: "guest" | "host" | null } | null;
   /** Juego de una persona: es suyo en cuanto Ohara lo empiece. */
   soon: GameKey | null;
+  /** `soon` es una invitación a la sala privada: gratis y sin live. */
+  soonInvited: boolean;
   /** La mesa que le toca, si todavía no se está llenando. */
   next: { number: number; game: GameKey } | null;
   /** Cuántos van antes en la fila de juegos; null = no tiene fichas, o están en espera (`rest`). */
@@ -639,8 +641,9 @@ export async function mySala(customerId: number, own = false, userId: number | n
   return {
     open: now.sala.open || now.open.length > 0,
     fichas: now.line.find((t) => t.customerId === customerId)?.fichas ?? 0,
-    table: mine && !solo ? { id: mine.t.id, game: gameOf(mine.t.game), href: tableHref(gameOf(mine.t.game), roomToken(mine.t.key, mine.s.k, { own })), playing, invited } : play ? { id: mine!.t.id, game: gameOf(mine!.t.game), href: playHref({ game: gameOf(mine!.t.game), code: play.code }), playing: true, invited: null } : null,
+    table: mine && !solo ? { id: mine.t.id, game: gameOf(mine.t.game), href: tableHref(gameOf(mine.t.game), roomToken(mine.t.key, mine.s.k, { own })), playing, invited } : play ? { id: mine!.t.id, game: gameOf(mine!.t.game), href: playHref({ game: gameOf(mine!.t.game), code: play.code }), playing: true, invited } : null,
     soon: mine && solo && !playing ? gameOf(mine.t.game) : null,
+    soonInvited: Boolean(solo && !playing && invited),
     next: now.sala.open && at >= 0 ? { number: now.before + waits + at + 1, game: now.sala.mesas[at].game } : null,
     ahead: ahead < 0 ? null : ahead,
     rest,

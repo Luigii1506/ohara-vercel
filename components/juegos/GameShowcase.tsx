@@ -10,17 +10,16 @@ import {
   GAMES,
   demoHref,
   isTableGame,
+  levelName,
   levelOf,
   levelsOf,
   tableDemoHref,
   withLevel,
   type ChestModel,
   type GameKey,
-  type GameLevel,
   type GameOptions,
   type PrizeLevel,
 } from "@/lib/chests/rules";
-import type { Lang } from "@/lib/i18n/lang";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,11 +29,6 @@ import { cn } from "@/lib/utils";
  */
 
 export type AdminDemo = { model: ChestModel; prizeLevel: PrizeLevel; options: GameOptions };
-
-const LEVEL_EN = ["Classic", "Easy", "Normal", "Hard", "Extreme"] as const;
-const LEVEL_ES = ["Clásico", "Fácil", "Normal", "Difícil", "Extremo"] as const;
-
-export const levelName = (level: GameLevel, lang: Lang) => (lang === "es" ? LEVEL_ES : LEVEL_EN)[level];
 
 export function GameShowcase({ now, admin }: { /** El que se está jugando ahorita. */ now: GameKey | null; admin: AdminDemo | null }) {
   const { tx } = useI18n();

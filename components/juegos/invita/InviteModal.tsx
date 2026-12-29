@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, Plus, X } from "lucide-react";
 import { ensurePerson, personHint, personTitle, useFindPeople } from "@/components/customers/useFindPeople";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { levelName } from "@/components/juegos/GameShowcase";
 import { Avatar } from "@/components/juegos/NameEntry";
 import type { GuestRoomState } from "@/components/juegos/invita/useGuestRoom";
 import { Button, Chip, ResponsiveModal, SearchField } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAME_KEYS, GAMES, isTableGame, levelOf, levelsOf, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAME_KEYS, GAMES, isTableGame, levelName, levelOf, levelsOf, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Alguien elegido. `customerId: null` = solo ha entrado al live: su ficha se crea al invitarlo. */

@@ -839,6 +839,14 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   uno; también en la ficha de cada quien (`PersonDrawer`). La capa del sacrificio apunta cada uno (`muertes`, nunca sale en `view`), la sala lo manda al terminar
   (`sacrificios`) y queda en `GameSacrifice` (único mesa + número; si no se pudo guardar, la sala insiste). Un juego nuevo no hace nada: ya viene hecho. La mesa de prueba
   no se guarda, las salas privadas van aparte (`guest`) y una partida terminada a la mitad no cuenta. Al unir clientes se junta. Antes de esto no se guardaba.
+- **Maldad** (dueño 2026-12-28: «que en mis juegos exista pecado… puedes decidir hacer maldad aunque pierdas» y «recuerda que sea configurable y por default no está activado»): una forma de fregar a
+  los demás en los juegos que no la traían: `puente` (tú primero), `mueca` (métete a la cara de otro), `kaido` (la piedra) y `libro` (empujón). **APAGADA en los cuatro**: se prende por juego en Studio →
+  Juegos → Reglas → «Maldad», o solo en una mesa con «Cambiar» (`MALDADES`, `hasMaldad`, `ChestGameSettings.options.maldad[juego]`, `MesaOwn.maldad`; a la sala viaja como `options.maldad: true`).
+  - **Apagada = el juego de siempre, sin un solo dato de más**: las reglas solo agregan campos y movidas si `options.maldad === true` (`s.maldad`), y la pantalla no crea nada. Se comprobó paso por paso contra las reglas
+    de antes; al tocar algo de la maldad, cuidar que siga así.
+  - Ser malo **no da puntos**: cada quien lleva su cuenta (`mal`) y en el podio sale «😈 El más malo» (`renglonMalo`). Mientras esperan, avisa que se vale (`avisoMalo`; la sala manda `maldad` desde la espera).
+  - Pieza única `public/juegos/motor/maldad.js`: el botón (`botonMalo`), el aviso, el renglón del final y `&mal=1` en la prueba. Darle maldad a otro juego = su renglón en `MALDADES` + `options.maldad` en sus reglas + esa
+    pieza + su apartado «maldad» en `prueba-<juego>.mjs`. Nieve, Corte, Hancock y Mantra NO están aprobados.
 - **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
   donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
@@ -1196,6 +1204,8 @@ Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra 
 - Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto aguanta un cristal, cuánto tarda en volver y el tiempo límite) y **a cuántos puentes**
   (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:15 en Fácil, ~1:35 en Normal y ~2:30 en Extremo (simulado).
 - El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (se puede subir hasta 60).
+- **Maldad: «tú primero»** (opcional, apagada; ver Maldad): si hay alguien en TU mismo cristal, el botón **Empujar** (Espacio) lo manda al de enfrente para que él lo pruebe; si aguanta, le regalaste el avance. Se ve venir
+  `AMAGO` 450 ms (quien brinca por su cuenta antes, se salva) y va una cada `ENFRIA` 1.5 s. En la salida no se puede. ~8 empujones por partida de 4 y la mitad cae (simulado).
 - `puente-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-puente.mjs`, que revisa que el camino no se escape) · `puente.js` = control, cámara, gente,
   podio · `mundo.js` = valle, palacio, barreras, vidrios, burbuja, todo en código · `puente-audio.js`. Traje `bartolomeo` en `motor/ropa.js` (rayas = `rayas`).
 - Probar: `/juegos/puente/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=200`,
@@ -1219,6 +1229,8 @@ lo saque… hermoso, profesional, adictivo»). De noche en Onigashima, **Ohara c
   dura ~1:05 en Fácil, ~1:15 en Normal, ~1:35 en Difícil y ~1:50 en Extremo (simulado, con entrada y casi sin que los cacen; con gente, más).
 - **Cuándo va a abrir el ojo NUNCA sale en `view`** (`rng`, `cierra`): solo se ve `VISTA` 350 ms antes. El teléfono manda `{ n, h, t }` (numerado, apretó o soltó, a qué hora) y `corre()` saca la
   MISMA cuenta en la sala y en el teléfono: lo tuyo se ve al instante (`yo` + `pend`).
+- **Maldad: la piedra** (opcional, apagada; ver Maldad): el botón **Piedra** se la avienta a Kaido (`VUELA` 420 ms, le pega y a los `TOC` abre el ojo): quien vaya caminando sale volando, TAMBIÉN quien la aventó. Una cada `CADA`
+  8 s por persona, y a Kaido se le deja en paz `CALMA` 2 s. El letrero dice quién fue.
 - `kaido-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kaido.mjs`) · `kaido.js` = control, Kaido, gente, cámara, podio · `mundo.js` = terraza, calavera, tesoro, mirada, fuego, todo en
   código · `kaido-audio.js`. Trajes `kaido` y `ladron` en `motor/ropa.js`. En pantalla acostada el letrero va a la izquierda y el botón a la derecha, para no tapar el ojo ni a la gente.
 - Probar: `/juegos/kaido/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
@@ -1335,6 +1347,11 @@ para que quede igual. Entrada de 14.2 s: el barco, Mr. 2 cambiando de cara y una
 - Reglas en Studio: Dificultad (`NIVEL`: 30 / 30 / 25 / 20 s y cuántas partes trae jaladas; en Fácil se marca cuáles) y **cuántas caras** (`options.mueca.caras` 1–3, por defecto 3; ~0:55, ~1:40 y
   ~2:20 en Normal). **Sin Kamikaze** (`hasKamikaze`).
 - El teléfono manda `{ d }` = cómo va su cara completa (18 números) y al acabarse el tiempo `{ d, f: 1 }`; la sala espera hasta `ESPERA` 900 ms. Lo tuyo se ve al instante; recargar conserva lo jalado.
+- **Maldad: métete a la cara de otro** (opcional, apagada; ver Maldad): tocas el espejo de un rival (botoncito morado), su cara se te pone en grande y le jalas UNA parte; al soltar te sales. Las veces que quieras; mientras, la tuya
+  se queda como la dejaste. Cabe un metiche por cara, `VISITA` 4 s como mucho, y después de un jalón nadie entra ahí en `CUIDA` 5 s. La víctima ve la mano de tu color: si la toca es un **manazo**, te saca y lo que traías
+  agarrado regresa a su lugar (vale hasta `TARDE` 250 ms después de que soltaste).
+  - Con maldad **manda la cara que tiene la sala**: el teléfono no manda su cara completa, sino lo que CAMBIÓ, numerado (`{ j, c: [punto, x, y…], n }`; `s: 1` = la solté · `{ e }` = me meto o me salgo · `{ z: 1 }` = manazo), para que
+    nadie le borre al otro lo que acaba de hacer. En la pantalla: `pend`, `puse`, `cuadra` (lo mío contra lo de la sala), `visita` y `tiron`. Jugar bien sigue ganando (~75 % de las veces contra tres más flojos, simulado).
 - `mueca-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-mueca.mjs [--sim]`) · `mueca.js` = dedos, espejos (`plano` = dónde va cada uno según la pantalla), cámara, podio · `hule.js` = la cabeza de hule:
   las mismas piezas del avatar con un sombreador que las estira, sombrero y pelo incluidos · `mundo.js` = barco, teatro, espejos, plumas, todo en código · `mueca-bot.js` · `mueca-audio.js`. Trajes `mr2` y
   `bailarina` en `motor/ropa.js`. En la sala de espera se practica copiando a Mr. 2.
@@ -1458,6 +1475,8 @@ Land, **Ohara chan de Mont-d'Or** lee desde su libro volador y los demás (vesti
 - **Kamikaze**: los dos que vuelan regresan en el libro siguiente; uno por libro, en escena aparte (`reune`).
 - Reglas en Studio: solo Dificultad (`NIVEL`: qué tan rápido caen y desde qué página hay 2 y 1 hoyos). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. Dura ~3:45 en Fácil, ~2:50 en Normal, ~2:20 en Difícil y ~1:55 en Extremo (simulado, con la entrada).
 - En OBS la lista de puntos va ABAJO (`baja`), como en Crocodile.
+- **Maldad: empujón** (opcional, apagada; ver Maldad): sale el botón **Empujar** (Espacio) para sacar a alguien del hoyo justo cuando cae la página. Es el mismo empujón de La estampida, con otros números (`ALCANCE` 1.7, `EMPUJE`
+  1.7, `ENFRIA` 1.3 s); con esto el teléfono manda también `g` y `v`. ~9 sacados del hoyo por partida de 6 (simulado).
 - `libro-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-libro.mjs [partidas] [--sim]`) · `libro.js` = control, gente, cámara, podio · `mundo.js` = biblioteca, mesa de té, libro, páginas con hoyos de verdad, sombra, reja, todo en código ·
   `libro-bot.js` · `libro-audio.js`. Trajes `montdor` e `invitado` en `motor/ropa.js`. Las páginas son 9 y se reusan. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/libro/index.html#prueba=1&d=2` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).

@@ -1454,7 +1454,7 @@ muestra (uno pasa por el hueco; el azul empuja al rojo a la fila y se lo llevan)
 - La lista de nombres deja un hueco en medio para que a Luffy siempre se le vea la cara; con el celular acostado va a un lado, sobre el río (el muelle se ve de lado: la manada corre de derecha a izquierda).
 - `estampida-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-estampida.mjs [partidas]`, 40 tardan unos 4 min) · `estampida.js` = control, gente, cámara, podio · `mundo.js` = muelle, río, puerta, palacio, dugongos (InstancedMesh, más de 100 a la vez), carne,
   polvo, todo en código · `estampida-bot.js` · `estampida-audio.js`. Traje `discipulo` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
-- Probar: `/juegos/estampida/index.html#prueba=1&d=2&g=2` (4 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
+- Probar: `/juegos/estampida/index.html#prueba=1&d=2&g=2` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
 
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 

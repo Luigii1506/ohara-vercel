@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Gift, Pin, Plus, Shuffle, X } from "lucide-react";
+import { ArrowLeft, Check, Gamepad2, Pin, Plus, Shuffle, X } from "lucide-react";
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
-import { GamePick, Group, Switch, useLater } from "@/components/juegos/studio/parts";
+import { MesaRules, PrizeField, PrizeView, type Rules } from "@/components/juegos/studio/MesaRules";
+import { GamePick, Group, SizePick } from "@/components/juegos/studio/parts";
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
-import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
-import { chestApi, errorText } from "@/components/juegos/studio/shared";
-import { canSwap, findSpot, gameName, keyOf, moves, roomIn, sizesFor, spotName, spotsOf, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
+import { errorText } from "@/components/juegos/studio/shared";
+import { canJoin, canSwap, findSpot, gameName, keyOf, moves, roomIn, seatName, spotName, spotsOf, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
-import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
-import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, MALDADES, MAX_BERRIES, TEAMS, TREN_MODES, berryLabels, countOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, kamikazeSeconds, levelOf, levelsOf, optionsOfMesa, sizeLabel, type GameKey, type GameLevel, type KamikazeGame, type MesaOwn } from "@/lib/chests/rules";
+import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
+import { GAMES, TEAMS, type GameKey } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -49,17 +48,9 @@ export function MesaDrawer({ target, sala, onTarget, onPerson, onClose }: { targ
     if (made) onTarget({ key: keyOf(made) });
     else if (after) onClose();
   };
-  const change = (patch: { game?: GameKey; size?: number; level?: GameLevel | null; own?: MesaOwn }) => act({ op: "mesa_set", ref: spot!.ref, ...patch });
+  const change = (patch: Partial<Draft> & { game?: GameKey }) => act({ op: "mesa_set", ref: spot!.ref, ...patch });
   const drop = async () => {
-    if (!spot) return;
-    const at = spot.kind === "next" ? board!.next.findIndex((m) => m.ref === spot.ref) : "now";
-    const { mesaId: id, game, size, level, own } = spot;
-    const mesa = { id, game, size, level, own, prizes: spot.prizes.map((p) => p.id), fixed: spot.people.filter((p) => p.fixed).map((p) => p.customerId), out: [] };
-    const done = await act(
-      { op: "mesa_drop", ref: spot.ref },
-      spot.kind === "quick" ? { text: "Juego rápido cancelado. Nadie perdió su ficha." } : { text: `Se quitó la ${spotName(spot)}. Nadie perdió su ficha.`, undo: { op: "mesa_back", mesa, at } },
-    );
-    if (done) onClose();
+    if (spot && (await moves(sala).drop(spot))) onClose();
   };
 
   const back = isNew || (view === "people" && last?.view === "people") ? null : view === "main" ? null : () => setView("main");
@@ -103,12 +94,12 @@ export function MesaDrawer({ target, sala, onTarget, onPerson, onClose }: { targ
       ) : view === "people" ? (
         <PeopleView spot={spot} spots={spots} sala={sala} />
       ) : view === "prize" ? (
-        <PrizeView busy={busy} onPick={(prizeId) => void act({ op: "mesa_prize", ref: spot.ref, prizeId, add: true }).then((ok) => ok && setView("main"))} />
+        <PrizeView busy={busy} onPick={(prize) => void act({ op: "mesa_prize", ref: spot.ref, prizeId: prize.id, add: true }).then((ok) => ok && setView("main"))} />
       ) : (
         <>
           <Seats spot={spot} sala={sala} onAdd={() => setView("people")} onPerson={onPerson} />
           <div className="h-px shrink-0 bg-st-border-soft" />
-          <Rules key={`${spot.ref}-${spot.game}`} spot={spot} rules={board.rules} busy={busy} onGame={() => setView("game")} onPrize={() => setView("prize")} onDropPrize={(prizeId) => void act({ op: "mesa_prize", ref: spot.ref, prizeId, add: false })} change={change} />
+          <HowItPlays key={`${spot.ref}-${spot.game}`} spot={spot} rules={board.rules} busy={busy} onGame={() => setView("game")} onPrize={() => setView("prize")} onDropPrize={(prizeId) => void act({ op: "mesa_prize", ref: spot.ref, prizeId, add: false })} change={change} />
         </>
       )}
     </DrawerFrame>
@@ -116,11 +107,11 @@ export function MesaDrawer({ target, sala, onTarget, onPerson, onClose }: { targ
 }
 
 const stateOf = (p: SpotPerson, spot: Spot): [string, string] =>
-  p.ready ? ["Listo", "text-st-ok-ink"] : p.away ? ["Se salió", "text-st-warn-ink"] : p.inside ? [spot.kind === "next" ? "Adentro" : "Entrando…", "text-st-ok-ink"] : ["No ha llegado", "text-st-subtle"];
+  p.ready ? ["Listo", "text-st-ok-ink"] : p.host ? ["Entras al empezar", "text-st-ok-ink"] : p.away ? ["Se salió", "text-st-warn-ink"] : p.inside ? [spot.kind === "next" ? "Adentro" : "Entrando…", "text-st-ok-ink"] : ["No ha llegado", "text-st-subtle"];
 
 function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; onAdd: () => void; onPerson: (id: number) => void }) {
   const { busy, act } = sala;
-  const { kick, swap } = moves(sala);
+  const { kick, swap, join } = moves(sala);
   const left = roomIn(spot);
   return (
     <section className="flex flex-col gap-2">
@@ -137,11 +128,11 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
                 <button type="button" onClick={() => onPerson(p.customerId)} className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-st pl-3 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
                   {p.team == null ? null : <i className="h-2.5 w-2.5 shrink-0 rounded-full" role="img" aria-label={TEAMS[p.team].name.es} style={{ background: TEAMS[p.team].color }} />}
                   <Avatar url={p.avatarUrl} name={p.name} size={28} />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">@{p.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">{seatName(p)}</span>
                   <PinMark on={p.fixed && spot.kind !== "quick"} />
                   <span className={cn("shrink-0 pr-1 text-xs font-medium", tone)}>{text}</span>
                 </button>
-                <StudioIconButton label={`Quitar a @${p.name}`} title="Quitar de esta mesa" disabled={busy} onClick={() => void kick(p, spot)}>
+                <StudioIconButton label={p.host ? "Salirte" : `Quitar a @${p.name}`} title={p.host ? "Salirte de esta mesa" : "Quitar de esta mesa"} disabled={busy} onClick={() => void kick(p, spot)}>
                   <X className="h-4 w-4" />
                 </StudioIconButton>
               </li>
@@ -157,6 +148,11 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
       {left ? (
         <StudioButton size="lg" className="h-12 w-full" disabled={busy} onClick={onAdd}>
           <Plus className="h-4 w-4" /> Agregar persona{left > 1 && spot.people.length ? ` · quedan ${left} lugares` : ""}
+        </StudioButton>
+      ) : null}
+      {canJoin(spot) ? (
+        <StudioButton size="lg" className="h-12 w-full" disabled={busy} title="Sin gastar ficha ni ganar Berries" onClick={() => void join(spot)}>
+          <Gamepad2 className="h-4 w-4" /> Yo también juego
         </StudioButton>
       ) : null}
       {spot.kind === "quick" ? null : (
@@ -193,7 +189,7 @@ function PeopleView({ spot, spots, sala }: { spot: Spot; spots: Spot[]; sala: Sa
   const [query, setQuery] = useState("");
   const { line, found } = usePeople(board, query, true);
   const { put, kick } = moves(sala);
-  const here = spot.people.map((p): Pick => line.find((l) => l.customerId === p.customerId) ?? { key: `c${p.customerId}`, customerId: p.customerId, name: p.name, avatarUrl: p.avatarUrl, here: p.inside, fichas: 0, hint: "Sin fichas: juega de regalo" });
+  const here = spot.people.map((p): Pick => line.find((l) => l.customerId === p.customerId) ?? { key: `c${p.customerId}`, customerId: p.customerId, name: p.name, avatarUrl: p.avatarUrl, here: p.inside, fichas: 0, hint: p.host ? "Juegas tú" : "Sin fichas: juega de regalo" });
   // Arriba quienes ya estaban al abrir; al tocar a alguien nadie se mueve de su renglón.
   const [first] = useState(() => spot.people.map((p) => p.customerId));
   const at = (p: Pick) => (p.customerId !== null && first.includes(p.customerId) ? first.indexOf(p.customerId) : 100 + line.findIndex((l) => l.key === p.key));
@@ -230,21 +226,10 @@ function PeopleView({ spot, spots, sala }: { spot: Spot; spots: Spot[]; sala: Sa
   );
 }
 
-function PrizeView({ busy, onPick }: { busy: boolean; onPick: (prizeId: number) => void }) {
-  const [stock, setStock] = useState<PrizeGroup[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    chestApi<{ stock: PrizeGroup[] }>("?prizes=1")
-      .then((res) => setStock(res.stock))
-      .catch((e) => setError(errorText(e)));
-  }, []);
-  return error ? <StudioBanner tone="danger">{error}</StudioBanner> : stock ? <PrizeList stock={stock} busy={busy} onPick={onPick} /> : <div className="h-40 animate-pulse rounded-st-md bg-st-muted" />;
-}
-
-type Draft = { size: number; level: GameLevel | null; own: MesaOwn };
+type Draft = Rules & { size: number };
 
 /** El juego y cómo se juega SOLO en esta mesa. Empieza con las reglas de siempre. */
-function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onGame: () => void; onPrize: () => void; onDropPrize: (id: number) => void; change: (patch: Partial<Draft>) => Promise<unknown> }) {
+function HowItPlays({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onGame: () => void; onPrize: () => void; onDropPrize: (id: number) => void; change: (patch: Partial<Draft>) => Promise<unknown> }) {
   // Lo que se acaba de tocar se ve al instante, aunque el servidor no haya contestado.
   const [draft, setDraft] = useState<Partial<Draft>>({});
   const { game } = spot;
@@ -253,16 +238,6 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
     setDraft((now) => ({ ...now, ...patch }));
     void change(patch).then(() => setDraft((now) => (Object.entries(patch).every(([k, v]) => now[k as keyof Draft] === v) ? {} : now)));
   };
-  const setOwn = (patch: Partial<MesaOwn>) => put({ own: { ...own, ...patch } });
-  const options = optionsOfMesa(game, rules.options, level, own);
-  const levels = levelsOf(game, options);
-  const picked = levels.find((l) => l.value === levelOf(game, options));
-  const table = isTableGame(game);
-  const berries = own.berries ?? rules.berries[game];
-  const kamikaze = hasKamikaze(game) && size > 2 ? options.kamikaze[game] : null;
-  const { manual, ...mine } = own;
-  const special = level !== null || Object.keys(mine).length > 0;
-  const count = countOf(game, options);
   return (
     <>
       <Group label="Juego">
@@ -277,99 +252,10 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
           )}
         </div>
       </Group>
-      {sizesFor(game).length > 1 ? (
-        <Group label="Para cuántos">
-          <StudioChips label="Para cuántos" value={size} onChange={(next) => put({ size: next })} options={sizesFor(game).map((n) => ({ value: n, label: sizeLabel(game, n) }))} />
-          {isTeamGame(game) && size < 4 ? <p className="text-xs text-st-subtle">Son parejas: a quien le falte, la computadora le ayuda.</p> : null}
-        </Group>
-      ) : null}
-      {game === "tren" ? (
-        <Group label="Cómo se maneja">
-          <StudioChips label="Cómo se maneja" value={options.tren.mode} onChange={(mode) => setOwn({ mode })} options={TREN_MODES.map((m) => ({ value: m.value, label: m.label }))} />
-        </Group>
-      ) : null}
-      <Group label="Dificultad">
-        <StudioChips label="Dificultad" value={picked?.value ?? null} onChange={(next) => put({ level: next })} options={levels.map((l) => ({ value: l.value as GameLevel | null, label: l.label }))} />
-        {picked ? <p className="text-xs text-st-subtle">{picked.hint}</p> : null}
-      </Group>
-      {count ? (
-        <Group label={count.label}>
-          <StudioChips label={count.label} value={count.value} onChange={(n) => setOwn(count.own(n))} options={count.values.map((n) => ({ value: n, label: String(n) }))} />
-        </Group>
-      ) : null}
-      {kamikaze ? (
-        <div className="flex flex-col gap-2.5">
-          <Switch label="Kamikaze" hint={kamikaze.on ? "El botón «Sacrificio» se prende a los:" : "Sin botón de «Sacrificio»."} checked={kamikaze.on} onChange={(on) => setOwn({ kamikaze: { ...kamikaze, on } })} />
-          {kamikaze.on ? (
-            <StudioChips
-              label="A los cuántos segundos"
-              value={kamikaze.sec}
-              onChange={(sec) => setOwn({ kamikaze: { on: true, sec } })}
-              options={kamikazeSeconds(game as KamikazeGame, kamikaze.sec).map((n) => ({ value: n, label: `${n} s` }))}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      {hasMaldad(game) ? <Switch label={`Maldad: ${MALDADES[game].name.toLowerCase()}`} hint={options.maldad[game] ? MALDADES[game].hint : "Apagada: se juega como siempre."} checked={options.maldad[game]} onChange={(maldad) => setOwn({ maldad })} /> : null}
-      {table ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => setOwn({ auto })} /> : null}
-      {spot.free ? null : <BerryInputs key={berries.length} game={game} size={size} saved={berries} onSave={(next) => setOwn({ berries: next })} />}
-      <Group label={isTeamGame(game) ? "Premio al equipo ganador" : table ? "Premio al 1.er lugar" : "Premio"}>
-        {isTeamGame(game) ? <p className="text-xs text-st-subtle">Ganan 2: pon 2 premios, uno para cada quien.</p> : null}
-        {spot.prizes.map((p) => (
-          <div key={p.id} className="flex items-center gap-3">
-            <PrizeThumb src={p.image} />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">{[p.name, p.code].filter(Boolean).join(" ")}</span>
-            <StudioIconButton label={`Quitar el premio ${p.name}`} disabled={busy} onClick={() => onDropPrize(p.id)}>
-              <X className="h-4 w-4" />
-            </StudioIconButton>
-          </div>
-        ))}
-        <StudioButton className="self-start" disabled={busy} onClick={onPrize}>
-          <Gift className="h-4 w-4" /> {spot.prizes.length ? "Poner otro" : "Poner un premio"}
-        </StudioButton>
-      </Group>
-      {special ? (
-        <StudioButton variant="ghost" className="self-start" disabled={busy} onClick={() => put({ level: null, own: manual ? { manual } : {} })}>
-          Volver a las reglas de siempre
-        </StudioButton>
-      ) : null}
+      <SizePick game={game} value={size} onChange={(next) => put({ size: next })} />
+      <MesaRules game={game} size={size} level={level} own={own} rules={rules} free={spot.free} disabled={busy} onChange={put}>
+        <PrizeField game={game} prizes={spot.prizes} busy={busy} onAdd={onPrize} onDrop={onDropPrize} />
+      </MesaRules>
     </>
-  );
-}
-
-/** Lo que se gana en esta mesa. Se guarda al dejar de escribir. */
-function BerryInputs({ game, size, saved, onSave }: { game: GameKey; size: number; saved: number[]; onSave: (next: number[]) => void }) {
-  const [value, setValue] = useState(saved);
-  const [typing, setTyping] = useState(false);
-  const shown = typing ? value : saved;
-  useLater(shown.join(), saved.join(), () => {
-    onSave(value);
-    setTyping(false);
-  });
-  const table = isTableGame(game);
-  const teams = isTeamGame(game);
-  const labels = teams ? berryLabels(game, size) : table ? saved.slice(0, size).map((_, i) => `${i + 1}.º`) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
-  return (
-    <Group label="Berries que gana">
-      <div className={cn("grid gap-2", table && !teams ? "grid-cols-4" : "grid-cols-2")}>
-        {labels.map((label, i) => (
-          <label key={label} className="flex min-w-0 flex-col gap-1 text-xs text-st-subtle">
-            {label}
-            <StudioInput
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={MAX_BERRIES}
-              value={shown[i]}
-              onChange={(e) => {
-                const n = Math.min(MAX_BERRIES, Math.max(0, Math.floor(Number(e.target.value)) || 0));
-                setValue(shown.map((x, k) => (k === i ? n : x)));
-                setTyping(true);
-              }}
-            />
-          </label>
-        ))}
-      </div>
-    </Group>
   );
 }

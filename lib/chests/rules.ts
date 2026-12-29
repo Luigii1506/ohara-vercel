@@ -1125,6 +1125,24 @@ export function readSalaOnAir(raw: unknown): SalaOnAir {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<SalaOnAir>;
   return { pinned: r.pinned === true, room: r.room && isGameKey(r.room.game) ? r.room : null };
 }
+/** Los resultados en el stream (dueño 2026-12-29: «una forma de poner rápido los resultados de la mesa de ese día»; lib/chests/results.ts). */
+export const RESULTS_SCENE_ID = "gameresults";
+export type TableResult = {
+  id: number;
+  number: number;
+  game: GameKey;
+  /** Cuándo terminó. */
+  at: string;
+  /** Del primero al último; en los de parejas, los dos que ganan van en el lugar 1. */
+  people: (RoomPerson & { color: number; team?: Team; place: number; score: number })[];
+};
+/** `show`: el id de una mesa, "all" = todas las de ese día (solo quién ganó) o null = no está puesto. `at` = desde cuándo. */
+export type ResultsOnAir = { show: number | "all" | null; at: string; title: string; tables: TableResult[] };
+/** Lo guarda y lo lee solo Ohara. */
+export function readResults(raw: unknown): ResultsOnAir {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<ResultsOnAir>;
+  return { show: r.show === "all" || typeof r.show === "number" ? r.show : null, at: r.at ?? "", title: r.title ?? "", tables: (r.tables ?? []).filter((t) => isGameKey(t.game) && t.people.length > 0) };
+}
 /** El juego dentro del overlay: sin botones, avisa cuando está listo y cuando terminó. */
 export const obsHref = (token: string, onAir: Pick<ChestsOnAir, "playId" | "tableId" | "watch" | "game" | "sound">) =>
   `${onAir.tableId ? tableHref(onAir.game, onAir.watch ?? "") : `${page(onAir.game)}#ver=${onAir.playId}`}&obs=${encodeURIComponent(token)}${onAir.sound ? "&s=1" : ""}`;

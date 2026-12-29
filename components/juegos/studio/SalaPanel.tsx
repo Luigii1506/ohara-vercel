@@ -3,15 +3,19 @@
 import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, ChevronDown, DoorOpen, Eye, EyeOff, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trophy, X, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, X, Zap } from "lucide-react";
+import { GameFrame } from "@/components/juegos/envivo/GameFrame";
+import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
+import { ResultsDrawer, showResults } from "@/components/juegos/studio/ResultsDrawer";
 import { LEVELS, chestApi, errorText, fichasLabel, score } from "@/components/juegos/studio/shared";
-import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
+import { hostSeat } from "@/components/juegos/studio/useHostGame";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioAlerts, StudioBadge, StudioBanner, StudioButton, StudioCard, StudioIconButton } from "@/components/studio/ui";
@@ -35,6 +39,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
   const [quick, setQuick] = useState<{ who: number | null } | null>(null);
   const [mesa, setMesa] = useState<MesaOpen | null>(null);
   const [give, setGive] = useState(false);
+  const [results, setResults] = useState(false);
   const [person, setPersonIn] = useState<{ id: number; into?: string } | null>(null);
   const setPerson = (id: number) => setPersonIn({ id });
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }));
@@ -72,7 +77,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
           ...(board.ready && !board.presence ? [{ key: "presence", tone: "warning" as const, content: "La sala no contesta: ahorita no se sabe quién está adentro." }] : []),
         ]}
       />
-      {last ? <Result key={last.id} table={last} busy={busy} onPerson={setPerson} onPrize={() => void pickPrize(last)} /> : null}
+      {last ? <Result key={last.id} table={last} sala={sala} onPerson={setPerson} onPrize={() => void pickPrize(last)} /> : null}
       {now ? (
         <NowCard key={now.id} table={now} spot={current} rules={board.rules} sala={sala} onPerson={setPerson} onOpen={(view) => current && open(current, view)} onPrize={() => void pickPrize(now)} />
       ) : (
@@ -93,19 +98,27 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
         </StudioCard>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <StudioButton size="lg" className="h-11 w-full px-2" onClick={() => setQuick({ who: null })}>
+        <StudioButton size="lg" className="h-11 w-full px-1.5 text-[13px]" onClick={() => setQuick({ who: null })}>
           <Zap className="h-4 w-4 text-st-gold-ink" /> Juego rápido
         </StudioButton>
         <StudioButton
           size="lg"
           variant={board.shown ? "gold" : "secondary"}
-          className="h-11 w-full px-2"
+          className="h-11 w-full px-1.5 text-[13px]"
           title={board.shown ? "Se ve en el stream quién está y quién falta" : board.open || now ? "Que el stream vea quién está y quién falta" : "Primero abre la sala"}
           disabled={busy || board.shown === null || (!board.shown && !board.open && !now)}
           onClick={() => void act({ op: "sala_show", show: !board.shown })}
         >
           {board.shown ? <MonitorX className="h-4 w-4" /> : <MonitorPlay className="h-4 w-4" />} {board.shown ? "Quitar del stream" : "Sala en el stream"}
         </StudioButton>
+        <StudioButton size="lg" className={cn("h-11 w-full px-1.5 text-[13px]", board.results.show === null && "col-span-2")} title={board.results.count ? "Cómo quedó cada mesa de hoy, para verlo o ponerlo en el stream" : "Todavía no termina ninguna mesa"} disabled={!board.results.count} onClick={() => setResults(true)}>
+          <Trophy className="h-4 w-4 text-st-gold-ink" /> {`Resultados${board.results.show === null ? " de hoy" : ""}${board.results.count ? ` · ${board.results.count}` : ""}`}
+        </StudioButton>
+        {board.results.show === null ? null : (
+          <StudioButton size="lg" variant="gold" className="h-11 w-full px-1.5 text-[13px]" title="Los resultados se ven en el stream" disabled={busy} onClick={() => void showResults(sala, null)}>
+            <MonitorX className="h-4 w-4" /> Quitar resultados
+          </StudioButton>
+        )}
       </div>
 
       {rest.length ? (
@@ -113,11 +126,11 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
           <Heading title="Siguen" note="Arrastra a alguien para pasarlo de mesa" />
           <ul className="divide-y divide-st-border-soft">
             {rest.map((s) => (
-              <MesaRow key={`${s.ref}-${s.number}`} spot={s} rules={board.rules} busy={busy} onOpen={(view) => open(s, view)} onPerson={setPerson} onKick={(p) => void moves(sala).kick(p, s)}>
+              <MesaRow key={`${s.ref}-${s.number}`} spot={s} rules={board.rules} busy={busy} onOpen={(view) => open(s, view)} onPerson={setPerson} onKick={(p) => void moves(sala).kick(p, s)} onDrop={() => void moves(sala).drop(s)}>
                 {s.kind === "next" ? (
-                  <StudioIconButton label={`Que siga la Mesa ${s.number}`} title="Que siga esta" variant="secondary" disabled={busy} onClick={() => void act({ op: "mesa_first", id: s.ref })}>
-                    <ArrowUp className="h-4 w-4" />
-                  </StudioIconButton>
+                  <StudioButton size="sm" className="grow" aria-label={`Que siga la Mesa ${s.number}`} disabled={busy} onClick={() => void act({ op: "mesa_first", id: s.ref })}>
+                    <ArrowUp className="h-3.5 w-3.5" /> Que siga
+                  </StudioButton>
                 ) : null}
               </MesaRow>
             ))}
@@ -169,10 +182,13 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
         </div>
         <Carried />
       </DndContext>
+      {[...board.playing, ...board.waiting].some(hostSeat) ? <Sound /> : null}
+      {sala.mine.game ? <GameFrame key={sala.mine.game.href} href={sala.mine.game.href} live={false} watching={false} onClose={sala.mine.close} /> : null}
       {/* Flota: si empujara la página, el siguiente toque caería en otro botón. */}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-30 flex justify-center md:bottom-6">
-        <div className="pointer-events-auto w-full max-w-xl rounded-st shadow-st-pop empty:hidden">{mesa || person || quick || give ? null : <NoticeBar sala={sala} />}</div>
+        <div className="pointer-events-auto w-full max-w-xl rounded-st shadow-st-pop empty:hidden">{mesa || person || quick || give || results ? null : <NoticeBar sala={sala} />}</div>
       </div>
+      <ResultsDrawer open={results} sala={sala} onClose={() => setResults(false)} />
       <GiveDrawer open={give} sala={sala} onClose={() => setGive(false)} />
       <QuickDrawer open={quick !== null} who={quick?.who ?? null} sala={sala} onClose={() => setQuick(null)} />
       <MesaDrawer
@@ -208,6 +224,12 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
       />
     </>
   );
+}
+
+/** El toque de «Empezar y jugar» también prende el sonido de su juego. */
+function Sound() {
+  useSonidoDeLaSala();
+  return null;
 }
 
 const Heading = ({ title, note, children }: { title: string; note?: string; children?: React.ReactNode }) => (
@@ -252,9 +274,13 @@ function Carried() {
 const GRAB = "touch-manipulation select-none";
 const OVER = "outline outline-2 -outline-offset-1 outline-st-gold";
 
+/** Cuántos pueden empezar: quien ya entró y el dueño, que entra al tocar «Empezar». */
+const readyOf = (table: MesaView) => table.seats.filter((s) => s.ready || (s.host && table.status === "WAITING")).length;
+
 /** La mesa de ahorita: quién está listo y el botón grande. `spot` = se puede acomodar (todavía no empieza). */
 function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { table: MesaView; spot: Spot | null; rules: SalaBoard["rules"]; sala: SalaState; onPerson: (id: number) => void; onOpen: (view?: "people") => void; onPrize: () => void }) {
-  const { busy, act } = sala;
+  const { act, mine } = sala;
+  const busy = sala.busy || mine.starting;
   const area = useDroppable({ id: `mesa:${table.ref}`, data: { spot } satisfies { spot: Spot | null }, disabled: !spot });
   const [ending, setEnding] = useState(false);
   const game = GAMES[table.game];
@@ -262,25 +288,28 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
   const mesa = isTableGame(table.game);
   const min = game.table?.min ?? 1;
   const teams = isTeamGame(table.game);
-  const ready = table.seats.filter((s) => s.ready).length;
-  const late = table.seats.filter((s) => !s.ready);
+  const me = hostSeat(table);
+  /** Tiene su juego abierto aquí. */
+  const inside = mine.game?.id === table.id;
+  const ready = readyOf(table);
+  const late = table.seats.filter((s) => !s.ready && !s.host);
   const free = Array.from({ length: table.size }, (_, i) => i).filter((i) => !table.seats.some((s) => s.color === i));
   const names = (list: typeof late) => new Intl.ListFormat("es").format(list.map((s) => `@${s.name}`));
   const hint = playing
     ? null
-    : !table.seats.length
-      ? table.mode === "rapidos"
-        ? "En el stream y en los teléfonos ya sale «¿Quién juega?»."
-        : `En cuanto entre alguien con ficha a ${SALA_URL}, se sienta solo.`
-      : ready < min
-        ? mesa
-          ? `Se ${min - ready === 1 ? "necesita" : "necesitan"} ${min - ready} más adentro.`
-          : `${names(late)} se salió: puedes empezar o quitarlo.`
-        : late.length
-          ? `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
-          : teams && ready < 4
-            ? "Si empiezas así, la computadora completa las parejas."
-            : null;
+    : table.mode === "rapidos" && ready < min && !late.length
+      ? "En el stream y en los teléfonos ya sale «¿Quién juega?»."
+      : !table.seats.length
+        ? `En cuanto entre alguien con ficha a ${SALA_URL}, se sienta solo.`
+        : ready < min
+          ? mesa
+            ? `Se ${min - ready === 1 ? "necesita" : "necesitan"} ${min - ready} más adentro.`
+            : `${names(late)} se salió: puedes empezar o quitarlo.`
+          : late.length
+            ? `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
+            : teams && ready < 4
+              ? "Si empiezas así, la computadora completa las parejas."
+              : null;
 
   return (
     <div ref={area.setNodeRef}>
@@ -307,11 +336,11 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             {seat.team !== null && seat.team !== table.seats[i - 1]?.team ? <li className={cn("px-1 text-xs font-medium text-st-subtle", i > 0 && "pt-1.5")}>{TEAMS[seat.team].name.es}</li> : null}
             <SeatRow seat={seat} spot={spot} color={mesa ? seatColor(seat) : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)}>
               {playing ? (
-                <span className={cn("shrink-0 text-xs", seat.ready ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready ? (mesa ? "En juego" : score(table.game, seat.score)) : "Se salió"}</span>
+                <span className={cn("shrink-0 text-xs", seat.ready ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready ? (mesa ? "En juego" : score(table.game, seat.score)) : seat.host ? "Te saliste" : "Se salió"}</span>
               ) : (
-                <span className={cn("flex shrink-0 items-center gap-1 text-xs font-medium", seat.ready ? "text-st-ok-ink" : seat.away || seat.inside ? "text-st-warn-ink" : "text-st-subtle")}>
+                <span className={cn("flex shrink-0 items-center gap-1 text-xs font-medium", seat.ready || seat.host ? "text-st-ok-ink" : seat.away || seat.inside ? "text-st-warn-ink" : "text-st-subtle")}>
                   {seat.ready ? <Check className="h-4 w-4" aria-hidden /> : null}
-                  {seat.ready ? "Listo" : seat.away ? "Se salió" : seat.inside ? "Entrando…" : "No ha llegado"}
+                  {seat.ready ? "Listo" : seat.host ? "Entras al empezar" : seat.away ? "Se salió" : seat.inside ? "Entrando…" : "No ha llegado"}
                 </span>
               )}
             </SeatRow>
@@ -358,15 +387,20 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             {table.paused ? <Play className="h-5 w-5 fill-current" /> : <Pause className="h-5 w-5 fill-current" />} {table.paused ? "Seguir" : "Pausar"}
           </StudioButton>
         ) : playing ? null : (
-          <StudioButton variant="primary" className={BIG} disabled={busy || !table.seats.length || (mesa && ready < min)} onClick={() => void act({ op: "table_start", id: table.id })}>
-            <Play className="h-5 w-5 fill-current" /> {mesa && ready >= min && ready < table.seats.length ? `Empezar con ${ready}` : "Empezar"}
+          <StudioButton variant="primary" className={BIG} disabled={busy || !table.seats.length || (mesa && ready < min)} onClick={() => void mine.start(table)}>
+            <Play className="h-5 w-5 fill-current" /> {mine.starting ? "Abriendo tu juego…" : mesa && ready >= min && ready < table.seats.length ? `Empezar con ${ready}` : me && !me.ready ? "Empezar y jugar" : "Empezar"}
           </StudioButton>
         )}
+        {me && !inside && (playing || me.ready) ? (
+          <StudioButton size="lg" className="h-12 w-full" disabled={busy} onClick={() => mine.open(table)}>
+            <Gamepad2 className="h-4 w-4" /> {playing && !me.ready ? "Volver a mi juego" : "Jugar aquí"}
+          </StudioButton>
+        ) : null}
         {hint ? <p className="text-center text-xs text-st-subtle">{hint}</p> : null}
         <div className="-mb-1.5 flex flex-wrap items-center justify-center gap-1">
           {spot ? (
             <StudioButton size="sm" onClick={() => onOpen()}>
-              <SlidersHorizontal className="h-3.5 w-3.5" /> Cambiar mesa
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Cambiar
             </StudioButton>
           ) : null}
           {spot && canSwap(spot) ? (
@@ -393,6 +427,11 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               {table.mode === "fila" ? <SkipForward className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} {table.mode === "fila" ? "Saltar mesa" : "Cancelar"}
             </StudioButton>
           )}
+          {spot?.kind === "now" ? (
+            <StudioButton size="sm" variant="danger-ghost" disabled={busy} onClick={() => void moves(sala).drop(spot)}>
+              <Trash2 className="h-3.5 w-3.5" /> Quitar mesa
+            </StudioButton>
+          ) : null}
         </div>
       </div>
     </StudioCard>
@@ -403,19 +442,21 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
 function SeatRow({ seat, spot, color, busy, children, onPerson, onKick }: { seat: MesaView["seats"][number]; spot: Spot | null; color: string | null; busy: boolean; children: React.ReactNode; onPerson: (id: number) => void; onKick: () => void }) {
   const id = seat.customerId;
   const who = spot?.people.find((p) => p.customerId === id) ?? null;
-  const drag = useDrag(`de:${spot?.ref}:${id}`, who ?? { customerId: 0, name: seat.name, avatarUrl: null, fixed: false }, spot, !who || busy);
-  const over = useDroppable({ id: `seat:${spot?.ref}:${id}`, data: { spot, instead: who }, disabled: !who });
+  // El lugar del dueño no se arrastra ni se cambia por otro: se quita con la ✕.
+  const fixed = !who || seat.host;
+  const drag = useDrag(`de:${spot?.ref}:${id}`, who ?? { customerId: 0, name: seat.name, avatarUrl: null, fixed: false }, spot, fixed || busy);
+  const over = useDroppable({ id: `seat:${spot?.ref}:${id}`, data: { spot, instead: who }, disabled: fixed });
   return (
     <li ref={over.setNodeRef} className={cn("flex h-12 items-center gap-1 rounded-st bg-st-muted/60", spot && "pr-1.5", over.isOver && !drag.isDragging && OVER, drag.isDragging && "opacity-40")}>
-      <button ref={drag.setNodeRef} {...(who ? drag.listeners : {})} type="button" disabled={id === null} onClick={() => id !== null && onPerson(id)} className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-st px-3 text-left enabled:hover:bg-st-hover", who && GRAB, STUDIO_FOCUS)}>
+      <button ref={drag.setNodeRef} {...(fixed ? {} : drag.listeners)} type="button" disabled={id === null} onClick={() => id !== null && onPerson(id)} className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-st px-3 text-left enabled:hover:bg-st-hover", !fixed && GRAB, STUDIO_FOCUS)}>
         {color ? <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} /> : null}
         <Avatar url={seat.avatarUrl} name={seat.name} size={28} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">@{seat.name}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">{seatName(seat)}</span>
         <PinMark on={seat.fixed && spot?.kind === "now"} />
         {children}
       </button>
       {who ? (
-        <StudioIconButton label={`Quitar a @${seat.name}`} title="Quitar de esta mesa" disabled={busy} onClick={onKick}>
+        <StudioIconButton label={seat.host ? "Salirte" : `Quitar a @${seat.name}`} title={seat.host ? "Salirte de esta mesa" : "Quitar de esta mesa"} disabled={busy} onClick={onKick}>
           <X className="h-4 w-4" />
         </StudioIconButton>
       ) : null}
@@ -424,31 +465,41 @@ function SeatRow({ seat, spot, color, busy, children, onPerson, onKick }: { seat
 }
 
 /** Cómo quedó la que acaba de terminar. */
-function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boolean; onPerson: (id: number) => void; onPrize: () => void }) {
+function Result({ table, sala, onPerson, onPrize }: { table: MesaView; sala: SalaState; onPerson: (id: number) => void; onPrize: () => void }) {
+  const { busy } = sala;
+  const shown = sala.board?.results.show === table.id;
   const [gone, setGone] = useState(false);
   const winner = table.seats[0];
-  const won = isTeamGame(table.game) ? table.seats.filter((s) => s.place === 1) : [];
+  const won = isTeamGame(table.game) ? table.seats.filter((s) => s.place === 1).sort((a, b) => Number(a.host) - Number(b.host)) : [];
   if (gone || !winner) return null;
   const solo = !isTableGame(table.game);
+  /** Si ganó el dueño no hay a quién dárselo. */
+  const forWhom = solo || table.seats.some((s) => s.place === 1 && !s.host);
   const odd = table.seats.filter((s) => s.taps === "maquina" || s.taps === "revisar");
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2.5 rounded-st-md border border-st-gold/50 bg-st-gold-soft px-3 py-2">
-        <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
-        <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
-          <span className={cn("text-[13px] font-semibold text-st-ink", won.length > 1 ? "line-clamp-2" : "truncate")}>{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => `@${s.name}`).join(" y ")}` : `Ganó @${winner.name}`}</span>
-          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, won.length > 1 ? "" : GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : ""].filter(Boolean).join(" · ")}</span>
-        </button>
-        {table.prizes.length ? (
-          <StudioBadge tone="gold">{table.prizes.length > 1 ? `${table.prizes.length} premios` : table.prizes[0].code || table.prizes[0].name}</StudioBadge>
-        ) : (
-          <StudioButton size="sm" disabled={busy} onClick={onPrize}>
-            <Gift className="h-3.5 w-3.5" /> Premio
+      <div className="flex flex-col gap-2 rounded-st-md border border-st-gold/50 bg-st-gold-soft px-3 py-2">
+        <div className="flex items-center gap-2.5">
+          <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
+          <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
+            <span className={cn("text-[13px] font-semibold text-st-ink", won.length > 1 ? "line-clamp-2" : "truncate")}>{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => (s.host ? "tú" : `@${s.name}`)).join(" y ")}` : winner.host ? "Ganaste tú" : `Ganó @${winner.name}`}</span>
+            <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, won.length > 1 ? "" : GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : ""].filter(Boolean).join(" · ")}</span>
+          </button>
+          {table.prizes.length ? <StudioBadge tone="gold">{table.prizes.length > 1 ? `${table.prizes.length} premios` : table.prizes[0].code || table.prizes[0].name}</StudioBadge> : null}
+          <StudioIconButton label="Ya no enseñar aquí" onClick={() => setGone(true)}>
+            <X className="h-4 w-4" />
+          </StudioIconButton>
+        </div>
+        <div className="flex gap-2 pb-0.5">
+          <StudioButton size="sm" className="flex-1" disabled={busy} onClick={() => void showResults(sala, shown ? null : table.id)}>
+            {shown ? <MonitorX className="h-3.5 w-3.5" /> : <MonitorPlay className="h-3.5 w-3.5" />} {shown ? "Quitar del stream" : "Poner en el stream"}
           </StudioButton>
-        )}
-        <StudioIconButton label="Quitar el resultado" onClick={() => setGone(true)}>
-          <X className="h-4 w-4" />
-        </StudioIconButton>
+          {table.prizes.length || !forWhom ? null : (
+            <StudioButton size="sm" className="flex-1" disabled={busy} onClick={onPrize}>
+              <Gift className="h-3.5 w-3.5" /> Darle premio
+            </StudioButton>
+          )}
+        </div>
       </div>
       {odd.length ? (
         <StudioBanner
@@ -467,13 +518,14 @@ function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boo
 }
 
 /** Una de las que siguen: su juego y sus lugares. */
-function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, children }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onOpen: (view?: "people") => void; onPerson: (id: number) => void; onKick: (p: SpotPerson) => void; children: React.ReactNode }) {
+function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, onDrop, children }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onOpen: (view?: "people") => void; onPerson: (id: number) => void; onKick: (p: SpotPerson) => void; onDrop: () => void; children: React.ReactNode }) {
   const area = useDroppable({ id: `mesa:${spot.ref}`, data: { spot } });
   const left = roomIn(spot);
   return (
     <li ref={area.setNodeRef} className={cn("flex flex-col gap-2 p-3", area.isOver && OVER)}>
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => onOpen()} aria-label={`Cambiar la Mesa ${spot.number}`} className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-st-sm text-left", STUDIO_FOCUS)}>
+      {/* En la columna angosta los botones pasan abajo: el nombre del juego se lee completo. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => onOpen()} aria-label={`Cambiar la Mesa ${spot.number}`} className={cn("flex min-w-0 shrink-0 grow-[999] basis-60 items-center gap-2.5 rounded-st-sm text-left", STUDIO_FOCUS)}>
           <span className="w-4 shrink-0 text-center text-sm font-semibold tabular-nums text-st-subtle">{spot.number}</span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={GAMES[spot.game].cover} alt="" className="h-9 w-9 shrink-0 rounded-st-sm bg-st-muted object-cover" />
@@ -482,10 +534,15 @@ function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, children }: { sp
             <span className="truncate text-xs text-st-subtle">{[spot.kind === "quick" ? "Juego rápido" : spot.repeat ? "Otra vuelta" : "", rulesLine(spot, rules)].filter(Boolean).join(" · ")}</span>
           </span>
         </button>
-        {children}
-        <StudioButton size="sm" onClick={() => onOpen()}>
-          Cambiar
-        </StudioButton>
+        <div className="flex grow gap-1.5">
+          {children}
+          <StudioButton size="sm" className="grow" onClick={() => onOpen()}>
+            Cambiar
+          </StudioButton>
+          <StudioButton size="sm" className="grow" aria-label={spot.kind === "quick" ? "Cancelar este juego rápido" : `Quitar la Mesa ${spot.number}`} title={spot.repeat ? "Que ya no se repita. La que se está llenando se queda." : undefined} disabled={busy} onClick={onDrop}>
+            <Trash2 className="h-3.5 w-3.5" /> {spot.kind === "quick" ? "Cancelar" : "Quitar"}
+          </StudioButton>
+        </div>
       </div>
       <ul className="grid grid-cols-2 gap-1.5">
         {spot.people.map((p) => (
@@ -493,7 +550,7 @@ function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, children }: { sp
         ))}
         {left ? (
           <li className={cn(!spot.people.length && "col-span-2")}>
-            <button type="button" onClick={() => onOpen("people")} aria-label={`Agregar persona a la Mesa ${spot.number}`} className={cn("flex h-9 w-full items-center gap-1.5 rounded-st-sm border border-dashed border-st-border px-2 text-xs font-medium text-st-text hover:border-st-subtle/40 hover:bg-st-hover hover:text-st-ink", STUDIO_FOCUS)}>
+            <button type="button" onClick={() => onOpen("people")} aria-label={`Agregar persona a la Mesa ${spot.number}`} className={cn("flex h-9 w-full items-center gap-1 whitespace-nowrap rounded-st-sm border border-dashed border-st-border px-1.5 text-xs font-medium text-st-text hover:border-st-subtle/40 hover:bg-st-hover hover:text-st-ink", STUDIO_FOCUS)}>
               <Plus className="h-3.5 w-3.5" aria-hidden /> {spot.people.length ? "Agregar" : "Agregar persona"}
               <span className="ml-auto text-st-subtle">{left === 1 ? "1 lugar" : `${left} lugares`}</span>
             </button>
@@ -623,10 +680,12 @@ function LineRow({ turn, busy, children, onPerson, onEye }: { turn: Turn; busy: 
 
 /** En Despacho: la mesa de ahorita en un renglón, para empezarla sin cambiar de vista. */
 export function SalaStrip({ sala, onOpen }: { sala: SalaState; onOpen: () => void }) {
-  const { board, busy, act } = sala;
+  const { board, mine } = sala;
+  const busy = sala.busy || mine.starting;
   const now = board?.playing[0] ?? board?.waiting[0];
   if (!now) return null;
-  const ready = now.seats.filter((s) => s.ready).length;
+  const ready = readyOf(now);
+  const me = hostSeat(now);
   const playing = now.status === "PLAYING";
   const can = !playing && now.seats.length > 0 && ready >= (GAMES[now.game].table?.min ?? 1);
   return (
@@ -638,8 +697,8 @@ export function SalaStrip({ sala, onOpen }: { sala: SalaState; onOpen: () => voi
         <span className="truncate text-xs text-st-subtle">{playing ? `Jugando: ${now.seats.map((s) => `@${s.name}`).join(", ")}` : `${ready} de ${now.size} ${ready === 1 ? "listo" : "listos"}`}</span>
       </button>
       {can ? (
-        <StudioButton size="sm" disabled={busy} onClick={() => void act({ op: "table_start", id: now.id })}>
-          <Play className="h-3.5 w-3.5 fill-current" /> Empezar
+        <StudioButton size="sm" disabled={busy} onClick={() => void mine.start(now)}>
+          <Play className="h-3.5 w-3.5 fill-current" /> {me && !me.ready ? "Empezar y jugar" : "Empezar"}
         </StudioButton>
       ) : null}
     </div>

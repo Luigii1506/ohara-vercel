@@ -31,7 +31,7 @@ import {
   StudioSelect,
   studioControlClass,
 } from "@/components/studio/ui";
-import { CHESTS_SCENE_ID, GAME_NOTICE_SCENE_ID, SALA_SCENE_ID, readOnAir, readSalaOnAir } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, GAME_NOTICE_SCENE_ID, RESULTS_SCENE_ID, SALA_SCENE_ID, readOnAir, readSalaOnAir } from "@/lib/chests/rules";
 import ObsLayersPopover from "@/components/studio/ObsLayersPopover";
 import { useOverlayPriceSource, withOverlayPrice, type OverlayPriceSource } from "@/lib/live-overlay/price";
 import LiveOrdersPanel, { type Act as StreamAct, type QueueInfo } from "@/components/live-stream/OrdersPanel";
@@ -2646,6 +2646,7 @@ export default function LiveDeskClient({
   const chestsOnAir = readOnAir(chestsScene?.props);
   const gameNotice = state.scenes.some((s) => s.id === GAME_NOTICE_SCENE_ID && s.visible);
   const gameRoom = readSalaOnAir(state.scenes.find((s) => s.id === SALA_SCENE_ID)?.props).pinned;
+  const gameResults = state.scenes.some((s) => s.id === RESULTS_SCENE_ID && s.visible);
   const chestsOn = Boolean(chestsScene?.visible) && !chestsOnAir.hold;
   const obsLayersControl = (
     <ObsLayersPopover
@@ -2676,6 +2677,8 @@ export default function LiveDeskClient({
       onToggleGameNotice={() => void runAction({ action: "game_notice", show: !gameNotice }, "game-notice")}
       gameRoom={gameRoom}
       onToggleGameRoom={() => void runAction({ action: "game_room", show: !gameRoom }, "game-room")}
+      gameResults={gameResults}
+      onToggleGameResults={() => void runAction({ action: "game_results", show: !gameResults }, "game-results")}
       queue={streamQueue}
       streamAct={streamAct}
       streamBusy={streamBusy}

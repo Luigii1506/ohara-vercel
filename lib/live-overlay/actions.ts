@@ -91,6 +91,7 @@ import {
   spinRoulette,
 } from "@/lib/live-overlay/rouletteServer";
 import { setNotice } from "@/lib/chests/notice";
+import { showResults } from "@/lib/chests/results";
 import { showSala } from "@/lib/chests/sala";
 import { setChestsOnAir } from "@/lib/chests/obs";
 import { GalleryError, setGalleryItems, setGallerySettings, setGalleryVisible, showGalleryItem } from "@/lib/live-overlay/galleryServer";
@@ -353,6 +354,8 @@ export type OverlayAction =
   | { action: "game_notice"; token: string; show: boolean }
   // La sala: quién está y quién falta (lib/chests/sala.ts).
   | { action: "game_room"; token: string; show: boolean }
+  // Los resultados de las mesas de ese día (lib/chests/results.ts).
+  | { action: "game_results"; token: string; show: boolean }
   // Chat de Palmstreet + TikTok en pantalla (lib/live-overlay/unifiedChatServer.ts).
   | { action: "chat_visible"; token: string; visible: boolean | "toggle" }
   | { action: "chat_settings"; token: string; settings: Record<string, unknown> }
@@ -934,6 +937,10 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       break;
     case "game_room":
       await showSala(body.show === true);
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    case "game_results":
+      await showResults(body.show === true ? "all" : null);
       nextState = await getLiveOverlayState(overlayToken);
       break;
     case "chat_visible":

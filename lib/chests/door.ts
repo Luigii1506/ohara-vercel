@@ -41,14 +41,17 @@ async function describe(id: number, own: boolean, door: string): Promise<Who | n
   return person && { id, own, door, name: whoIs(person).name, avatarUrl: person.avatarUrl };
 }
 
-/** A quién se invitó a una sala privada (lib/chests/invita.ts). */
-const invitedIds = async () => Array.from(new Set((await openGuests()).flatMap((t) => readSeats(t.seats).flatMap((s) => s.customerId ?? []))));
+/** Entran con su cuenta aunque no tenga Palmstreet: a quién se invitó a una sala privada (lib/chests/invita.ts) y el dueño, si juega en un juego rápido. */
+async function invitedIds() {
+  const [guests, quick] = await Promise.all([openGuests(), prisma.gameTable.findMany({ where: { test: false, mode: { in: ["elige", "rapidos"] }, status: { in: ["WAITING", "PLAYING"] } }, select: { seats: true } })]);
+  return new Set([...guests.flatMap((t) => readSeats(t.seats)), ...quick.flatMap((t) => readSeats(t.seats).filter((s) => s.host))].map((s) => s.customerId));
+}
 
 /** Quién está del otro lado: su cuenta con Palmstreet vinculado (o invitada así, sin vincular) o, si no, el nombre que puso en este teléfono. */
 export async function whoPlays(userId: number | null, rawKey: unknown): Promise<Who | null> {
   const mine = userId === null ? null : await existingWebCustomerId(userId);
   if (mine && (await linkedPalmstreetOf(mine)).length) return describe(mine, true, "");
-  if (mine && (await invitedIds()).includes(mine)) return describe(mine, true, "");
+  if (mine && (await invitedIds()).has(mine)) return describe(mine, true, "");
   const door = await doorOf(rawKey);
   const id = door?.customerId ? await liveCustomerId(door.customerId) : null;
   return id ? describe(id, false, String(door!.id)) : null;

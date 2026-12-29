@@ -29,9 +29,9 @@ export function usePeople(board: SalaBoard | null, query: string, open: boolean)
   return { line, /** null = no ha escrito nada. */ found };
 }
 
-export function PersonOption({ person, on, hint = person.hint, disabled, onClick }: { person: Pick; on: boolean; hint?: string; disabled?: boolean; onClick: () => void }) {
+export function PersonOption({ person, on, hint = person.hint, disabled, className, onClick }: { person: Pick; on: boolean; hint?: string; disabled?: boolean; className?: string; onClick: () => void }) {
   return (
-    <li>
+    <li className={className}>
       <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick} className={cn("flex w-full items-center gap-3 rounded-st border px-3 py-2 text-left disabled:opacity-45", STUDIO_FOCUS, on ? "border-st-gold bg-st-gold-soft" : "border-transparent hover:bg-st-hover")}>
         <Avatar url={person.avatarUrl} name={person.name} size={32} />
         <span className="flex min-w-0 flex-1 flex-col">

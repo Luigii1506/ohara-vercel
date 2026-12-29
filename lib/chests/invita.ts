@@ -1,4 +1,5 @@
 import type { GameTable } from "@prisma/client";
+import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import prisma from "@/lib/prisma";
 import { whoPlays, type Who } from "@/lib/chests/door";
 import { ChestError } from "@/lib/chests/errors";
@@ -28,8 +29,14 @@ import { shortLabelName } from "@/lib/live-stream/orderLabel";
  */
 export type Host = { userId: number; name: string; avatarUrl: string | null; /** La llave de su teléfono en los juegos. */ key: unknown };
 
+/** Quién hace la petición, si es un ADMIN. `key` = la llave de su teléfono en los juegos. */
+export async function hostOf(key: unknown): Promise<Host | null> {
+  const { success, user } = await getAuthenticatedUser();
+  return success && user?.role === "ADMIN" ? { userId: user.id, name: user.name || "Ohara", avatarUrl: user.image ?? null, key } : null;
+}
+
 /** Con qué cliente juega el admin: el mismo con el que ya entra a los juegos o, si no tiene, el de su cuenta de Ohara. */
-async function meOf(host: Host): Promise<Pick<Who, "id" | "name" | "avatarUrl">> {
+export async function meOf(host: Host): Promise<Pick<Who, "id" | "name" | "avatarUrl">> {
   const who = await whoPlays(host.userId, host.key);
   if (who) return who;
   const key = hostKey(host.userId);

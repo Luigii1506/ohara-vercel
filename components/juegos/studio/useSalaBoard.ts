@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
+import { useHostGame } from "@/components/juegos/studio/useHostGame";
 import type { SalaBoard } from "@/lib/chests/sala";
 
 type Body = Record<string, unknown>;
@@ -79,6 +80,9 @@ export function useSalaBoard() {
     }
   }, []);
 
-  return { board, error, setError, notice, setNotice, busy, act, load };
+  /** «Yo también juego»: su partida, abierta aquí mismo. */
+  const mine = useHostGame(board, act, load, setError);
+
+  return { board, error, setError, notice, setNotice, busy, act, load, mine };
 }
 export type SalaState = ReturnType<typeof useSalaBoard>;

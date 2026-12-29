@@ -1778,7 +1778,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - **Fila de fichas en el stream** (dueño 2026-12-29: «así como la de compras… ambas filas sin que se interpongan o una prendida y otra apagada; si tengo
   apagada la de compras, la de fichas estará donde mismo»; «En OBS» → Fila de fichas, `queue_view` / `queue_board` con `of: "fichas"`): las MISMAS vistas
   (Mini, Lista, Avatares, Carrusel) y «Toda», con su propio interruptor. Es la fila de juegos de la Sala (`fichaLine` en `lib/chests/sala.ts`: mismo orden que en
-  Studio, un renglón por persona, sin quien está en espera); en naranja, con «×N» si tiene varias. Con las dos prendidas la de compras dice «Compras».
+  Studio, un renglón por persona, sin a quien sacaste); en naranja, con «×N» si tiene varias. Con las dos prendidas la de compras dice «Compras».
   - Dónde cae cada una: `lib/live-overlay/queueLanes.ts` (puro; overlay y menú). Sola = el lugar de la de compras · dos columnas = una de cada lado (los contadores,
     por dentro junto a la de fichas) · dos franjas = una debajo de la otra. Si dos columnas no caben (dos listas + contadores, o la tabla de «Adivina la palabra»), la
     de fichas sale como Mini. `side` y `strip` son los mismos para las dos: mover una mueve la otra. Depende de las vistas elegidas, no de si una se vació: nada brinca.

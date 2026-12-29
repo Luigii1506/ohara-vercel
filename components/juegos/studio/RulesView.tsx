@@ -243,10 +243,20 @@ export function RulesView({ game }: { game: GameKey }) {
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    En el teatro de su barco cisne, Ohara chan de Mr. 2 copia a alguien y hace una mueca. Todos traen la misma cara, de hule, y la jalan con el dedo (o el mouse) para que quede igual: frente, ojos, nariz, boca, cachetes y barbilla. Lo jalado se queda donde lo sueltan y «Soltar» la regresa como estaba. Todos juegan a la vez y cada quien ve cómo van los demás.
+                    En el teatro de su barco cisne, Ohara chan de Mr. 2 copia a alguien y hace una mueca. Todos traen la misma cara, de hule, y la jalan con el dedo (o el mouse) para que quede igual: frente, ojos, nariz, boca, cachetes y barbilla. Lo jalado se queda donde lo sueltan y «Borrar» la regresa como estaba. Todos juegan a la vez y cada quien ve cómo van los demás.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> cada cara se califica del 0 al 100 según qué tanto se parece a la de Mr. 2, y quien no jala nada saca 0. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una cara más de 15 segundos solo entre ellos. <b className="font-semibold text-st-text">Nadie queda fuera</b> y no tiene kamikaze.
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> cada cara se califica del 0 al 100 según qué tanto se parece a la de Mr. 2. Jalar de más resta igual que quedarse corto; solo quien no le atina a nada saca 0. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una cara más de 15 segundos solo entre ellos. <b className="font-semibold text-st-text">Nadie queda fuera</b> y no tiene kamikaze.
+                  </p>
+                </>
+              ) : game === "nieve" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Por turnos de 30 segundos, uno es Wapol con sus soldados contra los demás. Se mantiene el botón para hacer una bola de nieve y se suelta para aventarla hacia donde uno va caminando. Un golpe y quedas congelado el resto del turno. Si dos bolas chocan, se deshacen. Wapol tiene que congelar a todos; a los demás les basta darle a él. Sus soldados avientan solos y lo que congelan cuenta para él; si les pegan, se caen un momento. Con 4 personas dura unos 2 minutos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien congele a más</b> cuando le toque ser Wapol. <b className="font-semibold text-st-text">Si empatan:</b> quien lo hizo más rápido; si nadie congeló a nadie, el Wapol que más aguantó. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los congelados regresan en el siguiente turno. Con 2 o 3 personas, cada quien es Wapol dos veces y tiene menos soldados. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "plaga" ? (

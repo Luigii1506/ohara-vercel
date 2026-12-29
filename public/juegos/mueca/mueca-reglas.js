@@ -46,10 +46,15 @@ export const peso = (k, x, y, l = 0) => { const p = PUNTOS[k], q = ((x - p.x) **
 export const seVe = (d) => PUNTOS.map((p) => { let x = 0, y = 0; for (let k = 0; k < N; k++) { const a = d[k * 2], b = d[k * 2 + 1]; if (!a && !b) continue; const w = peso(k, p.x, p.y, Math.hypot(a, b)); x += w * a; y += w * b; } return [x, y]; });
 /** Lo que se perdona de cada punto: menos que esto nadie lo nota. */
 const PERDONA = 16;
-/** De 0 a 100, con decimales: qué tan parecida quedó `d` a la muestra `t`. Sin jalar nada = 0. */
+/**
+ * De 0 a 100, con decimales: qué tan parecida quedó `d` a la muestra `t` = lo que le atinaste ÷ (lo que le atinaste + lo que te falló). Igualita = 100, sin jalar
+ * nada = 0. Jalar de más vale lo mismo que quedarse corto (el doble = la mitad = 50) y un error nunca borra lo que sí quedó bien: antes se restaba y quien jalaba
+ * las partes correctas pero exageradas sacaba 0 (dueño 2026-12-28).
+ */
 export function parecido(t, d) {
-  const a = seVe(t), b = seVe(d); let falta = 0, todo = 0; for (let j = 0; j < N; j++) { falta += Math.max(0, Math.hypot(a[j][0] - b[j][0], a[j][1] - b[j][1]) - PERDONA); todo += Math.max(0, Math.hypot(a[j][0], a[j][1]) - PERDONA); }
-  return todo ? 100 * Math.max(0, 1 - falta / todo) : 0;
+  const a = seVe(t), b = seVe(d); let bien = 0, mal = 0;
+  for (let j = 0; j < N; j++) { const [ax, ay] = a[j], [bx, by] = b[j], la = Math.hypot(ax, ay), lb = Math.hypot(bx, by); mal += Math.max(0, Math.hypot(ax - bx, ay - by) - PERDONA); if (la && lb) bien += Math.max(0, (ax * bx + ay * by) / (la * lb)) * Math.min(la, lb); }
+  return !bien ? 0 : mal ? (100 * bien) / (bien + mal) : 100;
 }
 
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

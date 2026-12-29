@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `mueca` | `colores` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` (de 2 a 8), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` (de 2 a 8), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -795,7 +795,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela! y Las manotas de Robin, que son de dos, El corte de Sanji, que es por equipos, La mirada de Hancock, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela! y Las manotas de Robin, que son de dos, El corte de Sanji, que es por equipos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -1296,8 +1296,10 @@ barco cisne, **Ohara chan de Mr. 2** se toca la cara, copia a alguien (Luffy, Us
 para que quede igual. Entrada de 14.2 s: el barco, Mr. 2 cambiando de cara y una muestra que se jala y se califica.
 
 - **Un solo control: jalar con el dedo** (o el mouse; sirven varios dedos a la vez). Nueve puntos: frente, ojos, nariz, orillas de la boca, cachetes y barbilla. Lo jalado se queda donde lo sueltas y
-  **Soltar** (también B, R o Esc) regresa todo. Todos a la vez, contra el reloj; cada quien ve chiquitas las de los demás, con la mano de quien jala.
+  **Borrar** (también B, R o Esc) regresa todo (antes decía «Soltar» y se leía como «ya terminé»). Todos a la vez, contra el reloj; cada quien ve chiquitas las de los demás, con la mano de quien jala.
 - Cada cara: `copia` 4.2 s (nadie jala todavía) → `jala` → `nota` = los números suben juntos del 0 al 100. **Nadie sabe cuánto lleva mientras jala**; no hacer nada = 0.
+- **Calificación** (`parecido`; dueño 2026-12-28: «a mí todas las veces me puso 0»): lo que le atinaste ÷ (lo que le atinaste + lo que te falló). Jalar de más = quedarse corto (el doble o la mitad =
+  50) y un error nunca borra lo bueno. Antes los errores se restaban y exagerar las partes correctas daba 0.
 - **El dibujo y la calificación usan la MISMA cuenta** (`peso` en las reglas y `HULE` en `hule.js`; cambiar una = cambiar las dos): lo que se ve igual ES 100. `ESTIRA` = mientras más jalas, más
   arrastra; sin eso la cara se dobla sobre sí misma.
 - Gana quien junte más puntos en todas las caras. Empate en primer lugar = una cara más de 15 s solo entre ellos, calificada con décimas.
@@ -1308,6 +1310,30 @@ para que quede igual. Entrada de 14.2 s: el barco, Mr. 2 cambiando de cara y una
   las mismas piezas del avatar con un sombreador que las estira, sombrero y pelo incluidos · `mundo.js` = barco, teatro, espejos, plumas, todo en código · `mueca-bot.js` · `mueca-audio.js`. Trajes `mr2` y
   `bailarina` en `motor/ropa.js`. En la sala de espera se practica copiando a Mr. 2.
 - Probar: `/juegos/mueca/index.html#prueba=1&d=2&n=3` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+
+
+### ❄️ Guerra de nieve en Drum (`nieve`)
+
+**Uno contra los demás**, mesa de 2 a 4 en vivo (dueño 2026-12-28: «Wapol y sus soldados contra tres… hermoso, profesional»; es la mecánica de *Snow Brawl* de Mario Party 6 y Jamboree). En la isla Drum, con
+el castillo en lo alto de la montaña, cada quien es **Wapol** un turno, con sus soldados; los otros van con sombrero de reno y abrigo de su color. Entrada de 15 s: la isla, Wapol llega sobre Robson con sus soldados,
+**Ohara chan de la doctora Kureha** da el aviso y una jugada de muestra.
+
+- **Palanca y un solo botón** (también WASD/flechas y Espacio): MANTENER = hacer la bola (caminas más lento), SOLTAR = aventarla hacia donde vas. Si sueltas antes de tiempo no sale nada. Cada bando en su mitad; en medio pasa
+  el arroyo.
+- Una bola te **congela** el resto del turno y tu hielo tapa las demás. Dos bolas que chocan se deshacen. A los de tu lado no les haces nada. Wapol tiene que congelar a todos; a los demás les basta darle a él: ahí se acaba el turno.
+- **Soldados** (`soldados`: 4 con cuatro personas, 2 con tres, 1 con dos): caminan y avientan solos, avisan antes (`AVISO`) y si les pegan se caen un momento. Lo que congelan cuenta para su Wapol. Lo que hacen sale de `sal` (cambia en
+  cada partida) y del turno: sin eso repetían los mismos movimientos siempre y el tercer turno salía perjudicado.
+- **Gana quien congeló a más cuando fue Wapol**; si empatan, quien lo hizo más rápido (`ms`); sin congelados, quien aguantó más. Darle a Wapol NO da puntos (medido: con puntos ahí pesaba más la suerte). El marcador ES el resultado.
+- Turnos de 30 s. Con 4 personas cada quien es Wapol una vez; con 2 o 3, dos veces. **Sin Kamikaze** (`hasKamikaze`).
+- Reglas en Studio: solo Dificultad (`NIVEL`: qué tan rápido va la bola, qué tanto avientan los soldados, cuánto se acomoda sola la puntería; en Extremo hay ventisca, con flecha que dice hacia dónde sopla).
+- **Balance medido** (no mover sin volver a simular): en Normal con 4 le dan a Wapol en ~la mitad de los turnos; quien juega mejor gana ~50 % (al azar sería 25 %) y ningún lugar ni turno tiene ventaja. ~2 min con 4 y ~2:40 con 3 en Normal,
+  ~1:20 en Extremo.
+- **Si te toca ser Wapol, tu pantalla se voltea** (`volteado`): tu lado siempre es el de abajo. OBS y quien solo mira ven desde el lado de los demás.
+- Como en Davy Back, **nadie manda su posición ni a quién le dio**: el teléfono manda `{ q, t, d, h }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono. El tiro vale a la hora en que soltaste. ~5 KB/s por teléfono.
+- `nieve-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-nieve.mjs [partidas]`, tarda unos 3 min) · `nieve.js` = control, gente, cámara, podio · `mundo.js` = isla, castillo, cerezos, fortines, Robson, conejos Lapahn, bolas, hielo,
+  ventisca, todo en código · `nieve-bot.js` · `nieve-audio.js`. Trajes `wapol`, `kureha`, `drum` (soldado) y `nieve` en `motor/ropa.js`. Cada lugar trae sus DOS muñecas ya cargadas. En el podio florecen los cerezos de Hiriluk y el
+  último queda congelado. Se practica solo mientras llegan los demás (un soldado y un Wapol distraído).
+- Probar: `/juegos/nieve/index.html#prueba=1&d=2` (`&primero=1` = tú empiezas de Wapol, `&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
 
 
 ### 🎨 La trampa de colores (`colores`)
@@ -1399,7 +1425,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

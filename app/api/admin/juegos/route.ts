@@ -11,6 +11,7 @@ import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
 import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
@@ -24,6 +25,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *   GET ?taps=1&live=         → Dominó: cómo tocó cada quien, para revisar trampas (lib/chests/taps.ts); con &game=espadas, qué tan rápido reaccionó
  *   GET ?people=1&live=<id|all> · ?person=<cliente>                   → fichas de cada quien
  *   GET ?sacrifices=1&live=<id|all|guest>                            → quién se sacrificó y a quién se llevó
+ *   GET ?ranking=1&game=&live=<id|all|semana|guest>                  → tabla, marcas y récords · ?matches=1&game=&live=&who=&before= → el historial, de 20 en 20
  *   POST, casi todo contesta { ok } y las que mueven la sala, { sala }:
  *     `ref` = "t12" (una mesa que espera) o el id de una de la lista.
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
@@ -35,6 +37,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } | ficha_take { customerId } | ficha_back { ids } | product { name, on }
  *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | sala_show { show } | obs { playId, tableId, follow, sound, box }
+ *     rank_out { playId, out } (que la partida de alguien no cuente en el ranking)
  *     prize_add | prize_remove { key } | prize_return { id } | prize_give { prizeId, playId }
  */
 
@@ -60,6 +63,8 @@ export async function GET(request: NextRequest) {
     if (params.has("taps")) return json(await (params.get("game") === "espadas" ? reactionsBoard : tapsBoard)(params.get("live")));
     if (params.has("people")) return json(await peopleBoard(params.get("live")));
     if (params.has("sacrifices")) return json(await sacrificeBoard(params.get("live")));
+    if (params.has("ranking")) return json(await studioRanking(params.get("game"), params.get("live")));
+    if (params.has("matches")) return json(await studioMatches(params.get("game"), params.get("live"), params.get("who"), params.get("before")));
     if (params.has("person")) return json(await personBoard(int(params.get("person"))));
     if (params.has("products")) return json({ products: await fichaProducts() });
     if (params.has("prizes")) return json(await prizes());
@@ -155,6 +160,9 @@ export async function POST(request: NextRequest) {
         return json(await prizes());
       case "prize_give":
         await givePrize(body.prizeId, body.playId);
+        return json({ ok: true });
+      case "rank_out":
+        await rankOut(int(body.playId), body.out === true);
         return json({ ok: true });
       case "obs":
         return json({ onAir: await setChestsOnAir(body) });

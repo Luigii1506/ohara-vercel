@@ -63,6 +63,7 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { href: "/studio/juegos", label: "Sala" },
       { href: "/studio/juegos/todos", label: "Juegos" },
       { href: "/studio/juegos/personas", label: "Personas" },
+      { href: "/studio/juegos/ranking", label: "Ranking" },
       { href: "/studio/juegos/sacrificios", label: "Sacrificios" },
     ],
   },

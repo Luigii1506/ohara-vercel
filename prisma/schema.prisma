@@ -3122,6 +3122,8 @@ model ChestPlay {
   endedAt    DateTime?
   /// Compra cancelada o partida quitada por el dueño: ya no se juega ni cuenta.
   voidedAt   DateTime?
+  /// El dueño la sacó del ranking (lib/chests/ranking.ts): no cuenta en las tablas ni en los récords. Sus Berries y su premio se quedan.
+  unrankedAt DateTime?
 
   @@index([liveId, createdAt])
   @@index([customerId])

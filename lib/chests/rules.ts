@@ -307,8 +307,8 @@ export const givesBerries = (source: string) => FICHA_SOURCES.includes(source);
 export type GameLevel = 0 | 1 | 2 | 3 | 4;
 export type GameLevels = Record<GameKey, GameLevel>;
 type LevelInfo = { value: GameLevel; label: string; hint: string };
-const LEVEL_NAMES = ["Clásico", "Fácil", "Normal", "Difícil", "Extremo"] as const;
-export const levelName = (level: GameLevel) => LEVEL_NAMES[level];
+const LEVEL_NAMES = { es: ["Clásico", "Fácil", "Normal", "Difícil", "Extremo"], en: ["Classic", "Easy", "Normal", "Hard", "Extreme"] } as const;
+export const levelName = (level: GameLevel, lang: keyof Text = "es") => LEVEL_NAMES[lang][level];
 export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
   tren: [
     { value: 1, label: "Fácil", hint: "Sube de nivel despacio y salen faroles seguido. Cualquiera aguanta un buen rato." },

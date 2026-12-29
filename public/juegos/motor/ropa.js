@@ -332,6 +332,9 @@ export const PIEZAS = [
   { id: "samurai_kasa", ranura: "cabeza", es: "Sombrero de samurái", en: "Samurai hat", tipo: "codigo", hueso: "head" },
   { id: "pelo_samurai", ranura: "pelo", es: "Pelo negro con colita", en: "Black hair with ponytail", tipo: "codigo", hueso: "head" },
   P("samurai_haori", "abrigo", "Chaqueta de samurái", "Samurai jacket", { malla: "garp_capa", tono: "jugador" }),
+  // La foto de SE BUSCA
+  { id: "novato_sombrero", ranura: "cabeza", es: "Tricornio pirata", en: "Pirate tricorn", tipo: "codigo", hueso: "head" },
+  { id: "attachan_gorra", ranura: "cabeza", es: "Gorra de fotógrafo de la Marina", en: "Marine photographer cap", tipo: "codigo", hueso: "head" },
   // Con la plaga: cuernos de hielo y ojos rojos
   { id: "plaga_cuernos", ranura: "orejas", es: "Cuernos de hielo", en: "Ice horns", tipo: "codigo", hueso: "head" },
   {
@@ -385,6 +388,8 @@ export const TRAJES = {
   queen: { es: "Queen", en: "Queen", ropa: ["pelo_queen", "queen_lentes", "queen_bigote", "queen_tirantes", "queen_brazo", "faja_roja", "queen_pantalon", "botas_negras"] },
   samurai: { es: "Samurái de Wano", en: "Wano samurai", ropa: ["samurai_kasa", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
   plaga: { es: "Con la plaga", en: "Plagued", ropa: ["plaga_cuernos", "plaga_cara", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
+  novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
+  attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

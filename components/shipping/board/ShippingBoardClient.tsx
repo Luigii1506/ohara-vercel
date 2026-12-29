@@ -50,7 +50,7 @@ import {
 import { AddressDesk } from "@/components/shipping/guide/AddressDesk";
 import { unpackedOf } from "@/lib/sales/packing";
 import type { AddressFieldErrors, AddressInput, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
-import { guideRemarks, LABEL_REMARKS_MAX, validateAddress, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
+import { CONTENT_MAX, guideContent, guideRemarks, LABEL_REMARKS_MAX, validateAddress, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
 import { matchColonia } from "@/lib/shipping/colonia";
 import { guideBlock, guideLabel, guideStateOf } from "@/lib/shipping/guideStatus";
 import type {
@@ -1129,6 +1129,7 @@ export function ShipmentPanel({
     setParcel({ ...parcel, declared: [...parcel.declared, { name: product.name, qty: "1", unitMxn: product.unitMxn ? String(product.unitMxn) : "" }] });
   };
   const remarksPreview = guideRemarks({ declared: linesOf(parcel.declared) });
+  const contentPreview = guideContent({ declared: linesOf(parcel.declared), content: parcel.content });
   const setLine = (i: number, patch: Partial<LineDraft>) =>
     setParcel({ ...parcel, declared: parcel.declared.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const keysDirty = picked.size !== shipment.sales.length;
@@ -1388,8 +1389,8 @@ export function ShipmentPanel({
               cartas DENTRO de la caja no cuentan: una caja = 1, aunque lleve varios adentro.
             </span>
             <div className="grid grid-cols-[1fr_auto] gap-2">
-              <StudioField label="Contenido (J&T: 20 letras)">
-                <StudioInput controlSize="sm" maxLength={20} value={parcel.content} onChange={(e) => setParcel({ ...parcel, content: e.target.value })} />
+              <StudioField label="Contenido general">
+                <StudioInput controlSize="sm" maxLength={CONTENT_MAX} value={parcel.content} onChange={(e) => setParcel({ ...parcel, content: e.target.value })} />
               </StudioField>
               <StudioField label="Seguro">
                 <StudioSelect controlSize="sm" value={parcel.insured} onChange={(e) => setParcel({ ...parcel, insured: e.target.value as "No" | "Sí" })}>
@@ -1460,7 +1461,19 @@ export function ShipmentPanel({
             </div>
             <div className="flex flex-col gap-1 rounded-lg bg-st-muted/70 px-3 py-2">
               <span className="flex justify-between text-[11px] font-medium text-st-subtle">
-                Así sale impreso en la etiqueta
+                En «Contenido» de J&T
+                <span className="tabular-nums">
+                  {contentPreview.text.length}/{CONTENT_MAX}
+                </span>
+              </span>
+              <span className="break-words text-xs text-st-text">{contentPreview.text}</span>
+              {contentPreview.general && remarksPreview.text ? (
+                <span className="text-[11px] text-st-subtle">Lo que lleva no cabe en {CONTENT_MAX} letras: ahí va el contenido general. Completo sale en Observaciones.</span>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-1 rounded-lg bg-st-muted/70 px-3 py-2">
+              <span className="flex justify-between text-[11px] font-medium text-st-subtle">
+                En «Observaciones» (sale impreso en la etiqueta)
                 <span className={cn("tabular-nums", remarksPreview.truncated && "text-st-live-ink")}>
                   {remarksPreview.text.length}/{LABEL_REMARKS_MAX}
                 </span>

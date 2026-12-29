@@ -4,7 +4,7 @@ import { handTypedOnly } from "@/lib/customers/handTyped";
 import { kindOf } from "@/lib/customers";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
 import { tracksPacking, unpackedOf } from "@/lib/sales/packing";
-import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
+import { guideContent, guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
 import { buildParcel, getShippingSettings } from "./shipments";
@@ -1234,6 +1234,9 @@ function withEmail(address: AddressInput, fallback: string | undefined, notes: s
   return { ...address, email: email || null };
 }
 
+/** El paquete como se mandó: guarda lo que se puso en «Contenido» para que Aduanas diga lo mismo que la guía. */
+const sentParcel = (parcel: Parcel) => ({ ...parcel, sentContent: guideContent(parcel).text }) as unknown as Prisma.InputJsonValue;
+
 function payloadFor(shipment: BoardShipment, address: AddressInput, notes: string[]): JtGuidePayload {
   const parcel = { ...shipment.parcel };
   const username = shipment.palmstreet?.username ?? shipment.name;
@@ -1276,7 +1279,7 @@ export async function fillShipment(id: unknown, seen?: unknown) {
   const payload = payloadFor(shipment, address, notes);
   await prisma.shipment.update({
     where: { id: shipment.id },
-    data: { status: "opened", address: storedOf(destination) },
+    data: { status: "opened", address: storedOf(destination), parcel: sentParcel(shipment.parcel) },
   });
   return payload;
 }
@@ -1310,7 +1313,7 @@ export async function batchShipments(rawIds: unknown) {
   const file = jtBatchWorkbook(payloads);
   await prisma.$transaction(
     included.map((shipment) =>
-      prisma.shipment.update({ where: { id: shipment.id }, data: { status: "opened", address: storedOf(shipment.destination) } })
+      prisma.shipment.update({ where: { id: shipment.id }, data: { status: "opened", address: storedOf(shipment.destination), parcel: sentParcel(shipment.parcel) } })
     )
   );
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");

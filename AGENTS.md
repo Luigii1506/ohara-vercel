@@ -2043,7 +2043,8 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     cambia cuántos sobres; se pueden agregar otros. `guideRemarks` (`lib/shipping/address.ts`) lo pone en «Observaciones»
     así, sin «Contenido:»: «11 x (50 Cartas) $150 c/u Tot. $1,650». La etiqueta impresa solo enseña ~38 letras
     (`LABEL_REMARKS_MAX`; J&T acepta 256): se prueba del más claro al más corto (con MXN → sin MXN → «11x(50 Cartas) $150c/u»
-    → sin precio c/u) y se queda el primero que cabe. Ahí SOLO va lo de aduana, sin @usuario. Ya NO hay «Paquetitos adentro» ni «Nota extra» (el dueño los quitó:
+    → sin precio c/u) y se queda el primero que cabe. Ahí SOLO va lo de aduana, sin @usuario. **«Contenido» de J&T dice lo mismo sin el valor** (dueño 2026-12-28; `guideContent`, caben 20
+    letras: «11 x (50 Cartas)»); si no cabe o no se declaró nada, el contenido general («Cartas TCG»). Lo mandado queda en `Parcel.sentContent` (Aduanas). Ya NO hay «Paquetitos adentro» ni «Nota extra» (el dueño los quitó:
     «Qué lleva» lo cubre; `innerPackets`/`remarks` se guardan en 0/vacío). El paquete del panel se guarda SOLO (0.8 s después de
     escribir, al cerrar y antes de «Llenar en J&T»): no hay botón «Guardar paquete». «Piezas»
     de J&T = bultos con etiqueta (siempre 1 por caja), NO cartas ni sobres. Correo de la guía: el de la dirección o,

@@ -2,9 +2,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { ChestError } from "@/lib/chests/errors";
-import { closeGuestRoom, guestRoom, pauseGuestRoom, setGuestRoom, startGuestRoom, obsGuestRoom, swapGuests, type Host } from "@/lib/chests/invita";
+import { closeGuestRoom, guestRoom, hostOf, pauseGuestRoom, setGuestRoom, startGuestRoom, obsGuestRoom, swapGuests } from "@/lib/chests/invita";
 
 /**
  * /juegos → «Invita a jugar»: la sala privada del admin (lib/chests/invita.ts; solo ADMIN, lo cuida middleware.ts). Todo contesta { me, room }.
@@ -16,11 +15,10 @@ import { closeGuestRoom, guestRoom, pauseGuestRoom, setGuestRoom, startGuestRoom
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function POST(request: NextRequest) {
-  const auth = await getAuthenticatedUser();
-  if (!auth.success || auth.user?.role !== "ADMIN") return json({ error: "No autorizado" }, 403);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const host = await hostOf(body.key);
+  if (!host) return json({ error: "No autorizado" }, 403);
   try {
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const host: Host = { userId: auth.user.id, name: auth.user.name || "Ohara", avatarUrl: auth.user.image ?? null, key: body.key };
     if (body.op === "set") await setGuestRoom(host, body);
     else if (body.op === "start") await startGuestRoom(host, body.id);
     else if (body.op === "teams") await swapGuests(host, body.id);

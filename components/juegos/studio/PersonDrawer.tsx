@@ -246,7 +246,7 @@ function Tables({ spots, mine, noFicha, into, busy, onPut, onKick }: { spots: Sp
                 <div className="flex flex-col gap-1.5 px-3 pb-3">
                   <span className="text-xs text-st-text">{mine ? "¿Con quién cambia de lugar?" : "¿En lugar de quién?"}</span>
                   <div className="flex flex-wrap gap-1.5">
-                    {s.people.map((p) => (
+                    {s.people.filter((p) => !p.host).map((p) => (
                       <StudioButton key={p.customerId} disabled={busy} className="max-w-full pl-2" onClick={() => onPut(s, p)}>
                         <Avatar url={p.avatarUrl} name={p.name} size={22} />
                         <span className="truncate">@{p.name}</span>

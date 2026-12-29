@@ -12,7 +12,7 @@ import { pushOverlayState } from "@/lib/live-stream/overlayPush";
  * quién falta; lib/chests/sala.ts la pone al día.
  */
 
-async function propsOf(overlay: string, id: string) {
+export async function propsOf(overlay: string, id: string) {
   const row = await prisma.liveOverlayState.findUnique({ where: { token: overlay }, select: { scenes: true } });
   const scene = (Array.isArray(row?.scenes) ? (row!.scenes as unknown as LiveOverlayScene[]) : []).find((s) => s.id === id);
   return scene?.props;
@@ -37,7 +37,7 @@ export async function syncOffer(offer: GameNoticeOnAir["offer"]) {
   const overlay = getLiveOverlayToken();
   if (overlay && JSON.stringify((await read(overlay)).offer) !== JSON.stringify(offer)) await save(overlay, { offer });
 }
-const configured = () => {
+export const configured = () => {
   const overlay = getLiveOverlayToken();
   if (!overlay) throw new ChestError("Falta configurar el overlay (LIVE_OVERLAY_TOKEN).");
   return overlay;

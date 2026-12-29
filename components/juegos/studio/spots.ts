@@ -1,12 +1,13 @@
+import { phoneKey } from "@/components/juegos/useSala";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
-import { GAMES, countOf, isTeamGame, levelOf, levelsOf, optionsOfMesa, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
+import { GAMES, countOf, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
 import type { MesaView, NextMesa, SalaBoard } from "@/lib/chests/sala";
 
 /**
  * Todas las mesas que se pueden acomodar, con la misma forma (dueño 2026-12-27: «una forma sencilla de mover personas de lobby en lobby»): la que
  * se está llenando, los juegos rápidos y las que siguen. Lo que se hace con la gente vive aquí para que diga lo mismo en todos lados.
  */
-export type SpotPerson = { customerId: number; name: string; avatarUrl: string | null; /** Lo puso el dueño. */ fixed: boolean; inside: boolean; /** Ya tiene el juego abierto (solo la que se llena). */ ready: boolean; away: boolean; /** Su equipo, en los de parejas (solo la que se llena). */ team?: Team | null };
+export type SpotPerson = { customerId: number; name: string; avatarUrl: string | null; /** Lo puso el dueño. */ fixed: boolean; inside: boolean; /** Ya tiene el juego abierto (solo la que se llena). */ ready: boolean; away: boolean; /** Eres tú: entras al tocar «Empezar». */ host?: boolean; /** Su equipo, en los de parejas (solo la que se llena). */ team?: Team | null };
 export type Spot = {
   ref: string;
   mesaId: string | null;
@@ -28,7 +29,7 @@ const ofTable = (t: MesaView): Spot => ({
   ...{ ref: t.ref, mesaId: t.mesaId, number: t.number, game: t.game, size: t.size, level: t.level, own: t.own, free: t.free, prizes: t.prizes },
   kind: t.mode === "fila" ? "now" : "quick",
   repeat: false,
-  people: t.seats.flatMap((s) => (s.customerId === null ? [] : [{ customerId: s.customerId, name: s.name, avatarUrl: s.avatarUrl, fixed: s.fixed, inside: s.inside, ready: s.ready, away: s.away, team: s.team }])),
+  people: t.seats.flatMap((s) => (s.customerId === null ? [] : [{ customerId: s.customerId, name: s.name, avatarUrl: s.avatarUrl, fixed: s.fixed, inside: s.inside, ready: s.ready, away: s.away, host: s.host, team: s.team }])),
 });
 const ofNext = (m: NextMesa): Spot => ({ ...m, kind: "next", free: false, people: m.people.map((p) => ({ ...p, ready: false, away: false })) });
 export const spotsOf = (board: SalaBoard | null): Spot[] => (board ? [...board.waiting.map(ofTable), ...board.next.map(ofNext)] : []);
@@ -41,7 +42,6 @@ export const findSpot = (spots: Spot[], key: SpotKey | null) =>
 
 export const spotName = (s: Pick<Spot, "number">) => `Mesa ${s.number}`;
 export const roomIn = (s: Spot) => Math.max(0, s.size - s.people.length);
-export const sizesFor = (game: GameKey) => sizesOf(game);
 
 /** Cómo se juega, en un renglón: «Normal · a 2 cartas · la llenas tú». Cuántos son ya se ve en sus lugares. */
 export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBoard["rules"]) {
@@ -59,11 +59,15 @@ export const gameName = (game: GameKey) => GAMES[game].name.es;
 /** Con 3 o 4 personas hay varias formas de armar las parejas; con 2, cada quien es un equipo. */
 export const canSwap = (s: Spot) => isTeamGame(s.game) && s.kind !== "next" && s.people.length > 2;
 
+/** El dueño se puede meter a un juego rápido de mesa mientras el juego acepte a uno más (dueño 2026-12-29: «quiero jugar, inclusive los 1 vs 1»). */
+export const canJoin = (s: Spot) => s.kind === "quick" && isTableGame(s.game) && s.people.length < sizesOf(s.game).at(-1)! && !s.people.some((p) => p.host);
+export const seatName = (p: { name: string; host?: boolean }) => (p.host ? "Tú" : `@${p.name}`);
+
 type Who = Pick<SpotPerson, "customerId" | "name">;
 type Seated = Who & { fixed?: boolean };
 const waits = (who: Who) => `@${who.name} quedó en espera: no sale en el stream ni en las mesas. Conserva sus fichas.`;
 /** Lo que se puede hacer con una persona. Cada cosa dice qué pasó y se puede deshacer. */
-export function moves({ act }: Pick<SalaState, "act">) {
+export function moves({ act, board }: Pick<SalaState, "act" | "board">) {
   return {
     /** Ponerla en una mesa. `from` = viene de otra; `instead` = en lugar de quién (si venía de otra, cambian de lugar). */
     put: (who: Seated, to: Spot, { from, instead, gives }: { from?: Spot | null; instead?: Seated; /** No tenía fichas: al ponerla se le da una. */ gives?: boolean } = {}) => {
@@ -81,18 +85,32 @@ export function moves({ act }: Pick<SalaState, "act">) {
         },
       );
     },
+    /** «Yo también juego»: el dueño toma un lugar libre de ese juego rápido. */
+    join: (spot: Spot) => act({ op: "quick_me", ref: spot.ref, on: true, key: phoneKey() }, { text: "Ya estás en el juego. Entras al tocar «Empezar».", undo: { op: "quick_me", ref: spot.ref, on: false } }),
     /** Quitarla de ESA mesa. */
-    kick: (who: Seated, from: Spot) =>
-      act(
+    kick: (who: Seated, from: Spot) => {
+      if (from.people.some((p) => p.host && p.customerId === who.customerId)) return act({ op: "quick_me", ref: from.ref, on: false }, { text: "Ya no juegas. Los demás siguen.", undo: { op: "quick_me", ref: from.ref, on: true, key: phoneKey() } });
+      return act(
         { op: "out", ref: from.ref, customerId: who.customerId },
         {
           text: from.kind === "quick" ? `@${who.name} salió del juego rápido.` : `@${who.name} salió de la ${spotName(from)}. Si está en la fila, pasa a la que sigue.`,
           undo: who.fixed || from.kind === "quick" ? { op: "put", ref: from.ref, customerId: who.customerId } : { op: "out", ref: from.ref, customerId: who.customerId, back: true },
           more: { label: "Dejar en espera", body: { op: "rest", customerId: who.customerId, on: true }, text: waits(who), undo: { op: "rest", customerId: who.customerId, on: false } },
         },
-      ),
+      );
+    },
     /** Otra forma de armar las parejas. */
     swap: (spot: Spot) => act({ op: "mesa_teams", ref: spot.ref }, { text: "Parejas nuevas. Toca otra vez para ver otra forma.", undo: { op: "mesa_teams", ref: spot.ref, back: true } }),
+    /** Quitar la mesa: si estaba en la lista, también de ahí. Su gente pasa a la que sigue. */
+    drop: (spot: Spot) => {
+      const at = spot.kind === "next" ? (board?.next.findIndex((m) => m.ref === spot.ref) ?? 0) : "now";
+      const { mesaId: id, game, size, level, own } = spot;
+      const mesa = { id, game, size, level, own, prizes: spot.prizes.map((p) => p.id), fixed: spot.people.filter((p) => p.fixed).map((p) => p.customerId), out: [] };
+      return act(
+        { op: "mesa_drop", ref: spot.ref },
+        spot.kind === "quick" ? { text: "Juego rápido cancelado. Nadie perdió su ficha." } : { text: `Se quitó la ${spotName(spot)}. Nadie perdió su ficha.`, undo: { op: "mesa_back", mesa, at } },
+      );
+    },
     /** El ojo: sus fichas en espera, o de regreso a la fila. */
     rest: (who: Who, on: boolean) =>
       act({ op: "rest", customerId: who.customerId, on }, { text: on ? waits(who) : `@${who.name} regresó a la fila de juegos.`, undo: { op: "rest", customerId: who.customerId, on: !on } }),

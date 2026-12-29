@@ -16,6 +16,7 @@ import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
 import { voidCancelledPlays } from "@/lib/chests/fichas";
+import { showResults } from "@/lib/chests/results";
 import { closeSala, queueChanged } from "@/lib/chests/sala";
 import { claimDoorFromChat, parseDoorNumber } from "@/lib/chests/door";
 import { gamesOnline } from "@/lib/chests/onair";
@@ -689,6 +690,8 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     // Se cierra la sala de juegos y ya no se oye al dueño ni queda el chat (si sigue en TikTok, sí).
     if (!(await gamesOnline())) {
       await closeSala().catch((error) => console.error("[live-stream] close game room failed:", error));
+      // Lo de hoy no se queda puesto para el próximo live.
+      await showResults(null).catch(() => null);
       await endLiveRoom();
     }
   }

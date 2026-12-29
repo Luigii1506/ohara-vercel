@@ -712,6 +712,8 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Manejar las mesas** (dueño 2026-12-27: «mover personas de lobby en lobby, eliminar gente… una forma sencilla»; `SalaPanel`, `MesaDrawer`,
   `PersonDrawer`; todas las mesas con la misma forma y lo que se hace con la gente = `components/juegos/studio/spots.ts`). Igual en la que se llena, las que
   siguen y los juegos rápidos; ya empezada, no. Cada cosa avisa con «Deshacer» (el aviso FLOTA: si empuja la página, el siguiente toque cae en otro botón).
+  - **Quitar una mesa** (dueño 2026-12-29: «creo que no tengo botón para eliminar una mesa»): «Quitar mesa» en la de ahorita y «Quitar» en cada una de «Siguen», a la vista y con «Deshacer» (`moves(sala).drop`, lo mismo
+    que en «Cambiar»). Sale de la lista: ya no se repite y nadie pierde su ficha. «Saltar mesa» solo la manda al final. En una columna angosta los botones de cada mesa van debajo del nombre.
   - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera; si no tiene fichas, se le da 1 · **arrastrar** = pasarla a otra mesa; encima de
     alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Dejar en espera».
   - **El ojo de cada renglón de «Fila de juegos»** (dueño 2026-12-29: «son fichas que están en espera»; `Sala.rest`, `op: rest`): cerrado = conserva sus fichas, pero no sale en la fila de
@@ -721,8 +723,15 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     tren), Kamikaze, empieza sola, Berries, premio y «Los llena la fila | Solo entra quien yo ponga». Lo que cambie va en `own` (`MesaOwn`,
     `optionsOfMesa`); lo demás sigue a Juegos → Reglas. Se queda para cuando esa mesa se repita. Un premio puesto en una que todavía no se llena queda
     apartado (`HELD` sin `tableId`).
-- **Juego rápido** (`quickGame`): fuera de la lista y sin mover a nadie más. «Tú eliges» o «Los más rápidos» («¿Quién juega?» sale en los teléfonos y en el
-  stream). Gasta ficha y da Berries; apagando «Gasta ficha» es regalo: conserva su ficha y su lugar, sin Berries, y sirve para quien no tiene fichas.
+- **Juego rápido** (`quickGame`, `QuickDrawer`): fuera de la lista y sin mover a nadie más. Primero el juego (portadas, por cuántas personas) y luego, a un lado «¿Quién juega?» y al otro «Cómo se
+  juega». «Tú eliges» (a quien no tenga ficha se le da 1; si se cancela, se va: `dropGiven`) o «Los primeros que toquen» («¿Quién juega?» sale en el stream y en los teléfonos de quien está en la sala sin mesa;
+  solo entra quien tenga ficha). Gasta ficha y da Berries; apagando «Gasta su ficha» es regalo: conserva su ficha y su lugar, sin Berries, y sirve para quien no tiene fichas.
+  - **Todas las opciones de cada juego** (dueño 2026-12-29: «falta poner todas las opciones»): dificultad, rondas, Kamikaze, Maldad, «Empieza sola», Berries y premio, solo para esa partida. Son las mismas de «Cambiar»
+    una mesa: una sola pieza, `components/juegos/studio/MesaRules.tsx`. Una opción nueva se agrega ahí.
+  - **«Yo también juego»** (dueño 2026-12-29: «quiero jugar, inclusive los 1 vs 1»; solo juegos de mesa): al armarlo o después, en «Cambiar mesa» (`quick_me`; si está lleno y el juego acepta a uno más, se le hace lugar). Su
+    lugar lleva `host`: sin ficha, sin Berries y sin premio (si gana, el premio regresa a Premios; en parejas es de su compañero). «Empezar y jugar» abre su juego ahí mismo en Studio y la partida arranca cuando ya
+    cargó (`useHostGame`); si lo cierra, «Volver a mi juego». También puede jugar desde su teléfono en /juegos, con su cuenta. El podio no le pone nada (`sinHost` en `public/juegos/motor/sala.js`; en Sanji, `corte.js`).
+  - «Empieza sola» en un juego rápido espera a que se llene; en las demás mesas, desde el mínimo (`whenFull`).
 - **Sala privada: «Invitar a jugar»** (dueño 2026-12-27: «invitar a uno de mis seguidores… aunque no exista el live… que no tenga que ver con las monedas»; en /juegos,
   solo ADMIN: `components/juegos/invita/`, `lib/chests/invita.ts`, `POST /api/admin/juegos/invita` `op: set | start | pause | close`). Busca a cualquiera (`useFindPeople`),
   elige juego y dificultad, y juega él también o solo mira. **Sin live, sin fichas, sin Berries**, ni en las tablas.
@@ -753,6 +762,10 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   está Adentro / Falta / Se salió, quién espera adentro y quién tiene ficha y no ha entrado (primero los de este live; si no caben, van pasando). Se
   esconde sola con una partida en pantalla y regresa al terminar; se quita al cerrar la sala. Nunca salen las salas privadas ni quien está en espera.
   `syncRoom` la pone al día y solo escribe si cambió. Lo del overlay va UNO POR UNO (`onStream`): dos cambios a la vez se borran.
+- **Resultados en el stream** (dueño 2026-12-29: «una forma de poner rápido los resultados de la mesa de ese día»; `lib/chests/results.ts`, escena `gameresults` = `scenes/GameResults.tsx`): botón «Resultados de hoy» de la
+  Sala → cada mesa que ya terminó en ese live, con «Mostrar» (una sola: todos sus lugares) o «Poner todos en el stream» (quién ganó cada una, de 5 en 5). La que acaba de terminar trae «Poner en el stream» en su tarjeta
+  dorada, y en «En OBS» está «Resultados de los juegos». Se quita solo al empezar otra mesa y al terminar el live; con una partida en pantalla espera a que acabe; va por encima de «Sala en el stream», que regresa al
+  quitarlo. Sin salas privadas, de prueba, Berries ni dinero.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.
 - **En Studio**: En vivo → columna **Sala**, junto a Despacho (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 5 pestañas: **Sala** (lo

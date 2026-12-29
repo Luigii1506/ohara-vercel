@@ -149,6 +149,8 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "gamecall",
   // La sala: quién está en la mesa que sigue y quién falta (lib/chests/notice.ts); props = SalaOnAir.
   "gameroom",
+  // Cómo quedó una mesa, o todas las de ese día (lib/chests/results.ts); props = ResultsOnAir.
+  "gameresults",
 ] as const;
 
 export type LiveOverlaySceneType = (typeof LIVE_OVERLAY_SCENE_TYPES)[number];

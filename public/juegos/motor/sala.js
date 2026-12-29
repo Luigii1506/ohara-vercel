@@ -34,6 +34,12 @@ export const avisos = ({ T, stop, fuera }) => (what) => {
   document.getElementById("back").before(again);
 };
 
+/** El dueño puede jugar en un juego rápido (`host` en su lugar), pero no gana nada: en el podio, su lugar va sin Berries y, si quedó primero, sin premio. En parejas lo cuida el juego: su compañero sí gana. */
+const sinHost = (m) => {
+  const host = m.stakes && m.game !== "corte" ? m.places?.find((p) => m.seats[p.seat]?.host) : null;
+  return host ? { ...m, stakes: { berries: m.stakes.berries.map((n, i) => (i + 1 === host.place ? 0 : n)), prizes: host.place === 1 ? [] : m.stakes.prizes } } : m;
+};
+
 /** `ligero(d)` = llegó solo un pedacito (alguien caminó): lo usan los juegos cuyas reglas traen `ligero`. */
 export async function entrar(token, { estado, aviso, ligero }) {
   let base = null, ws = null, offset = 0, best = Infinity, tries = 0, seen = false, over = false, oido = 0, nacio = 0; const cola = []; // cola = lo que tocaste mientras no había conexión
@@ -60,7 +66,7 @@ export async function entrar(token, { estado, aviso, ligero }) {
       if (m.t === "v") return ligero?.(m.d);
       if (m.t !== "s") return;
       if (lugar && m.me < 0) { over = true; mine.close(); return aviso(prueba ? "viejo" : "sin-lugar"); } // ese lugar ya tiene otra llave
-      if (best === Infinity) offset = m.now - now; seen = true; estado(m);
+      if (best === Infinity) offset = m.now - now; seen = true; estado(sinHost(m));
       if (m.status === "cancelled" && lugar && !prueba) setTimeout(regresa, 4000); // si la vuelve a llamar, ahí entra solo
     };
     mine.onclose = (e) => {

@@ -1313,15 +1313,21 @@ Mesa de **4 a 8** en vivo (dueño 2026-12-28: «pudiera ser que quepan hasta 8 p
 
 Mesa de **2 a 8** en vivo (dueño 2026-12-28: «corre al color que sale o te traga la arena… divertidísimo, tematizado en One Piece, profesional y súper jugable»; es la mecánica de *Hexagon Heat* de Mario
 Party). Frente al casino Rain Dinners, en Alabasta, **Ohara chan de Crocodile** saca una carta y las piedras que no son de ese color se hunden en arena movediza. Los demás van vestidos de Alabasta con su color.
-Entrada de 13.8 s con una jugada de muestra (dos llegan, a uno se lo traga y luego uno empuja al otro).
+Entrada de 13.8 s con una jugada de muestra (uno le cae de sentón a otro, que se queda plano y no llega; luego brinca sobre el que sí llegó).
 
-- **Palanca y un solo botón: Empujar** (también WASD/flechas y Espacio). 7 piedras de seis lados: la del centro no es de nadie y siempre se hunde; las otras, una por cada color de las cartas.
+- **Palanca y un solo botón: Brincar** (también WASD/flechas y Espacio). **No hay empujón** (dueño 2026-12-28: «en realidad es brincar aplastando a tus enemigos y haciendo doble salto para aplastarlos más fuerte»;
+  tiempos medidos de su video). Caerle en la cabeza a alguien lo deja plano `PLANO` 0.7 s y tú rebotas más alto (se puede ir de cabeza en cabeza, `×2`, `×3`). **Otra vez en el aire = sentón**: te detienes ahí, giras y bajas de
+  golpe; alcanza más (`PISOTON`) y deja plano 1.3 s (`MUY_PLANO`); si no le das a nadie te quedas sentado `SUELO` 0.26 s. No hay que esperar para volver a brincar, y un toque un poco antes de caer se guarda. Quien se levanta parpadea
+  `INMUNE` 0.6 s.
+- 7 piedras de seis lados: la del centro no es de nadie y siempre se hunde; las otras, una por cada color de las cartas.
 - **Sale una carta de verdad** con su color, su nombre y su dibujo (fuego, hoja, gota, luna, calavera, rayo), y la orilla de la pantalla se pinta: nunca depende solo del color. Cada vez hay menos tiempo.
-- **Caminando nunca te caes por la orilla.** Solo te traga si no llegaste (mientras se hunde todavía se corre, más lento) o si te empujan cuando ya no hay más piedras.
+- **Caminando o brincando nunca te caes por la orilla.** Solo te traga si no llegaste (mientras se hunde todavía se corre, más lento). **En el aire no te traga: cuenta dónde CAES**, así que un brinco de último momento salva. Quien se
+  hunde poco después de que lo aplastaron ve quién fue (`por`, `CULPA`).
+- **Lo que viste es lo que cuenta**: tu teléfono avisa a quién le caíste (`v`, `bajo()`) y la sala solo revisa que sea posible (`TOLERA`); dos que le caen casi a la vez cuentan los dos. Con internet lento se deshace ~1 de cada 100.
 - Más adelante la arena se come la orilla de la piedra buena: caben menos. Difícil y Extremo: las que se hunden salen con otro color. Extremo: a veces la arena tapa los colores y hay que acordarse.
 - **Siempre 3 arenas** y todos regresan en cada una. +1 a cada quien que siga de pie cada vez que alguien cae; en la última, doble. **El marcador ES el resultado**. Empate en primer lugar = una arena más solo ellos; si los
   últimos caen juntos, se queda quien estaba más cerca de llegar (`cerca`). Quien cae solo mira hasta la siguiente arena (decisión del plan que aprobó el dueño).
-- **Nadie manda su posición** (`{ q, t, d, g }`), `cuenta()` da lo mismo en la sala y en cada teléfono; el color que sigue (`rng`, `sigue`) NUNCA sale en `view`: se sabe `PREVIO` 450 ms antes para que salga a la vez en todos.
+- **Nadie manda su posición** (`{ q, t, d, g, v }`), `cuenta()` da lo mismo en la sala y en cada teléfono; el color que sigue (`rng`, `sigue`) NUNCA sale en `view`: se sabe `PREVIO` 450 ms antes para que salga a la vez en todos.
   A quien se traga la arena se le ve caer cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms. ~8 KB/s por teléfono con 8.
 - **Las cartas** (`lib/chests/crocodile.ts`, `GET /api/juegos/crocodile`): 4 por color, US, de un solo color, de los personajes con más cartas; cambian cada día. Solo son el dibujo, no deciden nada. Si no cargan, sale el símbolo.
 - **Kamikaze**: los dos que vuelan regresan en la arena siguiente; uno por arena, en escena aparte (`reune`).

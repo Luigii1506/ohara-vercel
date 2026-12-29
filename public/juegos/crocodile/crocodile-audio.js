@@ -26,8 +26,11 @@ export function efecto(name, v = 1) {
   if (name === "sube") { soplo(t, 0.4, 0.22 * v, 260, 1500); nota(46, t, 0.38, 0.32 * v, "sine", undefined, 104); nota(hz(62), t + 0.34, 0.14, 0.16 * v, "triangle"); }
   if (name === "traga") { soplo(t, 0.6, 0.42 * v, 2600, 200); nota(420, t, 0.55, 0.2 * v, "sine", undefined, 60); nota(90, t + 0.05, 0.4, 0.4 * v, "sine", undefined, 32); for (let i = 0; i < 4; i++) nota(180 - i * 22, t + 0.3 + i * 0.08, 0.09, 0.12 * v, "sine", undefined, 90 - i * 10); }
   if (name === "tetraga") { nota(660, t, 0.6, 0.2, "sawtooth", undefined, 90); nota(70, t, 0.7, 0.5, "sine", undefined, 30); soplo(t, 0.8, 0.45, 3000, 200); }
-  if (name === "aire") { soplo(t, 0.12, 0.16 * v, 900, 2600); nota(210, t, 0.11, 0.07 * v, "triangle", undefined, 480); }
-  if (name === "empuja") { soplo(t, 0.07, 0.5 * v, 3200, 500); nota(180, t, 0.17, 0.5 * v, "sine", undefined, 54); nota(640, t, 0.06, 0.12 * v, "square", undefined, 190); }
+  if (name === "brinca") { nota(230, t, 0.17, 0.2 * v, "triangle", undefined, 620); nota(115, t, 0.12, 0.16 * v, "sine", undefined, 260); soplo(t, 0.09, 0.08 * v, 900, 2400); }
+  if (name === "gira") { soplo(t, 0.22, 0.24 * v, 700, 3600); nota(420, t, 0.2, 0.13 * v, "triangle", undefined, 1150); }
+  if (name === "sentonazo") { nota(105, t, 0.26, 0.5 * v, "sine", undefined, 38); soplo(t, 0.18, 0.36 * v, 1300, 180); }
+  if (name === "aplasta") { nota(340, t, 0.11, 0.34 * v, "square", undefined, 90); nota(150, t, 0.16, 0.42 * v, "sine", undefined, 52); soplo(t, 0.09, 0.4 * v, 2600, 420); nota(300, t + 0.07, 0.2, 0.22 * v, "triangle", undefined, 880); }
+  if (name === "aplastaduro") { nota(120, t, 0.4, 0.62 * v, "sine", undefined, 30); nota(420, t, 0.14, 0.3 * v, "square", undefined, 60); soplo(t, 0.24, 0.55 * v, 3400, 200); soplo(t + 0.05, 0.16, 0.22 * v, 700, 260); nota(260, t + 0.1, 0.24, 0.22 * v, "triangle", undefined, 1040); }
   if (name === "cae") { nota(120, t, 0.16, 0.22 * v, "sine", undefined, 55); soplo(t, 0.13, 0.18 * v, 900, 260); }
   if (name === "tapa") soplo(t, 0.55, 0.3 * v, 600, 4200); if (name === "salvo") up([81, 86], 0.05, 0.16, 0.09, "square");
   if (name === "punto") up([86, 93], 0.055, 0.15, 0.1, "square");

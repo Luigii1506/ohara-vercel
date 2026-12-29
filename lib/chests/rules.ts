@@ -144,7 +144,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   crocodile: {
     name: { es: "Las arenas de Crocodile", en: "Crocodile's Quicksand" },
-    hint: { es: "Sale una carta y corres a la piedra de ese color: todas las demás se hunden. Cada vez va más rápido y la piedra se hace más chica. Puedes empujar a los demás para que se los trague la arena.", en: "A card comes up and you run to the stone of that color: all the others sink. It keeps getting faster and the stone keeps shrinking. You can push the others so the sand swallows them." },
+    hint: { es: "Sale una carta y corres a la piedra de ese color: todas las demás se hunden. Cada vez va más rápido y la piedra se hace más chica. Brinca sobre los demás para aplastarlos y que no lleguen; toca otra vez en el aire y los aplastas más fuerte.", en: "A card comes up and you run to the stone of that color: all the others sink. It keeps getting faster and the stone keeps shrinking. Jump on the others to squash them so they don't make it; tap again in the air to squash them harder." },
     goal: { es: "Se juega entre 2 y 8 personas del live en el desierto de Alabasta. Son 3 arenas. Gana quien junte más puntos: 1 por cada persona que cae antes que tú, y en la última arena valen doble.", en: "2 to 8 people from the live play in the Alabasta desert. There are 3 arenas. Most points wins: 1 for each person who falls before you, and double in the last arena." },
     cover: "/juegos/crocodile/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),

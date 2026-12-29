@@ -10,7 +10,7 @@ import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
-import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
 
@@ -26,6 +26,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     `ref` = "t12" (una mesa que espera) o el id de una de la lista.
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
  *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
+ *     mesa_teams { ref, back } (El corte de Sanji: otra forma de armar las parejas)
  *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
  *     quick { game, size, level, free, people } (juego rápido) | tiebreak { game, people }
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
@@ -78,6 +79,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   mesa_drop: (body) => removeMesa(body.ref),
   mesa_back: async (body) => (await mesaBack(body.mesa, body.at), body.at === "now" ? mesaFirst((body.mesa as Body).id) : syncSala()),
   mesa_prize: (body) => prizeFor(body.ref, body.prizeId, body.add === true),
+  mesa_teams: (body) => swapTeams(body.ref, body.back === true),
   mesa_order: async (body) => (await orderMesas(body.ids), syncSala()),
   mesa_first: (body) => mesaFirst(body.id),
   put: (body) => putIn(body.ref, body.customerId, { from: body.from, instead: body.instead, loose: body.loose }),

@@ -6,7 +6,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { btnGhost } from "@/components/shop/kit";
 import { Badge, Button } from "@/components/oh";
 import type { MyChestPlay, MyGames } from "@/lib/chests";
-import { GAMES, isTableGame, playHref } from "@/lib/chests/rules";
+import { GAMES, isTableGame, placeText, playHref } from "@/lib/chests/rules";
 import { browserTimeZone } from "@/lib/time/localZone";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +45,7 @@ export function ChestPlays({ plays, limit = 60 }: { plays: MyChestPlay[]; limit?
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-card">
         {shown.map((play) => {
-          const facts = [play.place ? tx(`${play.place}.º lugar`, `Place ${play.place}`) : "", play.berries ? `+${play.berries} ฿` : ""].filter(Boolean).join(" · ");
+          const facts = [play.place ? placeText(play.game, play.place)[lang] : "", play.berries ? `+${play.berries} ฿` : ""].filter(Boolean).join(" · ");
           return (
             <li key={play.code} className="flex items-center justify-between gap-3 px-4 py-3.5 md:px-5">
               <div className="flex min-w-0 flex-col gap-0.5">

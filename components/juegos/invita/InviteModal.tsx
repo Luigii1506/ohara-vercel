@@ -169,7 +169,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
                   <img src={GAMES[key].cover} alt="" width={960} height={540} loading="lazy" className="aspect-[16/9] w-full object-cover" />
                   <span className="flex flex-col px-3 py-2">
                     <span className="text-sm font-semibold leading-tight text-oh-heading">{GAMES[key].name[lang]}</span>
-                    <span className="text-[13px] text-oh-subtle">{table.max === 2 ? tx("1 contra 1", "1 vs 1") : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`)}</span>
+                    <span className="text-[13px] text-oh-subtle">{table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`)}</span>
                   </span>
                 </button>
               );

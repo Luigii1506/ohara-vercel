@@ -534,4 +534,31 @@ export const CODIGO = {
     const capa = (r, y, cae, n, f) => { const N = 96, M = 6, pos = [], idx = []; for (let i = 0; i <= M; i++) for (let j = 0; j <= N; j++) { const k = i / M, a = (j / N) * 6.28319, q = 0.33 + (r - 0.33) * k; pos.push(Math.sin(a) * q, y - cae * k * k + Math.sin(a * n + f) * 0.035 * k, Math.cos(a) * q * 0.94); } for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = i * (N + 1) + j; idx.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
     pon(capa(0.7, 0.06, 0.13, 13, 0), "#8fd8f2", 0.016); pon(capa(0.76, 0.12, 0.08, 15, 1), "#ffd3e6", 0.016); pon(capa(0.68, 0.17, 0.03, 14, 2), "#ffffff", 0.016); pon(new THREE.TorusGeometry(0.4, 0.045, 9, 50).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, 0.17, 0), "#ff5d9a", 0.014);
   },
+  // ---------- Sanji: el fleco rubio que le tapa un ojo, su corbata y el cigarro ----------
+  pelo_sanji(pon) {
+    const list = [liso(1.055, 0.085, 0.045)]; for (const [az, x] of [[74, 0], [98, 1], [124, 0], [152, 1], [180, 0], [-152, 1], [-124, 0], [-98, 1], [-74, 0]]) list.push(mechon(enCabeza(az, 6, 0.98), enCabeza(az, -26, 1.16), enCabeza(az + (x ? 5 : -5), -46, 1.09), 0.16, 0.6));
+    for (const [az, m, to, el, r] of [[-24, -42, -62, 25, 0.12], [-34, -62, -80, 8, 0.13], [-10, -20, -36, 33, 0.09]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 44, 1.13), enCabeza(to, el, 1.08), r));
+    for (const [az, m, to, el, r] of [[-6, 8, 13, -16, 0.13], [6, 24, 24, -24, 0.15], [18, 38, 36, -28, 0.16], [30, 54, 50, -26, 0.16], [42, 68, 64, -22, 0.15]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 34, 1.22), enCabeza(to, el, 1.1), r)); pon(junta(list), "#ffd95a", 0.026);
+  },
+  sanji_corbata(pon) { pon(junta([new THREE.OctahedronGeometry(0.08).scale(1.05, 0.8, 0.6).translate(0, 0.5, 0.33), new THREE.ConeGeometry(0.095, 0.38, 4).scale(1, 1, 0.42).rotateX(Math.PI).translate(0, 0.29, 0.385).toNonIndexed()]), "#231f2e", 0.016); },
+  sanji_cigarro(pon) {
+    const c = (g) => g.scale(1.15, 1.15, 1.15).rotateX(1.42).rotateY(-0.95).rotateZ(0.12).translate(-0.27, 0.86, 0.64); pon(c(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12)), "#ffffff", 0.012); pon(c(new THREE.CylinderGeometry(0.031, 0.031, 0.07, 12).translate(0, -0.1, 0)), "#e8a04a", 0); pon(c(new THREE.SphereGeometry(0.036, 12, 10).translate(0, 0.13, 0)), "#ff6a2a", 0.008);
+  },
+  // ---------- Los cocineros del Baratie: gorro alto, pañuelo y mandil del color de su equipo ----------
+  cocinero_gorro(pon) {
+    const t = -0.12, copa = new THREE.SphereGeometry(1, 60, 26), p = copa.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z), k = 1 + Math.cos(a * 9) * 0.05 * Math.max(0, 1 - Math.abs(y)) ** 0.4; p.setXYZ(i, x * 0.74 * k + Math.max(0, y) * 0.05, 2.02 + y * (y > 0 ? 0.3 : 0.4), z * 0.7 * k); } copa.computeVertexNormals();
+    pon(giraX(copa, t), "#ffffff", 0.034); pon(giraX(new THREE.CylinderGeometry(0.6, 0.565, 0.46, 44, 1, true).scale(1, 1, 0.92).translate(0, 1.6, 0), t), "#ffffff", 0.03); pon(giraX(new THREE.CylinderGeometry(0.6, 0.588, 0.17, 44, 1, true).scale(1, 1, 0.92).translate(0, 1.49, 0), t), "jugador", 0.02);
+    const pl = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28319; pl.push(new THREE.CylinderGeometry(0.009, 0.009, 0.22, 5).translate(Math.sin(a) * 0.602, 1.7, Math.cos(a) * 0.554)); } pon(giraX(junta(pl), t), "#c9d3e2", 0);
+  },
+  cocinero_filipina(pon) { // el pañuelo amarrado y los dos renglones de botones
+    pon(junta([new THREE.TorusGeometry(0.265, 0.075, 10, 34).rotateX(Math.PI / 2).scale(1, 0.95, 0.95).translate(0, 0.545, 0.03), new THREE.SphereGeometry(0.085, 14, 10).scale(1.05, 0.9, 0.8).translate(0, 0.5, 0.34), mechon([-0.02, 0.5, 0.36], [-0.1, 0.42, 0.44], [-0.13, 0.26, 0.41], 0.085, 0.4), mechon([0.02, 0.5, 0.36], [0.1, 0.42, 0.44], [0.13, 0.26, 0.41], 0.085, 0.4)]), "jugador", 0.018);
+    const b = []; for (const s of [-1, 1]) for (const [y, z] of [[0.41, 0.35], [0.29, 0.385], [0.17, 0.4]]) b.push(new THREE.SphereGeometry(0.03, 12, 8).scale(1, 1, 0.6).translate(s * 0.19, y, z - 0.035)); pon(junta(b), "#ffc93c", 0.01);
+  },
+  cocinero_puno(pon, s = 1) { const x = s * (0.36 + 0.2 * 0.72), y = 0.38 - 0.2 * 0.72; pon(new THREE.CylinderGeometry(0.128, 0.128, 0.085, 22).rotateZ(s * 0.785).translate(x, y, 0), "jugador", 0.018); },
+  cocinero_puno_d(pon) { CODIGO.cocinero_puno(pon, -1); },
+  cocinero_mandil(pon) { // de la cintura para abajo, abierto atrás, con su bolsa y su moño
+    const N = 40, M = 5, pos = [], idx = []; for (let i = 0; i <= M; i++) for (let j = 0; j <= N; j++) { const k = i / M, a = (j / N - 0.5) * 3.7, r = 0.452 + k * 0.1 + Math.cos(a * 7) * 0.01 * k; pos.push(Math.sin(a) * r, 0.13 - k * 0.42, Math.cos(a) * r * 0.9); }
+    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = i * (N + 1) + j; idx.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "jugador", 0.024);
+    pon(new THREE.CylinderGeometry(0.5, 0.532, 0.16, 16, 1, true, -0.42, 0.84).scale(1, 1, 0.93).translate(0, -0.05, 0.014), "#ffffff", 0.012); pon(junta([new THREE.TorusGeometry(0.455, 0.038, 8, 48).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, 0.135, 0), mechon([0.02, 0.13, -0.42], [0.22, 0.26, -0.5], [0.24, 0.04, -0.5], 0.075, 0.4), mechon([-0.02, 0.13, -0.42], [-0.22, 0.26, -0.5], [-0.24, 0.04, -0.5], 0.075, 0.4), new THREE.SphereGeometry(0.055, 10, 8).translate(0, 0.13, -0.44)]), "#ffffff", 0.014);
+  },
 };

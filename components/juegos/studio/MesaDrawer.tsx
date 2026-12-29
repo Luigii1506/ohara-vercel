@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Gift, Pin, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, Gift, Pin, Plus, Shuffle, X } from "lucide-react";
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { GamePick, Group, Switch, useLater } from "@/components/juegos/studio/parts";
@@ -9,12 +9,12 @@ import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/
 import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
-import { findSpot, gameName, keyOf, moves, roomIn, sizesFor, spotName, spotsOf, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canSwap, findSpot, gameName, keyOf, moves, roomIn, sizesFor, spotName, spotsOf, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, hasKamikaze, isTableGame, kamikazeMax, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { GAMES, MANTRA_CARDS, MAX_BERRIES, TEAMS, TREN_MODES, berryLabels, hasKamikaze, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, optionsOfMesa, sizeLabel, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -120,7 +120,7 @@ const stateOf = (p: SpotPerson, spot: Spot): [string, string] =>
 
 function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; onAdd: () => void; onPerson: (id: number) => void }) {
   const { busy, act } = sala;
-  const { kick } = moves(sala);
+  const { kick, swap } = moves(sala);
   const left = roomIn(spot);
   return (
     <section className="flex flex-col gap-2">
@@ -135,6 +135,7 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
             return (
               <li key={p.customerId} className="flex h-12 items-center gap-1 rounded-st bg-st-muted/60 pr-1.5">
                 <button type="button" onClick={() => onPerson(p.customerId)} className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-st pl-3 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
+                  {p.team == null ? null : <i className="h-2.5 w-2.5 shrink-0 rounded-full" role="img" aria-label={TEAMS[p.team].name.es} style={{ background: TEAMS[p.team].color }} />}
                   <Avatar url={p.avatarUrl} name={p.name} size={28} />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">@{p.name}</span>
                   <PinMark on={p.fixed && spot.kind !== "quick"} />
@@ -147,6 +148,11 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
             );
           })}
         </ul>
+      ) : null}
+      {canSwap(spot) ? (
+        <StudioButton size="lg" className="h-11 w-full" disabled={busy} onClick={() => void swap(spot)}>
+          <Shuffle className="h-4 w-4" /> Cambiar parejas
+        </StudioButton>
       ) : null}
       {left ? (
         <StudioButton size="lg" className="h-12 w-full" disabled={busy} onClick={onAdd}>
@@ -278,7 +284,8 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
       </Group>
       {sizesFor(game).length > 1 ? (
         <Group label="Para cuántos">
-          <StudioChips label="Para cuántos" value={size} onChange={(next) => put({ size: next })} options={sizesFor(game).map((n) => ({ value: n, label: n === 2 ? "1 vs 1" : String(n) }))} />
+          <StudioChips label="Para cuántos" value={size} onChange={(next) => put({ size: next })} options={sizesFor(game).map((n) => ({ value: n, label: sizeLabel(game, n) }))} />
+          {isTeamGame(game) && size < 4 ? <p className="text-xs text-st-subtle">Son parejas: a quien le falte, la computadora le ayuda.</p> : null}
         </Group>
       ) : null}
       {game === "tren" ? (
@@ -320,7 +327,8 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
       ) : null}
       {table ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => setOwn({ auto })} /> : null}
       {spot.free ? null : <BerryInputs key={berries.length} game={game} size={size} saved={berries} onSave={(next) => setOwn({ berries: next })} />}
-      <Group label={table ? "Premio al 1.er lugar" : "Premio"}>
+      <Group label={isTeamGame(game) ? "Premio al equipo ganador" : table ? "Premio al 1.er lugar" : "Premio"}>
+        {isTeamGame(game) ? <p className="text-xs text-st-subtle">Ganan 2: pon 2 premios, uno para cada quien.</p> : null}
         {spot.prizes.map((p) => (
           <div key={p.id} className="flex items-center gap-3">
             <PrizeThumb src={p.image} />
@@ -353,10 +361,11 @@ function BerryInputs({ game, size, saved, onSave }: { game: GameKey; size: numbe
     setTyping(false);
   });
   const table = isTableGame(game);
-  const labels = table ? saved.slice(0, size).map((_, i) => `${i + 1}.º`) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
+  const teams = isTeamGame(game);
+  const labels = teams ? berryLabels(game, size) : table ? saved.slice(0, size).map((_, i) => `${i + 1}.º`) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
   return (
     <Group label="Berries que gana">
-      <div className={cn("grid gap-2", table ? "grid-cols-4" : "grid-cols-2")}>
+      <div className={cn("grid gap-2", table && !teams ? "grid-cols-4" : "grid-cols-2")}>
         {labels.map((label, i) => (
           <label key={label} className="flex min-w-0 flex-col gap-1 text-xs text-st-subtle">
             {label}

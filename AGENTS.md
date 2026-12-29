@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `mueca` | `colores` (mesas de 2 a 4), `plaga` (de 4 a 8), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `mueca` | `colores` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` (de 2 a 8), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · colores = Miss Goldenweek · plaga = Queen · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -804,7 +804,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
-  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark, Davy Back, La foto de SE BUSCA, La trampa de colores y La plaga de Queen): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark, Davy Back, La foto de SE BUSCA, La trampa de colores, La plaga de Queen y Las arenas de Crocodile): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
     siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos y `tramo` dice de qué quedaron fuera
     («de esta carta», «de este robo»).
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
@@ -813,7 +813,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
   donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
-- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores y La plaga; un juego nuevo donde se camina usa esa). El golpe se
+- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga y Las arenas de Crocodile; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
 - **Que nada se trabe a media partida** (dueño 2026-12-28: «la mejor experiencia en los juegos para todos»): antes de quitar la pantalla de carga, `stage.calienta(crew, gente,
   mundo.dibujos)` (`motor/escena.js`) sube todo a la tarjeta de video, también lo escondido. Un juego nuevo la llama y su `mundo` regresa `dibujos` (Cacería, Davy Back, La trampa de colores, ¡Devuélvela! y espadas traen la suya).
@@ -1357,6 +1357,34 @@ Mesa de **4 a 8** en vivo (dueño 2026-12-28: «pudiera ser que quepan hasta 8 p
   `plaga-bot.js` · `plaga-audio.js`. Trajes `queen`, `samurai` y `plaga` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/plaga/index.html#prueba=1&d=2` (6 personas; `&a=@uno,@dos,…` = de 4 a 8 nombres, `&ver=1` = todos solos, `&solo=1`, `&ya=1` = sin entrada, `&lag=160`).
 
+### 🏜️ Las arenas de Crocodile (`crocodile`)
+
+Mesa de **2 a 8** en vivo (dueño 2026-12-28: «corre al color que sale o te traga la arena… divertidísimo, tematizado en One Piece, profesional y súper jugable»; es la mecánica de *Hexagon Heat* de Mario
+Party). Frente al casino Rain Dinners, en Alabasta, **Ohara chan de Crocodile** saca una carta y las piedras que no son de ese color se hunden en arena movediza. Los demás van vestidos de Alabasta con su color.
+Entrada de 13.8 s con una jugada de muestra (uno le cae de sentón a otro, que se queda plano y no llega; luego brinca sobre el que sí llegó).
+
+- **Palanca y un solo botón: Brincar** (también WASD/flechas y Espacio). **No hay empujón** (dueño 2026-12-28: «en realidad es brincar aplastando a tus enemigos y haciendo doble salto para aplastarlos más fuerte»;
+  tiempos medidos de su video). Caerle en la cabeza a alguien lo deja plano `PLANO` 0.7 s y tú rebotas más alto (se puede ir de cabeza en cabeza, `×2`, `×3`). **Otra vez en el aire = sentón**: te detienes ahí, giras y bajas de
+  golpe; alcanza más (`PISOTON`) y deja plano 1.3 s (`MUY_PLANO`); si no le das a nadie te quedas sentado `SUELO` 0.26 s. No hay que esperar para volver a brincar, y un toque un poco antes de caer se guarda. Quien se levanta parpadea
+  `INMUNE` 0.6 s.
+- 7 piedras de seis lados: la del centro no es de nadie y siempre se hunde; las otras, una por cada color de las cartas.
+- **Sale una carta de verdad** con su color, su nombre y su dibujo (fuego, hoja, gota, luna, calavera, rayo), y la orilla de la pantalla se pinta: nunca depende solo del color. Cada vez hay menos tiempo.
+- **Caminando o brincando nunca te caes por la orilla.** Solo te traga si no llegaste (mientras se hunde todavía se corre, más lento). **En el aire no te traga: cuenta dónde CAES**, así que un brinco de último momento salva. Quien se
+  hunde poco después de que lo aplastaron ve quién fue (`por`, `CULPA`).
+- **Lo que viste es lo que cuenta**: tu teléfono avisa a quién le caíste (`v`, `bajo()`) y la sala solo revisa que sea posible (`TOLERA`); dos que le caen casi a la vez cuentan los dos. Con internet lento se deshace ~1 de cada 100.
+- Más adelante la arena se come la orilla de la piedra buena: caben menos. Difícil y Extremo: las que se hunden salen con otro color. Extremo: a veces la arena tapa los colores y hay que acordarse.
+- **Siempre 3 arenas** y todos regresan en cada una. +1 a cada quien que siga de pie cada vez que alguien cae; en la última, doble. **El marcador ES el resultado**. Empate en primer lugar = una arena más solo ellos; si los
+  últimos caen juntos, se queda quien estaba más cerca de llegar (`cerca`). Quien cae solo mira hasta la siguiente arena (decisión del plan que aprobó el dueño).
+- **Nadie manda su posición** (`{ q, t, d, g, v }`), `cuenta()` da lo mismo en la sala y en cada teléfono; el color que sigue (`rng`, `sigue`) NUNCA sale en `view`: se sabe `PREVIO` 450 ms antes para que salga a la vez en todos.
+  A quien se traga la arena se le ve caer cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms. ~8 KB/s por teléfono con 8.
+- **Las cartas** (`lib/chests/crocodile.ts`, `GET /api/juegos/crocodile`): 4 por color, US, de un solo color, de los personajes con más cartas; cambian cada día. Solo son el dibujo, no deciden nada. Si no cargan, sale el símbolo.
+- **Kamikaze**: los dos que vuelan regresan en la arena siguiente; uno por arena, en escena aparte (`reune`).
+- Reglas en Studio: solo Dificultad (`NIVEL`: tiempo para llegar, cuánto baja, cuánto se come la arena, cambio de colores, tapado). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. Con 4 a 8 personas dura ~3 min en Fácil, ~2:15 en Normal, ~2:05 en Difícil y ~2 en Extremo (simulado, con la entrada).
+- En OBS la lista de puntos va ABAJO (`baja`): arriba le tapaba la cara a Crocodile. En el podio, los de atrás llevan su nombre arriba de la cabeza.
+- `crocodile-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-crocodile.mjs`) · `crocodile.js` = control, gente, carta, cámara, podio · `mundo.js` = desierto, casino, piedras, arena movediza, bananawanis, todo en
+  código · `crocodile-bot.js` · `crocodile-audio.js`. Traje `crocodile` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
+- Probar: `/juegos/crocodile/index.html#prueba=1&d=2` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1371,7 +1399,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Sanji, cocinero del Baratie, Mr. 2, bailarina). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

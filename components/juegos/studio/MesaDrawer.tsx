@@ -50,15 +50,7 @@ export function MesaDrawer({ target, sala, onTarget, onPerson, onClose }: { targ
   };
   const change = (patch: Partial<Draft> & { game?: GameKey }) => act({ op: "mesa_set", ref: spot!.ref, ...patch });
   const drop = async () => {
-    if (!spot) return;
-    const at = spot.kind === "next" ? board!.next.findIndex((m) => m.ref === spot.ref) : "now";
-    const { mesaId: id, game, size, level, own } = spot;
-    const mesa = { id, game, size, level, own, prizes: spot.prizes.map((p) => p.id), fixed: spot.people.filter((p) => p.fixed).map((p) => p.customerId), out: [] };
-    const done = await act(
-      { op: "mesa_drop", ref: spot.ref },
-      spot.kind === "quick" ? { text: "Juego rápido cancelado. Nadie perdió su ficha." } : { text: `Se quitó la ${spotName(spot)}. Nadie perdió su ficha.`, undo: { op: "mesa_back", mesa, at } },
-    );
-    if (done) onClose();
+    if (spot && (await moves(sala).drop(spot))) onClose();
   };
 
   const back = isNew || (view === "people" && last?.view === "people") ? null : view === "main" ? null : () => setView("main");

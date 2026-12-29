@@ -712,6 +712,8 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Manejar las mesas** (dueño 2026-12-27: «mover personas de lobby en lobby, eliminar gente… una forma sencilla»; `SalaPanel`, `MesaDrawer`,
   `PersonDrawer`; todas las mesas con la misma forma y lo que se hace con la gente = `components/juegos/studio/spots.ts`). Igual en la que se llena, las que
   siguen y los juegos rápidos; ya empezada, no. Cada cosa avisa con «Deshacer» (el aviso FLOTA: si empuja la página, el siguiente toque cae en otro botón).
+  - **Quitar una mesa** (dueño 2026-12-29: «creo que no tengo botón para eliminar una mesa»): «Quitar mesa» en la de ahorita y «Quitar» en cada una de «Siguen», a la vista y con «Deshacer» (`moves(sala).drop`, lo mismo
+    que en «Cambiar»). Sale de la lista: ya no se repite y nadie pierde su ficha. «Saltar mesa» solo la manda al final. En una columna angosta los botones de cada mesa van debajo del nombre.
   - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera; si no tiene fichas, se le da 1 · **arrastrar** = pasarla a otra mesa; encima de
     alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Dejar en espera».
   - **El ojo de cada renglón de «Fila de juegos»** (dueño 2026-12-29: «son fichas que están en espera»; `Sala.rest`, `op: rest`): cerrado = conserva sus fichas, pero no sale en la fila de
@@ -760,6 +762,10 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   está Adentro / Falta / Se salió, quién espera adentro y quién tiene ficha y no ha entrado (primero los de este live; si no caben, van pasando). Se
   esconde sola con una partida en pantalla y regresa al terminar; se quita al cerrar la sala. Nunca salen las salas privadas ni quien está en espera.
   `syncRoom` la pone al día y solo escribe si cambió. Lo del overlay va UNO POR UNO (`onStream`): dos cambios a la vez se borran.
+- **Resultados en el stream** (dueño 2026-12-29: «una forma de poner rápido los resultados de la mesa de ese día»; `lib/chests/results.ts`, escena `gameresults` = `scenes/GameResults.tsx`): botón «Resultados de hoy» de la
+  Sala → cada mesa que ya terminó en ese live, con «Mostrar» (una sola: todos sus lugares) o «Poner todos en el stream» (quién ganó cada una, de 5 en 5). La que acaba de terminar trae «Poner en el stream» en su tarjeta
+  dorada, y en «En OBS» está «Resultados de los juegos». Se quita solo al empezar otra mesa y al terminar el live; con una partida en pantalla espera a que acabe; va por encima de «Sala en el stream», que regresa al
+  quitarlo. Sin salas privadas, de prueba, Berries ni dinero.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.
 - **En Studio**: En vivo → columna **Sala**, junto a Despacho (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 5 pestañas: **Sala** (lo

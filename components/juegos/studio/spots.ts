@@ -67,7 +67,7 @@ type Who = Pick<SpotPerson, "customerId" | "name">;
 type Seated = Who & { fixed?: boolean };
 const waits = (who: Who) => `@${who.name} quedó en espera: no sale en el stream ni en las mesas. Conserva sus fichas.`;
 /** Lo que se puede hacer con una persona. Cada cosa dice qué pasó y se puede deshacer. */
-export function moves({ act }: Pick<SalaState, "act">) {
+export function moves({ act, board }: Pick<SalaState, "act" | "board">) {
   return {
     /** Ponerla en una mesa. `from` = viene de otra; `instead` = en lugar de quién (si venía de otra, cambian de lugar). */
     put: (who: Seated, to: Spot, { from, instead, gives }: { from?: Spot | null; instead?: Seated; /** No tenía fichas: al ponerla se le da una. */ gives?: boolean } = {}) => {
@@ -101,6 +101,16 @@ export function moves({ act }: Pick<SalaState, "act">) {
     },
     /** Otra forma de armar las parejas. */
     swap: (spot: Spot) => act({ op: "mesa_teams", ref: spot.ref }, { text: "Parejas nuevas. Toca otra vez para ver otra forma.", undo: { op: "mesa_teams", ref: spot.ref, back: true } }),
+    /** Quitar la mesa: si estaba en la lista, también de ahí. Su gente pasa a la que sigue. */
+    drop: (spot: Spot) => {
+      const at = spot.kind === "next" ? (board?.next.findIndex((m) => m.ref === spot.ref) ?? 0) : "now";
+      const { mesaId: id, game, size, level, own } = spot;
+      const mesa = { id, game, size, level, own, prizes: spot.prizes.map((p) => p.id), fixed: spot.people.filter((p) => p.fixed).map((p) => p.customerId), out: [] };
+      return act(
+        { op: "mesa_drop", ref: spot.ref },
+        spot.kind === "quick" ? { text: "Juego rápido cancelado. Nadie perdió su ficha." } : { text: `Se quitó la ${spotName(spot)}. Nadie perdió su ficha.`, undo: { op: "mesa_back", mesa, at } },
+      );
+    },
     /** El ojo: sus fichas en espera, o de regreso a la fila. */
     rest: (who: Who, on: boolean) =>
       act({ op: "rest", customerId: who.customerId, on }, { text: on ? waits(who) : `@${who.name} regresó a la fila de juegos.`, undo: { op: "rest", customerId: who.customerId, on: !on } }),

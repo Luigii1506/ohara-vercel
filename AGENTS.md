@@ -1249,18 +1249,23 @@ Mesa de 2 a 4 en vivo (dueño 2026-12-28: «comienza realizando el primer juego,
 Mario Party). En la plaza de Loguetown, frente al patíbulo de Roger, **Ohara chan de Attachan** (fotógrafo de la Marina) le apunta a un blanco pintado en el piso y dispara. Los cuatro van de piratas novatos
 con tricornio de su color. Entrada de 13.8 s: la plaza, Attachan que olvida quitarle la tapa al lente y una foto de muestra.
 
-- **Palanca y un solo botón: Empujar** (también WASD/flechas y Espacio; uno cada `ENFRIA` 2 s). Quien está tirado cuando dispara no cuenta.
+- **Palanca y un solo botón: Empujar** (también WASD/flechas y Espacio), **las veces que quieras** (dueño 2026-12-28: en el original casi no hay espera y «se siente que fallas estando cerca»; antes era uno
+  cada 2 s): `ENFRIA` 350 ms, y un toque antes de tiempo se guarda y sale solo. Quien está tirado cuando dispara no cuenta.
+- **Golpes que se sienten justos**: enfrente es casi medio círculo (`ALCANCE` 1.95) y pegaditos le das veas a donde veas (`ATRAS_PEGA` 1.5); el abanico de color en el piso es hasta donde llega. Sigue vivo `ACTIVO`
+  170 ms por si alguien se cruza. El teléfono manda a quién le dio en su pantalla (`v`, `apunta`) y la sala lo acepta hasta `TOLERA` 0.7 más lejos. Dos al mismo casi a la vez = les cuenta a los dos; si se pegan
+  entre sí en menos de `CHOQUE` 160 ms, vuelan los dos. Así, un golpe que viste casi nunca se deshace (0.8 % de las veces; antes 7.5 %). Quien vuela se para luego luego (`MAREO` 500 ms) y parpadea
+  `INMUNE` 550 ms: ahí nadie le puede dar.
 - **Cuenta dónde estás parado, y es lo que se ve pintado** (`ORO` / `PLATA` / `BRONCE`, `vale`): 5 · 2 · 1. En el centro solo cabe UNO (el más cerca); los demás que lo pisen llevan 2. Letrero en vivo «Aquí ganas 2».
 - Grita «¡Fuego!» y dispara entre 0.4 y 1.8 s después (según dificultad): **cuándo NUNCA sale en `view`** (`plan`, `rng`), solo `VISTA` 350 ms antes. En Extremo a veces se cambia de lugar a media foto (`brinca`); siempre
   alcanza el tiempo para llegar.
 - **7 fotos, la última vale doble.** Después de cada una sale el cartel con la foto DE VERDAD de ese momento (`mundo.foto`, desde la cámara de Attachan) y quien quedó más al centro en un círculo; se cuelga en el
   tendedero. ~1:15 a 1:30.
 - **El marcador ES el resultado.** Empate en primer lugar = otra foto solo entre ellos, gana el más cerca (máx. `EXTRAS` 3; luego, quien salió más veces en el centro).
-- **Balance medido** (no mover sin volver a simular): con 3·2·1 puntos y un empujón cada 1.2 s casi todos estaban tirados al disparar y ganar era suerte. Así como está, quien juega bien gana ~65 % contra tres novatos (al azar
-  sería 25 %) y ningún lugar tiene ventaja.
+- **Balance medido** (no mover sin volver a simular): lo que evita que gane la suerte ya no es la espera, sino que se paren rápido y parpadeen. Quien juega bien gana ~63 % contra tres novatos (al azar sería 25 %),
+  picarle a lo loco solo ~30 %, y ningún lugar tiene ventaja.
 - **Kamikaze**: los dos que vuelan se pierden esa foto y regresan en la siguiente con sus puntos; uno por foto, en escena aparte (`reune`).
 - Reglas en Studio: solo Dificultad (`NIVEL`: tamaño de la plaza, cuánto tarda, cuánto avisa y si se cambia de lugar).
-- Como en Davy Back, **nadie manda su posición**: el teléfono manda `{ q, t, d, g }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono. Al disparar todos se congelan donde quedaron y de ahí empieza la siguiente foto.
+- Como en Davy Back, **nadie manda su posición**: el teléfono manda `{ q, t, d, g, v }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono. Al disparar todos se congelan donde quedaron y de ahí empieza la siguiente foto.
 - `foto-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-foto.mjs`) · `foto.js` = control, gente, Attachan, cámara, cartel, podio · `mundo.js` = plaza, patíbulo, casas, blanco, foto, tendedero, todo en código ·
   `foto-bot.js` · `foto-audio.js`. Trajes `attachan` y `novato` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/foto/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).

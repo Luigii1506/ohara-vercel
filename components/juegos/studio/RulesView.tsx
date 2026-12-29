@@ -212,7 +212,7 @@ export function RulesView({ game }: { game: GameKey }) {
                 <>
                   {start}
                   <p className="text-sm text-st-text">
-                    Un fotógrafo de la Marina le apunta a un blanco pintado en la plaza de Loguetown. Grita «¡Fuego!» y dispara un momentito después, nunca al mismo tiempo. Cada quien cuenta según dónde quedó parado: 5 en el centro (solo cabe una persona), 2 en medio y 1 en la orilla. Se pueden empujar cada 2 segundos; quien está tirado cuando dispara no cuenta. Después de cada foto el blanco cambia de lugar. Son 7 fotos y la última vale doble. Dura 1 minuto y medio.
+                    Un fotógrafo de la Marina le apunta a un blanco pintado en la plaza de Loguetown. Grita «¡Fuego!» y dispara un momentito después, nunca al mismo tiempo. Cada quien cuenta según dónde quedó parado: 5 en el centro (solo cabe una persona), 2 en medio y 1 en la orilla. Se pueden empujar todo lo que quieran; quien está tirado cuando dispara no cuenta. Después de cada foto el blanco cambia de lugar. Son 7 fotos y la última vale doble. Dura 1 minuto y medio.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> el marcador es el resultado. Después de cada foto sale el cartel de «SE BUSCA» con quien quedó más al centro. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos se pierden esa foto y regresan en la siguiente con sus puntos. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una foto más solo entre ellos y gana quien quede más cerca del centro.

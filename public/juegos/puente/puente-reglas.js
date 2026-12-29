@@ -9,7 +9,8 @@
 //   · Gana el puente el primero que cruza. Si se acaba el tiempo (`limite`), quien esté PARADO más adelante en ese momento (empatados: quien llegó
 //     ahí antes). Dueño 2026-12-28: «gana la persona que está más lejos de la meta»: antes contaba lo más lejos que llegaste aunque ya te hubieras caído.
 //     Si no hay nadie en el puente, nadie gana y se hace otro. La partida, quien junte `gana` puentes.
-// El teléfono manda { r: qué puente, f: a qué fila brinca, s: 0 izquierda | 1 derecha, t: a qué hora }. Solo se puede brincar a la fila que sigue.
+//   · Maldad (solo si el dueño la prende): si dos están en el mismo cristal, uno puede empujar al otro al de enfrente. Ver `AMAGO`.
+// El teléfono manda { r: qué puente, f: a qué fila brinca, s: 0 izquierda | 1 derecha, t: a qué hora }. Solo se puede brincar a la fila que sigue. Con maldad, también { r, e: 1, t } = empuja.
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "puente", MIN = 2, MAX = 4;
@@ -28,6 +29,14 @@ export const NIVEL = {
   4: { filas: 14, aguanta: 1300, cura: 900, mareo: 3000, limite: 105000 },
 };
 
+/**
+ * Maldad (dueño 2026-12-28, «tú primero», `options.maldad`; apagada = el juego de siempre, sin un solo dato de más): empujas a quien está contigo en el mismo cristal y brinca,
+ * derecho, al de enfrente: que él lo pruebe. Si aguanta, le regalaste el avance. Se ve venir `AMAGO` ms (mientras, quien empuja no puede brincar): quien brinca por su cuenta
+ * antes, se salva. La sala espera `ESPERA` más por si ese brinco viene en camino. Solo en los cristales: en la salida nunca, para que nadie abuse de quien sigue mareado.
+ * `empujes` = { i: quién, j: a quién, f, s: en qué cristal, t, at: cuándo sale volando, r: null todavía | 1 lo aventó | 0 se le escapó }.
+ */
+export const AMAGO = 450, ESPERA = 200, ENFRIA = 1500;
+
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Puro azar, pero nunca más de 3 iguales seguidas ni más de 4 alternadas. */
 function trazo(s, n) {
@@ -40,7 +49,8 @@ const persona = () => ({ in: true, ...nueva(0), gana: 0, pts: 0, ms: 0 });
 
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, gana = [1, 2, 3].includes(options?.gana) ? options.gana : 2;
-  return { phase: "intro", at: now, until: now + INTRO, wait: 0, over: false, level, filas: NIVEL[level].filas, gana, ronda: 0, abre: 0, cierra: null, gano: null, porque: null, nadie: 0, vacios: 0, camino: [], rotos: [], rng: seed >>> 0, players: Array.from({ length: count }, persona) };
+  const s = { phase: "intro", at: now, until: now + INTRO, wait: 0, over: false, level, filas: NIVEL[level].filas, gana, ronda: 0, abre: 0, cierra: null, gano: null, porque: null, nadie: 0, vacios: 0, camino: [], rotos: [], rng: seed >>> 0, players: Array.from({ length: count }, persona) };
+  if (options?.maldad === true) { s.maldad = true; s.empujes = []; for (const p of s.players) Object.assign(p, { ult: null, por: null, mal: 0 }); } return s;
 }
 /** Cuándo cae al pisar (o cuándo aterriza). */
 export const pisa = (p) => p.t + SALTO;
@@ -60,7 +70,7 @@ const pasa = (s, phase, now, ms) => { s.phase = phase; s.at = now; s.until = now
 
 function puente(s, now) {
   s.ronda += 1; s.camino = trazo(s, s.filas); s.rotos = []; s.cierra = null; s.gano = null; s.porque = null;
-  for (const p of s.players) Object.assign(p, nueva(0));
+  for (const p of s.players) Object.assign(p, nueva(0), s.maldad ? { ult: null, por: null } : null); if (s.maldad) s.empujes = [];
   pasa(s, "mira", now, LEE + CUENTA);
 }
 /** En qué fila está parado ahorita (0 = en la salida, o cayéndose). */
@@ -70,28 +80,53 @@ const mejor = (a, b) => (b.meta !== null) - (a.meta !== null) || (a.meta !== nul
 
 export function wakeAt(s) {
   if (s.over) return null; if (s.phase !== "play") return s.until; if (s.cierra !== null) return s.cierra;
-  let w = fin(s) + GRACIA; for (const p of s.players) if (p.in) w = Math.min(w, p.cae !== null ? p.vuelve : cede(s, p) + GRACIA); return w;
+  let w = fin(s) + GRACIA; for (const p of s.players) if (p.in) w = Math.min(w, p.cae !== null ? p.vuelve : cede(s, p) + GRACIA); if (s.maldad) for (const e of s.empujes) if (e.r === null) w = Math.min(w, e.at + ESPERA); return w;
+}
+/** A quién empujaría ahorita: con quien está en su cristal (de varios, el último que llegó). −1 = a nadie. */
+export function empujaA(s, seat, t) {
+  const p = s.players[seat]; if (!s.maldad || s.phase !== "play" || !enPie(p) || p.f < 0 || p.f + 1 >= s.filas || pisa(p) > t || t < s.wait || t >= cede(s, p) || t >= fin(s) || (p.ult !== null && t < p.ult + ENFRIA) || s.empujes.some((e) => e.r === null && (e.i === seat || e.j === seat))) return -1;
+  let who = -1; s.players.forEach((q, j) => { if (j !== seat && enPie(q) && q.f === p.f && q.s === p.s && pisa(q) <= t && !s.empujes.some((e) => e.r === null && e.j === j) && (who < 0 || q.t > s.players[who].t)) who = j; }); return who;
+}
+/** ¿Ya lo están empujando a esa hora? (Entonces ya no brinca por su cuenta) · ¿está empujando? (tampoco). */
+export const ocupado = (s, seat, t) => Boolean(s.maldad) && s.empujes.some((e) => e.r === null && ((e.j === seat && t >= e.at) || (e.i === seat && t < e.at)));
+/** Los empujones que ya se cumplieron (`hasta` = de qué hora para atrás ya no se espera a nadie). */
+function empujones(s, hasta, now) {
+  for (const e of s.empujes.filter((q) => q.r === null && q.at <= hasta).sort((a, b) => a.at - b.at)) {
+    const p = s.players[e.i], q = s.players[e.j], ahi = (o) => enPie(o) && o.f === e.f && o.s === e.s && o.t <= e.t; if (!ahi(q) || !(ahi(p) || (p.in && p.t >= e.at)) || e.at >= cede(s, q)) { e.r = 0; continue; }
+    e.r = 1; q.por = e.i; salta(s, q, e.f + 1, e.s, e.at, now); if (!q.ok) p.mal += 1;
+  }
+  s.empujes = s.empujes.filter((e) => e.r === null || e.at > now - 2500);
 }
 export function move(s, seat, data, now) {
-  const p = s.players[seat]; if (!p || !enPie(p) || s.phase !== "play" || !data || typeof data !== "object" || data.r !== s.ronda || (data.s !== 0 && data.s !== 1) || data.f !== p.f + 1 || data.f >= s.filas || now < s.wait || now < s.abre) return false;
+  const p = s.players[seat]; if (s.maldad && data?.e === 1) return empuja(s, seat, data, now); if (!p || !enPie(p) || s.phase !== "play" || !data || typeof data !== "object" || data.r !== s.ronda || (data.s !== 0 && data.s !== 1) || data.f !== p.f + 1 || data.f >= s.filas || now < s.wait || now < s.abre) return false;
   // La hora es la de su dedo; la sala no le cree más de 500 ms antes de que llegó, ni antes de haber aterrizado.
   let t = Number.isFinite(data.t) ? Math.min(now, Math.max(now - 500, data.t)) : now; t = Math.round(Math.max(t, s.abre, s.wait, listo(p))); if (t > now + 120) return false;
   if (t >= cede(s, p) || t >= fin(s)) return false; // ya no había de dónde brincar
-  const f0 = p.f, s0 = p.s; p.f = data.f; p.s = data.s; p.t = t;
+  if (s.maldad) { if (ocupado(s, seat, t)) return false; p.por = null; }
+  salta(s, p, data.f, data.s, t, now); return true;
+}
+/** Con maldad: empieza a empujar a quien está con él. */
+function empuja(s, seat, data, now) {
+  const p = s.players[seat]; if (!p || !enPie(p) || s.phase !== "play" || data.r !== s.ronda || now < s.wait || now < s.abre || s.cierra !== null) return false; empujones(s, now - ESPERA, now);
+  const t = Math.round(Math.max(Number.isFinite(data.t) ? Math.min(now, Math.max(now - 500, data.t)) : now, s.abre, s.wait, listo(p))), j = empujaA(s, seat, t); if (j < 0) return false;
+  p.ult = t; s.empujes.push({ i: seat, j, f: p.f, s: p.s, t, at: t + AMAGO, r: null }); return true;
+}
+/** Brinca (o lo avientan) a esa barrera, a esa hora. */
+function salta(s, p, f, lado, t, now) {
+  const f0 = p.f, s0 = p.s; p.f = f; p.s = lado; p.t = t;
   // La que dejó: si ya no queda nadie parado en ella, para quien venga en el aire es nueva.
   const deja = f0 < 0 ? [] : juntos(s, f0, s0); if (deja.length && !deja.some((q) => pisa(q) <= t)) { const usa = Math.min(...deja.map(pisa)); for (const q of deja) q.usa = usa; }
-  p.usa = null; p.ok = s.camino[data.f] === data.s; const at = pisa(p);
-  if (p.ok) { const con = juntos(s, p.f, p.s), usa = Math.min(...con.map((q) => q.usa ?? pisa(q))); for (const q of con) q.usa = usa; if (data.f + 1 > p.hasta) { p.hasta = data.f + 1; p.llega = at; } if (data.f + 1 === s.filas) { p.meta = at; s.cierra ??= Math.max(now, at) + GRACIA; } return true; }
+  p.usa = null; p.ok = s.camino[f] === lado; const at = pisa(p);
+  if (p.ok) { const con = juntos(s, p.f, p.s), usa = Math.min(...con.map((q) => q.usa ?? pisa(q))); for (const q of con) q.usa = usa; if (f + 1 > p.hasta) { p.hasta = f + 1; p.llega = at; } if (f + 1 === s.filas) { p.meta = at; s.cierra ??= Math.max(now, at) + GRACIA; } return; }
   p.cae = at; p.vuelve = at + VUELVE; const ya = s.rotos.find((r) => r.f === p.f && r.s === p.s && r.fin > at);
   if (ya) { ya.at = Math.min(ya.at, at); ya.fin = Math.max(ya.fin, at + NIVEL[s.level].cura); } else s.rotos.push({ f: p.f, s: p.s, at, fin: at + NIVEL[s.level].cura });
-  return true;
 }
 export function advance(s, now) {
   if (s.over) return;
   if (s.phase === "intro") return puente(s, now);
   if (s.phase === "mira") { pasa(s, "play", now, 0); s.abre = now; s.until = fin(s); for (const p of s.players) p.desde = now; return; }
   if (s.phase === "play") {
-    if (now >= (s.cierra ?? fin(s) + GRACIA)) return cierra(s, now); if (s.cierra !== null) return;
+    if (now >= (s.cierra ?? fin(s) + GRACIA)) return cierra(s, now); if (s.cierra !== null) return; if (s.maldad) { empujones(s, now - ESPERA, now); if (s.cierra !== null) return; }
     const ceden = s.players.map((p) => cede(s, p)); // todos los que están en la misma se caen juntos
     s.players.forEach((p, i) => { if (!p.in) return; if (p.cae !== null) { if (now >= p.vuelve) Object.assign(p, alInicio(p.vuelve + NIVEL[s.level].mareo)); } else if (now >= ceden[i] + GRACIA) { p.cae = Math.max(ceden[i], pisa(p)); p.vuelve = Math.max(now, p.cae) + VUELVE; } });
     s.rotos = s.rotos.filter((r) => r.fin > now - 1000); return;
@@ -116,6 +151,7 @@ export function resume(s, now, pausedAt) {
     s.wait = now + SIGUE; d += SIGUE; s.abre += d; if (s.cierra !== null) s.cierra += d;
     for (const p of s.players) { if (p.t) p.t += d; if (p.usa !== null) p.usa += d; p.desde += d; if (p.cae !== null) { p.cae += d; p.vuelve += d; } if (p.llega) p.llega += d; if (p.meta !== null) p.meta += d; }
     for (const r of s.rotos) { r.at += d; r.fin += d; }
+    if (s.maldad) { s.empujes = []; for (const p of s.players) if (p.ult !== null) p.ult += d; } // un empujón a medias ya no cuenta
   }
   s.at += d; s.until += d;
 }

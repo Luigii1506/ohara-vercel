@@ -41,6 +41,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(min-aspect-ratio:1/1){#big{inset:40% 4vw auto;font-size:clamp(44px,min(10vw,20vh),120px)}}
 .pop{position:fixed;z-index:2;left:0;top:0;pointer-events:none;font:400 32px/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;animation:pop .9s ease-out forwards;white-space:nowrap}
 @keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-70%) scale(1.12);opacity:1}70%{opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-190%);opacity:0}}
+/* Con maldad: a qué caras te puedes meter ahorita (la rayita = lo que falta para que se pueda otra vez) */
+.mete{--o:#36106e;position:fixed;z-index:1;left:0;top:0;width:var(--s,34px);height:var(--s,34px);border-radius:50%;display:grid;place-items:center;pointer-events:none;transform:var(--at);background:radial-gradient(circle at 38% 26%,#d9b8ff,#8a4be0 50%,#5a22ab);box-shadow:0 0 0 2px var(--ink),0 3px 0 2px #36106e}.mete svg{width:66%;display:block}.mete.no{filter:saturate(.35) brightness(.8)}.mete.no::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000b calc(var(--k)*1turn),#0000 0)}
+.tag.visita{font-size:clamp(16px,1.5vw,21px);padding:3px 13px;box-shadow:0 0 0 2px var(--ink),0 0 0 4px #b48cff}.pop.yo.malo{font-size:clamp(25px,7.2vw,34px)!important}
+#soltar .sal{display:none}#pad.sale #soltar svg{display:none}#pad.sale #soltar .sal{display:block}#pad.sale #soltar{background:linear-gradient(#d9b8ff,#8a4be0 46%,#5a22ab);box-shadow:inset 0 3px 0 #efe0ff,inset 0 -3px 0 #36106e,0 5px 0 #250a4d,0 0 0 3px var(--ink)}
 /* Resultado */
 #panel{position:fixed;z-index:2;left:50%;bottom:0;transform:translateX(-50%);width:min(480px,100%);display:grid;gap:9px;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#2c1046f5}
 #panel h2{margin:0 0 2px;font:400 29px/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance}#panel p{margin:0;text-align:center;font-size:15px;text-wrap:balance}
@@ -69,7 +73,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="notas"></div>
 <div id="pops"></div>
 <div id="big" hidden></div>
-<div id="pad" class="no" hidden><button type="button" id="soltar" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 1 1 2.300 6"/><path d="M3.500 5v6h6"/></svg><span data-en="Erase">Borrar</span></button></div>
+<div id="pad" class="no" hidden><button type="button" id="soltar" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 1 1 2.300 6"/><path d="M3.500 5v6h6"/></svg><svg class="sal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6l-6 6 6 6M4 12h16"/></svg><span data-en="Erase">Borrar</span></button></div>
 <section id="panel" hidden></section>
 <div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
 <div id="net" hidden></div>

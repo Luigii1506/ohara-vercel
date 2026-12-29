@@ -29,6 +29,9 @@ export function efecto(name, v = 0) {
   if (name === "mejor") { up([67, 71, 74, 79, 83, 86, 91], 0.07, 0.5, 0.16); soplo(t + 0.42, 0.6, 0.18, 5200, 9000); }
   if (name === "igualita") { up([79, 83, 86, 91, 95, 98, 103], 0.05, 0.55, 0.15); up([91, 95, 98, 103], 0.09, 0.6, 0.08); soplo(t, 0.7, 0.15, 2600, 9000); }
   if (name === "nada") { nota(hz(62), t, 0.22, 0.14, "sawtooth", undefined, hz(59)); nota(hz(57), t + 0.24, 0.45, 0.14, "sawtooth", undefined, hz(50)); }
+  if (name === "mete") { nota(330, t, 0.16, 0.16, "sine", undefined, 760); up([65, 68, 71], 0.07, 0.12, 0.1, "square"); } // alguien se metió a una cara
+  if (name === "manazo") { soplo(t, 0.05, 0.62, 5200, 900); nota(300, t, 0.09, 0.4, "triangle", undefined, 90); nota(980, t + 0.05, 0.22, 0.12, "sine", undefined, 260); }
+  if (name === "malo") up([62, 65, 61, 58], 0.085, 0.13, 0.13, "square"); if (name === "nel") nota(190, t, 0.13, 0.14, "square", undefined, 150);
   if (name === "entra") up([79, 83], 0.08, 0.25, 0.14);
   if (name === "gana") { up([67, 0, 67, 71, 74, 0, 71, 74, 79, 0, 83, 86, 91], 0.11, 0.6, 0.16); up([79, 83, 86, 91], 0.02, 1.2, 0.05); for (let i = 0; i < 12; i++) nota(hz(98 + ((i * 5) % 14)), t + 1.45 + i * 0.07, 0.3, 0.05); soplo(t + 1.3, 0.9, 0.2, 5200, 9000); }
 }

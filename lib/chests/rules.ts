@@ -634,6 +634,19 @@ const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
   const sec = Number.isInteger(r.sec) ? (r.sec as number) : game === "domino" || game === "puente" ? 5 : 10;
   return { on: r.on !== false, sec: Math.min(kamikazeMax(game), Math.max(1, sec)) };
 };
+/**
+ * Maldad (dueño 2026-12-28): una forma de fregar a los demás en juegos que no la traían, para que haya qué narrar. Viene APAGADA en todos y, apagada, el juego
+ * es exactamente el de siempre. Se prende por juego (Reglas) o solo en una mesa; a la sala le llega como `options.maldad` y lo que hace está en las reglas de
+ * cada juego. El malo no gana puntos por ser malo.
+ */
+export const MALDADES = {
+  puente: { name: "Tú primero", hint: "Si dos están en el mismo cristal, uno puede empujar al otro al de enfrente para que él lo pruebe. Si aguanta, le regaló el avance." },
+  mueca: { name: "Métete a la cara de otro", hint: "Tocas el espejo de un rival y le das un jalón a su cara. Si te toca la mano, te saca y se deshace. Después nadie puede entrar a esa cara por 5 segundos." },
+  kaido: { name: "La piedra", hint: "Un botón para aventarle una piedra a Kaido: se despierta y quien iba caminando sale volando, también quien la aventó. Una cada 8 segundos por persona." },
+  libro: { name: "Empujón", hint: "Un botón para empujar: sirve para sacar a alguien del hoyo justo cuando cae la página." },
+} as const satisfies Partial<Record<GameKey, { name: string; hint: string }>>;
+export type MaldadGame = keyof typeof MALDADES;
+export const hasMaldad = (game: GameKey): game is MaldadGame => game in MALDADES;
 /** Los 1 contra 1 («Duelo en el Coliseo», «Duelo de espadas», «¡Devuélvela!», «Las manotas de Robin»): a cuántas rondas o puntos es el duelo. */
 export type DuelOptions = { gana: 1 | 2 | 3 };
 /** «La carta enterrada»: gana el primero que junte estas cartas. */
@@ -652,7 +665,7 @@ export type KaidoOptions = { gana: 1 | 2 | 3 };
 export type EstampidaOptions = { gana: 1 | 2 | 3 };
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
-export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze> };
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
 export function readOptions(raw: unknown): GameOptions {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const dice = (r.dice ?? {}) as Record<string, unknown>;
@@ -703,8 +716,10 @@ export function readOptions(raw: unknown): GameOptions {
     cofres: isLevelOf("cofres", saved.cofres) ? saved.cofres : DEFAULT_LEVELS.cofres,
   };
   const kamikaze = (r.kamikaze ?? {}) as Record<string, unknown>;
+  const maldad = (r.maldad ?? {}) as Record<string, unknown>;
   return {
     levels,
+    maldad: { puente: maldad.puente === true, mueca: maldad.mueca === true, kaido: maldad.kaido === true, libro: maldad.libro === true },
     kamikaze: {
       dice: readKamikaze("dice", kamikaze.dice),
       domino: readKamikaze("domino", kamikaze.domino),
@@ -757,6 +772,7 @@ export type MesaOwn = {
   caras?: MuecaOptions["caras"];
   mode?: TrenMode;
   kamikaze?: Kamikaze;
+  maldad?: boolean;
   berries?: number[];
   /** Solo en la sala privada: su partida también sale en OBS. */
   obs?: true;
@@ -774,6 +790,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     caras: game === "mueca" ? three(r.caras) : undefined,
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
+    maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
     obs: r.obs === true ? true : undefined,
   };
@@ -798,6 +815,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     devuelvela: game === "devuelvela" && own.gana ? { gana: own.gana } : options.devuelvela,
     manotas: game === "manotas" && own.gana ? { gana: own.gana } : options.manotas,
     kamikaze: own.kamikaze && hasKamikaze(game) ? { ...options.kamikaze, [game]: own.kamikaze } : options.kamikaze,
+    maldad: own.maldad !== undefined && hasMaldad(game) ? { ...options.maldad, [game]: own.maldad } : options.maldad,
   };
 }
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
@@ -887,7 +905,8 @@ export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("di
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false) =>
   (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
-  (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "");
+  (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
+  (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "");
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */
 export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>
   `${page(game)}#prueba=1&d=${levelOf(game, options)}${game === "tren" ? `&n=${route}&modo=${options.tren.mode}` : game === "cofres" ? `&m=${model}` : ""}`;

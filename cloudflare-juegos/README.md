@@ -60,6 +60,8 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
    El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =
    `sacri.hora(real())`, `sacri.activo()` cuenta como pausa y `sacri.pinta(dt)` antes de `stage.pintar(dt)` (ver `cuerda/cuerda.js`). En la
    sala lo pone `mesa()` en `GAMES`. Si existe y a los cuántos segundos: `options.sac` (Studio → Reglas → Kamikaze). Un juego de 2 va sin sacrificio (`coliseo`, `espadas`, `devuelvela`, `manotas`: `R` = sus reglas tal cual), y uno de equipos también (`corte`: `create` recibe en `options.lugares` el color de cada lugar: 0 y 1 un equipo, 2 y 3 el otro); igual `hancock` y `mueca`. Pide que cada jugador tenga `in`/`out` (o `lives`) y que `resume` siga con 3, 2, 1.
+   Maldad (opcional, apagada: `options.maldad === true` solo si el dueño la prende en Studio → Reglas o en esa mesa): las reglas agregan sus campos y movidas SOLO con ella; sin ella el estado y `view` quedan idénticos.
+   La traen `puente`, `mueca`, `kaido` y `libro` (`motor/maldad.js`); cada `prueba-<juego>.mjs` tiene su apartado.
    El botón de sonido (`#mute`) = `botonera({ T, abrir, efectos })` de `motor/botonera.js` (Música · Efectos · Voz de Ohara).
    Si usa su propio sonido: la música va por `bajaMusica` de `motor/habla.js`. Lo pegado a la orilla de arriba usa `var(--sat, env(safe-area-inset-top))`.
 3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.

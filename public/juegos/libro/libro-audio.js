@@ -27,6 +27,9 @@ export function efecto(name, v = 1) {
   if (name === "sello") { nota(140, t, 0.1, 0.42 * v, "square", undefined, 56); soplo(t, 0.07, 0.3 * v, 1800, 420); nota(1240, t + 0.02, 0.26, 0.1 * v, "square", undefined, 1190); nota(1870, t + 0.02, 0.2, 0.06 * v, "square"); } // la reja
   if (name === "teatrapa") { nota(700, t, 0.5, 0.2, "sawtooth", undefined, 80); nota(74, t, 0.7, 0.5, "sine", undefined, 28); soplo(t, 0.5, 0.4, 2800, 200); up([67, 66, 63, 58], 0.16, 0.3, 0.13, "square"); }
   if (name === "salvo") up([86, 91], 0.05, 0.16, 0.09, "square"); if (name === "uf") up([79, 86, 91], 0.045, 0.15, 0.11, "square");
+  if (name === "aire") { soplo(t, 0.12, 0.17 * v, 900, 2600); nota(210, t, 0.11, 0.07 * v, "triangle", undefined, 480); }
+  if (name === "empuja") { soplo(t, 0.07, 0.5 * v, 3200, 500); nota(180, t, 0.17, 0.5 * v, "sine", undefined, 54); nota(640, t, 0.06, 0.12 * v, "square", undefined, 190); }
+  if (name === "malo") [62, 65, 61, 58].forEach((n, i) => nota(hz(n), t + 0.1 + i * 0.085, 0.13, 0.13 * v, "square"));
   if (name === "punto") up([86, 94], 0.055, 0.15, 0.1, "square");
   if (name === "abre") { nota(66, t, 0.9, 0.3 * v, "sine", undefined, 112); soplo(t, 1, 0.3 * v, 240, 1900); for (let i = 0; i < 9; i++) soplo(t + 0.34 + i * 0.06, 0.05, 0.12 * v, 2400, 4600); }
   if (name === "topa") { nota(96, t, 0.3, 0.5 * v, "sine", undefined, 36); soplo(t, 0.22, 0.36 * v, 1500, 200); }

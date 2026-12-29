@@ -124,6 +124,8 @@ export function crearMundo(stage) {
     for (const t of telas) { const p = t.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 2.2 + s * 2.4) * 0.09 * (4.45 - p.getY(i)) * 0.5); p.needsUpdate = true; }
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const z = 1 - u.vida / u.todo, e = u.de + (u.a - u.de) * (1 - (1 - z) ** 3); q.scale.set(e * u.ancho, e, e); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (z < 0.5 ? 1 : 1 - (z - 0.5) / 0.5); if (u.v) q.position.addScaledVector(u.v, dt); if (u.meneo) q.position.x = (u.x0 += (u.v?.x ?? 0) * dt) + Math.sin(z * 9) * u.meneo; }
   }
-  return { dibujos: arte, mueve, largo, carriles, mirada, fuego, bulto, rayo, dibujo, humo, moco, fondo, brillos, U, get L() { return L; } };
+  // La piedra que le avientan (solo con maldad)
+  const piedra = new THREE.Group(); { const g = new THREE.IcosahedronGeometry(0.2, 0); g.scale(1.1, 0.85, 1); const m = pon(piedra, g, "#a9b0c4", 0.03); m.material.flatShading = true; piedra.visible = false; scene.add(piedra); }
+  return { piedra, dibujos: arte, mueve, largo, carriles, mirada, fuego, bulto, rayo, dibujo, humo, moco, fondo, brillos, U, get L() { return L; } };
 }
 export { clamp };

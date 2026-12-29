@@ -39,6 +39,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #pad button.on{transform:translateY(6px);box-shadow:inset 0 3px 0 #effffb,inset 0 -2px 0 #0a7478,0 1px 0 #075058,0 0 28px #6ffbe6cc}
 #pad.no button{opacity:.42;filter:saturate(.4)}#pad.fue{visibility:hidden}
 @media(min-aspect-ratio:1/1){#pad button{height:min(24vh,104px);flex-basis:min(22vw,220px)}}
+/* Con maldad: Empujar va en medio de los dos; en pantalla acostada, arriba del de la derecha */
+body.mal #pad{gap:112px}body #malo{--s:92px;right:auto;left:50%;margin-left:-46px;bottom:calc(18px + env(safe-area-inset-bottom))}#malo::before{content:"";position:absolute;inset:-12px;border-radius:50%}
+@media(min-aspect-ratio:1/1){body #malo{--s:min(23vh,108px);left:auto;margin:0;right:calc(12px + (min(22vw,220px) - var(--s)) / 2);bottom:calc(16px + min(24vh,104px) + 24px + env(safe-area-inset-bottom))}}
 .pop{position:fixed;z-index:2;left:0;top:0;pointer-events:none;font:400 32px/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;animation:pop .9s ease-out forwards;white-space:nowrap}.pop.k2{color:var(--gold);font-size:34px}.pop.k3{color:#ff6352;font-size:46px}
 @keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-70%) scale(1.12);opacity:1}70%{opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-190%);opacity:0}}
 /* Resultado */

@@ -8,7 +8,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, levelOf, hasKamikaze, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
@@ -54,7 +54,7 @@ const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> =
   const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
   const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
-  return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}) }, auto: options.dice.auto };
+  return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
 };
 type Ruled = Pick<GameTable, "game" | "level" | "own">;
 const currentRules = async (table: Ruled) => rulesOf(withOwn(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table), table.game);

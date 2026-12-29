@@ -47,7 +47,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 /* Los que quedaron: de cuántos en cuántos caen las páginas se siente en la barrita */
 #marca{top:calc(var(--fila) + 14px + var(--sat,env(safe-area-inset-top)))}
 
-/* El control: solo la palanca, donde pongas el dedo */
+/* El control: solo la palanca, donde pongas el dedo (con maldad, también el botón de ../motor/maldad.js) */
 #palanca{position:fixed;z-index:2;left:0;top:0;width:128px;height:128px;margin:-64px;border-radius:50%;background:#2a103066;box-shadow:inset 0 0 0 3px #ffffff8c;pointer-events:none;transform:translate(var(--x),var(--y));transition:opacity .3s;opacity:.42}#palanca i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:radial-gradient(circle at 38% 28%,#fff,#d5dfec);box-shadow:0 3px 9px #0006;transform:translate(var(--dx,0px),var(--dy,0px))}#palanca.on{opacity:.95}
 #teclas{position:fixed;z-index:2;left:18px;bottom:16px;padding:8px 13px;border-radius:11px;background:var(--glass);font-size:14px;pointer-events:none}#teclas kbd{font:800 13px/1 "Plus Jakarta Sans",sans-serif;padding:3px 7px;border-radius:6px;background:#ffffff2b}
 #corte{position:fixed;inset:0;z-index:1;pointer-events:none;background:#fff;opacity:0}#corte.ya{animation:corte .38s ease-out}@keyframes corte{0%,18%{opacity:1}}

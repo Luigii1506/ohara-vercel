@@ -7,12 +7,12 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
  * Las reglas de un juego (dueño 2026-12-25; misma forma para todos desde 2026-12-26): Dificultad → Cómo se juega (lo propio del juego) →
- * Kamikaze (los de mesa) → Berries. Todo se guarda solo.
+ * Kamikaze (los de mesa) → Maldad (los que la tienen) → Berries. Todo se guarda solo.
  */
 export function RulesView({ game }: { game: GameKey }) {
   const { setup, error, save } = useSetup();
@@ -491,6 +491,7 @@ export function RulesView({ game }: { game: GameKey }) {
             </div>
           </StudioCard>
           {hasKamikaze(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}
+          {hasMaldad(game) ? <MaldadCard game={game} settings={settings} save={save} /> : null}
           <Berries key={game} game={game} settings={settings} save={save} />
         </div>
 
@@ -569,6 +570,23 @@ function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: 
             <StudioInput type="number" inputMode="numeric" min={1} max={max} value={draft} aria-invalid={!good} className="w-28" onChange={(e) => setDraft(e.target.value)} />
           </StudioField>
         ) : null}
+      </div>
+    </StudioCard>
+  );
+}
+
+/** Una forma de fregar a los demás en juegos que no la traían (dueño 2026-12-28). Viene apagada. */
+function MaldadCard({ game, settings, save }: { game: MaldadGame; settings: ChestSettings; save: Save }) {
+  const on = settings.options.maldad[game];
+  const set = (value: boolean) => void save({ options: { ...settings.options, maldad: { ...settings.options.maldad, [game]: value } } });
+  return (
+    <StudioCard>
+      <StudioCardHeader title="Maldad" description="Para fregar a los demás. Ser malo no da puntos; al final sale quién fue el más malo." />
+      <div className="p-4">
+        <Choice label="¿Hay maldad en este juego?" columns="grid-cols-1 sm:grid-cols-2">
+          <Option active={!on} title="No" hint="Se juega como siempre." onClick={() => set(false)} />
+          <Option active={on} title={`Sí: ${MALDADES[game].name.toLowerCase()}`} hint={MALDADES[game].hint} onClick={() => set(true)} />
+        </Choice>
       </div>
     </StudioCard>
   );

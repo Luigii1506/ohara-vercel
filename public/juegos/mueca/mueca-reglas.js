@@ -8,6 +8,7 @@
 // ve parecido es lo que califica parecido.
 // El teléfono manda { d: [x, y de cada punto] } = dónde va todo lo jalado (en milésimas de la medida del modelo) y, cuando se acaba el tiempo, { d, f: 1 } =
 // «esta es la última». La sala califica en cuanto tiene la de todos; a quien se le atoró el internet lo espera `ESPERA`.
+//   · Maldad (solo si el dueño la prende): te metes a la cara de otro y se la jalas. Ver `VISITA`.
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "mueca", MIN = 2, MAX = 4;
@@ -57,6 +58,45 @@ export function parecido(t, d) {
   return !bien ? 0 : mal ? (100 * bien) / (bien + mal) : 100;
 }
 
+/**
+ * Maldad (dueño 2026-12-28, «métete a la cara de otro», `options.maldad`; apagada = el juego de siempre, sin un solo dato de más): te metes a la cara de alguien, le
+ * jalas UNA parte y te sales; las veces que quieras. Mientras, la tuya se queda como la dejaste. En cada cara cabe un solo metiche, `VISITA` ms como mucho, y después de
+ * un jalón nadie se mete ahí en `CUIDA` (`RESPIRO` si no le hizo nada). Quien ve la mano en su cara le da un manazo: lo saca y lo que traía agarrado regresa a su lugar.
+ * El manazo cuenta hasta `TARDE` ms después de que la soltó: lo que viste es lo que vale. Menos de `MINIMO` no es un jalón.
+ *
+ * Aquí manda la cara que tiene la sala: el teléfono solo avisa lo que CAMBIÓ, numerado (`n`), para que nadie le borre al otro lo que acaba de hacer.
+ *   { j: en qué cara, c: [punto, x, y, …], n } = jaló eso (con s: 1 = y ya la soltó, en la cara de otro) · { e: a qué cara se mete | −1 = se sale } · { z: 1 } = manazo
+ * De cada quien: `dentro` = quién está en su cara: { i, t: desde cuándo, k: qué punto trae agarrado (−1 = ninguno), x, y: cómo estaba } · `libre` = desde cuándo se
+ * pueden meter · `ult` = cómo acabó la última visita: r "jala" | "manazo" | "sale" · `n` = el último aviso suyo que ya se contó · `mal` = cuántas caras jaló.
+ */
+export const VISITA = 4000, CUIDA = 5000, RESPIRO = 1500, TARDE = 250, MINIMO = 60;
+const enPaz = () => ({ dentro: null, libre: 0, ult: null });
+/** En la cara de quién está metido (−1 = en la suya) · ¿se puede meter a esa? */
+export const metido = (s, seat) => (s.maldad ? s.players.findIndex((q) => q.dentro?.i === seat) : -1);
+export const abierta = (s, seat, j, t) => { const p = s.players[seat], q = s.players[j]; return Boolean(s.maldad && s.phase === "jala" && t < s.until && p?.juega && q?.juega && j !== seat && !p.f && !q.dentro && t >= q.libre && metido(s, seat) < 0); };
+const movio = (q) => q.dentro.k >= 0 && Math.hypot(q.d[q.dentro.k * 2] - q.dentro.x, q.d[q.dentro.k * 2 + 1] - q.dentro.y) >= MINIMO;
+/** Deja en paz esa cara. */
+function sale(s, q, now, r) { const { i, k, x, y } = q.dentro; if (r === "jala") s.players[i].mal += 1; q.dentro = null; q.libre = now + (r === "sale" ? RESPIRO : CUIDA); q.ult = { i, at: now, r, k, x, y }; }
+/** Lo que cambió, ya limpio: [[punto, x, y], …] o null. */
+function cambios(c) { if (!Array.isArray(c) || !c.length || c.length % 3 || c.length > N * 3) return null; const out = []; for (let i = 0; i < c.length; i += 3) { const [k, x, y] = [c[i], c[i + 1], c[i + 2]]; if (!Number.isInteger(k) || k < 0 || k >= N || !Number.isFinite(x) || !Number.isFinite(y)) return null; const l = Math.hypot(x, y), q = l > LARGO ? LARGO / l : 1; out.push([k, Math.round(x * q) + 0, Math.round(y * q) + 0]); } return out; }
+function travesura(s, seat, data, now) {
+  const p = s.players[seat], corre = now < s.until;
+  if (data.e !== undefined) { // se mete o se sale
+    if (data.e === -1) { const q = s.players[metido(s, seat)]; if (!q) return false; sale(s, q, now, movio(q) ? "jala" : "sale"); return true; }
+    if (!Number.isInteger(data.e) || !abierta(s, seat, data.e, now)) return false; s.players[data.e].dentro = { i: seat, t: now, k: -1, x: 0, y: 0 }; return true;
+  }
+  if (data.z === 1) { // manazo
+    if (p.dentro) { const { k, x, y } = p.dentro; if (k >= 0) { p.d[k * 2] = x; p.d[k * 2 + 1] = y; } sale(s, p, now, "manazo"); return true; }
+    const u = p.ult; if (u?.r !== "jala" || now - u.at > TARDE) return false; p.d[u.k * 2] = u.x; p.d[u.k * 2 + 1] = u.y; s.players[u.i].mal -= 1; u.r = "manazo"; u.at = now; return true;
+  }
+  const c = cambios(data.c), fin = data.f === 1 && now >= s.until - 300; let va = false;
+  if (c && Number.isInteger(data.n) && data.n > p.n && data.n < 1e9) {
+    if (data.j === seat) { p.n = data.n; va = true; for (const [k, x, y] of c) if (p.dentro?.k !== k) { p.d[k * 2] = x; p.d[k * 2 + 1] = y; } } // lo que el metiche trae agarrado no se le quita: hay que darle un manazo
+    else { const q = s.players[data.j], e = q?.dentro, [k, x, y] = c[0]; if (corre && e?.i === seat && c.length === 1 && (e.k < 0 || e.k === k)) { p.n = data.n; va = true; if (e.k < 0) { e.k = k; e.x = q.d[k * 2]; e.y = q.d[k * 2 + 1]; } q.d[k * 2] = x; q.d[k * 2 + 1] = y; if (data.s === 1) { if (movio(q)) sale(s, q, now, "jala"); else { q.d[k * 2] = e.x; q.d[k * 2 + 1] = e.y; e.k = -1; } } } }
+  }
+  if (fin) p.f = true; return va || fin;
+}
+
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const revuelve = (s, l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(next(s) * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 /** Una mueca con `partes` puntos jalados. Siempre trae algo de adentro (ojos, nariz o boca) y algo de la orilla. */
@@ -73,11 +113,12 @@ export function mueca(s, partes) {
 export function create(count, seed, now, options) {
   const caras = [1, 2, 3].includes(options?.caras) ? options.caras : 3;
   const s = { phase: "intro", at: now, until: now + INTRO, level: NIVEL[options?.level] ? options.level : 2, over: false, wait: 0, rng: seed >>> 0, caras, ronda: 0, final: 0, quienes: [], t: null, vs: null, players: Array.from({ length: count }, () => ({ in: true, out: null, d: CERO(), pts: 0, notas: [], f: false, juega: true, des: null })) };
-  s.quienes = revuelve(s, [...QUIENES]).slice(0, caras + 1); return s;
+  s.quienes = revuelve(s, [...QUIENES]).slice(0, caras + 1); if (options?.maldad === true) { s.maldad = true; for (const p of s.players) Object.assign(p, enPaz(), { n: 0, mal: 0 }); } return s;
 }
 export const quien = (s) => s.quienes[Math.max(0, Math.min(s.ronda, s.quienes.length) - 1)];
 const listos = (s) => s.players.every((p) => !p.juega || p.f);
-export const wakeAt = (s) => (s.over ? null : s.phase === "jala" ? s.until + (listos(s) ? 0 : ESPERA) : s.until);
+const cierra = (s) => s.until + (listos(s) ? 0 : ESPERA);
+export const wakeAt = (s) => (s.over ? null : s.phase !== "jala" ? s.until : s.maldad ? Math.min(cierra(s), ...s.players.map((q) => (q.dentro ? q.dentro.t + VISITA : Infinity))) : cierra(s));
 
 /** Deja cada punto dentro de lo que se puede jalar. null = no es una jugada. */
 export function limpia(d) {
@@ -85,14 +126,17 @@ export function limpia(d) {
   const out = CERO(); for (let k = 0; k < N; k++) { const x = d[k * 2], y = d[k * 2 + 1], l = Math.hypot(x, y), q = l > LARGO ? LARGO / l : 1; out[k * 2] = Math.round(x * q); out[k * 2 + 1] = Math.round(y * q); } return out;
 }
 export function move(s, seat, data, now) {
-  const p = s.players[seat]; if (!p || s.phase !== "jala" || !p.juega || p.f || !data || typeof data !== "object") return false;
+  const p = s.players[seat]; if (!p || s.phase !== "jala" || !p.juega || p.f || !data || typeof data !== "object") return false; if (s.maldad) return travesura(s, seat, data, now);
   const d = limpia(data.d), fin = data.f === 1 && now >= s.until - 300; if (!d && !fin) return false; if (d) p.d = d; if (fin) p.f = true; return true;
 }
 /** Jalar no cambia nada más: basta con decirles a todos cómo va su cara. */
-export const ligero = (s, seat, data) => (data?.f ? null : { m: { i: seat, d: s.players[seat].d } });
+export const ligero = (s, seat, data) => {
+  if (data?.f) return null; if (!s.maldad) return { m: { i: seat, d: s.players[seat].d } };
+  if (!data.c || data.s) return null; const q = s.players[data.j]; return { m: { i: data.j, d: q.d, de: seat, n: s.players[seat].n, k: q.dentro?.k ?? -1 } }; // meterse, salirse y los manazos sí van completos
+};
 
 const pasa = (s, phase, now, ms) => { s.phase = phase; s.at = now; s.until = now + ms; };
-const copia = (s, now) => { s.ronda += 1; s.vs = null; const n = NIVEL[s.level].partes; s.t = mueca(s, s.final ? n[1] : n[Math.min(2, s.ronda - 1 + (s.caras < 3 ? 1 : 0))]); for (const p of s.players) { p.d = CERO(); p.f = false; } pasa(s, "copia", now, COPIA); };
+const copia = (s, now) => { s.ronda += 1; s.vs = null; const n = NIVEL[s.level].partes; s.t = mueca(s, s.final ? n[1] : n[Math.min(2, s.ronda - 1 + (s.caras < 3 ? 1 : 0))]); for (const p of s.players) { p.d = CERO(); p.f = false; if (s.maldad) Object.assign(p, enPaz()); } pasa(s, "copia", now, COPIA); };
 const acaba = (s, now) => { s.phase = "over"; s.over = true; s.at = s.until = now; };
 /** Quiénes van empatados en primer lugar. */
 const primeros = (s) => { const m = Math.max(...s.players.map((p) => p.pts)); return s.players.map((_, i) => i).filter((i) => s.players[i].pts === m); };
@@ -102,6 +146,7 @@ export function advance(s, now) {
   if (s.phase === "intro" || s.phase === "desempate") return copia(s, now);
   if (s.phase === "copia") return pasa(s, "jala", now, s.final ? DESEMPATE_MS : NIVEL[s.level].jala);
   if (s.phase === "jala") {
+    if (s.maldad) { for (const q of s.players) if (q.dentro && (now >= q.dentro.t + VISITA || now >= s.until)) sale(s, q, now, movio(q) ? "jala" : "sale"); if (now < cierra(s)) return; }
     const k = s.final ? 10 : 1, notas = s.players.map((p) => (p.juega ? Math.round(parecido(s.t, p.d) * k) / k : null)); // en el desempate, con décimas
     s.players.forEach((p, i) => { if (!p.juega) return; if (s.final) p.des = (p.des ?? 0) + Math.round(notas[i] * 10); else { p.notas.push(notas[i]); p.pts += notas[i]; } });
     const m = Math.max(...notas.map((n) => n ?? -1)); s.vs = { notas, mejor: m > 0 ? notas.map((n, i) => (n === m ? i : -1)).filter((i) => i >= 0) : [] }; return pasa(s, "nota", now, NOTA);
@@ -114,7 +159,7 @@ export function advance(s, now) {
   s.final += 1; s.vs = null; s.t = null; s.players.forEach((p, i) => { p.juega = siguen.includes(i); p.d = CERO(); p.f = false; }); pasa(s, "desempate", now, DESEMPATE);
 }
 /** Después de una pausa todo sigue donde iba. */
-export function resume(s, now, pausedAt) { if (s.over) return; const d = Math.max(0, now - pausedAt); s.at += d; s.until += d; }
+export function resume(s, now, pausedAt) { if (s.over) return; const d = Math.max(0, now - pausedAt); s.at += d; s.until += d; if (s.maldad) for (const p of s.players) { if (p.dentro) p.dentro.t += d; if (p.libre) p.libre += d; if (p.ult) p.ult.at += d; } }
 
 export const view = ({ rng, ...s }) => ({ ...s, players: s.players.map(({ f, ...p }) => p) });
 

@@ -402,6 +402,24 @@ export const CODIGO = {
     pon(junta([new THREE.SphereGeometry(0.12, 12, 10).translate(0, Y + 0.5, Zb + 0.06), mechon([0.04, Y + 0.5, Zb], [0.24, Y + 0.76, Zb], [0.42, Y + 0.6, Zb - 0.06], 0.13, 0.35), mechon([-0.04, Y + 0.5, Zb], [-0.24, Y + 0.76, Zb], [-0.42, Y + 0.6, Zb - 0.06], 0.13, 0.35)]), "#2fa36b", 0.022);
     for (const [x, y, z] of [[0.2, 0.36, 0.2], [-0.18, 0.4, 0.14], [0.02, 0.45, -0.24]]) pon(new THREE.CylinderGeometry(0.1, 0.1, 0.035, 18).rotateX(0.7 + x).rotateZ(x * 2).translate(x, Y + y, Zb + z), "#ffcf4a", 0.014);
   },
+  // ---------- Conis (Skypiea: pelo rubio con sus dos bolitas de antena, trenzas al frente y vestido coral) ----------
+  pelo_conis(pon) {
+    const list = [casco(1.05), liso(1.035, 0.06, 0.02)]; for (const s of [-1, 1]) for (const [az, m, to, el, r] of [[6, 24, 46, 20, 0.15], [4, 38, 62, 6, 0.14], [2, 12, 28, 32, 0.12]]) list.push(mechon(enCabeza(s * az, 70, 0.99), enCabeza(s * m, 44, 1.14), enCabeza(s * to, el, 1.08), r));
+    for (const s of [-1, 1]) { list.push(mechon(enCabeza(s * 62, 26, 0.99), enCabeza(s * 76, -6, 1.14), enCabeza(s * 66, -36, 1.08), 0.12)); [[0.62, 0.74, 0.3, 0.115], [0.6, 0.58, 0.38, 0.115], [0.56, 0.43, 0.43, 0.105], [0.53, 0.29, 0.45, 0.095]].forEach(([x, y, z, r]) => list.push(new THREE.SphereGeometry(r, 16, 12).scale(1, 0.92, 0.9).translate(s * x, y, z))); list.push(mechon([s * 0.52, 0.18, 0.45], [s * 0.53, 0.08, 0.48], [s * 0.5, -0.02, 0.46], 0.085, 0.7));
+      // las dos antenas: un mechón que sube, se dobla hacia afuera y acaba en una bolita
+      list.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.1, 1.56, 0.08), V(s * 0.17, 1.86, 0.1), V(s * 0.36, 2.02, 0.12), V(s * 0.54, 1.93, 0.13)]), 22, 0.042, 9), new THREE.SphereGeometry(0.155, 20, 16).translate(s * 0.6, 1.84, 0.13)); }
+    pon(junta(list), "#ffe08c", 0.026); pon(junta([-1, 1].flatMap((s) => [new THREE.TorusGeometry(0.075, 0.032, 8, 18).rotateX(Math.PI / 2).translate(s * 0.525, 0.205, 0.45), new THREE.TorusGeometry(0.06, 0.026, 8, 18).rotateY(s * 0.9).rotateZ(s * -0.5).translate(s * 0.49, 1.96, 0.13)])), "#ff7d8e", 0.012);
+  },
+  conis_vestido(pon) { // coral, con su cuello rosa claro y el cierre
+    const g = new THREE.CylinderGeometry(0.335, 0.455, 0.42, 52, 8, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.05 * Math.sin((p.getY(i) / 0.42 + 0.5) * 3.14159); p.setXYZ(i, p.getX(i) * k, p.getY(i) + 0.33, p.getZ(i) * k * 0.88); } g.computeVertexNormals(); pon(g, "#ff7f7a", 0.026);
+    pon(junta([new THREE.CylinderGeometry(0.3, 0.355, 0.15, 44, 1, true).scale(1, 1, 0.9).translate(0, 0.545, 0), new THREE.TorusGeometry(0.352, 0.032, 8, 44).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, 0.475, 0), ...[-1, 1].map((s) => new THREE.TorusGeometry(0.15, 0.04, 8, 22).rotateY(Math.PI / 2).rotateZ(s * 0.35).translate(s * 0.4, 0.41, 0))]), "#ffd3dc", 0.016);
+    pon(junta([new THREE.BoxGeometry(0.03, 0.34, 0.02).rotateX(-0.2).translate(0, 0.32, 0.385), new THREE.TorusGeometry(0.036, 0.013, 6, 16).translate(0, 0.46, 0.365)]), "#fff6e0", 0.006);
+  },
+  conis_falda(pon) {
+    const N = 80, M = 8, pos = [], idx = []; for (let i = 0; i <= M; i++) for (let j = 0; j < N; j++) { const k = i / M, a = (j / N) * 6.28319, r = 0.435 + k * 0.21 + Math.cos(a * 10) * 0.024 * k; pos.push(Math.sin(a) * r, 0.17 - k * 0.42, Math.cos(a) * r * 0.88); } for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = i * N + j, w = i * N + ((j + 1) % N); idx.push(q, q + N, w, w, q + N, w + N); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "#ff7f7a", 0.026); pon(new THREE.TorusGeometry(0.445, 0.036, 8, 48).rotateX(Math.PI / 2).scale(1, 1, 0.88).translate(0, 0.16, 0), "#ffd3dc", 0.014);
+    pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 80 }, (_, j) => { const a = (j / 80) * 6.28319, r = 0.648 + Math.cos(a * 10) * 0.024; return V(Math.sin(a) * r, -0.245, Math.cos(a) * r * 0.88); }), true), 160, 0.026, 6, true), "#ffd3dc", 0.01);
+  },
   // ---------- Miss Goldenweek (como en OP04-065: sombrerote rojo con remaches y cinta verde, trenzas de bolitas) ----------
   pelo_semana(pon) {
     const list = [casco(1.05), liso(1.035, 0.06, 0.02)]; for (const [az, m, to] of [[-24, -34, -48], [-12, -20, -30], [0, -5, -11], [10, 12, 9], [18, 30, 28], [28, 42, 48]]) list.push(mechon(enCabeza(az * 0.7, 64, 0.99), enCabeza(m, 42, 1.13), enCabeza(to, 21, 1.08), 0.13));

@@ -306,6 +306,11 @@ export const PIEZAS = [
   // Los que saquean (Davy Back)
   { id: "saqueo_panuelo", ranura: "cabeza", es: "Pañoleta de lunares", en: "Polka dot bandana", tipo: "codigo", hueso: "head" },
   { id: "saqueo_parche", ranura: "nariz", es: "Parche", en: "Eye patch", tipo: "codigo", hueso: "head" },
+  // Conis (Skypiea)
+  { id: "pelo_conis", ranura: "pelo", es: "Pelo rubio con antenas", en: "Blonde hair with antennae", tipo: "codigo", hueso: "head" },
+  { id: "conis_vestido", ranura: "abrigo", es: "Vestido coral", en: "Coral dress", tipo: "codigo", hueso: "chest" },
+  { id: "conis_falda", ranura: "piernas", es: "Falda coral", en: "Coral skirt", tipo: "codigo", hueso: "spine" },
+  P("conis_zapatos", "pies", "Zapatos blancos", "White shoes", { malla: "zapatos_cafes", tono: "#ffffff" }),
   // Miss Goldenweek
   { id: "pelo_semana", ranura: "pelo", es: "Trenzas de bolitas", en: "Beaded braids", tipo: "codigo", hueso: "head" },
   { id: "semana_sombrero", ranura: "cabeza", es: "Sombrero de Miss Goldenweek", en: "Miss Goldenweek's hat", tipo: "codigo", hueso: "head" },
@@ -502,6 +507,7 @@ export const TRAJES = {
   saqueador: { es: "Pirata del Davy Back", en: "Davy Back pirate", ropa: ["saqueo_panuelo", "saqueo_parche", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "botas_negras"] },
   hancock: { es: "Boa Hancock", en: "Boa Hancock", ropa: ["pelo_boa", "boa_cara", "boa_aretes", "boa_blusa", "boa_capa", "boa_falda", "boa_zapatos"] },
   kuja: { es: "Guerrera Kuja", en: "Kuja warrior", ropa: ["pelo_kuja", "kuja_tocado", "flechazo", "luffy_chaleco", "kuja_falda", "luffy_sandalias"] },
+  conis: { es: "Conis", en: "Conis", ropa: ["pelo_conis", "conis_vestido", "conis_falda", "alas_cielo", "conis_zapatos"] },
   goldenweek: { es: "Miss Goldenweek", en: "Miss Goldenweek", ropa: ["pelo_semana", "semana_sombrero", "semana_cara", "buggy_camisa", "semana_camisa", "semana_falda", "semana_pincel", "zapatos_cafes"] }, // con las rayas en naranja (color #ff9a3d)
   pintor: { es: "Pintor de Little Garden", en: "Little Garden painter", ropa: ["pelo_pintor", "pintor_boina", "buggy_camisa", "pintor_overol", "pintor_pantalon", "zapatos_cafes"] },
   queen: { es: "Queen", en: "Queen", ropa: ["pelo_queen", "queen_lentes", "queen_bigote", "queen_tirantes", "queen_brazo", "faja_roja", "queen_pantalon", "botas_negras"] },

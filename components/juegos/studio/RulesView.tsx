@@ -279,6 +279,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que cae antes que tú; en la última arena valen doble. <b className="font-semibold text-st-text">Quien cae mira</b> hasta que empieza la siguiente arena, donde regresan todos, también los del kamikaze. <b className="font-semibold text-st-text">Si los últimos caen juntos:</b> cuenta como último quien estaba más cerca de llegar. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una arena más solo para ellos.
                   </p>
                 </>
+              ) : game === "castillo" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Cada quien tiene su castillo de nube en Playa Ángel, en Skypiea. Con Construir lo va subiendo toque por toque; mientras más alto, más cuesta. Con Patada saca volando a los demás o les tumba 10 metros de su castillo. <b className="font-semibold">Tirar no da ni un metro</b>: quien lo hace es por pura maldad, y además le da risa y se queda parado un momento, así que lo pueden sacar volando. De vez en cuando cae un Dial en medio: en tu castillo sube 10 metros de golpe; pateando con él, tumba 20. Los últimos 15 segundos viene la marea y se construye al doble. Dura 1 minuto y 20 segundos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana el castillo más alto:</b> los metros que se ven son los que cuentan. <b className="font-semibold text-st-text">Para comentar:</b> quien más ha tirado lleva un diablito, y al final se dice cuántos metros tiró cada quien. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y una nube cuida su castillo mientras. <b className="font-semibold text-st-text">Si empatan:</b> gana quien tiró menos y, si también es igual, quien llegó primero a esa altura.
+                  </p>
+                </>
               ) : game === "libro" ? (
                 <>
                   {start}

@@ -14,6 +14,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./domino-bot.js";
 import { crearMundo, FRENTE, GAP, H as ALTO, LANES, MAXN, zDe } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
@@ -302,13 +303,11 @@ function sube(level) { juez = crew.crear({ color: COLORES[0], ropa: TRAJES.garp.
 function demo() {
   const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 1, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(4, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
-  const rate = [6.6, 8.1, 7.1, 5.4].map((r) => r * (0.92 + Math.random() * 0.16)), next = [0, 0, 0, 0], torpe = [0.25, 0.15, 0.35, 0.5].map((p) => () => Math.random() < p); let round = 0, plan = {};
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.phase === "play") { if (round !== s.round) { round = s.round; next.fill(s.at + 250); plan = {}; }
-      s.players.forEach((p, i) => { if ((i === own && !HASH.has("solo")) || !p.in || t > s.until || t < next[i]) return; const a = s.altos.find((x) => t >= x.at && t < x.end); if (a) { const key = `${a.at}:${i}`; plan[key] ??= a.at + (torpe[i]() ? 520 : 230); if (t > plan[key]) return; } any = R.move(s, i, { i: p.seq, t, d: [0] }, t) || any; next[i] = t + (1000 / rate[i]) * (0.75 + Math.random() * 0.5); }); }
-    if (sacri.prueba(R, s, t) || any) send();
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (sacri.prueba(R, s, t) || any) send();
   }, 16);
   estado(m); send();
 }

@@ -1,6 +1,7 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona: los dugongos que ya salieron de la puerta.
 // Piensa unos pasos adelante (`TRAMO` ms cada uno): prueba rumbos, tira los caminos malos y sigue con los mejores, como quien va viendo los huecos.
 import * as R from "./estampida-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 const TRAMO = 140, PARTES = [1, 2, 3, 4], DIRS = [-1, 24, 20, 28, 16, 0, 12, 4, 8];
 /** `listo` 0–1: qué tan rápido reacciona, qué tan lejos ve y cuánto se equivoca. Regresa `piensa(vista, hora)` → { d, g, v } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random) {
@@ -22,3 +23,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
     if (d === p.d && d === antes) return null; antes = d; return { d };
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.62, 0.66, 0.5, 0.4, 0.55, 0.45, 0.6, 0.5][i]));

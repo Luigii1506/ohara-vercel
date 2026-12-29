@@ -12,6 +12,7 @@ import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./devuelvela-bot.js";
 import { crearBrazo, crearMano } from "../coliseo/mano.js";
 import { crearMundo, LADO, MAR } from "./mundo.js";
 
@@ -352,10 +353,10 @@ let ritmo = 1, horaBase = Date.now(), horaVista = Date.now(); const hora = () =>
 function demo() {
   real = hora; const own = HASH.has("ver") || HASH.has("bucle") ? -1 : HASH.get("yo") === "2" ? 1 : 0, level = Number(HASH.get("d")) || 2, lag = Number(HASH.get("lag")) || 0, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25], prizes: [] }, seats: [HASH.get("a") ?? "@tu", HASH.get("b") ?? "@roy"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(2, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, hora() + 200, { level, gana: Number(HASH.get("g")) || 3 }), tarda = (f) => (lag ? setTimeout(f, lag) : f()), send = () => { const q = { ...m, status: s.over ? "done" : "playing", view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; tarda(() => estado(q)); };
-  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => tarda(() => { if (R.move(s, own, d, hora())) send(); }), ahora: hora, salir() {} }; let plan = null; const azar = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5, SD = [66, 56, 45, 36][level - 1];
+  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => tarda(() => { if (R.move(s, own, d, hora())) send(); }), ahora: hora, salir() {} }; const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   setInterval(() => {
-    const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; } const { pel } = s;
-    if (s.phase === "juego" && pel.fallo === null && (pel.a !== own || HASH.has("solo"))) { const id = `${s.round}·${pel.n}`; if (plan?.id !== id) { const cae = pel.tipo === "globo" && Math.random() < 0.13; plan = { id, at: cae ? pel.sale + (pel.llega - pel.sale) * 0.62 : pel.llega + azar() * SD * (pel.tipo === "remate" || pel.tipo === "haki" ? 1.5 : 1), k: pel.n > 1 && Math.random() < 0.17 ? 0 : 1 }; } if (!plan.done && t >= plan.at) { plan.done = true; any = R.move(s, pel.a, { r: s.round, n: pel.n, t: plan.at, k: plan.k }, t) || any; } }
+    const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; });
     if (any) send();
   }, 12);
   demo.s = s; demo.send = send; demo.fase = (f) => { const t = hora(); while (s.phase !== f) R.advance(s, t); send(); };

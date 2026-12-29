@@ -18,6 +18,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./puente-bot.js";
 import { crearMundo, LADO, LARGO, zFila, zMeta } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -342,19 +343,11 @@ function demo() {
   const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto").split(","), m = { t: "s", me: own, status: "waiting", maldad: malDePrueba(), error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300 - (HASH.has("ya") ? R.INTRO : 0), { level, gana: Number(HASH.get("g")) || 2, sac: sacDePrueba(), maldad: malDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); }; globalThis.__s = s;
-  /** Lo que cada uno ha visto en este puente (y se le quedó). El suyo se le queda más. */
-  const memoria = [0.72, 0.62, 0.7, 0.56], bots = s.players.map(() => ({ ronda: 0, sabe: {} })), aprende = (quien, f) => bots.forEach((b, i) => { if (Math.random() < (i === quien ? 0.93 : memoria[i])) b.sabe[f] = true; });
-  const piensa = (b, i, t) => { const f = s.players[i].f + 1; b.f = f; b.malo = s.maldad && !b.sabe[f] && Math.random() < 0.6; b.at = Math.max(t, R.listo(s.players[i])) + (b.sabe[f] ? 70 + Math.random() * 240 : 420 + Math.random() * 1000); };
-  sala = { jugada: (d) => luego(() => { if (R.move(s, own, d, Date.now())) { if (!d.e) aprende(own, d.f); send(); } }), ahora: () => Date.now(), salir() {} };
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO));
+  sala = { jugada: (d) => luego(() => { if (R.move(s, own, d, Date.now())) send(); }), ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.maldad) for (const e of s.empujes) if (e.r === 1 && !e.vio) { e.vio = true; aprende(e.j, e.f + 1); }
-    if (s.phase === "play") s.players.forEach((p, i) => {
-      const b = bots[i]; if (b.ronda !== s.ronda) Object.assign(b, { ronda: s.ronda, f: -2, sabe: {} }); if (!alive(p)) return void (b.f = -2); if ((i === own && !SOLO) || s.cierra !== null) return; if (b.f !== p.f + 1) piensa(b, i, t);
-      if (b.malo && t > R.listo(p) + 160 && t >= s.wait && R.empujaA(s, i, t) >= 0) { b.malo = false; if (R.move(s, i, { r: s.ronda, e: 1, t }, t)) { b.at = t + R.AMAGO + R.SALTO + 260 + Math.random() * 200; any = true; } }
-      if (t < b.at || t < s.wait || p.f + 1 >= s.filas) return; const f = p.f + 1, lado = b.sabe[f] ? s.camino[f] : Math.random() < 0.5 ? 0 : 1; if (R.move(s, i, { r: s.ronda, f, s: lado, t }, t)) { aprende(i, f); any = true; } else b.at = t + 200;
-    });
-    if (sacri.prueba(R, s, t) || any) send();
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (sacri.prueba(R, s, t) || any) send();
   }, 16);
   estado({ ...m, status: "playing", view: JSON.parse(JSON.stringify(R.view(s))) });
 }

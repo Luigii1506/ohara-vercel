@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import * as REGLAS from "./bombas-reglas.js";
 import * as audio from "./bombas-audio.js";
-import { crearBot } from "./bombas-bot.js";
+import { crearBots } from "./bombas-bot.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
@@ -318,11 +318,11 @@ function demo() {
   const m = { t: "s", me: own, level, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.slice(0, n).map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats[n - 1].here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, gana: Number(HASH.get("g")) || 2, sac: sacDePrueba() }); if (location.hostname !== "www.oharatcg.com") globalThis.__s = s; const send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); };
-  const juegan = s.players.map((_, i) => (i === own && !HASH.has("solo") ? null : crearBot(i, [0.8, 0.6, 0.5, 0.4][i]))), qs = Array(n).fill(0), entra = (i, d) => { if (!R.move(s, i, d, Date.now())) return; const bit = R.ligero(s, i, d); if (bit) { const c = JSON.parse(JSON.stringify(bit)); luego(() => pedacito(c)); } else send(); };
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo"))), entra = (i, d) => { if (!R.move(s, i, d, Date.now())) return; const bit = R.ligero(s, i, d); if (bit) { const c = JSON.parse(JSON.stringify(bit)); luego(() => pedacito(c)); } else send(); };
   sala = { jugada: (d) => luego(() => entra(own, d)), ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); if (room?.pausedAt) return; let any = false, w, k = 0; while ((w = R.wakeAt(s)) !== null && w <= t && k++ < 200) { const r = s.bo.length + s.ll.length * 9 + s.it.length * 81 + s.phase + JSON.stringify(s.players); R.advance(s, t); any ||= r !== s.bo.length + s.ll.length * 9 + s.it.length * 81 + s.phase + JSON.stringify(s.players); } if (sacri.prueba(R, s, t) || any) send();
-    if (s.phase === "play" && !(s.sac && !s.sac.fin)) juegan.forEach((b, i) => { const d = b?.(R.view(s), t); if (d) entra(i, { q: ++qs[i], t, ...d }); });
+    solos(s, t, entra);
   }, 16);
   send();
 }

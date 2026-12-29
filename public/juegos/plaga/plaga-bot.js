@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona.
 import * as R from "./plaga-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** `listo` 0–1: qué tan rápido reacciona y qué tan bien juega. Regresa `piensa(vista, hora)` → { d, g } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random) {
@@ -27,3 +28,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
     const d = Math.abs(dx) + Math.abs(dz) < 0.004 ? -1 : libre(s, t, me, dx, dz); if (!g && d === p.d && d === antes) return null; antes = d; return g ? { d: d < 0 ? p.d : R.rumbo(...(() => { const w = R.alcance(s, seat, t), o = R.donde(s, s.players[w], t); return [o.x - me.x, o.z - me.z]; })()), g: 1 } : { d };
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.6, 0.65, 0.5, 0.4, 0.55, 0.45, 0.6, 0.5][i]));

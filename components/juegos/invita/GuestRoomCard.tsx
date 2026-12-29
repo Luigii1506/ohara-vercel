@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Eye, Loader2, Pause, Play, Plus, RotateCcw, Shuffle, SlidersHorizontal, X } from "lucide-react";
+import { Bot, Check, Copy, Eye, Loader2, Pause, Play, Plus, RotateCcw, Shuffle, SlidersHorizontal, X } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { rulesText } from "@/components/juegos/GameRules";
 import { Avatar } from "@/components/juegos/NameEntry";
 import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
 import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAMES, TEAMS, isTableGame, isTeamGame, levelName, seatColor, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isTableGame, isTeamGame, seatColor, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -56,10 +57,14 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
   /** Un juego de una persona: juega solo el invitado y se le abre al tocar «Empezar». */
   const solo = !isTableGame(room.game);
   const min = GAMES[room.game].table?.min ?? 1;
-  const guests = room.seats.filter((s) => !s.me);
-  const here = guests.filter((s) => s.state === "ready").length;
-  const count = here + (room.plays ? 1 : 0);
-  const people = room.seats.map((s) => s.customerId);
+  const persons = room.seats.filter((s) => s.customerId !== null);
+  const people = persons.map((s) => s.customerId);
+  const bots = room.seats.length - persons.length;
+  const guests = persons.filter((s) => !s.me);
+  const here = guests.filter((s) => s.state === "ready").length + (room.plays ? 1 : 0);
+  const count = here + bots;
+  /** Las computadoras completan, pero sin nadie adentro no hay partida. */
+  const enough = here > 0 && count >= min;
   const winners = room.seats.filter((s) => s.place === 1).map((s) => s.name);
   const set = (body: Record<string, unknown>) => act({ op: "set", game: room.game, level: room.level, ...body });
 
@@ -98,9 +103,9 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
           <h2 id="invita" className="font-oh-display text-xl leading-tight text-oh-heading">
             {GAMES[room.game].name[lang]}
           </h2>
-          <p className="text-sm text-oh-subtle">
-            {tx("Tu sala privada", "Your private room")}
-            {room.level === null ? null : ` · ${levelName(room.level, lang)}`}
+          <p className="flex flex-col text-sm text-oh-subtle">
+            <span>{tx("Tu sala privada", "Your private room")}</span>
+            <span>{rulesText(room.game, options, room, lang)}</span>
           </p>
         </div>
         {room.status === "DONE" ? (
@@ -108,7 +113,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
             <X className="h-5 w-5" aria-hidden />
           </IconButton>
         ) : room.status === "WAITING" ? (
-          <IconButton aria-label={tx("Cambiar juego o gente", "Change game or people")} disabled={busy || starting} onClick={() => setEditing(true)}>
+          <IconButton aria-label={tx("Cambiar juego, gente o reglas", "Change game, people or rules")} disabled={busy || starting} onClick={() => setEditing(true)}>
             <SlidersHorizontal className="h-5 w-5" aria-hidden />
           </IconButton>
         ) : null}
@@ -116,16 +121,27 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
       {room.status === "DONE" ? <p className="font-oh-display text-2xl text-oh-heading">{solo ? `${room.seats[0]?.name}: ${GAMES[room.game].score(room.seats[0]?.score ?? 0)[lang]}` : winners.length > 1 ? tx(`Ganaron ${winners.join(" y ")}`, `${winners.join(" and ")} won`) : winners.length ? tx(`Ganó ${winners[0]}`, `${winners[0]} won`) : tx("Nadie ganó", "Nobody won")}</p> : null}
       <ul className="flex flex-col divide-y divide-oh-border border-y border-oh-border">
         {room.seats.map((s) => (
-          <SeatRow key={s.customerId} seat={s} room={room} disabled={busy || starting} onRemove={room.seats.length > 1 && guests.length > (s.me ? 0 : 1) ? () => void set({ id: room.id, people: people.filter((id) => id !== s.customerId) }) : null} />
+          <SeatRow
+            key={s.customerId ?? `compu-${s.color}`}
+            seat={s}
+            room={room}
+            disabled={busy || starting}
+            onRemove={
+              // Siempre queda alguien, y con quién jugar.
+              room.seats.length < 3 || (s.customerId !== null && persons.length < 2)
+                ? null
+                : () => void set({ id: room.id, people: people.filter((id) => id !== s.customerId), bots: s.customerId === null ? bots - 1 : bots })
+            }
+          />
         ))}
         {room.status === "WAITING" && room.seats.length < room.size ? (
-          <li>
-            <button type="button" disabled={busy || starting} onClick={() => setEditing(true)} className="flex h-14 w-full items-center gap-3 text-left text-[15px] font-semibold text-oh-heading hover:underline disabled:opacity-45">
-              <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-oh-border-strong">
-                <Plus className="h-5 w-5" aria-hidden />
-              </span>
+          <li className="flex flex-col py-1">
+            <AddRow icon={Plus} disabled={busy || starting} onClick={() => setEditing(true)}>
               {tx("Invitar a alguien más", "Invite someone else")}
-            </button>
+            </AddRow>
+            <AddRow icon={Bot} disabled={busy || starting} onClick={() => void set({ id: room.id, people, bots: bots + 1 })}>
+              {tx("Poner una computadora", "Add a computer")}
+            </AddRow>
           </li>
         ) : null}
       </ul>
@@ -143,9 +159,9 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
       ) : null}
       {room.status === "WAITING" ? (
         <div className="flex flex-col gap-2">
-          <Button size="lg" disabled={busy || starting || count < min} onClick={() => void start()}>
-            {starting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : count < min ? null : <Play className="h-5 w-5 fill-current" aria-hidden />}
-            {count < min ? (solo ? tx("Esperando a que entre…", "Waiting for them to join…") : tx("Esperando a que entren…", "Waiting for them to join…")) : here < guests.length ? tx(`Empezar con ${count}`, `Start with ${count}`) : tx("Empezar", "Start")}
+          <Button size="lg" disabled={busy || starting || !enough} onClick={() => void start()}>
+            {starting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : !enough ? null : <Play className="h-5 w-5 fill-current" aria-hidden />}
+            {room.seats.length < min ? tx(`${min - room.seats.length === 1 ? "Falta" : "Faltan"} ${min - room.seats.length} para jugar`, `${min - room.seats.length} more needed`) : !enough ? (solo ? tx("Esperando a que entre…", "Waiting for them to join…") : tx("Esperando a que entren…", "Waiting for them to join…")) : count < room.seats.length ? tx(`Empezar con ${count}`, `Start with ${count}`) : tx("Empezar", "Start")}
           </Button>
           <SureButton label={tx("Cancelar sala", "Cancel room")} sure={tx("Sí, cancelar", "Yes, cancel")} disabled={busy || starting} onSure={() => void act({ op: "close", id: room.id })} />
         </div>
@@ -180,10 +196,24 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
   );
 }
 
+function AddRow({ icon: Icon, children, disabled, onClick }: { icon: typeof Plus; children: React.ReactNode; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className="flex h-14 w-full items-center gap-3 text-left text-[15px] font-semibold text-oh-heading hover:underline disabled:opacity-45">
+      <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-oh-border-strong">
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      {children}
+    </button>
+  );
+}
+
 function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRoom; disabled: boolean; onRemove: (() => void) | null }) {
   const { tx, lang } = useI18n();
   const [copied, setCopied] = useState(false);
   const waiting = room.status === "WAITING";
+  const bot = seat.customerId === null;
+  const ring = "h-10 w-10 ring-2 ring-offset-2 ring-offset-oh-surface [--tw-ring-color:var(--lugar)]";
+  const color = { "--lugar": seatColor(seat) } as React.CSSProperties;
   const copy = async () => {
     const game = GAMES[room.game].name[lang];
     const text = tx(
@@ -198,7 +228,7 @@ function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRo
       window.prompt(tx("Copia la invitación", "Copy the invitation"), text);
     }
   };
-  const status = seat.me
+  const status = seat.me || bot
     ? null
     : seat.state === "ready"
       ? { tone: "ok" as const, text: tx("Listo", "Ready") }
@@ -209,7 +239,13 @@ function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRo
           : { tone: "neutral" as const, text: tx("No ha llegado", "Not here yet") };
   return (
     <li className="flex min-h-[64px] items-center gap-3 py-2">
-      <Avatar name={seat.name} src={seat.avatarUrl} className="h-10 w-10 ring-2 ring-offset-2 ring-offset-oh-surface [--tw-ring-color:var(--lugar)]" style={{ "--lugar": seatColor(seat) } as React.CSSProperties} />
+      {bot ? (
+        <span className={cn("grid shrink-0 place-items-center rounded-full bg-oh-muted text-oh-heading", ring)} style={color}>
+          <Bot className="h-5 w-5" aria-hidden />
+        </span>
+      ) : (
+        <Avatar name={seat.name} src={seat.avatarUrl} className={ring} style={color} />
+      )}
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="max-w-full truncate text-[15px] font-semibold text-oh-heading">
           {seat.name}
@@ -219,7 +255,7 @@ function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRo
         {seat.team == null ? null : <span className="text-[13px] text-oh-subtle">{TEAMS[seat.team].name[lang]}</span>}
       </div>
       {room.status === "DONE" && seat.place ? <span className="font-oh-display text-xl tabular-nums text-oh-heading">{isTeamGame(room.game) ? (seat.place === 1 ? tx("Ganó", "Won") : null) : tx(`${seat.place}.º`, `#${seat.place}`)}</span> : null}
-      {waiting && !seat.me && seat.state === "none" ? (
+      {waiting && !seat.me && !bot && seat.state === "none" ? (
         <Button variant="secondary" size="sm" className="h-10" onClick={() => void copy()}>
           {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
           {copied ? tx("Copiada", "Copied") : tx("Invitación", "Invite")}

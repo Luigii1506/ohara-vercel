@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona.
 import * as R from "./crocodile-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 /** `listo` 0–1: qué tan rápido reacciona y qué tan bien juega. Regresa `piensa(vista, hora)` → { d, g, v } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random) {
   let sig = 0, visto = -1, sale = 0, meta = { x: 0, z: 0 }, antes = -2, paseo = 0, ganas = 0, presa = -1, dicho = 0, doble = false, salva = false;
@@ -22,3 +23,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
     const d = va(meta); if (d === p.d && d === antes) return null; antes = d; return { d };
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.6, 0.65, 0.5, 0.4, 0.55, 0.45, 0.6, 0.5][i]));

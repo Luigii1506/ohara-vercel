@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona.
 import * as R from "./colores-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** `listo` 0–1: qué tan rápido reacciona y qué tan bien escoge. `estilo`: vuelta = qué tan seguido da vueltas para encerrar · tam = qué tan grandes · pelea = qué tan seguido busca pegarle a alguien. Regresa `piensa(vista, hora)` → { d, g } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random, estilo = {}) {
@@ -26,3 +27,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random, estilo = {}) {
     const d = Math.hypot(dx, dz) < 0.2 ? -1 : R.rumbo(dx, dz); sig = t + 60 + azar() * (220 - listo * 160); if (d === p.d && d === antes) return null; antes = d; return { d };
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.6, 0.65, 0.5, 0.45][i]));

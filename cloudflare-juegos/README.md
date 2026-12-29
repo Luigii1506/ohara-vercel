@@ -31,6 +31,7 @@ uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrl
 
 Del sacrificio (todos los juegos): `node prueba-sacrificio-reglas.mjs` (solo reglas, sin sala; también juega «a lo loco» con pausas) y
 `node prueba-sacrificio.mjs` (5 juegos a la vez, con 4 y con 3 personas).
+De las computadoras (todos los juegos, partidas completas con el reloj acelerado): `node prueba-computadoras.mjs [juego] [partidas]`.
 Del puente: `node prueba-puente.mjs` (solo reglas, sin sala). De Kaido dormido: `node prueba-kaido.mjs` (igual). De Cacería en Thriller Bark: `node prueba-caceria.mjs` (igual). De Davy Back: `node prueba-saqueo.mjs` (igual). De La foto de SE BUSCA: `node prueba-foto.mjs [partidas]` (igual; tarda, con 150 basta). De Guerra de nieve en Drum: `node prueba-nieve.mjs` (igual). De La mirada de Hancock: `node prueba-hancock.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De La cara de Mr. 2: `node prueba-mueca.mjs` (igual; `--sim`). De La trampa de colores: `node prueba-colores.mjs` (igual). De La plaga: `node prueba-plaga.mjs` (igual). De Las manotas de Robin: `node prueba-manotas.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De El corte de Sanji: `node prueba-corte.mjs` (igual). De Las arenas de Crocodile: `node prueba-crocodile.mjs [partidas]` (igual). De El libro de Mont-d'Or: `node prueba-libro.mjs [partidas]` (igual; `--sim` = cuánto dura y qué tan parejo es). De La estampida de los dugongos: `node prueba-estampida.mjs [partidas]` (igual; con 14 basta). De Castillos en Playa Ángel: `node prueba-castillo.mjs [partidas]` (igual; `--sim` = cuánto se construye y cuánto se tira).
 
 ## Quién manda
@@ -64,7 +65,9 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
    La traen `puente`, `mueca`, `kaido` y `libro` (`motor/maldad.js`); cada `prueba-<juego>.mjs` tiene su apartado.
    El botón de sonido (`#mute`) = `botonera({ T, abrir, efectos })` de `motor/botonera.js` (Música · Efectos · Voz de Ohara).
    Si usa su propio sonido: la música va por `bajaMusica` de `motor/habla.js`. Lo pegado a la orilla de arriba usa `var(--sat, env(safe-area-inset-top))`.
-3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.
+3. Sus computadoras en `public/juegos/<juego>/<juego>-bot.js`: `crearBots(lugares) → paso(s, t, juega)` (ver `public/juegos/motor/computadora.js`; donde se camina, `caminantes`), y su renglón
+   en `src/computadoras.ts`. Con eso juegan en la prueba (`#prueba=1`) y en la sala privada (un lugar con `bot`). Solo deben ver lo mismo que una persona. `node prueba-computadoras.mjs <juego> 5`.
+4. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.
 
 Fila, fichas, Berries, premios, Studio y OBS ya son comunes.
 

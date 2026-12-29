@@ -33,3 +33,17 @@ export function crearTravieso(seat, mano = 0.6, malo = 0.5, rnd = Math.random) {
     return c.length ? { j: seat, c } : null;
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export function crearBots(lugares) {
+  const bots = lugares.map((i) => ({ i, piensa: null, hizo: 0 })), MANO = [0.86, 0.72, 0.5, 0.3], MALO = [0.5, 0.7, 0.35, 1];
+  return (s, t, juega) => {
+    if (s.phase !== "jala") return;
+    for (const b of bots) {
+      const { i } = b, p = s.players[i]; if (!p.juega || p.f) continue; if (t >= s.until) { juega(i, { d: p.d, f: 1 }); continue; } if (t - b.hizo < 130) continue; b.hizo = t;
+      b.piensa ??= s.maldad ? crearTravieso(i, MANO[i], MALO[i]) : crearBot(MANO[i]);
+      if (s.maldad) { const x = b.piensa(s, t); if (x) juega(i, x.c ? { ...x, n: p.n + 1 } : x); continue; }
+      const d = b.piensa(t, s.t, s.at, s.until); if (d.join() !== p.d.join()) juega(i, { d });
+    }
+  };
+}

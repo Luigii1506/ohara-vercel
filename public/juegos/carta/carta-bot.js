@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona: las banderas de todos, los rivales, las bombas y el cofre.
 import * as R from "./carta-reglas.js";
+import { volando } from "../motor/computadora.js";
 const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** `listo` 0–1: qué tan bien lee las banderas y qué tan rápido reacciona. Regresa `piensa(vista, hora)` → { d, e, g, b } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random) {
@@ -34,5 +35,14 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
     const d = lejos(meta, me), llega = quiere ? R.AGARRA - 0.3 : s.f ? R.ALCANCE_COFRE - 0.35 : R.ADELANTE + 0.12;
     if (d <= llega) { sig = t + (s.f ? 40 : 90) + azar() * (160 - listo * 100); const giro = R.rumbo(meta.x - me.x, meta.z - me.z); antes = -1; meta = s.f ? meta : null; return { d: -1, e: 1, f: giro }; }
     const w = R.rumbo(meta.x - me.x, meta.z - me.z); if (w === antes) return null; antes = w; sig = t + 80; return { d: w };
+  };
+}
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export function crearBots(lugares) {
+  const bots = lugares.map((i) => ({ i, piensa: crearBot(i, [0.6, 0.6, 0.45, 0.35][i]) }));
+  return (s, t, juega) => {
+    if (s.phase !== "play" || volando(s)) return;
+    for (const { i, piensa } of bots) { const d = piensa(R.view(s), t); if (!d) continue; const { f, ...hace } = d, manda = (x) => juega(i, { q: s.players[i].q + 1, t, ...x }); if (f !== undefined) manda({ d: f }); manda(hace); } // primero se voltea
   };
 }

@@ -337,6 +337,11 @@ export const PIEZAS = [
   { id: "samurai_kasa", ranura: "cabeza", es: "Sombrero de samurái", en: "Samurai hat", tipo: "codigo", hueso: "head" },
   { id: "pelo_samurai", ranura: "pelo", es: "Pelo negro con colita", en: "Black hair with ponytail", tipo: "codigo", hueso: "head" },
   P("samurai_haori", "abrigo", "Chaqueta de samurái", "Samurai jacket", { malla: "garp_capa", tono: "jugador" }),
+  // Discípulos de Kung-Fu de los dugongos (La estampida): la cinta y la chaqueta son del color de quien juega
+  { id: "discipulo_cinta", ranura: "cabeza", es: "Gorra y cinta de Kung-Fu", en: "Kung Fu cap and headband", tipo: "codigo", hueso: "head" },
+  { id: "pelo_discipulo", ranura: "pelo", es: "Pelo negro cortito", en: "Short black hair", tipo: "codigo", hueso: "head" },
+  P("discipulo_faja", "cintura", "Cinta negra", "Black belt", { malla: "faja_amarilla", tono: "#3a3344" }),
+  P("discipulo_pantalon", "piernas", "Pantalón de Kung-Fu", "Kung Fu pants", { malla: "buggy_pantalon", tono: "#fff1d6" }),
   // Crocodile
   { id: "pelo_croc", ranura: "pelo", es: "Pelo negro hacia atrás", en: "Slicked-back black hair", tipo: "codigo", hueso: "head" },
   { id: "croc_puro", ranura: "nariz", es: "Puro", en: "Cigar", tipo: "codigo", hueso: "head" },
@@ -440,6 +445,24 @@ export const PIEZAS = [
     },
   },
   // Cocineros del Baratie
+  // El libro de Mont-d'Or
+  { id: "pelo_montdor", ranura: "pelo", es: "Pelo rubio disparado", en: "Flared blond hair", tipo: "codigo", hueso: "head" },
+  { id: "montdor_sombrero", ranura: "cabeza", es: "Sombrero de copa con listón rosa", en: "Top hat with pink ribbon", tipo: "codigo", hueso: "head" },
+  { id: "montdor_nariz", ranura: "nariz", es: "Nariz larga y puntiaguda", en: "Long pointed nose", tipo: "codigo", hueso: "head" },
+  { id: "montdor_huesos", ranura: "cuello", es: "Traje de esqueleto", en: "Skeleton suit", tipo: "codigo", partes: [{ id: "montdor_huesos", hueso: "chest" }, { id: "montdor_brazo", hueso: "upperL" }, { id: "montdor_brazo_d", hueso: "upperR" }] },
+  P("montdor_traje", "abrigo", "Traje negro abierto", "Open black suit", { malla: "garp_capa", tono: "#3a3f45" }),
+  P("montdor_pantalon", "piernas", "Pantalón de huesos", "Bone pants", { malla: "buggy_pantalon", tono: "#41464c", rayas: "#f3eedd" }),
+  {
+    id: "montdor_cara", ranura: "cara", es: "Maquillaje de Mont-d'Or", en: "Mont-d'Or's makeup", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round";
+      for (const s of [-1, 1]) { path([[s * 0.42, 0.56], [s * 0.42, 0.4]]); g.strokeStyle = "#7a2f8a"; g.lineWidth = 9; g.stroke(); path([[s * 0.42, -0.02], [s * 0.42, -0.2], [s * 0.415, -0.34]]); g.stroke(); path(cara === "ouch" || cara === "cry" ? [[s * 0.2, 0.62], [s * 0.46, 0.58], [s * 0.7, 0.46]] : [[s * 0.18, 0.5], [s * 0.42, 0.66], [s * 0.7, 0.66]]); g.strokeStyle = "#c98a1e"; g.lineWidth = 11; g.stroke(); }
+      if (cara === "ouch" || cara === "cry") return; const m = [], w = 0.36; for (let i = 0; i <= 14; i++) { const u = -1 + i / 7; m.push([u * w, -0.36 + 0.1 * u * u - 0.03 * Math.exp(-u * u * 40)]); } for (let i = 14; i >= 0; i--) { const u = -1 + i / 7; m.push([u * w, -0.56 + 0.3 * u * u]); } path(m); g.closePath(); g.fillStyle = "#b3173f"; g.fill(); g.strokeStyle = "#5c0a22"; g.lineWidth = 5; g.stroke(); path([[-w * 0.9, -0.29], [-w * 0.4, -0.4], [w * 0.4, -0.4], [w * 0.9, -0.29]]); g.lineWidth = 4; g.stroke(); // la boca pintada, siempre sonriendo
+    },
+  },
+  { id: "pastelito_gorro", ranura: "cabeza", es: "Pastelito de tu color", en: "Cupcake in your color", tipo: "codigo", hueso: "head" },
+  P("pastelito_pantalon", "piernas", "Pantalón de rayas de dulce", "Candy-striped pants", { malla: "buggy_pantalon", tono: "#fff6e6", rayas: "#ff9fc0" }),
+  { id: "pastelito_mono", ranura: "cuello", es: "Moño de fiesta", en: "Party bow tie", tipo: "codigo", hueso: "chest" },
   { id: "cocinero_gorro", ranura: "cabeza", es: "Gorro de chef", en: "Chef hat", tipo: "codigo", hueso: "head" },
   { id: "cocinero_filipina", ranura: "cuello", es: "Pañuelo de chef", en: "Chef neckerchief", tipo: "codigo", hueso: "chest" },
   { id: "cocinero_punos", ranura: "cadera", es: "Puños de color", en: "Colored cuffs", tipo: "codigo", partes: [{ id: "cocinero_puno", hueso: "foreL" }, { id: "cocinero_puno_d", hueso: "foreR" }] },
@@ -517,12 +540,15 @@ export const TRAJES = {
   franky: { es: "Franky", en: "Franky", ropa: ["pelo_franky", "franky_lentes", "franky_nariz", "franky_cara", "franky_cadena", "luffy_chaleco", "franky_brazos", "franky_short", "luffy_sandalias"] },
   lucci: { es: "Rob Lucci", en: "Rob Lucci", ropa: ["pelo_lucci", "lucci_sombrero", "lucci_cara", "garp_traje", "lucci_saco", "lucci_corbata", "lucci_hattori", "lucci_pantalon", "botas_negras"] },
   spandam: { es: "Spandam", en: "Spandam", ropa: ["pelo_spandam", "spandam_mascara", "garp_traje", "spandam_saco", "garp_cinturon", "spandam_pantalon", "botas_negras"] },
+  discipulo: { es: "Discípulo de los dugongos", en: "Kung Fu Dugong disciple", ropa: ["pelo_discipulo", "discipulo_cinta", "samurai_haori", "discipulo_faja", "discipulo_pantalon", "luffy_sandalias"] },
   novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
   mr2: { es: "Mr. 2 Bon Clay", en: "Mr. 2 Bon Clay", ropa: ["pelo_mr2", "mr2_cara", "buggy_camisa", "mr2_abrigo", "mr2_cisnes", "mr2_tutu", "mr2_zapatillas"] }, // con la camisa en celeste (color #59bdea)
   bailarina: { es: "Bailarina de Mr. 2", en: "Mr. 2's dancer", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "bailarina_tutu", "mr2_zapatillas"] },
   sanji: { es: "Sanji", en: "Sanji", ropa: ["pelo_sanji", "sanji_ceja", "sanji_cigarro", "buggy_camisa", "sanji_saco", "sanji_corbata", "lucci_pantalon", "botas_negras"] }, // la camisa de rayas en azul (color #2f7fe0)
   cocinero: { es: "Cocinero del Baratie", en: "Baratie cook", ropa: ["pelo_pintor", "cocinero_gorro", "cocinero_filipina", "cocinero_punos", "cocinero_mandil", "cocinero_pantalon", "botas_negras"] },
+  montdor: { es: "Mont-d'Or", en: "Mont-d'Or", ropa: ["pelo_montdor", "montdor_sombrero", "montdor_cara", "montdor_nariz", "montdor_traje", "montdor_huesos", "montdor_pantalon", "botas_negras"] },
+  invitado: { es: "Invitado a la fiesta de té", en: "Tea party guest", ropa: ["pelo_pintor", "pastelito_gorro", "buggy_camisa", "pastelito_mono", "pastelito_pantalon", "zapatos_cafes"] },
   wapol: { es: "Wapol", en: "Wapol", ropa: ["pelo_wapol", "wapol_capucha", "wapol_mandibula", "wapol_armadura", "wapol_capa", "wapol_mono", "wapol_zigzag", "wapol_short", "zapatos_cafes"] },
   kureha: { es: "Doctora Kureha", en: "Dr. Kureha", ropa: ["pelo_kureha", "kureha_melena", "kureha_lentes", "kureha_cara", "kureha_blusa", "kureha_huesos", "kureha_chamarra", "kureha_flamas", "kureha_pantalon", "botas_negras"] },
   drum: { es: "Soldado de Drum", en: "Drum soldier", ropa: ["drum_casco", "drum_panuelo", "garp_traje", "drum_abrigo", "garp_pantalon", "botas_negras"] },

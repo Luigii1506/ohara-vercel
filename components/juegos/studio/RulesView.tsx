@@ -279,6 +279,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que cae antes que tú; en la última arena valen doble. <b className="font-semibold text-st-text">Quien cae mira</b> hasta que empieza la siguiente arena, donde regresan todos, también los del kamikaze. <b className="font-semibold text-st-text">Si los últimos caen juntos:</b> cuenta como último quien estaba más cerca de llegar. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una arena más solo para ellos.
                   </p>
                 </>
+              ) : game === "libro" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas paradas en un libro gigante abierto, en la biblioteca de Mont-d&apos;Or. Las páginas se les caen encima y solo se salva quien está donde la página trae un hoyo (sol, luna o estrella). Lo de arriba de la página cae adelante y lo de abajo cae atrás. Los dibujos parecen hoyos, pero no lo son. Al principio hay 3 hoyos, luego 2 y al final uno solo, y cada página cae más rápido. Solo se camina, y caminando contra alguien lo empujas. Son 3 libros, unos 3 minutos en total.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que queda atrapada antes que tú; en el último libro valen doble. A quienes atrapa la misma página les cuenta igual. <b className="font-semibold text-st-text">Quien queda atrapado mira</b> hasta el siguiente libro, donde regresan todos, también los del kamikaze. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> un libro más solo para ellos.
+                  </p>
+                </>
               ) : game === "caceria" ? (
                 <>
                   {start}
@@ -308,6 +318,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Nadie queda fuera:</b> quien vuela vuelve a intentarlo, y los dos del Kamikaze regresan en el siguiente robo. <b className="font-semibold text-st-text">Si se acaba el tiempo:</b> gana quien trae su bulto y está más cerca de la salida; si nadie lo trae, nadie gana y se juega otro robo.
+                  </p>
+                </>
+              ) : game === "estampida" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.estampida.gana === gana}
+                        title={gana === 1 ? "Una sola" : `A ${gana} ganadas`}
+                        hint={gana === 1 ? "El último de pie, gana. Menos de 1 minuto." : gana === 2 ? "Gana quien junte 2 rondas. De 1 a 2 minutos y medio." : "Gana quien junte 3 rondas. De 2 a 4 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, estampida: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en un muelle de Alabasta. Luffy avienta carne al río y la manada de dugongos Kung-Fu corre hacia allá: si te agarran, te van llevando hasta que caes al agua. Hay que meterse en los huecos, y si ya te traen, hacerse a un lado para soltarse. También pueden empujar a otro contra la manada. Los gigantes no dejan pasar.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana la ronda el último de pie.</b> Quien cae mira desde el río y regresa en la siguiente ronda, también los del kamikaze. <b className="font-semibold text-st-text">Si tardan más de 30 segundos:</b> empieza la estampida final, que se va cerrando hasta que solo queda uno. <b className="font-semibold text-st-text">Si caen juntos:</b> gana la ronda quien estaba más lejos de la orilla.
                   </p>
                 </>
               ) : game === "bombas" ? (

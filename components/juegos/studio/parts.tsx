@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
-import { GAMES, GAME_KEYS, GAME_LEVELS, isTableGame, sizesOf, type GameKey, type GameLevel } from "@/lib/chests/rules";
+import { GAMES, GAME_KEYS, GAME_LEVELS, isTableGame, isTeamGame, sizeLabel, sizesOf, type GameKey, type GameLevel } from "@/lib/chests/rules";
 import { STUDIO_FOCUS, StudioChips, StudioSelect } from "@/components/studio/ui";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ export function GamePick({ value, disabled, onChange }: { value: GameKey | null;
             <img src={GAMES[game].cover} alt="" className="aspect-[4/3] w-full bg-st-muted object-cover" />
             <span className="flex flex-1 flex-col px-2 py-1.5">
               <span className="line-clamp-2 text-[13px] font-semibold leading-tight text-st-ink">{GAMES[game].name.es}</span>
-              <span className="mt-auto pt-0.5 text-[11px] text-st-subtle">{isTableGame(game) ? GAMES[game].table?.max === 2 ? "1 vs 1" : `${GAMES[game].table?.min} a ${GAMES[game].table?.max}` : "1 persona"}</span>
+              <span className="mt-auto pt-0.5 text-[11px] text-st-subtle">{isTableGame(game) ? GAMES[game].table?.max === 2 ? "1 vs 1" : isTeamGame(game) ? "2 vs 2" : `${GAMES[game].table?.min} a ${GAMES[game].table?.max}` : "1 persona"}</span>
             </span>
             {on ? (
               <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-st-gold text-st-on-primary">
@@ -42,14 +42,13 @@ export function GamePick({ value, disabled, onChange }: { value: GameKey | null;
   );
 }
 
-const sizeLabel = (size: number) => (size === 1 ? "1" : size === 2 ? "1 vs 1" : String(size));
 /** Para cuántas personas: solo si el juego deja elegir. */
 export function SizePick({ game, value, onChange }: { game: GameKey; value: number; onChange: (size: number) => void }) {
   const sizes = sizesOf(game);
   if (sizes.length < 2) return null;
   return (
     <Group label="Para cuántos">
-      <StudioChips label="Para cuántos" value={value} onChange={onChange} options={sizes.map((size) => ({ value: size, label: sizeLabel(size) }))} />
+      <StudioChips label="Para cuántos" value={value} onChange={onChange} options={sizes.map((size) => ({ value: size, label: sizeLabel(game, size) }))} />
     </Group>
   );
 }

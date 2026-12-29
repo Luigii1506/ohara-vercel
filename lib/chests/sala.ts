@@ -15,6 +15,7 @@ import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence
 import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, gameOf, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
+import { teamsOf, turnTeams } from "@/lib/chests/teams";
 import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
 import { autoQueueKey, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
@@ -250,6 +251,7 @@ function roomOf(now: Now): RoomOnStream | null {
   const others = line.filter((t) => !busy.has(t.customerId) && !sala.rest.includes(t.customerId));
   const waiting = others.filter((t) => t.here === "here");
   const missing = others.filter((t) => t.here !== "here").sort((a, b) => Number(b.today) - Number(a.today));
+  const teams = teamsOf(gameOf(table.game), seats);
   const people = (list: Line[]): RoomPerson[] => list.slice(0, ROOM_NAMES).map((t) => ({ id: t.customerId, name: t.name, avatarUrl: t.avatarUrl }));
   return {
     number: now.before + 1,
@@ -257,7 +259,7 @@ function roomOf(now: Now): RoomOnStream | null {
     size: table.size,
     quick: table.mode === "rapidos",
     open: table.mode === "rapidos" || (table.mode === "fila" && !ownOf(table).manual),
-    seats: seats.map((s) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, here: here(s.customerId) })),
+    seats: seats.map((s, i) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, ...(teams[i] === null ? {} : { team: teams[i] }), here: here(s.customerId) })),
     waiting: people(waiting),
     missing: people(missing),
     waitingCount: waiting.length,
@@ -381,6 +383,13 @@ export async function changeMesa(ref: unknown, raw: MesaChange) {
   await retell(saved);
   // Al dejar de llenarse sola, quien ya estaba se queda.
   if (table.mode === "fila" && next.own.manual && !now.own.manual) await fill(await compute(), { fixed: readSeats(saved.seats).map((s) => s.customerId!) });
+  await syncSala();
+}
+
+/** «Cambiar parejas» en una que espera (`t12`): enseña otra forma de armarlas. Cada quien se queda con su ficha y su teléfono. `back` = «Deshacer». */
+export async function swapTeams(ref: unknown, back = false) {
+  const table = await waiting(tableRef(ref));
+  await reseat(table, turnTeams(readSeats(table.seats), table.size, back));
   await syncSala();
 }
 
@@ -666,6 +675,7 @@ export async function salaBoard() {
     const live = room && room !== "down" ? room : null;
     const game = gameOf(table.game);
     const berries = Array.isArray(table.berries) ? (table.berries as number[]) : [];
+    const teams = teamsOf(game, readSeats(table.seats));
     return {
       id: table.id,
       ref: `t${table.id}`,
@@ -695,6 +705,8 @@ export async function salaBoard() {
             name: s.name,
             avatarUrl: s.avatarUrl,
             color: s.color,
+            /** De qué equipo es, en los de parejas. */
+            team: teams[i],
             fixed: s.fixed ?? false,
             /** Está adentro de la sala. */
             inside: s.customerId !== null && Boolean(now.presence?.here.has(s.customerId)),
@@ -710,7 +722,7 @@ export async function salaBoard() {
             href: table.test ? tableHref(game, roomToken(table.key, s.k, { test: true })) : null,
           };
         })
-        .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || a.color - b.color),
+        .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || (a.team ?? 0) - (b.team ?? 0) || a.color - b.color),
       prizes: prizes.filter((p) => p.tableId === table.id).map(prizeOf),
     };
   };

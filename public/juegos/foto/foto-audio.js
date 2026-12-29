@@ -21,6 +21,7 @@ export function efecto(name, v = 1) {
   if (!s.listo) return; const t = s.hora, up = (list, gap, len, vol, type = "triangle") => list.forEach((n, i) => n && nota(hz(n), t + i * gap, len, vol * v, type));
   if (name === "abanica") { soplo(t, 0.12, 0.16 * v, 700, 2300); nota(230, t, 0.1, 0.07 * v, "triangle", undefined, 420); }
   if (name === "golpe") { soplo(t, 0.07, 0.5 * v, 3000, 500); nota(165, t, 0.18, 0.5 * v, "sine", undefined, 52); nota(640, t, 0.06, 0.12 * v, "square", undefined, 190); nota(300, t + 0.06, 0.32, 0.08 * v, "triangle", undefined, 950); }
+  if (name === "rebota") { nota(520, t, 0.09, 0.14 * v, "triangle", undefined, 760); nota(780, t + 0.05, 0.1, 0.09 * v, "sine", undefined, 540); }
   if (name === "cae") { nota(120, t, 0.16, 0.24 * v, "sine", undefined, 55); soplo(t, 0.14, 0.2 * v, 900, 260); }
   if (name === "brinca") { nota(330, t, 0.24, 0.13 * v, "square", undefined, 900); soplo(t, 0.2, 0.12 * v, 700, 2400); }
   if (name === "planta") { nota(140, t, 0.13, 0.26 * v, "sine", undefined, 60); up([81, 88], 0.05, 0.16, 0.1, "square"); }

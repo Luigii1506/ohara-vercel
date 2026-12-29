@@ -7,7 +7,7 @@ import { NameDrawer, type NameTarget } from "@/components/juegos/studio/NameDraw
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { useSalaBoard } from "@/components/juegos/studio/useSalaBoard";
 import { StudioBadge, StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton } from "@/components/studio/ui";
-import { GAMES, SEAT_COLORS, testName, type GameKey } from "@/lib/chests/rules";
+import { GAMES, seatColor, testName, type GameKey } from "@/lib/chests/rules";
 
 const linkOf = (href: string) => `${window.location.origin}${href}`;
 
@@ -46,7 +46,7 @@ export function TestMesa({ game }: { game: GameKey }) {
                     </div>
                   )}
                   <span className="flex max-w-full items-center gap-1.5 text-[13px] font-medium text-st-ink">
-                    <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SEAT_COLORS[seat.color] }} />
+                    <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: seatColor(seat) }} />
                     <span className="truncate">{seat.name}</span>
                   </span>
                   <StudioBadge tone={seat.ready ? "success" : seat.away ? "warning" : "neutral"}>{seat.ready ? "Adentro" : seat.away ? "Se salió" : "No ha entrado"}</StudioBadge>

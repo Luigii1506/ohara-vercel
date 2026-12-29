@@ -8,7 +8,8 @@ import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
 import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, readOwn, tableHref, type GameLevel } from "@/lib/chests/rules";
 import { createTable, personOf, syncSala } from "@/lib/chests/sala";
-import { cancelTable, dropFree, freePlay, pauseTable, readSeats, reseat, seatOf, startTable, tidy, type Seat } from "@/lib/chests/tables";
+import { cancelTable, dropFree, freePlay, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
+import { teamsOf, turnTeams } from "@/lib/chests/teams";
 import { ensureCustomers } from "@/lib/customers";
 import { shortLabelName } from "@/lib/live-stream/orderLabel";
 
@@ -103,6 +104,11 @@ export async function startGuestRoom(host: Host, id: unknown) {
   await startTable((await own(host, id)).id);
   await syncSala();
 }
+/** «Cambiar parejas»: otra forma de armarlas (solo en los juegos de 2 contra 2). */
+export async function swapGuests(host: Host, id: unknown) {
+  const table = await waiting((await own(host, id)).id);
+  await reseat(table, turnTeams(readSeats(table.seats), table.size));
+}
 export const pauseGuestRoom = async (host: Host, id: unknown, stop: boolean) => pauseTable((await own(host, id)).id, stop);
 /** Cancelarla, terminarla a media partida o, si ya se jugó, quitarla de la vista. */
 export async function closeGuestRoom(host: Host, id: unknown) {
@@ -140,6 +146,7 @@ export async function guestRoom(host: Host) {
   const room = state && state !== "down" ? state : null;
   const own = readSeats(table.seats).find((s) => s.customerId === me.id);
   const obs = running ? await obsOf(table.id) : null;
+  const teams = teamsOf(game, readSeats(table.seats));
   return {
     ...base,
     room: {
@@ -164,13 +171,14 @@ export async function guestRoom(host: Host) {
             name: s.name,
             avatarUrl: s.avatarUrl,
             color: s.color,
+            team: teams[i],
             me: id === me.id,
             /** Con el juego abierto · se salió un momento · en /juegos, a punto de entrar · todavía no llega. */
             state: there?.here ? ("ready" as const) : there?.taken ? ("away" as const) : presence?.here.has(id) ? ("inside" as const) : ("none" as const),
             place: s.place,
           };
         })
-        .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || a.color - b.color),
+        .sort((a, b) => (a.place ?? 9) - (b.place ?? 9) || (a.team ?? 0) - (b.team ?? 0) || a.color - b.color),
     },
   };
 }

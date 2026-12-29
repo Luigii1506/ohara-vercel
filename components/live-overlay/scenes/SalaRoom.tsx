@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
-import { GAMES, SALA_SCENE_ID, SALA_URL, SEAT_COLORS, isTableGame, readSalaOnAir, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
+import { GAMES, SALA_SCENE_ID, SALA_URL, isTableGame, readSalaOnAir, seatColor, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 
 /**
@@ -84,7 +84,7 @@ export default function SalaRoomScene({ scenes, hidden, className, onShowing }: 
           const seat = room.seats.find((s) => s.color === color);
           return (
             <li key={color} style={{ display: "flex", alignItems: "center", gap: wide ? 8 : 10, height: wide ? 50 : SEAT_H }}>
-              {seat ? <Photo who={seat} size={32} ring={mesa ? SEAT_COLORS[color] : PALM.ink} dim={seat.here !== "here"} /> : <span style={{ width: 32, height: 32, borderRadius: 999, border: `3px dashed ${GRAY}`, flexShrink: 0 }} />}
+              {seat ? <Photo who={seat} size={32} ring={mesa ? seatColor(seat) : PALM.ink} dim={seat.here !== "here"} /> : <span style={{ width: 32, height: 32, borderRadius: 999, border: `3px dashed ${GRAY}`, flexShrink: 0 }} />}
               <div style={wide ? { minWidth: 0 } : { display: "contents" }}>
                 <Name text={seat ? `@${seat.name}` : room.open ? "Lugar libre" : "Por elegir"} size={wide ? 21 : 25} width={wide ? 191 : 326} color={seat ? PALM.ink : GRAY} />
                 {seat ? (

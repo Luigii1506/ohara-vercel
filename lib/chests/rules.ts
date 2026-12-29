@@ -9,8 +9,8 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "coliseo" | "espadas" | "devuelvela" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "plaga" | "coliseo" | "espadas" | "devuelvela" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "plaga" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number } }> = {
@@ -110,6 +110,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} de tesoro`, en: `${n.toLocaleString("en-US")} treasure` }),
     table: { min: 2, max: 4 },
   },
+  plaga: {
+    name: { es: "La plaga de Queen", en: "Queen's Plague" },
+    hint: { es: "Uno trae la plaga y contagia a quien toca. Corre, y empuja a otro para salvarte. A quien contagian también persigue. Son 4 rondas y a todos les toca una vez.", en: "Someone has the plague and infects whoever they touch. Run, and push someone else to save yourself. Once you're infected, you chase too. 4 rounds, and everyone gets the plague once." },
+    goal: { es: "Se juega entre 4 y 8 personas del live en el concierto de Queen. Gana quien junte más puntos: 1 por cada persona que cae antes que tú y 2 por cada una que contagias.", en: "4 to 8 people from the live play at Queen's concert. Most points wins: 1 for each person who falls before you and 2 for each one you infect." },
+    cover: "/juegos/plaga/portada.webp",
+    score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
+    table: { min: 4, max: 8 },
+  },
   coliseo: {
     name: { es: "Duelo en el Coliseo", en: "Colosseum Duel" },
     hint: { es: "Piedra, papel o tijera en el Coliseo Corrida. Primero todos ven tu mano: ¡engaña! Luego se cubre de haki y todavía puedes cambiar en secreto.", en: "Rock, paper, scissors at the Corrida Colosseum. First everyone sees your hand: bluff! Then haki covers it and you can still switch in secret." },
@@ -165,7 +173,9 @@ export const sizesOf = (game: GameKey) => {
 export type GameBerries = Record<GameKey, number[]>;
 export const MAX_BERRIES = 1000;
 const BY_PLACE = [50, 25, 15, 10];
-const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], tren: [50], cofres: [10, 50] };
+/** Los de más de 4 personas: del 5.º en adelante, por haber jugado. */
+const BY_PLACE_8 = [...BY_PLACE, 5, 5, 5, 5];
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, plaga: BY_PLACE_8, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
 const readAmounts = (game: GameKey, raw: unknown) =>
@@ -177,7 +187,7 @@ export function readBerries(raw: unknown): GameBerries {
   const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const saved = all.v === BERRIES_V ? all : {};
   const read = (game: GameKey) => readAmounts(game, saved[game]);
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), plaga: read("plaga"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
 export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
@@ -276,6 +286,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Isla más grande y Foxy dispara su rayo lento a donde estás parado (avisa con un círculo)." },
     { value: 4, label: "Extremo", hint: "Robar es rapidísimo, hay rayos de Foxy y cruzan animales que te tumban." },
   ],
+  plaga: [
+    { value: 1, label: "Fácil", hint: "Los sanos corren un poco más que los infectados y caen dos medicinas por ronda." },
+    { value: 2, label: "Normal", hint: "Todos corren igual. Cae una medicina por ronda." },
+    { value: 3, label: "Difícil", hint: "Los infectados corren más, hay más hielo estorbando y la pista se cierra más." },
+    { value: 4, label: "Extremo", hint: "La pista está congelada y todos se resbalan. Casi no caen medicinas." },
+  ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
     { value: 2, label: "Normal", hint: "5 segundos para elegir a la vista y 3 tapados." },
@@ -302,7 +318,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, coliseo: 2, espadas: 2, devuelvela: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, plaga: 2, coliseo: 2, espadas: 2, devuelvela: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -494,6 +510,7 @@ export function readOptions(raw: unknown): GameOptions {
     kaido: isLevelOf("kaido", saved.kaido) ? saved.kaido : DEFAULT_LEVELS.kaido,
     caceria: isLevelOf("caceria", saved.caceria) ? saved.caceria : DEFAULT_LEVELS.caceria,
     saqueo: isLevelOf("saqueo", saved.saqueo) ? saved.saqueo : DEFAULT_LEVELS.saqueo,
+    plaga: isLevelOf("plaga", saved.plaga) ? saved.plaga : DEFAULT_LEVELS.plaga,
     coliseo: isLevelOf("coliseo", saved.coliseo) ? saved.coliseo : DEFAULT_LEVELS.coliseo,
     espadas: isLevelOf("espadas", saved.espadas) ? saved.espadas : DEFAULT_LEVELS.espadas,
     devuelvela: isLevelOf("devuelvela", saved.devuelvela) ? saved.devuelvela : DEFAULT_LEVELS.devuelvela,
@@ -515,6 +532,7 @@ export function readOptions(raw: unknown): GameOptions {
       kaido: readKamikaze("kaido", kamikaze.kaido),
       caceria: readKamikaze("caceria", kamikaze.caceria),
       saqueo: readKamikaze("saqueo", kamikaze.saqueo),
+      plaga: readKamikaze("plaga", kamikaze.plaga),
     },
     tren: { mode: tren.mode === "libre" ? "libre" : "clasico", libre: LIBRE_LEVELS.some((l) => l.value === tren.libre) ? (tren.libre as GameLevel) : 2 },
     carta: { cartas: carta.cartas === 1 || carta.cartas === 3 ? carta.cartas : 2 },
@@ -583,7 +601,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
   };
 }
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
-export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"] as const;
+export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8", "#e08a00", "#e0559a", "#0f9ea3", "#4c4a5c"] as const;
 /** Cómo se llama un lugar de la mesa de prueba mientras no se elija a nadie. */
 export const testName = (color: number) => `Jugador ${color + 1}`;
 

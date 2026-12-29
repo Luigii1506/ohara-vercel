@@ -4,7 +4,7 @@ import { isReactionLog, readReactions, type ReactionReport } from "@/lib/chests/
 import { isTapLog, readTaps, type TapReport, type TapVerdict } from "@/lib/chests/taps";
 import { readSeats } from "@/lib/chests/tables";
 
-type Row<R> = { key: string; customerId: number | null; name: string; avatarUrl: string | null; color: number | null; score: number; place: number | null; at: string; report: R };
+type Row<R> = { key: string; /** De qué mesa: así se encuentra contra quién jugó. */ table: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number | null; score: number; place: number | null; at: string; report: R };
 export type TapRow = Row<TapReport>;
 export type ReactionRow = Row<ReactionReport>;
 
@@ -15,13 +15,13 @@ const ORDER = { maquina: 0, revisar: 1, normal: 2, poco: 3 } as const;
 async function board<R extends { verdict: TapVerdict }>(game: "domino" | "espadas", live: string | null, read: (log: unknown) => R | null) {
   const { lives, liveId } = await livesOf(live, game);
   const [plays, tables] = await Promise.all([
-    prisma.chestPlay.findMany({ where: { game, voidedAt: null, liveId, status: "DONE" }, orderBy: { id: "desc" }, take: 300, select: { id: true, customerId: true, name: true, keys: true, place: true, endedAt: true, createdAt: true, log: true } }),
+    prisma.chestPlay.findMany({ where: { game, voidedAt: null, liveId, status: "DONE" }, orderBy: { id: "desc" }, take: 300, select: { id: true, tableId: true, customerId: true, name: true, keys: true, place: true, endedAt: true, createdAt: true, log: true } }),
     prisma.gameTable.findMany({ where: { game, test: true, status: "DONE" }, orderBy: { id: "desc" }, take: TESTS, select: { id: true, endedAt: true, createdAt: true, seats: true } }),
   ]);
   const faces = new Map((await prisma.customer.findMany({ where: { id: { in: Array.from(new Set(plays.map((p) => p.customerId))) } }, select: { id: true, avatarUrl: true } })).map((c) => [c.id, c.avatarUrl]));
   const rows = plays.flatMap((p): Row<R>[] => {
     const report = read(p.log);
-    return report ? [{ key: `p${p.id}`, customerId: p.customerId, name: p.name, avatarUrl: faces.get(p.customerId) ?? null, color: null, score: p.keys, place: p.place, at: (p.endedAt ?? p.createdAt).toISOString(), report }] : [];
+    return report ? [{ key: `p${p.id}`, table: p.tableId, customerId: p.customerId, name: p.name, avatarUrl: faces.get(p.customerId) ?? null, color: null, score: p.keys, place: p.place, at: (p.endedAt ?? p.createdAt).toISOString(), report }] : [];
   });
   return {
     lives,
@@ -33,7 +33,7 @@ async function board<R extends { verdict: TapVerdict }>(game: "domino" | "espada
     tests: tables.flatMap((t) =>
       readSeats(t.seats).flatMap((s): Row<R>[] => {
         const report = read(s.taps);
-        return report ? [{ key: `t${t.id}-${s.color}`, customerId: null, name: s.name, avatarUrl: s.avatarUrl, color: s.color, score: s.score, place: s.place, at: (t.endedAt ?? t.createdAt).toISOString(), report }] : [];
+        return report ? [{ key: `t${t.id}-${s.color}`, table: t.id, customerId: null, name: s.name, avatarUrl: s.avatarUrl, color: s.color, score: s.score, place: s.place, at: (t.endedAt ?? t.createdAt).toISOString(), report }] : [];
       }),
     ),
   };

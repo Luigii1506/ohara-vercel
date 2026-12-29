@@ -218,6 +218,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien haga más estatuas</b> cuando le toque ser Hancock; si empatan, quien usó menos miradas. <b className="font-semibold text-st-text">Si siguen empatados en primer lugar:</b> la verdadera Hancock voltea al azar y gana quien no se haga de piedra. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los de piedra regresan en el siguiente turno. Quien no toca nada cuenta como piedra. Con 2 personas, cada quien es Hancock dos veces. No tiene kamikaze.
                   </p>
                 </>
+              ) : game === "plaga" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 4 a 8 personas en el concierto de Queen. En cada ronda uno o dos empiezan con la plaga, y a quien tocan también persigue. Los sanos corren y pueden empujar a otro para salvarse; los infectados pueden lanzarse. La pista se va congelando y cada vez hay menos lugar. A veces cae una medicina: cura a quien la agarra, o protege una vez a quien está sano. Son 4 rondas de 35 segundos, unos 3 minutos en total, y a todos les toca una vez empezar infectado.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que cae antes que tú y 2 por cada una que contagias. <b className="font-semibold text-st-text">Nadie queda fuera:</b> al contagiado le toca perseguir, y con el kamikaze los dos regresan en la siguiente ronda. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> los demás los persiguen y gana el último que siga sano.
+                  </p>
+                </>
               ) : game === "caceria" ? (
                 <>
                   {start}
@@ -373,7 +383,7 @@ export function RulesView({ game }: { game: GameKey }) {
             <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{isTableGame(game) ? `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : "tres que juegan solos"}. No guarda nada.` : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}. No guarda nada.` : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>

@@ -3,6 +3,7 @@
 //   tipo "pieza"  = un modelo aparte (Meshy) que se pega a un hueso con pieza.js (pelo, armas).
 //   tipo "codigo" = hecha con código en motor/ropa-codigo.js (sombreros, pelo, collares): no se baja nada.
 //   `malla` + `tono` = una malla de ohara-avatar.glb con otro nombre y otro color (el saco de Sabo es la capa blanca teñida de azul).
+//     `tono: "jugador"` = del color de quien juega (la chaqueta de los samuráis).
 //     `partes` = varias piezas de código, cada una en su hueso (los brazaletes) · `lunares` / `rayas` = la tela lleva círculos o rayas de ese color.
 //   tipo "dibujo" = se pinta sobre la cara (cicatrices, maquillaje, barba): `dibuja(g, on, cara)` con on(x, y) de la cara (−1…1, y hacia arriba).
 // Una ranura lleva UNA pieza a la vez. Lo de los juegos (el malo, los jugadores) y el perfil usan los mismos ids.
@@ -320,6 +321,31 @@ export const PIEZAS = [
   { id: "pintor_boina", ranura: "cabeza", es: "Boina de pintor", en: "Painter's beret", tipo: "codigo", hueso: "head" },
   { id: "pintor_overol", ranura: "abrigo", es: "Overol manchado", en: "Paint-splashed overalls", tipo: "codigo", hueso: "chest" },
   P("pintor_pantalon", "piernas", "Pantalón de pintor", "Painter's pants", { malla: "buggy_pantalon", tono: "#ffedd0" }),
+  // Queen
+  { id: "pelo_queen", ranura: "pelo", es: "Trenza rubia larguísima", en: "Very long blond braid", tipo: "codigo", hueso: "head" },
+  { id: "queen_lentes", ranura: "nariz", es: "Lentes oscuros de Queen", en: "Queen's sunglasses", tipo: "codigo", hueso: "head" },
+  { id: "queen_bigote", ranura: "cuello", es: "Bigote y puro", en: "Mustache and cigar", tipo: "codigo", hueso: "head" },
+  { id: "queen_tirantes", ranura: "torso", es: "Tirantes con calavera", en: "Skull suspenders", tipo: "codigo", hueso: "chest" },
+  { id: "queen_brazo", ranura: "abrigo", es: "Brazo de máquina", en: "Mechanical arm", tipo: "codigo", hueso: "foreL" },
+  P("queen_pantalon", "piernas", "Pantalón bombacho morado", "Purple baggy pants", { malla: "buggy_pantalon", tono: "#54407c" }),
+  // Samuráis de Wano (La plaga de Queen): el sombrero y la chaqueta son del color de quien juega
+  { id: "samurai_kasa", ranura: "cabeza", es: "Sombrero de samurái", en: "Samurai hat", tipo: "codigo", hueso: "head" },
+  { id: "pelo_samurai", ranura: "pelo", es: "Pelo negro con colita", en: "Black hair with ponytail", tipo: "codigo", hueso: "head" },
+  P("samurai_haori", "abrigo", "Chaqueta de samurái", "Samurai jacket", { malla: "garp_capa", tono: "jugador" }),
+  // Con la plaga: cuernos de hielo y ojos rojos
+  { id: "plaga_cuernos", ranura: "orejas", es: "Cuernos de hielo", en: "Ice horns", tipo: "codigo", hueso: "head" },
+  {
+    id: "plaga_cara", ranura: "cara", es: "Ojos rojos de la plaga", en: "Red plague eyes", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }, oval = (x, y, rx, ry) => path(Array.from({ length: 41 }, (_, i) => [x + Math.cos((i / 40) * 6.2832) * rx, y + Math.sin((i / 40) * 6.2832) * ry])); g.lineCap = g.lineJoin = "round"; const abre = cara !== "blink" && cara !== "happy" && cara !== "ouch" && cara !== "cry";
+      for (const s of [-1, 1]) {
+        if (abre) { oval(s * 0.44, 0.09, 0.2, 0.26); g.fillStyle = "#fff"; g.fill(); g.save(); oval(s * 0.44, 0.09, 0.2, 0.26); g.clip(); oval(s * 0.42, 0.06, 0.135, 0.18); g.fillStyle = "#ff1f3a"; g.fill(); oval(s * 0.42, 0.06, 0.05, 0.075); g.fillStyle = "#5a0012"; g.fill(); path([[s * 0.12, 0.2], [s * 0.72, 0.42], [s * 0.72, 0.6], [s * 0.12, 0.6]]); g.closePath(); g.fillStyle = "#7fb6e0"; g.fill(); g.restore(); oval(s * 0.44, 0.09, 0.2, 0.26); g.strokeStyle = ink; g.lineWidth = 8; g.stroke(); }
+        path([[s * 0.16, 0.24], [s * 0.42, 0.37], [s * 0.7, 0.5]]); g.strokeStyle = "#1d3f78"; g.lineWidth = 15; g.stroke();
+        path([[s * 0.52, -0.2], [s * 0.6, -0.12], [s * 0.68, -0.2]]); g.strokeStyle = "#ffffff"; g.lineWidth = 6; g.stroke(); path([[s * 0.6, -0.12], [s * 0.6, -0.32]]); g.stroke(); // escarcha en los cachetes
+      }
+      if (cara === "ouch" || cara === "cry") return; oval(0, -0.42, 0.26, 0.17); g.fillStyle = "#5a0f2c"; g.fill(); g.save(); oval(0, -0.42, 0.26, 0.17); g.clip(); for (const x of [-0.19, -0.065, 0.065, 0.19]) { path([[x - 0.065, -0.22], [x + 0.065, -0.22], [x, -0.42]]); g.closePath(); g.fillStyle = "#fff"; g.fill(); path([[x - 0.02, -0.62], [x + 0.1, -0.62], [x + 0.04, -0.46]]); g.closePath(); g.fill(); } g.restore(); oval(0, -0.42, 0.26, 0.17); g.strokeStyle = ink; g.lineWidth = 8; g.stroke();
+    },
+  },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -356,6 +382,9 @@ export const TRAJES = {
   kuja: { es: "Guerrera Kuja", en: "Kuja warrior", ropa: ["pelo_kuja", "kuja_tocado", "flechazo", "luffy_chaleco", "kuja_falda", "luffy_sandalias"] },
   goldenweek: { es: "Miss Goldenweek", en: "Miss Goldenweek", ropa: ["pelo_semana", "semana_sombrero", "semana_cara", "buggy_camisa", "semana_camisa", "semana_falda", "semana_pincel", "zapatos_cafes"] }, // con las rayas en naranja (color #ff9a3d)
   pintor: { es: "Pintor de Little Garden", en: "Little Garden painter", ropa: ["pelo_pintor", "pintor_boina", "buggy_camisa", "pintor_overol", "pintor_pantalon", "zapatos_cafes"] },
+  queen: { es: "Queen", en: "Queen", ropa: ["pelo_queen", "queen_lentes", "queen_bigote", "queen_tirantes", "queen_brazo", "faja_roja", "queen_pantalon", "botas_negras"] },
+  samurai: { es: "Samurái de Wano", en: "Wano samurai", ropa: ["samurai_kasa", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
+  plaga: { es: "Con la plaga", en: "Plagued", ropa: ["plaga_cuernos", "plaga_cara", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

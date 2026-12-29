@@ -46,6 +46,7 @@ export default function SalaRoomScene({ scenes, hidden, className, onShowing }: 
   const mesa = isTableGame(room.game);
   const here = room.seats.filter((s) => s.here === "here").length;
   // Con menos lugares caben más nombres abajo.
+  const wide = room.size > 4; // de 5 a 8 lugares van en dos columnas
   const rows = room.size > 3 ? 3 : room.size > 2 ? 4 : 5;
   const both = room.waitingCount > 0 && room.missingCount > 0;
   return (
@@ -78,18 +79,20 @@ export default function SalaRoomScene({ scenes, hidden, className, onShowing }: 
           {here >= room.size ? "¡Completa!" : room.size - here === 1 ? "Falta 1" : `Faltan ${room.size - here}`}
         </div>
       </div>
-      <ul style={{ margin: 0, padding: "4px 14px", listStyle: "none" }}>
+      <ul style={{ margin: 0, padding: "4px 14px", listStyle: "none", ...(wide ? { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 14 } : null) }}>
         {Array.from({ length: room.size }, (_, color) => {
           const seat = room.seats.find((s) => s.color === color);
           return (
-            <li key={color} style={{ display: "flex", alignItems: "center", gap: 10, height: SEAT_H }}>
+            <li key={color} style={{ display: "flex", alignItems: "center", gap: wide ? 8 : 10, height: wide ? 50 : SEAT_H }}>
               {seat ? <Photo who={seat} size={32} ring={mesa ? SEAT_COLORS[color] : PALM.ink} dim={seat.here !== "here"} /> : <span style={{ width: 32, height: 32, borderRadius: 999, border: `3px dashed ${GRAY}`, flexShrink: 0 }} />}
-              <Name text={seat ? `@${seat.name}` : room.open ? "Lugar libre" : "Por elegir"} size={25} width={326} color={seat ? PALM.ink : GRAY} />
-              {seat ? (
-                <span style={{ marginLeft: "auto", flexShrink: 0, fontSize: 18, lineHeight: 1, padding: "6px 10px 7px", borderRadius: 9, background: seat.here === "here" ? PALM.lime : PALM.ink, color: seat.here === "here" ? PALM.ink : PALM.white }}>
-                  {seat.here === "here" ? "Adentro" : seat.here ? "Se salió" : "Falta"}
-                </span>
-              ) : null}
+              <div style={wide ? { minWidth: 0 } : { display: "contents" }}>
+                <Name text={seat ? `@${seat.name}` : room.open ? "Lugar libre" : "Por elegir"} size={wide ? 21 : 25} width={wide ? 191 : 326} color={seat ? PALM.ink : GRAY} />
+                {seat ? (
+                  <span style={{ marginLeft: wide ? 0 : "auto", display: "inline-block", flexShrink: 0, fontSize: wide ? 14 : 18, lineHeight: 1, padding: wide ? "3px 7px 4px" : "6px 10px 7px", borderRadius: wide ? 7 : 9, verticalAlign: "top", background: seat.here === "here" ? PALM.lime : PALM.ink, color: seat.here === "here" ? PALM.ink : PALM.white }}>
+                    {seat.here === "here" ? "Adentro" : seat.here ? "Se salió" : "Falta"}
+                  </span>
+                ) : null}
+              </div>
             </li>
           );
         })}

@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import * as R from "./nieve-reglas.js";
 import * as audio from "./nieve-audio.js";
-import { crearBot } from "./nieve-bot.js";
+import { crearBot, crearBots } from "./nieve-bot.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
@@ -387,11 +387,11 @@ function demo() {
   if (HASH.has("espera")) { m.seats.at(-1).here = false; real = hora; sala = { jugada() {}, ahora: hora, salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Math.round(hora()) + 300 - (HASH.has("ya") ? R.INTRO : 0), { level }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: copia(R.view(s)), places: R.places(s) }; luego(() => estado(x)); }, entraJ = (i, d) => { if (m.pausedAt || !R.move(s, i, d, Math.round(hora()))) return; const bit = R.ligero(s, i, d); if (bit) { const c = copia(bit); luego(() => pedacito(c)); } else send(); }; globalThis.__s = s;
   if (HASH.has("primero")) { const k = Number(HASH.get("primero")) - 1; s.orden = s.orden.filter((i) => i !== k); s.orden.unshift(k); if (names.length < 4) s.orden.splice(names.length, 0, k); s.h = k; }
-  const bots = s.players.map((_, i) => (i === own && !SOLO ? null : crearBot(i, [0.6, 0.65, 0.5, 0.4][i]))), qs = s.players.map(() => 0); real = () => m.pausedAt ?? hora(); sala = { jugada: (d) => luego(() => entraJ(own, d)), ahora: hora, salir() {} };
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO)); real = () => m.pausedAt ?? hora(); sala = { jugada: (d) => luego(() => entraJ(own, d)), ahora: hora, salir() {} };
   globalThis.__pausa = () => { if (m.pausedAt) { R.resume(s, Math.round(hora()), m.pausedAt); m.pausedAt = null; } else m.pausedAt = Math.round(hora()); send(); }; globalThis.__manda = send;
   setInterval(() => {
     if (m.pausedAt) return; const t = Math.round(hora()); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; } if (any) send();
-    if (s.phase === "play" && s.corta === null && t >= s.wait) { const v = structuredClone(R.view(s)); R.cuenta(v, t); bots.forEach((b, i) => { const d = b?.(v, t); if (d) entraJ(i, { q: ++qs[i], t, ...d }); }); }
+    solos(s, t, entraJ);
   }, 16);
   estado({ ...m, status: "playing", view: copia(R.view(s)) });
 }

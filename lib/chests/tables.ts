@@ -26,10 +26,10 @@ import { notifyTurn } from "@/lib/push/gameTurn";
  * Cancelar una mesa, o terminarla a media partida, no le cuesta nada a nadie. Ya empezada nadie cambia de lugar.
  */
 
-export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
+export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Juega una computadora (solo en la sala privada): no tiene partida ni cliente. */ bot?: true; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
 export const readSeats = (value: Prisma.JsonValue) => (Array.isArray(value) ? (value as unknown as Seat[]) : []);
 export const json = (value: unknown) => value as Prisma.InputJsonValue;
-const roomSeats = (seats: Seat[]) => seats.map((s) => ({ k: s.k, name: s.name, avatar: s.avatarUrl, color: s.color }));
+const roomSeats = (seats: Seat[]) => seats.map((s) => ({ k: s.k, name: s.name, avatar: s.avatarUrl, color: s.color, ...(s.bot ? { bot: true as const } : {}) }));
 export const newKey = () => randomBytes(9).toString("base64url");
 /** Una sala que se perdió (Cloudflare se quedó sin ella) no deja las fichas atoradas. */
 const STUCK_MS = 10 * 60_000;
@@ -160,9 +160,10 @@ export async function waiting(id: unknown) {
 
 /** Cambia los lugares de una mesa que espera: guarda aquí y en la sala. */
 export async function reseat(table: GameTable, seats: Seat[], skipped = table.skipped) {
-  const before = readSeats(table.seats);
-  const out = before.filter((s) => !seats.some((x) => x.playId === s.playId));
-  const added = seats.filter((s) => !before.some((x) => x.playId === s.playId));
+  // Las computadoras no apartan ficha.
+  const [before, people] = [readSeats(table.seats), seats].map((all) => all.filter((s) => !s.bot));
+  const out = before.filter((s) => !people.some((x) => x.playId === s.playId));
+  const added = people.filter((s) => !before.some((x) => x.playId === s.playId));
   const saved = await prisma.$transaction(async (tx) => {
     const mine = await tx.gameTable.updateMany({ where: { id: table.id, status: "WAITING", seats: { equals: table.seats as Prisma.InputJsonValue } }, data: { seats: json(seats), skipped } });
     if (!mine.count) throw new ChestError("La mesa cambió justo ahora. Intenta otra vez.");
@@ -300,6 +301,7 @@ export async function beginTable(id: number, present: string[]) {
     // En un juego de una persona, su partida empieza cuando ella toca «Jugar» (startPlay / startTren).
     const solo = isSolo(table);
     for (const seat of seats) {
+      if (seat.bot) continue;
       const used = await tx.chestPlay.updateMany({ where: { id: seat.playId!, tableId: id, status: "READY", voidedAt: null }, data: { liveId, ...(solo ? {} : { status: "PLAYING", startedAt: now, seenAt: now }) } });
       if (!used.count) throw new ChestError(`La compra de @${seat.name} se canceló. Quítalo de la mesa.`);
     }

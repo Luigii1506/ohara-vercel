@@ -6,7 +6,8 @@
  * reglas (GAMES) que también usa el teléfono. La sala le avisa a Ohara cuando empieza (se usan las fichas) y cuando
  * termina (lugares), y no suelta el resultado hasta que Ohara contesta que ya lo guardó.
  *
- *   PUT  /mesa/:key          { id, game, seats: [{ k, name, avatar, color }], seed, hook, options, auto }  arma la mesa o cambia lugares
+ *   PUT  /mesa/:key          { id, game, seats: [{ k, name, avatar, color, bot? }], seed, hook, options, auto }  arma la mesa o cambia lugares;
+ *                            `bot` = ahí juega una computadora, aquí mismo (computadoras.ts): siempre está
  *   POST /mesa/:key/stakes   lo que se gana (Berries por lugar y premios): solo para enseñarlo
  *   POST /mesa/:key/start    { options, auto } empezar con los que ya entraron (mínimo del juego); el dueño manda cuándo, salvo `auto`
  *   POST /mesa/:key/pause    todo se queda quieto · /resume sigue (cuenta 3, 2, 1)
@@ -55,6 +56,7 @@ import * as libro from "../../public/juegos/libro/libro-reglas.js";
 import * as castillo from "../../public/juegos/castillo/castillo-reglas.js";
 import * as puente from "../../public/juegos/puente/puente-reglas.js";
 import { conSacrificio } from "../../public/juegos/motor/sacrificio-reglas.js";
+import { COMPUTADORAS, type Paso } from "./computadoras";
 import { EnVivo, type VivoEnv } from "./vivo";
 export { EnVivo };
 
@@ -89,7 +91,7 @@ interface Rules {
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
 const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, corte: corte as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve» y «La cara de Mr. 2» van sin sacrificio
 
-type Seat = { k: string; name: string; avatar: string | null; color: number };
+type Seat = { k: string; name: string; avatar: string | null; color: number; /** Juega una computadora. */ bot?: true };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
 type Room = {
   /** Lo que se gana, tal cual lo mandó Ohara; la sala no lo usa. */
@@ -128,6 +130,8 @@ const AWAY_MS = 20_000;
 /** Ya jugando, a quien se le va el internet se le guarda su lugar este rato antes de que otro teléfono pueda entrar con su link. */
 const BLIP_MS = 8000;
 const FORGET_MS = 2 * 3600_000;
+/** Cada cuánto piensan las computadoras. */
+const PIENSA_MS = 16;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const sameText = (a: string, b: string) => {
@@ -301,11 +305,14 @@ export class Mesa {
   private despierta: number | null = null;
   /** Cuándo se cerró la última conexión de cada lugar. */
   private gone = new Map<string, number>();
+  /** Las computadoras de esta partida y su reloj. */
+  private compus: { paso: Paso; reloj: ReturnType<typeof setInterval>; /** Tropezaron: vuelven a pensar a esta hora. */ quietas: number } | null = null;
 
   constructor(private ctx: DurableObjectState, private env: Env) {
     ctx.blockConcurrencyWhile(async () => {
       this.room = (await ctx.storage.get<Room>("room")) ?? null;
       this.state = (await ctx.storage.get("state")) ?? null;
+      this.despiertaCompus();
     });
   }
 
@@ -319,7 +326,7 @@ export class Mesa {
   };
   private here(except?: WebSocket) {
     const keys = new Set(this.ctx.getWebSockets().filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN).map(this.keyOf));
-    return this.room!.seats.map((s) => keys.has(s.k));
+    return this.room!.seats.map((s) => s.bot === true || keys.has(s.k));
   }
   private save = () => this.ctx.storage.put({ room: this.room, state: this.state });
 
@@ -351,6 +358,50 @@ export class Mesa {
         // Se fue.
       }
     }
+  }
+  /** Una jugada que no cambia nada más: a todos, solo el pedacito. */
+  private tellBit(bit: unknown) {
+    const text = JSON.stringify({ t: "v", d: bit });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(text);
+      } catch {
+        // Se fue.
+      }
+    }
+  }
+
+  /** Empiezan a jugar, o de nuevo después de una pausa o de que la sala se reinicie: lo que traían planeado ya no es a esa hora. */
+  private despiertaCompus() {
+    if (this.compus) clearInterval(this.compus.reloj);
+    this.compus = null;
+    const room = this.room;
+    if (room?.status !== "playing" || room.pausedAt || !this.state) return;
+    const lugares = room.seats.flatMap((s, i) => (s.bot ? [i] : []));
+    if (lugares.length) this.compus = { paso: COMPUTADORAS[room.game](lugares), reloj: setInterval(() => this.compusJuegan(), PIENSA_MS), quietas: 0 };
+  }
+  private compusJuegan() {
+    if (this.room?.status !== "playing" || this.room.pausedAt || !this.compus) return this.despiertaCompus();
+    const now = Date.now();
+    if (now < this.compus.quietas) return;
+    let camino = false, todo = false;
+    try {
+      this.compus.paso(this.state, now, (seat, data) => {
+        if (!this.rules.move(this.state, seat, data, now)) return false;
+        const bit = this.rules.ligero?.(this.state, seat, data);
+        if (bit) this.tellBit(bit);
+        camino ||= Boolean(bit);
+        todo ||= !bit;
+        return true;
+      });
+    } catch (error) {
+      // La partida de la gente sigue, y ellas vuelven a empezar de cero en un momento.
+      console.error("[computadoras]", this.room.game, error);
+      this.despiertaCompus();
+      if (this.compus) this.compus.quietas = now + 500;
+    }
+    if (todo) this.tellAll();
+    if (todo || camino) void this.schedule(!todo);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -470,7 +521,7 @@ export class Mesa {
     const present = room.seats.filter((s, i) => here[i] || room.came?.[s.k]);
     if (!force && (!room.auto || !here.every(Boolean))) return json({ ok: true });
     if (present.length < this.rules.MIN) return json({ error: `Faltan jugadores: se necesitan ${this.rules.MIN}.` }, 409);
-    if (!here.some(Boolean)) return json({ error: "Todos se salieron un momento. Espera a que regrese alguien." }, 409);
+    if (!room.seats.some((s, i) => here[i] && !s.bot)) return json({ error: "Todos se salieron un momento. Espera a que regrese alguien." }, 409);
     if (body?.options) room.options = body.options;
     room.seats = present;
     room.status = "starting";
@@ -496,6 +547,7 @@ export class Mesa {
       this.state = this.rules.create(room.seats.length, room.seed, Date.now(), { ...(room.options as object | undefined), lugares: room.seats.map((s) => s.color) });
       await this.save();
       await this.schedule();
+      this.despiertaCompus();
     } else if (answer.final || ++room.tries >= 4) {
       room.status = "waiting";
       room.error = answer.error ?? "No se pudo empezar. Intenta otra vez.";
@@ -519,6 +571,7 @@ export class Mesa {
     }
     await this.save();
     if (!stop) await this.schedule();
+    this.despiertaCompus();
     this.tellAll();
     return json({ ok: true });
   }
@@ -608,14 +661,7 @@ export class Mesa {
     if (seat < 0 || !this.rules.move(this.state, seat, msg.d, now)) return;
     const bit = this.rules.ligero?.(this.state, seat, msg.d);
     if (bit) {
-      const text = JSON.stringify({ t: "v", d: bit });
-      for (const other of this.ctx.getWebSockets()) {
-        try {
-          other.send(text);
-        } catch {
-          // Se fue.
-        }
-      }
+      this.tellBit(bit);
       return this.schedule(true); // por donde va ahora puede pisar algo antes
     }
     this.tellAll();

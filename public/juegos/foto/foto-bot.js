@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona.
 import * as R from "./foto-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 /** `listo` 0–1: qué tan rápido reacciona y qué tan bien le atina. `estilo`: "normal" | "quieto" (llega al centro y nunca empuja) | "loco" (empuja sin parar) | "tarde" (espera junto al centro y empuja con el grito).
  *  Regresa `piensa(vista, hora)` → { d, g } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random, estilo = "normal") {
@@ -19,3 +20,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random, estilo = "normal
     const ex = x - me.x, ez = z - me.z, falta = Math.hypot(ex, ez), d = falta < 0.17 ? -1 : R.rumbo(ex, ez); sig = t + 60 + azar() * (200 - listo * 130); if (d === p.d && d === antes) return null; antes = d; return { d };
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.6, 0.65, 0.5, 0.4][i]));

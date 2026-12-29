@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona.
 import * as R from "./castillo-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 /** `listo` 0–1: qué tan rápido reacciona · `maldad` 0–1: 0 = solo construye y se defiende; 1 = se la pasa tirando castillos. Regresa `piensa(vista, hora)` → { d, g } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random, maldad = 0.35) {
   let sig = 0, plan = null, antes = -2, sigue = 0, harto = 0;
@@ -29,3 +30,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random, maldad = 0.35) {
     const l = Math.hypot(dx, dz), d = l < 0.2 ? -1 : R.rumbo(dx, dz); sig = t + 60 + azar() * (220 - listo * 160); if (d === p.d && d === antes) return null; antes = d; return { d };
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.6, 0.65, 0.5, 0.4][i], Math.random, [0.1, 0.55, 0.3, 0.75][i]));

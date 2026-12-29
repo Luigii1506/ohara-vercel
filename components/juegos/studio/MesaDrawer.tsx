@@ -14,7 +14,7 @@ import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, MALDADES, MANTRA_CARDS, MAX_BERRIES, TEAMS, TREN_MODES, berryLabels, hasKamikaze, hasMaldad, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, optionsOfMesa, sizeLabel, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { GAMES, MALDADES, MAX_BERRIES, TEAMS, TREN_MODES, berryLabels, countOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, kamikazeSeconds, levelOf, levelsOf, optionsOfMesa, sizeLabel, type GameKey, type GameLevel, type KamikazeGame, type MesaOwn } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -262,12 +262,7 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
   const kamikaze = hasKamikaze(game) && size > 2 ? options.kamikaze[game] : null;
   const { manual, ...mine } = own;
   const special = level !== null || Object.keys(mine).length > 0;
-  const seconds = hasKamikaze(game) ? (kamikazeMax(game) < 15 ? [3, 5, 7, 9] : [5, 10, 15, 20, 30]) : [];
-  const three = (label: string, value: 1 | 2 | 3, text: (n: number) => string, save: (n: 1 | 2 | 3) => void) => (
-    <Group label={label}>
-      <StudioChips label={label} value={value} onChange={save} options={([1, 2, 3] as const).map((n) => ({ value: n, label: text(n) }))} />
-    </Group>
-  );
+  const count = countOf(game, options);
   return (
     <>
       <Group label="Juego">
@@ -297,22 +292,11 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
         <StudioChips label="Dificultad" value={picked?.value ?? null} onChange={(next) => put({ level: next })} options={levels.map((l) => ({ value: l.value as GameLevel | null, label: l.label }))} />
         {picked ? <p className="text-xs text-st-subtle">{picked.hint}</p> : null}
       </Group>
-      {game === "carta" ? three("Cartas para ganar", options.carta.cartas, String, (cartas) => setOwn({ cartas })) : null}
-      {game === "mantra" ? (
-        <Group label="Cuántas cartas salen">
-          <StudioChips label="Cuántas cartas salen" value={options.mantra.cartas} onChange={(cartas) => setOwn({ cartas })} options={MANTRA_CARDS.map((n) => ({ value: n, label: `${n} cartas` }))} />
+      {count ? (
+        <Group label={count.label}>
+          <StudioChips label={count.label} value={count.value} onChange={(n) => setOwn(count.own(n))} options={count.values.map((n) => ({ value: n, label: String(n) }))} />
         </Group>
       ) : null}
-      {game === "puente" ? three("Puentes para ganar", options.puente.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "kaido" ? three("Robos para ganar", options.kaido.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "mueca" ? three("Cuántas caras", options.mueca.caras, String, (caras) => setOwn({ caras })) : null}
-      {game === "bombas" ? three("Rondas para ganar", options.bombas.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "estampida" ? three("Rondas para ganar", options.estampida.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "coliseo" ? three("Rondas para ganar", options.coliseo.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "espadas" ? three("Rondas para ganar", options.espadas.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "devuelvela" ? three("Puntos para ganar", options.devuelvela.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "manotas" ? three("Rondas para ganar", options.manotas.gana, String, (gana) => setOwn({ gana })) : null}
-      {game === "dice" ? three("Corazones", options.dice.lives, String, (lives) => setOwn({ lives })) : null}
       {kamikaze ? (
         <div className="flex flex-col gap-2.5">
           <Switch label="Kamikaze" hint={kamikaze.on ? "El botón «Sacrificio» se prende a los:" : "Sin botón de «Sacrificio»."} checked={kamikaze.on} onChange={(on) => setOwn({ kamikaze: { ...kamikaze, on } })} />
@@ -321,7 +305,7 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
               label="A los cuántos segundos"
               value={kamikaze.sec}
               onChange={(sec) => setOwn({ kamikaze: { on: true, sec } })}
-              options={(seconds.includes(kamikaze.sec) ? seconds : [...seconds, kamikaze.sec].sort((a, b) => a - b)).map((n) => ({ value: n, label: `${n} s` }))}
+              options={kamikazeSeconds(game as KamikazeGame, kamikaze.sec).map((n) => ({ value: n, label: `${n} s` }))}
             />
           ) : null}
         </div>

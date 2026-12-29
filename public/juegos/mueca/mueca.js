@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import * as R from "./mueca-reglas.js";
 import * as audio from "./mueca-audio.js";
-import { crearBot, crearTravieso } from "./mueca-bot.js";
+import { crearBots } from "./mueca-bot.js";
 import { CABEZAS, crearCabeza } from "./hule.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
@@ -419,12 +419,11 @@ function demo() {
   const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, caras = Number(HASH.get("n")) || 3, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto").split(","), m = { t: "s", me: own, status: "waiting", error: null, places: null, maldad: malDePrueba(), stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300 - (HASH.has("ya") ? R.INTRO : 0), { level, caras, maldad: m.maldad }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); }; globalThis.__s = s;
-  const mano = [0.86, 0.72, 0.5, 0.3], traviesos = m.maldad ? names.map((_, i) => crearTravieso(i, mano[i % 4], [0.5, 0.7, 0.35, 1][i % 4])) : [], va = names.map(() => 0), bots = names.map((_, i) => crearBot(mano[i % 4])), hizo = names.map(() => 0); sala = { jugada: (d) => { const x = JSON.parse(JSON.stringify(d)); luego(() => { if (R.move(s, own, x, Date.now())) { const l = R.ligero(s, own, x); if (l) luego(() => ligero(l)); else send(); } }); }, ahora: () => Date.now(), salir() {} };
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO)), entra = (i, d) => { const x = JSON.parse(JSON.stringify(d)); if (!R.move(s, i, x, Date.now())) return false; const l = R.ligero(s, i, x); if (l) { const y = JSON.parse(JSON.stringify(l)); luego(() => ligero(y)); } else send(); return true; }; sala = { jugada: (d) => { const x = JSON.parse(JSON.stringify(d)); luego(() => entra(own, x)); }, ahora: () => Date.now(), salir() {} };
   const nace = Date.now(); let anda = false; arranca = () => { if (anda) return; anda = true; R.resume(s, Date.now(), nace); send(); }; // empieza cuando ya cargó todo
   setInterval(() => {
     if (globalThis.__alto || !anda) return; const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.phase === "jala") s.players.forEach((p, i) => { if ((i === own && !SOLO) || !p.juega || p.f) return; if (t >= s.until) return void (any = R.move(s, i, { d: p.d, f: 1 }, t) || any); if (t - hizo[i] < 130) return; hizo[i] = t; if (s.maldad) { const x = traviesos[i](s, t); if (x?.c) x.n = ++va[i]; if (x && R.move(s, i, x, t)) { const l = R.ligero(s, i, x); if (l) { const y = JSON.parse(JSON.stringify(l)); luego(() => ligero(y)); } else any = true; } return; } const d = bots[i](t, s.t, s.at, s.until); if (d.join() !== p.d.join() && R.move(s, i, { d }, t)) { const l = JSON.parse(JSON.stringify(R.ligero(s, i, { d }))); luego(() => ligero(l)); } });
-    if (any) send();
+    if (any) send(); solos(s, t, entra);
   }, 16);
   estado({ ...m, status: "playing", view: JSON.parse(JSON.stringify(R.view(s))) });
 }

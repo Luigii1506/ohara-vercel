@@ -15,6 +15,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./cuerda-bot.js";
 import { crearMundo, HY, L } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
@@ -287,17 +288,11 @@ const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
-  const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return (u - 3) / 0.707; }, error = [55, 62, 78, 95], ids = [0, 0, 0, 0], plan = s.players.map(() => new Map()), soltar = [];
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.phase === "play") s.players.forEach((p, i) => {
-      if ((i === own && !HASH.has("solo")) || !p.in || p.out !== null) return;
-      for (const q of s.vueltas) { const key = `${q.n}:${s.round}:${Boolean(s.sac?.fin)}`; /* tras un sacrificio cambian las horas */ if (q.r || plan[i].has(key)) continue; const prev = s.vueltas.find((x) => x.n === q.n - 1), err = Math.hypot(error[i], prev ? Math.abs(q.d - prev.d) * 0.16 : 0, q.b !== 1 ? 70 : 0) * gauss(), corto = q.d < 950; plan[i].set(key, { at: q.at - (corto ? 200 : 300) + err, h: corto ? 60 + Math.random() * 60 : R.AGARRA }); }
-      for (const x of plan[i].values()) if (!x.done && t >= x.at) { x.done = true; if (R.move(s, i, { j: ++ids[i], a: x.at }, t)) { any = true; soltar.push({ i, j: ids[i], t: x.at + x.h, h: x.h }); } }
-    });
-    for (let k = soltar.length - 1; k >= 0; k--) if (t >= soltar[k].t) { const x = soltar.splice(k, 1)[0]; any = R.move(s, x.i, { j: x.j, h: x.h }, t) || any; }
-    if (sacri.prueba(R, s, t) || any) send();
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (sacri.prueba(R, s, t) || any) send();
   }, 16);
   estado(m); send();
 }

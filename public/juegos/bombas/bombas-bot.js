@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona: el patio, las bombas, los poderes y a los demás.
 import * as R from "./bombas-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 const { W, H, DX, DZ, casilla } = R;
 /** Cuándo arde cada casilla: [desde, hasta] del primer fuego que le toca (Infinity = nunca). Las cadenas también cuentan. */
 function peligro(s, t, extra) {
@@ -39,3 +40,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random) {
     const a = meta && ve.find((q) => q.x === meta.x && q.z === meta.z); if (!a) { meta = null; return di(ir({ n: 0 })); } return di(ir(a));
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.8, 0.6, 0.5, 0.4][i]));

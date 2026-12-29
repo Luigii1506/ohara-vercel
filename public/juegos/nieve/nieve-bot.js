@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona.
 import * as R from "./nieve-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 /** `listo` 0–1: qué tan rápido reacciona, cuántas bolas alcanza a ver, qué tan bien esquiva y qué tan bien le atina. `estilo`: "normal" | "quieto" (parado, avienta derecho) | "loco" (corre y avienta sin ver).
  *  Regresa `piensa(vista, hora)` → { d, h } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random, estilo = "normal") {
@@ -34,3 +35,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random, estilo = "normal
     return di(nd, 1);
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.6, 0.65, 0.5, 0.4][i]));

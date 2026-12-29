@@ -1,0 +1,129 @@
+"use client";
+
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { Chip, FilterToggle } from "@/components/oh";
+import { MALDADES, TREN_MODES, countOf, hasKamikaze, hasMaldad, isTableGame, kamikazeSeconds, levelName, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import type { Lang } from "@/lib/i18n/lang";
+
+/**
+ * Todas las reglas de un juego en la web pública (dueño 2026-12-29: «falta poner todas las opciones de los juegos»), solo para un ADMIN: en «Invitar a
+ * jugar» y en «Jugar contra la computadora». Son las mismas de una mesa en Studio (`MesaDrawer`) y empiezan como están en Juegos → Reglas.
+ */
+export type Rules = { level: GameLevel | null; own: MesaOwn };
+const TREN_EN = { clasico: { label: "Classic", hint: "Pick your track before each crossing; it switches there." }, libre: { label: "Free", hint: "Switch tracks anytime, and jump." } };
+
+/** ¿Trae algo más que la dificultad (y la forma de manejar del tren)? */
+export const hasMoreRules = (game: GameKey, options: GameOptions) => Boolean(countOf(game, options)) || hasKamikaze(game) || hasMaldad(game);
+
+/** Cómo quedó, en un renglón: «Normal · a 2 rondas · con maldad». */
+export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rules, lang: Lang) => {
+  const options = optionsOfMesa(game, base, level, own);
+  const es = lang === "es";
+  return [
+    game === "tren" ? modeName(options.tren.mode, es) : null,
+    levelName(levelOf(game, options), lang),
+    countOf(game, options, lang)?.text,
+    hasMaldad(game) && options.maldad[game] ? (es ? "con maldad" : "with mischief") : null,
+  ]
+    .filter(Boolean)
+    .join("\u00a0· "); // si se parte, el punto se queda arriba
+};
+const modeName = (mode: GameOptions["tren"]["mode"], es: boolean) => (es ? TREN_MODES.find((m) => m.value === mode)!.label : TREN_EN[mode].label);
+
+export function GameRules({ game, base, value, onChange, auto }: { game: GameKey; /** Las de siempre (Studio → Juegos → Reglas). */ base: GameOptions; value: Rules; onChange: (next: Rules) => void; /** Se puede dejar que empiece sola (él no juega: nadie tiene que tocar «Empezar»). */ auto?: boolean }) {
+  const { tx, lang } = useI18n();
+  const { level, own } = value;
+  const options = optionsOfMesa(game, base, level, own);
+  const set = (patch: MesaOwn) => onChange({ level, own: { ...own, ...patch } });
+  const levels = levelsOf(game, options);
+  const now = levelOf(game, options);
+  const count = countOf(game, options, lang);
+  const kamikaze = hasKamikaze(game) ? options.kamikaze[game] : null;
+  const mal = hasMaldad(game) ? MALDADES[game] : null;
+  const starts = auto && isTableGame(game);
+  return (
+    <>
+      {game === "tren" ? (
+        <Pick
+          title={tx("Cómo se maneja", "How it drives")}
+          value={options.tren.mode}
+          options={TREN_MODES.map((m) => ({ value: m.value, label: modeName(m.value, lang === "es") }))}
+          hint={lang === "es" ? TREN_MODES.find((m) => m.value === options.tren.mode)?.hint : TREN_EN[options.tren.mode].hint}
+          onChange={(mode) => set({ mode })}
+        />
+      ) : null}
+      <Pick
+        title={tx("Dificultad", "Difficulty")}
+        value={now}
+        options={levels.map((l) => ({ value: l.value, label: levelName(l.value, lang) }))}
+        hint={lang === "es" ? levels.find((l) => l.value === now)?.hint : undefined}
+        onChange={(next) => onChange({ level: next, own })}
+      />
+      {count ? <Pick title={count.label} value={count.value} options={count.values.map((n) => ({ value: n, label: String(n) }))} onChange={(n) => set(count.own(n))} /> : null}
+      {kamikaze || mal || starts ? (
+        <Group title={tx("Más reglas", "More rules")}>
+          {kamikaze && hasKamikaze(game) ? (
+            <>
+              <FilterToggle
+                checked={kamikaze.on}
+                label={tx("Kamikaze", "Kamikaze")}
+                hint={tx("El botón «Sacrificio»: te llevas a un rival al azar y explotan juntos. Pide 3 personas o más.", "The “Sacrifice” button: grab a random rival and blow up together. Needs 3 or more players.")}
+                onChange={(on) => set({ kamikaze: { ...kamikaze, on } })}
+              />
+              {kamikaze.on ? (
+                <Choices
+                  label={tx("¿A los cuántos segundos se prende?", "How many seconds until it turns on?")}
+                  value={kamikaze.sec}
+                  options={kamikazeSeconds(game, kamikaze.sec).map((n) => ({ value: n, label: `${n} s` }))}
+                  onChange={(sec) => set({ kamikaze: { on: true, sec } })}
+                  visible
+                />
+              ) : null}
+            </>
+          ) : null}
+          {mal && hasMaldad(game) ? (
+            <FilterToggle
+              checked={options.maldad[game]}
+              label={lang === "es" ? `Maldad: ${mal.name.toLowerCase()}` : `Mischief: ${mal.en.name.toLowerCase()}`}
+              hint={lang === "es" ? mal.hint : mal.en.hint}
+              onChange={(maldad) => set({ maldad })}
+            />
+          ) : null}
+          {starts ? <FilterToggle checked={options.dice.auto} label={tx("Empieza sola", "Starts by itself")} hint={tx("En cuanto entren todos, sin tocar «Empezar».", "As soon as everyone’s in, without tapping “Start”.")} onChange={(on) => set({ auto: on })} /> : null}
+        </Group>
+      ) : null}
+    </>
+  );
+}
+
+type Option<T> = { value: T; label: string };
+function Pick<T extends string | number>({ title, value, options, hint, onChange }: { title: string; value: T; options: Option<T>[]; hint?: string; onChange: (next: T) => void }) {
+  return (
+    <Group title={title}>
+      <Choices label={title} value={value} options={options} onChange={onChange} />
+      {hint ? <p className="text-sm text-oh-subtle">{hint}</p> : null}
+    </Group>
+  );
+}
+
+function Choices<T extends string | number>({ label, value, options, onChange, visible }: { label: string; value: T; options: Option<T>[]; onChange: (next: T) => void; /** El nombre se lee arriba de los botones. */ visible?: boolean }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+      {visible ? <span className="w-full text-sm text-oh-subtle">{label}</span> : null}
+      {options.map((o) => (
+        <Chip key={o.value} role="radio" aria-pressed={undefined} aria-checked={o.value === value} active={o.value === value} onClick={() => onChange(o.value)} className="min-w-11 justify-center">
+          {o.label}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+export function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-[15px] font-semibold text-oh-heading">{title}</h3>
+      {children}
+    </section>
+  );
+}

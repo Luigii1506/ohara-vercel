@@ -629,6 +629,8 @@ export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas" | "devuel
 export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2 && game !== "hancock" && game !== "nieve" && game !== "mueca" && !isTeamGame(game);
 /** Dominó dura 10 segundos: a los 5, y nunca después de los 9. El puente también empieza en 5, pero dura más y se puede subir. */
 export const kamikazeMax = (game: KamikazeGame) => (game === "domino" ? 9 : 60);
+/** Los segundos que se ofrecen con un toque, con el que ya tenga. */
+export const kamikazeSeconds = (game: KamikazeGame, now: number) => Array.from(new Set([...(kamikazeMax(game) < 15 ? [3, 5, 7, 9] : [5, 10, 15, 20, 30]), now])).sort((a, b) => a - b);
 const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const sec = Number.isInteger(r.sec) ? (r.sec as number) : game === "domino" || game === "puente" ? 5 : 10;
@@ -640,11 +642,11 @@ const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
  * cada juego. El malo no gana puntos por ser malo.
  */
 export const MALDADES = {
-  puente: { name: "Tú primero", hint: "Si dos están en el mismo cristal, uno puede empujar al otro al de enfrente para que él lo pruebe. Si aguanta, le regaló el avance." },
-  mueca: { name: "Métete a la cara de otro", hint: "Tocas el espejo de un rival y le das un jalón a su cara. Si te toca la mano, te saca y se deshace. Después nadie puede entrar a esa cara por 5 segundos." },
-  kaido: { name: "La piedra", hint: "Un botón para aventarle una piedra a Kaido: se despierta y quien iba caminando sale volando, también quien la aventó. Una cada 8 segundos por persona." },
-  libro: { name: "Empujón", hint: "Un botón para empujar: sirve para sacar a alguien del hoyo justo cuando cae la página." },
-} as const satisfies Partial<Record<GameKey, { name: string; hint: string }>>;
+  puente: { name: "Tú primero", hint: "Si dos están en el mismo cristal, uno puede empujar al otro al de enfrente para que él lo pruebe. Si aguanta, le regaló el avance.", en: { name: "You first", hint: "If two players share a panel, one can shove the other onto the next one to test it. If it holds, that was a free step." } },
+  mueca: { name: "Métete a la cara de otro", hint: "Tocas el espejo de un rival y le das un jalón a su cara. Si te toca la mano, te saca y se deshace. Después nadie puede entrar a esa cara por 5 segundos.", en: { name: "Mess with their face", hint: "Tap a rival’s mirror and give their face one pull. If they slap your hand, you’re out and it’s undone. Nobody can get in there again for 5 seconds." } },
+  kaido: { name: "La piedra", hint: "Un botón para aventarle una piedra a Kaido: se despierta y quien iba caminando sale volando, también quien la aventó. Una cada 8 segundos por persona.", en: { name: "The rock", hint: "A button to throw a rock at Kaido: he wakes up and anyone walking goes flying, the thrower included. One every 8 seconds per player." } },
+  libro: { name: "Empujón", hint: "Un botón para empujar: sirve para sacar a alguien del hoyo justo cuando cae la página.", en: { name: "Shove", hint: "A button to push: knock someone out of the hole just as the page falls." } },
+} as const satisfies Partial<Record<GameKey, { name: string; hint: string; en: { name: string; hint: string } }>>;
 export type MaldadGame = keyof typeof MALDADES;
 export const hasMaldad = (game: GameKey): game is MaldadGame => game in MALDADES;
 /** Los 1 contra 1 («Duelo en el Coliseo», «Duelo de espadas», «¡Devuélvela!», «Las manotas de Robin»): a cuántas rondas o puntos es el duelo. */
@@ -778,6 +780,35 @@ export type MesaOwn = {
   obs?: true;
 };
 const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? value : undefined);
+/**
+ * Lo que dura una partida de cada juego (rondas, cartas, caras, corazones…), en `options[juego][own]` y `MesaOwn[own]`. De aquí salen los botones de una
+ * mesa en Studio, los de «Invitar a jugar» y los de las pruebas del admin: un juego nuevo que se juegue a N se agrega aquí y sale en todos.
+ */
+type Count = { own: "gana" | "cartas" | "caras" | "lives"; values: readonly number[]; label: Text; one: Text; many: Text; /** Gana el primero que llegue. */ race?: true };
+const THREE = [1, 2, 3] as const;
+const ROUNDS: Count = { own: "gana", values: THREE, label: { es: "Rondas para ganar", en: "Rounds to win" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, race: true };
+const COUNTS: Partial<Record<GameKey, Count>> = {
+  dice: { own: "lives", values: THREE, label: { es: "Corazones", en: "Hearts" }, one: { es: "corazón", en: "heart" }, many: { es: "corazones", en: "hearts" } },
+  carta: { own: "cartas", values: THREE, label: { es: "Cartas para ganar", en: "Cards to win" }, one: { es: "carta", en: "card" }, many: { es: "cartas", en: "cards" }, race: true },
+  mantra: { own: "cartas", values: MANTRA_CARDS, label: { es: "Cuántas cartas salen", en: "How many cards" }, one: { es: "carta", en: "card" }, many: { es: "cartas", en: "cards" } },
+  mueca: { own: "caras", values: THREE, label: { es: "Cuántas caras", en: "How many faces" }, one: { es: "cara", en: "face" }, many: { es: "caras", en: "faces" } },
+  puente: { ...ROUNDS, label: { es: "Puentes para ganar", en: "Bridges to win" }, one: { es: "puente", en: "bridge" }, many: { es: "puentes", en: "bridges" } },
+  kaido: { ...ROUNDS, label: { es: "Robos para ganar", en: "Heists to win" }, one: { es: "robo", en: "heist" }, many: { es: "robos", en: "heists" } },
+  devuelvela: { ...ROUNDS, label: { es: "Puntos para ganar", en: "Points to win" }, one: { es: "punto", en: "point" }, many: { es: "puntos", en: "points" } },
+  bombas: ROUNDS,
+  estampida: ROUNDS,
+  coliseo: ROUNDS,
+  espadas: ROUNDS,
+  manotas: ROUNDS,
+};
+/** Sus botones, cuál está elegido y cómo se dice («a 2 rondas», «6 cartas»); null = ese juego siempre dura lo mismo. */
+export function countOf(game: GameKey, options: GameOptions, lang: keyof Text = "es") {
+  const count = COUNTS[game];
+  if (!count) return null;
+  const value = (options[game as "dice"] as unknown as Record<Count["own"], number>)[count.own];
+  const what = `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
+  return { value, values: count.values, label: count.label[lang], text: count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what, own: (n: number) => ({ [count.own]: n }) as Pick<MesaOwn, Count["own"]> };
+}
 /** Solo lo que ese juego entiende. */
 export function readOwn(game: GameKey, raw: unknown): MesaOwn {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;

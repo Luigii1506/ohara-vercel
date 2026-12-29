@@ -6,9 +6,9 @@ import { hostKey } from "@/lib/chests/guests";
 import { guestOnObs, obsOf } from "@/lib/chests/obs";
 import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameLevel } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 import { createTable, personOf, syncSala } from "@/lib/chests/sala";
-import { cancelTable, dropFree, freePlay, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
+import { cancelTable, dropFree, freePlay, json, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
 import { teamsOf, turnTeams } from "@/lib/chests/teams";
 import { ensureCustomers } from "@/lib/customers";
 import { shortLabelName } from "@/lib/live-stream/orderLabel";
@@ -23,6 +23,8 @@ import { shortLabelName } from "@/lib/live-stream/orderLabel";
  *   · Los invitados entran solos al abrir /juegos. El admin no: se queda viendo quién llegó, y entra al tocar «Empezar».
  *   · También los juegos de UNA persona (dueño 2026-12-29: «poder crear de 1 persona aunque yo no juegue»): juega solo el invitado, se le abre al
  *     empezar y el admin lo puede ver. Esos no tienen sala en Cloudflare: la partida es un `ChestPlay`.
+ *   · En los de mesa puede poner COMPUTADORAS, las que quepan (mismo día): un lugar con `bot`, sin cliente ni partida. Juegan en la sala de Cloudflare
+ *     (cloudflare-juegos/src/computadoras.ts). Basta una persona: él solo contra ellas también.
  */
 export type Host = { userId: number; name: string; avatarUrl: string | null; /** La llave de su teléfono en los juegos. */ key: unknown };
 
@@ -51,8 +53,13 @@ async function own(host: Host, id: unknown) {
   return table;
 }
 
-/** Invitar, sacar gente, cambiar la dificultad o el juego, y «Otra vez»: cómo queda la sala. */
-export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; people?: unknown }) {
+/** Las reglas que él le puso, sin lo que aquí no existe: no hay fila que la llene ni Berries, y OBS va aparte. */
+const rulesIn = (game: GameKey, raw: unknown): MesaOwn => ({ ...readOwn(game, raw), manual: undefined, berries: undefined, obs: undefined });
+
+const botsOf = (table: Pick<GameTable, "seats"> | null) => (table ? readSeats(table.seats).filter((s) => s.bot) : []);
+
+/** Invitar, sacar gente, cambiar las reglas o el juego, y «Otra vez»: cómo queda la sala. Sin `own` o sin `bots`, se queda con lo que tenía. */
+export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; own?: unknown; people?: unknown; /** Cuántas computadoras. */ bots?: unknown }) {
   if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   const game = input.game;
@@ -66,21 +73,32 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
   const open = await prisma.gameTable.findMany({ where: { ...mine(host), status: { in: ["WAITING", "PLAYING"] } } });
   if (open.some((t) => t.status === "PLAYING")) throw new ChestError("Tu partida sigue en juego. Termínala primero.");
   const same = open.find((t) => t.id === Number(input.id) && t.game === game) ?? null;
-  let table: GameTable;
-  if (same) table = same.level === level ? same : await prisma.gameTable.update({ where: { id: same.id }, data: { level } });
-  else table = await createTable(prisma, { game, size, level, mode: GUEST_MODE, mesaId: hostKey(host.userId), free: true, liveId: null, own: (await wantsObs(host, open)) ? { obs: true } : {} });
+  const last = same ?? (await lastRoom(host, open));
+  const had = last && readOwn(gameOf(last.game), last.own);
+  // La que sigue sale en OBS si la que tenía a la vista también.
+  const own = readOwn(game, { ...rulesIn(game, input.own ?? (last?.game === game ? had : {})), obs: had?.obs });
+  const table: GameTable = same
+    ? await prisma.gameTable.update({ where: { id: same.id }, data: { level, own: json(own) } })
+    : await createTable(prisma, { game, size, level, mode: GUEST_MODE, mesaId: hostKey(host.userId), free: true, liveId: null, own });
 
+  const compus = isTableGame(game) ? Math.min(size - people.size, Math.max(0, Math.floor(Number(input.bots ?? (last?.game === game ? botsOf(last).length : 0))) || 0)) : 0;
   const before = readSeats(table.seats);
   const made: number[] = [];
   try {
     // Quien ya estaba conserva su lugar y su color; los demás toman los libres.
     const seats: Seat[] = before.filter((s) => people.has(s.customerId!));
+    const free = () => Array.from({ length: size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c))!;
     for (const person of Array.from(people.values())) {
       if (seats.some((s) => s.customerId === person.customerId)) continue;
-      const color = Array.from({ length: size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c))!;
       const playId = await freePlay(person.customerId, person.name, game, "gift", null);
       made.push(playId);
-      seats.push(seatOf({ ...person, playId }, color, true));
+      seats.push(seatOf({ ...person, playId }, free(), true));
+    }
+    const bots = botsOf(table);
+    for (let n = 0; n < compus; n += 1) {
+      const old = bots[n];
+      const color = old && !seats.some((s) => s.color === old.color) ? old.color : free();
+      seats.push({ ...(old ?? seatOf({ playId: null, customerId: null, name: "", avatarUrl: null }, color)), color, name: `Compu ${n + 1}`, bot: true });
     }
     await reseat(table, seats);
   } catch (error) {
@@ -95,11 +113,8 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
   await syncSala();
 }
 
-/** La que sigue sale en OBS si la que tenía a la vista también. */
-async function wantsObs(host: Host, open: GameTable[]) {
-  const last = open[0] ?? (await prisma.gameTable.findFirst({ where: { ...mine(host), status: "DONE", endedAt: { gte: new Date(Date.now() - DONE_MS) } }, orderBy: { id: "desc" } }));
-  return Boolean(last && readOwn(gameOf(last.game), last.own).obs);
-}
+/** La que tiene a la vista: la que espera o la que acaba de terminar. */
+const lastRoom = async (host: Host, open: GameTable[]) => open[0] ?? (await prisma.gameTable.findFirst({ where: { ...mine(host), status: "DONE", endedAt: { gte: new Date(Date.now() - DONE_MS) } }, orderBy: { id: "desc" } }));
 export const obsGuestRoom = async (host: Host, id: unknown, on: boolean) => guestOnObs({ id: (await own(host, id)).id }, on);
 
 export async function startGuestRoom(host: Host, id: unknown) {
@@ -158,6 +173,7 @@ export async function guestRoom(host: Host) {
       game,
       size: table.size,
       level: table.level as GameLevel | null,
+      own: rulesIn(game, table.own),
       status: table.status as "WAITING" | "PLAYING" | "DONE",
       error: room?.error ?? (state === "down" ? "Las mesas no contestan." : null),
       paused: Boolean(room?.pausedAt),
@@ -169,8 +185,9 @@ export async function guestRoom(host: Host) {
       seats: readSeats(table.seats)
         .map((s, i) => {
           const there = room?.seats[i];
-          const id = s.customerId!;
+          const id = s.customerId;
           return {
+            /** null = una computadora. */
             customerId: id,
             name: s.name,
             avatarUrl: s.avatarUrl,
@@ -178,7 +195,7 @@ export async function guestRoom(host: Host) {
             team: teams[i],
             me: id === me.id,
             /** Con el juego abierto (en uno de una persona, en /juegos: ahí se le abre al empezar) · se salió un momento · en /juegos, a punto de entrar · todavía no llega. */
-            state: solo ? (presence?.here.has(id) ? ("ready" as const) : presence?.away.has(id) ? ("away" as const) : ("none" as const)) : there?.here ? ("ready" as const) : there?.taken ? ("away" as const) : presence?.here.has(id) ? ("inside" as const) : ("none" as const),
+            state: s.bot ? ("ready" as const) : solo ? (presence?.here.has(id!) ? ("ready" as const) : presence?.away.has(id!) ? ("away" as const) : ("none" as const)) : there?.here ? ("ready" as const) : there?.taken ? ("away" as const) : presence?.here.has(id!) ? ("inside" as const) : ("none" as const),
             place: s.place,
             score: s.score,
           };

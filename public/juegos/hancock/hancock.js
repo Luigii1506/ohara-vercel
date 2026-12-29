@@ -13,6 +13,7 @@ import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./hancock-bot.js";
 import { ALTO, crearMundo, TRONO } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -285,14 +286,11 @@ function demo() {
   const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto").split(","), m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300 - (HASH.has("ya") ? R.INTRO : 0), { level }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); }; globalThis.__s = s;
-  const azar = (n) => Math.floor(Math.random() * n); let plan = [], de = "";
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO));
   sala = { jugada: (d) => luego(() => { if (R.move(s, own, d, Date.now())) send(); }), ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     if (globalThis.__alto) return; const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.phase === "abre" || s.phase === "tapa") {
-      const k = `${s.turno}.${s.tiro}.${s.phase}`, D = s.until - s.at; if (k !== de) { de = k; plan = s.players.map(() => (s.phase === "abre" ? Array.from({ length: 2 + azar(3) }, (_, q) => s.at + 200 + azar(300) + (q * D) / 4) : Math.random() < 0.5 ? [s.at + 100 + azar(Math.max(50, D - 250))] : [])); }
-      s.players.forEach((_, i) => { if ((i === own && !SOLO) || !R.activo(s, i)) return; while (plan[i].length && plan[i][0] <= t) { plan[i].shift(); any = R.move(s, i, { p: azar(4) }, t) || any; } if (s.phase === "tapa" && t >= s.until) any = R.move(s, i, { p: s.players[i].p, f: 1 }, t) || any; });
-    }
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; });
     if (any) send();
   }, 16);
   estado({ ...m, status: "playing", view: JSON.parse(JSON.stringify(R.view(s))) });

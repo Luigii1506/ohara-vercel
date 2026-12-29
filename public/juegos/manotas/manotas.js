@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import * as R from "./manotas-reglas.js";
 import * as audio from "./manotas-audio.js";
-import { crearBot } from "./manotas-bot.js";
+import { crearBots } from "./manotas-bot.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
@@ -320,12 +320,12 @@ let ritmo = 1, horaBase = Date.now(), horaVista = Date.now(); const hora = () =>
 function demo() {
   real = hora; const own = HASH.has("ver") || HASH.has("bucle") ? -1 : HASH.get("yo") === "2" ? 1 : 0, level = Number(HASH.get("d")) || 2, lag = Number(HASH.get("lag")) || 0, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25], prizes: [] }, seats: [HASH.get("a") ?? "@tu", HASH.get("b") ?? "@roy"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(2, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, hora() + 200, { level, gana: Number(HASH.get("g")) || 2 }), tarde = (f) => (lag ? setTimeout(f, lag) : f()), send = () => { const q = { ...m, status: s.over ? "done" : "playing", view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; tarde(() => estado(q)); };
-  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => tarde(() => { if (R.move(s, own, d, hora())) send(); }), ahora: hora, salir() {} }; const bots = [0, 1].map((i) => (i === own && !HASH.has("solo") ? null : crearBot({ level }))); let n = [0, 0], r = -1;
+  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => tarde(() => { if (R.move(s, own, d, hora())) send(); }), ahora: hora, salir() {} }; const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   setInterval(() => {
-    const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; } if (s.phase === "juego" && !demo.quietos) { if (r !== s.base.ini) { r = s.base.ini; n = [0, 0]; } const b = R.cuenta(s.base, s.q, t); bots.forEach((bot, i) => { const a = bot?.piensa(b, i, t); if (a) any = R.move(s, i, { r: s.round, n: ++n[i], a, t: Math.round(t) }, t) || any; }); } if (any) send();
+    const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; } if (!demo.quietos) solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (any) send();
   }, 12);
   demo.s = s; demo.send = send; demo.fase = (f) => { const t = hora(); while (s.phase !== f) R.advance(s, t); send(); };
-  /** Mete un toque a mano: demo.toca(lugar, "b" | "m"). */ demo.toca = (i, a) => { const t = hora(); R.move(s, i, { r: s.round, n: ++n[i], a, t: Math.round(t) }, t); send(); };
+  /** Mete un toque a mano: demo.toca(lugar, "b" | "m"). */ demo.toca = (i, a) => { const t = hora(); R.move(s, i, { r: s.round, n: s.players[i].n + 1, a, t: Math.round(t) }, t); send(); };
   estado(m); if (HASH.has("espera")) return; send();
 }
 (async () => {

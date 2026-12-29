@@ -44,6 +44,7 @@ import * as saqueo from "../../public/juegos/saqueo/saqueo-reglas.js";
 import * as hancock from "../../public/juegos/hancock/hancock-reglas.js";
 import * as colores from "../../public/juegos/colores/colores-reglas.js";
 import * as plaga from "../../public/juegos/plaga/plaga-reglas.js";
+import * as crocodile from "../../public/juegos/crocodile/crocodile-reglas.js";
 import * as puente from "../../public/juegos/puente/puente-reglas.js";
 import { conSacrificio } from "../../public/juegos/motor/sacrificio-reglas.js";
 import { EnVivo, type VivoEnv } from "./vivo";
@@ -76,7 +77,7 @@ interface Rules {
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), colores: mesa(colores), plaga: mesa(plaga), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, hancock: hancock as unknown as Rules }; // los de 1 contra 1 y «La mirada de Hancock» van sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, hancock: hancock as unknown as Rules }; // los de 1 contra 1 y «La mirada de Hancock» van sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";

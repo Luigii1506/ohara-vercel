@@ -332,6 +332,23 @@ export const PIEZAS = [
   { id: "samurai_kasa", ranura: "cabeza", es: "Sombrero de samurái", en: "Samurai hat", tipo: "codigo", hueso: "head" },
   { id: "pelo_samurai", ranura: "pelo", es: "Pelo negro con colita", en: "Black hair with ponytail", tipo: "codigo", hueso: "head" },
   P("samurai_haori", "abrigo", "Chaqueta de samurái", "Samurai jacket", { malla: "garp_capa", tono: "jugador" }),
+  // Crocodile
+  { id: "pelo_croc", ranura: "pelo", es: "Pelo negro hacia atrás", en: "Slicked-back black hair", tipo: "codigo", hueso: "head" },
+  { id: "croc_puro", ranura: "nariz", es: "Puro", en: "Cigar", tipo: "codigo", hueso: "head" },
+  { id: "croc_arete", ranura: "orejas", es: "Arete de oro", en: "Gold earring", tipo: "codigo", hueso: "head" },
+  { id: "croc_piel", ranura: "cuello", es: "Cuello de piel y pañuelo", en: "Fur collar and scarf", tipo: "codigo", hueso: "chest" },
+  { id: "croc_garfio", ranura: "cadera", es: "Garfio de oro", en: "Gold hook", tipo: "codigo", hueso: "foreL" },
+  P("croc_abrigo", "abrigo", "Abrigo de piel", "Fur coat", { malla: "garp_capa", tono: "#575063" }),
+  P("croc_chaleco", "torso", "Chaleco naranja de rayas", "Striped orange vest", { malla: "buggy_camisa", tono: "#e2913f" }),
+  P("croc_pantalon", "piernas", "Pantalón café oscuro", "Dark brown pants", { malla: "garp_pantalon", tono: "#6b5148" }),
+  {
+    id: "croc_cara", ranura: "cara", es: "Cicatriz cosida", en: "Stitched scar", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round"; const abre = cara !== "blink" && cara !== "happy" && cara !== "ouch" && cara !== "cry";
+      const linea = Array.from({ length: 25 }, (_, i) => { const x = -0.86 + (i / 24) * 1.72; return [x, -0.13 + Math.sin(i * 1.3) * 0.012 - x * x * 0.03]; }); path(linea); g.strokeStyle = "#7a4a3c"; g.lineWidth = 9; g.stroke(); for (let i = 0; i < 11; i++) { const x = -0.78 + i * 0.156, y = -0.13 - x * x * 0.03; path([[x - 0.012, y + 0.075], [x + 0.012, y - 0.075]]); g.lineWidth = 6; g.stroke(); }
+      for (const s of [-1, 1]) { if (abre) { path([[s * 0.14, 0.16], [s * 0.74, 0.22], [s * 0.76, 0.5], [s * 0.14, 0.46]]); g.closePath(); g.fillStyle = "#fdf0e6"; g.fill(); path([[s * 0.2, 0.16], [s * 0.44, 0.2], [s * 0.7, 0.21]]); g.strokeStyle = ink; g.lineWidth = 11; g.stroke(); } path([[s * 0.18, 0.3], [s * 0.42, 0.4], [s * 0.7, 0.42]]); g.strokeStyle = "#2a2734"; g.lineWidth = 14; g.stroke(); } // mirada de sueño, cejas pesadas
+    },
+  },
   // Con la plaga: cuernos de hielo y ojos rojos
   { id: "plaga_cuernos", ranura: "orejas", es: "Cuernos de hielo", en: "Ice horns", tipo: "codigo", hueso: "head" },
   {
@@ -385,6 +402,7 @@ export const TRAJES = {
   queen: { es: "Queen", en: "Queen", ropa: ["pelo_queen", "queen_lentes", "queen_bigote", "queen_tirantes", "queen_brazo", "faja_roja", "queen_pantalon", "botas_negras"] },
   samurai: { es: "Samurái de Wano", en: "Wano samurai", ropa: ["samurai_kasa", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
   plaga: { es: "Con la plaga", en: "Plagued", ropa: ["plaga_cuernos", "plaga_cara", "pelo_samurai", "samurai_haori", "faja_amarilla", "zoro_pantalon", "luffy_sandalias"] },
+  crocodile: { es: "Crocodile", en: "Crocodile", ropa: ["pelo_croc", "croc_cara", "croc_puro", "croc_arete", "croc_chaleco", "croc_abrigo", "croc_piel", "croc_garfio", "garp_cinturon", "croc_pantalon", "zapatos_cafes"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

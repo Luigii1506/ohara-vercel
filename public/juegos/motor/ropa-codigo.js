@@ -453,6 +453,23 @@ export const CODIGO = {
   pelo_samurai(pon) { // negro, corto, con su colita
     const list = [liso(1.05, 0.08, 0.06)]; for (const s of [-1, 1]) for (const [az, m, to, el] of [[8, 22, 44, 26], [34, 56, 76, 16], [62, 82, 98, 0]]) list.push(mechon(enCabeza(s * az, 66, 0.99), enCabeza(s * m, 48, 1.12), enCabeza(s * to, el, 1.07), 0.15)); list.push(mechon([0, 1.3, -0.56], [0.03, 1.36, -0.98], [0, 0.86, -1.02], 0.16, 0.8)); pon(junta(list), "#2f2838", 0.026); pon(new THREE.TorusGeometry(0.12, 0.045, 8, 20).rotateX(0.35).translate(0, 1.3, -0.66), "#ffc93c", 0.014);
   },
+  // ---------- Crocodile ----------
+  pelo_croc(pon) { // negro, peinado hacia atrás hasta la nuca
+    const list = [liso(1.06, 0.11, 0.075)]; for (const s of [-1, 1]) for (const [az, m, to, el] of [[8, 26, 52, 34], [32, 56, 84, 20], [60, 82, 104, 0], [84, 104, 126, -20]]) list.push(mechon(enCabeza(s * az, 66, 0.99), enCabeza(s * m, 50, 1.13), enCabeza(s * to, el, 1.09), 0.15));
+    for (const az of [128, 154, 180, -154, -128]) list.push(mechon(enCabeza(az, 4, 1), enCabeza(az, -26, 1.26), enCabeza(az * 1.01, -52, 1.24), 0.18)); list.push(mechon(enCabeza(-10, 62, 1.02), enCabeza(-26, 48, 1.26), enCabeza(-34, 14, 1.13), 0.055, 0.7)); pon(junta(list), "#2a2734", 0.028);
+    const luz = []; for (const az of [-30, 0, 30]) luz.push(mechon(enCabeza(az * 0.7, 70, 1.12), enCabeza(az, 78, 1.17), enCabeza(az * 1.3 + 180, 72, 1.12), 0.03, 0.4)); pon(junta(luz), "#57526b", 0);
+  },
+  croc_puro(pon) { const puro = (g) => g.rotateX(1.3).rotateY(0.42).translate(0.17, 0.83, 0.7); pon(puro(new THREE.CylinderGeometry(0.052, 0.058, 0.36, 14)), "#8a5230", 0.016); pon(puro(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 14).translate(0, -0.06, 0)), "#ffc93c", 0.01); pon(puro(new THREE.CylinderGeometry(0.054, 0.054, 0.05, 14).translate(0, 0.2, 0)), "#ff7a2a", 0.012); },
+  croc_arete(pon) { pon(junta([new THREE.TorusGeometry(0.085, 0.026, 8, 22).rotateY(0.5).translate(0.7, 0.86, 0.04), new THREE.SphereGeometry(0.04, 10, 8).translate(0.71, 0.76, 0.05)]), "#ffc93c", 0.014); },
+  croc_piel(pon) { // el cuello de piel del abrigo y su pañuelo azul
+    const a = [], b = []; for (let r = 0; r < 3; r++) for (let i = 0; i < 15; i++) { const k = i / 14, g = 0.5 + k * (6.283 - 1), w = 0.36 + r * 0.075, y = 0.6 - r * 0.085; (((i + r) % 2) ? a : b).push(mechon([Math.sin(g) * w * 0.85, y, Math.cos(g) * w * 0.78], [Math.sin(g) * (w + 0.17), y + 0.05, Math.cos(g) * (w + 0.13)], [Math.sin(g + 0.14) * (w + 0.2), y - 0.17, Math.cos(g + 0.14) * (w + 0.16)], 0.125, 0.7)); } pon(junta(a), "#4b4656", 0.024); pon(junta(b), "#625c70", 0.024);
+    pon(junta([[0, 0.5, 0.31, 0.12], [-0.08, 0.42, 0.33, 0.09], [0.09, 0.41, 0.33, 0.09], [0, 0.34, 0.35, 0.09]].map(([x, y, z, r]) => new THREE.SphereGeometry(r, 14, 10).scale(1, 1, 0.6).translate(x, y, z))), "#3f8fc0", 0.018);
+  },
+  croc_garfio(pon) { // el garfio dorado
+    const u = 0.7071, d = (k, l = 0, z = 0) => V(0.36 + k * 0.72 + l * u, 0.38 - k * 0.72 + l * u, z), p = d(0.24), q = d(0.37); pon(new THREE.CylinderGeometry(0.115, 0.135, 0.19, 20).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), q.clone().sub(p).normalize())).translate((p.x + q.x) / 2, (p.y + q.y) / 2, 0), "#ffc93c", 0.02);
+    const c = new THREE.CatmullRomCurve3([d(0.36), d(0.5, -0.02), d(0.66, 0.03), d(0.76, 0.17), d(0.72, 0.34), d(0.58, 0.4), d(0.46, 0.33)]), N = 30, M = 12, pos = [], idx = [], fr = c.computeFrenetFrames(N), o = V(0, 0, 0); for (let i = 0; i <= N; i++) { c.getPointAt(i / N, o); const r = 0.092 * (1 - (i / N) ** 3) + 0.004; for (let j = 0; j < M; j++) { const a = (j / M) * 6.28319, x = Math.cos(a) * r, y = Math.sin(a) * r, n = fr.normals[i], b = fr.binormals[i]; pos.push(o.x + n.x * x + b.x * y, o.y + n.y * x + b.y * y, o.z + n.z * x + b.z * y); } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + ((j + 1) % M); idx.push(a, b, a + M, b, b + M, a + M); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "#ffc93c", 0.02);
+  },
   // ---------- La plaga: cuernos de hielo ----------
   plaga_cuernos(pon) {
     const tramo = (a, b, r0, r1, n = 6) => { const A = V(...a), B = V(...b), d = B.clone().sub(A), l = d.length(), g = new THREE.CylinderGeometry(r1, r0, l, n).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(A.x, A.y, A.z).toNonIndexed(); g.computeVertexNormals(); return g; }, big = [], chico = [];

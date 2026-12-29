@@ -126,6 +126,8 @@ export type QueueInfo = {
   strip?: "top" | "bottom";
   /** Hasta cuándo se ve el tablero "fila completa" en el stream (ISO) o null. */
   boardUntil?: string | null;
+  /** La fila de fichas (quién sigue para jugar) en el overlay; null = falta configurarlo. */
+  fichas?: { view: "off" | "mini" | "list" | "avatars" | "carousel"; boardUntil: string | null } | null;
   /** Hay órdenes acomodadas a mano. */
   manual?: boolean;
 };

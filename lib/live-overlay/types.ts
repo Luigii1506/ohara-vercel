@@ -657,9 +657,12 @@ export type LiveOverlayQueueBoard = {
   at: string;
   /** Cuánto dura en pantalla (todas las páginas). */
   durationMs: number;
+  /** De qué fila es: sin esto, la de compras. */
+  of?: "fichas";
 };
 
-export type LiveOverlayOrderQueue = {
+/** Una fila en pantalla: la de compras o la de fichas. */
+export type LiveOverlayQueueLane = {
   view: LiveOverlayQueueView;
   side: LiveOverlayQueueSide;
   strip: LiveOverlayQueueStrip;
@@ -670,11 +673,19 @@ export type LiveOverlayOrderQueue = {
   /** Órdenes en la fila, contando la actual. */
   total: number;
   vipCount: number;
+  /** Toda la fila, en orden (mientras el tablero está activo o con la vista carrusel). */
+  full: LiveOverlayQueueItem[];
+};
+
+export type LiveOverlayOrderQueue = LiveOverlayQueueLane & {
+  /**
+   * La fila de fichas: quién sigue para jugar (lib/chests/sala.ts). Un renglón por persona: `orderId` = su cliente y `quantity` = sus fichas.
+   * `side` y `strip` son los de la fila de compras: dónde cae cada una lo decide queueLanes.ts. null = oculta.
+   */
+  fichas?: LiveOverlayQueueLane | null;
   announce: LiveOverlayQueueAnnounce | null;
   /** Tablero de la fila completa (null = no se está mostrando). */
   board: LiveOverlayQueueBoard | null;
-  /** Toda la fila, en orden (mientras el tablero está activo o con la vista carrusel). */
-  full: LiveOverlayQueueItem[];
   /** Agradecimientos recientes (suscripción / propina), del más viejo al más nuevo. */
   shoutouts?: LiveOverlayShoutout[];
   /** Momentos del ranking (Rey / Yonko compró o entró), del más viejo al más nuevo. */
@@ -699,22 +710,25 @@ export const LIVE_OVERLAY_QUEUE_MAX_NEXT = 10;
 /** Vida del aviso grande en pantalla. */
 export const LIVE_OVERLAY_QUEUE_ANNOUNCE_MS = 3200;
 
+const normalizeQueueLane = (lane: Partial<LiveOverlayQueueLane>): LiveOverlayQueueLane => ({
+  view: LIVE_OVERLAY_QUEUE_VIEWS.includes(lane.view as LiveOverlayQueueView) ? (lane.view as LiveOverlayQueueView) : "off",
+  side: lane.side === "left" ? "left" : "right",
+  strip: lane.strip === "bottom" ? "bottom" : "top",
+  current: lane.current ?? null,
+  next: Array.isArray(lane.next) ? lane.next : [],
+  total: typeof lane.total === "number" ? lane.total : 0,
+  vipCount: typeof lane.vipCount === "number" ? lane.vipCount : 0,
+  full: Array.isArray(lane.full) ? lane.full : [],
+});
+
 const normalizeQueueSnapshot = (raw: unknown): LiveOverlayOrderQueue | null => {
   if (!raw || typeof raw !== "object") return null;
   const queue = raw as Partial<LiveOverlayOrderQueue>;
   return {
-    view: LIVE_OVERLAY_QUEUE_VIEWS.includes(queue.view as LiveOverlayQueueView)
-      ? (queue.view as LiveOverlayQueueView)
-      : "off",
-    side: queue.side === "left" ? "left" : "right",
-    strip: queue.strip === "bottom" ? "bottom" : "top",
-    current: queue.current ?? null,
-    next: Array.isArray(queue.next) ? queue.next : [],
-    total: typeof queue.total === "number" ? queue.total : 0,
+    ...normalizeQueueLane(queue),
+    fichas: queue.fichas && typeof queue.fichas === "object" ? normalizeQueueLane(queue.fichas) : null,
     board:
       queue.board && typeof queue.board === "object" && typeof queue.board.id === "string" ? queue.board : null,
-    full: Array.isArray(queue.full) ? queue.full : [],
-    vipCount: typeof queue.vipCount === "number" ? queue.vipCount : 0,
     announce: queue.announce ?? null,
     shoutouts: Array.isArray(queue.shoutouts)
       ? queue.shoutouts.filter((item) => item && typeof item.id === "string" && typeof item.at === "string")

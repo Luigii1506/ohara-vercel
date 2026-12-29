@@ -1632,7 +1632,7 @@ las 10 páginas sueltas en /admin eran confusas.
   manda con una vieja), OBS (`mainSeenAt`) y micrófono. Lo da `GET /api/admin/studio/status` cada 20 s.
 - **TikTok**: Ajustes → TikTok = conexión sola a tu live de TikTok (ver la sección TikTok LIVE).
 - **Voz en 1 clic**: el botón «Voz» del encabezado (`StudioShell`) prende/apaga `LiveVoiceClient` directo sin ir a Ajustes; el ícono de ajustes junto a él abre `/studio/ajustes/voz`. Una vez prendida sigue transcribiendo aunque cambies de sección.
-- **Control único de OBS (`components/studio/ObsLayersPopover.tsx`)**: botón «En OBS» en `/studio/en-vivo` centraliza todas las capas que salen en OBS (carta en pantalla, vista de fila `Oculta/Mini/Lista/Avatares` + lado + tablero completo, contadores, encuesta activa y juegos).
+- **Control único de OBS (`components/studio/ObsLayersPopover.tsx`)**: botón «En OBS» en `/studio/en-vivo` centraliza todas las capas que salen en OBS (carta en pantalla, la fila de compras y la de fichas (cada una `Oculta/Mini/Lista/Avatares/Carrusel` + lado + tablero completo), contadores, encuesta activa y juegos).
   **Precio de la carta: Market | Median** (dueño 2026-12-22; `lib/live-overlay/price.ts`): vale para Live Desk → Cartas, el escáner (pedal, «Mostrar», ¡HIT!) y su etiqueta. Se guarda en el navegador (`localStorage["ohara-overlay-price"]`, Median por defecto; las pestañas se enteran al instante). La carta lleva `marketPrice` y `medianPrice` y `price` = el elegido (si falta, el otro); cambiarlo con una carta en pantalla la vuelve a mandar (las del pedal con `hideAt` no). Productos sellados: solo Market.
 - **En vivo en una pantalla** (`components/studio/StudioLiveClient.tsx`):
   - En escritorio la mesa de control (`LiveDeskClient embedded`) va al centro con 5 pestañas limpias: **Cartas** (carga directa ordenada como `/card-list` + selector de set + filtros), **Encuestas** (compositor rápido + chips 1-clic + historial plegable), **Contadores**, **Juegos** (`Duelo 1vs1` y `Break de colores`) y **Efectos** (efectos en pantalla, sonidos rápidos y clips propios).
@@ -1794,6 +1794,15 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (`components/live-overlay/scenes/OrderQueue.tsx`); vista, posición, último aviso y deshacer
   viven en `LiveOverlayState.orderQueue`. Teclado: acciones `queue_*` de `/api/live/device`
   (página "Ohara · Fila" del plugin).
+- **Fila de fichas en el stream** (dueño 2026-12-29: «así como la de compras… ambas filas sin que se interpongan o una prendida y otra apagada; si tengo
+  apagada la de compras, la de fichas estará donde mismo»; «En OBS» → Fila de fichas, `queue_view` / `queue_board` con `of: "fichas"`): las MISMAS vistas
+  (Mini, Lista, Avatares, Carrusel) y «Toda», con su propio interruptor. Es la fila de juegos de la Sala (`fichaLine` en `lib/chests/sala.ts`: mismo orden que en
+  Studio, un renglón por persona, sin a quien sacaste); en naranja, con «×N» si tiene varias. Con las dos prendidas la de compras dice «Compras».
+  - Dónde cae cada una: `lib/live-overlay/queueLanes.ts` (puro; overlay y menú). Sola = el lugar de la de compras · dos columnas = una de cada lado (los contadores,
+    por dentro junto a la de fichas) · dos franjas = una debajo de la otra. Si dos columnas no caben (dos listas + contadores, o la tabla de «Adivina la palabra»), la
+    de fichas sale como Mini. `side` y `strip` son los mismos para las dos: mover una mueve la otra. Depende de las vistas elegidas, no de si una se vació: nada brinca.
+  - Vive en `orderQueue.fichas` del estado; las piezas de `scenes/OrderQueue.tsx` reciben un `look`. Si la Sala falla, la de compras sigue. `tellLine` avisa al overlay en
+    cuanto cambia una ficha.
 - **Etiquetas Zebra de la fila** (dueño 2026-12-23: Zebra ZD421, papel 2 × 1 in; `lib/live-stream/orderLabel.ts` puro +
   `orderLabelsServer.ts` + `POST /api/admin/live-stream/labels` + `components/live-stream/labels/`): @usuario grande, nombre
   CORTO «Juan P.» (dueño 2026-12-24: nombre + inicial del apellido, nunca completo; `shortLabelName` salta «de/la/del» y

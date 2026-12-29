@@ -433,8 +433,8 @@ function Result({ table, busy, onPerson, onPrize }: { table: MesaView; busy: boo
       <div className="flex items-center gap-2.5 rounded-st-md border border-st-gold/50 bg-st-gold-soft px-3 py-2">
         <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
         <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
-          <span className="truncate text-[13px] font-semibold text-st-ink">{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => `@${s.name}`).join(" y ")}` : `Ganó @${winner.name}`}</span>
-          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : ""].filter(Boolean).join(" · ")}</span>
+          <span className={cn("text-[13px] font-semibold text-st-ink", won.length > 1 ? "line-clamp-2" : "truncate")}>{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => `@${s.name}`).join(" y ")}` : `Ganó @${winner.name}`}</span>
+          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, won.length > 1 ? "" : GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : ""].filter(Boolean).join(" · ")}</span>
         </button>
         {table.prizes.length ? (
           <StudioBadge tone="gold">{table.prizes.length > 1 ? `${table.prizes.length} premios` : table.prizes[0].code || table.prizes[0].name}</StudioBadge>

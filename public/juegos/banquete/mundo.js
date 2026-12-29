@@ -20,8 +20,8 @@ const cyl = (a, b, h, x, y, z, n = 20) => new THREE.CylinderGeometry(a, b, h, n)
 // ---------- Dónde va cada quien ----------
 /** Lo alto de la mesa. */
 export const ALTO = 0.66;
-/** Cuántos van de cada lado y cuántos al fondo, según cuántos hay que acomodar. */
-const LARGA = { 1: [0, 1], 2: [0, 2], 3: [1, 1], 4: [1, 2], 5: [2, 1], 6: [2, 2], 7: [3, 1], 8: [3, 2] }, ANCHA = { 1: [0, 1], 2: [0, 2], 3: [0, 3], 4: [1, 2], 5: [1, 3], 6: [1, 4], 7: [1, 5], 8: [2, 4] };
+/** Cuántos van de cada lado y cuántos al fondo, según cuántos hay que acomodar (0 = entraste primero y todavía no llega nadie). */
+const LARGA = { 0: [0, 0], 1: [0, 1], 2: [0, 2], 3: [1, 1], 4: [1, 2], 5: [2, 1], 6: [2, 2], 7: [3, 1], 8: [3, 2] }, ANCHA = { 0: [0, 0], 1: [0, 1], 2: [0, 2], 3: [0, 3], 4: [1, 2], 5: [1, 3], 6: [1, 4], 7: [1, 5], 8: [2, 4] };
 /** `yo` = mi lugar (siempre abajo, al centro) o −1 si solo se mira: entonces nadie da la espalda. `ancho` = la pantalla es más ancha que alta. */
 export function acomoda(n, yo, ancho) {
   const van = Array.from({ length: n }, (_, k) => (yo < 0 ? k : (yo + 1 + k) % n)).filter((i) => i !== yo), m = van.length, [lado, fondo] = yo < 0 && n === 2 ? [1, 0] : (ancho ? ANCHA : LARGA)[m], paso = ancho ? 1.92 : 1.86;

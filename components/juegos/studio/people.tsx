@@ -16,7 +16,7 @@ export type Pick = { key: string; name: string; avatarUrl: string | null; custom
 export function usePeople(board: SalaBoard | null, query: string, open: boolean) {
   const { people } = useFindPeople(query, open);
   const line = useMemo(
-    () => (board?.line ?? []).map((t): Pick => ({ key: `c${t.customerId}`, customerId: t.customerId, name: t.name, avatarUrl: t.avatarUrl, here: t.here === "here", fichas: t.fichas, hint: [fichasLabel(t.fichas), t.here === "here" ? "adentro" : "no ha llegado"].join(" · ") })).sort((a, b) => Number(b.here) - Number(a.here)),
+    () => (board?.line ?? []).map((t): Pick => ({ key: `c${t.customerId}`, customerId: t.customerId, name: t.name, avatarUrl: t.avatarUrl, here: t.here === "here", fichas: t.fichas, hint: [fichasLabel(t.fichas), t.here === "here" ? "adentro" : "no ha llegado", ...(t.rest ? ["en espera"] : [])].join(" · ") })).sort((a, b) => Number(b.here) - Number(a.here)),
     [board],
   );
   const q = foldName(query.replace(/^@+/, "").trim());

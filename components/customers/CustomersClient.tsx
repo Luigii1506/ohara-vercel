@@ -52,7 +52,7 @@ type Filter = "all" | "buyers" | "toShip" | "vip" | "chat" | "tiktok" | "notes" 
 type Sort = "recent" | "spent" | "chat" | "lives" | "new";
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "Todos" },
+  // Se abre aquí: sin quien nunca ha comprado (dueño 2026-12-28). Los demás siguen en «En el chat» y «Todos».
   { key: "buyers", label: "Compraron" },
   { key: "toShip", label: "Por enviar" },
   { key: "vip", label: "VIP" },
@@ -60,6 +60,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "tiktok", label: "TikTok" },
   { key: "notes", label: "Con notas" },
   { key: "optout", label: "!olvidame" },
+  { key: "all", label: "Todos" },
 ];
 const SORTS: { key: Sort; label: string }[] = [
   { key: "recent", label: "Recientes" },
@@ -71,7 +72,7 @@ const SORTS: { key: Sort; label: string }[] = [
 
 const matches = (c: CustomerListItem, filter: Filter) =>
   filter === "buyers"
-    ? c.stats.salesCount > 0
+    ? c.bought
     : filter === "toShip"
       ? c.stats.toShip > 0
       : filter === "vip"
@@ -109,6 +110,7 @@ const webPerson = (w: WebAccount): Person => ({
   avatarUrl: w.avatarUrl,
   identities: [{ key: w.key, label: w.name, kind: "u" }],
   stats: { salesCount: 0, totalMxn: 0, toPack: 0, toShip: 0, lastSaleAt: null },
+  bought: false,
   vip: false,
   hasAddress: false,
   hasMuse: false,
@@ -213,7 +215,7 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("buyers");
   const [sort, setSort] = useState<Sort>("recent");
   const [limit, setLimit] = useState(200);
   const desktop = useIsDesktopNow();
@@ -324,6 +326,13 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
                 : lastActivity(b) - lastActivity(a)
       );
   }, [items, found, filter, sort]);
+  // Buscaste a alguien que sí está, pero no en este filtro (p. ej. nunca ha comprado).
+  const elsewhere = found && filter !== "all" ? [...(items ?? []), ...web].filter((c) => found.why.has(c.id)).length - visible.length : 0;
+  const seeAll = (
+    <StudioButton size="xs" variant="secondary" onClick={() => setFilter("all")}>
+      Ver {elsewhere === 1 ? "a 1 más" : `a ${elsewhere} más`} en «Todos»
+    </StudioButton>
+  );
 
   return (
     <StudioPage size="default">
@@ -429,16 +438,20 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
         <StudioCard>
           <StudioEmpty
             icon={Users}
-            title={query ? `Nadie con “${query}”` : "Sin resultados"}
-            description={query ? "Prueba con otro dato: su nombre, teléfono, calle, C.P. o correo." : "Todavía no hay personas en esta categoría."}
+            title={elsewhere ? `“${query.trim()}” no está en este filtro` : query ? `Nadie con “${query}”` : "Sin resultados"}
+            action={elsewhere ? seeAll : undefined}
+            description={elsewhere ? "Sí tenemos a alguien así, pero no aquí." : query ? "Prueba con otro dato: su nombre, teléfono, calle, C.P. o correo." : "Todavía no hay personas en esta categoría."}
           />
         </StudioCard>
       ) : (
         <>
-          <p className="-mb-2 text-xs tabular-nums text-st-subtle">
-            {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all} personas`}
-            {found?.loose ? " · nadie se llama exactamente así; estos se parecen" : ""}
-          </p>
+          <div className="-mb-2 flex flex-wrap items-center gap-2">
+            <p className="text-xs tabular-nums text-st-subtle">
+              {visible.length === counts[filter] ? `${visible.length} personas` : `${visible.length} de ${counts[filter]} personas`}
+              {found?.loose ? " · nadie se llama exactamente así; estos se parecen" : ""}
+            </p>
+            {elsewhere > 0 ? seeAll : null}
+          </div>
           {/* Escritorio: tabla (los números se comparan en columnas). Celular: lista. Solo se dibuja una (antes las
               dos: 200+ personas con foto, dos veces). */}
           {desktop ? (

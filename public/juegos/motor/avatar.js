@@ -16,7 +16,7 @@ const BASE = new Set(["face", "cuerpo", "cuerpo_det"]);
 const pieceOf = (name) => name.replace(/_(det|paja)$/, "");
 const onFace = (x, y) => { const t = Math.acos(Math.max(-1, Math.min(1, y))), s = Math.max(1e-3, Math.sin(t)); return [256 + (Math.asin(Math.max(-1, Math.min(1, x / s))) / 6.28319) * 1024, (t / 3.14159) * 512]; };
 
-export const COLORES = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8"]; // los mismos de SEAT_COLORS (lib/chests/rules.ts)
+export const COLORES = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8", "#e08a00", "#e0559a", "#0f9ea3", "#4c4a5c"]; // los mismos de SEAT_COLORS (lib/chests/rules.ts)
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), INK = "#14110f", MOODS = ["open", "blink", "cat", "happy", "wink", "ouch", "stars", "cry"];
 
 // Los brazos no pasan de media altura: más arriba los tapa la cabeza.
@@ -75,7 +75,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
 
   function crear({ color = COLORES[0], line = true, ropa = TRAJES.luffy.ropa } = {}) {
     const root = clone(gltf.scene), body = new THREE.Group(), bones = {}, skins = [], tinted = [], face = toon({ map: faces.open }), meshes = new Map(); body.add(root);
-    let looks = faces, worn = [], extras = new Map(), suyo = null;
+    let looks = faces, worn = [], extras = new Map(), suyo = null, miColor = color;
     /** Lo que en `ropa-codigo.js` es de color «jugador» lleva el suyo. */
     const deSuColor = (x) => x.traverse((o) => { if (o.userData.jugador) o.material = suyo; });
     const bonesList = []; root.traverse((o) => { if (o.isBone) { bones[o.name.replace(".", "")] = o; bonesList.push(o); } if (o.isSkinnedMesh) skins.push(o); });
@@ -90,7 +90,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     /** Pone la ropa: las mallas se prenden/apagan, lo pintado va a la cara y los modelos aparte se pegan a su hueso. */
     async function dress(ids) {
       const want = combina(ids), on = new Set(want); worn = want;
-      const dye = new Map(); for (const id of want) { const p = pieza(id); if (p.malla) { on.add(p.malla); dye.set(p.malla, [p.tono, p.lunares, p.rayas]); } }
+      const dye = new Map(); for (const id of want) { const p = pieza(id); if (p.malla) { on.add(p.malla); dye.set(p.malla, [p.tono === "jugador" ? miColor : p.tono, p.lunares, p.rayas]); } }
       for (const [id, list] of meshes) for (const m of list) { m.visible = on.has(id); if (m.material.vertexColors) m.material = dye.has(id) && !m.name.endsWith("_det") ? tono(...dye.get(id)) : paint; }
       looks = facesWith(want.filter((id) => pieza(id).tipo === "dibujo"));
       for (const [id, objs] of extras) if (!on.has(id)) { objs.forEach((x) => x.removeFromParent()); extras.delete(id); }
@@ -112,7 +112,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     const me = {
       root: body, bones,
       viste(look) {
-        if (look.color) { suyo = toon({ color: look.color, side: THREE.DoubleSide }); for (const list of extras.values()) list.forEach(deSuColor); }
+        if (look.color) { miColor = look.color; suyo = toon({ color: look.color, side: THREE.DoubleSide }); for (const list of extras.values()) list.forEach(deSuColor); }
         if (look.color) for (const [o, g] of tinted) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = tint(g, look.color); }
         return piezas && look.ropa ? dress(look.ropa) : Promise.resolve();
       },

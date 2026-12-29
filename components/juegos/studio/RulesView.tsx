@@ -188,6 +188,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el cristal se rompe al rato de que lo pisa el primero, y si llega otro la cuenta sigue, no se reinicia. Además, cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien esté parado más adelante cuando se acaba el tiempo; si todos se cayeron, nadie gana y se hace otro. Cada puente tiene otro camino.
                   </p>
                 </>
+              ) : game === "colores" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Cada quien pinta la isla de su color solo con caminar. Si da la vuelta completa a un pedazo, se llena todo de golpe, aunque ya fuera de otro. El rodillazo manda a volar al rival y deja una mancha del color de quien pegó. Miss Goldenweek avienta botes: el arcoíris es una explosión de tu color, el amarillo les da un ataque de risa a los que están cerca y el azul los pone tristes y lentos. Los últimos 15 segundos truena el volcán: todos corren más y ya no se ve quién va ganando. Dura 1 minuto y cuarto.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien tenga más isla pintada al terminar:</b> al final se cuenta con barras que suben. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y su pintura se queda. <b className="font-semibold text-st-text">Si empatan:</b> gana quien pintó más junto al mantel de Miss Goldenweek.
+                  </p>
+                </>
               ) : game === "saqueo" ? (
                 <>
                   {start}
@@ -196,6 +206,26 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Gana quien tenga más tesoro en su barco:</b> el marcador es el resultado; lo que traigas cargando no cuenta. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan a su barco en unos segundos con todo su tesoro. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> cae una corona solo para ellos y el primero que la lleve a su barco gana. Si nadie la lleva, gana quien juntó su tesoro primero.
+                  </p>
+                </>
+              ) : game === "hancock" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Por turnos, uno es Hancock contra los demás. Todos escogen hacia dónde voltear: arriba, abajo, izquierda o derecha. Primero se ve lo que hace cada quien (se vale engañar), luego se tapan y todavía pueden cambiar. Quien voltee hacia el mismo lado que Hancock se hace de piedra. Ella tiene 5 miradas para hacer de piedra a todos y luego le toca a otro. Con 4 personas dura unos 2 minutos y medio.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien haga más estatuas</b> cuando le toque ser Hancock; si empatan, quien usó menos miradas. <b className="font-semibold text-st-text">Si siguen empatados en primer lugar:</b> la verdadera Hancock voltea al azar y gana quien no se haga de piedra. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los de piedra regresan en el siguiente turno. Quien no toca nada cuenta como piedra. Con 2 personas, cada quien es Hancock dos veces. No tiene kamikaze.
+                  </p>
+                </>
+              ) : game === "plaga" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 4 a 8 personas en el concierto de Queen. En cada ronda uno o dos empiezan con la plaga, y a quien tocan también persigue. Los sanos corren y pueden empujar a otro para salvarse; los infectados pueden lanzarse. La pista se va congelando y cada vez hay menos lugar. A veces cae una medicina: cura a quien la agarra, o protege una vez a quien está sano. Son 4 rondas de 35 segundos, unos 3 minutos en total, y a todos les toca una vez empezar infectado.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que cae antes que tú y 2 por cada una que contagias. <b className="font-semibold text-st-text">Nadie queda fuera:</b> al contagiado le toca perseguir, y con el kamikaze los dos regresan en la siguiente ronda. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> los demás los persiguen y gana el último que siga sano.
                   </p>
                 </>
               ) : game === "caceria" ? (
@@ -353,7 +383,7 @@ export function RulesView({ game }: { game: GameKey }) {
             <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{isTableGame(game) ? `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : "tres que juegan solos"}. No guarda nada.` : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}. No guarda nada.` : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>

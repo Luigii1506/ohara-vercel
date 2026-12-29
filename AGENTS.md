@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` (mesas de 2 a 4), `coliseo` | `espadas` | `devuelvela` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `hancock` | `colores` (mesas de 2 a 4), `plaga` (de 4 a 8), `coliseo` | `espadas` | `devuelvela` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · devuelvela = Usopp.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · colores = Miss Goldenweek · plaga = Queen · devuelvela = Usopp · hancock = Boa Hancock.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -795,7 +795,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas y ¡Devuélvela!, que son de dos, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas y ¡Devuélvela!, que son de dos, y La mirada de Hancock, donde ya regresas cada turno, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -804,7 +804,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
-  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark y Davy Back): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark, Davy Back, La trampa de colores y La plaga de Queen): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
     siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos y `tramo` dice de qué quedaron fuera
     («de esta carta», «de este robo»).
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
@@ -813,10 +813,10 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
   donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
-- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back y La carta enterrada; un juego nuevo donde se camina usa esa). El golpe se
+- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La trampa de colores y La plaga; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
 - **Que nada se trabe a media partida** (dueño 2026-12-28: «la mejor experiencia en los juegos para todos»): antes de quitar la pantalla de carga, `stage.calienta(crew, gente,
-  mundo.dibujos)` (`motor/escena.js`) sube todo a la tarjeta de video, también lo escondido. Un juego nuevo la llama y su `mundo` regresa `dibujos` (Cacería, Davy Back, ¡Devuélvela! y espadas traen la suya).
+  mundo.dibujos)` (`motor/escena.js`) sube todo a la tarjeta de video, también lo escondido. Un juego nuevo la llama y su `mundo` regresa `dibujos` (Cacería, Davy Back, La trampa de colores, ¡Devuélvela! y espadas traen la suya).
 - **Internet que se atora** (`motor/sala.js`): una conexión muerta se nota en ~5 s (antes ~10), lo que tocaste sin conexión sale al regresar (máx. 1.5 s) y el reloj se corrige si el celular movió su hora.
   Nadie pierde por su internet: en la Cuerda, a quien le daría la cuerda se le espera hasta 0.7 s por si su salto viene en camino (`cuenta`); en el Coliseo cada teléfono confirma su última mano (`f: 1`) y la
   sala la espera hasta 0.9 s (`ESPERA`). En partidas reales el peor retraso de un toque fue ~0.3 s (Dominó, `lag`).
@@ -1204,6 +1204,72 @@ estirados), **Ohara chan de Foxy** organiza un Davy Back desde su tarima. Los cu
   `saqueo-bot.js` · `saqueo-audio.js`. Trajes `foxy` y `saqueador` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/saqueo/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
 
+### 💘 La mirada de Hancock (`hancock`)
+
+**Uno contra los demás**, mesa de 2 a 4 en vivo (dueño 2026-12-28: pidió juegos de 3 contra 1 partiendo de los que ya funcionan, «no te inventes»; es la mecánica de *Look Away* de Mario
+Party). En Amazon Lily, al atardecer, cada quien es **Hancock** un turno, parada sobre Salome; los otros van de guerreras Kuja con su color en
+sus pedestales. **Quien voltea al mismo lado que Hancock se hace de piedra** y regresa en el turno siguiente. Entrada de 12.5 s: la isla, la verdadera Boa Hancock y una mirada de muestra.
+
+- **Cuatro flechas** (también deslizando o ↑ → ↓ ←). Cada mirada: `abre` = todos ven hacia dónde voltea cada quien, se vale engañar · `tapa` = corazones los cubren y TODAVÍA se puede cambiar ·
+  `gira` = se destapan a la vez. Hancock tiene `TIROS` 5 miradas (los corazones de arriba). Con dos personas cada quien es Hancock dos veces.
+- **Lo tapado NUNCA sale en `view`** (ni si alguien cambió); tu teléfono se acuerda de lo tuyo aunque recargue (`apunte`) y manda `{ p, f: 1 }` al acabarse el tiempo; la sala espera hasta `ESPERA` 900 ms.
+  Quien no tocó nada se queda viendo de frente = piedra; si era Hancock, no le atina a nadie.
+- Gana quien hizo más estatuas; si empatan, quien usó menos miradas; si siguen igual en primer lugar, **desempate**: manda la verdadera Hancock (voltea al azar) y gana el último de pie.
+- Reglas en Studio: solo Dificultad (`NIVEL`: cuánto se ve y cuánto va tapado). ~2:45 en Fácil, ~2:20 en Normal, ~2:00 en Difícil y ~1:50 en Extremo con 4 personas (simulado). **Sin Kamikaze**
+  (`hasKamikaze`).
+- `hancock-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-hancock.mjs [--sim]`) · `hancock.js` = control, gente, cámara, podio · `mundo.js` = isla, corazón de serpientes, Salome, público, velos y la piedra
+  (`petrea` = la sube de los pies a la cabeza en los materiales de esa persona), todo en código · `hancock-audio.js`. Trajes `hancock` y `kuja` en `motor/ropa.js`. Cada lugar trae sus DOS muñecas ya cargadas
+  (Kuja y Hancock): nada se viste a media partida. En el podio, los demás son estatuas.
+- Probar: `/juegos/hancock/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+
+
+### 🎨 La trampa de colores (`colores`)
+
+Mesa de 2 a 4 en vivo (dueño 2026-12-28: «haz el de la trampa de colores… elige un host correcto y todo relacionado con One Piece»). En Little Garden (volcanes, los gigantes chocando
+sus armas, un cuello largo comiendo), **Ohara chan de Miss Goldenweek** está de picnic frente a una isla sin color y quiere verla bonita. Los cuatro van de pintores, con rodillo. Entrada de 14.2 s con
+una jugada de muestra (da una vuelta y se llena; un rodillazo y donde cae queda la mancha).
+
+- **Palanca y un solo botón: Rodillazo** (también WASD/flechas y Espacio). Pintar es solo: por donde pasas queda de tu color, aunque fuera de otro. Sobre lo tuyo corres más; sobre lo ajeno, menos.
+- **Encerrar = llenar**: si das la vuelta completa a un pedazo con tu color, se llena todo. La orilla de la isla NO cierra: la vuelta la tienes que dar tú.
+- **Para fregar**: el rodillazo manda a volar y deja una mancha grande de TU color donde cae el otro. **Botes de Miss Goldenweek** (sus Trampas de Colores): arcoíris = explosión de tu color ·
+  amarillo = ataque de risa a los de cerca (no se mueven) · azul = tristeza (lloran y van lentísimo).
+- Los últimos 15 s truena el volcán: todos corren más y los porcentajes se vuelven «?». Al terminar se cuenta con columnas que suben.
+- **Lo que se ve ES el resultado**: gana quien tenga más piso de su color. `score` = cuadritos; en `places` van décimas de porcentaje (312 = 31.2 %). Empate = quien tenga más piso junto al mantel.
+- **Kamikaze**: los dos que vuelan regresan a los 3.5 s; su pintura se queda. Uno por partida, en escena aparte (`reune`).
+- Reglas en Studio: solo Dificultad (`NIVEL`): Fácil = isla chica y solo arcoíris · Normal = los tres botes · Difícil = cruzan dinosaurios que tumban y se llevan la pintura (avisan con su raya) ·
+  Extremo = dinosaurios en pareja y rocas del volcán (avisan con un círculo). ~1:40 en total.
+- Como en Davy Back, **nadie manda su posición ni qué pintó**: el teléfono manda `{ q, t, d, g }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono. El piso viaja apretado (`aprieta` / `abre`).
+  Lo que va a salir (`rng`, `prox…`) NUNCA sale en `view`.
+- El piso es UNA textura (un punto por cuadrito) y un sombreador que redondea las orillas y le pone un dibujo a cada color (soles, olas, hojas, estrellas), para que no dependa solo del color. Debajo se ve el
+  dibujo sin colorear. Cada quien lleva un disco blanco con su color en los pies: sin él se perdían sobre su propia pintura.
+- `colores-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-colores.mjs`) · `colores.js` = control, gente, cámara, podio · `mundo.js` = Little Garden, piso, botes, dinosaurios, rocas, todo en código ·
+  `colores-bot.js` · `colores-audio.js`. Trajes `goldenweek` y `pintor` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
+- Probar: `/juegos/colores/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+
+
+### 🧊 La plaga de Queen (`plaga`)
+
+Mesa de **4 a 8** en vivo (dueño 2026-12-28: «pudiera ser que quepan hasta 8 personas para hacerlo más divertido?»; «ok, sabiendo todo, impleméntalo»). Es el primer juego de más de 4. En el concierto de
+**Ohara chan de Queen** en Onigashima, uno trae la plaga y contagia a quien toca; quien cae también persigue. Los sanos llevan sombrero de paja de su color; los infectados, cuernos de hielo, todos azules
+(se distinguen por la FORMA, no solo por el color). Entrada de 13.6 s con jugada de muestra. Cámara desde arriba, NO en primera persona (no se vería a quién empujar).
+
+- **Palanca y un solo botón**: sano = **Empujar** (manda a otro hacia los infectados), infectado = **Lanzarte** (salto; si falla, se resbala). Contagiar es solo tocar.
+- **Siempre 4 rondas de 35 s** (~3 min) y a TODOS les toca empezar infectados una vez (`reparte`: 4 → 1,1,1,1 · 6 → 2,2,1,1 · 8 → 2,2,2,2), para que sea parejo.
+- **Puntos**: +1 a cada sano cada vez que alguien cae, +2 a quien contagia. El marcador de la pantalla ES el resultado. Empate en primer lugar = los demás los persiguen y gana el último sano (30 s; si
+  sobran, quien estuvo sano más tiempo).
+- La pista se congela por la orilla (`radio`) y a veces cae una medicina: cura al infectado que la agarra o protege UNA vez al sano (domo rosa).
+- **El miedo, solo en tu pantalla**: se te congela la orilla del lado de donde viene, baja la música y late el corazón (`asusta`); cuando te agarran, **un segundo en primera persona** con quien te contagió
+  encima (`susto`, `encima`; nunca en OBS ni con «reducir movimiento»).
+- Un contagio se enseña cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms: nadie se congela y luego «se descongela».
+- **Nadie manda su posición** (`{ q, t, d, g }`), `cuenta()` da lo mismo en la sala y en cada teléfono; lo que viene (`rng`, `orden`, `prox`) NUNCA sale en `view`. ~10 KB/s por teléfono con 8.
+- **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; se ve en una escena aparte con todos en dos filas (`reune`).
+- Reglas en Studio: solo Dificultad (`NIVEL`: quién corre más, medicinas, hielo, y en Extremo la pista resbala). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º (`BY_PLACE_8`).
+- **Para juegos de más de 4**: `COLORES` (`motor/avatar.js`) y `SEAT_COLORS` (`rules.ts`) tienen 8, los mismos y en el mismo orden; «Sala en el stream» pone de 5 a 8 en dos columnas; el podio lleva 3 en
+  sus tambores y los demás en la grada de atrás, nadie justo detrás de quien ganó.
+- `plaga-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-plaga.mjs`) · `plaga.js` = control, gente, miedo, cámara, podio · `mundo.js` = concierto, pista, hielo, cubo, todo en código ·
+  `plaga-bot.js` · `plaga-audio.js`. Trajes `queen`, `samurai` y `plaga` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
+- Probar: `/juegos/plaga/index.html#prueba=1&d=2` (6 personas; `&a=@uno,@dos,…` = de 4 a 8 nombres, `&ver=1` = todos solos, `&solo=1`, `&ya=1` = sin entrada, `&lag=160`).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1218,7 +1284,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).
@@ -2011,6 +2077,8 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. «Cancelar guía» solo sale en una que ya
     se mandó o ya estaba en Preparadas. En el
     tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).
+    **Solo quien ha comprado** (dueño 2026-12-28: «si no tengo compras de un cliente, que no me aparezca»; `bought` = ventas en Ohara o en el historial de
+    Palmstreet sin canceladas, o guía en curso): los demás solo salen al buscarlos. Clientes igual: abre en «Compraron»; «En el chat» y «Todos» siguen ahí.
   - **Direcciones con errores: 3 capas** (dueño 2026-12-20, caso belze_deuz: «falta calle» y era la calle SIN número):
     1. **Se corrige solo lo seguro** (`readLine2` en `lib/shipping/merge.ts`, `typoColonia` en `colonia.ts`): línea 2 de
        Palmstreet «50 int 89» = exterior + interior, «Lt.22»/«Mz 4 Lt 3» se pega a la calle sin número, «D 201»/«local 1»/

@@ -1,4 +1,4 @@
-# ohara-juegos: las mesas de 4
+# ohara-juegos: las mesas (de 2 a 8)
 
 Un worker de Cloudflare con una sala por mesa (Durable Object). El plan gratis alcanza. Va aparte de `cloudflare-live`: un error aquí
 nunca toca el overlay del stream.
@@ -31,7 +31,7 @@ uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrl
 
 Del sacrificio (todos los juegos): `node prueba-sacrificio-reglas.mjs` (solo reglas, sin sala; también juega «a lo loco» con pausas) y
 `node prueba-sacrificio.mjs` (5 juegos a la vez, con 4 y con 3 personas).
-Del puente: `node prueba-puente.mjs` (solo reglas, sin sala). De Kaido dormido: `node prueba-kaido.mjs` (igual). De Cacería en Thriller Bark: `node prueba-caceria.mjs` (igual). De Davy Back: `node prueba-saqueo.mjs` (igual).
+Del puente: `node prueba-puente.mjs` (solo reglas, sin sala). De Kaido dormido: `node prueba-kaido.mjs` (igual). De Cacería en Thriller Bark: `node prueba-caceria.mjs` (igual). De Davy Back: `node prueba-saqueo.mjs` (igual). De La mirada de Hancock: `node prueba-hancock.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De La trampa de colores: `node prueba-colores.mjs` (igual). De La plaga: `node prueba-plaga.mjs` (igual).
 
 ## Quién manda
 

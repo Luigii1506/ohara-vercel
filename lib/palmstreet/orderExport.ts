@@ -373,6 +373,19 @@ export class OrderExportError extends Error {
   }
 }
 
+/** Compras del historial de Palmstreet que cuentan: todas menos las canceladas. */
+export const NOT_CANCELED = { OR: [{ status: null }, { status: { not: "Canceled" } }] };
+
+/** Cuentas (`buyerKey`) con al menos una compra en el historial de Palmstreet que no se canceló. */
+export async function platformBuyerKeys(): Promise<Set<string>> {
+  const rows = await prisma.platformOrderRecord.findMany({
+    where: { platform: PLATFORM, ...NOT_CANCELED },
+    select: { buyerKey: true },
+    distinct: ["buyerKey"],
+  });
+  return new Set(rows.map((row) => row.buyerKey));
+}
+
 /** Historial de Palmstreet de un cliente (sus cuentas de Palmstreet). */
 export async function platformHistoryOf(ps: { viewerKeys: string[]; names: string[] }, take = 300) {
   if (!ps.viewerKeys.length && !ps.names.length) return null;

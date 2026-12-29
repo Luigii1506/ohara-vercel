@@ -474,6 +474,9 @@ export const PIEZAS = [
   { id: "wapol_mandibula", ranura: "nariz", es: "Quijada de hojalata", en: "Tin jaw", tipo: "codigo", hueso: "head" },
   { id: "wapol_armadura", ranura: "torso", es: "Armadura de hojalata", en: "Tin armor", tipo: "codigo", hueso: "chest" },
   P("wapol_capa", "abrigo", "Capa de piel blanca", "White fur cape", { malla: "garp_capa", tono: "#eef1fb" }),
+  { id: "pelo_luffy", ranura: "pelo", es: "Pelo de Luffy", en: "Luffy's hair", tipo: "codigo", hueso: "head" },
+  { id: "comelon_sombrero", ranura: "cabeza", es: "Sombrero de paja en la espalda", en: "Straw hat on the back", tipo: "codigo", hueso: "chest" },
+  { id: "comelon_babero", ranura: "cuello", es: "Servilleta amarrada", en: "Tied napkin", tipo: "codigo", hueso: "chest" },
   { id: "wapol_mono", ranura: "cuello", es: "Moño de rey", en: "King's bow", tipo: "codigo", hueso: "chest" },
   { id: "wapol_zigzag", ranura: "cintura", es: "Cinturón con picos", en: "Zigzag belt", tipo: "codigo", hueso: "spine" },
   P("wapol_short", "piernas", "Short anaranjado", "Orange shorts", { malla: "luffy_short", tono: "#f09a3e" }),
@@ -545,6 +548,7 @@ export const TRAJES = {
   attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
   mr2: { es: "Mr. 2 Bon Clay", en: "Mr. 2 Bon Clay", ropa: ["pelo_mr2", "mr2_cara", "buggy_camisa", "mr2_abrigo", "mr2_cisnes", "mr2_tutu", "mr2_zapatillas"] }, // con la camisa en celeste (color #59bdea)
   bailarina: { es: "Bailarina de Mr. 2", en: "Mr. 2's dancer", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "bailarina_tutu", "mr2_zapatillas"] },
+  comelon: { es: "Luffy con hambre", en: "Hungry Luffy", ropa: ["pelo_luffy", "comelon_sombrero", "luffy_chaleco", "luffy_cicatriz", "comelon_babero", "faja_amarilla", "luffy_short", "luffy_sandalias"] }, // La mesa de Luffy: la servilleta y el chaleco en su color
   sanji: { es: "Sanji", en: "Sanji", ropa: ["pelo_sanji", "sanji_ceja", "sanji_cigarro", "buggy_camisa", "sanji_saco", "sanji_corbata", "lucci_pantalon", "botas_negras"] }, // la camisa de rayas en azul (color #2f7fe0)
   cocinero: { es: "Cocinero del Baratie", en: "Baratie cook", ropa: ["pelo_pintor", "cocinero_gorro", "cocinero_filipina", "cocinero_punos", "cocinero_mandil", "cocinero_pantalon", "botas_negras"] },
   montdor: { es: "Mont-d'Or", en: "Mont-d'Or", ropa: ["pelo_montdor", "montdor_sombrero", "montdor_cara", "montdor_nariz", "montdor_traje", "montdor_huesos", "montdor_pantalon", "botas_negras"] },

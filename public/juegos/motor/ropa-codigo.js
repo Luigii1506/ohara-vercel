@@ -622,6 +622,23 @@ export const CODIGO = {
     pon(giraX(copa, t), "#ffffff", 0.034); pon(giraX(new THREE.CylinderGeometry(0.6, 0.565, 0.46, 44, 1, true).scale(1, 1, 0.92).translate(0, 1.6, 0), t), "#ffffff", 0.03); pon(giraX(new THREE.CylinderGeometry(0.6, 0.588, 0.17, 44, 1, true).scale(1, 1, 0.92).translate(0, 1.49, 0), t), "jugador", 0.02);
     const pl = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28319; pl.push(new THREE.CylinderGeometry(0.009, 0.009, 0.22, 5).translate(Math.sin(a) * 0.602, 1.7, Math.cos(a) * 0.554)); } pon(giraX(junta(pl), t), "#c9d3e2", 0);
   },
+  pelo_luffy(pon) { // negro, corto y alborotado, con el fleco en picos
+    const list = [casco(1.055)]; for (const [az, m, to, el, r] of [[-50, -62, -72, 14, 0.15], [-30, -44, -50, 22, 0.15], [-12, -20, -27, 27, 0.14], [8, 6, 0, 29, 0.13], [22, 26, 27, 25, 0.14], [38, 50, 54, 18, 0.15], [58, 70, 78, 8, 0.15]]) list.push(mechon(enCabeza(az, 64, 0.99), enCabeza(m, 48, 1.15), enCabeza(to, el, 1.1), r));
+    for (const [az, el, k] of [[88, -14, 1.27], [112, -30, 1.3], [136, -18, 1.33], [160, -36, 1.3], [184, -20, 1.34], [-154, -36, 1.3], [-130, -18, 1.33], [-106, -30, 1.3], [-86, -14, 1.27]]) list.push(mechon(enCabeza(az, 26, 0.97), enCabeza(az, 2, 1.24), enCabeza(az * 1.03, el, k), 0.19, 0.6));
+    for (const [az, el, k] of [[60, 34, 1.36], [120, 40, 1.38], [180, 48, 1.36], [-120, 40, 1.38], [-60, 36, 1.35], [20, 72, 1.34], [-150, 70, 1.36]]) list.push(mechon(enCabeza(az, 72, 0.96), enCabeza(az, 62, 1.24), enCabeza(az, el, k), 0.17, 0.7)); pon(junta(list), "#2b2733", 0.028);
+  },
+  comelon_sombrero(pon) { // el sombrero de paja colgado en la espalda: así se come a gusto
+    const gira = (g) => g.rotateX(-1.36).translate(0, 0.86, -0.82), trazo = (r, y, a, l) => new THREE.TorusGeometry(r, 0.011, 5, 8, l).rotateX(Math.PI / 2).rotateY(a).translate(0, y, 0), l = [];
+    pon(gira(ala(0.4, 0.86, 0, (a) => 0.05 + Math.sin(a * 2) * 0.03)), "#ffd83a", 0.034); pon(gira(new THREE.SphereGeometry(0.5, 36, 18, 0, 6.2832, 0, Math.PI / 2).scale(1, 0.82, 1)), "#ffd83a", 0.03); pon(gira(new THREE.CylinderGeometry(0.485, 0.512, 0.14, 40, 1, true).translate(0, 0.075, 0)), "jugador", 0.018);
+    for (const [r, n, y] of [[0.6, 9, 0.035], [0.74, 12, 0.055]]) for (let i = 0; i < n; i++) l.push(trazo(r, y, (i / n) * 6.2832 + r, 0.22)); for (const [r, y, n] of [[0.45, 0.2, 9], [0.36, 0.3, 7], [0.2, 0.385, 4]]) for (let i = 0; i < n; i++) l.push(trazo(r, y, (i / n) * 6.2832 + y * 9, 0.3)); pon(gira(junta(l)), "#ee9d24", 0);
+    pon(junta([-1, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.4, 0.84, -0.66), V(s * 0.36, 0.64, -0.3), V(s * 0.24, 0.56, 0.12)]), 14, 0.02, 6))), "#d8452f", 0.008);
+  },
+  comelon_babero(pon) { // la servilleta de quien va en serio a comer: amarrada atrás, en su color y con la orilla blanca
+    const c = (r, a, t0, t1) => new THREE.SphereGeometry(1, 26, 14, Math.PI / 2 - a, a * 2, t0, t1 - t0).scale(0.45 * r, 0.42 * r, 0.44 * r).translate(0, 0.17, 0.0);
+    pon(c(1, 0.92, 0.42, 1.62), "#fffaf0", 0.016); pon(c(1.035, 0.78, 0.42, 1.46), "jugador", 0);
+    pon(new THREE.TorusGeometry(0.262, 0.05, 10, 34).rotateX(Math.PI / 2).scale(1, 1, 0.95).translate(0, 0.545, 0.02), "jugador", 0.016);
+    pon(junta([new THREE.SphereGeometry(0.075, 12, 9).translate(0, 0.54, -0.27), mechon([0.02, 0.54, -0.28], [0.24, 0.66, -0.4], [0.38, 0.5, -0.46], 0.11, 0.35), mechon([-0.02, 0.54, -0.28], [-0.24, 0.66, -0.4], [-0.38, 0.5, -0.46], 0.11, 0.35)]), "jugador", 0.018);
+  },
   cocinero_filipina(pon) { // el pañuelo amarrado y los dos renglones de botones
     pon(junta([new THREE.TorusGeometry(0.265, 0.075, 10, 34).rotateX(Math.PI / 2).scale(1, 0.95, 0.95).translate(0, 0.545, 0.03), new THREE.SphereGeometry(0.085, 14, 10).scale(1.05, 0.9, 0.8).translate(0, 0.5, 0.34), mechon([-0.02, 0.5, 0.36], [-0.1, 0.42, 0.44], [-0.13, 0.26, 0.41], 0.085, 0.4), mechon([0.02, 0.5, 0.36], [0.1, 0.42, 0.44], [0.13, 0.26, 0.41], 0.085, 0.4)]), "jugador", 0.018);
     const b = []; for (const s of [-1, 1]) for (const [y, z] of [[0.41, 0.35], [0.29, 0.385], [0.17, 0.4]]) b.push(new THREE.SphereGeometry(0.03, 12, 8).scale(1, 1, 0.6).translate(s * 0.19, y, z - 0.035)); pon(junta(b), "#ffc93c", 0.01);

@@ -20,8 +20,8 @@ export const LARGO = 18, FIN_Z = LARGO / 2, PUERTA = -FIN_Z - 3.5, ancho = (n) =
 export const CUERPO = 0.36, R_CHICO = 0.42, R_GRANDE = 1.4;
 /** Agarran vuelo antes de aventarse: desde dónde y cuánto más rápido. */
 export const VUELO_Z = FIN_Z - 2.6, BRIO = 1.4;
-/** El empujón: hasta dónde llega enfrente y a los lados, qué tan lejos manda, cuánto vuela, cuánto después no lo pueden volver a empujar, cada cuánto se puede y cuánto te detiene. */
-export const ALCANCE = 1.7, PEGADO = 1.15, FRENTE = 0.2, EMPUJE = 2, VUELO = 260, INMUNE = 700, ENFRIA = 900, AMAGO = 130, TOLERA = 0.6;
+/** El empujón: hasta dónde llega enfrente y a los lados, qué tan lejos manda, cuánto vuela, cuánto después no lo pueden volver a empujar, cada cuánto se puede y cuánto te detiene. `CHOQUE`: si se empujan entre sí (o dos al mismo) casi a la vez, cuentan los dos: por el internet nadie alcanzó a ver el del otro. */
+export const ALCANCE = 1.7, PEGADO = 1.15, FRENTE = 0.2, EMPUJE = 2, VUELO = 260, INMUNE = 700, ENFRIA = 900, AMAGO = 130, TOLERA = 0.6, CHOQUE = 160;
 /** Qué tanto mueves a quien está parado al caminar contra él (0–1). */
 export const CEDE = 0.45;
 /** La entrada: el muelle con el nombre · Luffy, su maestro, enseña la carne · una estampida de muestra (y 3, 2, 1). */
@@ -119,12 +119,13 @@ function coloca(s) {
 const di = (s, h) => s.hechos.push(h);
 /** ¿Dónde está a esa hora? La misma cuenta para todos (solo adelanta lo que falta del pasito). */
 export function donde(s, p, t) { if (s.phase !== "play" || p.cae || t <= s.ya) return { x: p.x, z: p.z }; const m = Math.min(PASO * 2, t - s.ya); return { x: p.x + p.vx * m, z: p.z + p.vz * m }; }
-export const puede = (p, t) => dePie(p) && !volando(p, t) && t >= p.g + ENFRIA;
+const apenas = (p, t) => Boolean(p.k && t - p.k.a <= CHOQUE);
+export const puede = (p, t) => dePie(p) && (!volando(p, t) || apenas(p, t)) && t >= p.g + ENFRIA;
 /** A quién le daría: enfrente hasta donde llega; a los lados y atrás, solo si está pegado. `v` = a quién le dio en la pantalla de quien empujó: ese manda. −1 = a nadie. */
 export function alcance(s, seat, t, v = -1, f = s.players[seat].f) {
   const p = s.players[seat], o = donde(s, p, t), h = hacia(f); let who = -1, best = Infinity;
   s.players.forEach((q, i) => {
-    if (i === seat || !dePie(q) || t < q.inm || volando(q, t)) return; const a = donde(s, q, t), l = lejos(a, o), frente = l > 0.01 ? ((a.x - o.x) * h.x + (a.z - o.z) * h.z) / l : 1;
+    if (i === seat || !dePie(q) || ((t < q.inm || volando(q, t)) && !(i === v && apenas(q, t)))) return; const a = donde(s, q, t), l = lejos(a, o), frente = l > 0.01 ? ((a.x - o.x) * h.x + (a.z - o.z) * h.z) / l : 1;
     if (l > (frente > FRENTE ? ALCANCE : PEGADO) + (i === v ? TOLERA : 0)) return; const k = l - 0.5 * frente - (i === v ? 9 : 0); if (k < best) { best = k; who = i; }
   });
   return who;
@@ -132,7 +133,7 @@ export function alcance(s, seat, t, v = -1, f = s.players[seat].f) {
 function empuja(s, i, t, q, v) {
   const p = s.players[i], who = alcance(s, i, t, v); p.g = t; p.quieto = t + AMAGO; p.w = { a: t, v: who }; if (who < 0) return void di(s, { h: "aire", key: `g${i}.${q}`, i, t });
   const o = s.players[who], h = hacia(p.f); let dx = o.x - p.x, dz = o.z - p.z; const l = Math.hypot(dx, dz) || 1; dx = dx / l + h.x * 0.9; dz = dz / l + h.z * 0.9; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m; // hacia donde lo quieras mandar
-  p.f = rumbo(dx, dz); o.k = { a: t, u: t + VUELO, x: corta(dx), z: corta(dz), by: i }; o.inm = t + VUELO + INMUNE; di(s, { h: "empuja", key: `g${i}.${q}`, i, j: who, t, x: corta(o.x), z: corta(o.z) });
+  p.f = rumbo(dx, dz); const u = apenas(o, t) ? o.k.u : t + VUELO; o.k = { a: u - VUELO, u, x: corta(dx), z: corta(dz), by: i }; o.inm = u + INMUNE; di(s, { h: "empuja", key: `g${i}.${q}`, i, j: who, t, x: corta(o.x), z: corta(o.z) });
 }
 
 // ---------- La cuenta ----------

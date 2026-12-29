@@ -310,6 +310,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Nadie queda fuera:</b> quien vuela vuelve a intentarlo, y los dos del Kamikaze regresan en el siguiente robo. <b className="font-semibold text-st-text">Si se acaba el tiempo:</b> gana quien trae su bulto y está más cerca de la salida; si nadie lo trae, nadie gana y se juega otro robo.
                   </p>
                 </>
+              ) : game === "estampida" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.estampida.gana === gana}
+                        title={gana === 1 ? "Una sola" : `A ${gana} ganadas`}
+                        hint={gana === 1 ? "El último de pie, gana. Menos de 1 minuto." : gana === 2 ? "Gana quien junte 2 rondas. De 1 a 2 minutos y medio." : "Gana quien junte 3 rondas. De 2 a 4 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, estampida: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en un muelle de Alabasta. Luffy avienta carne al río y la manada de dugongos Kung-Fu corre hacia allá: si te agarran, te van llevando hasta que caes al agua. Hay que meterse en los huecos, y si ya te traen, hacerse a un lado para soltarse. También pueden empujar a otro contra la manada. Los gigantes no dejan pasar.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana la ronda el último de pie.</b> Quien cae mira desde el río y regresa en la siguiente ronda, también los del kamikaze. <b className="font-semibold text-st-text">Si tardan más de 30 segundos:</b> empieza la estampida final, que se va cerrando hasta que solo queda uno. <b className="font-semibold text-st-text">Si caen juntos:</b> gana la ronda quien estaba más lejos de la orilla.
+                  </p>
+                </>
               ) : game === "bombas" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">

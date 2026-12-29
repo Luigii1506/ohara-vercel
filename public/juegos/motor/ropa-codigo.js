@@ -473,6 +473,7 @@ export const CODIGO = {
     const t = -0.2, k = 1.135, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), Y = HEAD[1] + 0.2, r = 0.93; pon(gira(new THREE.TorusGeometry(1, 0.075, 10, 60).rotateX(Math.PI / 2).scale(0.69 * k * r, 1.45, 0.6 * k * r).translate(0, Y, 0)), "jugador", 0.026);
     const z = -0.6 * k * r - 0.05; pon(gira(junta([new THREE.SphereGeometry(0.14, 14, 10).scale(1, 0.9, 0.8).translate(0, Y, z), mechon([0.04, Y, z], [0.42, Y + 0.16, z - 0.24], [0.72, Y - 0.26, z - 0.42], 0.17, 0.26), mechon([-0.04, Y, z], [-0.34, Y + 0.26, z - 0.3], [-0.82, Y - 0.04, z - 0.5], 0.17, 0.26)])), "jugador", 0.024);
     const [x0, y0, z0] = [0, Y + 0.035, 0.6 * k * r + 0.075]; pon(gira(junta([new THREE.CylinderGeometry(0.13, 0.13, 0.05, 24).rotateX(Math.PI / 2 - 0.1).translate(x0, y0, z0)])), "#fff6df", 0.016); pon(gira(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.045, 12, 9).scale(1, 0.95, 0.5).translate(s * 0.045, y0 - 0.02, z0 + 0.03)))), "#8a5634", 0);
+  },
   // ---------- Crocodile ----------
   pelo_croc(pon) { // negro, peinado hacia atrás hasta la nuca
     const list = [liso(1.06, 0.11, 0.075)]; for (const s of [-1, 1]) for (const [az, m, to, el] of [[8, 26, 52, 34], [32, 56, 84, 20], [60, 82, 104, 0], [84, 104, 126, -20]]) list.push(mechon(enCabeza(s * az, 66, 0.99), enCabeza(s * m, 50, 1.13), enCabeza(s * to, el, 1.09), 0.15));

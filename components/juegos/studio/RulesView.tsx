@@ -343,6 +343,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
                   </p>
                 </>
+              ) : game === "manotas" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.manotas.gana === gana}
+                        title={gana === 1 ? "Una sola ronda" : `Gana quien se lleve ${gana}`}
+                        hint={gana === 1 ? "Todo o nada. Como 45 segundos." : gana === 2 ? "2 o 3 rondas. Un poco más de 1 minuto." : "De 3 a 5 rondas. Como 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, manotas: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En Enies Lobby, Ohara chan de Franky contra Ohara chan de Rob Lucci, cada quien en su botón y Ohara chan de Robin en medio. Brincas, caes en tu botón y sale una mano gigante que le pega al otro; si la brinca, la mano da la vuelta y te pega a ti.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Cinco manotazos</b> y pierdes la ronda; al minuto la pierde quien lleve más. <b className="font-semibold text-st-text">Si nadie se anima,</b> Robin se aburre y les pega a los dos. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (

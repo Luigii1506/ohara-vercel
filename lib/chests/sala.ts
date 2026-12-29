@@ -18,7 +18,9 @@ import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { teamsOf, turnTeams } from "@/lib/chests/teams";
 import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
-import { autoQueueKey, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
+import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { autoQueueKey, getQueueLayout, getQueueRankMatcher, queueLevel } from "@/lib/live-stream/orderQueue";
+import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { getVipMatcher } from "@/lib/live-stream/vips";
 
 /**
@@ -108,6 +110,12 @@ async function salaLine(liveId: string | null, current: GameTable | null, presen
 }
 
 const FILA = { status: "WAITING", test: false, mode: "fila" };
+
+/** La fila de juegos como se ve en el stream: la misma y en el mismo orden que en Studio, sin a quien el dueño sacó. */
+export async function fichaLine(): Promise<Omit<Turn, "rest">[]> {
+  const [sala, liveId, current] = await Promise.all([readSala(), liveNow(), prisma.gameTable.findFirst({ where: FILA, orderBy: { id: "asc" } })]);
+  return (await salaLine(liveId, current, null)).filter((t) => !sala.rest.includes(t.customerId));
+}
 
 async function compute() {
   const [sala, liveId, open, guests, presence] = await Promise.all([
@@ -236,6 +244,16 @@ async function onStream(now: Now) {
   await syncObs().catch(ignore("OBS"));
   await syncOffer(offer && { game: gameOf(offer.game), left: offer.size - readSeats(offer.seats).length, size: offer.size }).catch(ignore("aviso"));
   await syncRoom(now).catch(ignore("sala en el stream"));
+  await tellLine(now).catch(ignore("fila de fichas"));
+}
+let told = "";
+/** Si la fila de fichas está en el stream y cambió, que se vea luego luego (sin esto, hasta 15 s después). */
+async function tellLine({ line, sala }: Now) {
+  const next = JSON.stringify(line.filter((t) => !sala.rest.includes(t.customerId)).map((t) => [t.customerId, t.name, t.fichas]));
+  if (next === told) return;
+  told = next;
+  const overlay = getLiveOverlayToken();
+  if (overlay && (await getQueueLayout(overlay)).fichas.view !== "off") await pushOverlayState(overlay);
 }
 
 /** Lo más que se manda de cada lista: en la pantalla van pasando de a pocos. */

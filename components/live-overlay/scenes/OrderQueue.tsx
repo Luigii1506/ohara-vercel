@@ -9,7 +9,7 @@ import {
   type LiveOverlayShoutout,
   type LiveOverlayQueueBoard,
   type LiveOverlayQueueItem,
-  type LiveOverlayOrderQueue,
+  type LiveOverlayQueueLane,
   type LiveOverlayQueueAnnounce,
 } from "@/lib/live-overlay/types";
 import { PALM, SAFE_ZONE, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
@@ -34,7 +34,26 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  *
  * CHROMA: el lienzo es magenta #FF00FF — nada de rosas/morados; VIP va en
  * amarillo, el resto en tinta + lima como el resto del HUD.
+ *
+ * Las mismas piezas pintan la fila de FICHAS (quién sigue para jugar): cambia su `look` (letrero, color naranja y cuántas
+ * fichas tiene cada quien). Dónde cae cada una: lib/live-overlay/queueLanes.ts.
  */
+
+/** Cómo se presenta cada fila. */
+export type QueueLook = {
+  label: string;
+  accent: string;
+  /** El letrero del primero. */
+  first: string;
+  /** Lo que dice el tablero completo de cuántos hay. */
+  unit: [one: string, many: string];
+  /** Cada quien con cuántas tiene (×2, ×3…). */
+  counts?: boolean;
+};
+/** Naranja: lejos del magenta del chroma y distinto de los niveles (rojo, cian, amarillo) y del lima de las compras. */
+const TICKET = "#FF9A1F";
+export const PURCHASES_LOOK: QueueLook = { label: "Fila", accent: PALM.lime, first: "Ahora", unit: ["orden", "órdenes"] };
+export const FICHAS_LOOK: QueueLook = { label: "Fichas", accent: TICKET, first: "Sigue", unit: ["persona", "personas"], counts: true };
 
 export const QUEUE_STRIP_H = 46;
 export const QUEUE_LIST_W = 172;
@@ -124,10 +143,20 @@ function QueueAvatar({
 
 const handle = (username: string) => (username.startsWith("@") ? username : `@${username}`);
 
+/** «×3»: cuántas fichas tiene (con una no hace falta decirlo). */
+function Times({ item, look, size, color }: { item: LiveOverlayQueueItem; look: QueueLook; size: number; color?: string }) {
+  if (!look.counts || item.quantity < 2) return null;
+  return (
+    <span className="ml-auto shrink-0 leading-none tabular-nums" style={{ fontSize: size, color: color ?? look.accent }}>
+      ×{item.quantity}
+    </span>
+  );
+}
+
 
 // ─── Mini: franja de una línea ────────────────────────────────────────────
 
-export function QueueStrip({ queue, width }: { queue: LiveOverlayOrderQueue; width: number }) {
+export function QueueStrip({ queue, width, look = PURCHASES_LOOK }: { queue: LiveOverlayQueueLane; width: number; look?: QueueLook }) {
   const current = queue.current;
   if (!current) return null;
   const following = queue.next[0] ?? null;
@@ -138,7 +167,7 @@ export function QueueStrip({ queue, width }: { queue: LiveOverlayOrderQueue; wid
     >
       {/* Ahora */}
       <div key={current.orderId} className="flex min-w-0 flex-1 items-center gap-2 [animation:overlay-queue-in_0.45s_ease-out]">
-        <QueueAvatar item={current} size={28} ring={tierColor(current) ?? PALM.lime} />
+        <QueueAvatar item={current} size={28} ring={tierColor(current) ?? look.accent} />
         <span className="min-w-0 truncate text-[21px] leading-none" style={{ color: tierColor(current) ?? PALM.white }}>
           {tierIcon(current)}
           {handle(current.username)}
@@ -163,8 +192,8 @@ export function QueueStrip({ queue, width }: { queue: LiveOverlayOrderQueue; wid
         className="flex shrink-0 items-baseline gap-1 rounded-lg px-1.5 py-1 leading-none"
         style={{ background: "rgba(255,255,255,0.12)", color: PALM.white }}
       >
-        <span className="text-[11px] uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.6)" }}>
-          fila
+        <span className="text-[11px] uppercase tracking-wide" style={{ color: look.counts ? look.accent : "rgba(255,255,255,0.6)" }}>
+          {look.label}
         </span>
         <span className="text-[17px] tabular-nums">{queue.total}</span>
       </span>
@@ -181,7 +210,7 @@ const LIST_ROW_H = 30;
 const LIST_MORE_H = 22;
 
 /** Posición de la columna: pegada a la izquierda, o a la derecha dejando el aire de la sombra. */
-const columnPlacement = (side: LiveOverlayOrderQueue["side"], rightInset: number) =>
+const columnPlacement = (side: LiveOverlayQueueLane["side"], rightInset: number) =>
   side === "right"
     ? { className: "absolute inset-y-0 [animation:overlay-queue-in-right_0.4s_ease-out]", style: { right: rightInset } }
     : { className: "absolute inset-y-0 left-0 [animation:overlay-queue-in_0.4s_ease-out]", style: {} };
@@ -189,10 +218,12 @@ const columnPlacement = (side: LiveOverlayOrderQueue["side"], rightInset: number
 export function QueueList({
   queue,
   height,
+  look = PURCHASES_LOOK,
   rightInset = 0,
 }: {
-  queue: LiveOverlayOrderQueue;
+  queue: LiveOverlayQueueLane;
   height: number;
+  look?: QueueLook;
   /** Separación del borde derecho cuando va a la derecha (la sombra del sticker). */
   rightInset?: number;
 }) {
@@ -218,8 +249,8 @@ export function QueueList({
       }}
     >
       <div className="flex shrink-0 items-baseline justify-between" style={{ height: LIST_HEAD_H }}>
-        <span className="text-[18px] uppercase leading-none tracking-wide" style={{ color: PALM.lime }}>
-          Fila
+        <span className="text-[18px] uppercase leading-none tracking-wide" style={{ color: look.accent }}>
+          {look.label}
         </span>
         <span className="text-[15px] leading-none tabular-nums" style={{ color: "rgba(255,255,255,0.7)" }}>
           {queue.total}
@@ -231,9 +262,9 @@ export function QueueList({
       <div
         key={current.orderId}
         className="flex shrink-0 flex-col justify-center gap-1 rounded-xl px-2 [animation:overlay-queue-in_0.45s_ease-out]"
-        style={{ height: LIST_CURRENT_H, background: tierColor(current) ?? PALM.lime, color: PALM.ink }}
+        style={{ height: LIST_CURRENT_H, background: tierColor(current) ?? look.accent, color: PALM.ink }}
       >
-        <span className="text-[12px] uppercase leading-none tracking-wide opacity-70">Ahora</span>
+        <span className="text-[12px] uppercase leading-none tracking-wide opacity-70">{look.first}</span>
         <div className="flex min-w-0 items-center gap-2">
           <QueueAvatar item={current} size={30} ring={PALM.ink} />
           <span className="min-w-0 truncate text-[19px] leading-none">
@@ -264,6 +295,7 @@ export function QueueList({
               {tierIcon(item)}
               {handle(item.username)}
             </span>
+            <Times item={item} look={look} size={14} />
           </li>
         ))}
       </ol>
@@ -286,18 +318,25 @@ const AV_ROW = 38;
 const AV_ROW_H = 46;
 const AV_MORE_H = 22;
 
+/** «Compras» y «Fichas» no caben en un renglón con el número: van arriba y abajo. */
+const AV_TALL_HEAD_H = 38;
+
 export function QueueAvatars({
   queue,
   height,
+  look = PURCHASES_LOOK,
   rightInset = 0,
 }: {
-  queue: LiveOverlayOrderQueue;
+  queue: LiveOverlayQueueLane;
   height: number;
+  look?: QueueLook;
   rightInset?: number;
 }) {
   const current = queue.current;
   if (!current) return null;
-  const inner = height - AV_PAD * 2 - 8 - AV_HEAD_H - AV_CURRENT_H - 6;
+  const tall = look.label.length > 4;
+  const headH = tall ? AV_TALL_HEAD_H : AV_HEAD_H;
+  const inner = height - AV_PAD * 2 - 8 - headH - AV_CURRENT_H - 6;
   const fitAll = Math.floor(inner / AV_ROW_H);
   const shown = queue.next.length <= fitAll ? queue.next : queue.next.slice(0, Math.max(0, Math.floor((inner - AV_MORE_H) / AV_ROW_H)));
   const hidden = queue.total - 1 - shown.length;
@@ -310,11 +349,11 @@ export function QueueAvatars({
       style={{ ...place.style, width: QUEUE_AVATARS_W, maxHeight: height, padding: AV_PAD }}
     >
       <div
-        className="mb-1 flex shrink-0 items-baseline gap-1 rounded-full px-2 leading-none"
-        style={{ height: AV_HEAD_H - 4, paddingTop: 3, background: PALM.ink, boxShadow: stickerShadow(3) }}
+        className={`mb-1 flex shrink-0 px-2 leading-none ${tall ? "flex-col items-center gap-0.5 rounded-xl" : "items-baseline gap-1 rounded-full"}`}
+        style={{ height: headH - 4, paddingTop: 3, background: PALM.ink, boxShadow: stickerShadow(3) }}
       >
-        <span className="text-[13px] uppercase tracking-wide" style={{ color: PALM.lime }}>
-          Fila
+        <span className={`uppercase tracking-wide ${tall ? "text-[11px]" : "text-[13px]"}`} style={{ color: look.accent }}>
+          {look.label}
         </span>
         <span className="text-[15px] tabular-nums" style={{ color: PALM.white }}>
           {queue.total}
@@ -327,7 +366,7 @@ export function QueueAvatars({
         className="relative flex shrink-0 justify-center pt-0.5 [animation:overlay-queue-in_0.45s_ease-out]"
         style={{ height: AV_CURRENT_H, width: "100%" }}
       >
-        <QueueAvatar item={current} size={AV_CURRENT} ring={tierColor(current) ?? PALM.lime} outline={PALM.ink} />
+        <QueueAvatar item={current} size={AV_CURRENT} ring={tierColor(current) ?? look.accent} outline={PALM.ink} />
         {tiered(current) ? (
           <span className="absolute -top-1 right-0 text-[16px] leading-none" aria-hidden>
             {tierIcon(current).trim()}
@@ -378,6 +417,8 @@ export function QueueAvatars({
 export const QUEUE_CAROUSEL_H = 58;
 const CAR_STATIC = 3;
 const CAR_HEAD = 36;
+/** Con «Compras» o «Fichas» en lugar de «Fila»: las dos igual de anchas, para que las fotos queden alineadas. */
+const CAR_WIDE_HEAD = 54;
 const CAR_AV = 34;
 const CAR_SLOT = 46;
 /** Velocidad de la banda (px por segundo del lienzo): lenta para que se alcance a leer el número. */
@@ -402,7 +443,7 @@ function CarouselSlot({ item, position, size, ring }: { item: LiveOverlayQueueIt
   );
 }
 
-export function QueueCarousel({ queue, width }: { queue: LiveOverlayOrderQueue; width: number }) {
+export function QueueCarousel({ queue, width, look = PURCHASES_LOOK }: { queue: LiveOverlayQueueLane; width: number; look?: QueueLook }) {
   const current = queue.current;
   const all = queue.full.length ? queue.full : current ? [current, ...queue.next] : [];
   const fixed = all.slice(0, CAR_STATIC);
@@ -410,7 +451,8 @@ export function QueueCarousel({ queue, width }: { queue: LiveOverlayOrderQueue; 
 
   // Ancho de la banda: lo que sobra después del contador y los 3 fijos.
   const inner = width - 8 - 10;
-  const laneW = Math.max(0, inner - CAR_HEAD - 6 - CAR_STATIC * CAR_SLOT - 10);
+  const headW = look.label.length > 4 ? CAR_WIDE_HEAD : CAR_HEAD;
+  const laneW = Math.max(0, inner - headW - 6 - CAR_STATIC * CAR_SLOT - 10);
   const copyW = rolling.length * CAR_SLOT;
   const moving = copyW > laneW;
 
@@ -454,7 +496,7 @@ export function QueueCarousel({ queue, width }: { queue: LiveOverlayOrderQueue; 
   }, [moving]);
 
   if (!current) return null;
-  const ringOf = (item: LiveOverlayQueueItem, position: number) => tierColor(item) ?? (position === 1 ? PALM.lime : PALM.white);
+  const ringOf = (item: LiveOverlayQueueItem, position: number) => tierColor(item) ?? (position === 1 ? look.accent : PALM.white);
   const copy = (suffix: string) =>
     rolling.map((item, index) => (
       <CarouselSlot
@@ -472,9 +514,9 @@ export function QueueCarousel({ queue, width }: { queue: LiveOverlayOrderQueue; 
       style={{ width, height: QUEUE_CAROUSEL_H, background: PALM.ink, borderColor: PALM.ink, boxShadow: stickerShadow(5) }}
     >
       {/* Cuántos hay */}
-      <span className="flex shrink-0 flex-col items-center justify-center leading-none" style={{ width: CAR_HEAD }}>
-        <span className="text-[11px] uppercase tracking-wide" style={{ color: PALM.lime }}>
-          Fila
+      <span className="flex shrink-0 flex-col items-center justify-center leading-none" style={{ width: headW }}>
+        <span className="text-[11px] uppercase tracking-wide" style={{ color: look.accent }}>
+          {look.label}
         </span>
         <span className="mt-0.5 text-[18px] tabular-nums" style={{ color: PALM.white }}>
           {queue.total}
@@ -846,7 +888,7 @@ export function useQueueBoard(board: LiveOverlayQueueBoard | null | undefined, t
   if (!shown) return null;
   const pages = Math.max(1, Math.ceil(total / LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE));
   const page = Math.floor(Math.max(0, now - shown.start) / LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS) % pages;
-  return { id: shown.board.id, page, pages };
+  return { id: shown.board.id, of: shown.board.of, page, pages };
 }
 
 const BOARD_ROWS = LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE / 2;
@@ -857,6 +899,7 @@ export function QueueBoard({
   vipCount,
   page,
   pages,
+  look = PURCHASES_LOOK,
   className = "",
 }: {
   items: LiveOverlayQueueItem[];
@@ -864,6 +907,7 @@ export function QueueBoard({
   vipCount: number;
   page: number;
   pages: number;
+  look?: QueueLook;
   className?: string;
 }) {
   const offset = page * LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE;
@@ -888,15 +932,15 @@ export function QueueBoard({
         <div className="flex shrink-0 items-center gap-2.5" style={{ height: 40 }}>
           <span
             className="-skew-x-6 rounded-xl border-[3px] px-2.5 py-1 text-[24px] uppercase leading-none"
-            style={{ background: PALM.lime, color: PALM.ink, borderColor: PALM.white }}
+            style={{ background: look.accent, color: PALM.ink, borderColor: PALM.white }}
           >
-            Fila
+            {look.label}
           </span>
           <span className="min-w-0 flex-1 truncate text-[22px] leading-none" style={{ color: PALM.white }}>
             ¿Cuándo me toca?
           </span>
           <span className="shrink-0 text-[18px] leading-none tabular-nums" style={{ color: "rgba(255,255,255,0.75)" }}>
-            {total} {total === 1 ? "orden" : "órdenes"}
+            {total} {look.unit[total === 1 ? 0 : 1]}
             {vipCount ? <span style={{ color: VIP }}> · 👑{vipCount}</span> : null}
           </span>
         </div>
@@ -914,7 +958,7 @@ export function QueueBoard({
               <li
                 key={item.orderId}
                 className="flex min-w-0 items-center gap-2 rounded-xl px-1.5"
-                style={now ? { background: tierColor(item) ?? PALM.lime } : undefined}
+                style={now ? { background: tierColor(item) ?? look.accent } : undefined}
               >
                 <span
                   className="grid h-[24px] min-w-[24px] shrink-0 place-items-center rounded-full px-1 text-[15px] leading-none tabular-nums"
@@ -934,9 +978,13 @@ export function QueueBoard({
                   {tierIcon(item)}
                   {handle(item.username)}
                 </span>
+                <Times item={item} look={look} size={16} color={now ? PALM.ink : undefined} />
                 {now ? (
-                  <span className="ml-auto shrink-0 text-[11px] uppercase leading-none tracking-wide" style={{ color: PALM.ink }}>
-                    ahora
+                  <span
+                    className={`${look.counts && item.quantity > 1 ? "" : "ml-auto"} shrink-0 text-[11px] uppercase leading-none tracking-wide`}
+                    style={{ color: PALM.ink }}
+                  >
+                    {look.first}
                   </span>
                 ) : null}
               </li>
@@ -955,7 +1003,7 @@ export function QueueBoard({
                 key={page}
                 className="absolute inset-0 origin-left rounded-full"
                 style={{
-                  background: PALM.lime,
+                  background: look.accent,
                   animation: `overlay-queue-page-bar ${LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS}ms linear forwards`,
                 }}
               />

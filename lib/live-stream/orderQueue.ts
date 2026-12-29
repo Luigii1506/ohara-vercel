@@ -15,6 +15,7 @@ import {
   LIVE_OVERLAY_SHOUTOUT_WINDOW_MS,
   LIVE_OVERLAY_RANK_MOMENT_WINDOW_MS,
   type LiveOverlayQueueItem,
+  type LiveOverlayQueueLane,
   type LiveOverlayQueuePosition,
   type LiveOverlayQueueSide,
   type LiveOverlayQueueStrip,
@@ -44,7 +45,10 @@ import { parseColorBreakProduct } from "@/lib/live-overlay/colorBreak";
  * lugar en el juego, no un turno (ver colorBreak.ts).
  *
  * Fuente de verdad: LiveStreamOrder. En LiveOverlayState.orderQueue solo vive
- * el control de la vista: { view, lastView, announce, undo }.
+ * el control de la vista: { view, lastView, announce, undo, fichas }.
+ *
+ * La fila de fichas (quién sigue para jugar, dueño 2026-12-29) es otra fila con las mismas vistas y su propio interruptor:
+ * sale de la Sala (lib/chests/sala.ts) y comparte el lugar en pantalla con esta (lib/live-overlay/queueLanes.ts).
  */
 
 const PLATFORM = "palmstreet";
@@ -264,6 +268,8 @@ type QueueControl = {
   shoutouts: LiveOverlayShoutout[];
   /** Momentos del ranking (Rey / Yonko compró o entró), los últimos RANK_MOMENTS_MAX. */
   rankMoments: LiveOverlayRankMoment[];
+  /** Vista de la fila de fichas; `side` y `strip` son los mismos para las dos. */
+  fichas: LiveOverlayQueueView;
   undo: UndoEntry[];
 };
 
@@ -302,6 +308,7 @@ export function normalizeQueueControl(raw: unknown): QueueControl {
     rankMoments: Array.isArray(r.rankMoments)
       ? (r.rankMoments as LiveOverlayRankMoment[]).filter((x) => x && typeof x.id === "string" && typeof x.at === "string")
       : [],
+    fichas: isView(r.fichas) ? r.fichas : "off",
     undo: Array.isArray(r.undo) ? (r.undo as UndoEntry[]).filter((u) => u && typeof u.orderId === "number") : [],
   };
 }
@@ -352,15 +359,22 @@ export type QueueLayout = {
   strip: LiveOverlayQueueStrip;
   /** Hasta cuándo se ve el tablero de la fila completa (ISO) o null. */
   boardUntil: string | null;
+  /** La fila de fichas. */
+  fichas: { view: LiveOverlayQueueView; boardUntil: string | null };
 };
+
+/** Hasta cuándo se ve el tablero de esa fila (ISO) o null. */
+const boardUntilOf = (control: QueueControl, of?: "fichas") =>
+  boardActive(control.board) && control.board.of === of
+    ? new Date(Date.parse(control.board.at) + control.board.durationMs).toISOString()
+    : null;
 
 const layoutOf = (control: QueueControl): QueueLayout => ({
   view: control.view,
   side: control.side,
   strip: control.strip,
-  boardUntil: boardActive(control.board)
-    ? new Date(Date.parse(control.board.at) + control.board.durationMs).toISOString()
-    : null,
+  boardUntil: boardUntilOf(control),
+  fichas: { view: control.fichas, boardUntil: boardUntilOf(control, "fichas") },
 });
 
 export async function getQueueLayout(token: string): Promise<QueueLayout> {
@@ -384,6 +398,53 @@ const makeAnnounce = (
   at: new Date().toISOString(),
 });
 
+// ─── Fila de fichas ───────────────────────────────────────────────────────
+
+/** Quién tiene fichas, en el orden en que le toca jugar. `import()`: la sala también usa este archivo. */
+const loadFichaLine = async () => (await import("@/lib/chests/sala")).fichaLine();
+
+/** La fila de fichas como la pinta el overlay; null = oculta. Si falla, la de compras sigue igual. */
+async function fichasLane(control: QueueControl): Promise<LiveOverlayQueueLane | null> {
+  const board = boardActive(control.board) && control.board.of === "fichas";
+  if (control.fichas === "off" && !board) return null;
+  try {
+    const items = (await loadFichaLine()).map(
+      (turn): LiveOverlayQueueItem => ({
+        orderId: turn.customerId,
+        username: turn.name,
+        avatarUrl: turn.avatarUrl,
+        productName: turn.fichas === 1 ? "1 ficha" : `${turn.fichas} fichas`,
+        quantity: turn.fichas,
+        opened: 0,
+        vip: turn.level === 1,
+        rank: turn.level === 3 ? "king" : turn.level === 2 ? "yonko" : null,
+        createdAt: "",
+      })
+    );
+    return {
+      view: control.fichas,
+      side: control.side,
+      strip: control.strip,
+      current: items[0] ?? null,
+      next: items.slice(1, 1 + LIVE_OVERLAY_QUEUE_MAX_NEXT),
+      total: items.length,
+      vipCount: items.filter((item) => item.vip).length,
+      full: board || control.fichas === "carousel" ? items.slice(0, LIVE_OVERLAY_QUEUE_BOARD_MAX) : [],
+    };
+  } catch (error) {
+    console.error("[order-queue] fila de fichas", error);
+    return null;
+  }
+}
+
+/** Vista de la fila de fichas en el overlay. */
+export const setFichasView = async (token: string, view: LiveOverlayQueueView): Promise<QueueLayout> =>
+  layoutOf(
+    await updateControl(token, (control) => {
+      control.fichas = view;
+    })
+  );
+
 // ─── Snapshot para el overlay / teclado ───────────────────────────────────
 
 /**
@@ -394,10 +455,9 @@ export async function getOverlayOrderQueue(
   token: string,
   preloadedControlRaw?: unknown
 ): Promise<{ queue: LiveOverlayOrderQueue; signature: string }> {
-  const [control, { rows }] = await Promise.all([
-    preloadedControlRaw !== undefined ? Promise.resolve(normalizeQueueControl(preloadedControlRaw)) : readControl(token),
-    loadOrderQueue(),
-  ]);
+  const reading = preloadedControlRaw !== undefined ? Promise.resolve(normalizeQueueControl(preloadedControlRaw)) : readControl(token);
+  const [control, { rows }, fichas] = await Promise.all([reading, loadOrderQueue(), reading.then(fichasLane)]);
+  const board = boardActive(control.board) ? control.board : null;
   const queue: LiveOverlayOrderQueue = {
     view: control.view,
     side: control.side,
@@ -407,10 +467,11 @@ export async function getOverlayOrderQueue(
     total: rows.length,
     vipCount: rows.filter((row) => row.vip).length,
     announce: control.announce,
-    // Toda la fila solo mientras el tablero está en pantalla o con el carrusel (no engorda el estado).
-    board: boardActive(control.board) ? control.board : null,
+    fichas,
+    // Toda la fila solo mientras su tablero está en pantalla o con el carrusel (no engorda el estado).
+    board,
     full:
-      boardActive(control.board) || control.view === "carousel"
+      (board && !board.of) || control.view === "carousel"
         ? rows.slice(0, LIVE_OVERLAY_QUEUE_BOARD_MAX).map(toItem)
         : [],
     shoutouts: recentShoutouts(control.shoutouts),
@@ -649,7 +710,7 @@ export async function setQueuePosition(
   const control = await updateControl(token, (c) => {
     if (position === "left" || position === "right") c.side = position;
     else if (position === "top" || position === "bottom") c.strip = position;
-    else if ((c.view === "off" ? c.lastView : c.view) === "mini") c.strip = c.strip === "top" ? "bottom" : "top";
+    else if ((c.view !== "off" ? c.view : c.fichas !== "off" ? c.fichas : c.lastView) === "mini") c.strip = c.strip === "top" ? "bottom" : "top";
     else c.side = c.side === "left" ? "right" : "left";
   });
   return layoutOf(control);
@@ -659,19 +720,20 @@ export async function setQueuePosition(
  * Tablero "fila completa" en el stream (toda la fila en páginas, para que la
  * gente vea cuándo le toca). show: true lo lanza (o reinicia), false lo quita,
  * "toggle" alterna. Dura una pasada por todas las páginas y se oculta solo.
+ * `of: "fichas"` = el de la fila de fichas; solo cabe uno: el que se pide quita al otro.
  */
-export async function setQueueBoard(token: string, show: boolean | "toggle"): Promise<QueueLayout> {
-  const { rows } = await loadOrderQueue();
+export async function setQueueBoard(token: string, show: boolean | "toggle", of?: "fichas"): Promise<QueueLayout> {
+  const total = of ? (await loadFichaLine()).length : (await loadOrderQueue()).rows.length;
   let wanted = false;
   const control = await updateControl(token, (c) => {
-    wanted = show === "toggle" ? !boardActive(c.board) : show;
+    wanted = show === "toggle" ? !boardUntilOf(c, of) : show;
     // Fila vacía: no hay nada que mostrar.
     c.board =
-      wanted && rows.length
-        ? { id: randomUUID().slice(0, 12), at: new Date().toISOString(), durationMs: queueBoardDurationMs(rows.length) }
+      wanted && total
+        ? { id: randomUUID().slice(0, 12), at: new Date().toISOString(), durationMs: queueBoardDurationMs(total), ...(of ? { of } : {}) }
         : null;
   });
-  if (wanted && !rows.length) throw new OrderQueueError("La fila está vacía", 404);
+  if (wanted && !total) throw new OrderQueueError(of ? "Nadie tiene fichas" : "La fila está vacía", 404);
   return layoutOf(control);
 }
 

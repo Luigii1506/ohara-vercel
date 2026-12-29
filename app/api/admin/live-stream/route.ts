@@ -30,7 +30,7 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { TIKTOK } from "@/lib/tiktok/liveLog";
 import { isRelayEcho } from "@/lib/tiktok/relay";
 import { getVipMatcher, isVipActive, listVips } from "@/lib/live-stream/vips";
-import { LIVE_OVERLAY_QUEUE_POSITIONS } from "@/lib/live-overlay/types";
+import { LIVE_OVERLAY_QUEUE_POSITIONS, LIVE_OVERLAY_QUEUE_VIEWS } from "@/lib/live-overlay/types";
 import {
   OrderQueueError,
   announceQueue,
@@ -50,6 +50,7 @@ import {
   resetQueueOrder,
   setQueueBoard,
   setQueuePosition,
+  setFichasView,
   setQueueView,
   undoLastPack,
 } from "@/lib/live-stream/orderQueue";
@@ -312,6 +313,8 @@ export async function GET(request: NextRequest) {
       side: queueLayout?.side ?? "right",
       strip: queueLayout?.strip ?? "top",
       boardUntil: queueLayout?.boardUntil ?? null,
+      /** La fila de fichas en el stream (null = falta configurar el overlay). */
+      fichas: queueLayout?.fichas ?? null,
       /** Hay órdenes acomodadas a mano (para el botón "Orden automático"). */
       manual: queue.rows.some((row) => row.queueKey !== null && !keepsPlace(row)),
     },
@@ -570,15 +573,17 @@ export async function POST(request: NextRequest) {
           result = await announceQueue(token, kind);
         } else if (body.action === "queue_board") {
           const show = body.show === undefined || body.show === "toggle" ? "toggle" : body.show === true;
-          result = await setQueueBoard(token, show);
+          result = await setQueueBoard(token, show, body.of === "fichas" ? "fichas" : undefined);
         } else if (body.action === "queue_position") {
           const position = str(body.position);
           if (!(LIVE_OVERLAY_QUEUE_POSITIONS as readonly string[]).includes(position)) return bad("position inválida");
           result = await setQueuePosition(token, position as "flip");
         } else {
           const view = str(body.view);
-          if (!["off", "mini", "list", "avatars", "carousel", "toggle", "cycle"].includes(view)) return bad("view inválida");
-          result = { view: await setQueueView(token, view as "off") };
+          const fichas = body.of === "fichas";
+          if (!(LIVE_OVERLAY_QUEUE_VIEWS as readonly string[]).includes(view) && (fichas || !["toggle", "cycle"].includes(view))) return bad("view inválida");
+          if (fichas) result = await setFichasView(token, view as "off");
+          else result = { view: await setQueueView(token, view as "off") };
         }
         await pushOverlayState();
         return NextResponse.json({ ok: true, result });

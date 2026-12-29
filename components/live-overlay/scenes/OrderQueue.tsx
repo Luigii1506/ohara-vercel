@@ -143,11 +143,23 @@ function QueueAvatar({
 
 const handle = (username: string) => (username.startsWith("@") ? username : `@${username}`);
 
-/** «×3»: cuántas fichas tiene (con una no hace falta decirlo). */
-function Times({ item, look, size, color }: { item: LiveOverlayQueueItem; look: QueueLook; size: number; color?: string }) {
-  if (!look.counts || item.quantity < 2) return null;
+/** «×3»: cuántas fichas tiene. En todas las vistas y también con una (dueño 2026-12-29: «no veo cuántas fichas tiene cada persona»). */
+function Times({ item, look, size, color, className = "ml-auto" }: { item: LiveOverlayQueueItem; look: QueueLook; size: number; color?: string; className?: string }) {
+  if (!look.counts) return null;
   return (
-    <span className="ml-auto shrink-0 leading-none tabular-nums" style={{ fontSize: size, color: color ?? look.accent }}>
+    <span className={`${className} shrink-0 leading-none tabular-nums`} style={{ fontSize: size, color: color ?? look.accent }}>
+      ×{item.quantity}
+    </span>
+  );
+}
+/** Lo mismo sobre una foto: etiqueta cuadrada del color de la fila, para que no se confunda con el lugar (círculo). */
+function TimesTag({ item, look, className }: { item: LiveOverlayQueueItem; look: QueueLook; className: string }) {
+  if (!look.counts) return null;
+  return (
+    <span
+      className={`${className} absolute grid h-[17px] place-items-center rounded-[5px] px-1 text-[13px] leading-none tabular-nums`}
+      style={{ background: look.accent, color: PALM.ink, boxShadow: `0 0 0 2px ${PALM.ink}` }}
+    >
       ×{item.quantity}
     </span>
   );
@@ -172,6 +184,7 @@ export function QueueStrip({ queue, width, look = PURCHASES_LOOK }: { queue: Liv
           {tierIcon(current)}
           {handle(current.username)}
         </span>
+        <Times item={current} look={look} size={18} className="" />
       </div>
 
       {/* Sigue */}
@@ -184,6 +197,7 @@ export function QueueStrip({ queue, width, look = PURCHASES_LOOK }: { queue: Liv
             {tierIcon(following)}
             {handle(following.username)}
           </span>
+          <Times item={following} look={look} size={15} className="" />
         </div>
       ) : null}
 
@@ -372,6 +386,7 @@ export function QueueAvatars({
             {tierIcon(current).trim()}
           </span>
         ) : null}
+        <TimesTag item={current} look={look} className="bottom-1 right-0" />
       </div>
 
       {/* Siguientes */}
@@ -391,6 +406,7 @@ export function QueueAvatars({
             >
               {index + 2}
             </span>
+            <TimesTag item={item} look={look} className="-right-2 top-0" />
           </li>
         ))}
       </ol>
@@ -421,15 +437,17 @@ const CAR_HEAD = 36;
 const CAR_WIDE_HEAD = 54;
 const CAR_AV = 34;
 const CAR_SLOT = 46;
+/** Con cuántas tiene cada quien: más aire, para que la etiqueta no tape la foto. */
+const CAR_WIDE_SLOT = 58;
 /** Velocidad de la banda (px por segundo del lienzo): lenta para que se alcance a leer el número. */
 const CAR_SPEED = 26;
 
-function CarouselSlot({ item, position, size, ring }: { item: LiveOverlayQueueItem; position: number; size: number; ring: string }) {
+function CarouselSlot({ item, position, size, ring, look }: { item: LiveOverlayQueueItem; position: number; size: number; ring: string; look: QueueLook }) {
   return (
-    <span className="relative grid shrink-0 place-items-center" style={{ width: CAR_SLOT, height: QUEUE_CAROUSEL_H - 8 }}>
+    <span className="relative grid shrink-0 place-items-center" style={{ width: look.counts ? CAR_WIDE_SLOT : CAR_SLOT, height: QUEUE_CAROUSEL_H - 8 }}>
       <QueueAvatar item={item} size={size} ring={ring} />
       {tiered(item) ? (
-        <span className="absolute -top-0.5 left-0 text-[13px] leading-none" aria-hidden>
+        <span className={`absolute -top-0.5 text-[13px] leading-none ${look.counts ? "left-1.5" : "left-0"}`} aria-hidden>
           {tierIcon(item).trim()}
         </span>
       ) : null}
@@ -439,6 +457,7 @@ function CarouselSlot({ item, position, size, ring }: { item: LiveOverlayQueueIt
       >
         {position}
       </span>
+      <TimesTag item={item} look={look} className="right-0 top-0" />
     </span>
   );
 }
@@ -452,8 +471,9 @@ export function QueueCarousel({ queue, width, look = PURCHASES_LOOK }: { queue: 
   // Ancho de la banda: lo que sobra después del contador y los 3 fijos.
   const inner = width - 8 - 10;
   const headW = look.label.length > 4 ? CAR_WIDE_HEAD : CAR_HEAD;
-  const laneW = Math.max(0, inner - headW - 6 - CAR_STATIC * CAR_SLOT - 10);
-  const copyW = rolling.length * CAR_SLOT;
+  const slotW = look.counts ? CAR_WIDE_SLOT : CAR_SLOT;
+  const laneW = Math.max(0, inner - headW - 6 - CAR_STATIC * slotW - 10);
+  const copyW = rolling.length * slotW;
   const moving = copyW > laneW;
 
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -466,7 +486,7 @@ export function QueueCarousel({ queue, width, look = PURCHASES_LOOK }: { queue: 
   const prevIds = useRef<number[]>([]);
   if (rollingIds[0] !== firstRolling.current) {
     const prev = prevIds.current;
-    if (prev.length > 1 && rollingIds[0] === prev[1]) offset.current -= CAR_SLOT;
+    if (prev.length > 1 && rollingIds[0] === prev[1]) offset.current -= slotW;
     firstRolling.current = rollingIds[0] ?? null;
   }
   prevIds.current = rollingIds;
@@ -505,6 +525,7 @@ export function QueueCarousel({ queue, width, look = PURCHASES_LOOK }: { queue: 
         position={CAR_STATIC + index + 1}
         size={CAR_AV}
         ring={ringOf(item, CAR_STATIC + index + 1)}
+        look={look}
       />
     ));
 
@@ -530,7 +551,7 @@ export function QueueCarousel({ queue, width, look = PURCHASES_LOOK }: { queue: 
             key={item.orderId}
             className={tiered(item) ? "[animation:overlay-queue-vip_1.2s_ease-out]" : "[animation:overlay-queue-in_0.4s_ease-out]"}
           >
-            <CarouselSlot item={item} position={index + 1} size={index === 0 ? 42 : 38} ring={ringOf(item, index + 1)} />
+            <CarouselSlot item={item} position={index + 1} size={index === 0 ? 42 : 38} ring={ringOf(item, index + 1)} look={look} />
           </span>
         ))}
       </div>
@@ -981,7 +1002,7 @@ export function QueueBoard({
                 <Times item={item} look={look} size={16} color={now ? PALM.ink : undefined} />
                 {now ? (
                   <span
-                    className={`${look.counts && item.quantity > 1 ? "" : "ml-auto"} shrink-0 text-[11px] uppercase leading-none tracking-wide`}
+                    className={`${look.counts ? "" : "ml-auto"} shrink-0 text-[11px] uppercase leading-none tracking-wide`}
                     style={{ color: PALM.ink }}
                   >
                     {look.first}

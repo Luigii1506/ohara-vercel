@@ -228,6 +228,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien haga más estatuas</b> cuando le toque ser Hancock; si empatan, quien usó menos miradas. <b className="font-semibold text-st-text">Si siguen empatados en primer lugar:</b> la verdadera Hancock voltea al azar y gana quien no se haga de piedra. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los de piedra regresan en el siguiente turno. Quien no toca nada cuenta como piedra. Con 2 personas, cada quien es Hancock dos veces. No tiene kamikaze.
                   </p>
                 </>
+              ) : game === "nieve" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Por turnos de 30 segundos, uno es Wapol con sus soldados contra los demás. Se mantiene el botón para hacer una bola de nieve y se suelta para aventarla hacia donde uno va caminando. Un golpe y quedas congelado el resto del turno. Si dos bolas chocan, se deshacen. Wapol tiene que congelar a todos; a los demás les basta darle a él. Sus soldados avientan solos y lo que congelan cuenta para él; si les pegan, se caen un momento. Con 4 personas dura unos 2 minutos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien congele a más</b> cuando le toque ser Wapol. <b className="font-semibold text-st-text">Si empatan:</b> quien lo hizo más rápido; si nadie congeló a nadie, el Wapol que más aguantó. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los congelados regresan en el siguiente turno. Con 2 o 3 personas, cada quien es Wapol dos veces y tiene menos soldados. No tiene kamikaze.
+                  </p>
+                </>
               ) : game === "plaga" ? (
                 <>
                   {start}

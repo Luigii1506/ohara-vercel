@@ -384,6 +384,34 @@ export const PIEZAS = [
   { id: "spandam_mascara", ranura: "nariz", es: "Máscara de cuero", en: "Leather face brace", tipo: "codigo", hueso: "head" },
   P("spandam_saco", "abrigo", "Saco morado de Spandam", "Spandam's purple coat", { malla: "garp_capa", tono: "#8d74bd" }),
   P("spandam_pantalon", "piernas", "Pantalón gris", "Grey pants", { malla: "garp_pantalon", tono: "#9a94ad" }),
+  // Guerra de nieve en Drum: Wapol, la doctora Kureha, los soldados y los que van con gorro de Chopper
+  { id: "pelo_wapol", ranura: "pelo", es: "Picos morados", en: "Purple spikes", tipo: "codigo", hueso: "head" },
+  { id: "wapol_capucha", ranura: "cabeza", es: "Capucha de White Walkie", en: "White Walkie hood", tipo: "codigo", hueso: "head" },
+  { id: "wapol_mandibula", ranura: "nariz", es: "Quijada de hojalata", en: "Tin jaw", tipo: "codigo", hueso: "head" },
+  { id: "wapol_armadura", ranura: "torso", es: "Armadura de hojalata", en: "Tin armor", tipo: "codigo", hueso: "chest" },
+  P("wapol_capa", "abrigo", "Capa de piel blanca", "White fur cape", { malla: "garp_capa", tono: "#eef1fb" }),
+  { id: "wapol_mono", ranura: "cuello", es: "Moño de rey", en: "King's bow", tipo: "codigo", hueso: "chest" },
+  { id: "wapol_zigzag", ranura: "cintura", es: "Cinturón con picos", en: "Zigzag belt", tipo: "codigo", hueso: "spine" },
+  P("wapol_short", "piernas", "Short anaranjado", "Orange shorts", { malla: "luffy_short", tono: "#f09a3e" }),
+  { id: "pelo_kureha", ranura: "pelo", es: "Melena blanca", en: "White mane", tipo: "codigo", hueso: "head" },
+  { id: "kureha_melena", ranura: "cadera", es: "Lo largo de la melena", en: "Long mane", tipo: "codigo", hueso: "chest" },
+  { id: "kureha_lentes", ranura: "cabeza", es: "Lentes en la frente", en: "Glasses on forehead", tipo: "codigo", hueso: "head" },
+  P("kureha_blusa", "torso", "Blusa rosa", "Pink top", { malla: "buggy_camisa", tono: "#ff8fc2" }),
+  { id: "kureha_huesos", ranura: "cuello", es: "Huesos cruzados", en: "Crossbones", tipo: "codigo", hueso: "chest" },
+  P("kureha_chamarra", "abrigo", "Chamarra morada", "Purple jacket", { malla: "garp_capa", tono: "#5a359e" }),
+  { id: "kureha_flamas", ranura: "cintura", es: "Llamas", en: "Flames", tipo: "codigo", hueso: "spine" },
+  P("kureha_pantalon", "piernas", "Pantalón morado", "Purple pants", { malla: "buggy_pantalon", tono: "#5a359e" }),
+  {
+    id: "kureha_cara", ranura: "cara", es: "Arrugas y labios", en: "Wrinkles and lipstick", tipo: "dibujo",
+    dibuja(g, on) { const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#b98a8a"; g.lineWidth = 5; for (const s of [-1, 1]) { path([[s * 0.7, 0.02], [s * 0.79, 0.06]]); g.stroke(); path([[s * 0.69, -0.06], [s * 0.79, -0.05]]); g.stroke(); path([[s * 0.3, -0.24], [s * 0.36, -0.36]]); g.stroke(); path([[s * 0.24, 0.44], [s * 0.44, 0.53], [s * 0.62, 0.45]]); g.strokeStyle = "#8a86a6"; g.lineWidth = 9; g.stroke(); g.strokeStyle = "#b98a8a"; g.lineWidth = 5; } },
+  },
+  { id: "drum_casco", ranura: "cabeza", es: "Casco de soldado de Drum", en: "Drum soldier helmet", tipo: "codigo", hueso: "head" },
+  { id: "drum_panuelo", ranura: "nariz", es: "Cara tapada", en: "Covered face", tipo: "codigo", hueso: "head" },
+  P("drum_abrigo", "abrigo", "Abrigo de soldado", "Soldier coat", { malla: "garp_capa", tono: "#5f7060" }),
+  { id: "chopper_sombrero", ranura: "cabeza", es: "Gorro de Chopper", en: "Chopper's hat", tipo: "codigo", hueso: "head" },
+  P("nieve_abrigo", "abrigo", "Abrigo de nieve", "Snow coat", { malla: "garp_capa", tono: "jugador" }),
+  { id: "nieve_bufanda", ranura: "cuello", es: "Peluche y bufanda", en: "Fur and scarf", tipo: "codigo", hueso: "chest" },
+  { id: "nieve_guantes", ranura: "cadera", es: "Guantes", en: "Mittens", tipo: "codigo", partes: [{ id: "nieve_guante", hueso: "foreL" }, { id: "nieve_guante_d", hueso: "foreR" }] },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -428,6 +456,10 @@ export const TRAJES = {
   spandam: { es: "Spandam", en: "Spandam", ropa: ["pelo_spandam", "spandam_mascara", "garp_traje", "spandam_saco", "garp_cinturon", "spandam_pantalon", "botas_negras"] },
   novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
+  wapol: { es: "Wapol", en: "Wapol", ropa: ["pelo_wapol", "wapol_capucha", "wapol_mandibula", "wapol_armadura", "wapol_capa", "wapol_mono", "wapol_zigzag", "wapol_short", "zapatos_cafes"] },
+  kureha: { es: "Doctora Kureha", en: "Dr. Kureha", ropa: ["pelo_kureha", "kureha_melena", "kureha_lentes", "kureha_cara", "kureha_blusa", "kureha_huesos", "kureha_chamarra", "kureha_flamas", "kureha_pantalon", "botas_negras"] },
+  drum: { es: "Soldado de Drum", en: "Drum soldier", ropa: ["drum_casco", "drum_panuelo", "garp_traje", "drum_abrigo", "garp_pantalon", "botas_negras"] },
+  nieve: { es: "Abrigo y gorro de Chopper", en: "Snow coat and Chopper hat", ropa: ["chopper_sombrero", "buggy_camisa", "nieve_abrigo", "nieve_bufanda", "nieve_guantes", "garp_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

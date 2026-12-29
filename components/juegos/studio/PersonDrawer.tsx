@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, ChevronRight, Minus, Plus, RotateCcw, UserMinus, X, Zap } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Eye, EyeOff, Minus, Plus, X, Zap } from "lucide-react";
 import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
 import { chestApi, dayLabel, errorText, score, sinceLabel, timesLabel, whoLabel } from "@/components/juegos/studio/shared";
 import { gameName, moves, roomIn, spotName, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
@@ -88,7 +88,7 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
             <span className="flex flex-wrap items-center gap-1.5">
               {person.level ? <StudioBadge tone="gold">{LEVEL[person.level]}</StudioBadge> : null}
               <StudioBadge tone={playing ? "live" : person.here ? "success" : "neutral"}>{playing ? "Jugando" : person.here ? "Adentro" : "No está en la sala"}</StudioBadge>
-              {turn?.rest ? <StudioBadge tone="warning">Fuera de la fila</StudioBadge> : null}
+              {turn?.rest ? <StudioBadge tone="warning">En espera</StudioBadge> : null}
             </span>
           ) : null}
         </span>
@@ -104,11 +104,11 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
             </StudioButton>
             {turn?.rest ? (
               <StudioButton size="lg" disabled={sala.busy} onClick={() => void move((m) => m.rest(who, false))}>
-                <RotateCcw className="h-4 w-4" /> Regresarlo a la fila
+                <Eye className="h-4 w-4" /> Regresar a la fila
               </StudioButton>
             ) : turn || mine ? (
-              <StudioButton size="lg" disabled={sala.busy} title="Conserva sus fichas. Vuelve cuando tú lo regreses." onClick={() => void move((m) => m.rest(who, true))}>
-                <UserMinus className="h-4 w-4" /> Sacarlo de todas
+              <StudioButton size="lg" disabled={sala.busy} title="Conserva sus fichas. No sale en el stream ni en las mesas hasta que tú lo regreses." onClick={() => void move((m) => m.rest(who, true))}>
+                <EyeOff className="h-4 w-4" /> Dejar en espera
               </StudioButton>
             ) : null}
           </div>

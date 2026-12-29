@@ -713,8 +713,10 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   `PersonDrawer`; todas las mesas con la misma forma y lo que se hace con la gente = `components/juegos/studio/spots.ts`). Igual en la que se llena, las que
   siguen y los juegos rápidos; ya empezada, no. Cada cosa avisa con «Deshacer» (el aviso FLOTA: si empuja la página, el siguiente toque cae en otro botón).
   - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera; si no tiene fichas, se le da 1 · **arrastrar** = pasarla a otra mesa; encima de
-    alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Sacarlo de todas»
-    (`Sala.rest`: conserva sus fichas y ninguna mesa lo toma hasta «Regresarlo a la fila» o cerrar la sala).
+    alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Dejar en espera».
+  - **El ojo de cada renglón de «Fila de juegos»** (dueño 2026-12-29: «son fichas que están en espera»; `Sala.rest`, `op: rest`): cerrado = conserva sus fichas, pero no sale en la fila de
+    fichas ni en «Sala en el stream» y ninguna mesa lo toma. Baja a «En espera · N», al final de la fila. Solo el dueño abre el ojo: se queda así en otros lives, al cerrar la sala y si
+    lo pone a mano en una mesa (juega esa y sigue en espera). Al quedarse sin fichas se olvida: si compra otra, entra a la fila normal.
   - **«Cambiar»** = todo lo de esa mesa, se guarda solo: juego, para cuántos, dificultad, lo propio del juego (cartas, rondas, corazones, cómo se maneja el
     tren), Kamikaze, empieza sola, Berries, premio y «Los llena la fila | Solo entra quien yo ponga». Lo que cambie va en `own` (`MesaOwn`,
     `optionsOfMesa`); lo demás sigue a Juegos → Reglas. Se queda para cuando esa mesa se repita. Un premio puesto en una que todavía no se llena queda
@@ -735,7 +737,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **«Sala en el stream»** (dueño 2026-12-28: «quiénes están conectados, quiénes faltan… para que el stream sepa»): botón junto a «Juego rápido» en la Sala y
   renglón «Sala de juegos» de «En OBS». Escena `gameroom` (`scenes/SalaRoom.tsx`, en la zona segura; lo demás del HUD se esconde): la mesa que sigue con quién
   está Adentro / Falta / Se salió, quién espera adentro y quién tiene ficha y no ha entrado (primero los de este live; si no caben, van pasando). Se
-  esconde sola con una partida en pantalla y regresa al terminar; se quita al cerrar la sala. Nunca salen las salas privadas ni a quien sacaste de la fila.
+  esconde sola con una partida en pantalla y regresa al terminar; se quita al cerrar la sala. Nunca salen las salas privadas ni quien está en espera.
   `syncRoom` la pone al día y solo escribe si cambió. Lo del overlay va UNO POR UNO (`onStream`): dos cambios a la vez se borran.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.

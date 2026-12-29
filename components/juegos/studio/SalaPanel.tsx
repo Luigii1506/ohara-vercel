@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trophy, X, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, DoorOpen, Eye, EyeOff, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trophy, X, Zap } from "lucide-react";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
@@ -46,7 +46,6 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
   const current = spots.find((s) => s.ref === now?.ref) ?? null;
   const rest = spots.filter((s) => s !== current);
   const last = board.last && Date.now() - Date.parse(board.last.endedAt ?? "") < RESULT_MS ? board.last : null;
-  const inside = board.line.filter((t) => t.here === "here").length;
   const drop = ({ active, over }: DragEndEvent) => {
     const { who, from } = active.data.current as Dragged;
     const to = over?.data.current as DropAt | undefined;
@@ -133,7 +132,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
 
   const side = (
     <div className="flex min-w-0 flex-col gap-3">
-      <Line board={board} inside={inside} wide={wide} onPerson={setPerson} onGive={() => setGive(true)} />
+      <Line sala={sala} wide={wide} onPerson={setPerson} onGive={() => setGive(true)} />
       <StudioCard className="flex flex-col divide-y divide-st-border-soft">
         <div className="flex items-center gap-3 px-4 py-2.5">
           <Megaphone className={cn("h-4 w-4 shrink-0", board.notice ? "text-st-gold-ink" : "text-st-subtle")} />
@@ -530,67 +529,94 @@ function SeatChip({ person, spot, busy, onPerson, onKick }: { person: SpotPerson
   );
 }
 
-/** Quién tiene fichas, en qué orden y quién ya está adentro. */
-function Line({ board, inside, wide, onPerson, onGive }: { board: SalaBoard; inside: number; wide: boolean; onPerson: (id: number) => void; onGive: () => void }) {
+/** Con más que estos en espera, empiezan plegados. */
+const HELD = 6;
+/** Quién tiene fichas, en qué orden y quién ya está adentro. El ojo cerrado = en espera: ni sale en el stream ni la fila lo sienta. */
+function Line({ sala, wide, onPerson, onGive }: { sala: SalaState; wide: boolean; onPerson: (id: number) => void; onGive: () => void }) {
+  const { busy } = sala;
+  const board = sala.board!;
   const area = useDroppable({ id: "line", data: { line: true } });
   /** Trae a alguien de una mesa: soltarlo aquí lo quita. */
   const dropping = Boolean(useCarried()?.from);
   const [all, setAll] = useState(false);
+  const [heldOpen, setHeldOpen] = useState<boolean | null>(null);
   const mesaOf = new Map<number, number>();
   for (const m of board.next.slice().reverse()) for (const p of m.people) mesaOf.set(p.customerId, m.number);
   for (const t of board.waiting.slice().reverse()) for (const s of t.seats) if (s.customerId !== null) mesaOf.set(s.customerId, t.number);
   const playing = new Set(board.playing.flatMap((t) => t.seats.map((s) => s.customerId)));
-  const { line } = board;
+  // Los números son los mismos que en el stream: quien está en espera no cuenta.
+  const line = board.line.filter((t) => !t.rest);
+  const held = board.line.filter((t) => t.rest);
   const shown = all || wide ? line : line.slice(0, FIRST);
-  const state = (t: Turn) => (t.rest ? ["Fuera", "text-st-warn-ink"] : playing.has(t.customerId) ? ["Jugando", "text-st-live-ink"] : t.here === "here" ? [mesaOf.has(t.customerId) ? `Mesa ${mesaOf.get(t.customerId)}` : "Adentro", "text-st-ok-ink"] : t.here === "away" ? ["Se salió", "text-st-warn-ink"] : ["No ha llegado", "text-st-subtle"]);
+  const openHeld = heldOpen ?? held.length <= HELD;
+  const state = (t: Turn) => (playing.has(t.customerId) ? ["Jugando", "text-st-live-ink"] : t.here === "here" ? [mesaOf.has(t.customerId) ? `Mesa ${mesaOf.get(t.customerId)}` : "Adentro", "text-st-ok-ink"] : t.here === "away" ? ["Se salió", "text-st-warn-ink"] : ["No ha llegado", "text-st-subtle"]);
+  const row = (t: Turn, place?: number) => {
+    const [text, tone] = state(t);
+    return (
+      <LineRow key={t.customerId} turn={t} busy={busy} onPerson={() => onPerson(t.customerId)} onEye={() => void moves(sala).rest(t, !t.rest)}>
+        <span className="w-5 shrink-0 text-center text-xs tabular-nums text-st-subtle">{place}</span>
+        <Avatar url={t.avatarUrl} name={t.name} size={28} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm font-medium text-st-ink">@{t.name}</span>
+            {t.level ? <StudioBadge tone="gold">{LEVELS[t.level]}</StudioBadge> : null}
+          </span>
+          <span className="truncate text-xs text-st-subtle">{[fichasLabel(t.fichas), t.played ? (t.played === 1 ? "ya jugó 1 vez" : `ya jugó ${t.played} veces`) : "", t.today ? "" : "de otro live"].filter(Boolean).join(" · ")}</span>
+        </span>
+        <span className={cn("shrink-0 text-xs font-medium", tone)}>{text}</span>
+      </LineRow>
+    );
+  };
   return (
     <div ref={area.setNodeRef}>
     <StudioCard className={cn(dropping && "outline-dashed outline-2 -outline-offset-1 outline-st-border", dropping && area.isOver && OVER)}>
-      <Heading title="Fila de juegos" note={dropping ? "Suéltalo aquí para quitarlo" : line.length ? `${inside}/${line.length} adentro` : undefined}>
+      <Heading title="Fila de juegos" note={dropping ? "Suéltalo aquí para quitarlo" : line.length ? `${line.filter((t) => t.here === "here").length}/${line.length} adentro` : undefined}>
         <StudioButton size="sm" title="A cualquiera, aunque no haya comprado" onClick={onGive}>
           <Ticket className="h-3.5 w-3.5" /> Dar fichas
         </StudioButton>
       </Heading>
       {line.length ? (
-        <ol className="divide-y divide-st-border-soft">
-          {shown.map((t, i) => {
-            const [text, tone] = state(t);
-            return (
-              <LineRow key={t.customerId} turn={t} onPerson={() => onPerson(t.customerId)}>
-                <span className="w-5 shrink-0 text-center text-xs tabular-nums text-st-subtle">{i + 1}</span>
-                <Avatar url={t.avatarUrl} name={t.name} size={28} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-sm font-medium text-st-ink">@{t.name}</span>
-                    {t.level ? <StudioBadge tone="gold">{LEVELS[t.level]}</StudioBadge> : null}
-                  </span>
-                  <span className="truncate text-xs text-st-subtle">{[fichasLabel(t.fichas), t.played ? (t.played === 1 ? "ya jugó 1 vez" : `ya jugó ${t.played} veces`) : "", t.today ? "" : "de otro live"].filter(Boolean).join(" · ")}</span>
-                </span>
-                <span className={cn("shrink-0 text-xs font-medium", tone)}>{text}</span>
-              </LineRow>
-            );
-          })}
-        </ol>
+        <ol className="divide-y divide-st-border-soft">{shown.map((t, i) => row(t, i + 1))}</ol>
       ) : (
-        <p className="px-4 py-6 text-center text-[13px] text-st-subtle">Nadie tiene fichas. Cada sobre que compren da una y salen aquí solos.</p>
+        <p className="px-4 py-6 text-center text-[13px] text-st-subtle">{held.length ? "Todos están en espera. Abre el ojo de alguien para regresarlo." : "Nadie tiene fichas. Cada sobre que compren da una y salen aquí solos."}</p>
       )}
       {shown.length < line.length ? (
         <button type="button" onClick={() => setAll(true)} className={cn("h-10 w-full border-t border-st-border-soft text-[13px] font-semibold text-st-ink hover:bg-st-hover", STUDIO_FOCUS)}>
           Ver los {line.length}
         </button>
       ) : null}
+      {held.length ? (
+        <div className="border-t border-st-border-soft">
+          <button type="button" aria-expanded={openHeld} onClick={() => setHeldOpen(!openHeld)} className={cn("flex h-10 w-full items-center gap-2 bg-st-muted/60 px-4 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
+            <span className="shrink-0 text-[13px] font-semibold text-st-text">En espera · {held.length}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-st-subtle">Conservan sus fichas</span>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-st-subtle transition-transform", openHeld && "rotate-180")} aria-hidden />
+          </button>
+          {openHeld ? <ul className="divide-y divide-st-border-soft">{held.map((t) => row(t))}</ul> : null}
+        </div>
+      ) : null}
     </StudioCard>
     </div>
   );
 }
 
-function LineRow({ turn, children, onPerson }: { turn: Turn; children: React.ReactNode; onPerson: () => void }) {
+function LineRow({ turn, busy, children, onPerson, onEye }: { turn: Turn; busy: boolean; children: React.ReactNode; onPerson: () => void; onEye: () => void }) {
   const drag = useDrag(`fila:${turn.customerId}`, { ...turn, fixed: false }, null);
+  const Icon = turn.rest ? EyeOff : Eye;
   return (
-    <li className={cn(drag.isDragging && "opacity-40")}>
-      <button ref={drag.setNodeRef} {...drag.listeners} type="button" onClick={onPerson} className={cn("flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-st-hover", GRAB, STUDIO_FOCUS, turn.rest && "opacity-60")}>
+    <li className={cn("flex items-center pr-1.5", drag.isDragging && "opacity-40")}>
+      <button ref={drag.setNodeRef} {...drag.listeners} type="button" onClick={onPerson} className={cn("flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-3 pr-1.5 text-left hover:bg-st-hover", GRAB, STUDIO_FOCUS, turn.rest && "opacity-60")}>
         {children}
       </button>
+      <StudioIconButton
+        size="icon"
+        label={turn.rest ? `Regresar a @${turn.name} a la fila` : `Dejar en espera a @${turn.name}`}
+        title={turn.rest ? "En espera. Toca para regresarlo a la fila" : "En la fila. Toca para dejar sus fichas en espera"}
+        disabled={busy}
+        onClick={onEye}
+      >
+        <Icon className="h-4 w-4" />
+      </StudioIconButton>
     </li>
   );
 }

@@ -62,6 +62,7 @@ export const canSwap = (s: Spot) => isTeamGame(s.game) && s.kind !== "next" && s
 
 type Who = Pick<SpotPerson, "customerId" | "name">;
 type Seated = Who & { fixed?: boolean };
+const waits = (who: Who) => `@${who.name} quedó en espera: no sale en el stream ni en las mesas. Conserva sus fichas.`;
 /** Lo que se puede hacer con una persona. Cada cosa dice qué pasó y se puede deshacer. */
 export function moves({ act }: Pick<SalaState, "act">) {
   return {
@@ -86,15 +87,15 @@ export function moves({ act }: Pick<SalaState, "act">) {
       act(
         { op: "out", ref: from.ref, customerId: who.customerId },
         {
-          text: from.kind === "quick" ? `@${who.name} salió del juego rápido.` : `@${who.name} salió de la ${spotName(from)}. Si tiene fichas, pasa a la que sigue.`,
+          text: from.kind === "quick" ? `@${who.name} salió del juego rápido.` : `@${who.name} salió de la ${spotName(from)}. Si está en la fila, pasa a la que sigue.`,
           undo: who.fixed || from.kind === "quick" ? { op: "put", ref: from.ref, customerId: who.customerId } : { op: "out", ref: from.ref, customerId: who.customerId, back: true },
-          more: { label: "Sacar de todas", body: { op: "rest", customerId: who.customerId, on: true }, text: `@${who.name} ya no está en ninguna mesa. Conserva sus fichas.`, undo: { op: "rest", customerId: who.customerId, on: false } },
+          more: { label: "Dejar en espera", body: { op: "rest", customerId: who.customerId, on: true }, text: waits(who), undo: { op: "rest", customerId: who.customerId, on: false } },
         },
       ),
     /** Otra forma de armar las parejas. */
     swap: (spot: Spot) => act({ op: "mesa_teams", ref: spot.ref }, { text: "Parejas nuevas. Toca otra vez para ver otra forma.", undo: { op: "mesa_teams", ref: spot.ref, back: true } }),
-    /** Sacarla de la fila de juegos, o regresarla. */
+    /** El ojo: sus fichas en espera, o de regreso a la fila. */
     rest: (who: Who, on: boolean) =>
-      act({ op: "rest", customerId: who.customerId, on }, { text: on ? `@${who.name} ya no está en ninguna mesa. Conserva sus fichas.` : `@${who.name} regresó a la fila de juegos.`, undo: { op: "rest", customerId: who.customerId, on: !on } }),
+      act({ op: "rest", customerId: who.customerId, on }, { text: on ? waits(who) : `@${who.name} regresó a la fila de juegos.`, undo: { op: "rest", customerId: who.customerId, on: !on } }),
   };
 }

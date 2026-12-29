@@ -8,7 +8,7 @@ import { hostKey, openGuests } from "@/lib/chests/guests";
 import { putSala, salaOnAir, showNotice, syncOffer } from "@/lib/chests/notice";
 import { syncObs } from "@/lib/chests/obs";
 import { liveNow } from "@/lib/chests/onair";
-import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, pin, readSala, setMesa, unpin, type Hand, type MesaChange, type PlanMesa } from "@/lib/chests/plan";
+import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, pin, readSala, setMesa, unpin, type Hand, type MesaChange, type PlanMesa, type Sala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
@@ -26,7 +26,7 @@ import { getVipMatcher } from "@/lib/live-stream/vips";
 /**
  * La sala de juegos (dueño 2026-12-27): la gente entra UNA vez y se queda oyendo el live; las mesas se van llenando solas.
  *
- *   · El dueño manda (2026-12-27): `pin` lo pone y ahí se queda, `kick` lo quita de ESA mesa, `rest` lo saca de la fila, y cada mesa puede tener
+ *   · El dueño manda (2026-12-27): `pin` lo pone y ahí se queda, `kick` lo quita de ESA mesa, `rest` deja sus fichas en espera, y cada mesa puede tener
  *     sus propias reglas (`own`) o llenarse solo a mano (`own.manual`).
  *   · Fila de juegos = quien tiene fichas, en el orden de la fila de compras (Rey → Yonko → VIP → quien compró primero, o como la acomodó el
  *     dueño), aunque su orden ya se haya despachado. Quien ya jugó en este live va detrás de los que no.
@@ -55,7 +55,7 @@ export type Turn = {
   here: "here" | "away" | null;
   /** Compró en este live. */
   today: boolean;
-  /** El dueño lo sacó de la fila: conserva sus fichas y ninguna mesa lo toma. */
+  /** Sus fichas están en espera: las conserva, no sale en el stream y solo juega si el dueño lo pone. */
   rest: boolean;
 };
 export type Person = Pick<Turn, "customerId" | "name" | "avatarUrl">;
@@ -111,7 +111,7 @@ async function salaLine(liveId: string | null, current: GameTable | null, presen
 
 const FILA = { status: "WAITING", test: false, mode: "fila" };
 
-/** La fila de juegos como se ve en el stream: la misma y en el mismo orden que en Studio, sin a quien el dueño sacó. */
+/** La fila de juegos como se ve en el stream: la misma y en el mismo orden que en Studio, sin quien está en espera. */
 export async function fichaLine(): Promise<Omit<Turn, "rest">[]> {
   const [sala, liveId, current] = await Promise.all([readSala(), liveNow(), prisma.gameTable.findFirst({ where: FILA, orderBy: { id: "asc" } })]);
   return (await salaLine(liveId, current, null)).filter((t) => !sala.rest.includes(t.customerId));
@@ -145,7 +145,9 @@ const nowOf = (table: GameTable, seats: Seat[]) => Array.from({ length: table.si
 function places(now: Now, change: { fixed?: number[]; out?: number[] } = {}) {
   const { current, seats, sala, turns, line } = now;
   const fixed = change.fixed ?? seats.filter((s) => s.fixed).map((s) => s.customerId!);
-  const owned = line.flatMap((t) => (sala.rest.includes(t.customerId) ? [] : Array.from({ length: t.fichas }, () => t.customerId)));
+  // En espera solo cuenta donde él lo puso a mano.
+  const placed = [fixed, ...sala.mesas.map((m) => m.fixed)];
+  const owned = line.flatMap((t) => Array.from({ length: sala.rest.includes(t.customerId) ? Math.min(t.fichas, placed.filter((ids) => ids.includes(t.customerId)).length) : t.fichas }, () => t.customerId));
   const first = current ? [{ size: current.size, now: nowOf(current, seats), fixed, out: change.out ?? current.skipped, solo: ownOf(current).manual }] : [];
   const all = repartir([...first, ...sala.mesas.map((m) => ({ size: m.size, fixed: m.fixed, out: m.out, solo: m.own.manual }))], turns, owned);
   return { current: current ? all[0] : [], next: current ? all.slice(1) : all };
@@ -222,17 +224,21 @@ export async function syncSala() {
     ignore("sala")(error);
   }
 }
-/** Quien estaba puesto a mano en una de las que siguen y ya gastó su ficha se olvida: si consigue otra, vuelve en su orden. */
+/** Quien ya no tiene fichas se olvida, puesto a mano en una de las que siguen o en espera: si consigue otra, vuelve en su orden. */
 async function forgetSpent() {
   const { sala, line } = await compute();
-  const spent = new Set(sala.mesas.flatMap((m) => m.fixed).filter((id) => !line.some((t) => t.customerId === id)));
-  if (spent.size) await changeSala((s) => ({ ...s, mesas: s.mesas.map((m) => ({ ...m, fixed: m.fixed.filter((id) => !spent.has(id)) })) }));
+  const spent = new Set([...sala.mesas.flatMap((m) => m.fixed), ...sala.rest].filter((id) => !line.some((t) => t.customerId === id)));
+  if (!spent.size) return;
+  // La que está en un juego rápido o jugándose no sale en la fila y puede regresar: su espera se queda.
+  const using = (await prisma.chestPlay.findMany({ where: { customerId: { in: sala.rest.filter((id) => spent.has(id)) }, OR: [goodFicha(), { status: "PLAYING", voidedAt: null }] }, select: { customerId: true } })).map((p) => p.customerId);
+  const clean = (s: Sala): Sala => ({ ...s, rest: s.rest.filter((id) => !spent.has(id) || using.includes(id)), mesas: s.mesas.map((m) => ({ ...m, fixed: m.fixed.filter((id) => !spent.has(id)) })) });
+  if (!isDeepStrictEqual(clean(sala), sala)) await changeSala(clean);
 }
 async function tell() {
   const now = await compute();
   shared = { at: Date.now(), value: Promise.resolve(now) };
   const all = places(now);
-  const what = [now.sala.open, now.before, [...now.open, ...now.guests].map((t) => [t.id, t.status, t.seats]), now.sala.mesas.map((m, i) => [m.game, all.next[i]]), now.line.map((t) => [t.customerId, t.fichas])];
+  const what = [now.sala.open, now.before, [...now.open, ...now.guests].map((t) => [t.id, t.status, t.seats]), now.sala.mesas.map((m, i) => [m.game, all.next[i]]), now.line.map((t) => [t.customerId, t.fichas]), now.sala.rest];
   await Promise.all([
     pingLobby(createHash("sha1").update(JSON.stringify(what)).digest("base64url")),
     onStream(now),
@@ -326,9 +332,9 @@ export async function openSala() {
   await queueChanged();
 }
 
-/** Se acabaron los juegos (o el live): se van las mesas que esperan y nadie pierde su ficha. La que se está jugando termina. */
+/** Se acabaron los juegos (o el live): se van las mesas que esperan y nadie pierde su ficha; quien está en espera sigue en espera. La que se está jugando termina. */
 export async function closeSala() {
-  await changeSala((sala) => ({ ...sala, open: false, rest: [] }));
+  await changeSala((sala) => ({ ...sala, open: false }));
   for (const table of await prisma.gameTable.findMany({ where: { ...STREAM_TABLES, status: "WAITING" } })) await dropWaiting(table);
   await syncSala();
 }
@@ -479,7 +485,6 @@ export async function putIn(ref: unknown, rawId: unknown, { from, instead: rawIn
         const left = at === from ? leave(hand, id) : unpin(hand, id);
         return at === from && instead ? sit(left, instead) : left;
       },
-      (ids) => ids.filter((x) => x !== id),
     );
   } catch (error) {
     if (given) await takeByHand(id);
@@ -505,7 +510,7 @@ export async function takeOut(ref: unknown, rawId: unknown, back = false) {
   await syncSala();
 }
 
-/** Sacarlo de la fila de juegos (y de todas las mesas que esperan), o regresarlo. Conserva sus fichas. */
+/** El ojo: deja sus fichas en espera (sale de todas las mesas que esperan y del stream), o lo regresa a la fila. */
 export async function restPerson(rawId: unknown, on: boolean) {
   const id = Math.floor(Number(rawId)) || 0;
   if (on)
@@ -605,7 +610,7 @@ export type MySala = {
   soon: GameKey | null;
   /** La mesa que le toca, si todavía no se está llenando. */
   next: { number: number; game: GameKey } | null;
-  /** Cuántos van antes en la fila de juegos; null = no tiene fichas, o el dueño lo sacó de la fila (`rest`). */
+  /** Cuántos van antes en la fila de juegos; null = no tiene fichas, o están en espera (`rest`). */
   ahead: number | null;
   rest: boolean;
   /** «¿Quién juega?»: un juego rápido con lugar. */

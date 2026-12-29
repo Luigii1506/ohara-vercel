@@ -26,14 +26,14 @@ export type Hand = { fixed: number[]; out: number[] };
 export type Sala = {
   open: boolean;
   mesas: PlanMesa[];
-  /** A quién sacó de la fila de juegos: conserva sus fichas y vuelve cuando el dueño lo regrese (o se cierre la sala). */
+  /** Sus fichas están en espera (dueño 2026-12-29, el ojo de cada renglón): ni salen en el stream ni la fila lo sienta, también en otros lives, hasta que él abra el ojo. */
   rest: number[];
   /** Productos que él prendió o apagó (`givesFicha`). */
   products: Record<string, boolean>;
 };
 
 const MAX_MESAS = 20;
-const ids = (raw: unknown) => (Array.isArray(raw) ? Array.from(new Set(raw.filter((n): n is number => Number.isInteger(n) && n > 0))).slice(0, 50) : []);
+const ids = (raw: unknown, max = 50) => (Array.isArray(raw) ? Array.from(new Set(raw.filter((n): n is number => Number.isInteger(n) && n > 0))).slice(0, max) : []);
 
 export const fitSize = (game: GameKey, raw: unknown) => (sizesOf(game).includes(raw as number) ? (raw as number) : sizesOf(game).at(-1)!);
 export const fitLevel = (game: GameKey, raw: unknown) => (GAME_LEVELS[game].some((l) => l.value === raw) ? (raw as GameLevel) : null);
@@ -46,7 +46,7 @@ const readMesa = (raw: unknown): PlanMesa[] => {
 function parse(raw: unknown): Sala {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const products = Object.entries((r.products && typeof r.products === "object" ? r.products : {}) as Record<string, unknown>).filter((e): e is [string, boolean] => typeof e[1] === "boolean");
-  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), rest: ids(r.rest), products: Object.fromEntries(products) };
+  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), rest: ids(r.rest, 1000), products: Object.fromEntries(products) };
 }
 
 export const readSala = async () => parse((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { sala: true } }))?.sala);
@@ -133,6 +133,14 @@ export const orderMesas = (order: unknown) =>
 export const pin = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: [...h.fixed.filter((x) => x !== id), id], out: h.out.filter((x) => x !== id) });
 export const unpin = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: h.fixed.filter((x) => x !== id) });
 export const kick = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: h.fixed.filter((x) => x !== id), out: [...h.out.filter((x) => x !== id), id] });
+
+/** Se unieron dos clientes: lo que estaba a nombre de uno queda a nombre del otro. */
+export async function joinInSala(from: number, into: number) {
+  const sala = await readSala();
+  if (![sala.rest, ...sala.mesas.flatMap((m) => [m.fixed, m.out])].some((list) => list.includes(from))) return;
+  const swap = (list: number[]) => Array.from(new Set(list.map((id) => (id === from ? into : id))));
+  await changeSala((now) => ({ ...now, rest: swap(now.rest), mesas: now.mesas.map((m) => ({ ...m, fixed: swap(m.fixed), out: swap(m.out) })) }));
+}
 
 export const setProduct = (name: unknown, on: boolean) =>
   changeSala((sala) => {

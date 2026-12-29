@@ -1296,8 +1296,10 @@ barco cisne, **Ohara chan de Mr. 2** se toca la cara, copia a alguien (Luffy, Us
 para que quede igual. Entrada de 14.2 s: el barco, Mr. 2 cambiando de cara y una muestra que se jala y se califica.
 
 - **Un solo control: jalar con el dedo** (o el mouse; sirven varios dedos a la vez). Nueve puntos: frente, ojos, nariz, orillas de la boca, cachetes y barbilla. Lo jalado se queda donde lo sueltas y
-  **Soltar** (también B, R o Esc) regresa todo. Todos a la vez, contra el reloj; cada quien ve chiquitas las de los demás, con la mano de quien jala.
+  **Borrar** (también B, R o Esc) regresa todo (antes decía «Soltar» y se leía como «ya terminé»). Todos a la vez, contra el reloj; cada quien ve chiquitas las de los demás, con la mano de quien jala.
 - Cada cara: `copia` 4.2 s (nadie jala todavía) → `jala` → `nota` = los números suben juntos del 0 al 100. **Nadie sabe cuánto lleva mientras jala**; no hacer nada = 0.
+- **Calificación** (`parecido`; dueño 2026-12-28: «a mí todas las veces me puso 0»): lo que le atinaste ÷ (lo que le atinaste + lo que te falló). Jalar de más = quedarse corto (el doble o la mitad =
+  50) y un error nunca borra lo bueno. Antes los errores se restaban y exagerar las partes correctas daba 0.
 - **El dibujo y la calificación usan la MISMA cuenta** (`peso` en las reglas y `HULE` en `hule.js`; cambiar una = cambiar las dos): lo que se ve igual ES 100. `ESTIRA` = mientras más jalas, más
   arrastra; sin eso la cara se dobla sobre sí misma.
 - Gana quien junte más puntos en todas las caras. Empate en primer lugar = una cara más de 15 s solo entre ellos, calificada con décimas.

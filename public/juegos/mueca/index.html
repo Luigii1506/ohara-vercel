@@ -33,7 +33,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @keyframes sale{0%{transform:scale(.3);opacity:0}100%{opacity:1}}
 #big{position:fixed;z-index:3;inset:46% 8px auto;text-align:center;pointer-events:none;font:400 clamp(44px,min(15vw,16vh),104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-wrap:balance}
 #big.mal{color:#ff6a66}#big.show{animation:big var(--t,1.300s) both}@keyframes big{0%{transform:scale(.3);opacity:0}14%{transform:scale(1.1);opacity:1}24%,78%{transform:none;opacity:1}100%{opacity:0}}
-/* Soltar todo (el botón B del original) */
+/* Borrar lo jalado (el botón B del original). No decirle «Soltar»: se leía como «ya terminé» y dejaba la cara en 0 */
 #pad{position:fixed;z-index:3;left:0;top:0;transform:translate(var(--x,12px),var(--y,70vh)) translate(-50%,-50%)}
 #soltar{width:var(--d,64px);height:var(--d,64px);border-radius:50%;display:grid;place-items:center;align-content:center;gap:0;background:linear-gradient(#ff9ec6,#ff4f8f 46%,#d11f66);color:#fff;box-shadow:inset 0 3px 0 #ffd3e6,inset 0 -3px 0 #8f1550,0 5px 0 #6a0c3a,0 0 0 3px var(--ink);transition:transform .05s;font:400 13px/1 var(--fat)}#soltar svg{width:27px;height:27px;pointer-events:none}#soltar:active{transform:translateY(4px)}
 #pad.no{opacity:0;pointer-events:none}
@@ -69,7 +69,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="notas"></div>
 <div id="pops"></div>
 <div id="big" hidden></div>
-<div id="pad" class="no" hidden><button type="button" id="soltar" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 1 1 2.300 6"/><path d="M3.500 5v6h6"/></svg><span data-en="Reset">Soltar</span></button></div>
+<div id="pad" class="no" hidden><button type="button" id="soltar" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 1 1 2.300 6"/><path d="M3.500 5v6h6"/></svg><span data-en="Erase">Borrar</span></button></div>
 <section id="panel" hidden></section>
 <div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
 <div id="net" hidden></div>

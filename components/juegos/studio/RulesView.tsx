@@ -243,10 +243,10 @@ export function RulesView({ game }: { game: GameKey }) {
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    En el teatro de su barco cisne, Ohara chan de Mr. 2 copia a alguien y hace una mueca. Todos traen la misma cara, de hule, y la jalan con el dedo (o el mouse) para que quede igual: frente, ojos, nariz, boca, cachetes y barbilla. Lo jalado se queda donde lo sueltan y «Soltar» la regresa como estaba. Todos juegan a la vez y cada quien ve cómo van los demás.
+                    En el teatro de su barco cisne, Ohara chan de Mr. 2 copia a alguien y hace una mueca. Todos traen la misma cara, de hule, y la jalan con el dedo (o el mouse) para que quede igual: frente, ojos, nariz, boca, cachetes y barbilla. Lo jalado se queda donde lo sueltan y «Borrar» la regresa como estaba. Todos juegan a la vez y cada quien ve cómo van los demás.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> cada cara se califica del 0 al 100 según qué tanto se parece a la de Mr. 2, y quien no jala nada saca 0. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una cara más de 15 segundos solo entre ellos. <b className="font-semibold text-st-text">Nadie queda fuera</b> y no tiene kamikaze.
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> cada cara se califica del 0 al 100 según qué tanto se parece a la de Mr. 2. Jalar de más resta igual que quedarse corto; solo quien no le atina a nada saca 0. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una cara más de 15 segundos solo entre ellos. <b className="font-semibold text-st-text">Nadie queda fuera</b> y no tiene kamikaze.
                   </p>
                 </>
               ) : game === "nieve" ? (

@@ -32,6 +32,9 @@ for (const n of [2, 3, 4]) for (let k = 0; k < 700; k++) {
 }
 // Calificar: igualita = 100, sin tocar = 0, al revés = 0, y mientras más cerca más puntos
 { const s = { rng: 5 }; for (let k = 0; k < 3000; k++) { const t = R.mueca(s, 3 + (k % 7)), van = R.PUNTOS.filter((_, i) => t[i * 2] || t[i * 2 + 1]).length; assert.equal(van, 3 + (k % 7)); assert.equal(R.parecido(t, t), 100); assert.equal(R.parecido(t, CERO), 0); assert.equal(R.parecido(t, t.map((x) => -x)), 0); let antes = -1; for (const q of [0, 0.25, 0.5, 0.75, 0.9, 1]) { const x = R.parecido(t, t.map((v) => v * q)); assert(x >= antes); antes = x; } assert.deepEqual(R.limpia(t), t, "la muestra no se puede hacer"); } }
+// Jalar de más no borra lo bueno: exagerado y con una parte que no iba, sigue sacando puntos (dueño 2026-12-28: «todas las veces me puso 0»)
+{ const s = { rng: 9 }; for (let k = 0; k < 3000; k++) { const t = R.mueca(s, 3 + (k % 7)), x = R.parecido(t, R.limpia(t.map((v) => v * 1.8))); assert(x > 25 && x < 90, `exagerada ${x}`); const d = [...t], q = R.PUNTOS.findIndex((_, i) => !t[i * 2] && !t[i * 2 + 1]); if (q >= 0) { d[q * 2] = 150; d[q * 2 + 1] = 150; const y = R.parecido(t, d); assert(y > 20 && y < 100, `con una de más ${y}`); } }
+  for (const [t, d] of [["0,0,0,0,198,83,-84,147,0,0,0,0,-305,-189,0,0,62,-309", "0,0,0,0,245,413,-91,471,0,0,0,0,-226,-424,0,0,198,-437"], ["-13,236,0,0,176,-123,-189,-122,0,0,-69,-147,0,0,242,159,0,0", "114,466,0,0,430,-214,-318,-359,0,0,-264,-401,0,0,374,301,0,0"]].map((l) => l.map((x) => x.split(",").map(Number)))) assert(R.parecido(t, d) > 30, "una cara jalada de verdad vuelve a sacar 0"); }
 // Nadie toca nada: también termina
 for (const n of [2, 3, 4]) { const { s, dura } = juega(n, 5 + n, { manos: Array(n).fill(null) }); assert(s.over && dura < 260000, `se queda colgada (${dura})`); }
 // Uno se fue: los demás siguen y no gana

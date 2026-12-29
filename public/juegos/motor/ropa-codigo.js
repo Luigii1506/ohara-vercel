@@ -470,10 +470,63 @@ export const CODIGO = {
     const c = new THREE.CatmullRomCurve3([d(0.36), d(0.5, -0.02), d(0.66, 0.03), d(0.76, 0.17), d(0.72, 0.34), d(0.58, 0.4), d(0.46, 0.33)]), N = 30, M = 12, pos = [], idx = [], fr = c.computeFrenetFrames(N), o = V(0, 0, 0); for (let i = 0; i <= N; i++) { c.getPointAt(i / N, o); const r = 0.092 * (1 - (i / N) ** 3) + 0.004; for (let j = 0; j < M; j++) { const a = (j / M) * 6.28319, x = Math.cos(a) * r, y = Math.sin(a) * r, n = fr.normals[i], b = fr.binormals[i]; pos.push(o.x + n.x * x + b.x * y, o.y + n.y * x + b.y * y, o.z + n.z * x + b.z * y); } }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + ((j + 1) % M); idx.push(a, b, a + M, b, b + M, a + M); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "#ffc93c", 0.02);
   },
+  // ---------- La foto de SE BUSCA: el tricornio del color de quien juega y la gorra del fotógrafo de la Marina ----------
+  novato_sombrero(pon0) {
+    const E = 0.87, pon = (g, ...a) => pon0(g.translate(0, -1.3, 0).scale(E, E, E).translate(0, 1.3, 0), ...a);
+    const t = -0.12, sube = (a) => 0.33 - 0.27 * Math.cos(3 * a), copa = new THREE.SphereGeometry(1, 40, 20, 0, 6.2832, 0, 1.62).scale(0.63, 0.5, 0.57).translate(0, 1.42, 0); pon(giraX(copa, t), "jugador", 0.03); pon(giraX(ala(0.5, 1.02, 1.4, sube, 0.94), t), "jugador", 0.034);
+    const orla = []; for (let i = 0; i < 60; i++) { const a = (i / 60) * 6.28319; orla.push(V(Math.sin(a) * 1.02, 1.4 + sube(a), Math.cos(a) * 1.02 * 0.94)); } pon(giraX(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(orla, true), 120, 0.042, 8, true), t), "#ffcf3f", 0.012);
+    pon(giraX(junta([new THREE.SphereGeometry(0.15, 18, 12).scale(1, 0.92, 0.5).translate(0, 1.63, 0.53), new THREE.BoxGeometry(0.15, 0.09, 0.08).translate(0, 1.5, 0.56), ...[-1, 1].map((s) => new THREE.CylinderGeometry(0.026, 0.026, 0.5, 8).rotateZ(s * 1.05).translate(0, 1.55, 0.51))]), t), "#fff8ea", 0.016); pon(giraX(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.038, 10, 8).scale(1, 1.2, 0.6).translate(s * 0.06, 1.63, 0.605))), t), "#2a2036", 0);
+    pon(giraX(junta([mechon([0.5, 1.5, -0.12], [0.98, 2.05, -0.42], [0.66, 2.36, -0.98], 0.17, 0.32), mechon([0.48, 1.5, -0.2], [0.7, 1.92, -0.66], [0.3, 1.98, -1.1], 0.13, 0.32)]), t), "#ffffff", 0.02);
+  },
+  attachan_gorra(pon) { // gorra blanca de la Marina, de lado, con su listón azul y un foquito de flash
+    const at = (g) => g.rotateX(-0.2).rotateZ(-0.12).translate(0.03, 1.47, -0.05), c = new THREE.SphereGeometry(1, 44, 24), p = c.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * 0.8, y * (y > 0 ? 0.3 : 0.16) + 0.2, p.getZ(i) * 0.75); } c.computeVertexNormals(); pon(at(c), "#ffffff", 0.032);
+    pon(at(new THREE.CylinderGeometry(0.63, 0.655, 0.19, 44, 1, true).scale(1, 1, 0.92).translate(0, 0.02, 0)), "#2f62b8", 0.024); pon(at(new THREE.SphereGeometry(1, 36, 10, 0, 6.2832, 0, 0.9).scale(0.62, 0.11, 0.5).rotateX(0.32).translate(0, -0.1, 0.42)), "#23407c", 0.022);
+    pon(at(junta([new THREE.CylinderGeometry(0.1, 0.1, 0.07, 22).rotateX(Math.PI / 2).translate(0, 0.05, 0.6)])), "#ffcf3f", 0.014); pon(at(new THREE.SphereGeometry(0.062, 14, 10).scale(1, 1, 0.5).translate(0, 0.05, 0.64)), "#eafaff", 0);
+  },
   // ---------- La plaga: cuernos de hielo ----------
   plaga_cuernos(pon) {
     const tramo = (a, b, r0, r1, n = 6) => { const A = V(...a), B = V(...b), d = B.clone().sub(A), l = d.length(), g = new THREE.CylinderGeometry(r1, r0, l, n).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(A.x, A.y, A.z).toNonIndexed(); g.computeVertexNormals(); return g; }, big = [], chico = [];
     for (const s of [-1, 1]) { big.push(tramo([s * 0.36, 1.4, 0.06], [s * 0.72, 1.66, 0.12], 0.2, 0.155), tramo([s * 0.69, 1.62, 0.12], [s * 0.86, 2.02, 0.1], 0.16, 0.1), tramo([s * 0.85, 1.98, 0.1], [s * 0.76, 2.42, 0.04], 0.105, 0.001)); chico.push(tramo([s * 0.16, 1.55, 0.02], [s * 0.24, 1.95, -0.02], 0.12, 0.001, 5), tramo([s * 0.5, 1.3, -0.24], [s * 0.86, 1.52, -0.42], 0.12, 0.001, 5), tramo([s * 0.24, 1.42, -0.36], [s * 0.36, 1.82, -0.62], 0.13, 0.001, 5)); }
     chico.push(tramo([0, 1.55, -0.1], [0, 2.08, -0.16], 0.14, 0.001, 5)); pon(junta(big), "#d3f3ff", 0.032); pon(junta(chico), "#8fd4ff", 0.026);
+  },
+  // ---------- Franky (Water 7): copete azul, nariz de metal, lentes en la frente y sus brazotes con estrellas ----------
+  pelo_franky(pon) {
+    const en = (x, y, z, k = 1) => [x * (0.47 - y * 0.06) * k, 1.74 + y * 0.33 * k + Math.max(0, z) ** 2 * 0.2, 0.24 + z * 0.56 * k + y * 0.05]; // el copete: un rollo enorme que se sale hacia adelante
+    const list = [liso(1.05, 0.07, 0.05)], rollo = new THREE.SphereGeometry(1, 40, 28), p = rollo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...en(p.getX(i), p.getY(i), p.getZ(i))); rollo.computeVertexNormals(); list.push(rollo);
+    for (const s of [-1, 1]) for (const [az, m, to, el, r] of [[30, 54, 88, 26, 0.17], [58, 82, 108, 8, 0.16], [84, 104, 124, -10, 0.15]]) list.push(mechon(enCabeza(s * az, 58, 0.99), enCabeza(s * m, 44, 1.14), enCabeza(s * to, el, 1.08), r));
+    for (const az of [140, 165, -165, -140]) list.push(mechon(enCabeza(az, -2, 0.98), enCabeza(az, -24, 1.16), enCabeza(az, -42, 1.1), 0.16));
+    pon(junta(list), "#38c6f0", 0.032); pon(junta([-0.55, 0, 0.55].map((k) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-8, 18, 45, 72, 100, 128].map((e) => { const a = (e * Math.PI) / 180, h = Math.sqrt(1 - k * k); return V(...en(k, Math.sin(a) * h, Math.cos(a) * h, 1.005)); })), 28, 0.017, 6))), "#1f8fc4", 0);
+  },
+  franky_lentes(pon) { // los lentes oscuros, subidos en la frente
+    const l = [], o = []; for (const s of [-1, 1]) { const at = (g) => g.rotateX(-0.42).rotateY(s * 0.34).translate(s * 0.225, 1.405, 0.545); l.push(at(new THREE.SphereGeometry(0.17, 24, 14).scale(1.12, 0.72, 0.25))); o.push(at(new THREE.TorusGeometry(0.17, 0.03, 8, 28).scale(1.12, 0.72, 1))); } o.push(new THREE.CylinderGeometry(0.028, 0.028, 0.14, 8).rotateZ(Math.PI / 2).translate(0, 1.42, 0.6)); pon(junta(l), "#26212f", 0); pon(junta(o), "#ff8a2b", 0.014);
+    pon(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.04, 10, 8).scale(1.6, 0.5, 0.4).rotateZ(0.6).translate(s * 0.225 - 0.05, 1.455, 0.6))), "#ffffff", 0);
+  },
+  franky_nariz(pon) { pon(new THREE.CapsuleGeometry(0.06, 0.1, 8, 16).scale(1.1, 1, 0.9).rotateX(-0.12).translate(0, 1.04, 0.635), "#b9c3d2", 0.02); pon(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.016, 8, 6).translate(s * 0.045, 1.09, 0.67))), "#6d7788", 0); },
+  franky_cadena(pon) { const b = []; for (let i = 0; i < 20; i++) { const a = -1.35 + (i / 19) * 2.7; b.push(new THREE.TorusGeometry(0.045, 0.02, 7, 14).rotateY(i % 2 ? 1.2 : 0.2).rotateY(a).translate(Math.sin(a) * 0.31, 0.52 - Math.cos(a) * 0.12, Math.cos(a) * 0.31 + 0.03)); } pon(junta(b), "#ffc93c", 0.014); },
+  franky_brazo(pon, s = 1) { // antebrazos enormes, con su estrella azul
+    const d = (k) => [s * (0.36 + k * 0.72), 0.38 - k * 0.72], [x, y] = d(0.19); pon(new THREE.CapsuleGeometry(0.168, 0.16, 10, 22).rotateZ(s * 0.785).translate(x, y, 0), "#fdf6f0", 0.028); pon(junta([0.045, 0.335].map((k) => { const [a, b] = d(k); return new THREE.CylinderGeometry(0.135, 0.135, 0.05, 22).rotateZ(s * 0.785).translate(a, b, 0); })), "#e8463a", 0.016);
+    const f = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 + Math.PI / 2, r = i % 2 ? 0.055 : 0.128; f[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } pon(junta([0, Math.PI].map((q) => new THREE.ExtrudeGeometry(f, { depth: 0.03, bevelEnabled: false }).translate(0, 0, 0.15).rotateY(q).translate(x, y, 0))), "#2f7fe0", 0);
+  },
+  franky_brazo_d(pon) { CODIGO.franky_brazo(pon, -1); },
+  // ---------- Rob Lucci (CP9): sombrero de copa, melena negra, traje y su paloma Hattori ----------
+  pelo_lucci(pon) {
+    const list = [liso(1.055, 0.08, 0.05)]; for (const [az, x] of [[78, 1], [100, 0], [124, 1], [150, 0], [180, 1], [-150, 0], [-124, 1], [-100, 0], [-78, 1]]) { const a = enCabeza(az, 8, 0.98), b = enCabeza(az, -30, 1.24), c = enCabeza(az + (x ? 6 : -6), -40, 1.16); list.push(mechon(a, [b[0], 0.76, b[2] - 0.04], [c[0], 0.2 + (x ? 0 : 0.08), Math.min(c[2], -0.06) - 0.12], 0.18, 0.55)); }
+    for (const s of [-1, 1]) { list.push(mechon(enCabeza(s * 22, 60, 0.99), enCabeza(s * 46, 34, 1.15), enCabeza(s * 60, -4, 1.09), 0.13), mechon(enCabeza(s * 50, 50, 0.98), enCabeza(s * 68, 6, 1.15), [s * 0.64, 0.62, 0.2], 0.14, 0.6)); } pon(junta(list), "#28232f", 0.028);
+  },
+  lucci_sombrero(pon) { // de copa, con la cinta del color de quien juega
+    const t = -0.08, body = new THREE.LatheGeometry([[0, 2.2], [0.53, 2.2], [0.585, 2.16], [0.55, 1.92], [0.52, 1.66], [0.545, 1.42], [0.57, 1.36]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 40);
+    pon(giraX(body, t), "#322c3c", 0.034); pon(giraX(ala(0.46, 0.92, 1.42, (a) => 0.17 * Math.sin(a) ** 2, 0.92), t), "#322c3c", 0.03); pon(giraX(new THREE.CylinderGeometry(0.54, 0.565, 0.17, 40, 1, true).translate(0, 1.55, 0), t), "jugador", 0.014);
+  },
+  lucci_corbata(pon) { pon(junta([new THREE.OctahedronGeometry(0.085).scale(1.05, 0.8, 0.6).translate(0, 0.5, 0.33), new THREE.ConeGeometry(0.1, 0.36, 4).scale(1, 1, 0.42).rotateX(Math.PI).translate(0, 0.3, 0.385).toNonIndexed()]), "jugador", 0.018); },
+  lucci_hattori(pon) { // la paloma, parada en el ala del sombrero, con su corbatita
+    const at = (g) => g.scale(1.25, 1.25, 1.25).rotateY(0.25).translate(0.7, 1.55, 0.2), W = "#ffffff"; pon(at(junta([new THREE.SphereGeometry(0.17, 20, 14).scale(0.9, 1.05, 1.15).translate(0, 0.12, 0), new THREE.SphereGeometry(0.125, 20, 14).translate(0, 0.35, 0.07), mechon([0, 0.1, -0.12], [0, 0.1, -0.3], [0, -0.02, -0.42], 0.1, 0.5)])), W, 0.022);
+    pon(at(junta([-1, 1].map((s) => mechon([s * 0.13, 0.2, 0.06], [s * 0.21, 0.08, -0.08], [s * 0.12, -0.02, -0.27], 0.11, 0.4)))), "#dfe5f0", 0.016); pon(at(new THREE.ConeGeometry(0.034, 0.1, 10).rotateX(Math.PI / 2).translate(0, 0.335, 0.22)), "#ffb23a", 0.012);
+    pon(at(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.024, 10, 8).translate(s * 0.066, 0.385, 0.172)))), "#17121c", 0); pon(at(junta([new THREE.OctahedronGeometry(0.036).translate(0, 0.235, 0.17), new THREE.ConeGeometry(0.045, 0.14, 4).rotateX(Math.PI).scale(1, 1, 0.5).translate(0, 0.15, 0.2).toNonIndexed()])), "jugador", 0.01);
+  },
+  // ---------- Spandam: la máscara de cuero que le detiene la cara ----------
+  pelo_spandam(pon) { CODIGO.pelo_sabo((g, c, l) => pon(g, "#b9a4dc", l)); },
+  spandam_mascara(pon) {
+    const k = 1.03, aro = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([az, el]) => V(...enCabeza(az, el, k)))), 40, r, 7), banda = [aro([[-88, -24], [-56, -28], [-28, -30], [0, -31], [28, -30], [56, -28], [88, -24]], 0.05), aro([[-88, 34], [-50, 39], [0, 42], [50, 39], [88, 34]], 0.05), aro([[0, 42], [0, 26], [0, 10], [0, -6]], 0.04)];
+    for (const s of [-1, 1]) banda.push(aro([[s * 72, 36], [s * 71, 10], [s * 70, -26]], 0.05)); pon(junta(banda), "#8f5a34", 0.02); const rem = []; for (const [az, el] of [[0, 42], [-71, 34], [71, 34], [-70, -26], [70, -26], [-34, 40], [34, 40], [-34, -30], [34, -30]]) rem.push(new THREE.SphereGeometry(0.036, 10, 8).translate(...enCabeza(az, el, k + 0.06))); pon(junta(rem), "#ffd45a", 0.01);
   },
 };

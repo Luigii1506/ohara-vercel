@@ -302,6 +302,7 @@ function Rules({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { sp
       {game === "coliseo" ? three("Rondas para ganar", options.coliseo.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "espadas" ? three("Rondas para ganar", options.espadas.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "devuelvela" ? three("Puntos para ganar", options.devuelvela.gana, String, (gana) => setOwn({ gana })) : null}
+      {game === "manotas" ? three("Rondas para ganar", options.manotas.gana, String, (gana) => setOwn({ gana })) : null}
       {game === "dice" ? three("Corazones", options.dice.lives, String, (lives) => setOwn({ lives })) : null}
       {kamikaze ? (
         <div className="flex flex-col gap-2.5">

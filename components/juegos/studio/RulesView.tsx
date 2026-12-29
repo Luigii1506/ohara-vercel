@@ -208,6 +208,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien tenga más tesoro en su barco:</b> el marcador es el resultado; lo que traigas cargando no cuenta. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan a su barco en unos segundos con todo su tesoro. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> cae una corona solo para ellos y el primero que la lleve a su barco gana. Si nadie la lleva, gana quien juntó su tesoro primero.
                   </p>
                 </>
+              ) : game === "foto" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Un fotógrafo de la Marina le apunta a un blanco pintado en la plaza de Loguetown. Grita «¡Fuego!» y dispara un momentito después, nunca al mismo tiempo. Cada quien cuenta según dónde quedó parado: 5 en el centro (solo cabe una persona), 2 en medio y 1 en la orilla. Se pueden empujar cada 2 segundos; quien está tirado cuando dispara no cuenta. Después de cada foto el blanco cambia de lugar. Son 7 fotos y la última vale doble. Dura 1 minuto y medio.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> el marcador es el resultado. Después de cada foto sale el cartel de «SE BUSCA» con quien quedó más al centro. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos se pierden esa foto y regresan en la siguiente con sus puntos. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una foto más solo entre ellos y gana quien quede más cerca del centro.
+                  </p>
+                </>
               ) : game === "hancock" ? (
                 <>
                   {start}
@@ -351,6 +361,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
+                  </p>
+                </>
+              ) : game === "manotas" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.manotas.gana === gana}
+                        title={gana === 1 ? "Una sola ronda" : `Gana quien se lleve ${gana}`}
+                        hint={gana === 1 ? "Todo o nada. Como 45 segundos." : gana === 2 ? "2 o 3 rondas. Un poco más de 1 minuto." : "De 3 a 5 rondas. Como 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, manotas: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En Enies Lobby, Ohara chan de Franky contra Ohara chan de Rob Lucci, cada quien en su botón y Ohara chan de Robin en medio. Brincas, caes en tu botón y sale una mano gigante que le pega al otro; si la brinca, la mano da la vuelta y te pega a ti.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Cinco manotazos</b> y pierdes la ronda; al minuto la pierde quien lleve más. <b className="font-semibold text-st-text">Si nadie se anima,</b> Robin se aburre y les pega a los dos. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono.
                   </p>
                 </>
               ) : game === "cofres" ? (

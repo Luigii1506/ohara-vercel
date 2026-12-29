@@ -90,15 +90,29 @@ export async function voidCancelledPlays() {
 
 // ─── Lo que hace el dueño ─────────────────────────────────────────────────
 
-/** Fichas para quien él elija. */
+/** Fichas para quien él elija: son suyas, no lo sientan en ninguna mesa. Regresa cuáles, para «Deshacer». */
 export async function giftFichas(rawIds: unknown, rawCount: unknown = 1) {
   const count = Math.min(10, Math.max(1, Math.floor(Number(rawCount)) || 1));
   const asked = (Array.isArray(rawIds) ? rawIds : []).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 50);
   const ids = Array.from(new Set((await Promise.all(asked.map((id) => liveCustomerId(id)))).filter((id): id is number => Boolean(id))));
   if (!ids.length) throw new ChestError("Elige a quién se la das.");
+  const given: number[] = [];
   for (const person of await prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, identities: { where: { key: { startsWith: "ps:" } }, select: { label: true }, take: 1 } } }))
-    for (let n = 0; n < count; n += 1)
-      await createPlay({ game: "cofres", customerId: person.id, name: (person.identities[0]?.label ?? person.name).replace(/^@+/, ""), source: "extra", sourceKey: `gift:${randomUUID()}`, liveId: null });
+    for (let n = 0; n < count; n += 1) {
+      const play = await createPlay({ game: "cofres", customerId: person.id, name: (person.identities[0]?.label ?? person.name).replace(/^@+/, ""), source: "extra", sourceKey: `gift:${randomUUID()}`, liveId: null });
+      if (play) given.push(play.id);
+    }
+  return given;
+}
+
+/** «Deshacer»: quita las que se acaban de dar, aunque la sala ya lo haya sentado con una; la que ya se está jugando se queda. */
+export async function takeBackFichas(ids: number[]) {
+  const filling = await prisma.gameTable.findMany({ where: { status: "WAITING", mode: "fila" }, select: { id: true } });
+  const { count } = await prisma.chestPlay.updateMany({
+    where: { id: { in: ids.slice(0, 500) }, source: "extra", status: "READY", voidedAt: null, OR: [{ tableId: null }, { tableId: { in: filling.map((t) => t.id) } }] },
+    data: { voidedAt: new Date() },
+  });
+  if (!count) throw new ChestError("Ya las está usando: no se pueden quitar.");
 }
 
 /** La que se da sola al poner a mano a alguien sin fichas (dueño 2026-12-28): se gasta al jugar como cualquiera, y si lo quitas antes, se va. */

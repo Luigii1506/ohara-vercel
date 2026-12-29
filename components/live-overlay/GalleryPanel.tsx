@@ -486,9 +486,11 @@ export default function GalleryPanel({
         </div>
       ) : null}
 
-      <div className="grid gap-5 p-4 md:grid-cols-[auto_minmax(0,1fr)]">
+      {/* Junto a los ajustes si caben; si la mesa de control quedó angosta, arriba de ellos. */}
+      <div className="flex flex-wrap gap-5 p-4">
         {/* Vista previa: así queda en la pantalla del stream */}
-        <div className="flex flex-col items-center gap-2 md:sticky md:top-4 md:self-start">
+        <div className="mx-auto shrink-0">
+        <div className="flex flex-col items-center gap-2 md:sticky md:top-4">
           <div
             className="relative overflow-hidden rounded-lg border border-st-border bg-st-muted"
             style={{ width: PREVIEW_W, height: OVERLAY_H * scale }}
@@ -507,8 +509,9 @@ export default function GalleryPanel({
           </div>
           <span className="text-[11px] text-st-subtle">Así se ve en la pantalla</span>
         </div>
+        </div>
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-[min(100%,360px)] flex-1 flex-col gap-5">
           {/* Fotos */}
           <section className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -708,7 +711,7 @@ export default function GalleryPanel({
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3">
                 <Slider label="Separación de lado" value={view.offsetX} onChange={(offsetX) => setting({ offsetX }, 350)} />
                 <Slider
                   label={view.corner === "tl" || view.corner === "tr" ? "Separación de arriba" : "Separación de abajo"}

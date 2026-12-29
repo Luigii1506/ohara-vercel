@@ -739,13 +739,34 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   `syncRoom` la pone al día y solo escribe si cambió. Lo del overlay va UNO POR UNO (`onStream`): dos cambios a la vez se borran.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.
-- **En Studio**: En vivo → columna **Sala**, junto a Despacho (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 4 pestañas: **Sala** (lo
+- **En Studio**: En vivo → columna **Sala**, junto a Despacho (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 5 pestañas: **Sala** (lo
   mismo en grande) · **Juegos** (`/studio/juegos/todos?juego=&ver=`: cada juego con Reglas, Resultados, Premios, En el stream, Probar con teléfonos o Links) ·
-  **Personas** (fichas, vencimiento, qué pasó con cada una, − / +) · **Sacrificios** (el récord). Tocar a alguien = `PersonDrawer`: juego rápido, cambiarlo o quitarlo de su mesa.
+  **Personas** (fichas, vencimiento, qué pasó con cada una, − / +) · **Ranking** (abajo) · **Sacrificios** (el récord). Tocar a alguien = `PersonDrawer`: juego rápido, cambiarlo o quitarlo de su mesa.
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
 - **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
   escritorio y pestaña dorada al CENTRO en celular (Cartas · Carpetas · Juegos · Proxies · Más; la Tienda, en celular, es lo primero de «Más»). Ahí
   mismo salen las fichas (número), la sala abierta (punto verde) y «¡Te toca!» (brilla, directo a su mesa). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
+
+### 🏆 Ranking de los juegos (`/juegos?ver=ranking` + Studio → Juegos → Ranking)
+
+Dueño 2026-12-29: «una sección de rankings con el historial de las partidas, de cada sala de cada juego, ranking global de cada juego, récords». No es
+el ranking de compras (Rey / Yonko): aquí se cuenta lo que se JUEGA.
+
+- **Es una pestaña de /juegos, nunca otra página**: tener /juegos abierta es estar en la Sala. Viendo el ranking, su mesa se abre igual.
+  `?ver=ranking&juego=domino` se puede compartir; `/juegos/ranking` redirige ahí.
+- **Quién gana más · Récords · Partidas**, de un juego o de todos, desde siempre / esta semana (lunes, hora de la tienda) / último live. Tocar a alguien =
+  su ficha (juego por juego, a quien más le gana, quien más le gana, sus partidas).
+- **Cómo se ordena** (`lib/chests/ranking.ts`, puro): los de mesa por partidas GANADAS (luego, quien necesitó menos); una mesa con una sola persona no
+  cuenta; en los de parejas ganan los dos. Tren y cofres, por su mejor marca. «Mejor marca» solo donde el marcador dice qué tan bien jugaste
+  (`hasMark`): los que son a tantas rondas siempre acaban en 2 o 3 y ahí el récord es la racha. **Un juego nuevo con puntos se agrega a `MARKS`.**
+- **Qué no cuenta**: mesas de prueba, links, desempates, compras canceladas, marcas del tren de antes (`setup.v` < 4) y lo que quitó el dueño. Las salas
+  privadas («Invitar a jugar») solo se ven en Studio.
+- **Público: solo el @ de Palmstreet y su foto** (nunca la de Google), sin Berries, dinero ni ids. Con `!olvidame` o sin cuenta de Palmstreet no sale en las tablas
+  y en el historial dice «Alguien». La cuenta de la tienda juega y no compite.
+- **Studio** enseña a todos, live por live. «Quitar del ranking» (✕ en cada partida, con Deshacer; `rank_out` → `ChestPlay.unrankedAt`) solo deja de contar: no
+  quita Berries ni premios. En Dominó, una marca rara dice «Revisa cómo tocó».
+- La dificultad se anota al empezar (`beginTable` → `GameTable.level`); las partidas de antes del 29 dic pueden no traerla.
+- `lib/chests/rankingServer.ts`: UNA lectura de todas las partidas guardada 20 s (3 s en Studio), y el CDN contesta `GET /api/juegos/ranking`.
 
 ### 📻 El live dentro de los juegos (voz + comentarios)
 

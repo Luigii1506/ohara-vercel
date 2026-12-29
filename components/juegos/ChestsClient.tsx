@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import { live as ohara, useLiveChannel } from "@/components/juegos/envivo/vivo";
 import { ask, forgetMe, useLobby, useMe, useSign } from "@/components/juegos/useSala";
 import { GuestRoomCard } from "@/components/juegos/invita/GuestRoomCard";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { PageBand, Skeleton } from "@/components/oh";
+import { BandTabs, PageBand, Skeleton } from "@/components/oh";
 import { ShopShell, btnGhost } from "@/components/shop/kit";
 import type { GameSign, MyGames } from "@/lib/chests";
 import { cn } from "@/lib/utils";
@@ -27,14 +28,22 @@ import { cn } from "@/lib/utils";
  *   · Tener esta página abierta es «estar adentro» (`useLobby`): solo a quien está adentro se le sienta en una mesa.
  *   · Si se sale del juego con la mesa esperando, queda el botón para volver a entrar.
  *   · Un ADMIN juega todo cuando quiera (`GameShowcase`) e invita a quien quiera a su sala privada, con o sin live (`GuestRoomCard`).
+ *   · El ranking es otra pestaña de ESTA página (?ver=ranking), no otra página: quien lo ve sigue adentro y su juego se le abre igual.
  * `#vivo` = probar la voz sin live · `#ir=<juego>` = viene del control de arriba, directo a ese juego.
  */
 const POLL_MS = 15_000;
 /** Terminó una mesa y ya tiene otra: primero ve cómo quedó. */
 const PODIUM_MS = 12_000;
+const RankingView = dynamic(() => import("@/components/juegos/ranking/RankingView").then((m) => m.RankingView), { ssr: false, loading: () => <Skeleton className="h-96 w-full rounded-oh-card" /> });
+export type GamesTab = "jugar" | "ranking";
 
-export default function ChestsClient({ initial }: { initial: GameSign }) {
+export default function ChestsClient({ initial, initialTab }: { initial: GameSign; initialTab: GamesTab }) {
   const { tx } = useI18n();
+  const [tab, setTab] = useState<GamesTab>(initialTab);
+  const changeTab = (next: GamesTab) => {
+    setTab(next);
+    window.history.replaceState(null, "", next === "ranking" ? "/juegos?ver=ranking" : "/juegos");
+  };
   const queryClient = useQueryClient();
   const sign = useSign(true, initial) ?? initial;
   const { me, ready, refresh } = useMe(true, POLL_MS);
@@ -65,9 +74,9 @@ export default function ChestsClient({ initial }: { initial: GameSign }) {
   }, []);
 
   useEffect(() => {
-    const { hash, pathname } = window.location;
+    const { hash, pathname, search } = window.location;
     if (hash === "#vivo") setTesting(true);
-    if (hash) window.history.replaceState(null, "", pathname);
+    if (hash) window.history.replaceState(null, "", pathname + search);
     if (hash.startsWith("#ir=")) {
       const href = decodeURIComponent(hash.slice(4));
       if (/^\/juegos\/[a-z]+\/index\.html#/.test(href)) go(href);
@@ -119,6 +128,19 @@ export default function ChestsClient({ initial }: { initial: GameSign }) {
   const mine = data?.mine ?? null;
   const admin = data?.admin ?? null;
   const fichas = sala?.fichas ?? 0;
+  const quickCard = sala?.quick ? (
+    <QuickCard
+      quick={sala.quick}
+      fichas={fichas}
+      onJoin={async () => {
+        try {
+          await ask({ op: "quick", id: sala.quick!.id });
+        } finally {
+          await refresh();
+        }
+      }}
+    />
+  ) : null;
   return (
     <div
       className="contents"
@@ -149,63 +171,74 @@ export default function ChestsClient({ initial }: { initial: GameSign }) {
               tx("Fuera del live", "Off air")
             )
           }
-          description={tx("Cada sobre que compras en el live te da una ficha para jugar con Ohara chan.", "Every pack you buy in the live gives you a ticket to play with Ohara chan.")}
-        />
-        <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
-          <div className="flex min-w-0 flex-col gap-6 lg:order-2">
-            {admin ? <GuestRoomCard options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} /> : null}
-            {!ready ? (
-              <Skeleton className="h-44 w-full rounded-oh-card" />
-            ) : !who ? (
-              <NameEntry onEnter={refresh} />
-            ) : (
-              <>
-                <div className="flex items-center gap-3">
-                  <Avatar name={who.name} src={who.avatarUrl} className="h-10 w-10 text-lg" />
-                  <span className="min-w-0 flex-1 truncate text-lg font-semibold text-oh-heading">@{who.name}</span>
-                  {who.own ? null : (
-                    <button type="button" onClick={() => void leave()} className="h-11 shrink-0 text-sm font-semibold text-oh-subtle underline underline-offset-4 hover:text-oh-heading">
-                      {tx("No soy yo", "Not me")}
-                    </button>
-                  )}
-                </div>
-                {sala?.quick ? (
-                  <QuickCard
-                    quick={sala.quick}
-                    fichas={fichas}
-                    onJoin={async () => {
-                      try {
-                        await ask({ op: "quick", id: sala.quick!.id });
-                      } finally {
-                        await refresh();
-                      }
-                    }}
-                  />
-                ) : null}
-                {sala ? <SalaCard sala={sala} /> : null}
-                {fichas ? <Fichas mine={{ fichas, expiresAt: mine?.fichas === fichas ? mine.expiresAt : null }} /> : null}
-              </>
-            )}
-            {onAir ? <LivePanel /> : null}
-            {mine?.plays.length ? (
-              <section className="flex flex-col gap-3" aria-labelledby="mias">
-                <h2 id="mias" className="font-oh-display text-xl text-oh-heading">
-                  {tx("Lo que has jugado", "What you’ve played")}
-                </h2>
-                <ChestPlays plays={mine.plays} limit={5} />
-              </section>
-            ) : null}
-            {admin ? (
-              <Link href="/studio/juegos" className={cn(btnGhost, "h-11 self-start")}>
-                <Settings2 className="h-4 w-4" aria-hidden />
-                {tx("Abrir en Studio", "Open in Studio")}
-              </Link>
-            ) : null}
-          </div>
-          <div className="min-w-0 lg:order-1">
-            <GameShowcase now={sign.game} admin={admin} />
-          </div>
-        </main>
+          description={
+            tab === "ranking"
+              ? tx("Quién gana más, los récords y todas las partidas.", "Top players, records and every match.")
+              : tx("Cada sobre que compras en el live te da una ficha para jugar con Ohara chan.", "Every pack you buy in the live gives you a ticket to play with Ohara chan.")
+          }
+        >
+          <BandTabs
+            ariaLabel={tx("Qué ver", "What to see")}
+            value={tab}
+            onChange={changeTab}
+            options={[
+              { value: "jugar", label: tx("Jugar", "Play") },
+              { value: "ranking", label: "Ranking" },
+            ]}
+          />
+        </PageBand>
+        {tab === "ranking" ? (
+          <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-16 pt-2 md:px-8 md:pt-4">
+            {/* Aunque esté viendo el ranking, si ya le toca no se le pasa. */}
+            {quickCard}
+            {sala && (sala.table || sala.soon || sala.next) ? <SalaCard sala={sala} /> : null}
+            <RankingView me={who?.name ?? null} />
+          </main>
+        ) : (
+          <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
+            <div className="flex min-w-0 flex-col gap-6 lg:order-2">
+              {admin ? <GuestRoomCard options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} /> : null}
+              {!ready ? (
+                <Skeleton className="h-44 w-full rounded-oh-card" />
+              ) : !who ? (
+                <NameEntry onEnter={refresh} />
+              ) : (
+                <>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={who.name} src={who.avatarUrl} className="h-10 w-10 text-lg" />
+                    <span className="min-w-0 flex-1 truncate text-lg font-semibold text-oh-heading">@{who.name}</span>
+                    {who.own ? null : (
+                      <button type="button" onClick={() => void leave()} className="h-11 shrink-0 text-sm font-semibold text-oh-subtle underline underline-offset-4 hover:text-oh-heading">
+                        {tx("No soy yo", "Not me")}
+                      </button>
+                    )}
+                  </div>
+                  {quickCard}
+                  {sala ? <SalaCard sala={sala} /> : null}
+                  {fichas ? <Fichas mine={{ fichas, expiresAt: mine?.fichas === fichas ? mine.expiresAt : null }} /> : null}
+                </>
+              )}
+              {onAir ? <LivePanel /> : null}
+              {mine?.plays.length ? (
+                <section className="flex flex-col gap-3" aria-labelledby="mias">
+                  <h2 id="mias" className="font-oh-display text-xl text-oh-heading">
+                    {tx("Lo que has jugado", "What you’ve played")}
+                  </h2>
+                  <ChestPlays plays={mine.plays} limit={5} />
+                </section>
+              ) : null}
+              {admin ? (
+                <Link href="/studio/juegos" className={cn(btnGhost, "h-11 self-start")}>
+                  <Settings2 className="h-4 w-4" aria-hidden />
+                  {tx("Abrir en Studio", "Open in Studio")}
+                </Link>
+              ) : null}
+            </div>
+            <div className="min-w-0 lg:order-1">
+              <GameShowcase now={sign.game} admin={admin} />
+            </div>
+          </main>
+        )}
       </ShopShell>
     </div>
   );

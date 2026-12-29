@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function GamesPage() {
+export default async function GamesPage({ searchParams }: { searchParams: { ver?: string } }) {
   const sign = await gameSign().catch(() => ({ on: false, online: false, game: null, guests: false }));
-  return <ChestsClient initial={sign} />;
+  return <ChestsClient initial={sign} initialTab={searchParams.ver === "ranking" ? "ranking" : "jugar"} />;
 }

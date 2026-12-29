@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Eye, Loader2, Pause, Play, Plus, RotateCcw, Shuffle, SlidersHorizontal, X } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { levelName } from "@/components/juegos/GameShowcase";
 import { Avatar } from "@/components/juegos/NameEntry";
 import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
 import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAMES, TEAMS, isTeamGame, placeText, seatColor, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isTeamGame, levelName, placeText, seatColor, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**

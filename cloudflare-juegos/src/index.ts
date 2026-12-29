@@ -82,6 +82,8 @@ interface Rules {
   places(state: any): Place[] | null;
   /** Cómo jugó cada lugar, solo para Ohara (nunca sale a los teléfonos): lo guarda para revisar trampas. */
   registro?(state: any): unknown[] | null;
+  /** Quién se sacrificó y a quién se llevó, [lugar, lugar, hora] por cada uno: Ohara lleva el récord. */
+  sacrificios?(state: any): [number, number, number][];
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
@@ -570,7 +572,7 @@ export class Mesa {
       if (room.status !== "done") return this.schedule();
     }
     if (room.status === "done" && !room.saved) {
-      const answer = await this.callHome({ op: "finish", id: room.id, seats: room.seats.map((s) => s.k), places: room.places, registro: this.rules.registro?.(this.state) ?? null });
+      const answer = await this.callHome({ op: "finish", id: room.id, seats: room.seats.map((s) => s.k), places: room.places, registro: this.rules.registro?.(this.state) ?? null, sacrificios: this.rules.sacrificios?.(this.state) ?? [] });
       room.saved = answer.ok || answer.final === true;
       room.tries += 1;
       await this.save();

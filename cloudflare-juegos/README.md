@@ -54,6 +54,7 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
    - `ligero(state, seat, data)` (opcional) → el pedacito que basta mandar cuando esa jugada fue solo caminar (`{ t: "v", d }`), o null = mandar todo.
      Lo usa `carta`, donde los cuatro se mueven todo el tiempo
    - `registro(state)` (opcional) → cómo jugó cada lugar, para revisar trampas: va SOLO a Ohara al terminar (`saveTaps`). Lo usan `domino` y `espadas`; quitarlo de `view`
+   - (quién se sacrificó y a quién se llevó también va a Ohara al terminar, `sacrificios`: lo hace `conSacrificio`, el juego no pone nada)
    - `view(state)` lo que se manda a TODOS (quitar aquí lo que nadie debe saber) · `places(state)` lugares, o null si no ha terminado
 2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
    El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =

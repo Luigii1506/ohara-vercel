@@ -21,6 +21,7 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas", "pue
     ok(`${name}: con 2 ya no se puede`, !puede(s, vivos[0], t + 4000) && !R.move(s, vivos[0], { x: 1 }, t + 4000));
     let n = 0; while (!s.over && n++ < 5000) R.advance(s, R.wakeAt(s)); const p = R.places(s);
     ok(`${name}: termina y en orden`, p?.length === 4 && vivos.includes(p[0].seat) && vivos.includes(p[1].seat) && p[2].seat === b && p[3].seat === a && p.every((r, i) => r.place === i + 1)); bien++;
+    ok(`${name}: queda apuntado quién y a quién, una vez, y no sale a los teléfonos`, JSON.stringify(R.sacrificios(s)) === JSON.stringify([[a, b, s.sac.t0]]) && !("muertes" in R.view(s)));
     // Con 3: gana al instante quien se queda
     t = 1e6; const q = R.create(3, seed, t, { level: 2, lives: 1, mode: "facil" }); while (q.phase !== "play") { t = R.wakeAt(q); R.advance(q, t); } t = q.libre + 1; R.move(q, 0, { x: 1 }, t); R.advance(q, q.sac.end); const w = R.places(q);
     ok(`${name}: con 3 gana quien queda`, q.over && w[0].seat === q.sac.vivos[0] && w[1].seat === q.sac.b && w[2].seat === 0);
@@ -38,16 +39,16 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas", "pue
 // A lo loco: todos tocan sin parar (también en el 3, 2, 1), el dueño pausa y alguien se sacrifica: nunca truena, nunca se cicla y siempre termina.
 const loco = { kaido: (s, p, t) => ({ n: p.n + 1, h: p.on ? 0 : 1, t: t - Math.random() * 300 }), dice: (s, p) => ({ r: s.round, i: p.step, m: Math.random() < 0.9 ? s.seq[p.step] : 0 }), domino: (s, p, t) => ({ i: p.seq, t, d: [0] }), lluvia: (s, p, t) => ({ s: Math.floor(Math.random() * 3), t: t - Math.random() * 300 }), haki: (s, p, t) => ({ h: p.on ? 0 : 1, t: t - Math.random() * 300 }), cuerda: (s, p, t) => { p.jj = p.jj ?? 0; return Math.random() < 0.5 ? { j: ++p.jj, a: t - Math.random() * 200 } : { j: p.jj, h: Math.random() * 400 }; }, bombas: (s, p, t) => ({ q: p.q + 1, t, d: Math.floor(Math.random() * 5) - 1, ...(Math.random() < 0.15 ? { b: 1 } : {}), ...(Math.random() < 0.1 ? { g: 1 } : {}) }), puente: (s, p, t) => ({ r: s.ronda, f: p.f + 1, s: Math.random() < 0.8 ? s.camino[p.f + 1] : 0, t: t - Math.random() * 300 }) };
 for (const name of Object.keys(loco)) {
-  const R = conSacrificio(await import(`../public/juegos/${name}/${name}-reglas.js`)); let conSac = 0;
+  const R = conSacrificio(await import(`../public/juegos/${name}/${name}-reglas.js`)); let conSac = 0, total = 0;
   for (let seed = 1; seed <= 250; seed++) {
-    let t = 1e6, w, ticks = 0, hubo = false; const s = R.create(4, seed, t, { level: 1 + (seed % 4), lives: 2, mode: "extremo" }), cuando = 200 + ((seed * 37) % 1200);
+    let t = 1e6, w, ticks = 0, hubo = 0; const s = R.create(4, seed, t, { level: 1 + (seed % 4), lives: 2, mode: "extremo" }), cuando = 200 + ((seed * 37) % 1200);
     while (!s.over && ticks++ < 40000) {
       t += 16; let c = 0; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); if (++c > 60) { ok(`${name}: no se cicla (semilla ${seed})`, false); s.over = true; break; } }
-      if (ticks > cuando && !s.sac) for (let i = 0; i < 4 && !s.sac; i++) if (R.move(s, i, { x: 1 }, t)) hubo = true;
+      if (ticks > cuando && !s.sac) for (let i = 0; i < 4 && !s.sac; i++) if (R.move(s, i, { x: 1 }, t)) hubo += 1;
       if (Math.random() < 0.0015) { R.resume(s, t + 3000, t); t += 3000; }
       s.players.forEach((p, i) => Math.random() < 0.12 && R.move(s, i, loco[name](s, p, t), t)); JSON.stringify(R.view(s));
     }
-    ok(`${name}: termina (semilla ${seed})`, s.over && R.places(s)?.length === 4); if (hubo) conSac++;
+    ok(`${name}: termina (semilla ${seed})`, s.over && R.places(s)?.length === 4 && R.sacrificios(s).length === hubo && R.sacrificios(s).every(([a, b, at]) => a !== b && s.players[a] && s.players[b] && at > 1e6)); if (hubo) conSac++; total += hubo;
   }
-  console.log(process.exitCode ? "✗" : "✓", name, `a lo loco, ${conSac} con sacrificio`);
+  console.log(process.exitCode ? "✗" : "✓", name, `a lo loco, ${conSac} con sacrificio (${total} apuntados)`);
 }

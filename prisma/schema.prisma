@@ -3166,6 +3166,27 @@ model GameTable {
   @@index([liveId, createdAt])
 }
 
+/// Récord de sacrificios (lib/chests/sacrifices.ts): quién explotó y a quién se llevó, uno por fila. Las mesas de prueba no se guardan.
+model GameSacrifice {
+  id       Int      @id @default(autoincrement())
+  tableId  Int
+  /// Cuál fue de esa partida (0, 1, 2…): en los juegos por rondas puede haber varios.
+  n        Int
+  game     String
+  liveId   String?
+  /// Fue en una sala privada («Invitar a jugar»): se guarda aparte, no cuenta con los del live.
+  guest    Boolean  @default(false)
+  /// Clientes; se mueven al unir.
+  killerId Int
+  victimId Int
+  at       DateTime
+
+  @@unique([tableId, n])
+  @@index([liveId])
+  @@index([killerId])
+  @@index([victimId])
+}
+
 /// Entrar a los juegos desde el chat (lib/chests/door.ts): el teléfono enseña un número y su dueño lo escribe en Palmstreet.
 model GameDoor {
   id         Int       @id @default(autoincrement())

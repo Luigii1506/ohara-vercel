@@ -736,9 +736,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   `syncRoom` la pone al día y solo escribe si cambió. Lo del overlay va UNO POR UNO (`onStream`): dos cambios a la vez se borran.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.
-- **En Studio**: En vivo → columna **Despacho | Sala** (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 3 pestañas: **Sala** (lo
+- **En Studio**: En vivo → columna **Despacho | Sala** (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 4 pestañas: **Sala** (lo
   mismo en grande) · **Juegos** (`/studio/juegos/todos?juego=&ver=`: cada juego con Reglas, Resultados, Premios, En el stream, Probar con teléfonos o Links) ·
-  **Personas** (fichas, vencimiento, qué pasó con cada una, − / +). Tocar a alguien = `PersonDrawer`: juego rápido, cambiarlo o quitarlo de su mesa.
+  **Personas** (fichas, vencimiento, qué pasó con cada una, − / +) · **Sacrificios** (el récord). Tocar a alguien = `PersonDrawer`: juego rápido, cambiarlo o quitarlo de su mesa.
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
 - **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
   escritorio y pestaña dorada al CENTRO en celular (Cartas · Carpetas · Juegos · Proxies · Más; la Tienda, en celular, es lo primero de «Más»). Ahí
@@ -810,6 +810,11 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   - Es una capa sobre las reglas de cada juego: `conSacrificio(reglas)` en la sala (`cloudflare-juegos/src/index.ts`) y en el teléfono; un
     juego nuevo la trae con `crearSacrificio` (ver `cloudflare-juegos/README.md`). Probar: `#prueba=1&sacri=1` = ese lugar se sacrifica
     solo en cuanto se puede. Pruebas: `prueba-sacrificio-reglas.mjs` (sin sala) y `prueba-sacrificio.mjs`.
+- **Récord de sacrificios** (dueño 2026-12-28: «guardar quién se ha sacrificado, a quién mató»; Studio → Juegos → **Sacrificios**, `lib/chests/sacrifices.ts`,
+  `GET /api/admin/juegos?sacrifices=1&live=<id|all|guest>`): por persona (cuántas veces, a quién mató, a manos de quién murió) o uno por uno, de todos los lives o de
+  uno; también en la ficha de cada quien (`PersonDrawer`). La capa del sacrificio apunta cada uno (`muertes`, nunca sale en `view`), la sala lo manda al terminar
+  (`sacrificios`) y queda en `GameSacrifice` (único mesa + número; si no se pudo guardar, la sala insiste). Un juego nuevo no hace nada: ya viene hecho. La mesa de prueba
+  no se guarda, las salas privadas van aparte (`guest`) y una partida terminada a la mitad no cuenta. Al unir clientes se junta. Antes de esto no se guardaba.
 - **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
   donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.

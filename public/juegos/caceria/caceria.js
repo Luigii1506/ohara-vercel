@@ -16,6 +16,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./caceria-bot.js";
 import { crearMundo, PISO, TERRAZA } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -319,14 +320,11 @@ function demo() {
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, hora() + 300 - (HASH.has("ya") ? R.INTRO : 0), { level, sac: sacDePrueba() }); if (HASH.has("ola")) s.ola = Number(HASH.get("ola")) - 1; if (HASH.has("pts")) HASH.get("pts").split(",").forEach((n, i) => s.players[i] && (s.players[i].score = Number(n)));
   const copia = (x) => JSON.parse(JSON.stringify(x)), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: copia(R.view(s)), places: R.places(s) }; luego(() => estado(x)); }, entraJ = (i, d) => { if (m.pausedAt || !R.move(s, i, d, hora())) return; const bit = R.ligero(s, i, d); if (bit) { const c = copia(bit); luego(() => pedacito(c)); } else send(); }; globalThis.__s = s;
-  const TINO = [0.8, 0.72, 0.58, 0.44], bots = s.players.map(() => ({ at: 0, n: 0, visto: new Map() })); real = () => m.pausedAt ?? hora(); sala = { jugada: (d) => luego(() => entraJ(own, d)), ahora: hora, salir() {} };
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO)); real = () => m.pausedAt ?? hora(); sala = { jugada: (d) => luego(() => entraJ(own, d)), ahora: hora, salir() {} };
   globalThis.__pausa = () => { if (m.pausedAt) { R.resume(s, hora(), m.pausedAt); m.pausedAt = null; } else m.pausedAt = hora(); send(); };
   setInterval(() => {
     if (m.pausedAt) return; const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; } if (any) send();
-    if (s.phase === "play" && !(s.sac && !s.sac.fin) && t >= s.wait) s.players.forEach((p, i) => {
-      const b = bots[i]; if (!p.in || (i === own && !SOLO) || t < b.at || R.tirado(p, t)) return; if (p.rayos && Math.random() < 0.02) { const js = s.players.flatMap((_, j) => (R.blanco(s, i, j, t) ? [j] : [])); if (js.length) { entraJ(i, { r: js[Math.floor(Math.random() * js.length)] }); b.at = t + 300; return; } }
-      const ve = s.bats.filter((q) => R.vuela(q, t) && t - q.at > 550 && (q.k < 3 || q.k === GIGANTE || Math.random() < 0.012)); if (!ve.length) return; ve.sort((a, c) => (c.k === DORADO) - (a.k === DORADO) || Math.random() - 0.5); const q = R.pos(ve[0], t), e = Math.random() < TINO[i] ? 0.35 : 2; b.at = t + R.RECARGA + 180 + Math.random() * (i === 0 ? 300 : 700); b.n = Math.max(b.n, p.n) + 1; entraJ(i, { n: b.n, p: [q.x + (Math.random() - 0.5) * e, q.y + (Math.random() - 0.5) * e], t });
-    }); if (sacri.prueba(R, s, t)) send();
+    solos(s, t, entraJ); if (sacri.prueba(R, s, t)) send();
   }, 16);
   const x = { ...m, status: "playing", view: copia(R.view(s)) }; estado(x);
 }

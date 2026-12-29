@@ -13,6 +13,7 @@ import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./espadas-bot.js";
 import { crearMundo } from "./mundo.js";
 import { crearBanda, crearEspada, crearEstela } from "./espada.js";
 
@@ -356,11 +357,10 @@ let ritmo = 1, horaBase = Date.now(), horaVista = Date.now(); const hora = () =>
 function demo() {
   real = hora; const own = HASH.has("ver") || HASH.has("bucle") ? -1 : 0, nivel = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25], prizes: [] }, seats: [HASH.get("a") ?? "@tu", HASH.get("b") ?? "@roy"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(2, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, hora() + 200, { level: nivel, gana: Number(HASH.get("g")) || 3 }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
-  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => { if (R.move(s, own, d, hora())) send(); }, ahora: hora, salir() {} }; let plan = [], visto = null, ya = null;
+  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => { if (R.move(s, own, d, hora())) send(); }, ahora: hora, salir() {} }; const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   setInterval(() => {
-    const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; } if (s.phase !== "guardia") { plan = []; visto = ya = null; }
-    s.players.forEach((p, i) => { if (i === own && !HASH.has("solo")) return; if (s.amago && s.amago !== visto && Math.random() < 0.09) plan.push({ i, at: s.amago.at + 260, r: null }); if (s.ya !== null && ya !== s.ya) { const r = Math.round(200 + Math.random() * 150); plan.push({ i, at: s.ya + r + 16, r }); } }); visto = s.amago; ya = s.ya;
-    for (const x of plan) if (!x.done && t >= x.at) { x.done = true; any = R.move(s, x.i, { r: x.r, t: x.at }, t) || any; } if (any) send();
+    const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (any) send();
   }, 16);
   demo.s = s; demo.send = send; demo.pon = (como, won = 0, fin = false, r = [214, 251]) => { const t = hora(); Object.assign(s, { phase: "corte", at: t, until: t + 9200, plan: [], cierra: null }); s.round += 1; if (won >= 0) s.players[won].w = fin ? s.gana : 1; s.vs = { won, como, trampa: como === "falta" ? "cuervo" : null, r, antes: [false, false], fin }; send(); }; demo.fase = (f) => { const t = hora(); while (s.phase !== f) R.advance(s, t); send(); };
   estado(m); if (HASH.has("espera")) return; send();

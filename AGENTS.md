@@ -728,7 +728,17 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   elige juego y dificultad, y juega él también o solo mira. **Sin live, sin fichas, sin Berries**, ni en las tablas.
   - **También de 1 persona** (dueño 2026-12-29: «poder crear de 1 persona aunque yo no juegue»): «Para 1 persona» = el tren y los cofres, juega solo el invitado; van primero en la
     lista y «Yo también juego» se quita. Estar en /juegos ya es «Listo» y al tocar «Empezar» se le abre solo. No tienen sala en Cloudflare: la partida es su `ChestPlay`
-    (`watchHref` para verla), no se pausa y el tren no da carta física. Los de mesa siguen pidiendo 2 (La plaga, 4).
+    (`watchHref` para verla), no se pausa y el tren no da carta física. Los de mesa siguen pidiendo 2 (La plaga, 4), contando computadoras.
+  - **Todas las reglas de cada juego** (dueño 2026-12-29: «falta poner todas las opciones de los juegos»; `GameRules` en `components/juegos/GameRules.tsx`, también en las tarjetas
+    «Jugar contra la computadora»): dificultad, rondas / cartas / corazones (`countOf` de `rules.ts`, la MISMA cuenta que usa Studio), cómo se maneja el tren, Kamikaze y su segundo,
+    Maldad y «Empieza sola» (si él no juega). Empiezan como están en Juegos → Reglas, van en `own` de esa sala y se quedan en «Otra vez». Una regla nueva de un juego se agrega en
+    `countOf` / `MesaOwn` y sale sola en los tres lugares.
+  - **Computadoras** (dueño 2026-12-29: «poder poner computadoras o cuántas puedan entrar»): de ninguna a todos los lugares libres, en los juegos de mesa. Basta UNA persona: también él solo
+    contra ellas. Se eligen al hacer la sala o en la tarjeta («Poner una computadora», ✕). Son un lugar de la mesa con `bot: true`, sin cliente ni partida (nada de fichas, récords ni
+    Clientes; se llaman «Compu 1», «Compu 2»…). Juegan DENTRO de la sala de Cloudflare (`cloudflare-juegos/src/computadoras.ts`, cada 16 ms) con las mismas jugadas que un teléfono; siguen
+    después de una pausa o de que la sala se reinicie. Sin ninguna persona adentro no empieza. Las mesas del live no llevan computadoras.
+  - **Una sola forma de jugar solas**: cada `<juego>-bot.js` exporta `crearBots(lugares)` (`motor/computadora.js`) y la usan la sala y la prueba (`#prueba=1`). Todas juntas:
+    `node cloudflare-juegos/prueba-computadoras.mjs [juego] [partidas]`.
   - Quien solo mira la ve con su barra «Viendo la partida · Salir» (`GameFrame watching`), nunca encima del juego.
   - Es una `GameTable` con `mode: "invita"` (`GUEST_MODE`) y `mesaId: "u:<userId>"` (de qué admin es; una por admin). **Toda consulta de mesas del live usa `STREAM_TABLES`**, que la
     deja fuera: no ocupa «una a la vez», la Sala no la ve y cerrar la Sala no la toca.
@@ -1038,6 +1048,8 @@ Shanks** de testigo. Entrada de ~17 s: el lago, llega cada quien con su nombre y
   Berries 50 / 25. Sin Kamikaze. Récord personal en el teléfono (`ohara-espadas-record`).
 - **Trampas** (Studio → Duelo de espadas → Trampas; `lib/chests/reactions.ts`, puro; `GET ?taps=1&game=espadas`): promedio menor a 175 ms, o siempre lo mismo
   = «Revisar»; las dos, o menos de 150 = «Casi seguro programa». Solo avisa. Límites por ajustar con partidas reales.
+  Tocar a cualquiera, también a un «Normal», abre TODOS sus números (dueño 2026-12-29; `ReactionDrawer` en `TapsView.tsx`): este duelo | sus demás duelos del live | los demás, y ronda por ronda contra su
+  rival (`duelRounds` repite las cuentas de `resuelve`: si cambia una, cambia la otra). «No tocó» no cuenta cuando el otro se adelantó.
 - `espadas-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-espadas.mjs`) · `espadas.js` = el director (cámara, rondas, podio) · `espada.js` = espada, estela y listones ·
   `mundo.js` · `espadas-audio.js`. Todo en código. Lo que se gira a mano en huesos que la animación no toca se regresa en cada cuadro (`SOLOS`).
 - **Siempre en español** (dueño 2026-12-27), aunque el teléfono esté en inglés; solo sale en inglés a quien ESCOGIÓ inglés en el menú (cookie `ohara-lang`).
@@ -1614,7 +1626,7 @@ live**; empate en primer lugar = partida de desempate.
   y cuántos juegan. Lo de cada quien (su mesa, su lugar, sus fichas) va arriba en `SalaCard`.
   **ADMIN juega TODO cuando quiera** (sin ficha ni live, las veces que quiera): GET `/api/juegos` manda `admin` (modelo, ruta del tren
   y opciones) SOLO si `User.role === "ADMIN"`; cada tarjeta trae su dificultad y «Jugar» = las pruebas (`demoHref`; no guardan nada ni
-  cuentan en la tabla) y los de mesa «Jugar contra la computadora» (`tableDemoHref`, tres que juegan solos).
+  cuentan en la tabla) y los de mesa «Jugar contra la computadora» (`tableDemoHref`, los demás juegan solos), con «Todas las reglas» (`GameRules`).
 - **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
   ronda pedida dos veces regresa lo mismo (sin internet se reintenta sin perder la partida); recargar = «Seguir jugando».
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego

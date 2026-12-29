@@ -15,6 +15,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./haki-bot.js";
 import { crearMundo, templar } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
@@ -347,18 +348,11 @@ const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: ["@tu", "@roy", "@ana", "@beto"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(n, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
-  // Antes de cada bala: cuándo se pone dura (`lead` ms antes, ± `err`) y cuánto después se la quita.
-  const aim = [{ lead: 90, err: 90 }, { lead: 120, err: 130 }, { lead: 160, err: 190 }, { lead: 200, err: 260 }], plan = new Map();
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   sala = { jugada: (d) => { if (R.move(s, own, d, Date.now())) send(); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.phase === "play") s.players.forEach((p, i) => {
-      if ((i === own && !HASH.has("solo")) || !p.in || p.out !== null || t < p.stun) return;
-      for (const d of s.shots) { const key = `${d.id}:${i}:${Boolean(s.sac?.fin)}`; if (!plan.has(key)) { const a = aim[i]; plan.set(key, { on: d.at - a.lead + (Math.random() - 0.5) * 2 * a.err, off: d.at + 60 + Math.random() * 90 }); } }
-      const want = s.shots.some((d) => { const x = plan.get(`${d.id}:${i}:${Boolean(s.sac?.fin)}`); return Boolean(x) && t >= x.on && t < x.off; });
-      if (want !== p.on) any = R.move(s, i, { h: want ? 1 : 0, t }, t) || any;
-    });
-    if (sacri.prueba(R, s, t) || any) send();
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (sacri.prueba(R, s, t) || any) send();
   }, 30);
   setInterval(() => !s.over && send(), 500); // la vida se ve bajar aunque nadie se mueva
   estado(m); send();

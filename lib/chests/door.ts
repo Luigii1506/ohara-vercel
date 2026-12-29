@@ -42,7 +42,7 @@ async function describe(id: number, own: boolean, door: string): Promise<Who | n
 }
 
 /** A quién se invitó a una sala privada (lib/chests/invita.ts). */
-const invitedIds = async () => Array.from(new Set((await openGuests()).flatMap((t) => readSeats(t.seats).map((s) => s.customerId!))));
+const invitedIds = async () => Array.from(new Set((await openGuests()).flatMap((t) => readSeats(t.seats).flatMap((s) => s.customerId ?? []))));
 
 /** Quién está del otro lado: su cuenta con Palmstreet vinculado (o invitada así, sin vincular) o, si no, el nombre que puso en este teléfono. */
 export async function whoPlays(userId: number | null, rawKey: unknown): Promise<Who | null> {
@@ -57,7 +57,7 @@ export async function whoPlays(userId: number | null, rawKey: unknown): Promise<
 /** Un invitado entra con cualquiera de sus nombres, también sin Palmstreet (TikTok, o el nombre con el que lo ve el admin). */
 async function guestOfName(name: string) {
   const typed = foldName(name);
-  const seats = (await openGuests()).flatMap((t) => readSeats(t.seats));
+  const seats = (await openGuests()).flatMap((t) => readSeats(t.seats)).filter((s) => s.customerId);
   if (!seats.length) return null;
   const seated = seats.find((s) => foldName(s.name) === typed)?.customerId;
   if (seated) return seated;

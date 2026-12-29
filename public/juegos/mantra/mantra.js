@@ -15,6 +15,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./mantra-bot.js";
 import { crearMundo, MARCO } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
@@ -255,12 +256,11 @@ async function demo() {
   const n = 4, own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, pide = Number(HASH.get("n")) || 6, r = await fetch(`/api/juegos/mantra?d=${level}&n=${pide}`); if (!r.ok) throw new Error(`cartas ${r.status}`); const { lote } = await r.json();
   const names = (HASH.get("a") ? HASH.get("a").split(",") : ["@tu", "@roy", "@ana", "@beto"]).slice(0, n), m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300, { level, cartas: pide, lote, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
-  if (HASH.has("ya")) s.until = Date.now() + 700; const tino = [0.9, 0.82, 0.74, 0.66][level - 1], plan = new Map();
+  if (HASH.has("ya")) s.until = Date.now() + 700; const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   sala = { jugada: (d) => { const i = own; setTimeout(() => { if (R.move(s, i, d, Date.now())) send(); }, Number(HASH.get("lag")) || 30); }, ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.phase === "play" && !(s.sac && !s.sac.fin)) s.players.forEach((p, i) => { if ((i === own && !HASH.has("solo")) || !p.in || p.r) return; const key = `${s.i}·${i}`; if (!plan.has(key)) plan.set(key, { en: s.T * (0.24 + Math.random() ** 0.8 * 0.66), i: Math.random() < tino ? lote[s.i].ok : Math.floor(Math.random() * 4), no: Math.random() < 0.05 }); const q = plan.get(key); if (!q.no && t - s.abre >= q.en && R.move(s, i, { c: s.i, i: q.i, t: Math.round(q.en) }, t)) any = true; });
-    if (sacri.prueba(R, s, t) || any) send();
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (sacri.prueba(R, s, t) || any) send();
   }, 16);
   estado(m); send();
 }

@@ -17,6 +17,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./kaido-bot.js";
 import { crearMundo, DETRAS, TARIMA } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -340,17 +341,11 @@ function demo() {
   const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto").split(","), m = { t: "s", me: own, status: "waiting", maldad: malDePrueba(), error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300 - (HASH.has("ya") ? R.INTRO : 0), { level, gana: Number(HASH.get("g")) || 2, sac: sacDePrueba(), maldad: malDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); }; globalThis.__s = s;
-  /** Hasta cuándo se avienta cada quien antes de soltar, según la dificultad. */
-  const TOPE = { 1: [1800, 3000], 2: [1100, 2600], 3: [600, 1700], 4: [300, 1000] }[level], bots = s.players.map(() => ({ rap: 250 + Math.random() * 170, tope: TOPE[0] + Math.random() * (TOPE[1] - TOPE[0]), at: 0, tira: Date.now() + 9000 + Math.random() * 9000 })), juega = (i, h, t) => R.move(s, i, { n: s.players[i].n + 1, h, t }, t);
+  const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO));
   sala = { jugada: (d) => luego(() => { if (R.move(s, own, d, Date.now())) send(); }), ahora: () => Date.now(), salir() {} };
   setInterval(() => {
     const t = Date.now(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    if (s.phase === "play" && t >= s.wait && s.cierra === null) { const o = R.view(s).ojos.at(-1); s.players.forEach((p, i) => {
-      const e = bots[i]; if ((i === own && !SOLO) || !p.in) return; if (!R.enPie(p)) return void (e.at = t + 350 + Math.random() * 500); const ve = t - e.rap - Math.random() * 90, malo = o && ve >= o.a && !(o.c !== null && ve >= o.c);
-      if (s.maldad && !p.on && t > e.tira && R.puede(s, p, t) && s.players.some((q, j) => j !== i && q.on && R.enPie(q))) { e.tira = t + 7000 + Math.random() * 12000; e.at = t + 1700; any = R.move(s, i, { n: p.n + 1, k: 1, t }, t) || any; return; }
-      if (p.on && (malo || t - p.t0 > e.tope * (0.7 + Math.random() * 0.6))) { any = juega(i, 0, t) || any; e.at = t + (malo ? 80 : 170 + Math.random() * 260); } else if (!p.on && !malo && t > e.at && t > s.abre + 200 + i * 70) any = juega(i, 1, t) || any;
-    }); }
-    if (sacri.prueba(R, s, t) || any) send();
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (sacri.prueba(R, s, t) || any) send();
   }, 16);
   estado({ ...m, status: "playing", view: JSON.parse(JSON.stringify(R.view(s))) });
 }

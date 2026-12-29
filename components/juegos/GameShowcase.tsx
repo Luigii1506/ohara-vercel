@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Bot, Play, User, Users } from "lucide-react";
+import { useRef, useState } from "react";
+import { Bot, Play, SlidersHorizontal, User, Users } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { Badge, Segmented } from "@/components/oh";
+import { GameRules, hasMoreRules, type Rules } from "@/components/juegos/GameRules";
+import { Badge, Button, ResponsiveModal, Segmented } from "@/components/oh";
 import { btnInk } from "@/components/shop/kit";
 import {
   GAME_KEYS,
@@ -13,8 +14,8 @@ import {
   levelName,
   levelOf,
   levelsOf,
+  optionsOfMesa,
   tableDemoHref,
-  withLevel,
   type ChestModel,
   type GameKey,
   type GameOptions,
@@ -94,13 +95,18 @@ function GameCard({ game, now, admin }: { game: GameKey; now: boolean; admin: Ad
   );
 }
 
-/** Admin: elige la dificultad y juega. Son las pruebas (no guardan nada); los de mesa, contra los demás que juegan solos. */
+/** Admin: elige las reglas y juega. Son las pruebas (no guardan nada); los de mesa, contra los demás que juegan solos. */
 function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
   const { tx, lang } = useI18n();
-  const [options, setOptions] = useState<GameOptions>(admin.options);
+  const [rules, setRules] = useState<Rules>({ level: null, own: {} });
+  const [more, setMore] = useState(false);
+  const play = useRef<HTMLAnchorElement>(null);
+  const options = optionsOfMesa(game, admin.options, rules.level, rules.own);
   const level = levelOf(game, options);
   const table = isTableGame(game);
   const href = table ? tableDemoHref(game, options) : demoHref(game, admin.model, admin.prizeLevel, options);
+  const label = table ? tx("Jugar contra la computadora", "Play against the computer") : tx("Jugar", "Play");
+  const icon = table ? <Bot className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />;
   return (
     <div className="flex flex-col gap-3">
       {game === "tren" ? (
@@ -108,7 +114,7 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
           full
           ariaLabel={tx("Cómo se maneja", "How it drives")}
           value={options.tren.mode}
-          onChange={(mode) => setOptions({ ...options, tren: { ...options.tren, mode } })}
+          onChange={(mode) => setRules({ ...rules, own: { ...rules.own, mode } })}
           options={[
             { value: "clasico", label: tx("Clásico", "Classic") },
             { value: "libre", label: tx("Libre", "Free") },
@@ -125,7 +131,7 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
               role="radio"
               aria-checked={on}
               title={lang === "es" ? option.hint : undefined}
-              onClick={() => setOptions(withLevel(game, options, option.value))}
+              onClick={() => setRules({ ...rules, level: option.value })}
               className={cn(
                 "oh-press h-8 rounded-oh-control border px-2.5 text-[13px] font-semibold transition-colors",
                 on ? "border-oh-primary bg-oh-primary text-oh-on-primary" : "border-oh-border-strong bg-oh-surface text-oh-ink hover:border-oh-heading",
@@ -136,10 +142,39 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
           );
         })}
       </div>
-      <a href={href} className={cn(btnInk, "h-12 w-full")}>
-        {table ? <Bot className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />}
-        {table ? tx("Jugar contra la computadora", "Play against the computer") : tx("Jugar", "Play")}
+      {hasMoreRules(game, options) ? (
+        <button type="button" onClick={() => setMore(true)} className="oh-press inline-flex h-9 items-center gap-1.5 self-start text-sm font-semibold text-oh-heading underline underline-offset-4">
+          <SlidersHorizontal className="h-4 w-4" aria-hidden />
+          {tx("Todas las reglas", "All the rules")}
+        </button>
+      ) : null}
+      <a ref={play} href={href} className={cn(btnInk, "h-12 w-full")}>
+        {icon}
+        {label}
       </a>
+      <ResponsiveModal
+        open={more}
+        onOpenChange={setMore}
+        title={GAMES[game].name[lang]}
+        fullOnMobile
+        footer={
+          <Button
+            size="lg"
+            block
+            onClick={() => {
+              setMore(false);
+              play.current?.click(); // el link de la tarjeta: ese abre el juego aquí adentro
+            }}
+          >
+            {icon}
+            {label}
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-7 pt-1">
+          <GameRules game={game} base={admin.options} value={rules} onChange={setRules} />
+        </div>
+      </ResponsiveModal>
     </div>
   );
 }

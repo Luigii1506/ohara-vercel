@@ -12,6 +12,7 @@ import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearBots } from "./coliseo-bot.js";
 import { AGUA, crearMundo } from "./mundo.js";
 import { crearBrazo, crearMano } from "./mano.js";
 import { crearCapa } from "./capa.js";
@@ -339,13 +340,12 @@ function demo() {
   real = hora;
   const own = HASH.has("ver") || HASH.has("bucle") ? -1 : 0, m = { t: "s", me: own, status: "waiting", error: null, places: null, stakes: { berries: [50, 25], prizes: [] }, seats: [HASH.get("a") ?? "@tu", HASH.get("b") ?? "@roy"].map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   const s = R.create(2, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, hora() + 200, { level: Number(HASH.get("d")) || 2, gana: Number(HASH.get("g")) || 2 }), send = () => { m.status = s.over ? "done" : "playing"; m.view = JSON.parse(JSON.stringify(R.view(s))); m.places = R.places(s); estado({ ...m }); };
-  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => { if (R.move(s, own, d, hora())) send(); }, ahora: hora, salir() {} }; let plan = [], key = "";
+  if (HASH.has("ya")) R.advance(s, hora()); sala = { jugada: (d) => { if (R.move(s, own, d, hora())) send(); }, ahora: hora, salir() {} }; const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || HASH.has("solo")));
   setInterval(() => {
     const t = hora(); let any = false, w; while ((w = R.wakeAt(s)) !== null && w <= t) { R.advance(s, t); any = true; }
-    const id = `${s.phase}${s.round}${s.empates}`; if (id !== key) { key = id; plan = []; const D = s.until - s.at; s.players.forEach((p, i) => { if (i === own) return; const n = s.phase === "abre" ? 2 + Math.floor(Math.random() * 4) : s.phase === "tapa" && Math.random() < 0.5 ? 1 : 0; for (let q = 0; q < n; q++) plan.push({ i, at: s.at + D * (0.12 + ((q + Math.random() * 0.8) / n) * 0.8), p: Math.floor(Math.random() * 3) }); }); }
-    for (const x of plan) if (!x.done && t >= x.at) { x.done = true; any = R.move(s, x.i, { p: x.p }, t) || any; } if (s.phase === "tapa" && t >= s.until) s.players.forEach((p, i) => { if (i !== own) any = R.move(s, i, { f: 1 }, t) || any; }); if (any) send();
+    solos(s, t, (i, d) => { const va = R.move(s, i, d, t); any ||= va; return va; }); if (any) send();
   }, 16);
-  demo.pon = (seat, p) => { plan = []; if (R.move(s, seat, { p }, hora())) send(); };
+  demo.pon = (seat, p) => { if (R.move(s, seat, { p }, hora())) send(); };
   estado(m); if (HASH.has("espera")) return; send();
 }
 (async () => {

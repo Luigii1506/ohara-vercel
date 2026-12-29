@@ -1,5 +1,6 @@
 // Quien juega solo en la prueba y en las simulaciones. Solo ve lo mismo que una persona.
 import * as R from "./saqueo-reglas.js";
+import { caminantes } from "../motor/computadora.js";
 const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** `listo` 0–1: qué tan rápido reacciona y qué tan bien escoge. `guardia` = se queda cuidando su barco (para probar que no conviene). `ambicion` = con cuánto encima ya se regresa a dejarlo. Regresa `piensa(vista, hora)` → { d, g } o null (nada nuevo). */
 export function crearBot(seat, listo = 0.6, azar = Math.random, guardia = false, ambicion = 4 + azar() * 7) {
@@ -21,3 +22,6 @@ export function crearBot(seat, listo = 0.6, azar = Math.random, guardia = false,
     const l = Math.hypot(dx, dz), d = l < (plan.robo !== undefined ? 0.8 : 0.3) ? -1 : R.rumbo(dx, dz); sig = t + 70 + azar() * (240 - listo * 170); if (d === p.d && d === antes) return null; antes = d; return { d };
   };
 }
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export const crearBots = (lugares) => caminantes(R, lugares, (i) => crearBot(i, [0.6, 0.65, 0.5, 0.4][i]));

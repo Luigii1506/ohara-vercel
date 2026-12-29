@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, Plus, X } from "lucide-react";
 import { ensurePerson, personHint, personTitle, useFindPeople } from "@/components/customers/useFindPeople";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { GameRules, Group, type Rules } from "@/components/juegos/GameRules";
 import { Avatar } from "@/components/juegos/NameEntry";
 import type { GuestRoomState } from "@/components/juegos/invita/useGuestRoom";
 import { Button, Chip, ResponsiveModal, SearchField } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAME_KEYS, GAMES, isTableGame, levelName, levelOf, levelsOf, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
-import { cn } from "@/lib/utils";
+import { GAME_KEYS, GAMES, isTableGame, levelOf, type GameKey, type GameOptions } from "@/lib/chests/rules";
 
 /** Alguien elegido. `customerId: null` = solo ha entrado al live: su ficha se crea al invitarlo. */
 type Pick = { key: string; customerId: number | null; name: string; label: string; avatarUrl: string | null };
@@ -19,54 +19,73 @@ const GROUPS = [
   { title: { es: "Para 2 o más", en: "For 2 or more" }, games: GAME_KEYS.filter(isTableGame) },
 ];
 
-/** Hacer la sala o cambiarla: qué se juega, a quién invitas y qué tan difícil. */
+/** Los que caben en el juego de más gente. */
+const MOST = Math.max(...GAME_KEYS.map((key) => GAMES[key].table?.max ?? 1));
+
+/** Hacer la sala o cambiarla: a quién invitas, qué se juega y con qué reglas (todas las de ese juego, `GameRules`). */
 export function InviteModal({ open, room, state, options, onClose }: { open: boolean; /** La que ya existe (también la que acaba de terminar). */ room: GuestRoom | null; state: GuestRoomState; options: GameOptions; onClose: () => void }) {
   const { tx, lang } = useI18n();
   const { board, busy, act, error, setError } = state;
   const me = board?.me ?? null;
-  const [game, setGame] = useState<GameKey>("carta");
-  const [level, setLevel] = useState<GameLevel>(1);
+  /** null = eligiendo: se ven todos. Ya elegido queda solo ese, con sus reglas abajo (son 29: quedaban fuera de la vista). */
+  const [game, setGame] = useState<GameKey | null>(null);
+  const [rules, setRules] = useState<Rules>({ level: null, own: {} });
   const [picked, setPicked] = useState<Pick[]>([]);
   const [playing, setPlaying] = useState(true);
+  const [bots, setBots] = useState(0);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const search = useRef<HTMLInputElement>(null);
+  const which = useRef<HTMLDivElement>(null);
   const { people, ready, failed } = useFindPeople(query, open);
 
   useEffect(() => {
     if (!open) return;
-    const next = room?.game ?? "carta";
-    setGame(next);
-    setLevel(room?.level ?? levelOf(next, options));
-    setPicked((room?.seats ?? []).filter((s) => !s.me).map((s) => ({ key: `c:${s.customerId}`, customerId: s.customerId, name: s.name, label: s.name, avatarUrl: s.avatarUrl })));
+    // «Otro juego» y una sala nueva empiezan eligiendo.
+    const now = room?.status === "WAITING" ? room : null;
+    setGame(now?.game ?? null);
+    setRules({ level: now?.level ?? null, own: now?.own ?? {} });
+    setPicked((room?.seats ?? []).filter((s) => !s.me && s.customerId !== null).map((s) => ({ key: `c:${s.customerId}`, customerId: s.customerId, name: s.name, label: s.name, avatarUrl: s.avatarUrl })));
     setPlaying(room && isTableGame(room.game) ? room.plays : true);
+    setBots((room?.seats ?? []).filter((s) => s.customerId === null).length);
     setQuery("");
     setError(null);
     // Solo al abrirla: lo que ya eligió no se borra cuando la sala se vuelve a preguntar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const { min, max } = GAMES[game].table ?? { min: 1, max: 1 };
+  const pick = (next: GameKey | null) => {
+    setGame(next);
+    // El mismo de su sala conserva las reglas que le había puesto.
+    if (next) setRules(room && next === room.game ? { level: room.level, own: room.own } : { level: levelOf(next, options), own: {} });
+    window.requestAnimationFrame(() => which.current?.scrollIntoView({ block: "start" }));
+  };
+  const { min, max } = game ? (GAMES[game].table ?? { min: 1, max: 1 }) : { min: 1, max: MOST };
   /** En los de una persona juega solo el invitado. */
-  const joins = playing && isTableGame(game);
+  const joins = playing && (!game || isTableGame(game));
   const total = picked.length + (joins ? 1 : 0);
+  /** Las computadoras que caben, y las que van. */
+  const spare = game && isTableGame(game) ? Math.max(0, max - total) : 0;
+  const compus = Math.min(bots, spare);
   const has = (p: { key: string; customerId: number | null }) => picked.some((x) => x.key === p.key || (p.customerId !== null && x.customerId === p.customerId));
-  const problem = !picked.length
+  const problem = !picked.length && !(joins && compus)
     ? tx("Elige a quién invitas", "Pick who to invite")
-    : total > max
-      ? max === 1
-        ? tx("Este juego es para 1: deja a una persona", "This game is for 1: keep one person")
-        : tx(`Este juego es para ${max}: quita a alguien`, `This game is for ${max}: remove someone`)
-      : total < min
-        ? tx(`Este juego es para ${min} o más`, `This game is for ${min} or more`)
-        : null;
+    : !game
+      ? tx("Elige el juego", "Pick the game")
+      : total > max
+        ? max === 1
+          ? tx("Este juego es para 1: deja a una persona", "This game is for 1: keep one person")
+          : tx(`Este juego es para ${max}: quita a alguien`, `This game is for ${max}: remove someone`)
+        : total + compus < min
+          ? tx(`Este juego es para ${min} o más: invita o pon computadoras`, `This game is for ${min} or more: invite people or add computers`)
+          : null;
 
   const save = async () => {
     setSaving(true);
     try {
       const ids = await Promise.all(picked.map((p) => p.customerId ?? ensurePerson(p)));
       const editing = room && room.status === "WAITING" ? room.id : null;
-      if (await act({ op: "set", id: editing, game, level, people: [...(joins && me ? [me.customerId] : []), ...ids] })) onClose();
+      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids] })) onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -137,7 +156,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
             </ul>
           ) : null}
           <ul className="flex flex-wrap gap-2">
-            {me && isTableGame(game) ? (
+            {me && (!game || isTableGame(game)) ? (
               <li>
                 <Chip active={playing} onClick={() => setPlaying((v) => !v)}>
                   {playing ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
@@ -156,70 +175,78 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
             ))}
           </ul>
         </Group>
-        <Group title={tx("¿Qué juegan?", "What are you playing?")}>
-          <div role="radiogroup" aria-label={tx("Juego", "Game")} className="flex flex-col gap-5">
-            {GROUPS.map(({ title, games }) => (
-              <div key={title.es} className="flex flex-col gap-2">
-                <h4 className="text-sm text-oh-subtle">{title[lang]}</h4>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  {games.map((key) => (
-                    <GameOption
-                      key={key}
-                      game={key}
-                      on={key === game}
-                      onPick={() => {
-                        setGame(key);
-                        setLevel(levelOf(key, options));
-                      }}
-                    />
-                  ))}
+        <div ref={which} className="scroll-mt-2">
+          <Group title={tx("¿Qué juegan?", "What are you playing?")}>
+            {game ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={GAMES[game].cover} alt="" width={960} height={540} className="aspect-[16/10] w-24 shrink-0 rounded-oh-control object-cover" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-semibold leading-tight text-oh-heading">{GAMES[game].name[lang]}</span>
+                    <span className="text-[13px] text-oh-subtle">{sizeText(game, tx)}</span>
+                  </span>
+                  <Button variant="secondary" size="sm" className="h-10" onClick={() => pick(null)}>
+                    {tx("Cambiar", "Change")}
+                  </Button>
                 </div>
+                {/* Aquí no hay Berries ni carta física: lo que dice el tren de siempre no vale. */}
+                <p className="text-sm text-oh-subtle">{game === "tren" ? tx("Cambia de vía y junta todas las monedas que puedas. En tu sala no da Berries ni sale la carta.", "Switch tracks and grab as many coins as you can. No Berries or prize card in your room.") : GAMES[game].hint[lang]}</p>
               </div>
-            ))}
-          </div>
-        </Group>
-        <Group title={tx("Dificultad", "Difficulty")}>
-          <div role="radiogroup" aria-label={tx("Dificultad", "Difficulty")} className="flex flex-wrap gap-2">
-            {levelsOf(game, options).map((l) => (
-              <Chip key={l.value} role="radio" aria-pressed={undefined} aria-checked={l.value === level} active={l.value === level} onClick={() => setLevel(l.value)}>
-                {levelName(l.value, lang)}
-              </Chip>
-            ))}
-          </div>
-        </Group>
+            ) : (
+              <div className="flex flex-col gap-5">
+                {GROUPS.map(({ title, games }) => (
+                  <div key={title.es} className="flex flex-col gap-2">
+                    <h4 className="text-sm text-oh-subtle">{title[lang]}</h4>
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                      {games.map((key) => (
+                        <GameOption key={key} game={key} onPick={() => pick(key)} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Group>
+        </div>
+        {spare ? (
+          <Group title={tx("Computadoras", "Computers")}>
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: spare + 1 }, (_, n) => (
+                <Chip key={n} active={compus === n} aria-pressed={compus === n} onClick={() => setBots(n)}>
+                  {n || tx("Ninguna", "None")}
+                </Chip>
+              ))}
+            </div>
+            <p className="text-[13px] text-oh-subtle">{tx("Juegan solas en los lugares que falten. También puedes jugar tú solo contra ellas.", "They play on their own in the open spots. You can also play against them by yourself.")}</p>
+          </Group>
+        ) : null}
+        {game ? <GameRules game={game} base={options} value={rules} onChange={setRules} auto={!joins} /> : null}
       </div>
     </ResponsiveModal>
   );
 }
 
-function GameOption({ game, on, onPick }: { game: GameKey; on: boolean; onPick: () => void }) {
+const sizeText = (game: GameKey, tx: (es: string, en: string) => string) => {
+  const { table } = GAMES[game];
+  return !table ? tx("Juega solo tu invitado", "Only your guest plays") : table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`);
+};
+
+function GameOption({ game, onPick }: { game: GameKey; onPick: () => void }) {
   const { tx, lang } = useI18n();
-  const { name, cover, table } = GAMES[game];
+  const { name, cover } = GAMES[game];
   return (
     <button
       type="button"
-      role="radio"
-      aria-checked={on}
       onClick={onPick}
-      className={cn("oh-press flex flex-col overflow-hidden rounded-oh-card border bg-oh-surface text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold", on ? "border-oh-primary ring-2 ring-oh-primary" : "border-oh-border hover:border-oh-heading")}
+      className="oh-press flex flex-col overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface text-left outline-none hover:border-oh-heading focus-visible:ring-2 focus-visible:ring-oh-gold"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={cover} alt="" width={960} height={540} loading="lazy" className="aspect-[16/9] w-full object-cover" />
       <span className="flex flex-col px-3 py-2">
         <span className="text-sm font-semibold leading-tight text-oh-heading">{name[lang]}</span>
-        <span className="text-[13px] text-oh-subtle">
-          {!table ? tx("Juega solo tu invitado", "Only your guest plays") : table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`)}
-        </span>
+        <span className="text-[13px] text-oh-subtle">{sizeText(game, tx)}</span>
       </span>
     </button>
-  );
-}
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-[15px] font-semibold text-oh-heading">{title}</h3>
-      {children}
-    </section>
   );
 }

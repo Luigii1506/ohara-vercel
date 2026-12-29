@@ -9,7 +9,7 @@ import { closeGuestRoom, guestRoom, pauseGuestRoom, setGuestRoom, startGuestRoom
 /**
  * /juegos → «Invita a jugar»: la sala privada del admin (lib/chests/invita.ts; solo ADMIN, lo cuida middleware.ts). Todo contesta { me, room }.
  *   POST { key }                             → cómo va (`key` = la llave de este teléfono en los juegos, para saber con quién juega el admin)
- *   POST { op: "set", id?, game, level, people } → invitar, sacar, cambiar de juego u «Otra vez»
+ *   POST { op: "set", id?, game, level, own?, people, bots? } → invitar, sacar, cambiar de juego, sus reglas (`own`, como una mesa) o cuántas computadoras, u «Otra vez»
  *   POST { op: "teams", id }                → «Cambiar parejas» (El corte de Sanji)
  *   POST { op: "start" | "pause" (stop) | "obs" (on: que salga en OBS) | "close", id }
  */

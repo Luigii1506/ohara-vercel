@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Hand } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronRight, Hand } from "lucide-react";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { chestApi, errorText, liveLabel, sinceLabel } from "@/components/juegos/studio/shared";
 import { Avatar } from "@/components/live-stream/ui";
-import { STUDIO_FOCUS, StudioBadge, StudioBanner, StudioCard, StudioCardHeader, StudioEmpty, StudioSelect } from "@/components/studio/ui";
+import { STUDIO_FOCUS, STUDIO_TD, STUDIO_TH, STUDIO_TR, StudioBadge, StudioBanner, StudioCard, StudioCardHeader, StudioEmpty, StudioSelect, StudioTable } from "@/components/studio/ui";
+import { REACTION_LIMIT, duelRounds, reactionStats, type DuelRound, type Reaction, type ReactionStats } from "@/lib/chests/reactions";
 import { SEAT_COLORS, levelName } from "@/lib/chests/rules";
 import type { TapReport } from "@/lib/chests/taps";
 import type { ReactionRow, ReactionsBoard, TapRow, TapsBoard } from "@/lib/chests/tapsBoard";
@@ -91,52 +92,197 @@ function Board<B extends TapsBoard | ReactionsBoard>({ game, title, empty, tests
   );
 }
 
-function Reactions({ rows }: { rows: ReactionRow[] }) {
+const nameOf = (row: Pick<TapRow, "name" | "color">) => (row.color === null ? `@${row.name}` : row.name);
+const Face = ({ row }: { row: Pick<TapRow, "avatarUrl" | "name" | "color"> }) => (row.color === null ? <Avatar url={row.avatarUrl} name={row.name} size={32} /> : <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[row.color] }} />);
+
+/** Un renglón de la lista: se toca y abre todos sus números, también si salió «Normal». */
+function Line({ row, facts, badge, onOpen, children }: { row: TapRow | ReactionRow; facts: string[]; badge: string; onOpen: () => void; children?: ReactNode }) {
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
+        <Face row={row} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-sm font-medium text-st-ink">{nameOf(row)}</span>
+          <span className="text-xs text-st-subtle">{facts.filter(Boolean).join(" · ")}</span>
+          {children}
+        </span>
+        <StudioBadge tone={VERDICT[row.report.verdict].tone}>{badge}</StudioBadge>
+        <ChevronRight className="h-4 w-4 shrink-0 text-st-subtle" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
+function Rows({ rows, onOpen }: { rows: TapRow[]; onOpen: (row: TapRow) => void }) {
   return (
     <ul className="divide-y divide-st-border-soft">
-      {rows.map(({ report, ...row }) => (
-        <li key={row.key} className="flex items-center gap-3 px-4 py-3">
-          <Face row={row} />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-sm font-medium text-st-ink">{row.color === null ? `@${row.name}` : row.name}</span>
-            <span className="text-xs text-st-subtle">
-              {[report.average === null ? "No alcanzó a tocar" : `${report.average} ms en promedio`, report.times.length > 1 ? `sus toques: ${report.times.join(", ")}` : "", report.early ? `se adelantó ${report.early}×` : "", levelName(report.level as 1), sinceLabel(row.at)].filter(Boolean).join(" · ")}
-            </span>
-            {report.signals.map((text) => (
-              <span key={text} className="text-[13px] text-st-text">
-                {text}
-              </span>
-            ))}
-          </span>
-          <StudioBadge tone={VERDICT[report.verdict].tone}>{report.verdict === "poco" ? "Muy pocos toques" : VERDICT[report.verdict].label}</StudioBadge>
-        </li>
+      {rows.map((row) => (
+        <Line key={row.key} row={row} onOpen={() => onOpen(row)} badge={VERDICT[row.report.verdict].label} facts={[`${row.score} carteles`, `${row.report.speed} por segundo`, levelName(row.report.level as 1), sinceLabel(row.at)]} />
       ))}
     </ul>
   );
 }
 
-const Face = ({ row }: { row: Pick<TapRow, "avatarUrl" | "name" | "color"> }) => (row.color === null ? <Avatar url={row.avatarUrl} name={row.name} size={32} /> : <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[row.color] }} />);
+const reactionLabel = (row: ReactionRow) => (row.report.verdict === "poco" ? "Muy pocos toques" : VERDICT[row.report.verdict].label);
 
-function Rows({ rows, onOpen }: { rows: TapRow[]; onOpen: (row: TapRow) => void }) {
+function Reactions({ rows }: { rows: ReactionRow[] }) {
+  const [open, setOpen] = useState<string | null>(null);
   return (
-    <ul className="divide-y divide-st-border-soft">
-      {rows.map((row) => {
-        const { report } = row;
-        const v = VERDICT[report.verdict];
-        return (
-          <li key={row.key}>
-            <button type="button" onClick={() => onOpen(row)} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
-              <Face row={row} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium text-st-ink">{row.color === null ? `@${row.name}` : row.name}</span>
-                <span className="truncate text-xs text-st-subtle">{[`${row.score} carteles`, `${report.speed} por segundo`, levelName(report.level as 1), sinceLabel(row.at)].join(" · ")}</span>
-              </span>
-              <StudioBadge tone={v.tone}>{v.label}</StudioBadge>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="divide-y divide-st-border-soft">
+        {rows.map((row) => {
+          const { report } = row;
+          return (
+            <Line
+              key={row.key}
+              row={row}
+              onOpen={() => setOpen(row.key)}
+              badge={reactionLabel(row)}
+              facts={[report.average === null ? "No alcanzó a tocar" : `${report.average} ms en promedio`, report.times.length > 1 ? `sus toques: ${report.times.join(", ")}` : "", report.early ? `se adelantó ${report.early}×` : "", levelName(report.level as 1), sinceLabel(row.at)]}
+            >
+              {report.signals.map((text) => (
+                <span key={text} className="text-[13px] text-st-text">
+                  {text}
+                </span>
+              ))}
+            </Line>
+          );
+        })}
+      </ul>
+      <ReactionDrawer row={rows.find((r) => r.key === open) ?? null} rows={rows} onClose={() => setOpen(null)} />
+    </>
+  );
+}
+
+const rivalOf = (row: ReactionRow, rows: ReactionRow[]) => rows.find((r) => r.table !== null && r.table === row.table && r.key !== row.key) ?? null;
+const roundsOf = (row: ReactionRow, rows: ReactionRow[]) => duelRounds(row.report.log, rivalOf(row, rows)?.report.log ?? null);
+
+/** Todos los números de un duelo, junto a los de sus demás duelos del live y a los de los demás: así se ve si algo se sale de lo normal. */
+function ReactionDrawer({ row, rows, onClose }: { row: ReactionRow | null; rows: ReactionRow[]; onClose: () => void }) {
+  const shown = useLast(row);
+  const view = useMemo(() => {
+    if (!shown) return null;
+    const rounds = roundsOf(shown, rows);
+    const all = (list: ReactionRow[]) => reactionStats(list.flatMap((r) => roundsOf(r, rows)));
+    const his = shown.customerId === null ? [] : rows.filter((r) => r.customerId === shown.customerId);
+    const others = shown.customerId === null ? [] : rows.filter((r) => r.customerId !== shown.customerId);
+    return {
+      rival: rivalOf(shown, rows),
+      rounds,
+      columns: [
+        { label: "Este duelo", stats: reactionStats(rounds) },
+        ...(his.length > 1 ? [{ label: `Sus ${his.length} duelos`, stats: all(his) }] : []),
+        ...(others.length ? [{ label: "Los demás", stats: all(others) }] : []),
+      ],
+    };
+  }, [shown, rows]);
+  return (
+    <DrawerFrame open={row !== null} onClose={onClose} title={shown ? nameOf(shown) : ""} lead={shown ? <Face row={shown} /> : null}>
+      {shown && view ? (
+        <>
+          <div className="flex flex-col gap-2">
+            <StudioBadge tone={VERDICT[shown.report.verdict].tone} className="self-start">
+              {reactionLabel(shown)}
+            </StudioBadge>
+            <p className="text-sm text-st-text">
+              {[view.rival ? `${shown.place === 1 ? "Ganó" : "Perdió"} ${shown.score} a ${view.rival.score} contra ${nameOf(view.rival)}` : `${shown.score} rondas ganadas`, `Dificultad: ${levelName(shown.report.level as 1)}`, sinceLabel(shown.at)].join(" · ")}
+            </p>
+            {shown.report.signals.length ? (
+              <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-st-text">
+                {shown.report.signals.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <StatsTable columns={view.columns} />
+          <RoundsTable rounds={view.rounds} me={nameOf(shown)} rival={view.rival ? nameOf(view.rival) : null} />
+          <p className="text-xs text-st-subtle">
+            Sale «Revisar» si promedia menos de {REACTION_LIMIT.fast} ms o si 3 toques o más tardan casi lo mismo ({REACTION_LIMIT.spread} ms o menos entre el más rápido y el más lento). Tocar en menos de {REACTION_LIMIT.least} ms cuenta como adelantarse.
+          </p>
+        </>
+      ) : null}
+    </DrawerFrame>
+  );
+}
+
+const ms = (n: number | null) => (n === null ? "—" : `${n} ms`);
+const STATS: [label: string, value: (s: ReactionStats) => string][] = [
+  ["Promedio", (s) => ms(s.average)],
+  ["Más rápido", (s) => ms(s.best)],
+  ["Más lento", (s) => ms(s.worst)],
+  ["Varía", (s) => (s.spread === null ? "—" : `± ${s.spread} ms`)],
+  [`Bajo ${REACTION_LIMIT.quick} ms`, (s) => `${s.quick} de ${s.touches}`],
+  ["Se adelantó", (s) => `${s.early} de ${s.rounds}`],
+  ["No tocó", (s) => `${s.idle} de ${s.rounds}`],
+];
+const TIGHT = "px-1.5 first:pl-3 last:pr-3 sm:px-3.5";
+const NUMBER = cn(STUDIO_TD, TIGHT, "whitespace-nowrap text-right tabular-nums");
+
+function StatsTable({ columns }: { columns: { label: string; stats: ReactionStats }[] }) {
+  return (
+    <StudioTable minWidth={0} className="shrink-0">
+      <thead>
+        <tr>
+          <th className={cn(STUDIO_TH, TIGHT)} aria-label="Dato" />
+          {columns.map((c) => (
+            <th key={c.label} className={cn(STUDIO_TH, TIGHT, "text-right normal-case tracking-normal")}>
+              {c.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {STATS.map(([label, value]) => (
+          <tr key={label} className={STUDIO_TR}>
+            <th scope="row" className={cn(STUDIO_TD, TIGHT, "whitespace-nowrap font-normal text-st-subtle [tr:last-child>&]:border-b-0")}>
+              {label}
+            </th>
+            {columns.map((c, i) => (
+              <td key={c.label} className={cn(NUMBER, i ? "text-st-text" : "font-semibold text-st-ink")}>
+                {value(c.stats)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </StudioTable>
+  );
+}
+
+const RESULT = { gano: "Ganó", perdio: "Perdió", repite: "Se repitió" } as const;
+/** Si el otro se adelantó, a este ya no le tocaba. */
+const touch = (mine: Reaction, theirs?: Reaction) => (mine === null ? (theirs === -1 ? "—" : "No tocó") : mine === -1 ? "Se adelantó" : `${mine} ms`);
+
+function RoundsTable({ rounds, me, rival }: { rounds: DuelRound[]; me: string; rival: string | null }) {
+  return (
+    <StudioTable minWidth={0} className="shrink-0">
+      <thead>
+        <tr>
+          <th className={cn(STUDIO_TH, TIGHT, "normal-case tracking-normal")}>Ronda</th>
+          {[me, ...(rival ? [rival] : [])].map((name) => (
+            <th key={name} className={cn(STUDIO_TH, TIGHT, "max-w-[5.25rem] truncate sm:max-w-[7.5rem] text-right normal-case tracking-normal")} title={name}>
+              {name}
+            </th>
+          ))}
+          {rival ? <th className={cn(STUDIO_TH, TIGHT, "text-right normal-case tracking-normal")}>Resultado</th> : null}
+        </tr>
+      </thead>
+      <tbody>
+        {rounds.map((r, i) => (
+          <tr key={i} className={STUDIO_TR}>
+            <td className={cn(STUDIO_TD, TIGHT, "tabular-nums text-st-subtle")}>{r.round}</td>
+            <td className={cn(NUMBER, "font-semibold text-st-ink")}>{touch(r.mine, r.theirs)}</td>
+            {rival ? (
+              <>
+                <td className={cn(NUMBER, "text-st-text")}>{touch(r.theirs ?? null, r.mine)}</td>
+                <td className={cn(NUMBER, "text-st-text")}>{r.result ? RESULT[r.result] : "—"}</td>
+              </>
+            ) : null}
+          </tr>
+        ))}
+      </tbody>
+    </StudioTable>
   );
 }
 

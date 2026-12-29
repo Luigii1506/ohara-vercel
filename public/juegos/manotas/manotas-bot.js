@@ -1,6 +1,6 @@
 // Quien juega solo en las pruebas de «Las manotas de Robin» (y en la jugada contra la computadora). No hace trampa: ve lo que pasó `ve` ms después,
 // como una persona, y con eso decide. `crearBot({ level, ve, muerde, ataca })` → bot.piensa(est, i, t) → "b" | "m" | null
-import { AVISO, NIVEL, seAburre, VOLTEA } from "./manotas-reglas.js";
+import { AVISO, cuenta, NIVEL, seAburre, VOLTEA } from "./manotas-reglas.js";
 /** Por dificultad: cuánto tarda en reaccionar, qué tanto cae con un brinco falso y cada cuánto se avienta (ms). */
 const COMO = { 1: { ve: 560, muerde: 0.36, ataca: 2300 }, 2: { ve: 475, muerde: 0.32, ataca: 1700 }, 3: { ve: 420, muerde: 0.28, ataca: 1350 }, 4: { ve: 365, muerde: 0.26, ataca: 1050 } };
 export function crearBot({ level = 2, rnd = Math.random, ...como } = {}) {
@@ -23,4 +23,13 @@ export function crearBot({ level = 2, rnd = Math.random, ...como } = {}) {
     if (el.s !== null && el.k === null && t - el.s > c.ve && t - el.s < N.salto * 0.6 && rnd() < 0.012) return "m";
     return null;
   } };
+}
+
+/** Los que juegan solos en una mesa (motor/computadora.js). */
+export function crearBots(lugares) {
+  let bots = null;
+  return (s, t, juega) => {
+    if (s.phase !== "juego") return; bots ??= lugares.map((i) => ({ i, bot: crearBot({ level: s.level }) })); const b = cuenta(s.base, s.q, t);
+    for (const { i, bot } of bots) { const a = bot.piensa(b, i, t); if (a) juega(i, { r: s.round, n: s.players[i].n + 1, a, t: Math.round(t) }); }
+  };
 }

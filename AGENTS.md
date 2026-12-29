@@ -1032,6 +1032,8 @@ Shanks** de testigo. Entrada de ~17 s: el lago, llega cada quien con su nombre y
   Berries 50 / 25. Sin Kamikaze. Récord personal en el teléfono (`ohara-espadas-record`).
 - **Trampas** (Studio → Duelo de espadas → Trampas; `lib/chests/reactions.ts`, puro; `GET ?taps=1&game=espadas`): promedio menor a 175 ms, o siempre lo mismo
   = «Revisar»; las dos, o menos de 150 = «Casi seguro programa». Solo avisa. Límites por ajustar con partidas reales.
+  Tocar a cualquiera, también a un «Normal», abre TODOS sus números (dueño 2026-12-29; `ReactionDrawer` en `TapsView.tsx`): este duelo | sus demás duelos del live | los demás, y ronda por ronda contra su
+  rival (`duelRounds` repite las cuentas de `resuelve`: si cambia una, cambia la otra). «No tocó» no cuenta cuando el otro se adelantó.
 - `espadas-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-espadas.mjs`) · `espadas.js` = el director (cámara, rondas, podio) · `espada.js` = espada, estela y listones ·
   `mundo.js` · `espadas-audio.js`. Todo en código. Lo que se gira a mano en huesos que la animación no toca se regresa en cada cuadro (`SOLOS`).
 - **Siempre en español** (dueño 2026-12-27), aunque el teléfono esté en inglés; solo sale en inglés a quien ESCOGIÓ inglés en el menú (cookie `ohara-lang`).

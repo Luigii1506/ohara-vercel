@@ -86,11 +86,11 @@ const segs = (ms) => (ms / 1000).toFixed(1), congelo = (n) => T(`${n} ${n === 1 
 function waiting() {
   const missing = room.seats.filter((s) => !s.here), names = missing.map((s) => s.name), wait = $("espera");
   say(room.error ? T("No se pudo empezar", "Couldn't start") : room.status === "starting" ? T("¡Ya casi!", "Almost there!") : !missing.length ? T("¡Listos!", "All set!") : names.length > 1 ? T(`Faltan ${names.length}`, `${names.length} missing`) : T(`Falta ${names[0]}`, `Waiting for ${names[0]}`), room.status === "starting" ? "" : !missing.length ? T("Ohara ya casi empieza", "Ohara is about to start") : `${room.seats.length - missing.length}/${room.seats.length}`);
-  const key = JSON.stringify([room.stakes, room.error]); if (wait.dataset.k === key) return; wait.dataset.k = key; const b = room.stakes?.berries?.filter(Boolean) ?? [];
+  const solo = room.seats.length < 2, key = JSON.stringify([room.stakes, room.error, solo]); if (wait.dataset.k === key) return; wait.dataset.k = key; const b = room.stakes?.berries?.filter(Boolean) ?? [];
   const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: "Entra a oharatcg.com​/juegos" })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén el botón para hacer la bola y suelta para aventarla. Practica: ¡dale a Wapol!", "Hold the button to make a snowball and release to throw it. Practice: hit Wapol!") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Mantén el botón para hacer la bola y suelta para aventarla.", "Hold the button to make a snowball and release to throw it.") + (solo ? T(" En cuanto llegue alguien más, practicas.", " You can practice as soon as someone else joins.") : T(" Practica: ¡dale a Wapol!", " Practice: hit Wapol!")) })] : []));
 }
 function podium() {
   const v = room.view, rank = room.places ?? R.places(v); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [], P = (r) => v.players[r.seat];
@@ -168,7 +168,7 @@ let maestro = null, qm = 0;
 /** En la práctica Wapol tarda más en hacer cada bola: que dé tiempo de probar la palanca y el botón. */
 const distraido = (piensa, desde) => { let h = 0, libre = desde; return (v, t) => { const d = piensa(v, t); if (!d) return null; if (h && !d.h) libre = t + 1800; h = d.h; return t < libre && d.h ? { ...d, h: 0 } : d; }; };
 function practica() {
-  if (me() < 0 || MIRA || SOLO) return; const t = Math.round(now()), n = room.seats.length, otro = (me() + 1) % n; ensayo = R.create(n, (Math.random() * 2 ** 32) >>> 0, t - R.INTRO, { level: Math.min(2, room.level ?? 2) }); ensayo.orden = Array(n * 2).fill(otro); ensayo.players.forEach((p, i) => { if (i !== me() && i !== otro) p.juega = false; }); R.advance(ensayo, t); R.advance(ensayo, t); ensayo.until = t + 1e9; ensayo.sol.splice(1); ensayo.sol[0].u += 3500; // tranquila: un soldado y un Wapol distraído
+  if (me() < 0 || MIRA || SOLO || room.seats.length < 2) return; /* sin nadie enfrente no hay contra quién: empieza en cuanto llega el segundo */ const t = Math.round(now()), n = room.seats.length, otro = (me() + 1) % n; ensayo = R.create(n, (Math.random() * 2 ** 32) >>> 0, t - R.INTRO, { level: Math.min(2, room.level ?? 2) }); ensayo.orden = Array(n * 2).fill(otro); ensayo.players.forEach((p, i) => { if (i !== me() && i !== otro) p.juega = false; }); R.advance(ensayo, t); R.advance(ensayo, t); ensayo.until = t + 1e9; ensayo.sol.splice(1); ensayo.sol[0].u += 3500; // tranquila: un soldado y un Wapol distraído
   maestro = distraido(crearBot(otro, 0.15), t + 2500); qm = 0; olvida(); dichos.clear(); deLaSala(copia(R.view(ensayo)));
 }
 let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), deDedo = new Set();

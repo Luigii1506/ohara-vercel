@@ -71,6 +71,9 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
 
 Fila, fichas, Berries, premios, Studio y OBS ya son comunes.
 
+**Antes de subirlo, ábrelo con UNA sola persona esperando** (`op: quick` con una persona): en el live casi siempre alguien llega primero, y si el juego
+da por hecho que ya hay dos, a esa persona le sale «El juego no cargó» (así estaban el Coliseo, Guerra de nieve y La mesa de Luffy).
+
 ## Límite conocido
 
 La secuencia completa de la ronda viaja al teléfono cuando empieza a enseñarse, y también lo que ya repitieron los demás (la pantalla lo

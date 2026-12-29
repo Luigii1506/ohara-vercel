@@ -68,7 +68,7 @@ let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); clea
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
 const enPuntos = (n) => T(`${n} ${n === 1 ? "punto" : "puntos"}`, `${n} ${n === 1 ? "point" : "points"}`);
-const letrero = (n) => (n >= 95 ? T("¡Igualita!", "Spitting image!") : n >= 85 ? T("¡Casi igual!", "So close!") : n >= 70 ? T("Se parece", "Not bad") : n >= 45 ? T("Más o menos…", "Kind of…") : n > 0 ? T("¿Quién es ese?", "Who is that?") : T("Ni la movió", "Didn’t even try"));
+const letrero = (n, movio) => (n >= 95 ? T("¡Igualita!", "Spitting image!") : n >= 85 ? T("¡Casi igual!", "So close!") : n >= 70 ? T("Se parece", "Not bad") : n >= 45 ? T("Más o menos…", "Kind of…") : n > 0 ? T("¿Quién es ese?", "Who is that?") : movio ? T("Nada que ver", "Not even close") : T("Ni la movió", "Didn’t even try"));
 
 function waiting() {
   const missing = room.seats.filter((s) => !s.here), names = missing.map((s) => s.name), wait = $("espera");
@@ -290,7 +290,7 @@ function etiquetas(v, t, on) {
     const p = v && !v.muestra ? v.players[i] : null, suma = p && (q && !v.final && t < q.suma ? p.pts - v.vs.notas[i] : p.pts), txt = p && (v.ronda > 1 || (q && t > q.suma)) ? `${suma}` : "", s = Math.round(clamp(r * (propia ? 0.5 : 0.56), 24, 88)), baja = q && !propia ? s * 0.42 + Math.max(11, s * 0.36) + 3 : 0; if (g.lastChild.textContent !== txt) g.lastChild.textContent = txt; const chica = !propia && !q && ancho < 112; if (g.chica !== chica) g.classList.toggle("chica", (g.chica = chica)); // los puntos, sobre su espejo: junto a un nombre largo no caben
     if (propia) { const h = g.offsetHeight; g.style.setProperty("--at", `translate(${Math.min(W - g.offsetWidth / 2 - 10, x + r * 0.86)}px,${Math.min(H - h - 14, y + r * 0.86)}px) translateX(-50%)`); } else pon(g, x, y + r + 1 + baja);
     n.hidden = !q || t < q.cuenta || v.vs.notas[i] === null; if (n.hidden) return; if (n.s !== s) n.style.setProperty("--s", `${(n.s = s)}px`); const num = `${cifra(v, t, v.vs.notas[i])}`; if (n.firstChild.textContent !== num) n.firstChild.textContent = num;
-    const fin = t > q.dice; if (n.classList.contains("fin") !== fin) { n.classList.toggle("fin", fin); n.lastChild.textContent = fin && (!propia || s > 60) && !v.muestra ? letrero(v.vs.notas[i]) : ""; n.classList.toggle("alto", fin && v.vs.mejor.includes(i)); n.classList.remove("cae"); } n.style.setProperty("--at", `translate(${clamp(x, n.offsetWidth / 2 + 2, W - n.offsetWidth / 2 - 2)}px,${propia ? y + r * 0.98 - n.offsetHeight : y + r - s * 0.5}px) translateX(-50%)`);
+    const fin = t > q.dice; if (n.classList.contains("fin") !== fin) { n.classList.toggle("fin", fin); n.lastChild.textContent = fin && (!propia || s > 60) && !v.muestra ? letrero(v.vs.notas[i], v.players[i].d.some(Boolean)) : ""; n.classList.toggle("alto", fin && v.vs.mejor.includes(i)); n.classList.remove("cae"); } n.style.setProperty("--at", `translate(${clamp(x, n.offsetWidth / 2 + 2, W - n.offsetWidth / 2 - 2)}px,${propia ? y + r * 0.98 - n.offsetHeight : y + r - s * 0.5}px) translateX(-50%)`);
   });
 }
 

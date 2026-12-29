@@ -188,6 +188,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Para que nadie se quede esperando:</b> el cristal se rompe al rato de que lo pisa el primero, y si llega otro la cuenta sigue, no se reinicia. Además, cada puente tiene tiempo límite. <b className="font-semibold text-st-text">Si nadie llega:</b> gana quien esté parado más adelante cuando se acaba el tiempo; si todos se cayeron, nadie gana y se hace otro. Cada puente tiene otro camino.
                   </p>
                 </>
+              ) : game === "colores" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Cada quien pinta la isla de su color solo con caminar. Si da la vuelta completa a un pedazo, se llena todo de golpe, aunque ya fuera de otro. El rodillazo manda a volar al rival y deja una mancha del color de quien pegó. Miss Goldenweek avienta botes: el arcoíris es una explosión de tu color, el amarillo les da un ataque de risa a los que están cerca y el azul los pone tristes y lentos. Los últimos 15 segundos truena el volcán: todos corren más y ya no se ve quién va ganando. Dura 1 minuto y cuarto.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien tenga más isla pintada al terminar:</b> al final se cuenta con barras que suben. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y su pintura se queda. <b className="font-semibold text-st-text">Si empatan:</b> gana quien pintó más junto al mantel de Miss Goldenweek.
+                  </p>
+                </>
               ) : game === "saqueo" ? (
                 <>
                   {start}

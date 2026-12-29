@@ -305,6 +305,21 @@ export const PIEZAS = [
   // Los que saquean (Davy Back)
   { id: "saqueo_panuelo", ranura: "cabeza", es: "Pañoleta de lunares", en: "Polka dot bandana", tipo: "codigo", hueso: "head" },
   { id: "saqueo_parche", ranura: "nariz", es: "Parche", en: "Eye patch", tipo: "codigo", hueso: "head" },
+  // Miss Goldenweek
+  { id: "pelo_semana", ranura: "pelo", es: "Trenzas de bolitas", en: "Beaded braids", tipo: "codigo", hueso: "head" },
+  { id: "semana_sombrero", ranura: "cabeza", es: "Sombrero de Miss Goldenweek", en: "Miss Goldenweek's hat", tipo: "codigo", hueso: "head" },
+  P("semana_camisa", "abrigo", "Camisa azul de flores", "Blue floral shirt", { malla: "garp_capa", tono: "#4aa6f2", lunares: "#ffffff" }),
+  { id: "semana_falda", ranura: "piernas", es: "Falda blanca", en: "White skirt", tipo: "codigo", hueso: "spine" },
+  { id: "semana_pincel", ranura: "cadera", es: "Pincel gigante", en: "Giant paintbrush", tipo: "codigo", hueso: "chest" },
+  {
+    id: "semana_cara", ranura: "cara", es: "Chapitas redondas", en: "Round blush", tipo: "dibujo",
+    dibuja(g, on) { g.lineCap = "round"; for (const s of [-1, 1]) { const [x, y] = on(s * 0.6, -0.26); g.beginPath(); g.arc(x, y, 34, 0, 7); g.fillStyle = "#ff9a90"; g.fill(); g.beginPath(); [[s * 0.28, 0.42], [s * 0.45, 0.46], [s * 0.6, 0.42]].forEach((p) => g.lineTo(...on(...p))); g.strokeStyle = "#7a2a24"; g.lineWidth = 9; g.stroke(); } },
+  },
+  // Los que pintan (La trampa de colores)
+  { id: "pelo_pintor", ranura: "pelo", es: "Pelo corto café", en: "Short brown hair", tipo: "codigo", hueso: "head" },
+  { id: "pintor_boina", ranura: "cabeza", es: "Boina de pintor", en: "Painter's beret", tipo: "codigo", hueso: "head" },
+  { id: "pintor_overol", ranura: "abrigo", es: "Overol manchado", en: "Paint-splashed overalls", tipo: "codigo", hueso: "chest" },
+  P("pintor_pantalon", "piernas", "Pantalón de pintor", "Painter's pants", { malla: "buggy_pantalon", tono: "#ffedd0" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -339,6 +354,8 @@ export const TRAJES = {
   saqueador: { es: "Pirata del Davy Back", en: "Davy Back pirate", ropa: ["saqueo_panuelo", "saqueo_parche", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "botas_negras"] },
   hancock: { es: "Boa Hancock", en: "Boa Hancock", ropa: ["pelo_boa", "boa_cara", "boa_aretes", "boa_blusa", "boa_capa", "boa_falda", "boa_zapatos"] },
   kuja: { es: "Guerrera Kuja", en: "Kuja warrior", ropa: ["pelo_kuja", "kuja_tocado", "flechazo", "luffy_chaleco", "kuja_falda", "luffy_sandalias"] },
+  goldenweek: { es: "Miss Goldenweek", en: "Miss Goldenweek", ropa: ["pelo_semana", "semana_sombrero", "semana_cara", "buggy_camisa", "semana_camisa", "semana_falda", "semana_pincel", "zapatos_cafes"] }, // con las rayas en naranja (color #ff9a3d)
+  pintor: { es: "Pintor de Little Garden", en: "Little Garden painter", ropa: ["pelo_pintor", "pintor_boina", "buggy_camisa", "pintor_overol", "pintor_pantalon", "zapatos_cafes"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

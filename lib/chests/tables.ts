@@ -8,7 +8,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, hasKamikaze, hasMaldad, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
@@ -292,7 +292,9 @@ export async function beginTable(id: number, present: string[]) {
     const all = readSeats(table.seats);
     const seats = present.map((k) => all.find((s) => s.k === k)).filter((s): s is Seat => Boolean(s));
     const now = new Date();
-    const mine = await tx.gameTable.updateMany({ where: { id, status: "WAITING" }, data: { status: "PLAYING", startedAt: now, seats: json(seats) } });
+    // Queda anotada la dificultad con la que se jugó: la de siempre puede cambiar mañana (historial y récords, lib/chests/ranking.ts).
+    const options = withOwn(readOptions((await tx.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table);
+    const mine = await tx.gameTable.updateMany({ where: { id, status: "WAITING" }, data: { status: "PLAYING", startedAt: now, seats: json(seats), level: levelOf(gameOf(table.game), options) } });
     if (!mine.count) throw new ChestError("Esa mesa cambió justo ahora.");
     if (table.test) return;
     // En un juego de una persona, su partida empieza cuando ella toca «Jugar» (startPlay / startTren).

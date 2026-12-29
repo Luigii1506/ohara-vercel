@@ -3,7 +3,7 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
 import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChestSettings, saveChestSettings, watchPlay } from "@/lib/chests";
-import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, takeFicha } from "@/lib/chests/fichas";
+import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, takeBackFichas, takeFicha } from "@/lib/chests/fichas";
 import { setNotice } from "@/lib/chests/notice";
 import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
@@ -35,7 +35,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     quick { game, size, level, free, people } (juego rápido) | tiebreak { game, people }
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
- *     ficha_give { customerIds, count } | ficha_take { customerId } | ficha_back { ids } | product { name, on }
+ *     ficha_give { customerIds, count } → { ids } | ficha_take { customerId } (una) o { ids } (deshacer) | ficha_back { ids } | product { name, on }
  *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | sala_show { show } | obs { playId, tableId, follow, sound, box }
  *     rank_out { playId, out } (que la partida de alguien no cuente en el ranking)
  *     prize_add | prize_remove { key } | prize_return { id } | prize_give { prizeId, playId }
@@ -123,11 +123,17 @@ export async function POST(request: NextRequest) {
       case "test_end":
         await cancelTable(body.id);
         return json({ sala: await salaBoard() });
-      case "ficha_give":
-        await giftFichas(body.customerIds, body.count);
+      case "ficha_give": {
+        const ids = await giftFichas(body.customerIds, body.count);
         await syncSala();
-        return json({ ok: true });
+        return json({ ids, sala: await salaBoard() });
+      }
       case "ficha_take": {
+        if (Array.isArray(body.ids)) {
+          await takeBackFichas(body.ids.map(int));
+          await syncSala();
+          return json({ sala: await salaBoard() });
+        }
         const id = await takeFicha(body.customerId);
         await syncSala();
         return json({ id });

@@ -413,7 +413,7 @@ function NowCard({
         ) : (
           <span className="text-[17px] font-semibold tracking-tight text-st-subtle">Fila vacía</span>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 [container-type:inline-size]">
           {head ? (
             <>
               <StudioButton
@@ -431,10 +431,11 @@ function NowCard({
                   size="lg"
                   onClick={() => printer.printOrders([head.id])}
                   title={printer.printed[head.id] ? "Ya la imprimiste · imprimir otra vez" : "Imprimir la etiqueta de esta orden"}
+                  aria-label="Imprimir etiqueta"
                   className="h-11 px-3"
                 >
                   {printer.printed[head.id] ? <PrinterCheck className="h-4 w-4 text-st-ok-ink" /> : <Printer className="h-4 w-4" />}
-                  Etiqueta
+                  <span className="hidden [@container(min-width:300px)]:inline">Etiqueta</span>
                 </StudioButton>
               ) : null}
             </>
@@ -633,9 +634,12 @@ function OrderRow({
   );
 }
 
+/** Hora y precio a la derecha del renglón: solo si cabe. */
+const WIDE_ROW = "hidden [@container(min-width:190px)]:inline";
+
 /**
  * Texto del renglón en el riel angosto: arriba usuario (+ marca) y la hora a la derecha; abajo qué compró y el precio a
- * la derecha. Así no hay columna aparte y el nombre tiene todo el ancho que queda.
+ * la derecha. Si ni así cabe (Despacho y Sala juntas), hora y precio bajan a un tercer renglón y el nombre se lee completo.
  */
 function CompactOrderText({
   order,
@@ -650,8 +654,10 @@ function CompactOrderText({
   showStatus?: boolean;
   hideNote: boolean;
 }) {
+  const time = timeOf(order.createdAt).slice(0, 5);
+  const cost = price?.replace(/\s?MXN$/, "") ?? null;
   return (
-    <span className="flex min-w-0 flex-1 flex-col">
+    <span className="flex min-w-0 flex-1 flex-col [container-type:inline-size]">
       <span className="flex min-w-0 items-center gap-1.5">
         <span className={`truncate text-[13px] font-semibold text-st-ink ${order.status === "REJECTED" ? "line-through" : ""}`}>
           {order.username}
@@ -663,15 +669,16 @@ function CompactOrderText({
             {LIVE_STREAM_ORDER_STATUS_LABEL[order.status].toLowerCase()}
           </span>
         )}
-        <span className="ml-auto shrink-0 pl-1 font-st-mono text-[11px] tabular-nums text-st-subtle">{timeOf(order.createdAt).slice(0, 5)}</span>
+        <span className={`ml-auto shrink-0 pl-1 font-st-mono text-[11px] tabular-nums text-st-subtle ${WIDE_ROW}`}>{time}</span>
       </span>
       <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-st-subtle">
         <span className="truncate">
           {order.quantity > 1 && <b className="font-semibold text-st-text">{order.quantity}× </b>}
           {order.productName}
         </span>
-        {price && <span className="ml-auto shrink-0 pl-1 font-semibold tabular-nums text-st-text">{price.replace(/\s?MXN$/, "")}</span>}
+        {cost && <span className={`ml-auto shrink-0 pl-1 font-semibold tabular-nums text-st-text ${WIDE_ROW}`}>{cost}</span>}
       </span>
+      <span className="truncate text-[11px] tabular-nums text-st-subtle [@container(min-width:190px)]:hidden">{[time, cost].filter(Boolean).join(" · ")}</span>
       {order.note && !hideNote && <span className="truncate text-[11px] italic text-st-subtle">“{order.note}”</span>}
     </span>
   );

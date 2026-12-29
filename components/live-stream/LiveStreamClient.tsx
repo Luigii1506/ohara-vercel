@@ -427,7 +427,7 @@ export function LiveQueueRail({
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-st-border bg-st-surface px-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="text-[13px] font-semibold text-st-ink">
-            {showChat ? "Chat" : "Fila de compras"}
+            {showChat ? "Chat" : "Despacho"}
           </span>
           {!showChat && counts.active > 0 ? (
             <span className="rounded bg-st-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-st-text">
@@ -435,7 +435,7 @@ export function LiveQueueRail({
             </span>
           ) : null}
           <span className="h-3.5 w-px shrink-0 bg-st-border" />
-          <div className="min-w-0 truncate">
+          <div className="min-w-0 flex-1 overflow-hidden [container-type:inline-size]">
             <StatusLine live={live} hasData={Boolean(data)} />
           </div>
         </div>
@@ -459,8 +459,8 @@ export function LiveQueueRail({
 
         {onCollapse ? (
           <StudioIconButton
-            label="Ocultar fila"
-            title="Ocultar panel de fila para usar todo el ancho"
+            label="Ocultar Despacho"
+            title="Ocultar Despacho para usar todo el ancho"
             variant="ghost"
             size="icon-sm"
             className="hidden xl:inline-flex"
@@ -551,6 +551,9 @@ const liveLabel = (iso: string) => {
 const STALE_MS = 2 * 60 * 60 * 1000;
 const isOver = (live: LiveHealth) => Boolean(live.endedAt) || Date.now() - Date.parse(live.lastSeenAt) > STALE_MS;
 
+/** Desde cuándo: en el riel angosto se quita completo (cortado a la mitad decía «hace 7»). */
+const IF_FITS = "[@container(max-width:149px)]:hidden";
+
 /** Una línea de estado: al aire / terminó / sin señal / sin conectar. */
 function StatusLine({ live, hasData }: { live: LiveHealth | null; hasData: boolean }) {
   if (!hasData) return <span className="text-xs text-st-subtle">Cargando…</span>;
@@ -579,13 +582,15 @@ function StatusLine({ live, hasData }: { live: LiveHealth | null; hasData: boole
   if (isOver(live)) {
     return (
       <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-st-subtle">
-        <span className="h-1.5 w-1.5 rounded-full bg-st-faint/50" /> Terminó · {liveLabel(live.endedAt ?? live.lastSeenAt)}
+        <span className="h-1.5 w-1.5 rounded-full bg-st-faint/50" /> Terminó
+        <span className={IF_FITS}>· {liveLabel(live.endedAt ?? live.lastSeenAt)}</span>
       </span>
     );
   }
   return (
     <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-st-live-ink">
-      <span className="h-1.5 w-1.5 rounded-full bg-st-live-dot" /> Sin señal · {ago(live.lastSeenAt)}
+      <span className="h-1.5 w-1.5 rounded-full bg-st-live-dot" /> Sin señal
+      <span className={IF_FITS}>· {ago(live.lastSeenAt)}</span>
     </span>
   );
 }

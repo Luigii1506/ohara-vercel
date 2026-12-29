@@ -3,7 +3,8 @@
 import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Trophy, X, Zap } from "lucide-react";
+import { ArrowUp, Check, DoorOpen, Eye, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trophy, X, Zap } from "lucide-react";
+import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
@@ -33,6 +34,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
   const { board, error, busy, act, setError } = sala;
   const [quick, setQuick] = useState<{ who: number | null } | null>(null);
   const [mesa, setMesa] = useState<MesaOpen | null>(null);
+  const [give, setGive] = useState(false);
   const [person, setPersonIn] = useState<{ id: number; into?: string } | null>(null);
   const setPerson = (id: number) => setPersonIn({ id });
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }));
@@ -131,7 +133,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
 
   const side = (
     <div className="flex min-w-0 flex-col gap-3">
-      <Line board={board} inside={inside} wide={wide} onPerson={setPerson} />
+      <Line board={board} inside={inside} wide={wide} onPerson={setPerson} onGive={() => setGive(true)} />
       <StudioCard className="flex flex-col divide-y divide-st-border-soft">
         <div className="flex items-center gap-3 px-4 py-2.5">
           <Megaphone className={cn("h-4 w-4 shrink-0", board.notice ? "text-st-gold-ink" : "text-st-subtle")} />
@@ -170,8 +172,9 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
       </DndContext>
       {/* Flota: si empujara la página, el siguiente toque caería en otro botón. */}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-30 flex justify-center md:bottom-6">
-        <div className="pointer-events-auto w-full max-w-xl rounded-st shadow-st-pop empty:hidden">{mesa || person || quick ? null : <NoticeBar sala={sala} />}</div>
+        <div className="pointer-events-auto w-full max-w-xl rounded-st shadow-st-pop empty:hidden">{mesa || person || quick || give ? null : <NoticeBar sala={sala} />}</div>
       </div>
+      <GiveDrawer open={give} sala={sala} onClose={() => setGive(false)} />
       <QuickDrawer open={quick !== null} who={quick?.who ?? null} sala={sala} onClose={() => setQuick(null)} />
       <MesaDrawer
         target={mesa}
@@ -208,10 +211,11 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
   );
 }
 
-const Heading = ({ title, note }: { title: string; note?: string }) => (
-  <div className="flex items-baseline justify-between gap-3 border-b border-st-border-soft px-4 py-2.5">
-    <h2 className="text-sm font-semibold text-st-ink">{title}</h2>
-    {note ? <span className="text-xs text-st-subtle">{note}</span> : null}
+const Heading = ({ title, note, children }: { title: string; note?: string; children?: React.ReactNode }) => (
+  <div className={cn("flex items-center justify-between gap-3 border-b border-st-border-soft pl-4", children ? "py-1.5 pr-2" : "py-2.5 pr-4")}>
+    <h2 className="shrink-0 text-sm font-semibold text-st-ink">{title}</h2>
+    {note ? <span className={cn("min-w-0 truncate text-xs text-st-subtle", children && "flex-1")}>{note}</span> : null}
+    {children}
   </div>
 );
 
@@ -527,7 +531,7 @@ function SeatChip({ person, spot, busy, onPerson, onKick }: { person: SpotPerson
 }
 
 /** Quién tiene fichas, en qué orden y quién ya está adentro. */
-function Line({ board, inside, wide, onPerson }: { board: SalaBoard; inside: number; wide: boolean; onPerson: (id: number) => void }) {
+function Line({ board, inside, wide, onPerson, onGive }: { board: SalaBoard; inside: number; wide: boolean; onPerson: (id: number) => void; onGive: () => void }) {
   const area = useDroppable({ id: "line", data: { line: true } });
   /** Trae a alguien de una mesa: soltarlo aquí lo quita. */
   const dropping = Boolean(useCarried()?.from);
@@ -542,7 +546,11 @@ function Line({ board, inside, wide, onPerson }: { board: SalaBoard; inside: num
   return (
     <div ref={area.setNodeRef}>
     <StudioCard className={cn(dropping && "outline-dashed outline-2 -outline-offset-1 outline-st-border", dropping && area.isOver && OVER)}>
-      <Heading title="Fila de juegos" note={dropping ? "Suéltalo aquí para quitarlo" : line.length ? `${inside} de ${line.length} adentro` : undefined} />
+      <Heading title="Fila de juegos" note={dropping ? "Suéltalo aquí para quitarlo" : line.length ? `${inside}/${line.length} adentro` : undefined}>
+        <StudioButton size="sm" title="A cualquiera, aunque no haya comprado" onClick={onGive}>
+          <Ticket className="h-3.5 w-3.5" /> Dar fichas
+        </StudioButton>
+      </Heading>
       {line.length ? (
         <ol className="divide-y divide-st-border-soft">
           {shown.map((t, i) => {

@@ -186,9 +186,11 @@ export default function ChatOverlayPanel({
         </div>
       ) : null}
 
-      <div className="grid gap-5 p-4 md:grid-cols-[auto_minmax(0,1fr)]">
+      {/* Junto a los ajustes si caben; si la mesa de control quedó angosta, arriba de ellos. */}
+      <div className="flex flex-wrap gap-5 p-4">
         {/* Vista previa: el lienzo completo, con la zona segura de Palmstreet marcada */}
-        <div className="flex flex-col items-center gap-2 md:sticky md:top-4 md:self-start">
+        <div className="mx-auto shrink-0">
+        <div className="flex flex-col items-center gap-2 md:sticky md:top-4">
           <div
             className="relative overflow-hidden rounded-lg border border-st-border bg-black/80"
             style={{ width: PREVIEW_W, height: OVERLAY_H * scale }}
@@ -233,8 +235,9 @@ export default function ChatOverlayPanel({
             raya punteada es la zona segura de Palmstreet
           </span>
         </div>
+        </div>
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-[min(100%,360px)] flex-1 flex-col gap-5">
           <section className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-st-text">Esquina</span>
@@ -245,6 +248,7 @@ export default function ChatOverlayPanel({
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-st-text">Qué comentarios</span>
                 <StudioSegmented<ChatPlatforms>
+                  className="w-fit flex-wrap"
                   value={view.platforms}
                   onChange={(platforms) => setting({ platforms })}
                   options={CHAT_PLATFORM_CHOICES.map((p) => ({ value: p.id, label: p.label }))}
@@ -254,6 +258,7 @@ export default function ChatOverlayPanel({
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-st-text">Estilo</span>
                 <StudioSegmented<ChatLook>
+                  className="w-fit flex-wrap"
                   value={view.look}
                   onChange={(look) => setting({ look })}
                   options={CHAT_LOOKS.map((l) => ({ value: l.id, label: l.label }))}
@@ -302,7 +307,7 @@ export default function ChatOverlayPanel({
               </div>
 
               <Slider label="Ancho" min={CHAT_WIDTH_MIN} max={CHAT_WIDTH_MAX} value={view.width} onChange={(width) => setting({ width }, 350)} />
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3">
                 <Slider label="Separación de lado" max={CHAT_OFFSET_X_MAX} value={view.offsetX} onChange={(offsetX) => setting({ offsetX }, 350)} />
                 <Slider
                   label={view.corner === "tl" || view.corner === "tr" ? "Separación de arriba" : "Separación de abajo"}
@@ -336,7 +341,7 @@ export default function ChatOverlayPanel({
             ) : null}
           </section>
 
-          <section className="grid gap-2 sm:grid-cols-3">
+          <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-2">
             <Toggle
               label="Ocultar votos"
               hint="Números sueltos (1, 2️⃣, B): encuestas y duelo."

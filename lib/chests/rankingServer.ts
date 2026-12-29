@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { livesOf } from "@/lib/chests";
 import { ChestError } from "@/lib/chests/errors";
-import { matchesOf, marksOf, playerStats, recordsOf, standings, type GameRecord, type Match, type RankPlay, type Rival, type Sacrifice, type Stand } from "@/lib/chests/ranking";
+import { boomsOf, matchesOf, marksOf, playerStats, recordsOf, standings, type GameRecord, type Match, type RankPlay, type Rival, type Sacrifice, type Stand, type Times } from "@/lib/chests/ranking";
 import { GAME_KEYS, GUEST_MODE, gameOf, isGameKey, isTableGame, type GameKey, type GameLevel } from "@/lib/chests/rules";
 import { whoIs } from "@/lib/chests/tables";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
@@ -108,6 +108,16 @@ export type RankMarkRow = RankMark & { face: RankFace; place: number; play?: num
 export type RankRecord = Omit<GameRecord, "who" | "rival" | "at" | "play"> & { face: RankFace; rival?: RankFace; at?: string };
 /** El récord de un juego: su mejor marca o, donde no hay, quién ha ganado más. */
 export type RankHall = { game: GameKey; times: number; record: RankRecord | null };
+/** Alguien y cuántas veces. */
+export type RankTimes = { face: RankFace; times: number; place: number };
+export type RankBooms = {
+  total: number;
+  /** Quien más se ha sacrificado y a quien más se han llevado. */
+  killers: RankTimes[];
+  victims: RankTimes[];
+  /** Quién a quién; `at` y `game` = la última vez. */
+  pairs: { killer: RankFace; victim: RankFace; times: number; at: string; game: GameKey }[];
+};
 export type RankBoard = {
   game: GameKey | null;
   games: { game: GameKey; times: number }[];
@@ -120,6 +130,7 @@ export type RankBoard = {
   /** Cuándo fue ese live. */
   liveAt: string | null;
 };
+export type PublicBoard = RankBoard & { sacrifices: RankBooms };
 export type RankMatch = {
   key: string;
   table: number | null;
@@ -138,6 +149,8 @@ export type RankPlayer = {
   games: (Omit<RankRow, "face"> & { game: GameKey })[];
   prey: { face: RankFace; won: number; lost: number } | null;
   nemesis: { face: RankFace; won: number; lost: number } | null;
+  /** Cuántas veces se sacrificó y a quién se llevó; cuántas se lo llevaron y quién. null = nunca. */
+  sacrifices: { kills: number; killed: RankTimes[]; deaths: number; killedBy: RankTimes[] } | null;
 };
 
 const iso = (at: number) => new Date(at).toISOString();
@@ -215,10 +228,28 @@ const byName = (data: Data, name: string | null) => {
   return all.find((f) => f.name.toLowerCase() === name!.replace(/^@+/, "").toLowerCase()) ?? all[0] ?? null;
 };
 
-export async function publicRanking(game: string | null, range: string | null): Promise<RankBoard> {
+const TOP_BOOMS = 20;
+const TOP_PAIRS = 60;
+export async function publicRanking(game: string | null, range: string | null): Promise<PublicBoard> {
   const data = await load();
-  const board = boardOf(data, readGame(game), spanOf(readRange(range), data), publicly(data), skipped(data, true));
-  return { ...board, marks: board.marks.map(({ play: _play, ...m }) => m) };
+  const [key, span, show, skip] = [readGame(game), spanOf(readRange(range), data), publicly(data), skipped(data, true)];
+  const board = boardOf(data, key, span, show, skip);
+  const { total, killers, victims, pairs } = boomsOf(data.sacrifices.filter(inside(span)), key, skip);
+  const top = (rows: Times[]) => rows.slice(0, TOP_BOOMS).map(({ who, ...t }) => ({ face: show(who), ...t }));
+  return {
+    ...board,
+    marks: board.marks.map(({ play: _play, ...m }) => m),
+    sacrifices: {
+      total,
+      killers: top(killers),
+      victims: top(victims),
+      // Sin los de quien no quiere salir: «Alguien se llevó a alguien» no dice nada.
+      pairs: pairs
+        .map((p) => ({ ...p, killer: show(p.killer), victim: show(p.victim), at: iso(p.at) }))
+        .filter((p) => p.killer && p.victim)
+        .slice(0, TOP_PAIRS),
+    },
+  };
 }
 export async function publicMatches(game: string | null, range: string | null, who: string | null, before: string | null): Promise<RankMatches> {
   const data = await load();
@@ -238,7 +269,11 @@ export async function publicPlayer(name: string): Promise<RankPlayer | null> {
   const stats = playerStats(data.matches.filter(inside(ALWAYS)), person.id, skip);
   if (!stats.games.length) return null;
   const rival = (r: Rival | null) => r && { face: show(r.who), won: r.won, lost: r.lost };
-  return { face: show(person.id)!, all: stats.all && standOf(stats.all), games: stats.games.map((g) => ({ game: g.game, ...standOf(g) })), prey: rival(stats.prey), nemesis: rival(stats.nemesis) };
+  const booms = data.sacrifices.filter(inside(ALWAYS));
+  const [did, got] = [boomsOf(booms.filter((s) => s.killer === person.id), null), boomsOf(booms.filter((s) => s.victim === person.id), null)];
+  const faces = (rows: Times[]) => rows.map(({ who, ...t }) => ({ face: show(who), ...t }));
+  const sacrifices = did.total || got.total ? { kills: did.total, killed: faces(did.victims), deaths: got.total, killedBy: faces(got.killers) } : null;
+  return { face: show(person.id)!, all: stats.all && standOf(stats.all), games: stats.games.map((g) => ({ game: g.game, ...standOf(g) })), prey: rival(stats.prey), nemesis: rival(stats.nemesis), sacrifices };
 }
 
 // ─── Studio ───────────────────────────────────────────────────────────────

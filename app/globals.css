@@ -1380,6 +1380,24 @@ input[type="number"] {
   .oh-overlay[data-state="closed"] {
     animation: oh-fade-out 0.2s ease-in both;
   }
+  /* Podio del ranking de los juegos: los escalones suben desde abajo (3.º, 2.º, 1.º con --i) y las barras se llenan. */
+  .oh-step-up {
+    animation: oh-step-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 110ms);
+  }
+  @keyframes oh-step-up {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+  .oh-fill {
+    transform-origin: left;
+    animation: oh-fill 0.8s var(--oh-ease) both;
+    animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+  }
+  @keyframes oh-fill {
+    from { transform: scaleX(0); }
+    to { transform: none; }
+  }
   .oh-live-dot {
     animation: oh-pulse 1.6s ease-in-out infinite;
   }
@@ -1553,7 +1571,7 @@ input[type="number"] {
   }
   @media (prefers-reduced-motion: reduce) {
     .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-panel, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-reveal, .oh-bump,
-    .oh-star-pop,
+    .oh-star-pop, .oh-step-up, .oh-fill,
     .oh-reward-dot, .oh-reward-dot::after, .oh-claim-glow,
     .oh-sheet[data-state], .oh-dialog[data-state], .oh-panel[data-state], .oh-overlay[data-state] {
       animation: none !important;

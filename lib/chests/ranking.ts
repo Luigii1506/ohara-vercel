@@ -133,6 +133,38 @@ export type GameRecord = {
 
 export type Sacrifice = { table: number; game: GameKey; live: string | null; at: number; guest: boolean; killer: number; victim: number };
 
+/** Alguien y cuántas veces; con las mismas, el mismo lugar. */
+export type Times = { who: number; times: number; place: number };
+/** Quién se llevó a quién, cuántas veces y cuándo fue la última. */
+export type BoomPair = { killer: number; victim: number; times: number; at: number; game: GameKey };
+const timesOf = (ids: number[]): Times[] => {
+  const times = new Map<number, number>();
+  for (const id of ids) times.set(id, (times.get(id) ?? 0) + 1);
+  const rows = Array.from(times, ([who, n]) => ({ who, times: n, place: 0 })).sort((a, b) => b.times - a.times || a.who - b.who);
+  rows.forEach((r, i) => (r.place = i && rows[i - 1].times === r.times ? rows[i - 1].place : i + 1));
+  return rows;
+};
+/** Los sacrificios (dueño 2026-12-29: «quién más ha sacrificado, a quién han sacrificado y quién a quién»). En «quién a quién» salen todos; en las listas, no los de `skip`. */
+export function boomsOf(sacrifices: Sacrifice[], game: GameKey | null, skip: ReadonlySet<number> = new Set()) {
+  const booms = game ? sacrifices.filter((s) => s.game === game) : sacrifices;
+  const pairs = new Map<string, BoomPair>();
+  for (const { killer, victim, at, game: where } of booms) {
+    const key = `${killer}-${victim}`;
+    const pair = pairs.get(key);
+    if (!pair) pairs.set(key, { killer, victim, times: 1, at, game: where });
+    else {
+      pair.times += 1;
+      if (at > pair.at) Object.assign(pair, { at, game: where });
+    }
+  }
+  return {
+    total: booms.length,
+    killers: timesOf(booms.map((s) => s.killer).filter((id) => !skip.has(id))),
+    victims: timesOf(booms.map((s) => s.victim).filter((id) => !skip.has(id))),
+    pairs: Array.from(pairs.values()).sort((a, b) => b.times - a.times || b.at - a.at),
+  };
+}
+
 /** Los récords de un juego o, sin juego, los de todos juntos. Solo salen los que ya significan algo (ganar una vez no es récord, una racha de 1 no es racha). */
 export function recordsOf(matches: Match[], game: GameKey | null, sacrifices: Sacrifice[], skip: ReadonlySet<number> = new Set()): GameRecord[] {
   const inGame = game ? matches.filter((m) => m.game === game) : matches;
@@ -231,7 +263,7 @@ export function recordValue(r: Pick<GameRecord, "kind" | "value" | "rivalValue">
     case "streak":
       return { es: `${n} ganadas seguidas`, en: `${n} wins in a row` };
     case "allround":
-      return { es: `Ha ganado en ${n} juegos`, en: `Has won ${n} games` };
+      return { es: `${n} juegos distintos`, en: `${n} different games` };
     case "played":
       return gamesText(n);
     case "duel":

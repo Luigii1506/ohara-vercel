@@ -173,7 +173,7 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
           }
           description={
             tab === "ranking"
-              ? tx("Quién gana más, los récords y todas las partidas.", "Top players, records and every match.")
+              ? tx("Ganadores, récords, sacrificios y partidas.", "Winners, records, sacrifices and matches.")
               : tx("Cada sobre que compras en el live te da una ficha para jugar con Ohara chan.", "Every pack you buy in the live gives you a ticket to play with Ohara chan.")
           }
         >

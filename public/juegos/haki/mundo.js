@@ -139,7 +139,7 @@ export function crearMundo(stage) {
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.espera -= dt) > 0) continue; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const k = 1 - u.vida / u.todo, e = 1 - (1 - k) ** 3; const z = u.de + (u.a - u.de) * e; q.scale.set(z * u.ancho, z, 1); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45); if (u.v) q.position.addScaledVector(u.v, dt); }
     for (const m of trozos) if (m.visible) { const u = m.userData; if ((u.vida -= dt) <= 0) { m.visible = false; continue; } u.v.y -= 14 * dt; m.position.addScaledVector(u.v, dt); if (m.position.y < 0.1 && m.position.z > -3.2 && u.v.y < 0) { m.position.y = 0.1; u.v.set(u.v.x * 0.5, -u.v.y * 0.35, u.v.z * 0.5); u.s.multiplyScalar(0.5); } m.rotation.x += u.s.x * dt; m.rotation.y += u.s.y * dt; if (u.vida < 0.25) m.scale.multiplyScalar(0.86); }
   }
-  return { barco, mece, borda: (x) => alto(x), boca, dispara, pegaBarco, dibujo, humo, rompe, saca, guarda, mueve, RAYOS, R, contorno };
+  return { dibujos: DIBUJOS, barco, mece, borda: (x) => alto(x), boca, dispara, pegaBarco, dibujo, humo, rompe, saca, guarda, mueve, RAYOS, R, contorno };
 }
 
 // ---------- El haki sobre Ohara chan ----------

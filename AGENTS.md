@@ -815,6 +815,11 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
 - **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back y La carta enterrada; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
+- **Que nada se trabe a media partida** (dueño 2026-12-28: «la mejor experiencia en los juegos para todos»): antes de quitar la pantalla de carga, `stage.calienta(crew, gente,
+  mundo.dibujos)` (`motor/escena.js`) sube todo a la tarjeta de video, también lo escondido. Un juego nuevo la llama y su `mundo` regresa `dibujos` (Cacería, Davy Back, ¡Devuélvela! y espadas traen la suya).
+- **Internet que se atora** (`motor/sala.js`): una conexión muerta se nota en ~5 s (antes ~10), lo que tocaste sin conexión sale al regresar (máx. 1.5 s) y el reloj se corrige si el celular movió su hora.
+  Nadie pierde por su internet: en la Cuerda, a quien le daría la cuerda se le espera hasta 0.7 s por si su salto viene en camino (`cuenta`); en el Coliseo cada teléfono confirma su última mano (`f: 1`) y la
+  sala la espera hasta 0.9 s (`ESPERA`). En partidas reales el peor retraso de un toque fue ~0.3 s (Dominó, `lag`).
 - **Las mesas nacen del lado oeste** (`locationHint: "wnam"` en `cloudflare-juegos/src/index.ts`), cerca de quienes juegan: sin eso nacen junto a Vercel (costa este). El estado completo de un juego
   donde se camina sale a hora fija, nunca contado desde el último movimiento.
 - **Un link, un teléfono a la vez, y volver SIEMPRE deja entrar** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo

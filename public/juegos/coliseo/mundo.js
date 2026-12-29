@@ -212,7 +212,7 @@ export function crearMundo(stage) {
     grieta.material.opacity = Math.max(0, grieta.material.opacity - dt * 0.12);
     if ((sigue -= dt) < 0) { sigue = 5 + Math.random() * 7; if (!salto && !calm) brincaPez(); } if (salto) { salto.k += dt / 1.15; const k = salto.k, a = salto.a + salto.d * (k - 0.5) * 0.34; pez.position.set(Math.sin(a) * salto.r, AGUA - 0.5 + Math.sin(PI * Math.min(1, k)) * 2.7, Math.cos(a) * salto.r); pez.rotation.set(0, a + (salto.d > 0 ? 0 : PI), Math.cos(PI * Math.min(1, k)) * 1.1); if (k >= 1) { pez.visible = false; chapuzon(V(pez.position.x, AGUA, pez.position.z), 0.8); salto = null; } }
   }
-  return { mueve, dibujo, humo, onda, rayo, chapuzon, parte, llamarada, reflectores, nombres, puertas, palco, frente, estado, contorno, pon, toon, brincaPez,
+  return { dibujos: DIBUJOS, mueve, dibujo, humo, onda, rayo, chapuzon, parte, llamarada, reflectores, nombres, puertas, palco, frente, estado, contorno, pon, toon, brincaPez,
     /** Prende el show: 0 = tranquilo … 1 = se cae el estadio. `quien` = a quién le van (−1 izquierda, 1 derecha, 0 a las dos). */
     publico(k, quien = 0) { estado.quiereGrito = k; uFav.value = quien; }, luz(k) { estado.quiereLuz = k; }, flashes(k) { estado.quiereFlash = k; } };
 }

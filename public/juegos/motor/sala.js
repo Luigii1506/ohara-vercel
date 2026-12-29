@@ -36,13 +36,15 @@ export const avisos = ({ T, stop, fuera }) => (what) => {
 
 /** `ligero(d)` = llegó solo un pedacito (alguien caminó): lo usan los juegos cuyas reglas traen `ligero`. */
 export async function entrar(token, { estado, aviso, ligero }) {
-  let base = null, ws = null, offset = 0, best = Infinity, tries = 0, seen = false, over = false, oido = 0;
+  let base = null, ws = null, offset = 0, best = Infinity, tries = 0, seen = false, over = false, oido = 0, nacio = 0; const cola = []; // cola = lo que tocaste mientras no había conexión
   while (!base) { try { base = (await (await fetch("/api/juegos/sala", { cache: "no-store" })).json()).url; if (!base) return aviso("no-existe"); } catch { aviso("sin-internet"); await wait(2000); } }
   let room, prueba, lugar; try { ({ r: room, p: prueba, k: lugar } = JSON.parse(atob(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")))); } catch { return aviso("no-existe"); }
+  // Sin conexión un momento: lo que tocaste se guarda y sale en cuanto regresa (cada juego ya ignora lo que no viene al caso).
+  const jugada = (d) => { if (ws?.readyState === 1) return ws.send(JSON.stringify({ t: "m", d })); cola.push({ at: Date.now(), d }); if (cola.length > 12) cola.shift(); };
   // El reloj: de varias idas y vueltas se queda la más rápida, que es la menos equivocada.
   const ping = () => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "p", c: Date.now() }));
   // Un celular que se bloqueó puede volver con la conexión muerta y no saberlo: si nadie contesta, se abre otra.
-  const viva = () => { ping(); const at = Date.now(); setTimeout(() => { if (!over && !document.hidden && ws?.readyState < 2 && oido < at) open(); }, 5000); };
+  const viva = () => { ping(); const at = Date.now(), cual = ws; setTimeout(() => { if (!over && !document.hidden && ws === cual && oido < at && (ws?.readyState === 1 || (ws?.readyState === 0 && Date.now() - nacio > 8000))) { aviso("sin-internet"); open(); } }, 4000); };
   const liga = () => new WebSocket(`${base}/mesa/${encodeURIComponent(room)}/ws?t=${encodeURIComponent(token)}&d=${telefono()}`);
   // Su lugar sigue abierto en otro lado: en cuanto lo cierre ahí (o deje de dar señales), entra solo.
   const espera = (left = 60) => left && setTimeout(() => {
@@ -50,11 +52,11 @@ export async function entrar(token, { estado, aviso, ligero }) {
     const otra = liga(); otra.onmessage = () => location.reload(); otra.onclose = () => espera(left - 1);
   }, 3000);
   const open = () => {
-    if (over) return; const antes = ws, mine = (ws = liga()); antes?.close();
-    mine.onopen = () => { tries = 0; best = Infinity; aviso(null); [0, 250, 600, 1200].forEach((ms) => setTimeout(ping, ms)); };
+    if (over) return; const antes = ws, mine = (ws = liga()); nacio = Date.now(); antes?.close();
+    mine.onopen = () => { tries = 0; best = Infinity; aviso(null); [0, 250, 600, 1200].forEach((ms) => setTimeout(ping, ms)); for (const q of cola.splice(0)) if (Date.now() - q.at < 1500) jugada(q.d); };
     mine.onmessage = (e) => {
       const m = JSON.parse(e.data), now = Date.now(); oido = now;
-      if (m.t === "p") { const trip = now - m.c; if (trip < best) { best = trip; offset = m.s + trip / 2 - now; } return; }
+      if (m.t === "p") { const trip = now - m.c, de = m.s - now; if (trip < best || offset < de - 8 || offset > de + trip + 8) { best = trip; offset = de + trip / 2; } return; } // o si el celular movió su reloj: la hora guardada ya es imposible
       if (m.t === "v") return ligero?.(m.d);
       if (m.t !== "s") return;
       if (lugar && m.me < 0) { over = true; mine.close(); return aviso(prueba ? "viejo" : "sin-lugar"); } // ese lugar ya tiene otra llave
@@ -65,14 +67,15 @@ export async function entrar(token, { estado, aviso, ligero }) {
       if (mine !== ws || over) return; if (CIERRES[e.code]) { over = true; if (e.code === 4003) espera(); if (e.code === 4001) document.addEventListener("visibilitychange", () => document.hidden || location.reload()); return aviso(CIERRES[e.code]); } // «movido»: si vuelve a ver esta pestaña, sigue aquí
       if (seen && e.code === 1000) { over = true; return; } // la mesa ya cerró: lo que se vio, se queda
       if (!seen && tries > 4) return void hay().then((ok) => { if (!ok) { tries = 3; return setTimeout(open, 2000); } over = true; aviso(lugar && !prueba ? "sin-lugar" : "no-existe"); }); // ¿no existe, o es su internet?
-      aviso("sin-internet"); setTimeout(open, Math.min(4000, 400 * 1.6 ** tries++));
+      aviso("sin-internet"); setTimeout(() => mine === ws && open(), Math.min(4000, 400 * 1.6 ** tries++));
     };
   };
-  open(); setInterval(viva, 8000);
+  open(); setInterval(viva, 3000);
+  addEventListener("online", () => !over && ws.readyState > 1 && open()); // volvió la señal: no espera su turno
   // Al volver a la pestaña el celular ya había cerrado la conexión sin avisar.
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !over && ws.readyState > 1) open(); else viva(); });
   // Al salirse avisa de una vez (el navegador tarda en soltar la conexión); si regresa con «atrás», vuelve a entrar.
   addEventListener("pagehide", () => { over = true; ws?.close(); });
   addEventListener("pageshow", (e) => e.persisted && location.reload());
-  return { jugada: (d) => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "m", d })), ahora: () => Date.now() + offset, salir: () => { over = true; ws?.close(); } };
+  return { jugada, ahora: () => Date.now() + offset, salir: () => { over = true; ws?.close(); } };
 }

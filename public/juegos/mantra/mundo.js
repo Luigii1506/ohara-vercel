@@ -132,7 +132,7 @@ export function crearMundo(stage) {
     for (const r of rayos) { if (r.vida <= 0) continue; if ((r.vida -= dt) <= 0) { r.filo.visible = r.alma.visible = false; continue; } if ((r.otra -= dt) <= 0) { r.otra = 0.05; const L = r.a.distanceTo(r.b); r.pts.forEach((p, i) => { p.lerpVectors(r.a, r.b, i / (PT - 1)); const q = i === 0 || i === PT - 1 ? 0 : r.quiebra * Math.min(1.3, L * 0.4); p.x += azar(q); p.y += azar(q * 0.5); p.z += azar(q * 0.4); }); } const z = Math.min(1, (r.vida / r.todo) * 1.8); trazo(r.filo, r.pts, r.grosor * 2 * z); trazo(r.alma, r.pts, r.grosor * 0.85 * z); }
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.espera -= dt) > 0) continue; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const z = 1 - u.vida / u.todo; q.scale.setScalar(u.de + (u.a - u.de) * (1 - (1 - z) ** 3)); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (z < 0.5 ? 1 : 1 - (z - 0.5) / 0.5); if (u.v) q.position.addScaledVector(u.v, dt); }
   }
-  return { mueve, arca, marco, lona, tela, cortina, truena, rayo, humo, dibujo, naipe, rayosSol, trono, baston, est,
+  return { dibujos: arte, mueve, arca, marco, lona, tela, cortina, truena, rayo, humo, dibujo, naipe, rayosSol, trono, baston, est,
     /** La carta completa (una imagen ya lista) o null para guardarla. */
     carta(img) { caraCarta.map?.dispose(); caraCarta.map = null; if (img) { const q = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }); q.getContext("2d").drawImage(img, 0, 0); const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; caraCarta.map = t; } caraCarta.needsUpdate = true; } };
 }

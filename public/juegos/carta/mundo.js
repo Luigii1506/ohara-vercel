@@ -229,7 +229,7 @@ export function crearMundo(stage, R) {
     if (r === null) { for (const g of quitados) g.visible = true; quitados.clear(); return; } const cerca = (g) => Math.hypot(g.position.x, g.position.z) < r;
     for (const g of [...[...hoyos, ...asomadas.values()].map((o) => o.g).filter(cerca), ...[cofre, haz, manos].filter(cerca).flatMap((g) => g.children)]) if (g.visible) { g.visible = false; quitados.add(g); } // del cofre solo lo de adentro: `cofre.visible` dice si ya salió
   }
-  return { mueve, despeja, escena, dibujo, humo, onda, chapuzon, tierra, hoyo, hoyos, bombas, limpia, cofre, tapa, haz, carta, trono, zona: ponZona, contorno, toon, pon, repica: () => (repique = 1), /** 0 día · 1 atardecer · 2 noche */ hora: (h, ya) => { meta = h; if (ya) hora = h; }, get esDeNoche() { return hora > 1.5; }, DIBUJOS };
+  return { dibujos: DIBUJOS, mueve, despeja, escena, dibujo, humo, onda, chapuzon, tierra, hoyo, hoyos, bombas, limpia, cofre, tapa, haz, carta, trono, zona: ponZona, contorno, toon, pon, repica: () => (repique = 1), /** 0 día · 1 atardecer · 2 noche */ hora: (h, ya) => { meta = h; if (ya) hora = h; }, get esDeNoche() { return hora > 1.5; }, DIBUJOS };
 }
 
 /** La pala de cada quien: mango de madera, hoja de metal y agarradera de su color. El origen es donde la agarra; la hoja va hacia abajo (−y). */

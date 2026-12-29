@@ -269,7 +269,7 @@ async function demo() {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); mundo = crearMundo(stage); lienzo = crearLienzo(mundo.lona, () => mundo.truena(0.8)); lienzo.limpia(); cartas = crearCartas((u) => `/api/juegos/mantra/${u}`); c.listo(stage.renderer);
     enel = c.crear({ color: COLORES[0], ropa: TRAJES.enel.ropa }); await enel.lista; enel.cara("cat"); scene.add(enel.root); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
-    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) await demo(); else estado(room); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
+    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) await demo(); else estado(room); await stage.calienta(crew, [enel, ...guys], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__mantra = { get room() { return room; }, get guys() { return guys; }, stage, toco, get mundo() { return mundo; }, get enel() { return enel; }, get cartas() { return cartas; } };

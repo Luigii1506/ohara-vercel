@@ -759,9 +759,15 @@ Dueño 2026-12-29: «una sección de rankings con el historial de las partidas, 
 el ranking de compras (Rey / Yonko): aquí se cuenta lo que se JUEGA.
 
 - **Es una pestaña de /juegos, nunca otra página**: tener /juegos abierta es estar en la Sala. Viendo el ranking, su mesa se abre igual.
-  `?ver=ranking&juego=domino` se puede compartir; `/juegos/ranking` redirige ahí.
-- **Quién gana más · Récords · Partidas**, de un juego o de todos, desde siempre / esta semana (lunes, hora de la tienda) / último live. Tocar a alguien =
-  su ficha (juego por juego, a quien más le gana, quien más le gana, sus partidas).
+  `?ver=ranking&juego=domino&parte=records` se puede compartir; `/juegos/ranking` redirige ahí.
+- **Ganadores · Récords · Sacrificios · Partidas**, de un juego o de todos, desde siempre / esta semana (lunes, hora de la tienda) / último live. Tocar a
+  alguien = su ficha (juego por juego, a quien más le gana, quien más le gana, a quién se llevó, quién se lo llevó, sus partidas).
+- **Cómo se ve** (dueño 2026-12-29: «mucho más hermoso, profesional»): se elige el juego por su portada; lo principal va en una tarjeta azul marino con la imagen a un lado
+  (`Stage`): el podio con sus escalones (oro, plata, bronce; empatados = la misma altura) y debajo la tabla. A quien ya entró se le dice cuánto le falta para el
+  que sigue. Los nombres largos se parten en «_» o «.», nunca a media palabra (`At`). Piezas en `components/juegos/ranking/parts.tsx`.
+- **Sacrificios** (dueño 2026-12-29: «quién más ha sacrificado, a quién han sacrificado y quién a quién»): el más kamikaze, a quien más se llevan, las dos listas y
+  cada pareja con sus veces (`boomsOf`). Se guardan desde el 28 dic 2026 a las 11:35 pm (hora de la tienda); los de salas privadas no cuentan. Los juegos sin Kamikaze no traen
+  esa pestaña (`hasKamikaze`). La imagen es una escena real del juego (`public/juegos/motor/sacrificio.webp`).
 - **Cómo se ordena** (`lib/chests/ranking.ts`, puro): los de mesa por partidas GANADAS (luego, quien necesitó menos); una mesa con una sola persona no
   cuenta; en los de parejas ganan los dos. Tren y cofres, por su mejor marca. «Mejor marca» solo donde el marcador dice qué tan bien jugaste
   (`hasMark`): los que son a tantas rondas siempre acaban en 2 o 3 y ahí el récord es la racha. **Un juego nuevo con puntos se agrega a `MARKS`.**

@@ -235,7 +235,7 @@ export default function LiveCountersManager({
       <div
         className={
           isDesktop
-            ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+            ? "grid grid-cols-[repeat(auto-fill,minmax(max(min(100%,220px),22%),1fr))] gap-3"
             : "grid grid-cols-1 gap-3 min-[480px]:grid-cols-2"
         }
       >

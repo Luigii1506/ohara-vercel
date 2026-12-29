@@ -690,6 +690,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Una ficha = una partida, siempre** (dueño 2026-12-28: «si la ficha se gastó, que no aparezca en la siguiente mesa… si mando a alguien sin ficha debería de obtenerla»), también
   para quien pone a mano: si no tiene, al ponerlo se le da UNA ficha de verdad (`giveByHand`, da Berries); al jugarla sale de las mesas y, si le queda otra, vuelve en
   su orden, sin quedar fijo. Quitarlo antes (✕ o «Deshacer») se la lleva (`takeByHand`). Con una sola ficha no puede estar en dos mesas: ponerlo en otra lo pasa.
+- **Dar fichas** (dueño 2026-12-29: «poder agregar fichas a cualquier usuario y la conserve»; botón en Sala → «Fila de juegos», `GiveDrawer`): a una o varias personas, 1 · 2 · 3 · 5 · 10 a
+  cada quien, aunque nunca hayan comprado ni estén adentro. Son suyas 30 días y sacarlas de una mesa o cerrar la sala NO se las quita (la que se da al ponerlo en una mesa sí se va: `mano:`).
+  «Deshacer» = `ficha_take { ids }` (`takeBackFichas`: también si la sala ya los sentó; la que ya se está jugando no).
 - **Dos filas**: Despacho (la de siempre) y la de juegos (`salaLine` en `lib/chests/sala.ts`): quien tiene fichas, en el mismo orden (Rey → Yonko → VIP →
   quien compró primero, o donde lo acomodaste); quien ya jugó hoy va detrás, y con varias fichas = una vez y otra después de los demás. Lo que mueva la fila
   de compras debe llamar a `queueChanged`.
@@ -736,7 +739,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   `syncRoom` la pone al día y solo escribe si cambió. Lo del overlay va UNO POR UNO (`onStream`): dos cambios a la vez se borran.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.
-- **En Studio**: En vivo → columna **Despacho | Sala** (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 4 pestañas: **Sala** (lo
+- **En Studio**: En vivo → columna **Sala**, junto a Despacho (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 4 pestañas: **Sala** (lo
   mismo en grande) · **Juegos** (`/studio/juegos/todos?juego=&ver=`: cada juego con Reglas, Resultados, Premios, En el stream, Probar con teléfonos o Links) ·
   **Personas** (fichas, vencimiento, qué pasó con cada una, − / +) · **Sacrificios** (el récord). Tocar a alguien = `PersonDrawer`: juego rápido, cambiarlo o quitarlo de su mesa.
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
@@ -1612,7 +1615,11 @@ las 10 páginas sueltas en /admin eran confusas.
   **Precio de la carta: Market | Median** (dueño 2026-12-22; `lib/live-overlay/price.ts`): vale para Live Desk → Cartas, el escáner (pedal, «Mostrar», ¡HIT!) y su etiqueta. Se guarda en el navegador (`localStorage["ohara-overlay-price"]`, Median por defecto; las pestañas se enteran al instante). La carta lleva `marketPrice` y `medianPrice` y `price` = el elegido (si falta, el otro); cambiarlo con una carta en pantalla la vuelve a mandar (las del pedal con `hideAt` no). Productos sellados: solo Market.
 - **En vivo en una pantalla** (`components/studio/StudioLiveClient.tsx`):
   - En escritorio la mesa de control (`LiveDeskClient embedded`) va al centro con 5 pestañas limpias: **Cartas** (carga directa ordenada como `/card-list` + selector de set + filtros), **Encuestas** (compositor rápido + chips 1-clic + historial plegable), **Contadores**, **Juegos** (`Duelo 1vs1` y `Break de colores`) y **Efectos** (efectos en pantalla, sonidos rápidos y clips propios).
-  - Al lado va el riel colapsable con dos pestañas: **Despacho** (`LiveQueueRail` en `LiveStreamClient.tsx`: la fila de compras, con el chat bajo demanda desde «Chat») | **Sala** (`SalaPanel`: mesas y juegos, ver La Sala). En cada una sale una tira con lo importante de la otra.
+  - Al lado van **Despacho y Sala, las dos a la vez** (dueño 2026-12-29: «las dos columnas visibles… aunque la otra zona se haga más pequeña»), del mismo ancho: Despacho (`LiveQueueRail` en `LiveStreamClient.tsx`: la fila de
+    compras, con el chat bajo demanda desde «Chat») y Sala (`SalaPanel`: mesas y juegos, ver La Sala). Cada una se oculta por su cuenta y regresa con su botón en la barra de la mesa de control
+    (`localStorage["ohara-studio-live-hidden"]`); si una está oculta, la otra enseña una tira con lo importante de ella.
+  - La mesa de control queda angosta (~400 px en una laptop de 1280): sus paneles se acomodan a SU ancho, no al de la pantalla (`auto-fit` / `@container`, nunca `lg:` / `xl:`), y las pestañas que no caben salen solo con
+    su ícono. No poner `container-type` en algo que tenga cajones o menús adentro.
   - En celular y tablet, selector simple: **Despacho** · **Sala** · **En pantalla**. Las partes quedan montadas.
   - La sección es «immersive»: encabezado compacto (la barra lateral NO se colapsa sola: abierta o colapsada la decide el dueño y se recuerda en `localStorage["ohara-studio-sidebar-collapsed"]`, dueño 2026-12-20) y en celular hay menú ⋯ en vez de barra de abajo,
     porque la mesa trae la suya.

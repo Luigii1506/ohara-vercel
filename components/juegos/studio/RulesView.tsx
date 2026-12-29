@@ -279,6 +279,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que cae antes que tú; en la última arena valen doble. <b className="font-semibold text-st-text">Quien cae mira</b> hasta que empieza la siguiente arena, donde regresan todos, también los del kamikaze. <b className="font-semibold text-st-text">Si los últimos caen juntos:</b> cuenta como último quien estaba más cerca de llegar. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> una arena más solo para ellos.
                   </p>
                 </>
+              ) : game === "libro" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas paradas en un libro gigante abierto, en la biblioteca de Mont-d&apos;Or. Las páginas se les caen encima y solo se salva quien está donde la página trae un hoyo (sol, luna o estrella). Lo de arriba de la página cae adelante y lo de abajo cae atrás. Los dibujos parecen hoyos, pero no lo son. Al principio hay 3 hoyos, luego 2 y al final uno solo, y cada página cae más rápido. Solo se camina, y caminando contra alguien lo empujas. Son 3 libros, unos 3 minutos en total.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que queda atrapada antes que tú; en el último libro valen doble. A quienes atrapa la misma página les cuenta igual. <b className="font-semibold text-st-text">Quien queda atrapado mira</b> hasta el siguiente libro, donde regresan todos, también los del kamikaze. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> un libro más solo para ellos.
+                  </p>
+                </>
               ) : game === "caceria" ? (
                 <>
                   {start}

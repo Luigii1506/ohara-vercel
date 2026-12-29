@@ -274,6 +274,34 @@ export const PIEZAS = [
       const w = 0.5, m = []; for (let i = 0; i <= 14; i++) { const u = -1 + i / 7; m.push([u * w, -0.24 + 0.13 * u * u]); } for (let i = 14; i >= 0; i--) { const u = -1 + i / 7; m.push([u * w, -0.82 + 0.7 * u * u]); } path(m); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = ink; g.lineWidth = 8; g.stroke(); g.save(); path(m); g.closePath(); g.clip(); path([[-0.6, -0.5], [0.6, -0.5]]); g.lineWidth = 5; g.stroke(); for (let i = -3; i <= 3; i++) { path([[i * 0.12, -0.1], [i * 0.12, -0.8]]); g.stroke(); } g.restore();
     },
   },
+  // Boa Hancock
+  { id: "pelo_boa", ranura: "pelo", es: "Pelo negro de princesa", en: "Long black princess hair", tipo: "codigo", partes: [{ id: "boa_pelo", hueso: "head" }, { id: "boa_melena", hueso: "chest" }] },
+  { id: "boa_aretes", ranura: "orejas", es: "Aretes de serpiente", en: "Snake earrings", tipo: "codigo", hueso: "head" },
+  { id: "boa_blusa", ranura: "torso", es: "Blusa de emperatriz", en: "Empress blouse", tipo: "codigo", hueso: "chest" },
+  { id: "boa_falda", ranura: "piernas", es: "Falda larga con serpiente", en: "Long skirt with snake belt", tipo: "codigo", hueso: "spine" },
+  P("boa_capa", "abrigo", "Capa blanca de Shichibukai", "White Warlord cape", { malla: "garp_capa", tono: "#ffffff" }),
+  P("boa_zapatos", "pies", "Zapatos rojos", "Red shoes", { malla: "zapatos_cafes", tono: "#ff4f78" }),
+  {
+    id: "boa_cara", ranura: "cara", es: "Mirada de emperatriz", en: "Empress gaze", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round";
+      for (const s of [-1, 1]) {
+        if (cara !== "ouch" && cara !== "stars") for (const [a, b] of [[[0.6, 0.2], [0.8, 0.3]], [[0.56, 0.29], [0.72, 0.43]]]) { path([[s * a[0], a[1]], [s * b[0], b[1]]]); g.strokeStyle = ink; g.lineWidth = 7; g.stroke(); }
+        path(cara === "ouch" || cara === "cry" ? [[s * 0.24, 0.5], [s * 0.44, 0.47], [s * 0.64, 0.38]] : [[s * 0.22, 0.38], [s * 0.44, 0.5], [s * 0.68, 0.5]]); g.strokeStyle = "#2a2342"; g.lineWidth = 8; g.stroke();
+        const [x, y] = on(s * 0.6, -0.17); g.beginPath(); g.ellipse(x, y, 14, 8, 0, 0, 7); g.fillStyle = "#ff7fa866"; g.fill();
+      }
+    },
+  },
+  // Las Kuja: las que se salvan de su mirada
+  { id: "pelo_kuja", ranura: "pelo", es: "Pelo castaño corto", en: "Short brown hair", tipo: "codigo", hueso: "head" },
+  { id: "kuja_tocado", ranura: "cabeza", es: "Tocado de plumas", en: "Feather headband", tipo: "codigo", hueso: "head" },
+  { id: "kuja_falda", ranura: "piernas", es: "Falda de leopardo", en: "Leopard skirt", tipo: "codigo", hueso: "spine" },
+  {
+    id: "flechazo", ranura: "cara", es: "Ojos de corazón", en: "Heart eyes", tipo: "dibujo", // solo con la cara «stars»: así se queda quien la mira
+    dibuja(g, on, cara) {
+      if (cara !== "stars") return; g.lineJoin = "round"; for (const s of [-1, 1]) { const [x, y] = on(s * 0.455, 0.06), r = 38; g.beginPath(); g.moveTo(x, y + r * 1.05); g.bezierCurveTo(x - r * 1.75, y - r * 0.15, x - r * 0.85, y - r * 1.35, x, y - r * 0.45); g.bezierCurveTo(x + r * 0.85, y - r * 1.35, x + r * 1.75, y - r * 0.15, x, y + r * 1.05); g.fillStyle = "#ff3f86"; g.fill(); g.strokeStyle = ink; g.lineWidth = 7; g.stroke(); g.beginPath(); g.ellipse(x - r * 0.48, y - r * 0.4, 5, 7, 0.5, 0, 7); g.fillStyle = "#fff"; g.fill(); }
+    },
+  },
   // Los que saquean (Davy Back)
   { id: "saqueo_panuelo", ranura: "cabeza", es: "Pañoleta de lunares", en: "Polka dot bandana", tipo: "codigo", hueso: "head" },
   { id: "saqueo_parche", ranura: "nariz", es: "Parche", en: "Eye patch", tipo: "codigo", hueso: "head" },
@@ -309,6 +337,8 @@ export const TRAJES = {
   ladron: { es: "Ladrón de Wano", en: "Wano thief", ropa: ["ladron_panuelo", "luffy_chaleco", "luffy_cicatriz", "faja_amarilla", "zoro_pantalon", "luffy_sandalias", "ladron_bulto"] },
   foxy: { es: "Foxy", en: "Foxy", ropa: ["pelo_foxy", "foxy_nariz", "foxy_cara", "buggy_camisa", "foxy_abrigo", "foxy_cuello", "faja_amarilla", "foxy_pantalon", "buggy_zapatos"] },
   saqueador: { es: "Pirata del Davy Back", en: "Davy Back pirate", ropa: ["saqueo_panuelo", "saqueo_parche", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "botas_negras"] },
+  hancock: { es: "Boa Hancock", en: "Boa Hancock", ropa: ["pelo_boa", "boa_cara", "boa_aretes", "boa_blusa", "boa_capa", "boa_falda", "boa_zapatos"] },
+  kuja: { es: "Guerrera Kuja", en: "Kuja warrior", ropa: ["pelo_kuja", "kuja_tocado", "flechazo", "luffy_chaleco", "kuja_falda", "luffy_sandalias"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

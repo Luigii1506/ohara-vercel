@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` (mesas de 2 a 4), `coliseo` | `espadas` | `devuelvela` (1 contra 1) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `hancock` (mesas de 2 a 4), `coliseo` | `espadas` | `devuelvela` (1 contra 1) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · devuelvela = Usopp.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · devuelvela = Usopp · hancock = Boa Hancock.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -795,7 +795,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas y ¡Devuélvela!, que son de dos, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas y ¡Devuélvela!, que son de dos, y La mirada de Hancock, donde ya regresas cada turno, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -1204,6 +1204,24 @@ estirados), **Ohara chan de Foxy** organiza un Davy Back desde su tarima. Los cu
   `saqueo-bot.js` · `saqueo-audio.js`. Trajes `foxy` y `saqueador` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/saqueo/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
 
+### 💘 La mirada de Hancock (`hancock`)
+
+**Uno contra los demás**, mesa de 2 a 4 en vivo (dueño 2026-12-28: pidió juegos de 3 contra 1 partiendo de los que ya funcionan, «no te inventes»; es la mecánica de *Look Away* de Mario
+Party; los demás en `docs/juegos-ideas-4.md`). En Amazon Lily, al atardecer, cada quien es **Hancock** un turno, parada sobre Salome; los otros van de guerreras Kuja con su color en
+sus pedestales. **Quien voltea al mismo lado que Hancock se hace de piedra** y regresa en el turno siguiente. Entrada de 12.5 s: la isla, la verdadera Boa Hancock y una mirada de muestra.
+
+- **Cuatro flechas** (también deslizando o ↑ → ↓ ←). Cada mirada: `abre` = todos ven hacia dónde voltea cada quien, se vale engañar · `tapa` = corazones los cubren y TODAVÍA se puede cambiar ·
+  `gira` = se destapan a la vez. Hancock tiene `TIROS` 5 miradas (los corazones de arriba). Con dos personas cada quien es Hancock dos veces.
+- **Lo tapado NUNCA sale en `view`** (ni si alguien cambió); tu teléfono se acuerda de lo tuyo aunque recargue (`apunte`) y manda `{ p, f: 1 }` al acabarse el tiempo; la sala espera hasta `ESPERA` 900 ms.
+  Quien no tocó nada se queda viendo de frente = piedra; si era Hancock, no le atina a nadie.
+- Gana quien hizo más estatuas; si empatan, quien usó menos miradas; si siguen igual en primer lugar, **desempate**: manda la verdadera Hancock (voltea al azar) y gana el último de pie.
+- Reglas en Studio: solo Dificultad (`NIVEL`: cuánto se ve y cuánto va tapado). ~2:45 en Fácil, ~2:20 en Normal, ~2:00 en Difícil y ~1:50 en Extremo con 4 personas (simulado). **Sin Kamikaze**
+  (`hasKamikaze`).
+- `hancock-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-hancock.mjs [--sim]`) · `hancock.js` = control, gente, cámara, podio · `mundo.js` = isla, corazón de serpientes, Salome, público, velos y la piedra
+  (`petrea` = la sube de los pies a la cabeza en los materiales de esa persona), todo en código · `hancock-audio.js`. Trajes `hancock` y `kuja` en `motor/ropa.js`. Cada lugar trae sus DOS muñecas ya cargadas
+  (Kuja y Hancock): nada se viste a media partida. En el podio, los demás son estatuas.
+- Probar: `/juegos/hancock/index.html#prueba=1&d=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1218,7 +1236,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

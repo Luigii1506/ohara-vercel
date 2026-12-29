@@ -198,6 +198,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien tenga más tesoro en su barco:</b> el marcador es el resultado; lo que traigas cargando no cuenta. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan a su barco en unos segundos con todo su tesoro. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> cae una corona solo para ellos y el primero que la lleve a su barco gana. Si nadie la lleva, gana quien juntó su tesoro primero.
                   </p>
                 </>
+              ) : game === "hancock" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Por turnos, uno es Hancock contra los demás. Todos escogen hacia dónde voltear: arriba, abajo, izquierda o derecha. Primero se ve lo que hace cada quien (se vale engañar), luego se tapan y todavía pueden cambiar. Quien voltee hacia el mismo lado que Hancock se hace de piedra. Ella tiene 5 miradas para hacer de piedra a todos y luego le toca a otro. Con 4 personas dura unos 2 minutos y medio.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien haga más estatuas</b> cuando le toque ser Hancock; si empatan, quien usó menos miradas. <b className="font-semibold text-st-text">Si siguen empatados en primer lugar:</b> la verdadera Hancock voltea al azar y gana quien no se haga de piedra. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los de piedra regresan en el siguiente turno. Quien no toca nada cuenta como piedra. Con 2 personas, cada quien es Hancock dos veces. No tiene kamikaze.
+                  </p>
+                </>
               ) : game === "caceria" ? (
                 <>
                   {start}

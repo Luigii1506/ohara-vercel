@@ -9,8 +9,8 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "coliseo" | "espadas" | "devuelvela" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "hancock" | "coliseo" | "espadas" | "devuelvela" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "hancock" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number } }> = {
@@ -110,6 +110,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} de tesoro`, en: `${n.toLocaleString("en-US")} treasure` }),
     table: { min: 2, max: 4 },
   },
+  hancock: {
+    name: { es: "La mirada de Hancock", en: "Hancock's Gaze" },
+    hint: { es: "Uno es Hancock y los demás se salvan: si volteas hacia el mismo lado que ella, te hace de piedra. Engaña y cambia a escondidas. A todos les toca ser Hancock.", en: "One player is Hancock and the rest must escape: look the same way as her and you turn to stone. Bluff and switch in secret. Everyone gets to be Hancock." },
+    goal: { es: "Se juega entre 4 personas del live en Amazon Lily, 3 contra 1. Gana quien haga más estatuas cuando le toque ser Hancock.", en: "Four people from the live play on Amazon Lily, 3 against 1. Whoever makes the most statues as Hancock wins." },
+    cover: "/juegos/hancock/portada.webp",
+    score: (n) => ({ es: n === 1 ? "1 estatua" : `${n} estatuas`, en: n === 1 ? "1 statue" : `${n} statues` }),
+    table: { min: 2, max: 4 },
+  },
   coliseo: {
     name: { es: "Duelo en el Coliseo", en: "Colosseum Duel" },
     hint: { es: "Piedra, papel o tijera en el Coliseo Corrida. Primero todos ven tu mano: ¡engaña! Luego se cubre de haki y todavía puedes cambiar en secreto.", en: "Rock, paper, scissors at the Corrida Colosseum. First everyone sees your hand: bluff! Then haki covers it and you can still switch in secret." },
@@ -165,7 +173,7 @@ export const sizesOf = (game: GameKey) => {
 export type GameBerries = Record<GameKey, number[]>;
 export const MAX_BERRIES = 1000;
 const BY_PLACE = [50, 25, 15, 10];
-const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], tren: [50], cofres: [10, 50] };
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, hancock: BY_PLACE, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
 const readAmounts = (game: GameKey, raw: unknown) =>
@@ -177,7 +185,7 @@ export function readBerries(raw: unknown): GameBerries {
   const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const saved = all.v === BERRIES_V ? all : {};
   const read = (game: GameKey) => readAmounts(game, saved[game]);
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), hancock: read("hancock"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
 export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
@@ -276,6 +284,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Isla más grande y Foxy dispara su rayo lento a donde estás parado (avisa con un círculo)." },
     { value: 4, label: "Extremo", hint: "Robar es rapidísimo, hay rayos de Foxy y cruzan animales que te tumban." },
   ],
+  hancock: [
+    { value: 1, label: "Fácil", hint: "3.6 segundos para engañar a la vista y 1.5 tapados. Con calma." },
+    { value: 2, label: "Normal", hint: "2.6 segundos a la vista y 1.1 tapados." },
+    { value: 3, label: "Difícil", hint: "Miradas cortas: 1.9 segundos a la vista y menos de 1 tapado." },
+    { value: 4, label: "Extremo", hint: "Miradas cortísimas, y cada una más rápida que la anterior." },
+  ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
     { value: 2, label: "Normal", hint: "5 segundos para elegir a la vista y 3 tapados." },
@@ -302,7 +316,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, coliseo: 2, espadas: 2, devuelvela: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, hancock: 2, coliseo: 2, espadas: 2, devuelvela: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -440,9 +454,9 @@ export type DiceOptions = {
  */
 export type Kamikaze = { on: boolean; sec: number };
 export type TableGameKey = Exclude<GameKey, "tren" | "cofres">;
-/** Los que tienen kamikaze: pide más de 2 en pie, así que en un 1 contra 1 no existe. */
-export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas" | "devuelvela">;
-export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2;
+/** Los que tienen kamikaze: pide más de 2 en pie, así que en un 1 contra 1 no existe. En «La mirada de Hancock» tampoco: explotar rompería el 3 contra 1. */
+export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas" | "devuelvela" | "hancock">;
+export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2 && game !== "hancock";
 /** Dominó dura 10 segundos: a los 5, y nunca después de los 9. El puente también empieza en 5, pero dura más y se puede subir. */
 export const kamikazeMax = (game: KamikazeGame) => (game === "domino" ? 9 : 60);
 const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
@@ -494,6 +508,7 @@ export function readOptions(raw: unknown): GameOptions {
     kaido: isLevelOf("kaido", saved.kaido) ? saved.kaido : DEFAULT_LEVELS.kaido,
     caceria: isLevelOf("caceria", saved.caceria) ? saved.caceria : DEFAULT_LEVELS.caceria,
     saqueo: isLevelOf("saqueo", saved.saqueo) ? saved.saqueo : DEFAULT_LEVELS.saqueo,
+    hancock: isLevelOf("hancock", saved.hancock) ? saved.hancock : DEFAULT_LEVELS.hancock,
     coliseo: isLevelOf("coliseo", saved.coliseo) ? saved.coliseo : DEFAULT_LEVELS.coliseo,
     espadas: isLevelOf("espadas", saved.espadas) ? saved.espadas : DEFAULT_LEVELS.espadas,
     devuelvela: isLevelOf("devuelvela", saved.devuelvela) ? saved.devuelvela : DEFAULT_LEVELS.devuelvela,

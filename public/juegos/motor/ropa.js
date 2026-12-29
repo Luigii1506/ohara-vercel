@@ -332,6 +332,11 @@ export const PIEZAS = [
   { id: "samurai_kasa", ranura: "cabeza", es: "Sombrero de samurái", en: "Samurai hat", tipo: "codigo", hueso: "head" },
   { id: "pelo_samurai", ranura: "pelo", es: "Pelo negro con colita", en: "Black hair with ponytail", tipo: "codigo", hueso: "head" },
   P("samurai_haori", "abrigo", "Chaqueta de samurái", "Samurai jacket", { malla: "garp_capa", tono: "jugador" }),
+  // Discípulos de Kung-Fu de los dugongos (La estampida): la cinta y la chaqueta son del color de quien juega
+  { id: "discipulo_cinta", ranura: "cabeza", es: "Gorra y cinta de Kung-Fu", en: "Kung Fu cap and headband", tipo: "codigo", hueso: "head" },
+  { id: "pelo_discipulo", ranura: "pelo", es: "Pelo negro cortito", en: "Short black hair", tipo: "codigo", hueso: "head" },
+  P("discipulo_faja", "cintura", "Cinta negra", "Black belt", { malla: "faja_amarilla", tono: "#3a3344" }),
+  P("discipulo_pantalon", "piernas", "Pantalón de Kung-Fu", "Kung Fu pants", { malla: "buggy_pantalon", tono: "#fff1d6" }),
   // Crocodile
   { id: "pelo_croc", ranura: "pelo", es: "Pelo negro hacia atrás", en: "Slicked-back black hair", tipo: "codigo", hueso: "head" },
   { id: "croc_puro", ranura: "nariz", es: "Puro", en: "Cigar", tipo: "codigo", hueso: "head" },
@@ -529,6 +534,7 @@ export const TRAJES = {
   franky: { es: "Franky", en: "Franky", ropa: ["pelo_franky", "franky_lentes", "franky_nariz", "franky_cara", "franky_cadena", "luffy_chaleco", "franky_brazos", "franky_short", "luffy_sandalias"] },
   lucci: { es: "Rob Lucci", en: "Rob Lucci", ropa: ["pelo_lucci", "lucci_sombrero", "lucci_cara", "garp_traje", "lucci_saco", "lucci_corbata", "lucci_hattori", "lucci_pantalon", "botas_negras"] },
   spandam: { es: "Spandam", en: "Spandam", ropa: ["pelo_spandam", "spandam_mascara", "garp_traje", "spandam_saco", "garp_cinturon", "spandam_pantalon", "botas_negras"] },
+  discipulo: { es: "Discípulo de los dugongos", en: "Kung Fu Dugong disciple", ropa: ["pelo_discipulo", "discipulo_cinta", "samurai_haori", "discipulo_faja", "discipulo_pantalon", "luffy_sandalias"] },
   novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
   mr2: { es: "Mr. 2 Bon Clay", en: "Mr. 2 Bon Clay", ropa: ["pelo_mr2", "mr2_cara", "buggy_camisa", "mr2_abrigo", "mr2_cisnes", "mr2_tutu", "mr2_zapatillas"] }, // con la camisa en celeste (color #59bdea)

@@ -31,7 +31,7 @@ uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrl
 
 Del sacrificio (todos los juegos): `node prueba-sacrificio-reglas.mjs` (solo reglas, sin sala; también juega «a lo loco» con pausas) y
 `node prueba-sacrificio.mjs` (5 juegos a la vez, con 4 y con 3 personas).
-Del puente: `node prueba-puente.mjs` (solo reglas, sin sala). De Kaido dormido: `node prueba-kaido.mjs` (igual). De Cacería en Thriller Bark: `node prueba-caceria.mjs` (igual). De Davy Back: `node prueba-saqueo.mjs` (igual). De La foto de SE BUSCA: `node prueba-foto.mjs [partidas]` (igual; tarda, con 150 basta). De La mirada de Hancock: `node prueba-hancock.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De La trampa de colores: `node prueba-colores.mjs` (igual). De La plaga: `node prueba-plaga.mjs` (igual). De Las manotas de Robin: `node prueba-manotas.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es).
+Del puente: `node prueba-puente.mjs` (solo reglas, sin sala). De Kaido dormido: `node prueba-kaido.mjs` (igual). De Cacería en Thriller Bark: `node prueba-caceria.mjs` (igual). De Davy Back: `node prueba-saqueo.mjs` (igual). De La foto de SE BUSCA: `node prueba-foto.mjs [partidas]` (igual; tarda, con 150 basta). De La mirada de Hancock: `node prueba-hancock.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De La trampa de colores: `node prueba-colores.mjs` (igual). De La plaga: `node prueba-plaga.mjs` (igual). De Las manotas de Robin: `node prueba-manotas.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De El corte de Sanji: `node prueba-corte.mjs` (igual).
 
 ## Quién manda
 
@@ -58,7 +58,7 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
 2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
    El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =
    `sacri.hora(real())`, `sacri.activo()` cuenta como pausa y `sacri.pinta(dt)` antes de `stage.pintar(dt)` (ver `cuerda/cuerda.js`). En la
-   sala lo pone `mesa()` en `GAMES`. Si existe y a los cuántos segundos: `options.sac` (Studio → Reglas → Kamikaze). Un juego de 2 va sin sacrificio (`coliseo`, `espadas`, `devuelvela`, `manotas`: `R` = sus reglas tal cual). Pide que cada jugador tenga `in`/`out` (o `lives`) y que `resume` siga con 3, 2, 1.
+   sala lo pone `mesa()` en `GAMES`. Si existe y a los cuántos segundos: `options.sac` (Studio → Reglas → Kamikaze). Un juego de 2 va sin sacrificio (`coliseo`, `espadas`, `devuelvela`, `manotas`: `R` = sus reglas tal cual), y uno de equipos también (`corte`: `create` recibe en `options.lugares` el color de cada lugar: 0 y 1 un equipo, 2 y 3 el otro). Pide que cada jugador tenga `in`/`out` (o `lives`) y que `resume` siga con 3, 2, 1.
    El botón de sonido (`#mute`) = `botonera({ T, abrir, efectos })` de `motor/botonera.js` (Música · Efectos · Voz de Ohara).
    Si usa su propio sonido: la música va por `bajaMusica` de `motor/habla.js`. Lo pegado a la orilla de arriba usa `var(--sat, env(safe-area-inset-top))`.
 3. Su nombre y textos, con `table: { min, max }`, en `GAMES` de `lib/chests/rules.ts`.

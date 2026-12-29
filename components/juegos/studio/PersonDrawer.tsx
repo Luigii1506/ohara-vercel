@@ -10,7 +10,7 @@ import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBadge, StudioBanner, StudioButton, StudioIconButton } from "@/components/studio/ui";
 import type { PersonBoard, PersonFicha } from "@/lib/chests/people";
-import { GAMES } from "@/lib/chests/rules";
+import { GAMES, placeText } from "@/lib/chests/rules";
 import { customerHref } from "@/lib/customers/links";
 import { cn } from "@/lib/utils";
 
@@ -263,7 +263,7 @@ function FichaRow({ ficha, busy, onBack }: { ficha: PersonFicha; busy: boolean; 
   const { game, state } = ficha;
   const used = state === "used" && game;
   const title = used ? GAMES[game].name.es : state === "table" || state === "playing" ? `${STATE[state]}${game ? ` · ${GAMES[game].name.es}` : ""}` : state === "used" ? "Usada" : STATE[state];
-  const result = used ? [ficha.place ? `${ficha.place}.º lugar` : "", score(game, ficha.score), ficha.berries ? `+${ficha.berries} ฿` : ""].filter(Boolean).join(" · ") : ficha.expiresAt ? `Vence el ${dayLabel(ficha.expiresAt)}` : "";
+  const result = used ? [ficha.place ? placeText(game, ficha.place).es : "", score(game, ficha.score), ficha.berries ? `+${ficha.berries} ฿` : ""].filter(Boolean).join(" · ") : ficha.expiresAt ? `Vence el ${dayLabel(ficha.expiresAt)}` : "";
   const off = state === "removed" || state === "cancelled" || state === "expired";
   return (
     <li className="flex items-center gap-3 py-2.5 text-[13px]">

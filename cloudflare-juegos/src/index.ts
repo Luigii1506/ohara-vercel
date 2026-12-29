@@ -36,6 +36,7 @@ import * as coliseo from "../../public/juegos/coliseo/coliseo-reglas.js";
 import * as espadas from "../../public/juegos/espadas/espadas-reglas.js";
 import * as devuelvela from "../../public/juegos/devuelvela/devuelvela-reglas.js";
 import * as manotas from "../../public/juegos/manotas/manotas-reglas.js";
+import * as corte from "../../public/juegos/corte/corte-reglas.js";
 import * as carta from "../../public/juegos/carta/carta-reglas.js";
 import * as mantra from "../../public/juegos/mantra/mantra-reglas.js";
 import * as bombas from "../../public/juegos/bombas/bombas-reglas.js";
@@ -78,7 +79,7 @@ interface Rules {
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, hancock: hancock as unknown as Rules }; // los de 1 contra 1 y «La mirada de Hancock» van sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, corte: corte as unknown as Rules, hancock: hancock as unknown as Rules }; // los de 1 contra 1, el de parejas y «La mirada de Hancock» van sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
@@ -482,7 +483,8 @@ export class Mesa {
       room.status = "playing";
       const here = this.here();
       room.played = Object.fromEntries(room.seats.flatMap((s, i) => (here[i] ? [[s.k, true as const]] : [])));
-      this.state = this.rules.create(room.seats.length, room.seed, Date.now(), room.options);
+      // `lugares` = el lugar que cada quien tenía en la mesa: en los de parejas dice con quién va.
+      this.state = this.rules.create(room.seats.length, room.seed, Date.now(), { ...(room.options as object | undefined), lugares: room.seats.map((s) => s.color) });
       await this.save();
       await this.schedule();
     } else if (answer.final || ++room.tries >= 4) {

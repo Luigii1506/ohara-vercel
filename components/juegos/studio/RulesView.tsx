@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -299,6 +299,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien coma más bocados:</b> el número que se ve es el que cuenta. En los últimos 12 segundos se tapan los de los demás y al final se descubren uno por uno. <b className="font-semibold text-st-text">Para comentar:</b> al final se dice quién robó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y una campana cuida su plato mientras. <b className="font-semibold text-st-text">Si empatan:</b> gana quien robó menos y, si también es igual, quien llegó primero a ese número.
                   </p>
                 </>
+              ) : game === "kizaru" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Uno es Kizaru contra todos los demás, de 1 a 8. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde. Los demás corren hacia él de sombra en sombra, porque detrás de un refugio la luz no les hace nada, pero los refugios se rompen. A los 3 rayos tiene que recargar (contra 5 o más personas trae de 4 a 6): ese es el momento de correr. Con la barrida se adelantan, o sacan a alguien de su escondite. Dura 90 segundos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Lo derrotan con 5 patadas</b> (con 3 personas corriendo, 4; con 2, 3; con una, 2). El primero que llega le da la patada, él suelta un destello y todos vuelven a la salida. <b className="font-semibold text-st-text">Gana quien dio más patadas;</b> con las mismas, quien llegó primero a ese número. Si Kizaru aguanta los 90 segundos, gana él. <b className="font-semibold text-st-text">Nadie queda fuera:</b> a quien le da la luz sale volando y regresa a la salida. Tumbar a alguien no da puntos: es para quitarlo de adelante.
+                  </p>
+                </>
               ) : game === "libro" ? (
                 <>
                   {start}
@@ -517,7 +527,7 @@ export function RulesView({ game }: { game: GameKey }) {
             <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{isTableGame(game) ? `${isTeamGame(game) ? "Tu pareja y los otros dos juegan solos" : `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}`}. No guarda nada.` : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? `${isTeamGame(game) ? "Tu pareja y los otros dos juegan solos" : isBossGame(game) ? `Tú eres ${bossName(game)} contra cinco que juegan solos` : `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}`}. No guarda nada.` : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>

@@ -6,7 +6,7 @@ import { ensurePerson, personHint, personTitle, useFindPeople, type FoundPerson 
 import { Avatar } from "@/components/live-stream/ui";
 import { StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
-import { SEAT_COLORS, testName } from "@/lib/chests/rules";
+import { seatColor, testName } from "@/lib/chests/rules";
 
 export type NameTarget = { tableId: number; color: number; name: string };
 
@@ -44,7 +44,7 @@ export function NameDrawer({ target, busy, onClose, onPick }: { target: NameTarg
         <div className="flex items-start justify-between gap-3 px-5">
           <div className="flex min-w-0 flex-col">
             <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-st-ink">
-              <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[seat?.color ?? 0] }} />
+              <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: seatColor(seat ?? { color: 0 }) }} />
               <span className="truncate">¿Quién es {seat ? testName(seat.color) : ""}?</span>
             </h2>
             <p className="text-[13px] text-st-subtle">Solo cambia el nombre y la foto. Su link es el mismo.</p>

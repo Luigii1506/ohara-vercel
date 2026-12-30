@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Loader2, Plus, X } from "lucide-react";
+import { Check, Crown, Loader2, Plus, X } from "lucide-react";
 import { ensurePerson, personHint, personTitle, useFindPeople } from "@/components/customers/useFindPeople";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { GameRules, Group, type Rules } from "@/components/juegos/GameRules";
@@ -9,7 +9,7 @@ import { Avatar } from "@/components/juegos/NameEntry";
 import type { GuestRoomState } from "@/components/juegos/invita/useGuestRoom";
 import { Button, Chip, ResponsiveModal, SearchField } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAME_KEYS, GAMES, isTableGame, levelOf, type GameKey, type GameOptions } from "@/lib/chests/rules";
+import { GAME_KEYS, GAMES, bossName, isBossGame, isTableGame, levelOf, type GameKey, type GameOptions } from "@/lib/chests/rules";
 
 /** Alguien elegido. `customerId: null` = solo ha entrado al live: su ficha se crea al invitarlo. */
 type Pick = { key: string; customerId: number | null; name: string; label: string; avatarUrl: string | null };
@@ -33,6 +33,8 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
   const [picked, setPicked] = useState<Pick[]>([]);
   const [playing, setPlaying] = useState(true);
   const [bots, setBots] = useState(0);
+  /** Uno contra todos: a quién escogió de jefe («yo» = el admin); null = como estaba. */
+  const [chief, setChief] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -48,6 +50,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     setPicked((room?.seats ?? []).filter((s) => !s.me && s.customerId !== null).map((s) => ({ key: `c:${s.customerId}`, customerId: s.customerId, name: s.name, label: s.name, avatarUrl: s.avatarUrl })));
     setPlaying(room && isTableGame(room.game) ? room.plays : true);
     setBots((room?.seats ?? []).filter((s) => s.customerId === null).length);
+    setChief(null);
     setQuery("");
     setError(null);
     // Solo al abrirla: lo que ya eligió no se borra cuando la sala se vuelve a preguntar.
@@ -80,12 +83,17 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
           ? tx(`Este juego es para ${min} o más: invita o pon computadoras`, `This game is for ${min} or more: invite people or add computers`)
           : null;
 
+  const crew = [...(joins && me ? [{ key: "yo", label: tx("Yo", "Me") }] : []), ...picked];
+  const was = room?.game === game ? room?.seats.find((s) => s.boss) : undefined;
+  /** El jefe de ahorita: el que escogió, el que ya lo era (`null` = es una computadora), él mismo o el primero. */
+  const boss = !game || !isBossGame(game) ? undefined : crew.some((p) => p.key === chief) ? chief : was ? (was.me ? "yo" : was.customerId === null ? null : `c:${was.customerId}`) : crew[0]?.key;
+
   const save = async () => {
     setSaving(true);
     try {
       const ids = await Promise.all(picked.map((p) => p.customerId ?? ensurePerson(p)));
       const editing = room && room.status === "WAITING" ? room.id : null;
-      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids] })) onClose();
+      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids], ...(boss ? { boss: boss === "yo" ? me?.customerId : ids[picked.findIndex((p) => p.key === boss)] } : {}) })) onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -209,6 +217,19 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
             )}
           </Group>
         </div>
+        {game && isBossGame(game) && crew.length ? (
+          <Group title={tx(`¿Quién es ${bossName(game)}?`, `Who is ${bossName(game)}?`)}>
+            <div className="flex flex-wrap gap-2">
+              {crew.map((p) => (
+                <Chip key={p.key} active={boss === p.key} aria-pressed={boss === p.key} onClick={() => setChief(p.key)}>
+                  {boss === p.key ? <Crown className="h-4 w-4" aria-hidden /> : null}
+                  {p.label}
+                </Chip>
+              ))}
+            </div>
+            <p className="text-[13px] text-oh-subtle">{tx("Va contra todos los demás, en todas las rondas.", "They play against everyone else, every round.")}</p>
+          </Group>
+        ) : null}
         {spare ? (
           <Group title={tx("Computadoras", "Computers")}>
             <div className="flex flex-wrap gap-2">
@@ -229,7 +250,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
 
 const sizeText = (game: GameKey, tx: (es: string, en: string) => string) => {
   const { table } = GAMES[game];
-  return !table ? tx("Juega solo tu invitado", "Only your guest plays") : table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`);
+  return !table ? tx("Juega solo tu invitado", "Only your guest plays") : table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : table.boss ? tx(`1 contra ${table.min - 1} a ${table.max - 1}`, `1 vs ${table.min - 1} to ${table.max - 1}`) : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`);
 };
 
 function GameOption({ game, onPick }: { game: GameKey; onPick: () => void }) {

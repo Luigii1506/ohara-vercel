@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -471,6 +471,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Cada corte es un punto</b> y gana el primero que junte los de arriba: esconderse no da nada. A quien cortan se desarma y regresa en la siguiente ronda. <b className="font-semibold text-st-text">Para comentar:</b> cuando a alguien le falta un corte, el letrero les avisa a todos; una sola mano puede cortar a varios; y si la ronda se alarga se apagan las luces y hay que quedarse en el reflector.
+                  </p>
+                </>
+              ) : game === "jaula" ? (
+                <>
+                  <Choice label="¿Con cuántos puntos se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {JAULA_POINTS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.jaula.meta === meta}
+                        title={`${meta} puntos`}
+                        hint={meta === 6 ? "Rápida: poco más de un minuto." : meta === 9 ? "La normal: de minuto y medio a 2 minutos." : "Larga: de 2 a 3 minutos. Da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, jaula: { meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la plaza de Dressrosa, todos contra todos. Nadie puede dejar de caminar y <b className="font-semibold">cada quien va dejando un hilo</b>. Solo hay dos botones: izquierda y derecha. Quien toque un hilo, también el suyo, o la jaula, queda fuera de esa ronda.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">3 puntos al último de pie, 2 al segundo y 1 al tercero</b>; el último lugar no gana nada. No hay nada al azar: gana quien maneja mejor y sabe cerrarles el paso a los demás. <b className="font-semibold text-st-text">Para comentar:</b> el letrero dice en el hilo de quién cayó cada uno; por los huecos entre dos agujas doradas sí se puede pasar; y cuando la jaula se empieza a cerrar, ya no hay dónde esconderse.
                   </p>
                 </>
               ) : game === "bombas" ? (

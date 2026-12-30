@@ -208,8 +208,8 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   kizaru: {
     name: { es: "Kizaru dispara", en: "Kizaru Fires" },
-    hint: { es: "Uno es Kizaru y dispara su luz desde lo alto de Sabaody. Los demás avanzan de refugio en refugio, porque en la sombra no les pega, hasta cruzar la línea: cada vez que pasas es 1 punto. Si la luz te da, pierdes una vida; sin vidas, quedas fuera de esa ronda. Con la barrida te adelantas… o sacas a alguien de su escondite.", en: "One player is Kizaru, firing his light from high above Sabaody. The rest move from cover to cover, safe in the shade, until they cross the line: every time you make it is 1 point. Get hit and you lose a life; with none left, you're out for that round. Slide to get ahead… or to knock someone out of their cover." },
-    goal: { es: "Se juega entre 2 y 9 personas del live. Gana quien pase más veces; si hay empate, siguen solo esas personas hasta que una pase primero. Kizaru no compite: solo trata de que nadie pase.", en: "2 to 9 people from the live play. Whoever makes it across the most times wins; if there's a tie, those players keep going until one makes it first. Kizaru doesn't compete: he just tries to stop everyone." },
+    hint: { es: "Uno es Kizaru y dispara su luz desde lo alto de Sabaody. Los demás hacen una carrera hacia él, de refugio en refugio, porque en la sombra no les pega. En cada ronda solo cuentan los tres primeros que cruzan la línea: 3, 2 y 1 puntos. Si la luz te da, vuelves a empezar. Y no te quedes escondido: a media ronda sube el agua por atrás.", en: "One player is Kizaru, firing his light from high above Sabaody. Everyone else races toward him from cover to cover, because it can't hit them in the shade. Each round only the first three across the line count: 3, 2 and 1 points. If the light hits you, you start over. And don't stay hidden: halfway through, the water rises behind you." },
+    goal: { es: "Se juega entre 2 y 9 personas del live. Gana quien junte más puntos; si hay empate, siguen solo esas personas hasta que una pase primero. Kizaru no compite: solo trata de que nadie pase.", en: "2 to 9 people from the live play. Most points wins; if there's a tie, those players keep going until one makes it first. Kizaru doesn't compete: he just tries to stop everyone." },
     cover: "/juegos/kizaru/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "punto" : "puntos"}`, en: `${n} ${n === 1 ? "point" : "points"}` }),
     table: { min: 2, max: 9, boss: "Kizaru" },
@@ -493,8 +493,8 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
   kizaru: [
     { value: 1, label: "Fácil", hint: "Muchísimos refugios y la luz tarda en caer: da tiempo de quitarse." },
     { value: 2, label: "Normal", hint: "Un poco menos refugios y la luz cae más rápido." },
-    { value: 3, label: "Difícil", hint: "Cada vez que recarga, Kizaru se va al otro lado: todas las sombras giran y hay que cambiar de escondite." },
-    { value: 4, label: "Extremo", hint: "Menos refugios, las sombras giran y la luz cae en un parpadeo. Aquí cuesta mucho pasar." },
+    { value: 3, label: "Difícil", hint: "Pocos refugios y la luz cae rápido: hay que escoger bien cuándo correr." },
+    { value: 4, label: "Extremo", hint: "Poquísimos refugios y la luz cae en un parpadeo. Aquí cuesta mucho pasar." },
   ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
@@ -725,13 +725,13 @@ export const LADO = {
 };
 export const hasLado = (game: GameKey): game is "estampida" => game === "estampida";
 /**
- * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): rondas, vidas de cada quien por ronda, rayos antes de recargar y segundos por
+ * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar y segundos por
  * ronda. Los mismos valores que `ESCOGE` en kizaru-reglas.js.
  */
-export const KIZARU_OPTIONS = { rondas: [1, 2, 3, 5], vidas: [1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] } as const;
+export const KIZARU_OPTIONS = { rondas: [1, 2, 3, 5], vidas: [0, 1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] } as const;
 export type KizaruKey = keyof typeof KIZARU_OPTIONS;
 export type KizaruOptions = { [K in KizaruKey]: (typeof KIZARU_OPTIONS)[K][number] };
-const KIZARU_DEFAULT: KizaruOptions = { rondas: 3, vidas: 2, balas: 15, dura: 60 };
+const KIZARU_DEFAULT: KizaruOptions = { rondas: 3, vidas: 0, balas: 15, dura: 60 };
 /** Solo los valores que existen. */
 const readKizaru = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(KIZARU_OPTIONS) as KizaruKey[]).filter((k) => (KIZARU_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<KizaruOptions>;
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
@@ -883,6 +883,8 @@ type Count = {
   quiet?: true;
   /** Qué cambia al moverle. */
   hint?: Text;
+  /** Cómo se dice cuando es 0. */
+  none?: { button: Text; text: Text };
 };
 const THREE = [1, 2, 3] as const;
 const ROUNDS: Count = { own: "gana", values: THREE, label: { es: "Rondas para ganar", en: "Rounds to win" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, race: true };
@@ -901,20 +903,20 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
   manotas: ROUNDS,
   kizaru: [
     { own: "rondas", values: KIZARU_OPTIONS.rondas, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
-    { own: "vidas", values: KIZARU_OPTIONS.vidas, label: { es: "Vidas por ronda", en: "Lives per round" }, one: { es: "vida", en: "life" }, many: { es: "vidas", en: "lives" }, hint: { es: "Las de cada quien que corre. Kizaru no tiene vidas.", en: "For each runner. Kizaru has no lives." } },
+    { own: "vidas", values: KIZARU_OPTIONS.vidas, label: { es: "Vidas por ronda", en: "Lives per round" }, one: { es: "vida", en: "life" }, many: { es: "vidas", en: "lives" }, none: { button: { es: "Sin límite", en: "No limit" }, text: { es: "vidas sin límite", en: "unlimited lives" } }, hint: { es: "Las de cada quien que corre. Sin límite: a quien le da la luz vuelve a empezar las veces que haga falta.", en: "For each runner. No limit: anyone who gets hit just starts over." } },
     { own: "balas", values: KIZARU_OPTIONS.balas, label: { es: "Rayos antes de recargar", en: "Shots before reloading" }, one: { es: "rayo", en: "shot" }, many: { es: "rayos", en: "shots" }, quiet: true },
-    { own: "dura", values: KIZARU_OPTIONS.dura, label: { es: "Segundos por ronda", en: "Seconds per round" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Quien no alcance a pasar queda fuera de esa ronda.", en: "Anyone who hasn't made it by then is out for that round." }, quiet: true },
+    { own: "dura", values: KIZARU_OPTIONS.dura, label: { es: "Segundos por ronda", en: "Seconds per round" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Lo más que dura. Si se llenan los lugares, se acaba antes.", en: "The longest it can last. It ends sooner if all the spots are taken." }, quiet: true },
   ],
 };
 /** Lo que se le puede escoger a un juego: sus botones, cuál está elegido y cómo se dice («a 2 rondas», «6 cartas»). Vacío = siempre dura lo mismo. */
 export function countsOf(game: GameKey, options: GameOptions, lang: keyof Text = "es") {
   return [COUNTS[game] ?? []].flat().map((count) => {
     const value = (options[game as "dice"] as unknown as Record<Count["own"], number>)[count.own];
-    const what = `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
+    const what = !value && count.none ? count.none.text[lang] : `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
     return {
       key: count.own,
       value,
-      options: count.values.map((n) => ({ value: n, label: String(n) })),
+      options: count.values.map((n) => ({ value: n, label: !n && count.none ? count.none.button[lang] : String(n) })),
       label: count.label[lang],
       hint: count.hint?.[lang],
       text: count.quiet ? null : count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what,

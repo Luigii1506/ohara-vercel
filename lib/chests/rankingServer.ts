@@ -7,7 +7,6 @@ import { whoIs } from "@/lib/chests/tables";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { foldName } from "@/lib/customers/names";
 import { optOutKeys } from "@/lib/live-assistant/chat";
-import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { shopWeekStart } from "@/lib/time/shopZone";
 
 /**
@@ -15,12 +14,12 @@ import { shopWeekStart } from "@/lib/time/shopZone";
  * desempates, las mesas de prueba ni las compras canceladas; las salas privadas solo se ven en Studio.
  *
  * Público (/juegos → Ranking): solo el @ de Palmstreet y su foto de Palmstreet o la que subió. Nunca Berries, dinero ni ids. Quien pidió
- * `!olvidame` o no tiene cuenta de Palmstreet (su nombre puede ser el real) no sale en las tablas y en el historial dice «Alguien». La cuenta de la
- * tienda juega, pero no compite.
+ * `!olvidame` o no tiene cuenta de Palmstreet (su nombre puede ser el real) no sale en las tablas y en el historial dice «Alguien». Las del dueño
+ * cuentan como las de cualquiera, aunque no gaste ficha (2026-12-30).
  */
 
 type Row = { id: number; who: number; game: string; score: number; place: number | null; table: number | null; at: Date; live: string | null; tableLevel: number | null; mode: string | null; v: string | null; dif: string | null; ruta: string | null; reflex: number | null; unranked: boolean };
-type Face = { id: number; name: string; avatarUrl: string | null; /** Puede salir con su nombre en público. */ shown: boolean; /** Sale en las tablas. */ ranked: boolean };
+type Face = { id: number; name: string; avatarUrl: string | null; /** Puede salir con su nombre en público. */ shown: boolean };
 
 /** Menos que esto no es reaccionar: es atinarle. */
 const REFLEX_MIN = 150;
@@ -57,7 +56,7 @@ async function read() {
     customers.map((c): [number, Face] => {
       const keys = c.identities.filter((i) => i.key.startsWith("ps:")).map((i) => i.key.slice(3));
       const shown = keys.length > 0 && !keys.some((k) => hidden.has(k));
-      return [c.id, { id: c.id, name: whoIs(c).name, avatarUrl: c.avatarUrl, shown, ranked: !keys.includes(PALMSTREET_SELLER_ID) }];
+      return [c.id, { id: c.id, name: whoIs(c).name, avatarUrl: c.avatarUrl, shown }];
     }),
   );
   return { matches: matchesOf(plays), sacrifices, faces, unranked: new Set(rows.flatMap((r) => (r.unranked ? [r.id] : []))) };
@@ -165,8 +164,8 @@ const inStudio = (data: Data): Show => (id) => {
   const f = data.faces.get(id);
   return { id, name: f?.name ?? "?", avatarUrl: f?.avatarUrl ?? null };
 };
-/** Quién juega y no compite. */
-const skipped = (data: Data, open: boolean) => new Set(Array.from(data.faces.values()).flatMap((f) => (f.ranked && (f.shown || !open) ? [] : [f.id])));
+/** Quién juega y no sale en las tablas públicas. En Studio salen todos. */
+const hiddenIn = (data: Data) => new Set(Array.from(data.faces.values()).flatMap((f) => (f.shown ? [] : [f.id])));
 
 const markOf = (b: NonNullable<Stand["best"]>): RankMark => ({ score: b.score, level: b.level, mode: b.mode, at: iso(b.at) });
 const standOf = ({ place, wins, games, streak, now, best }: Stand): Omit<RankRow, "face"> => ({ place, wins, games, streak, now, best: best && markOf(best) });
@@ -174,7 +173,7 @@ const recordOf = (show: Show, { who, rival, at, play: _play, ...r }: GameRecord)
 
 const PEOPLE = 300;
 const TOP_MARKS = 10;
-function boardOf(data: Data, game: GameKey | null, span: Span, show: Show, skip: Set<number>): RankBoard {
+function boardOf(data: Data, game: GameKey | null, span: Span, show: Show, skip?: Set<number>): RankBoard {
   const all = data.matches.filter(inside(span));
   const booms = data.sacrifices.filter(inside(span));
   const matches = game ? all.filter((m) => m.game === game) : all;
@@ -232,7 +231,7 @@ const TOP_BOOMS = 20;
 const TOP_PAIRS = 60;
 export async function publicRanking(game: string | null, range: string | null): Promise<PublicBoard> {
   const data = await load();
-  const [key, span, show, skip] = [readGame(game), spanOf(readRange(range), data), publicly(data), skipped(data, true)];
+  const [key, span, show, skip] = [readGame(game), spanOf(readRange(range), data), publicly(data), hiddenIn(data)];
   const board = boardOf(data, key, span, show, skip);
   const { total, killers, victims, pairs } = boomsOf(data.sacrifices.filter(inside(span)), key, skip);
   const top = (rows: Times[]) => rows.slice(0, TOP_BOOMS).map(({ who, ...t }) => ({ face: show(who), ...t }));
@@ -263,10 +262,7 @@ export async function publicPlayer(name: string): Promise<RankPlayer | null> {
   const person = byName(data, name);
   if (!person) return null;
   const show = publicly(data);
-  const skip = skipped(data, true);
-  // La cuenta de la tienda no compite, pero su ficha sí se puede ver.
-  skip.delete(person.id);
-  const stats = playerStats(data.matches.filter(inside(ALWAYS)), person.id, skip);
+  const stats = playerStats(data.matches.filter(inside(ALWAYS)), person.id, hiddenIn(data));
   if (!stats.games.length) return null;
   const rival = (r: Rival | null) => r && { face: show(r.who), won: r.won, lost: r.lost };
   const booms = data.sacrifices.filter(inside(ALWAYS));
@@ -285,7 +281,7 @@ const studioSpan = (live: string | null, lives: { id: string }[]): [string, Span
 export async function studioRanking(game: string | null, live: string | null) {
   const [data, { lives }] = await Promise.all([load(KEEP_STUDIO_MS), livesOf(null)]);
   const [chosen, span] = studioSpan(live, lives);
-  const board = boardOf(data, readGame(game), span, inStudio(data), skipped(data, false));
+  const board = boardOf(data, readGame(game), span, inStudio(data));
   // El Dominó guarda cómo tocó cada quien: una marca rara se avisa aquí (nunca se quita sola).
   const marks = board.game === "domino" ? board.marks : [];
   const logs = marks.length ? await prisma.chestPlay.findMany({ where: { id: { in: marks.map((m) => m.play!) } }, select: { id: true, log: true } }) : [];

@@ -60,7 +60,7 @@ const contest = (m: Match) => isTableGame(m.game) && m.plays.filter((p) => p.pla
 export type Mark = { play: number; score: number; level: GameLevel | null; mode: TrenMode | null; at: number };
 export type Stand = { who: number; place: number; wins: number; games: number; /** Las más que ha ganado seguidas. */ streak: number; /** Las que lleva seguidas. */ now: number; best: Mark | null };
 
-/** `skip` = quién juega pero no sale en la tabla (la tienda, quien pidió no salir). */
+/** `skip` = quién juega pero no sale en la tabla (quien pidió no salir, quien no tiene usuario de Palmstreet). */
 export function standings(matches: Match[], game: GameKey | null, skip: ReadonlySet<number> = new Set()): Stand[] {
   const solo = game !== null && !isTableGame(game);
   const all = new Map<number, Stand>();

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
+import { isTableGame } from "@/lib/chests/rules";
 import type { MesaView, SalaBoard } from "@/lib/chests/sala";
 
 /** Lo que se espera a que su propio juego cargue. */
@@ -9,7 +10,7 @@ const LOAD_MS = 25_000;
 const LOOK_MS = 600;
 
 type Act = (body: Record<string, unknown>) => Promise<SalaBoard | true | null>;
-/** El lugar del dueño en una mesa: solo en un juego rápido donde dijo «Yo también juego». */
+/** El lugar del dueño, en la mesa donde dijo que él también juega. */
 export const hostSeat = (table: MesaView) => table.seats.find((s) => s.host) ?? null;
 
 /**
@@ -35,7 +36,12 @@ export function useHostGame(board: SalaBoard | null, act: Act, load: () => Promi
 
   const start = async (table: MesaView) => {
     const me = hostSeat(table);
-    if (!me || me.ready) return void act({ op: "table_start", id: table.id });
+    // Los de una persona no tienen sala: se empieza y luego se abre.
+    if (!me || me.ready || !isTableGame(table.game)) {
+      const now = await act({ op: "table_start", id: table.id });
+      if (me && !me.ready && now && now !== true) now.playing.filter((t) => t.id === table.id).forEach(open);
+      return;
+    }
     setStarting(true);
     setError(null);
     open(table);

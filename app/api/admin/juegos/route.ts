@@ -12,7 +12,7 @@ import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
 import { dayResults, showResults } from "@/lib/chests/results";
-import { changeMesa, closeSala, endMesa, makeBoss, mesaFirst, openSala, prizeFor, putIn, quickGame, quickMe, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { changeMesa, closeSala, endMesa, hostIn, makeBoss, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
@@ -36,7 +36,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     mesa_boss { ref, customerId } (los de uno contra todos: quién va contra todos los demás)
  *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
  *     quick { game, size, level, own, free, people, prizes, boss, me, corro, key } (juego rápido; `boss` = quién es el jefe, `me` = el dueño también juega, `corro` = contra el jefe, `key` = la llave de su teléfono)
- *     quick_me { ref, on, corro, boss, key } (meterse, cambiarse de lado o salirse de uno que espera) | me { key } → con quién juega el dueño | tiebreak { game, people }
+ *     quick_me { ref, on, corro, boss, size, key } (el dueño se mete, se cambia de lado o se sale de cualquier mesa que espera o que sigue) | me { key } → con quién juega el dueño | tiebreak { game, people }
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } → { ids } | ficha_take { customerId } (una) o { ids } (deshacer) | ficha_back { ids } | product { name, on }
@@ -107,7 +107,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   out: (body) => takeOut(body.ref, body.customerId, body.back === true),
   rest: (body) => restPerson(body.customerId, body.on === true),
   quick: async (body) => quickGame(body, body.me === true ? await meFor(body) : null),
-  quick_me: async (body) => quickMe(body.ref, body.on === true ? await meFor(body) : null, body.corro === true, Number(body.boss) || undefined),
+  quick_me: async (body) => hostIn(body.ref, body.on === true ? await meFor(body) : null, { corre: body.corro === true, boss: Number(body.boss) || undefined, size: Number(body.size) || undefined }),
   tiebreak: (body) => tiebreak(body.game, body.people),
   table_start: async (body) => (await startTable(body.id), syncSala()),
   table_pause: (body) => pauseTable(body.id, body.stop === true),

@@ -27,7 +27,8 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
   const mode = TREN_MODES.find((m) => m.value === options.tren.mode)!;
   const kamikaze = hasKamikaze(game) && (extra || size > 2) ? options.kamikaze[game] : null;
   const berries = own.berries ?? rules.berries[game];
-  const { manual, ...mine } = own;
+  // Quién juega no es una regla: «Volver a las de siempre» no saca a nadie.
+  const { manual, yo, corro, ...mine } = own;
   const special = level !== null || Object.keys(mine).length > 0;
   return (
     <>
@@ -66,7 +67,7 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
       {free ? null : <BerryInputs key={`${game}-${berries.length}`} game={game} size={size} saved={berries} instant={instant} onSave={(next) => set({ berries: next })} />}
       {children}
       {special ? (
-        <StudioButton variant="ghost" className="-ml-3.5 self-start" disabled={disabled} onClick={() => onChange({ level: null, own: manual ? { manual } : {} })}>
+        <StudioButton variant="ghost" className="-ml-3.5 self-start" disabled={disabled} onClick={() => onChange({ level: null, own: { manual, yo, corro } })}>
           Volver a las reglas de siempre
         </StudioButton>
       ) : null}

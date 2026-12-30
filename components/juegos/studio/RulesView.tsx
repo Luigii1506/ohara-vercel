@@ -498,6 +498,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
                   </p>
                 </>
+              ) : game === "boxeo" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.boxeo.gana === gana}
+                        title={gana === 1 ? "Una sola ronda" : `Gana quien se lleve ${gana}`}
+                        hint={gana === 1 ? "Todo o nada. Como medio minuto de pelea." : gana === 2 ? "2 o 3 rondas. Como minuto y medio." : "De 3 a 5 rondas. Un poco más de 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, boxeo: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En el barco de Foxy, Ohara chan de Luffy con afro contra Ohara chan de Foxy; Ohara chan de Usopp presenta la pelea. Dos botones: Golpe y Esquivar. Quien esquiva justo a tiempo contesta con un golpe mucho más fuerte.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Tocar a lo loco cansa:</b> sin aire te quedas parado un momento y te pegan más fuerte. <b className="font-semibold text-st-text">Quien no tira golpes</b> se lleva un tomatazo del público. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
+                  </p>
+                </>
               ) : game === "manotas" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">

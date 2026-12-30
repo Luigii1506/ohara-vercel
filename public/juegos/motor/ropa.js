@@ -553,6 +553,11 @@ export const PIEZAS = [
   },
   { id: "flota_panuelo", ranura: "cabeza", es: "Pañoleta de la flota", en: "Fleet bandana", tipo: "codigo", hueso: "head" },
   P("flota_capa", "abrigo", "Capa de comandante", "Commander's cape", { malla: "garp_capa", tono: "jugador" }),
+  // Las manos de Buggy: los payasos de su tripulación, cada quien de su color
+  { id: "payaso_gorro", ranura: "cabeza", es: "Gorro de payaso pirata", en: "Pirate clown hat", tipo: "codigo", hueso: "head" },
+  { id: "payaso_pelo", ranura: "pelo", es: "Bolitas de pelo de payaso", en: "Clown hair puffs", tipo: "codigo", hueso: "head" },
+  { id: "payaso_cuello", ranura: "cuello", es: "Cuello de olanes", en: "Ruffled collar", tipo: "codigo", hueso: "chest" },
+  P("payaso_pantalon", "piernas", "Pantalón de rayas de circo", "Circus striped pants", { malla: "buggy_pantalon", tono: "jugador", rayas: "#fff3dc" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -617,6 +622,7 @@ export const TRAJES = {
   visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   barbablanca: { es: "Barbablanca", en: "Whitebeard", ropa: ["barba_panuelo", "barba_cara", "barba_bigote", "zoro_cicatriz", "barba_abrigo", "barba_cuello", "discipulo_faja", "barba_pantalon", "botas_negras"] },
   comandante: { es: "Comandante de Barbablanca", en: "Whitebeard commander", ropa: ["flota_panuelo", "buggy_camisa", "flota_capa", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
+  payaso: { es: "Payaso de Buggy", en: "Buggy's clown", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "buggy_camisa", "luffy_chaleco", "payaso_cuello", "faja_amarilla", "payaso_pantalon", "buggy_zapatos"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

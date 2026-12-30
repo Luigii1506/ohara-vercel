@@ -175,7 +175,7 @@ function bombea(t, ms) {
 }
 /** Las barras: qué tanto lleva cada quien. Doradas; se ponen rojas un momento cuando una bomba les quita. Quien va ganando lleva corona. */
 function barras(v, t) {
-  const va = Boolean(v?.f) && v.phase === "play" && !ended, n = va ? v.players.map((p, i) => (vivo(p) ? (i === me() && yo ? yo : p).co : -1)) : [], max = Math.max(0, ...n);
+  const va = Boolean(v?.f) && v.phase === "play" && !ended && !sacri.activo(), n = va ? v.players.map((p, i) => (vivo(p) ? (i === me() && yo ? yo : p).co : -1)) : [], max = Math.max(0, ...n);
   tags.forEach((g, i) => { const em = g.firstChild, on = va && n[i] >= 0; em.hidden = !on; if (!on) return; const s = em.style, w = n[i].toFixed(1); if (em.dataset.k !== w) { if (Number(w) < Number(em.dataset.k)) em.roja = t + 700; em.dataset.k = w; s.setProperty("--w", `${w}%`); } em.classList.toggle("baja", t < (em.roja ?? 0)); em.classList.toggle("gana", n[i] > 0 && n[i] === max); });
 }
 

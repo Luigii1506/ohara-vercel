@@ -34,7 +34,7 @@ const CSS = `#sacri{position:fixed;z-index:3;right:calc(9px + env(safe-area-inse
 #sacri.on i{transform:scale(1.18)}#sacri.aun svg{opacity:.4;filter:grayscale(1)}#sacri.aun i{background:radial-gradient(closest-side,#241017b0 80%,#0000 82%),conic-gradient(#ffffffb0 calc(var(--k,0)*1turn),#ffffff2e 0)}#sacri.ya i{animation:sacri-ya .5s}@keyframes sacri-ya{40%{transform:scale(1.28)}}#sacri:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:12px}
 #sacri-dice{position:fixed;z-index:3;right:calc(70px + env(safe-area-inset-right));top:calc(var(--sacri-top,70px) + 5px + var(--sat,env(safe-area-inset-top)));max-width:190px;padding:7px 11px;border-radius:11px;background:#1a0f14e6;color:#fff;font:700 13px/1.25 "Plus Jakarta Sans",sans-serif;pointer-events:none}#sacri-dice.corta{max-width:96px;font-size:12px;text-align:center}
 .sacri-elige{outline:4px solid #e23a2e;outline-offset:3px;z-index:2!important}
-body.sacri #pad,body.sacri #cruz,body.sacri-fuera #pad,body.sacri-fuera #cruz,.sacri-ido{visibility:hidden!important}
+body.sacri #pad,body.sacri #palanca,body.sacri #cruz,body.sacri-fuera #pad,body.sacri-fuera #cruz,.sacri-ido{visibility:hidden!important}
 @media(max-height:480px){#sacri{top:calc(var(--sacri-top-bajo,56px) + var(--sat,env(safe-area-inset-top)))}#sacri i{width:42px;height:42px}#sacri-dice{top:calc(var(--sacri-top-bajo,56px) + 4px + var(--sat,env(safe-area-inset-top)))}}`;
 
 /** En la prueba (Studio): `&k=0` = sin kamikaze · `&k=15` = a los 15 s. */

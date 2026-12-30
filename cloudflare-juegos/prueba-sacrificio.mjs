@@ -31,4 +31,16 @@ async function partida(game, n) {
   ok("en orden", p.length === n && p.slice(0, n - 2).every((x) => s.vivos.includes(x)) && p[n - 2] === s.b && p[n - 1] === s.a);
   if (bad.length) process.exitCode = 1; console.log(bad.length ? "✗ FALLA" : "✓", game, `con ${n}`, bad.join(" · ") || `lugares ${p.map((x) => seats[x].name).join(" ")}`); ws.forEach((w) => w.close());
 }
+// En TODOS los juegos con sacrificio: apenas alguien se sacrifica, a todos (y a quien solo mira) les llega que está volando. En La carta y Bombazo llegaba hasta que ya no
+// estaban y nadie veía la animación (dueño 2026-12-30).
+async function avisa(game) {
+  const key = `av${game}x${Date.now()}`, seats = ["a", "b", "c", "d"].map((k, i) => ({ k, name: `@${k}`, avatar: null, color: i })), ve = [], options = { level: 1, lives: 3, sac: { on: true, sec: 1 } }; let dif = 0;
+  const manda = (op, method = "POST", body = "{}") => fetch(`${BASE}/mesa/${key}${op}`, { method, headers: auth, body }); await manda("", "PUT", JSON.stringify({ id: 1, game, seats, seed: 7, hook: `http://127.0.0.1:${PORT}/${key}`, options, auto: false }));
+  const ws = [...seats, {}].map((s, i) => { const w = new WebSocket(`${BASE.replace("http", "ws")}/mesa/${key}/ws?t=${sign({ r: key, ...(s.k ? { k: s.k } : {}), e: Date.now() + 6e5 })}&d=${key}${i}`); w.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "s") { ve[i] = m; dif = m.now - Date.now(); } }; return w; });
+  await hasta(() => ve.filter(Boolean).length === 5 && ve[0].seats.every((s) => s.here), 8000); await manda("/start", "POST", JSON.stringify({ options, auto: false }));
+  let bien = await hasta(() => ve[0].view?.phase === "play" && ve[0].view.libre && Date.now() + dif > Math.max(ve[0].view.libre, ve[0].view.wait || 0) + 60, 40000); ws[1].send(JSON.stringify({ t: "m", d: { x: 1 } }));
+  bien &&= await hasta(() => ve.every((m) => m.view?.sac && !m.view.sac.fin && m.view.sac.a === 1), 1500); if (!bien) process.exitCode = 1; console.log(bien ? "✓" : "✗ FALLA", game, "todos ven que alguien se sacrifica, al instante"); ws.forEach((w) => w.close()); await manda("", "DELETE");
+}
+await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete"].map(avisa));
+if (process.argv.includes("--avisa")) process.exit();
 await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda"].flatMap((g) => [partida(g, 4), partida(g, 3)])); process.exit();

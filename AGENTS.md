@@ -1460,7 +1460,7 @@ Mesa de **4 a 8** en vivo (dueño 2026-12-28: «pudiera ser que quepan hasta 8 p
 - **Nadie manda su posición** (`{ q, t, d, g }`), `cuenta()` da lo mismo en la sala y en cada teléfono; lo que viene (`rng`, `orden`, `prox`) NUNCA sale en `view`. ~10 KB/s por teléfono con 8.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; se ve en una escena aparte con todos en dos filas (`reune`).
 - Reglas en Studio: solo Dificultad (`NIVEL`: quién corre más, medicinas, hielo, y en Extremo la pista resbala). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º (`BY_PLACE_8`).
-- **Para juegos de más de 4**: `COLORES` (`motor/avatar.js`) y `SEAT_COLORS` (`rules.ts`) tienen 8, los mismos y en el mismo orden; «Sala en el stream» pone de 5 a 8 en dos columnas; el podio lleva 3 en
+- **Para juegos de más de 4**: `COLORES` (`motor/avatar.js`) y `SEAT_COLORS` (`rules.ts`) tienen 8, los mismos y en el mismo orden (rojo, azul, verde, naranja, turquesa, café, negro, lima; NUNCA morado ni rosa: el overlay va sobre magenta y OBS los borra, dueño 2026-12-29); «Sala en el stream» pone de 5 a 8 en dos columnas; el podio lleva 3 en
   sus tambores y los demás en la grada de atrás, nadie justo detrás de quien ganó.
 - `plaga-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-plaga.mjs`) · `plaga.js` = control, gente, miedo, cámara, podio · `mundo.js` = concierto, pista, hielo, cubo, todo en código ·
   `plaga-bot.js` · `plaga-audio.js`. Trajes `queen`, `samurai` y `plaga` en `motor/ropa.js`. Se practica solo mientras llegan los demás.

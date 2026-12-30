@@ -897,8 +897,8 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     maldad: own.maldad !== undefined && hasMaldad(game) ? { ...options.maldad, [game]: own.maldad } : options.maldad,
   };
 }
-/** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
-export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8", "#e08a00", "#e0559a", "#0f9ea3", "#4c4a5c"] as const;
+/** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). Nada de morado ni rosa: OBS recorta el magenta del overlay y se los lleva. */
+export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#e08a00", "#0f9ea3", "#8f5a34", "#4c4a5c", "#83ad14"] as const;
 /** El jefe, en los de uno contra todos. */
 export const BOSS_COLOR = "#d4a72c";
 /** De qué color se ve un lugar: el suyo; en los de parejas, el de su equipo; en los de uno contra todos, el jefe va de dorado y los demás empiezan en el primero. */

@@ -45,8 +45,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .globo{position:fixed;z-index:2;left:0;top:0;transform:var(--at);max-width:210px;padding:6px 11px;border-radius:13px;background:#fff8e6;color:#0d2238;font:800 14px/1.18 "Plus Jakarta Sans",sans-serif;text-align:center;text-wrap:balance;box-shadow:0 0 0 2.5px var(--ink);pointer-events:none}.globo.grande{font-size:17px;padding:9px 15px;max-width:270px}
 .globo>*{display:block;animation:sale .24s cubic-bezier(.2,1.7,.4,1) both}@keyframes sale{0%{transform:scale(.2);opacity:0}}
 
-/* En qué piso va cada quien: tres rayitas, la suya prendida */
-.pisos{grid-column:3;display:grid;gap:2px;width:15px}.pisos u{display:block;height:4px;border-radius:2px;background:#ffffff38}.ficha[data-p="0"] u:nth-child(1),.ficha[data-p="1"] u:nth-child(2),.ficha[data-p="2"] u:nth-child(3){background:#fff}
+/* En qué piso va cada quien: una rayita por piso, la suya prendida */
+.pisos{grid-column:3;display:grid;gap:2px;width:15px}.pisos u{display:block;height:4px;border-radius:2px;background:#ffffff38}.ficha[data-p="0"] u:nth-child(1),.ficha[data-p="1"] u:nth-child(2),.ficha[data-p="2"] u:nth-child(3),.ficha[data-p="3"] u:nth-child(4),.ficha[data-p="4"] u:nth-child(5){background:#fff}.pisos.mas{gap:1.5px}.pisos.mas u{height:3px}
 .ficha.mira b{text-decoration:line-through;text-decoration-thickness:2px}
 
 /* El control: palanca donde pongas el dedo izquierdo y un solo botón */

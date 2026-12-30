@@ -8,10 +8,10 @@ export function crearBot(seat, listo = 0.6, azar = Math.random, como = "brinca")
   return function piensa(s, t) {
     const p = s.players[seat]; if (s.phase !== "play" || !R.vivo(p) || t < s.wait + 150 || t < sig) return null; sig = t + 40 + azar() * 60;
     if (R.tirado(p, t)) return null; const me = R.donde(s, p, t), b = R.boton(s, p, t), m = R.mapa(s.R), nivel = p.c ? p.c.de + 1 : p.p, va = (o) => (Math.hypot(o.x - me.x, o.z - me.z) < 0.16 ? -1 : R.rumbo(o.x - me.x, o.z - me.z)), di = (d, g) => { if (!g && d === p.d && d === antes) return null; antes = d; return g ? { d, g } : { d }; };
-    const vida = (i, a) => (nivel < R.PISOS ? R.muere(s, R.idDe(s, nivel, i)) - a : 0), bueno = (i, a) => vida(i, a) > 60, rico = (h, a) => h.v.filter((v) => vida(v, a) > 400).length;
+    const vida = (i, a) => (nivel < R.pisosDe(s) ? R.muere(s, R.idDe(s, nivel, i)) - a : 0), bueno = (i, a) => vida(i, a) > 60, rico = (h, a) => h.v.filter((v) => vida(v, a) > 400).length;
     // En el aire: se acomoda hacia un hielo que aguante; si no alcanza, se lanza (o calcula mal)
     if (p.j || p.c) {
-      const c = R.caera(s, p, t); if (!c || c.piso >= R.PISOS) return di(antes >= 0 ? antes : p.f); if (p.j?.l || p.c?.l) return null; const llega = c.f - t, alcanza = R.VEL * (p.c ? R.AIRE : 1) * llega / 1000 + 0.5;
+      const c = R.caera(s, p, t); if (!c || c.piso >= R.pisosDe(s)) return di(antes >= 0 ? antes : p.f); if (p.j?.l || p.c?.l) return null; const llega = c.f - t, alcanza = R.VEL * (p.c ? R.AIRE : 1) * llega / 1000 + 0.5;
       let best = -Infinity, cual = null; for (const h of m) { const l = Math.hypot(h.x - me.x, h.z - me.z); if (l > alcanza || !bueno(h.i, c.f)) continue; const v = rico(h, c.f) * 0.5 - (meta === h.i ? 0 : l * 0.3) + (vida(h.i, c.f) > 1e6 ? 2 : 0); if (v > best) { best = v; cual = h; } }
       if (cual && !falla) { meta = cual.i; return di(va(cual)); }
       if (b === 2 && !falla) { let d = -1, v = -Infinity; for (let k = 0; k < R.RUMBOS; k += 2) { const o = R.lanzado(s, p, t, k); if (o.id < 0) continue; const h = m[o.id % R.cuantos(s.R)], w = rico(h, o.f) + azar() * (1.5 - listo); if (w > v) { v = w; d = k; } } if (d >= 0 && (llega < 330 || azar() < 0.3)) { meta = null; return di(d, 2); } } return di(antes);

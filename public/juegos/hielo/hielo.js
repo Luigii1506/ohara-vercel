@@ -1,11 +1,11 @@
 // «El hielo de Aokiji»: dibujo, controles y sonido. Las reglas (las mismas de la sala) están en hielo-reglas.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&n=3][&lag=160][&bucle=1][&ya=1][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
+//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&n=3][&p=3][&lag=160][&bucle=1][&ya=1][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres; n = rondas, p = pisos)
 // Palanca (o WASD / flechas) y un solo botón (Espacio): Brincar; otra vez en el aire, lanzarse.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante. Que alguien
 // cayó al mar solo se enseña cuando la sala ya lo dijo o ya pasó `SEGURO`: nadie se cae y luego «regresa».
-// Dos formas de verlo: la tuya (de cerca, en tu piso; los de arriba no se dibujan) y la general (OBS y quien ya cayó: los tres pisos separados y todos a la vista).
+// Dos formas de verlo: la tuya (de cerca, en tu piso; los de arriba no se dibujan) y la general (OBS y quien ya cayó: todos los pisos separados y a la vista).
 import * as THREE from "three";
 import * as REGLAS from "./hielo-reglas.js";
 import * as audio from "./hielo-audio.js";
@@ -34,7 +34,7 @@ const CONFETI = ["#ffc53a", "#8fdcff", "#2c80ea", "#2fae4c", "#ffffff"], CORONA 
 addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- Escena ----------
-const stage = crearEscena($("c")), { scene, camera, brillos } = stage, SIZE = 0.56, ALTO = 1.32, { hacia, vivo: esta, PISOS, FILA, ANCHO } = REGLAS;
+const stage = crearEscena($("c")), { scene, camera, brillos } = stage, SIZE = 0.56, ALTO = 1.32, { hacia, vivo: esta, pisosDe, FILA, ANCHO } = REGLAS;
 let mundo, crew, kuzan, guys = [], podio = [], mio, meta, shake = 0;
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), spin = new THREE.Quaternion();
 /** Gira un hueso visto desde su cuerpo (se suma a la animación; va después de `update`). */
@@ -47,7 +47,7 @@ let room = null, sala = null, real = () => Date.now(), now = () => sacri.hora(re
 /** `base` = lo último de la sala · `mios` = lo que mandé y la sala no me confirma · `eco` = todo eso contado hasta ahorita · `ensayo` = la práctica mientras esperas. */
 let base = null, eco = null, mios = [], qn = 0, ensayo = null; const dichos = new Set();
 const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view, propio = () => (SOLO || MIRA ? -1 : me());
-/** `general` = se ven los tres pisos a la vez · `piso` = el mío. */
+/** `general` = se ven todos los pisos a la vez · `piso` = el mío. */
 let general = MIRA, piso = 0; const reloj = (v, t) => (v?.phase === "play" && t < v.wait ? v.wait : t), color = (i) => COLORES[room.seats[i]?.color] ?? COLORES[0], arroba = (i) => room.seats[i]?.name ?? "";
 const suena = new Set(); /** true UNA vez al llegar a ese momento (nunca si llegó tarde). */
 const al = (k, e, ms = 0, tarde = 500) => { if (e < ms || suena.has(k)) return false; suena.add(k); return vivo && e - ms < tarde; };
@@ -58,7 +58,7 @@ const deLaSala = (v) => { base = v; eco = null; const i = me(); if (i >= 0 && v.
 /** Que alguien cayó al mar se enseña hasta que la sala lo confirma (o ya pasó `SEGURO`): por un tirón del internet a lo mejor sí brincó. Lo tuyo, al instante. */
 const SEGURO = 260, seguro = (h, t, muestra) => muestra || ensayo || h.i === propio() || t - h.t >= SEGURO || Boolean(base?.hechos.some((q) => q.key === h.key)), afuera = (v, i, t, muestra) => v.players[i].out !== null && (muestra || ensayo || i === propio() || t - v.players[i].out >= SEGURO || (base?.players[i] ?? {}).out !== null);
 /** En qué piso va (o a cuál está cayendo). */
-const pisoDe = (p) => (p.c ? Math.min(PISOS - 1, p.c.de + 1) : p.p);
+const pisoDe = (v, p) => (p.c ? Math.min(pisosDe(v) - 1, p.c.de + 1) : p.p);
 
 // ---------- La gente ----------
 const ROPA = TRAJES.camel.ropa, mueveCuerpo = (g, dt) => g.update(dt);
@@ -70,7 +70,7 @@ function seats() {
   room.seats.forEach((s, i) => {
     const own = i === me(), c = color(i), g = muneco(crew.crear({ color: c, ropa: ROPA }), i, c); guys.push(g);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
-    const f = el("div", { className: `ficha${own ? " me" : ""}`, innerHTML: CORONA }); f.append(nombre(own ? T("TÚ", "YOU") : s.name), el("div", { className: "pisos", innerHTML: "<u></u><u></u><u></u>" }), el("span", { textContent: "0" })); f.style.setProperty("--c", c); $("marca").append(f); fichas.push(f);
+    const f = el("div", { className: `ficha${own ? " me" : ""}`, innerHTML: CORONA }); f.append(nombre(own ? T("TÚ", "YOU") : s.name), el("div", { className: "pisos", innerHTML: "<u></u>".repeat(3) }), el("span", { textContent: "0" })); f.style.setProperty("--c", c); $("marca").append(f); fichas.push(f);
   });
   if (me() >= 0) mio.material.color.set(color(me())).lerp(new THREE.Color("#ffffff"), 0.4);
 }
@@ -216,10 +216,10 @@ addEventListener("blur", () => { teclas.clear(); rumbea(); }); document.addEvent
 const E = { kuzan: REGLAS.TOMAS.lugar, muestra: REGLAS.TOMAS.lugar + REGLAS.TOMAS.aokiji }, TOCA = 1500, BROTA = 2050, MFIN = 5700, entra = crearEntrada(); let u = null;
 /** La muestra son las reglas de verdad con guion: la primera corre, regresa por donde ya pasó y se cae; la segunda espera a que se agriete y brinca; la tercera brinca y se lanza sobre dos hoyos. */
 const muestra = { s: null, m: 0, q: null };
-function guion(m) {
+function guion(m, pisos) {
   const M = muestra, dos = guys.length < 3;
   if (!M.s || m < M.m - 100) {
-    M.m = 0; M.q = [0, 0, 0]; M.paso = [0, 0, 0]; const s = (M.s = REGLAS.view(REGLAS.create(guys.length, 1, 0, { level: 2 }))); Object.assign(s, { phase: "play", at: -3000, until: 1e9, ya: 0, wait: 0, foto: 1e9, sol: 0, hechos: [], rompe: [], ronda: 1, roto: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] });
+    M.m = 0; M.q = [0, 0, 0]; M.paso = [0, 0, 0]; const s = (M.s = REGLAS.view(REGLAS.create(guys.length, 1, 0, { level: 2, pisos }))); Object.assign(s, { phase: "play", at: -3000, until: 1e9, ya: 0, wait: 0, foto: 1e9, sol: 0, hechos: [], rompe: [], ronda: 1, roto: Array.from({ length: pisos }, () => [0, 0, 0]) });
     for (const h of REGLAS.mapa(s.R)) if (h.r === 0 && (h.q === -1 || h.q === 0)) s.roto[0][h.i >> 5] |= 1 << (h.i & 31); const puesto = [[-2.25, -FILA, 0], ...(dos ? [] : [[-2.25, FILA, 0]]), [-3, 0, 0]]; puesto.forEach(([x, z, f], i) => s.players[i] && Object.assign(s.players[i], { x, z, f, t: 0 })); s.players.slice(3).forEach((p) => (p.in = false));
   }
   const s = M.s, P = s.players, lanza = dos ? 1 : 2, suelta = [350, dos ? 3300 : 1950, 3300]; /** A quien todavía no le toca no se le rompe el hielo. */
@@ -250,11 +250,12 @@ function entrada(v, t) {
 }
 
 // ---------- Desde dónde se ve ----------
-const SEP = { 3: 5.6, 4: 7, 5: 8.4 }, corte = () => { const e = $("corte"); e.classList.remove("ya"); void e.offsetWidth; e.classList.add("ya"); };
-/** ¿Lo veo de cerca (voy jugando, o me acabo de caer) o los tres pisos a la vez? */
+/** Con más pisos se ve menos desde arriba: así caben más juntos sin que uno tape al otro, y la gente no se hace chiquita. */
+const LADEA = { 3: 0.52, 4: 0.46, 5: 0.4 }, separados = (v) => { const a = LADEA[pisosDe(v)]; return (2 * v.R * FILA * Math.sin(a) + 0.95) / Math.cos(a); }, corte = () => { const e = $("corte"); e.classList.remove("ya"); void e.offsetWidth; e.classList.add("ya"); };
+/** ¿Lo veo de cerca (voy jugando, o me acabo de caer) o todos los pisos a la vez? */
 function mirada(v, t) {
   const p = v?.players[propio()], mia = u !== null || !v || Boolean(ensayo) || (Boolean(p) && p.in && (p.out === null || t - p.out < 1750)); if (general === mia && v?.phase !== "fin") { general = !mia; if (vivo) corte(); view = null; lejos(); mundo.limpia(); controles(); }
-  mundo.separa(general && u === null ? SEP[v.R] : 3.2, general && u === null ? 3 : 2.5); const antes = piso; piso = general || !p || u !== null || v.phase === "lista" || v.phase === "empate" ? 0 : p.c && p.c.de >= 0 ? (t - p.c.a > REGLAS.CAE * 0.3 ? pisoDe(p) : p.p) : p.out !== null ? PISOS - 1 : pisoDe(p); mundo.desde(piso, piso < antes);
+  mundo.separa(general && u === null ? separados(v) : 3.2, general && u === null ? 3 : 2.5); const antes = piso; piso = general || !p || u !== null || v.phase === "lista" || v.phase === "empate" ? 0 : p.c && p.c.de >= 0 ? (t - p.c.a > REGLAS.CAE * 0.3 ? pisoDe(v, p) : p.p) : p.out !== null ? pisosDe(v) - 1 : pisoDe(v, p); mundo.desde(piso, piso < antes);
 }
 
 // ---------- La gente en cada cuadro ----------
@@ -264,7 +265,7 @@ const talla = () => (general && u === null ? SIZE * 1.42 : SIZE);
 const AGUA = 560, ancha = () => innerWidth / innerHeight > 0.75, sitio = (k, R) => (ancha() ? V((k % 2 ? 1 : -1) * (R * ANCHO + 2.3), 0, 2.4 - (k >> 1) * 2.5) : V((k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2.05, 0, R * FILA + 2.6 - Math.ceil(k / 2) * 0.42));
 function alMar(g, i, p, v, t, ms, dt, own) {
   const e = (t - p.out) / AGUA, pos = g.root.position; g.disco.visible = g.sombra.visible = false; g.anterior = null; if (g.apagado) prende(g, true); if (g.lejos) { g.lejos = false; g.visto.agua = e > 1 ? 2 : 0; pos.set(p.x, 0, p.z); }
-  if (e < 1) { pos.x = mix(pos.x, p.x, 0.4); pos.z = mix(pos.z, p.z, 0.4); pos.y = mix(mundo.alturaDe(PISOS - 1), mundo.nivel - 0.3, clamp(e) * (0.35 + 0.65 * clamp(e))); g.root.scale.setScalar(talla()); g.giro += dt * 5; g.root.rotation.set(0, g.giro, Math.sin(ms / 70) * 0.18); g.anima("panic"); g.cara("cry"); mueveCuerpo(g, dt * 1.4); turn(g, "upperL", Z, 2); turn(g, "upperR", Z, -2); g.tag.set(0, ALTO, 0); g.cubo.visible = false; return; }
+  if (e < 1) { pos.x = mix(pos.x, p.x, 0.4); pos.z = mix(pos.z, p.z, 0.4); pos.y = mix(mundo.alturaDe(pisosDe(v) - 1), mundo.nivel - 0.3, clamp(e) * (0.35 + 0.65 * clamp(e))); g.root.scale.setScalar(talla()); g.giro += dt * 5; g.root.rotation.set(0, g.giro, Math.sin(ms / 70) * 0.18); g.anima("panic"); g.cara("cry"); mueveCuerpo(g, dt * 1.4); turn(g, "upperL", Z, 2); turn(g, "upperR", Z, -2); g.tag.set(0, ALTO, 0); g.cubo.visible = false; return; }
   if (!g.visto.agua) { g.visto.agua = 1; mundo.chapuzon(p.x, p.z, own ? 1.3 : 1); audio.efecto("agua", own ? 1 : 0.5); if (own) shake = 1; }
   const d = t - p.out - AGUA; if (d > 330 && g.visto.agua === 1) { g.visto.agua = 2; audio.efecto("congela", own ? 0.9 : 0.4); mundo.esquirlas(V(p.x, mundo.nivel + 0.6, p.z), 9); }
   const k = v.players.reduce((n, q, j) => n + (q.out !== null && (q.out < p.out || (q.out === p.out && j < i)) ? 1 : 0), 0), s = sitio(k, v.R), gana = v.phase === "fin" && v.gano[0] === i, m = ensayo || gana ? 0 : suave((d - 750) / 1400), S = talla(), flota = Math.sin(ms / 620 + i * 1.7) * 0.07; pos.set(mix(p.x, s.x, m), mundo.nivel - 0.16 + flota - Math.max(0, 1 - d / 260) * 0.9, mix(p.z, s.z, m)); g.root.scale.setScalar(S);
@@ -276,7 +277,7 @@ function gente(v, t, ms, dt, esMuestra) {
   guys.forEach((g, i) => {
     const p = v.players[i], own = i === yo, pos = g.root.position; if (!p.in && v.sac && (v.sac.a === i || v.sac.b === i)) return vacia(g); // lo mueve (o ya se lo llevó) el sacrificio
     g.root.visible = p.in && !(u !== null && u < E.muestra); if (!g.root.visible) { g.lejos = true; return vacia(g); } if (p.out !== null && afuera(v, i, t, esMuestra)) return alMar(g, i, p, v, t, ms, dt, own); g.cubo.visible = false; g.visto.agua = 0;
-    const mio = pisoDe(p); if (mio < piso) { g.root.visible = false; g.lejos = true; return vacia(g); } if (g.apagado) prende(g, true); // de los pisos de arriba no se ve nada
+    const mio = pisoDe(v, p); if (mio < piso) { g.root.visible = false; g.lejos = true; return vacia(g); } if (g.apagado) prende(g, true); // de los pisos de arriba no se ve nada
     const at = REGLAS.donde(v, p, t), h = hacia(p.f), aire = jugando && Boolean(p.j) && t < p.j.f, cae = jugando && Boolean(p.c), l = (aire && p.j.l) || (cae && p.c.l) || null, tirado = jugando && REGLAS.tirado(p, t), base = p.h >= 0 ? mundo.altura(p.p, p.h % n) : mundo.alturaDe(p.p);
     let y = base; if (aire) y = mundo.alturaDe(p.p) + REGLAS.alto(p, t); else if (cae) { const e = clamp((t - p.c.a) / REGLAS.CAE), A = p.c.de < 0 ? 7 : mundo.alturaDe(p.c.de), q = p.c.y ? e * e : e * (0.4 + 0.6 * e); y = mix(A, mundo.alturaDe(p.c.de + 1), q); }
     if (g.lejos || Math.hypot(at.x - pos.x, at.z - pos.z) > 7) { pos.set(at.x, y, at.z); g.lejos = false; g.giro = Math.atan2(h.x, h.z); g.y = y; g.echa = tirado ? 1 : 0; g.antes = cae ? "cae" : aire ? "aire" : "piso"; g.salto = p.j?.a; g.tiro = l?.t; } pos.x = g.ax ?? pos.x; pos.z = g.az ?? pos.z; g.ax = g.az = undefined; acercar(pos, at, dt, own ? 30 : 16, l ? REGLAS.LANZA : REGLAS.VEL); g.y += (y - g.y) * (1 - Math.exp(-dt * (own ? 60 : 30)));
@@ -296,7 +297,7 @@ function gente(v, t, ms, dt, esMuestra) {
     if (q > 0.02) { const pat = l ? Math.sin(ms / 45) * 0.25 : 0; turn(g, "upperL", Z, 1.95 * q); turn(g, "upperR", Z, -1.95 * q); turn(g, "head", X, -0.85 * q); turn(g, "thighL", X, (0.2 + pat) * q); turn(g, "thighR", X, (0.2 - pat) * q); if (l && !calm && ms > (g.estela ?? 0)) { g.estela = ms + 34; mundo.dibujo("viento", V(g.ax - h.x * 0.75, g.y + 0.35, g.az - h.z * 0.75), { de: 0.42, a: 0.3, ancho: 3, vida: 0.16, giro: Math.atan2(-h.z * 0.82, h.x), alpha: 0.75 }); } }
     else if (aire) { const br = va > 0 ? 1.95 : 1.4 + Math.sin(ms / 45) * 0.16; turn(g, "upperL", Z, br); turn(g, "upperR", Z, -br); turn(g, "thighL", X, -0.35); turn(g, "thighR", X, 0.25); } else if (cae) { const z = Math.sin(ms / 55 + i) * 0.25; turn(g, "upperL", Z, 1.8 + z); turn(g, "upperR", Z, -1.8 + z); }
     // A los pies: su disco en el hielo; en el aire, la sombra si debajo hay hielo
-    const enp = !aire && !cae; g.disco.visible = enp; if (enp) { g.disco.position.set(g.ax, base + 0.016 + i * 0.0006, g.az); g.disco.scale.setScalar(0.46 * (S / SIZE)); } const ab = enp ? -1 : REGLAS.apoyo(v.R, (k) => mio < PISOS && REGLAS.hay(v, mio * n + k, t), g.ax, g.az), alt = g.y - mundo.alturaDe(mio); g.sombra.visible = ab >= 0 && alt < 3.4; if (g.sombra.visible) { g.sombra.position.set(g.ax, mundo.altura(mio, ab) + 0.014, g.az); g.sombra.scale.setScalar(0.42 * (S / SIZE) * (1 - clamp(alt / 4) * 0.5)); }
+    const enp = !aire && !cae; g.disco.visible = enp; if (enp) { g.disco.position.set(g.ax, base + 0.016 + i * 0.0006, g.az); g.disco.scale.setScalar(0.46 * (S / SIZE)); } const ab = enp ? -1 : REGLAS.apoyo(v.R, (k) => mio < pisosDe(v) && REGLAS.hay(v, mio * n + k, t), g.ax, g.az), alt = g.y - mundo.alturaDe(mio); g.sombra.visible = ab >= 0 && alt < 3.4; if (g.sombra.visible) { g.sombra.position.set(g.ax, mundo.altura(mio, ab) + 0.014, g.az); g.sombra.scale.setScalar(0.42 * (S / SIZE) * (1 - clamp(alt / 4) * 0.5)); }
     if (own && jugando && enp) grieta(v, p, t);
   });
 }
@@ -329,10 +330,10 @@ function anfitrion(v, t, ms, dt) {
 let view = null, libre = 1 /* qué tan alto es lo que queda libre de pantalla */, last = performance.now(); const at = V(), cam = V(), ancho = () => suave((innerWidth / innerHeight - 0.62) / 0.95);
 /** Los pisos donde hay gente (y el mar, si alguien acaba de caer o ya van en el último): así se ven grandes y siempre salen todos. */
 function todo(v, t) {
-  const Rr = v.R, T0 = 0.52, c = Math.cos(T0), s = Math.sin(T0), fondo = Rr * FILA * s, pisosV = v.phase === "play" ? v.players.filter(esta).map(pisoDe) : [], alta = pisosV.length ? Math.min(...pisosV) : 0, baja = pisosV.length ? Math.max(...pisosV) : v.phase === "fin" ? PISOS - 1 : 0, wide = ancha();
+  const Rr = v.R, T0 = LADEA[pisosDe(v)], c = Math.cos(T0), s = Math.sin(T0), fondo = Rr * FILA * s, pisosV = v.phase === "play" ? v.players.filter(esta).map((p) => pisoDe(v, p)) : [], alta = pisosV.length ? Math.min(...pisosV) : 0, baja = pisosV.length ? Math.max(...pisosV) : v.phase === "fin" ? pisosDe(v) - 1 : 0, wide = ancha();
   const conMar = wide ? mundo.nivel * c - 4.4 * s - 0.4 : mundo.nivel * c - (Rr * FILA + 3.4) * s - 0.3, sinMar = mundo.alturaDe(baja) * c - fondo - 1.1, w0 = (2 * Rr + 1) * ANCHO + 1.9; let arriba = mundo.alturaDe(alta) * c + fondo + (alta ? 2.6 : 3.4);
   // El mar sale completo o no sale: si a lo alto sobra lugar y cabe, ahí se quedan quienes ya cayeron; si no, lo que sobra se va arriba (antes se les veía media cabeza)
-  const alto = w0 * libre, cabe = !wide && arriba - conMar <= alto, mar = v.phase === "play" && (cabe || baja === PISOS - 1 || v.players.some((p) => p.out !== null && t - p.out < 3600)), abajo = mar ? conMar : sinMar; if (!mar && !wide && v.phase === "play") arriba = Math.max(arriba, abajo + alto);
+  const alto = w0 * libre, cabe = !wide && arriba - conMar <= alto, mar = v.phase === "play" && (cabe || baja === pisosDe(v) - 1 || v.players.some((p) => p.out !== null && t - p.out < 3600)), abajo = mar ? conMar : sinMar; if (!mar && !wide && v.phase === "play") arriba = Math.max(arriba, abajo + alto);
   return { x: 0, y: (arriba + abajo) / 2 / c, z: 0, w: w0 + (wide && mar ? 4.3 : 0), h: arriba - abajo, tilt: T0, dist: 62, e: 2.2 };
 }
 function toma(v, t) {
@@ -342,14 +343,14 @@ function toma(v, t) {
   if (v.phase === "fin" && v.gano.length) { const w = v.gano[0], o = guys[w].root.position; if (general || w === propio()) return { x: o.x, y: o.y + 1.05, z: o.z, w: mix(5.4, 9, k), h: 5.2, tilt: 0.55, dist: 19, e: 4 }; }
   if (general) return todo(v, t); const p = v.players[propio()], g = guys[propio()]; if (!p || !g) return arriba(v.R);
   if ((v.phase === "lista" || v.phase === "empate") && t - v.at < 1150) return arriba(v.R);
-  const q = v.R > 4 ? 0.72 : 0.66, x = g.ax ?? g.root.position.x, z = g.az ?? g.root.position.z, mar = p.out !== null, y = mar ? mundo.nivel + 0.6 : mundo.alturaDe(p.c && p.c.de >= 0 && t - p.c.a < 90 ? p.p : pisoDe(p)) + 0.45; return { x: x * (mar ? 0.9 : q), y, z: z * (mar ? 0.9 : q) - 0.25, w: mix(mar ? 6 : 7.3, 13, k), h: mix(mar ? 6 : 7.4, 7.8, k), tilt: 0.96, dist: 21, e: 6.5 };
+  const q = v.R > 4 ? 0.72 : 0.66, x = g.ax ?? g.root.position.x, z = g.az ?? g.root.position.z, mar = p.out !== null, y = mar ? mundo.nivel + 0.6 : mundo.alturaDe(p.c && p.c.de >= 0 && t - p.c.a < 90 ? p.p : pisoDe(v, p)) + 0.45; return { x: x * (mar ? 0.9 : q), y, z: z * (mar ? 0.9 : q) - 0.25, w: mix(mar ? 6 : 7.3, 13, k), h: mix(mar ? 6 : 7.4, 7.8, k), tilt: 0.96, dist: 21, e: 6.5 };
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {
   if (u === null || u >= E.muestra + MFIN) return null; const libre = entra.libre, k = ancho(), N = mundo.nivel;
   if (u < E.kuzan) { const q = calm ? 0.7 : paso(u, 0, E.kuzan), x = -13.5 + (u / E.kuzan) * 13.2; return { x: x + 1.1 - q * 0.6, y: N + mix(2.9, 1.7, q) - clamp((innerWidth / innerHeight - 0.5) * 3) * 0.7, z: 0, w: mix(mix(11, 5.8, q), mix(19, 11, q), k), h: mix(9.5, 5.6, q), tilt: 0.1 + q * 0.03, yaw: calm ? 0 : mix(-0.5, 0.12, q), dist: mix(30, 17, q), ...libre }; }
   const m = u - E.kuzan; if (m < BROTA) { const q = calm ? 1 : paso(m, 250, TOCA + 100); return { x: mix(0, 1.4, q), y: N + mix(1.5, 5.4, q), z: mix(0, -6, q), w: mix(mix(5, 13.5, q), mix(9, 27, q), k), h: mix(4.8, 15.5, q), tilt: mix(0.1, 0.07, q), yaw: 0, dist: mix(17, 34, q), ...libre }; }
-  if (u < E.muestra) { const q = calm ? 0.6 : paso(m, BROTA, REGLAS.TOMAS.aokiji); return { x: 0, y: mix(-4.6, -2.4, q), z: -2, w: mix(mix(20, 17, q), mix(34, 27, q), k), h: mix(21, 16.5, q), tilt: mix(0.2, 0.5, q), yaw: calm ? 0 : 0.35 * (1 - q), dist: 46, ...libre }; }
+  if (u < E.muestra) { const q = calm ? 0.6 : paso(m, BROTA, REGLAS.TOMAS.aokiji); const mas = -N - 8.9; /* con más pisos, más abajo y de más lejos */ return { x: 0, y: mix(-4.6 - mas * 0.55, -2.4 - mas * 0.52, q), z: -2, w: mix(mix(20, 17, q), mix(34, 27, q), k), h: mix(21, 16.5, q) + mas * 1.15, tilt: mix(0.2, 0.5, q), yaw: calm ? 0 : 0.35 * (1 - q), dist: 46, ...libre }; }
   const mm = u - E.muestra, z = suave((mm - 1700) / 500), l = suave((mm - 3300) / 450); return { x: mix(mix(-0.5, -0.9, z), -0.7, l), y: 0.1, z: mix(mix(-0.7, 0.9, z), 0.35, l), w: mix(mix(6.8, 6, z), mix(11, 9.6, z), k), h: mix(6.2, 5.6, z), tilt: 0.84, yaw: 0, dist: 24 };
 }
 const raiz = document.documentElement.style; let topes = ""; const pone = (a, b) => { const k = `${a}·${b}`; if (k === topes) return; topes = k; raiz.setProperty("--abajo", `${a}px`); raiz.setProperty("--sacri-top", `calc(${b}px - var(--sat,env(safe-area-inset-top)))`); };
@@ -366,7 +367,7 @@ const LETREROS = ["marca", "espera", "say", "mute", "sacri"], letreros = () => L
 function etiquetas(v, W, H) {
   const puestos = [], arriba = ended ? [] : letreros().filter((b) => b.top < H * 0.4), cine = u !== null && u < E.muestra + MFIN, tapan = ended || $("marca").hidden ? [] : [$("marca").getBoundingClientRect()], techo = (x, w) => arriba.reduce((y, b) => (b.left < x + w / 2 + 4 && b.right > x - w / 2 - 4 ? Math.max(y, b.bottom + 4) : y), 4), lista = [];
   tags.forEach((g, i) => {
-    const w = guys[i], p = v?.players[i]; g.hidden = cine || !w.root.visible || (!ended && !general && !sacri.activo() && Boolean(v) && v.phase !== "fin" && i !== me() && (v.players[me()]?.out != null ? p.out === null : p.out !== null || pisoDe(p) !== piso)); if (g.hidden) return; const o = w.root.position; if (ended && w.podio && g.classList.contains("mini")) { const [x, y] = project(cam.set(o.x, o.y + 1.16, o.z)), q = enPodio(g, x, y - g.offsetHeight); if (q) lista.push({ g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true, atras: true, orden: 2 + Math.abs(x - W / 2) / 1e4 }); return; }
+    const w = guys[i], p = v?.players[i]; g.hidden = cine || !w.root.visible || (!ended && !general && !sacri.activo() && Boolean(v) && v.phase !== "fin" && i !== me() && (v.players[me()]?.out != null ? p.out === null : p.out !== null || pisoDe(v, p) !== piso)); if (g.hidden) return; const o = w.root.position; if (ended && w.podio && g.classList.contains("mini")) { const [x, y] = project(cam.set(o.x, o.y + 1.16, o.z)), q = enPodio(g, x, y - g.offsetHeight); if (q) lista.push({ g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true, atras: true, orden: 2 + Math.abs(x - W / 2) / 1e4 }); return; }
     if (ended && w.podio) { const [x, y] = project(w.puesto && guys.length < 4 ? cam.set(o.x, o.y + 0.05, o.z + 0.5) : cam.set(o.x, o.y + (w.puesto ? 1.5 : 1.86), o.z)), q = enPodio(g, x, w.puesto && guys.length < 4 ? y : y - g.offsetHeight); if (q) lista.push({ g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true, orden: 0 }); return; }
     const [x, y] = project(cam.copy(o).add(w.tag)), a = g.offsetWidth, h = g.offsetHeight; const [bx, by] = project(cam.set(o.x, o.y + 0.35, o.z)); if (x < -14 || x > W + 14 || y < -10 || y > H + 60 || (i !== me() && tapan.some((b) => bx > b.left && bx < b.right && by < b.bottom && by > b.top - 60))) { g.hidden = true; return; } lista.push({ g, x: clamp(x, a / 2 + 4, W - a / 2 - 4), y: y - h, w: a, h, orden: i === me() ? 0 : 1 });
   });
@@ -382,7 +383,8 @@ const pon = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 /** El marcador: los puntos de cada quien y en qué piso va. Al terminar es EXACTAMENTE el resultado. */
 function marcador(v, t) {
   const on = Boolean(v) && !ended && u === null && !ensayo; $("marca").hidden = !on; if (!on) return; const top = Math.max(...v.players.map((p) => p.score));
-  v.players.forEach((p, i) => { const f = fichas[i], n = f.lastChild, antes = Number(n.textContent), va = p.in && !afuera(v, i, t, false), q = va ? String(p.c && p.c.de >= 0 ? p.c.de + (t - p.c.a > 200 ? 1 : 0) : p.p) : ""; if (f.dataset.p !== q) f.dataset.p = q; if (antes !== p.score) { pon(n, String(p.score)); n.className = ""; void n.offsetWidth; n.className = p.score > antes ? "sube" : ""; } f.classList.toggle("va", top > 0 && p.score === top); f.classList.toggle("mira", v.phase === "play" && !va); });
+  v.players.forEach((p, i) => { const f = fichas[i], n = f.lastChild, u = f.querySelector(".pisos"); if (u.childElementCount !== pisosDe(v)) { u.innerHTML = "<u></u>".repeat(pisosDe(v)); u.classList.toggle("mas", pisosDe(v) > 3); }
+    const antes = Number(n.textContent), va = p.in && !afuera(v, i, t, false), q = va ? String(p.c && p.c.de >= 0 ? p.c.de + (t - p.c.a > 200 ? 1 : 0) : p.p) : ""; if (f.dataset.p !== q) f.dataset.p = q; if (antes !== p.score) { pon(n, String(p.score)); n.className = ""; void n.offsetWidth; n.className = p.score > antes ? "sube" : ""; } f.classList.toggle("va", top > 0 && p.score === top); f.classList.toggle("mira", v.phase === "play" && !va); });
 }
 function script(v, t) {
   marcador(v, t); const own = v?.players[propio()], e = v ? t - v.at : 0;
@@ -409,15 +411,15 @@ function script(v, t) {
 /** Tu círculo, dónde vas a caer y el botón (late cuando toca: tu hielo está por irse, o brincando ya no alcanzas y lanzándote sí). */
 function guia(v, t, ms) {
   const p = v?.players[propio()], va = Boolean(p) && v.phase === "play" && !ended && !paused() && esta(p) && u === null, b = va ? REGLAS.boton(v, p, t) : null, g = guys[propio()], enp = va && !p.j && !p.c; mio.visible = Boolean(enp && !REGLAS.tirado(p, t)); if (mio.visible) { mio.position.set(g.disco.position.x, g.disco.position.y + 0.004, g.disco.position.z); mio.scale.setScalar(0.54 + Math.sin(ms / 240) * 0.025); }
-  const c = va ? REGLAS.caera(v, p, t) : null, cabe = c && c.piso < PISOS && c.f - t > 40; meta.visible = Boolean(cabe); if (cabe) { const si = c.id >= 0; meta.material.map = si ? meta.si : meta.no; meta.position.set(c.x, mundo.alturaDe(c.piso) + 0.05, c.z); meta.scale.setScalar(0.5 + (si ? 0 : Math.sin(ms / 60) * 0.04)); }
+  const c = va ? REGLAS.caera(v, p, t) : null, cabe = c && c.piso < pisosDe(v) && c.f - t > 40; meta.visible = Boolean(cabe); if (cabe) { const si = c.id >= 0; meta.material.map = si ? meta.si : meta.no; meta.position.set(c.x, mundo.alturaDe(c.piso) + 0.05, c.z); meta.scale.setScalar(0.5 + (si ? 0 : Math.sin(ms / 60) * 0.04)); }
   const salva = b === 2 && c && c.id < 0 && REGLAS.lanzado(v, p, t, rumboD >= 0 ? rumboD : p.f).id >= 0, urge = enp && b === 1 && p.h >= 0 && REGLAS.muere(v, p.h) - t < REGLAS.REBOTA + 60;
   if (v?.phase === "play" && !ensayo && t - v.at > 9000) $("teclas").hidden = true; const e = $("pega"); e.classList.toggle("ya", Boolean(salva || urge)); e.classList.toggle("no", va && b === null); e.classList.toggle("aire", va && (b === 2 || Boolean(p.j?.l || p.c?.l)));
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return;
   if (ensayo) { const t = now(); let w, hubo = practican(t); while (ensayo && (w = REGLAS.wakeAt(ensayo)) !== null && w <= t) { REGLAS.advance(ensayo, t); hubo = true; if (ensayo.phase !== "play") { practica(); break; } } if (hubo && ensayo) deLaSala(copia(REGLAS.view(ensayo))); }
-  const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(v, t); if (v && !eco) v = cuenta(t);
-  entrada(playing() ? v : null, t); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m) : null, [w, h] = mv ? [mv, m] : [v, t]; reune(room.pausedAt ? 0 : dt); if (!ended && !sacri.activo()) mirada(v, t); if (!ended) mundo.hielos(sacri.activo() || (u !== null && !mv) ? null : w, w?.phase === "fin" ? Math.min(h, w.at) : h, ms, seRompe); /* al ganar, el hielo se queda como estaba: nadie celebra en el aire */ script(v, t);
+  const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(v, t); if (v && !eco) v = cuenta(t); if (v) mundo.niveles(pisosDe(v));
+  entrada(playing() ? v : null, t); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m, pisosDe(v)) : null, [w, h] = mv ? [mv, m] : [v, t]; reune(room.pausedAt ? 0 : dt); if (!ended && !sacri.activo()) mirada(v, t); if (!ended) mundo.hielos(sacri.activo() || (u !== null && !mv) ? null : w, w?.phase === "fin" ? Math.min(h, w.at) : h, ms, seRompe); /* al ganar, el hielo se queda como estaba: nadie celebra en el aire */ script(v, t);
   if (v && !paused()) { if (!ended) { novedades(w, h, mv ? "m" : ""); if (!mv && u === null) amanece(v, t); gente(w, h, ms, dt, Boolean(mv)); } else guys.forEach((g) => { mueveCuerpo(g, dt); if (!g.podio) return; if (!g.puesto) { turn(g, "upperL", Z, 1.5 + Math.sin(ms / 170) * 0.3); turn(g, "upperR", Z, -1.5 + Math.sin(ms / 170) * 0.3); g.root.position.y = g.podio.y + Math.sin(ms / 240) * 0.02; } else { g.root.position.y = g.podio.y + Math.sin(ms / 620 + g.i * 1.7) * 0.05; g.cubo.position.y = g.root.position.y; } }); }
   else if (!v) guys.forEach((g, i) => { const a = (i / guys.length) * TAU + 0.4; g.root.visible = true; g.root.position.set(Math.cos(a) * 1.5, 0, Math.sin(a) * 1.3); g.root.rotation.y = 0; g.anima("idle"); mueveCuerpo(g, dt); g.disco.visible = true; g.disco.position.set(g.root.position.x, 0.016, g.root.position.z); });
   anfitrion(mv ? null : v, t, ms, dt * (room.pausedAt ? 0.3 : 1)); frameCamera(dt, v, t); guia(v, t, ms); mundo.mueve(paused() && !sacri.activo() ? 0 : dt, ms); sacri.pinta(dt); stage.pintar(dt); vivo = true;
@@ -432,9 +434,9 @@ async function calienta() { mundo.llena(); mundo.hielos(null, 0, 0); for (const 
 /** En este aparato, sin internet: las mismas reglas y los demás juegan solos. `ohara.ritmo = 0.2` = cámara lenta para revisar. */
 let ritmo = 1, horaBase = Date.now(), horaVista = Date.now(); const hora = () => { const t = Date.now(); horaBase += (t - horaVista) * ritmo; horaVista = t; return horaBase; };
 function demo() {
-  const own = HASH.has("ver") || HASH.has("bucle") ? -1 : Number(HASH.get("yo") ?? 1) - 1, level = Number(HASH.get("d")) || 2, rondas = Number(HASH.get("n")) || 3, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto,@caro,@dani").split(",").slice(0, REGLAS.MAX), m = { t: "s", me: own, level, status: "waiting", error: null, places: null, pausedAt: null, stakes: { berries: [50, 25, 15, 10, 5, 5, 5, 5], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
+  const own = HASH.has("ver") || HASH.has("bucle") ? -1 : Number(HASH.get("yo") ?? 1) - 1, level = Number(HASH.get("d")) || 2, rondas = Number(HASH.get("n")) || 3, pisos = Number(HASH.get("p")) || 3, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto,@caro,@dani").split(",").slice(0, REGLAS.MAX), m = { t: "s", me: own, level, status: "waiting", error: null, places: null, pausedAt: null, stakes: { berries: [50, 25, 15, 10, 5, 5, 5, 5], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
-  const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Math.round(hora()) + 300 - (HASH.has("ya") ? REGLAS.INTRO : 0), { level, rondas, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: copia(R.view(s)), places: R.places(s) }; luego(() => estado(x)); }, entraJ = (i, d) => { if (m.pausedAt || !R.move(s, i, d, Math.round(hora()))) return; const bit = R.ligero(s, i, d); if (bit) { const c = copia(bit); luego(() => pedacito(c)); } else send(); }; globalThis.__s = s;
+  const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Math.round(hora()) + 300 - (HASH.has("ya") ? REGLAS.INTRO : 0), { level, rondas, pisos, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: copia(R.view(s)), places: R.places(s) }; luego(() => estado(x)); }, entraJ = (i, d) => { if (m.pausedAt || !R.move(s, i, d, Math.round(hora()))) return; const bit = R.ligero(s, i, d); if (bit) { const c = copia(bit); luego(() => pedacito(c)); } else send(); }; globalThis.__s = s;
   const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO)); real = () => m.pausedAt ?? hora(); sala = { jugada: (d) => luego(() => entraJ(own, d)), ahora: hora, salir() {} };
   globalThis.__pausa = () => { if (m.pausedAt) { R.resume(s, Math.round(hora()), m.pausedAt); m.pausedAt = null; } else m.pausedAt = Math.round(hora()); send(); }; globalThis.__manda = send;
   setInterval(() => {

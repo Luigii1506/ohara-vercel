@@ -299,6 +299,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien coma más bocados:</b> el número que se ve es el que cuenta. En los últimos 12 segundos se tapan los de los demás y al final se descubren uno por uno. <b className="font-semibold text-st-text">Para comentar:</b> al final se dice quién robó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y una campana cuida su plato mientras. <b className="font-semibold text-st-text">Si empatan:</b> gana quien robó menos y, si también es igual, quien llegó primero a ese número.
                   </p>
                 </>
+              ) : game === "imu" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Uno es Imu contra todos los demás, de 2 a 8. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es en todas las rondas. Se apaga la luz del salón del trono: la gente corre a esconderse en jarrones, cofres y sarcófagos, y si ya no hay lugar puede sacar a alguien de un empujón. Imu no ve nada, solo oye. Luego escoge a ciegas a cuáles escondites les cae su luz, y quien estaba adentro sale volando. Los escondites quemados ya no regresan.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana el último que quede en pie;</b> si Imu acaba con todos, gana Imu. <b className="font-semibold text-st-text">Nadie se queda sin jugar:</b> a quien le toca regresa de fantasma, y con un «¡Bu!» por ronda saca del susto a los que quedan: si a esa persona le cae la luz, el fantasma revive. <b className="font-semibold text-st-text">Para comentar:</b> la pantalla de Imu y la del stream se quedan a oscuras mientras se esconden, así nadie le puede soplar.
+                  </p>
+                </>
               ) : game === "kizaru" ? (
                 <>
                   {start}

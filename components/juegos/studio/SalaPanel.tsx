@@ -459,10 +459,15 @@ function SeatRow({ game, seat, spot, color, busy, children, onPerson, onKick, on
       <button ref={drag.setNodeRef} {...(fixed ? {} : drag.listeners)} type="button" disabled={id === null} onClick={() => id !== null && onPerson(id)} className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-st px-3 text-left enabled:hover:bg-st-hover", !fixed && GRAB, STUDIO_FOCUS)}>
         {color ? <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} /> : null}
         <Avatar url={seat.avatarUrl} name={seat.name} size={28} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">{seatName(seat)}</span>
-        <PinMark on={seat.fixed && spot?.kind === "now"} />
+        {/* Con la corona ya no cabe todo en un renglón: cómo va cada quien baja, y el nombre se lee completo. */}
+        <span className={cn("flex min-w-0 flex-1", seat.boss === null ? "items-center gap-2.5" : "flex-col items-start")}>
+          <span className={cn("flex min-w-0 max-w-full items-center gap-2", seat.boss === null && "flex-1")}>
+            <span className={cn("truncate text-sm font-medium text-st-ink", seat.boss === null && "min-w-0 flex-1")}>{seatName(seat)}</span>
+            <PinMark on={seat.fixed && spot?.kind === "now"} />
+          </span>
+          {children}
+        </span>
         {seat.boss && !spot ? <BossMark game={game} boss who="" /> : null}
-        {children}
       </button>
       {seat.boss === null || !spot ? null : <BossMark game={spot.game} boss={seat.boss} who={seatName(seat)} disabled={busy} onPick={onBoss} />}
       {who ? (

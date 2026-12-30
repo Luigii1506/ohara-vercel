@@ -470,7 +470,7 @@ export async function swapTeams(ref: unknown, back = false) {
   await syncSala();
 }
 
-/** «Que sea Kizaru»: quién va contra todos los demás. En la que espera cambia de lugar con el que lo era; en una de las que siguen, va primero. */
+/** «Que sea Imu» (o Kizaru): quién va contra todos los demás. En la que espera cambia de lugar con el que lo era; en una de las que siguen, va primero. */
 export async function makeBoss(ref: unknown, rawId: unknown) {
   const id = Math.floor(Number(rawId)) || 0;
   const tableId = tableRef(ref);

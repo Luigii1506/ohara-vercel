@@ -33,7 +33,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
  *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
  *     mesa_teams { ref, back } (El corte de Sanji: otra forma de armar las parejas)
- *     mesa_boss { ref, customerId } (Kizaru dispara: quién va contra todos los demás)
+ *     mesa_boss { ref, customerId } (los de uno contra todos: quién va contra todos los demás)
  *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
  *     quick { game, size, level, own, free, people, prizes, boss, me, key } (juego rápido; `boss` = quién es el jefe, `me` = el dueño también juega, `key` = la llave de su teléfono)
  *     quick_me { ref, on, key } (meterse o salirse de uno que espera) | me { key } → con quién juega el dueño | tiebreak { game, people }

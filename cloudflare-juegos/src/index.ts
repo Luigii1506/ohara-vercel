@@ -57,6 +57,7 @@ import * as castillo from "../../public/juegos/castillo/castillo-reglas.js";
 import * as banquete from "../../public/juegos/banquete/banquete-reglas.js";
 import * as kizaru from "../../public/juegos/kizaru/kizaru-reglas.js";
 import * as puente from "../../public/juegos/puente/puente-reglas.js";
+import * as imu from "../../public/juegos/imu/imu-reglas.js";
 import { conSacrificio } from "../../public/juegos/motor/sacrificio-reglas.js";
 import { COMPUTADORAS, type Paso } from "./computadoras";
 import { EnVivo, type VivoEnv } from "./vivo";
@@ -83,6 +84,10 @@ interface Rules {
   view(state: any): unknown;
   /** De una jugada que no cambia nada más (solo caminó): el pedacito que basta mandar. null = se manda todo. */
   ligero?(state: any, seat: number, data: any): unknown;
+  /** Juegos con secretos («La luz de Imu»): lo que le toca ver a ese lugar (−1 = quien solo mira y OBS). Sin esto, todos ven lo mismo. */
+  para?(view: any, seat: number): unknown;
+  /** ¿Ese pedacito le llega a ese lugar? */
+  toca?(state: any, bit: unknown, seat: number): boolean;
   places(state: any): Place[] | null;
   /** Cómo jugó cada lugar, solo para Ohara (nunca sale a los teléfonos): lo guarda para revisar trampas. */
   registro?(state: any): unknown[] | null;
@@ -91,7 +96,7 @@ interface Rules {
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, corte: corte as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, kizaru: kizaru as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2» y «Kizaru dispara» van sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, corte: corte as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, imu: imu as unknown as Rules, kizaru: kizaru as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2», «La luz de Imu» y «Kizaru dispara» van sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number; /** Juega una computadora. */ bot?: true };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
@@ -353,10 +358,12 @@ export class Mesa {
   private tellAll(except?: WebSocket) {
     if (!this.room) return;
     const all = this.summary(except);
+    const { para } = this.rules;
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
+      const me = this.seatOf(ws);
       try {
-        ws.send(JSON.stringify({ t: "s", now: Date.now(), me: this.seatOf(ws), ...all }));
+        ws.send(JSON.stringify({ t: "s", now: Date.now(), me, ...all, ...(para && all.view ? { view: para(all.view, me) } : {}) }));
       } catch {
         // Se fue.
       }
@@ -365,7 +372,9 @@ export class Mesa {
   /** Una jugada que no cambia nada más: a todos, solo el pedacito. */
   private tellBit(bit: unknown) {
     const text = JSON.stringify({ t: "v", d: bit });
+    const { toca } = this.rules;
     for (const ws of this.ctx.getWebSockets()) {
+      if (toca && !toca(this.state, bit, this.seatOf(ws))) continue;
       try {
         ws.send(text);
       } catch {

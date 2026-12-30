@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` (de 2 a 8), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · imu = Imu · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -854,7 +854,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela! y Las manotas de Robin, que son de dos, El corte de Sanji, que es por equipos, Kizaru dispara, que es uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela! y Las manotas de Robin, que son de dos, El corte de Sanji, que es por equipos, La luz de Imu y Kizaru dispara, que son uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -1592,6 +1592,35 @@ de Luffy, con brazos de goma, y **Ohara chan de Sanji** sirve. **Gana quien coma
   `banquete-bot.js` (uno siempre es más malo) · `banquete-audio.js`. Traje `comelon` en `motor/ropa.js`: el sombrero va colgado en la espalda porque puesto te tapaba tu propio plato. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/banquete/index.html#prueba=1&d=2` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
 
+### 🌑 La luz de Imu (`imu`)
+
+**Uno contra todos**, mesa de 3 a 9 en vivo: el dueño contra 2 a 8 seguidores (dueño 2026-12-29: «un juego donde yo pueda chingarme a mis seguidores… que sea muy chistoso cómo salen volando… que yo pueda seleccionar quién será el
+jugador»; juego PROPIO: de esconderse a oscuras y de los fantasmas que regresan). En la Sala del Trono Vacío, **Ohara chan de Imu** escoge a ciegas a cuáles escondites les cae su luz. Los demás van de revolucionarios infiltrados, con capa de su
+color. Entrada de 15.9 s con una jugada de muestra (uno saca a otro de un empujón… y la luz le cae a quien empujó).
+
+- **Quién es Imu lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Si el dueño juega, entra de Imu: «Yo soy
+  Imu» en las mesas de la lista, «Yo también juego» en las demás (lo mismo que en Kizaru dispara). Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`).
+- **Cada ronda**: `oscuro` = se apaga la luz y todos corren a esconderse (en un escondite chico cabe uno; en uno grande, tres) → `vio` = quien se quedó afuera sale volando → `apunta` = Imu pasea su luz, marca con tinta y toca
+  **Lanzar** → `cae` = la X en el mapa, el cielo se abre y baja la luz: esos escondites se borran con quien estuviera adentro → `luz` = se ve dónde estaban los demás.
+- **Imu no sabe nada: escoge a ciegas.** Sin pistas ni escondites que tiemblen (decisión del dueño); solo oye empujones y gritos. **Dónde está cada quien no sale ni a Imu, ni a OBS, ni a quien mira** (`para`, por lugar; la sala
+  SIEMPRE manda la vista por ahí).
+- **Dos botones de los demás**: palanca y **Empujar** (saca a quien está escondido y te quedas su lugar). Los últimos 1.5 s ya no se empuja, para que a quien sacaron le dé tiempo.
+- **Fantasmas**: quien cae sigue jugando. Una vez por ronda le hace **¡Bu!** a alguien y lo saca; si a ese lo borran en esa ronda, el fantasma **revive** (una vez por persona; 1 por partida, 2 con 6 personas o más).
+- **Gana solo el último que quede; si Imu borra a todos, gana Imu** (decisión del dueño). Con uno vivo es la final: tres escondites (dos en Extremo) y una sola luz.
+- **Cómo se van** (`MODOS`, `MODOS_VIO`; las escoge la sala para que todos vean lo mismo): cenizas, cohete, papel, chamuscado, globo o hoyo; a quien vieron afuera, la mano gigante, pinball o resorte. Tres de un jalón = ¡CHUZA!
+  Si no había nadie, sale un caracol.
+- Reglas en Studio: solo Dificultad (`NIVEL`: cuánto tiempo hay para esconderse y cuántas luces caen). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 9.º. **Sin Kamikaze** (`hasKamikaze`).
+- **Balance medido** (no mover sin volver a simular): Imu gana ~40 % en Normal con cualquier cantidad de gente, ~42 % en Difícil y ~55 % en Extremo. Dura ~1 min con 3 personas y ~2:50 con 9.
+- **Nadie manda su posición**: los demás mandan `{ q, t, d, g }`; Imu, `{ q, a: [x, z] }` (su luz), `{ q, m }` (marcar) y `{ q, f: 1 }` (lanzar). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; el azar (`rng`, `bolsa`) NUNCA sale en
+  `view`.
+- `imu-reglas.js` (mismo contrato + `para` y `toca`; `cloudflare-juegos/prueba-imu.mjs [partidas] [--sim]`) · `imu.js` = control, gente, cámara, cómo se van, podio · `mundo.js` = Sala del Trono Vacío, escondites, mapa, cielo que se abre, luz, todo
+  en código · `imu-bot.js` · `imu-audio.js`. Trajes `imu` e `infiltrado` en `motor/ropa.js`. Se practica solo mientras llegan los demás, también con una sola persona.
+- **Nada morado ni rosa**: el mundo es azul marino, oro y rojo naranja. El fondo de OBS es magenta y su filtro borra esos tonos (en morado se perdía hasta el 18 % de la pantalla). Ojo con las mezclas: luz roja sobre azul también da rosa
+  (por eso el rayo y su luz son dorados). Lo mismo aplica a cualquier juego que salga en el stream.
+- **Otro juego de uno contra todos**: `table.boss: "Nombre"` en `GAMES`; con eso Studio, la Sala, «Invitar a jugar» y OBS ya traen la corona (`isBossGame`, `BossMark`).
+- Probar: `/juegos/imu/index.html#prueba=1&d=2` (tú eres Imu; `&yo=2` = te escondes, `&a=@uno,@dos,…` = de 3 a 9 nombres, el primero es Imu, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
+  `&espera=1` = la sala de espera).
+
 ### ⚡ Kizaru dispara (`kizaru`)
 
 **Uno contra todos**, mesa de 2 a 9 en vivo: el dueño contra 1 a 8 seguidores (dueño 2026-12-29: «juegos donde yo juego como uno de los malos y el chiste es que ellos me tengan que derrotar… competitivo y entretenido, la dificultad es
@@ -1633,7 +1662,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Kizaru, visitante de Sabaody). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

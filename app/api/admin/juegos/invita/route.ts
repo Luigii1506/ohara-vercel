@@ -10,7 +10,7 @@ import { bossOfGuests, closeGuestRoom, guestRoom, hostOf, pauseGuestRoom, setGue
  *   POST { key }                             → cómo va (`key` = la llave de este teléfono en los juegos, para saber con quién juega el admin)
  *   POST { op: "set", id?, game, level, own?, people, bots?, boss? } → invitar, sacar, cambiar de juego, sus reglas (`own`, como una mesa) o cuántas computadoras, u «Otra vez»
  *   POST { op: "teams", id }                → «Cambiar parejas» (El corte de Sanji)
- *   POST { op: "boss", id, place }          → «Que sea Kizaru» (Kizaru dispara): quién va contra todos, también una computadora
+ *   POST { op: "boss", id, place }          → «Que sea Imu» (los de uno contra todos): quién va contra todos, también una computadora
  *   POST { op: "start" | "pause" (stop) | "obs" (on: que salga en OBS) | "close", id }
  */
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });

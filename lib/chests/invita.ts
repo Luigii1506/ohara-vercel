@@ -127,7 +127,7 @@ export async function swapGuests(host: Host, id: unknown) {
   const table = await waiting((await own(host, id)).id);
   await reseat(table, turnTeams(readSeats(table.seats), table.size));
 }
-/** «Que sea Kizaru»: el lugar `place` va contra todos los demás. Puede ser una computadora. */
+/** «Que sea Imu» (o Kizaru): el lugar `place` va contra todos los demás. Puede ser una computadora. */
 export async function bossOfGuests(host: Host, id: unknown, place: unknown) {
   const table = await waiting((await own(host, id)).id);
   await reseat(table, seatBoss(gameOf(table.game), readSeats(table.seats), Number(place)));

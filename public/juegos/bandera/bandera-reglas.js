@@ -148,13 +148,13 @@ export function alcance(s, seat, t, v = -1) {
   });
   return who;
 }
-/** A quiénes barre el banderazo. */
-function barrida(s, seat, t, v = -1) { const p = s.players[seat], o = desde(s, p, t), h = hacia(p.f); return s.players.flatMap((q, i) => { if (i === seat || !blandito(q, t)) return []; const at = desde(s, q, t), l = lejos(at, o), frente = l > 0.01 ? ((at.x - o.x) * h.x + (at.z - o.z) * h.z) / l : 1; return l <= (frente > -0.05 ? BANDERAZO : ATRAS_PEGA) + (i === v ? TOLERA : 0) ? [i] : []; }); }
+/** A quiénes barre el banderazo (`f` = hacia dónde lo dio: voltear a medio banderazo no lo hace dar la vuelta completa). */
+function barrida(s, seat, t, v = -1, f = s.players[seat].f) { const p = s.players[seat], o = desde(s, p, t), h = hacia(f); return s.players.flatMap((q, i) => { if (i === seat || !blandito(q, t)) return []; const at = desde(s, q, t), l = lejos(at, o), frente = l > 0.01 ? ((at.x - o.x) * h.x + (at.z - o.z) * h.z) / l : 1; return l <= (frente > -0.05 ? BANDERAZO : ATRAS_PEGA) + (i === v ? TOLERA : 0) ? [i] : []; }); }
 /** Lo mismo, si pega viendo hacia `d`: es lo que manda el teléfono (`v`). */
 export const apunta = (s, seat, t, d) => { const p = s.players[seat], f = p.f; if (d >= 0) p.f = d; const who = lleva(s, seat) ? (barrida(s, seat, t)[0] ?? -1) : alcance(s, seat, t); p.f = f; return who; };
 function pega(s, i, t, q, v) {
   const p = s.players[i], ban = lleva(s, i), cruza = !ban && alaVez(p, t); if (!vivo(p) || t < p.g + cadaCuanto(s, i) || (tirado(p, t) && !cruza)) return;
-  if (ban) { clava(s, p, t); p.quieto = t + PLANTA; p.g = t; p.w = { a: t, q, v: -1, ban: true, dio: [] }; di(s, { h: "barre", key: `g${i}.${q}`, i, t, x: corta(p.x), z: corta(p.z) }); for (const j of barrida(s, i, t, v)) dale(s, i, j, t, q); return; }
+  if (ban) { clava(s, p, t); p.quieto = t + PLANTA; p.g = t; p.w = { a: t, q, v: -1, ban: true, f: p.f, dio: [] }; di(s, { h: "barre", key: `g${i}.${q}`, i, t, x: corta(p.x), z: corta(p.z) }); for (const j of barrida(s, i, t, v)) dale(s, i, j, t, q); return; }
   const who = alcance(s, i, t, v); if (cruza && who < 0) return; if (!cruza) { clava(s, p, t); p.quieto = Math.max(p.quieto, t + AMAGO); } p.g = t; p.w = { a: t, q, v: who }; di(s, { h: "aire", key: `g${i}.${q}`, i, t, x: corta(p.x), z: corta(p.z) }); if (who >= 0) dale(s, i, who, t, q);
 }
 /** El golpe le dio: sale volando (al agua, si estaba cerca de la orilla) y suelta la bandera. */
@@ -172,7 +172,7 @@ function lanza(s, i, o, dx, dz, t, by, entreDos) {
 }
 /** Los golpes que siguen vivos: si alguien se cruza, le dan. */
 function sigue(s, t) {
-  s.players.forEach((p, i) => { const w = p.w; if (!w || t > w.a + ACTIVO || !vivo(p) || tirado(p, t)) return; if (w.ban) { if (lleva(s, i)) for (const j of barrida(s, i, t)) if (!w.dio.includes(j)) dale(s, i, j, t, w.q); return; } if (w.v >= 0) return; const who = alcance(s, i, t); if (who >= 0) dale(s, i, who, t, w.q); });
+  s.players.forEach((p, i) => { const w = p.w; if (!w || t > w.a + ACTIVO || !vivo(p) || tirado(p, t)) return; if (w.ban) { if (lleva(s, i)) for (const j of barrida(s, i, t, -1, w.f)) if (!w.dio.includes(j)) dale(s, i, j, t, w.q); return; } if (w.v >= 0) return; const who = alcance(s, i, t); if (who >= 0) dale(s, i, who, t, w.q); });
 }
 
 // ---------- La cuenta ----------

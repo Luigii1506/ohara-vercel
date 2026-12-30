@@ -1536,10 +1536,17 @@ muestra (uno pasa por el hueco; el azul empuja al rojo a la fila y se lo llevan)
 - **Balance medido** (no mover sin volver a simular; 200 partidas): con 4 iguales, cada lugar gana entre 23 y 28 %. Con la entrada dura ~1:45 en Fácil, ~1:35 en Normal, ~1:30 en Difícil y ~1:10 en Extremo a 2 rondas; con 8 personas, ~2:20.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente; uno por ronda, en escena aparte (`reune`).
 - Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido corren, cuántos salen, cuántos maestros y qué tan grande es el hueco) y **a cuántas rondas** (`options.estampida.gana` 1–3, por defecto 2). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º.
+- **Siempre de lado** (opcional, apagado; dueño 2026-12-29; `options.estampida.lado`, `hasLado` / `LADO`; Studio → Reglas → «¿Cómo se ve?», «Cambiar» en una mesa y las demás reglas): apagado = como siempre (de arriba hacia abajo en un
+  teléfono parado y en OBS; de lado en pantallas anchas). Prendido = la manada va de derecha a izquierda en TODAS las pantallas; en OBS, dentro de su misma ventana. Es pura cámara y palanca (`deLado()`; la sala lo manda en cada estado, `lado`):
+  las reglas no lo usan.
+  - **En el teléfono se juega acostado, a fuerza** («que siempre se inicie así y no se mueva para obligarlos a jugar así»): se dibuja acostado aunque lo traigan parado, con el aviso «Gira tu teléfono para jugar». Sirve también con la rotación
+    bloqueada y en la app instalada. Pieza única `public/juegos/motor/acostado.js` (`acuesta(on, T)`; otro juego que se juegue acostado usa esa): quien gira es la página de afuera (`GameFrame`, con todo y la barra del live; con link directo,
+    `motor/acostado.html`), así el juego recibe una pantalla acostada de verdad y sus toques no cambian.
+  - El anuncio «Gira tu dispositivo a modo vertical» de la web (`OrientationLock`) no sale en `/juegos`.
 - La lista de nombres deja un hueco en medio para que a Luffy siempre se le vea la cara; con el celular acostado va a un lado, sobre el río (el muelle se ve de lado: la manada corre de derecha a izquierda).
 - `estampida-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-estampida.mjs [partidas]`, 40 tardan unos 4 min) · `estampida.js` = control, gente, cámara, podio · `mundo.js` = muelle, río, puerta, palacio, dugongos (InstancedMesh, más de 100 a la vez), carne,
   polvo, todo en código · `estampida-bot.js` · `estampida-audio.js`. Traje `discipulo` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
-- Probar: `/juegos/estampida/index.html#prueba=1&d=2&g=2` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
+- Probar: `/juegos/estampida/index.html#prueba=1&d=2&g=2` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lado=1` = siempre de lado, `&lag=160`).
 
 ### 🏰 Castillos en Playa Ángel (`castillo`)
 

@@ -1,4 +1,4 @@
-// «El hielo de Aokiji»: todo lo que se ve menos la gente, hecho con código. Mar abierto, de madrugada: los tres pisos de hielo, los pedazos que caen, el Rey Marino
+// «El hielo de Aokiji»: todo lo que se ve menos la gente, hecho con código. Mar abierto, de madrugada: los 3, 4 o 5 pisos de hielo (`niveles`), los pedazos que caen, el Rey Marino
 // congelado a medio salto, la columna de Aokiji con su bicicleta y Camel (su pingüino), los témpanos y el sol que sale.
 // Qué hielo está, cuánto lleva agrietado y a qué hora se va sale de las reglas (`muere`, `derrite`): lo que se ve es lo que cuenta.
 // La altura entre pisos NO existe en las reglas: cada pantalla la dibuja como le conviene (`separa`): juntos cuando la cámara te sigue, separados en OBS para que nadie quede tapado.
@@ -9,7 +9,7 @@ import { junta } from "../motor/ropa-codigo.js";
 
 const PI = Math.PI, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), azar = (a) => (Math.random() - 0.5) * 2 * a, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); }, brinco = (x) => { const k = clamp(x); return 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; };
 let seedR = 77; const rnd = () => ((seedR = (seedR * 16807) % 2147483647) / 2147483647), many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
-export const INK = "#0d2238"; const TINTA = "#123a5c", FIN = "\n#include <colorspace_fragment>\n}", { ANCHO, FILA, PISOS } = REGLAS, S = ANCHO / Math.sqrt(3);
+export const INK = "#0d2238"; const TINTA = "#123a5c", FIN = "\n#include <colorspace_fragment>\n}", { ANCHO, FILA } = REGLAS, MUCHOS = Math.max(...REGLAS.PISOS), S = ANCHO / Math.sqrt(3);
 const RUIDO = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float no(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}float fb(vec2 p){return no(p)*.55+no(p*2.1+3.)*.3+no(p*4.3+7.)*.15;}`;
 function lienzo(w, h, draw, color = true) { const c = Object.assign(document.createElement("canvas"), { width: w, height: h }), x = c.getContext("2d"); x.lineJoin = x.lineCap = "round"; draw(x, w, h); const t = new THREE.CanvasTexture(c); if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const caja = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), cyl = (a, b, h, x = 0, y = 0, z = 0, n = 20) => new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), bola = (r, x = 0, y = 0, z = 0, n = 16) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).translate(x, y, z);
@@ -23,7 +23,7 @@ const barra = (a, b, r, n = 8) => { const A = V(...a), B = V(...b), d = B.clone(
 /** Un cristal de hielo parado: prisma de `n` lados con punta, inclinado. */
 const cristal = (r, h, n = 6, dx = 0, dz = 0, giro = 0) => filo(junta([new THREE.CylinderGeometry(r * 0.86, r, h * 0.72, n, 1, true).translate(0, h * 0.36, 0), new THREE.ConeGeometry(r * 0.86, h * 0.28, n, 1, true).translate(0, h * 0.86, 0)]).rotateY(giro).applyMatrix4(new THREE.Matrix4().set(1, dx, 0, 0, 0, 1, 0, 0, 0, dz, 1, 0, 0, 0, 0, 1)));
 /** Los tonos de cada piso, de arriba a abajo: la cara, su brillo, el lado y la raya de la grieta. */
-export const TONOS = [["#f3fbff", "#dcf0fb", "#9fd3ec", "#2f86bd"], ["#a6e4f7", "#d3f5ff", "#4fa9d8", "#1a5f96"], ["#6fc0ea", "#a2dcf8", "#2c7cc0", "#0f3f73"]];
+export const TONOS = [["#f3fbff", "#dcf0fb", "#9fd3ec", "#2f86bd"], ["#a6e4f7", "#d3f5ff", "#4fa9d8", "#1a5f96"], ["#6fc0ea", "#a2dcf8", "#2c7cc0", "#0f3f73"], ["#a6efd6", "#d8fbef", "#3fae9c", "#12665f"], ["#4c92db", "#86bdf2", "#1f5aa8", "#0a2c5c"]];
 
 export function crearMundo(stage) {
   const { scene, grad, time } = stage, toon = (color, o = {}) => new THREE.MeshToonMaterial({ color, gradientMap: grad, ...o });
@@ -32,7 +32,7 @@ export function crearMundo(stage) {
   const pon = (to, geo, mat, line = 0, tinta = INK) => { const m = new THREE.Mesh(geo, typeof mat === "string" ? toon(mat) : mat); to.add(m); if (line) m.add(new THREE.Mesh(geo, contorno(line, tinta))); return m; };
   /** `sol` 0–1: amanece · `hiela` = hasta qué x ya está congelado el Rey Marino. */
   const U = { t: time, sol: { value: 0 }, hiela: { value: 40 } };
-  let sep = 3.2, HONDO = 2.5, R = 5; const alturaDe = (piso) => -piso * sep;
+  let sep = 3.2, HONDO = 2.5, R = 5, van = 3; /* cuántos pisos tiene esta partida */ const alturaDe = (piso) => -piso * sep;
 
   // ---------- El cielo de madrugada ----------
   let sun, sea, sky, hemi; scene.traverse((o) => { if (o.isDirectionalLight) sun = o; if (o.isHemisphereLight) hemi = o; if (o.geometry?.parameters?.width === 560) sea = o; if (o.geometry?.parameters?.radius === 300) sky = o; });
@@ -81,32 +81,32 @@ export function crearMundo(stage) {
   /** El hexágono: cara, orilla en chaflán y lados (con la punta hacia la cámara). */
   const hexaG = (() => { const aro = [[S * 0.875, 0], [S * 0.958, -0.055], [S * 0.945, -0.17], [S * 0.885, -0.46]], pos = [], q = (a, i) => { const t = (i * PI) / 3; return [Math.sin(t) * a[0], a[1], Math.cos(t) * a[0]]; }; for (let i = 0; i < 6; i++) { pos.push(0, 0, 0, ...q(aro[0], i), ...q(aro[0], i + 1)); for (let k = 0; k < 3; k++) { const a = q(aro[k], i), b = q(aro[k], i + 1), c = q(aro[k + 1], i), d = q(aro[k + 1], i + 1); pos.push(...a, ...c, ...b, ...b, ...c, ...d); } } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })(), bordeG = new THREE.CylinderGeometry(S * 1.036, S * 1.0, 0.46, 6).translate(0, -0.27, 0);
   const TRAMA = "float trama(vec2 q){vec2 p=floor(mod(q,4.));float a=mod(p.x+p.y*2.,4.),b=mod(p.x*2.+p.y,4.);return (a*4.+b+.5)/16.;}", MAX = REGLAS.cuantos(5);
-  const pisos = many(PISOS, (n) => {
-    const u = { t: time, sol: U.sol, grietas: { value: GRIETAS }, alfa: { value: 1 }, c0: { value: new THREE.Color(TONOS[n][0]) }, c1: { value: new THREE.Color(TONOS[n][1]) }, c2: { value: new THREE.Color(TONOS[n][2]) }, c3: { value: new THREE.Color(TONOS[n][3]) } }, geo = hexaG.clone(), dato = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute("dato", dato); // dato = [grieta 0–1, sol 0–1, su número, luz 0–1]
-    const cara = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: "attribute vec4 dato;varying vec3 l;varying vec3 n;varying vec4 k;void main(){l=position;n=normal;k=dato;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: `uniform float t,alfa,sol;uniform sampler2D grietas;uniform vec3 c0,c1,c2,c3;varying vec3 l;varying vec3 n;varying vec4 k;${TRAMA}
+  const pisos = many(MUCHOS, (n) => {
+    const u = { t: time, sol: U.sol, grietas: { value: GRIETAS }, alfa: { value: 1 }, tibio: { value: n > 3 ? 0.04 : 0.22 } /* cuánto lo pinta el amanecer: al azul fuerte lo ponía lila y OBS lo recorta */, c0: { value: new THREE.Color(TONOS[n][0]) }, c1: { value: new THREE.Color(TONOS[n][1]) }, c2: { value: new THREE.Color(TONOS[n][2]) }, c3: { value: new THREE.Color(TONOS[n][3]) } }, geo = hexaG.clone(), dato = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute("dato", dato); // dato = [grieta 0–1, sol 0–1, su número, luz 0–1]
+    const cara = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: "attribute vec4 dato;varying vec3 l;varying vec3 n;varying vec4 k;void main(){l=position;n=normal;k=dato;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: `uniform float t,alfa,sol,tibio;uniform sampler2D grietas;uniform vec3 c0,c1,c2,c3;varying vec3 l;varying vec3 n;varying vec4 k;${TRAMA}
       void main(){if(alfa<1.&&trama(gl_FragCoord.xy)>alfa)discard;vec3 c;vec2 p=l.xz/${S.toFixed(4)};float s=k.z,up=step(.94,n.y);
         if(n.y>.94){float d=(p.x+p.y*.62)*1.35+fract(s*.37)*2.4-1.2,b=step(abs(d),.15)+step(abs(d-.34),.06);c=mix(c0,c1,b*.85);float h=max(abs(p.x),abs(p.x)*.5+abs(p.y)*.866);c=mix(c,c1,smoothstep(.70,.715,h)*.55);}
         else if(n.y>.3)c=mix(c0,vec3(1.),.65);else{c=mix(c2,c0,.34*step(n.x,-.1)+.16*step(.9,n.z));c=mix(c,c2*.86,smoothstep(-.18,-.46,l.y)*.6);}
-        c=mix(c,vec3(1.,.93,.74),sol*.22*up);c=mix(c,vec3(1.,.80,.40),k.y*(.42+.22*sin(t*9.+s))*(up*.6+.4));
+        c=mix(c,vec3(1.,.93,.74),sol*tibio*up);c=mix(c,vec3(1.,.80,.40),k.y*(.42+.22*sin(t*9.+s))*(up*.6+.4));
         if(k.x>.01){float a=floor(s*5.3)*1.0472;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p;if(fract(s*.61)>.5)q.x=-q.x;float g=texture2D(grietas,q*.5+.5).r,e=1.-k.x*.98,w=smoothstep(e-.03,e+.05,g)*step(.03,g);if(n.y>.94){float g2=texture2D(grietas,q*.5+.5+vec2(-.012,.016)).r;c=mix(c,c1,k.x*.30);c=mix(c,vec3(1.),smoothstep(e-.03,e+.05,g2)*step(.03,g2)*.9);c=mix(c,c3,w);}else c=mix(c,c3,step(.5,fract(atan(l.x,l.z)*2.6+s+l.y*1.5))*step(.62,k.x)*.5);}
         c=mix(c,vec3(1.),k.w);gl_FragColor=vec4(c,1.);${FIN}` }), MAX), borde = new THREE.InstancedMesh(bordeG, new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { alfa: u.alfa, c: { value: new THREE.Color(TINTA) } }, vertexShader: "void main(){gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}", fragmentShader: `uniform float alfa;uniform vec3 c;${TRAMA}void main(){if(alfa<1.&&trama(gl_FragCoord.xy)>alfa)discard;gl_FragColor=vec4(c,1.);${FIN}` }), MAX);
     borde.instanceMatrix = cara.instanceMatrix; cara.instanceMatrix.setUsage(THREE.DynamicDrawUsage); cara.frustumCulled = borde.frustumCulled = false; const g = new THREE.Group(); g.add(borde, cara); scene.add(g); return { g, cara, borde, dato, u, meta: 1, y: new Float32Array(MAX), roto: new Uint8Array(MAX), antes: new Float32Array(MAX).fill(-1) };
   });
   const m4 = new THREE.Matrix4(); let salida = 1, fijas = false, vistos = false, clave = "";
   /** Dónde está ese hielo ahorita (se hunde, rebota): la altura de quien lo pisa. */
-  const altura = (piso, i) => (piso >= 0 && piso < PISOS && i >= 0 ? alturaDe(piso) + pisos[piso].y[i] : alturaDe(piso));
-  /** Todos los hielos a esa hora. `al` = se rompió uno: (piso, hielo, quién lo pisó). `v` null = los tres pisos enteros. */
+  const altura = (piso, i) => (piso >= 0 && piso < van && i >= 0 ? alturaDe(piso) + pisos[piso].y[i] : alturaDe(piso));
+  /** Todos los hielos a esa hora. `al` = se rompió uno: (piso, hielo, quién lo pisó). `v` null = todos los pisos enteros. */
   function hielos(v, t, ms, al) {
-    const r = v?.R ?? R; if (r !== R) radio(r); const m = REGLAS.mapa(R), n = m.length, va = v && !fijas, rompe = new Map(); if (va) for (const q of v.rompe) rompe.set(q[0], q); const aguanta = REGLAS.NIVEL[v?.level ?? 2].aguanta, id = va ? `${v.ronda}.${v.duelo}.${v.phase === "lista" || v.phase === "empate" ? v.at : 0}` : "", nace = va && (v.phase === "lista" || v.phase === "empate") ? t - v.at : 9999; if (id !== clave) { clave = id; vistos = false; }
-    for (let p = 0; p < PISOS; p++) {
-      const q = pisos[p]; q.g.position.y = alturaDe(p); q.cara.count = q.borde.count = n; let mueve = false, pinta = false; q.u.alfa.value += (q.meta - q.u.alfa.value) * 0.22; if (Math.abs(q.meta - q.u.alfa.value) < 0.02) q.u.alfa.value = q.meta; q.g.visible = q.u.alfa.value > 0.03 && !(fijas && p);
+    const r = v?.R ?? R; if (r !== R) radio(r); if (v) niveles(REGLAS.pisosDe(v)); const m = REGLAS.mapa(R), n = m.length, va = v && !fijas, rompe = new Map(); if (va) for (const q of v.rompe) rompe.set(q[0], q); const aguanta = REGLAS.NIVEL[v?.level ?? 2].aguanta, id = va ? `${v.ronda}.${v.duelo}.${v.phase === "lista" || v.phase === "empate" ? v.at : 0}` : "", nace = va && (v.phase === "lista" || v.phase === "empate") ? t - v.at : 9999; if (id !== clave) { clave = id; vistos = false; }
+    for (let p = 0; p < MUCHOS; p++) {
+      const q = pisos[p]; if (p >= van) { q.g.visible = false; continue; } q.g.position.y = alturaDe(p); q.cara.count = q.borde.count = n; let mueve = false, pinta = false; q.u.alfa.value += (q.meta - q.u.alfa.value) * 0.22; if (Math.abs(q.meta - q.u.alfa.value) < 0.02) q.u.alfa.value = q.meta; q.g.visible = q.u.alfa.value > 0.03 && !(fijas && p);
       for (let i = 0; i < n; i++) {
         const h = m[i]; let y = 0, k = 1, g = 0, sol = 0, luz = 0, dx = 0, dz = 0, esta = true; if (va) {
           const id2 = p * n + i, u = rompe.get(id2), antes = (v.roto[p][i >> 5] >>> (i & 31)) & 1, der = REGLAS.derrite(v, h.anillo), hora = antes ? 0 : Math.min(u ? u[1] : Infinity, der), vuelve = v.practica && u && t >= u[1] + REGLAS.VUELVE; if (vuelve) { k = brinco((t - u[1] - REGLAS.VUELVE) / 320); luz = 1 - clamp((t - u[1] - REGLAS.VUELVE) / 500); } else if (t >= hora) { esta = false; k = 0; if (!q.roto[i]) { q.roto[i] = 1; if (vistos && hora && t - hora < 500) al?.(p, h, u ? u[2] : -1, der <= hora); } }
           else { if (u) g = clamp(1 - (u[1] - t) / aguanta, 0.12); if (der < Infinity) sol = clamp(1 - (der - t) / REGLAS.AVISA); const queda = hora - t, e = Math.max(g, sol * 0.8); y = -0.085 * suave(e * 5); if (queda < REGLAS.REBOTA) { const z = 1 - queda / REGLAS.REBOTA; y += 0.2 * Math.sin(z * PI * 0.85); luz = 0.35 * z; } if (!calm && e > 0.3) { dx = Math.sin(ms / 15 + i * 2) * 0.026 * e; dz = Math.cos(ms / 13 + i) * 0.02 * e; } }
           if (esta) q.roto[i] = 0; if (nace < 1100) k = Math.min(k, brinco((nace - h.anillo * 55 - p * 90) / 340));
         }
-        if (salida < 1) { const z = clamp(salida * 2.1 - h.anillo * 0.09 - (PISOS - 1 - p) * 0.22 - ((i * 7) % 5) * 0.03); y -= (HONDO + sep * (PISOS - 1 - p) + 1.2) * (1 - brinco(z)); if (z <= 0) k = 0; }
+        if (salida < 1) { const z = clamp(salida * 2.1 - h.anillo * 0.09 - (van - 1 - p) * 0.22 - ((i * 7) % 5) * 0.03); y -= (HONDO + sep * (van - 1 - p) + 1.2) * (1 - brinco(z)); if (z <= 0) k = 0; }
         q.y[i] = k ? y : 0; const f = k * 1000 + y * 7 + dx * 3 + dz * 11; if (f !== q.antes[i]) { q.antes[i] = f; m4.makeScale(k, k, k).setPosition(h.x + dx, y, h.z + dz); q.cara.setMatrixAt(i, m4); mueve = true; } const a = q.dato.array, j = i * 4; if (a[j] !== g || a[j + 1] !== sol || a[j + 3] !== luz || a[j + 2] !== i + p * 31 + 1) { a[j] = g; a[j + 1] = sol; a[j + 2] = i + p * 31 + 1; a[j + 3] = luz; pinta = true; }
       }
       if (mueve) q.cara.instanceMatrix.needsUpdate = true; if (pinta) q.dato.needsUpdate = true;
@@ -165,7 +165,7 @@ export function crearMundo(stage) {
   function humo(at, k, { size = 0.8, tipo = "humo", up = 0.7, spread = 0.7, vida = 0.6, cerca = 0.2, alpha = 0.95, cae = 0, color = "#ffffff" } = {}) { if (calm) k = Math.ceil(k / 2); for (let i = 0; i < k; i++) dibujo(tipo, at.clone().add(V(azar(cerca), Math.random() * cerca * 0.5, azar(cerca))), { de: size * 0.45, a: size * (0.8 + Math.random() * 0.6), vida: vida * (0.6 + Math.random() * 0.7), gira: azar(1.2), v: V(azar(spread), up * (0.4 + Math.random()), azar(spread)), alpha, cae, color }); }
   const aroG = new THREE.RingGeometry(0.88, 1, 48).rotateX(-PI / 2), ondas = many(18, () => { const m = new THREE.Mesh(aroG, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.renderOrder = 3; m.visible = false; scene.add(m); return { m, k: 1, r: 1, vida: 1 }; }); let nOnda = 0;
   function onda(at, { r = 1.6, vida = 0.55, color = "#ffffff", k = 0 } = {}) { const o = ondas[nOnda++ % ondas.length]; Object.assign(o, { k, r, vida }); o.m.position.set(at.x, at.y + 0.045, at.z); o.m.material.color.set(color); }
-  const NIVEL = () => alturaDe(PISOS - 1) - HONDO;
+  const NIVEL = () => alturaDe(van - 1) - HONDO;
   /** Chapuzón. */
   function chapuzon(x, z, fuerte = 1) { const p = V(x, NIVEL() + 0.15, z); dibujo("salpica", p.clone().setY(p.y + 0.45), { de: 0.7, a: 2.2 * fuerte, vida: 0.3 }); humo(p, 5, { size: 0.9, up: 2, spread: 1.4, vida: 0.6 }); const n = calm ? 6 : 14; for (let i = 0; i < n; i++) dibujo("gota", p, { de: 0.14 + Math.random() * 0.17, a: 0.1, vida: 0.7 + Math.random() * 0.3, v: V(azar(2.6), 3.4 + Math.random() * 3.4, azar(2.6)), cae: 11 }); for (let i = 0; i < 3; i++) onda(p, { r: 1.5 + i * 0.6, color: "#dff4ff", vida: 0.7 + i * 0.12, k: -i * 0.22 }); }
   const esquirlas = (at, k = 10, f = 1) => { if (calm) k = Math.ceil(k / 2); for (let i = 0; i < k; i++) dibujo("esquirla", at.clone().add(V(azar(0.3), azar(0.4), azar(0.3))), { de: 0.2 + Math.random() * 0.24, a: 0.16, vida: 0.6 + Math.random() * 0.35, gira: azar(9), v: V(azar(3.2) * f, (2 + Math.random() * 2.6) * f, azar(3.2) * f), cae: 9.5, ancho: 0.75 }); };
@@ -174,6 +174,8 @@ export function crearMundo(stage) {
   let sol = 0, sN = 0; const luzN = new THREE.Color("#ffffff"), luzS = new THREE.Color("#ffeec4");
   function acomoda() { mar.position.y = NIVEL(); lugar.position.set(0, 0, -(R * FILA + 3.5)); columna.scale.y = -NIVEL() - 0.4; columna.position.y = -0.4; }
   function radio(r) { R = r; for (const q of pisos) q.antes.fill(-1); acomoda(); }
+  /** Cuántos pisos tiene esta partida. */
+  function niveles(n) { if (n === van) return; van = n; for (const q of pisos) q.antes.fill(-1); acomoda(); }
   /** Qué tan separados van los pisos en esta pantalla (y qué tan abajo el mar). */
   function separa(s, hondo = 2.5) { if (s === sep && hondo === HONDO) return; sep = s; HONDO = hondo; acomoda(); }
   acomoda();
@@ -186,9 +188,9 @@ export function crearMundo(stage) {
   }
   /** Solo el primer piso, entero, para una escena (sacrificio). null = como digan las reglas. */
   const escena = (on) => (fijas = Boolean(on)), sale = (k) => { salida = k; }, limpia = () => { for (const q of sprites) q.visible = false; for (const o of ondas) { o.k = 1; o.m.visible = false; } for (const o of trozos) o.vida = Math.min(o.vida, 0); };
-  /** Esconde los tres pisos (podio, principio de la entrada). */
+  /** Esconde los pisos (podio, principio de la entrada). */
   const pisosVisibles = (on) => pisos.forEach((q) => (q.g.visible = on));
   /** Todo lo que puede salir, a la vista una vez mientras carga. */
   function llena() { const v = Object.keys(DIBUJOS); while (sprites.length < 118) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, map: DIBUJOS[v[sprites.length % v.length]] })); q.visible = false; sprites.push(q); scene.add(q); } }
-  return { DIBUJOS, U, mar, rey, lugar, bici, camel, camino, caminoM, hielos, altura, alturaDe, desde, truena, chapuzon, esquirlas, escena, /** Los pisos brotan del mar (0–1), en la entrada. */ sale, separa, radio, limpia, llena, mueve, pisosVisibles, crearBici, crearCamel, crearCubo, dibujo, humo, onda, sombra, disco, pon, toon, get nivel() { return NIVEL(); }, get sep() { return sep; }, /** 0–1 */ sol: (k, ya) => { sol = k; if (ya) U.sol.value = k; } };
+  return { DIBUJOS, U, mar, rey, lugar, bici, camel, camino, caminoM, hielos, altura, alturaDe, desde, truena, chapuzon, esquirlas, escena, /** Los pisos brotan del mar (0–1), en la entrada. */ sale, separa, niveles, radio, limpia, llena, mueve, pisosVisibles, crearBici, crearCamel, crearCubo, dibujo, humo, onda, sombra, disco, pon, toon, get nivel() { return NIVEL(); }, get sep() { return sep; }, /** 0–1 */ sol: (k, ya) => { sol = k; if (ya) U.sol.value = k; } };
 }

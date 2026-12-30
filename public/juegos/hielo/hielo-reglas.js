@@ -1,10 +1,10 @@
 // Reglas de «El hielo de Aokiji» (dueño 2026-12-30), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-// Sale de Hex-A-Gone (Fall Guys): de 2 a 8 personas sobre tres pisos de hielo, uno encima del otro.
+// Sale de Hex-A-Gone (Fall Guys): de 2 a 8 personas sobre 3, 4 o 5 pisos de hielo (`PISOS`, se escoge), uno encima del otro.
 //   · El hielo que pisas se rompe a los `aguanta` ms, camines o no, y no regresa en toda la ronda. La primera pisada manda: que llegue alguien más no lo reinicia.
 //   · Si te quedas sin piso caes al de abajo; del último, al mar: miras hasta la siguiente ronda. GANA LA ÚLTIMA PERSONA QUE NO SE CAE.
 //   · Un botón: Brincar. Otra vez en el aire = LANZARTE hacia adelante: llegas más lejos (libra 3 hoyos si le atinas al momento), pero caes de panza y tardas `tirado` ms en pararte.
 //   · Correr gasta casi 4 veces más hielo que brincar de uno en uno: ahí está la habilidad. Se friega rompiéndole el piso a otro o empujándolo con el cuerpo.
-//   · A los `sol` segundos sale el sol y el hielo se derrite de la orilla al centro, en los tres pisos: ninguna ronda es eterna.
+//   · A los `sol` segundos sale el sol y el hielo se derrite de la orilla al centro, en todos los pisos: ninguna ronda es eterna. Con más pisos sale más tarde (`solDe`).
 //   · Rondas: 3, 2 y 1 puntos a las últimas en caer (con 3 personas cuentan dos lugares; con 2, uno). Empate en primer lugar = una ronda más solo esas personas. NUNCA hay empate:
 //     si caen en el mismo milisegundo gana quien rompió menos hielos.
 //   · Sacrificio: los dos que vuelan salen de esa ronda, sin puntos, y regresan en la que sigue.
@@ -13,7 +13,9 @@
 // contarlo; `cuenta` es la MISMA en la sala y en cada teléfono (como en «Las arenas de Crocodile»). Lo que pasa a mitad de un paso (caer, romperse) usa su hora exacta.
 // El azar (`rng`) nunca sale en `view`. Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "hielo", MIN = 2, MAX = 8, REGRESAN = true;
-export const RUMBOS = 32, VEL = 4.2, CUERPO = 0.38, PISOS = 3;
+export const RUMBOS = 32, VEL = 4.2, CUERPO = 0.38;
+/** Cuántos pisos de hielo se pueden escoger (los mismos valores en `ICE_FLOORS` de lib/chests/rules.ts). */
+export const PISOS = [3, 4, 5];
 /** El hielo: hexágonos con la punta hacia la cámara. Lado a lado · del centro al lado · entre filas · cuánto perdona la orilla. */
 export const ANCHO = 1.5, APO = ANCHO / 2, FILA = (ANCHO * Math.sqrt(3)) / 2, PIE = 0.25;
 /** El brinco: qué tan fuerte sale y qué tan rápido lo jala el suelo (0.7 s, 1.64 de alto) · lo que dura completo. */
@@ -50,6 +52,10 @@ const corta = (n) => Math.round(n * 1000) / 1000, sube = (t) => Math.ceil(t / PA
 const RUMBO = Array.from({ length: RUMBOS }, (_, d) => { const a = (d / RUMBOS) * Math.PI * 2; return { x: Math.cos(a), z: Math.sin(a) }; });
 export const hacia = (d) => RUMBO[d];
 export const rumbo = (x, z) => ((Math.round((Math.atan2(z, x) / (Math.PI * 2)) * RUMBOS) % RUMBOS) + RUMBOS) % RUMBOS;
+/** Cuántos pisos tiene esta partida. */
+export const pisosDe = (s) => s.pisos ?? 3;
+/** A los cuántos segundos sale el sol: con más pisos, más tarde, para que sí se alcancen a jugar todos. */
+export const solDe = (s) => Math.round(((s.duelo ? SOL_DUELO : NIVEL[s.level].sol) * pisosDe(s)) / 3);
 export const vivo = (p) => p.in && p.out === null;
 export const depie = (s) => s.players.filter(vivo).length;
 
@@ -96,28 +102,28 @@ function lleva(p) {
   const l = p.j ? p.j.l : p.c?.l; if (l) { const h = RUMBO[l.d]; return { x: h.x * LANZA, z: h.z * LANZA }; } if (p.d < 0 || tirado(p, p.t)) return { x: 0, z: 0 }; const h = RUMBO[p.d], v = p.c ? VEL * AIRE : VEL; return { x: h.x * v, z: h.z * v };
 }
 /** Lo siguiente que le pasa solo: caer del brinco · llegar al piso de abajo · irse al mar · pararse. */
-const proximo = (p) => (p.j ? p.j.f : p.c ? (p.c.y && p.c.de === PISOS - 1 ? p.c.a + COYOTE : p.c.f) : p.t < p.k ? p.k : Infinity);
+const proximo = (s, p) => (p.j ? p.j.f : p.c ? (p.c.y && p.c.de === pisosDe(s) - 1 ? p.c.a + COYOTE : p.c.f) : p.t < p.k ? p.k : Infinity);
 /** ¿Dónde está a esa hora? La misma cuenta para todos. Solo adelanta un poco desde lo último contado (`cuenta` lo va dejando al día cada `PASO`). */
 export function donde(s, p, t) {
-  if (t <= p.t || s.phase !== "play" || !vivo(p)) return { x: p.x, z: p.z }; const v = p.e ?? lleva(p), m = (Math.min(t, proximo(p), p.t + 120) - p.t) / 1000; return { x: p.x + v.x * m, z: p.z + v.z * m };
+  if (t <= p.t || s.phase !== "play" || !vivo(p)) return { x: p.x, z: p.z }; const v = p.e ?? lleva(p), m = (Math.min(t, proximo(s, p), p.t + 120) - p.t) / 1000; return { x: p.x + v.x * m, z: p.z + v.z * m };
 }
 function mueve(p, t) { if (t <= p.t) return; const v = lleva(p), m = (t - p.t) / 1000; p.x = corta(p.x + v.x * m); p.z = corta(p.z + v.z * m); p.t = t; }
 /** Dónde va a caer si sigue así (brincando o cayendo): { x, z, piso, f, id } · id −1 = en un hoyo. */
-export function caera(s, p, t) { const f = p.j ? p.j.f : p.c?.f; if (!f) return null; const o = donde(s, p, t), v = lleva(p), m = Math.max(0, f - Math.max(t, p.t)) / 1000, x = o.x + v.x * m, z = o.z + v.z * m, piso = p.c ? p.c.de + 1 : p.p; return { x, z, piso, f, id: piso < PISOS ? sosten(s, p, piso, f, x, z) : -1 }; }
+export function caera(s, p, t) { const f = p.j ? p.j.f : p.c?.f; if (!f) return null; const o = donde(s, p, t), v = lleva(p), m = Math.max(0, f - Math.max(t, p.t)) / 1000, x = o.x + v.x * m, z = o.z + v.z * m, piso = p.c ? p.c.de + 1 : p.p; return { x, z, piso, f, id: piso < pisosDe(s) ? sosten(s, p, piso, f, x, z) : -1 }; }
 /** Dónde caería si se lanza ya hacia `d`. */
-export function lanzado(s, p, t, d = p.d >= 0 ? p.d : p.f) { const o = donde(s, p, t), h = RUMBO[d], baja = p.j ? Math.sqrt((2 * alto(p, t)) / GRAVE) : Math.max(0, p.c.f - t) / 1000, x = o.x + h.x * LANZA * baja, z = o.z + h.z * LANZA * baja, piso = p.c ? p.c.de + 1 : p.p, f = t + baja * 1000; return { x, z, piso, f, id: piso < PISOS ? sosten(s, p, piso, f, x, z) : -1 }; }
+export function lanzado(s, p, t, d = p.d >= 0 ? p.d : p.f) { const o = donde(s, p, t), h = RUMBO[d], baja = p.j ? Math.sqrt((2 * alto(p, t)) / GRAVE) : Math.max(0, p.c.f - t) / 1000, x = o.x + h.x * LANZA * baja, z = o.z + h.z * LANZA * baja, piso = p.c ? p.c.de + 1 : p.p, f = t + baja * 1000; return { x, z, piso, f, id: piso < pisosDe(s) ? sosten(s, p, piso, f, x, z) : -1 }; }
 
 const nuevo = () => ({ in: true, out: null, vuelve: false, score: 0, x: 0, z: 0, t: 0, d: -1, f: 8, p: 0, h: -1, u: 0, j: null, c: null, l: 0, k: 0, e: null, n: 0, o: 0, by: null, q: 0, vida: 0 });
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2;
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, ronda: 0, rondas: RONDAS.includes(options?.rondas) ? options.rondas : 3, duelo: 0, wait: 0, foto: 0, ya: now, jugado: false, R: radio(count), roto: [], rompe: [], sol: 0, cola: [], hechos: [], gano: [], pts: [], juntos: null, rng: seed >>> 0, players: Array.from({ length: count }, nuevo) };
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, ronda: 0, rondas: RONDAS.includes(options?.rondas) ? options.rondas : 3, pisos: PISOS.includes(options?.pisos) ? options.pisos : 3, duelo: 0, wait: 0, foto: 0, ya: now, jugado: false, R: radio(count), roto: [], rompe: [], sol: 0, cola: [], hechos: [], gano: [], pts: [], juntos: null, rng: seed >>> 0, players: Array.from({ length: count }, nuevo) };
   if (options?.practica) s.practica = true; coloca(s, now); return s;
 }
 const di = (s, h) => s.hechos.push(h);
 /** Todos arriba, en rueda y cada quien en medio de un hielo. La rueda gira en cada ronda. En Difícil y Extremo ya faltan hielos (nunca donde alguien empieza ni casi todos los de junto). */
 function coloca(s, now) {
   const dentro = s.players.flatMap((p, i) => (p.in ? [i] : [])), n = dentro.length; s.R = radio(n); const m = mapa(s.R), rueda = m.filter((h) => h.anillo === s.R - 1).sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x)), giro = Math.floor(next(s) * rueda.length), casa = dentro.map((_, k) => rueda[(giro + Math.round((k * rueda.length) / n)) % rueda.length]);
-  s.rompe = []; s.sol = 0; s.hechos = []; s.cola = []; s.gano = []; s.pts = []; s.juntos = null; s.roto = Array.from({ length: PISOS }, () => [0, 0, 0]);
+  s.rompe = []; s.sol = 0; s.hechos = []; s.cola = []; s.gano = []; s.pts = []; s.juntos = null; s.roto = Array.from({ length: s.pisos }, () => [0, 0, 0]);
   const faltan = Math.round(m.length * NIVEL[s.level].hoyos); if (faltan && !s.practica) s.roto.forEach((l, piso) => { const orden = m.map((h) => h.i); for (let i = orden.length - 1; i > 0; i--) { const j = Math.floor(next(s) * (i + 1)); [orden[i], orden[j]] = [orden[j], orden[i]]; } let k = 0; for (const i of orden) { if (k >= faltan) break; if (!piso && casa.some((h) => h.i === i || (h.v.includes(i) && h.v.filter((o) => !bit(l, o)).length <= 4))) continue; quita(l, i); k += 1; } });
   dentro.forEach((i, k) => Object.assign(s.players[i], { x: corta(casa[k].x), z: corta(casa[k].z), t: now, d: -1, f: 8, p: 0, h: -1, u: 0, j: null, c: null, l: 0, k: 0, e: null, n: 0, o: k, by: null }));
 }
@@ -128,11 +134,11 @@ function pisa(s, id, t, i) { const r = pisada(s, id), b = t + NIVEL[s.level].agu
 /** Al mar. `t` = la hora exacta en que se quedó sin piso. */
 function sale(s, i, t) { const p = s.players[i]; p.out = t; p.j = p.c = p.e = null; p.k = 0; p.h = -1; p.d = -1; const n = depie(s); di(s, { h: "fuera", key: `x${i}.${s.ronda}.${s.duelo}`, i, by: p.by, t, x: p.x, z: p.z, n }); s.foto = Math.min(s.foto, t); if (n <= 1 && !s.practica) s.until = Math.min(s.until, t + CAIDA); }
 /** Se quedó sin hielo. `coyote` = se le fue estando de pie (todavía alcanza a brincar); si no, cayó del aire en un hoyo. */
-function cae(s, i, t, coyote) { const p = s.players[i]; p.j = p.e = null; p.k = 0; p.h = -1; if (!coyote && p.p === PISOS - 1) return sale(s, i, t); p.c = { a: t, f: t + CAE, de: p.p, ...(coyote ? { y: 1 } : {}) }; }
+function cae(s, i, t, coyote) { const p = s.players[i]; p.j = p.e = null; p.k = 0; p.h = -1; if (!coyote && p.p === pisosDe(s) - 1) return sale(s, i, t); p.c = { a: t, f: t + CAE, de: p.p, ...(coyote ? { y: 1 } : {}) }; }
 function llega(s, i, t, piso) { const p = s.players[i]; p.p = piso; const id = sosten(s, p, piso, t); if (id < 0) return cae(s, i, t, false); p.j = p.c = null; p.h = id; p.u = t; pisa(s, id, t, i); p.k = p.l ? t + NIVEL[s.level].tirado : 0; p.l = 0; p.by = null; }
 /** Lo deja al día hasta esa hora, con lo que le pasa solo a su hora exacta. */
 function alDia(s, i, t) {
-  const p = s.players[i]; for (let n = 0; n < 9 && vivo(p); n++) { const f = proximo(p); mueve(p, Math.min(t, f)); if (f > t) return; if (p.j) llega(s, i, f, p.p); else if (p.c) { if (p.c.y && p.c.de === PISOS - 1) { sale(s, i, p.c.a); return; } if (p.c.de === PISOS - 1) { sale(s, i, f); return; } llega(s, i, f, p.c.de + 1); } else p.k = 0; }
+  const p = s.players[i]; for (let n = 0; n < 9 && vivo(p); n++) { const f = proximo(s, p); mueve(p, Math.min(t, f)); if (f > t) return; if (p.j) llega(s, i, f, p.p); else if (p.c) { if (p.c.y && p.c.de === pisosDe(s) - 1) { sale(s, i, p.c.a); return; } if (p.c.de === pisosDe(s) - 1) { sale(s, i, f); return; } llega(s, i, f, p.c.de + 1); } else p.k = 0; }
 }
 /** De pie: ¿qué hielo pisa? Si se le fue, cae desde el momento en que se rompió. */
 function suelo(s, i, t) {
@@ -142,11 +148,11 @@ function suelo(s, i, t) {
 /** Lo que hace el botón ahorita: 1 = brincar · 2 = lanzarse · "guarda" = todavía no, pero en cuanto pueda brinca · null = nada. */
 export function boton(s, p, t) {
   if (!vivo(p)) return null; if (p.j) { if (t >= p.j.f) return "guarda"; if (p.l) return p.j.f - t <= GUARDA ? "guarda" : null; if (t < p.j.a + DESDE) return null; return p.j.f - t <= GUARDA && caera(s, p, t).id >= 0 ? "guarda" : 2; }
-  if (p.c) { if (p.c.y && t <= p.c.a + COYOTE) return 1; if (p.l || p.c.de === PISOS - 1) return p.c.f - t <= GUARDA ? "guarda" : null; return p.c.f - t <= GUARDA && caera(s, p, t).id >= 0 ? "guarda" : 2; } return t < p.k ? "guarda" : 1;
+  if (p.c) { if (p.c.y && t <= p.c.a + COYOTE) return 1; if (p.l || p.c.de === pisosDe(s) - 1) return p.c.f - t <= GUARDA ? "guarda" : null; return p.c.f - t <= GUARDA && caera(s, p, t).id >= 0 ? "guarda" : 2; } return t < p.k ? "guarda" : 1;
 }
 function aprieta(s, i, t, g) {
   const p = s.players[i]; if (g === 1) { if (!(enpiso(p) ? t >= p.k : p.c?.y && t <= p.c.a + COYOTE)) return; p.j = { a: t, f: t + VUELO }; p.c = p.e = null; p.h = -1; p.l = 0; p.by = null; return; }
-  if (p.l) return; const d = p.d >= 0 ? p.d : p.f; if (p.j && t >= p.j.a + DESDE && t < p.j.f) { const h = corta(alto(p, t)); p.j = { a: p.j.a, f: Math.round(t + 1000 * Math.sqrt((2 * h) / GRAVE)), l: { t, h, d } }; } else if (p.c && p.c.de < PISOS - 1 && !(p.c.y && t <= p.c.a + COYOTE)) p.c.l = { t, d }; else return; p.l = 1; p.f = d;
+  if (p.l) return; const d = p.d >= 0 ? p.d : p.f; if (p.j && t >= p.j.a + DESDE && t < p.j.f) { const h = corta(alto(p, t)); p.j = { a: p.j.a, f: Math.round(t + 1000 * Math.sqrt((2 * h) / GRAVE)), l: { t, h, d } }; } else if (p.c && p.c.de < pisosDe(s) - 1 && !(p.c.y && t <= p.c.a + COYOTE)) p.c.l = { t, d }; else return; p.l = 1; p.f = d;
 }
 /** De pie nadie se encima: quien camina contra otro lo va empujando y avanza a la mitad. Si los dos empujan, nadie avanza. */
 function choca(s, t) {
@@ -202,7 +208,7 @@ export function empatados(s) { const top = Math.max(...s.players.map((p) => p.sc
 export function wakeAt(s) { return s.over ? null : s.phase === "play" ? Math.min(s.foto, s.until + GRACIA) : s.until; }
 const regresa = (s, van) => s.players.forEach((p, i) => { p.in = !van || van.includes(i); p.out = null; p.vuelve = false; });
 function lista(s, now) { s.ronda += 1; regresa(s); s.phase = "lista"; s.at = now; s.until = now + LISTA; coloca(s, now); }
-function empieza(s, now) { s.phase = "play"; s.at = now; s.ya = now; s.wait = 0; s.foto = now + LATIDO; s.cola = []; s.until = now + NUNCA; s.sol = s.practica ? 0 : now + (s.duelo ? SOL_DUELO : NIVEL[s.level].sol) * 1000; for (const p of s.players) p.t = now; if (depie(s) <= 1 && !s.practica) s.until = now; }
+function empieza(s, now) { s.phase = "play"; s.at = now; s.ya = now; s.wait = 0; s.foto = now + LATIDO; s.cola = []; s.until = now + NUNCA; s.sol = s.practica ? 0 : now + solDe(s) * 1000; for (const p of s.players) p.t = now; if (depie(s) <= 1 && !s.practica) s.until = now; }
 function acaba(s, now) {
   cuenta(s, s.until); const l = orden(s), [a, b] = l, P = s.players; s.juntos = b !== undefined && P[a].out !== null && P[a].out === P[b].out ? [a, b] : null; s.gano = l.slice(0, 1); s.pts = l.slice(0, cupo(s)).map((i, k) => [i, s.duelo ? 1 : PREMIO[k]]); for (const [i, n] of s.pts) P[i].score += n;
   for (const p of P) { p.d = -1; p.e = null; } s.phase = "fin"; s.at = now; s.until = now + FIN; s.cola = [];

@@ -7,8 +7,14 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
+
+/** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
+const iceTime = (rondas: number, pisos: 3 | 4 | 5) => {
+  const half = Math.round((15 + rondas * { 3: 36, 4: 46, 5: 54 }[pisos]) / 30);
+  return `unos ${half >> 1} minutos${half % 2 ? " y medio" : ""}`.replace("unos 1 minutos", "un minuto");
+};
 
 /**
  * Las reglas de un juego (dueño 2026-12-25; misma forma para todos desde 2026-12-26): Dificultad → Cómo se juega (lo propio del juego) →
@@ -314,7 +320,7 @@ export function RulesView({ game }: { game: GameKey }) {
                   <div className="grid gap-4 sm:grid-cols-2">
                     {countsOf("kizaru", settings.options).map((count) => (
                       <StudioField key={count.key} label={count.label} hint={count.hint}>
-                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, kizaru: { ...settings.options.kizaru, ...count.own(n) } } })} />
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, kizaru: { ...settings.options.kizaru, [count.key]: n } } })} />
                       </StudioField>
                     ))}
                   </div>
@@ -414,6 +420,38 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana el primero que junte los segundos:</b> el número que se ve es el que cuenta. <b className="font-semibold text-st-text">Para comentar:</b> cuando a alguien le faltan 5, el letrero les avisa a todos; y al final se dice quién pegó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> del agua se regresa en 2 segundos y del kamikaze, en unos cuantos. <b className="font-semibold text-st-text">Si se tardan mucho:</b> a 20 segundos el tope son 3 minutos y gana quien lleve más; si van iguales, siguen hasta que uno se adelante.
                   </p>
                 </>
+              ) : game === "hielo" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-2 lg:grid-cols-4">
+                    {ICE_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.hielo.rondas === rondas}
+                        title={rondas === 1 ? "1 ronda" : `${rondas} rondas`}
+                        hint={`${rondas === 1 ? "Rápida" : rondas === 2 ? "Corta" : rondas === 3 ? "La normal" : "Larga"}: ${iceTime(rondas, settings.options.hielo.pisos)}.${rondas === 5 ? " Da tiempo de voltear el marcador." : ""}`}
+                        onClick={() => void save({ options: { ...settings.options, hielo: { ...settings.options.hielo, rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  <Choice label="¿Cuántos pisos de hielo?" columns="grid-cols-1 sm:grid-cols-3">
+                    {ICE_FLOORS.map((pisos) => (
+                      <Option
+                        key={pisos}
+                        active={settings.options.hielo.pisos === pisos}
+                        title={`${pisos} pisos`}
+                        hint={pisos === 3 ? "Los de siempre: rondas de medio minuto." : pisos === 4 ? "Un piso más para salvarse: rondas de unos 40 segundos." : "La torre completa: rondas de casi 50 segundos."}
+                        onClick={() => void save({ options: { ...settings.options, hielo: { ...settings.options.hielo, pisos } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas sobre {settings.options.hielo.pisos} pisos de hielo, uno encima del otro, todos contra todos. <b className="font-semibold">El hielo que alguien pisa se agrieta y se rompe</b>, y ya no regresa: correr gasta más piso que brincar. Tocando otra vez en el aire se lanzan más lejos, pero caen de panza y se quedan un momento tirados. Quien se cae sigue jugando en el piso de abajo; del último cae al mar.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana la ronda la última persona que no se cae:</b> 3 puntos, 2 la que sigue y 1 la tercera; al final gana quien junte más. <b className="font-semibold text-st-text">Para comentar:</b> le puedes romper el piso a otro cruzándote enfrente, y el letrero dice quién dejó sin piso a quién. <b className="font-semibold text-st-text">Nadie se queda parado:</b> cuando sale el sol se derrite la orilla y todos acaban en el centro (con más pisos sale más tarde). Quien se cae regresa en la siguiente ronda.
+                  </p>
+                </>
               ) : game === "buggy" ? (
                 <>
                   <Choice label="¿Con cuántos cortes se gana?" columns="grid-cols-1 sm:grid-cols-3">
@@ -433,6 +471,48 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Cada corte es un punto</b> y gana el primero que junte los de arriba: esconderse no da nada. A quien cortan se desarma y regresa en la siguiente ronda. <b className="font-semibold text-st-text">Para comentar:</b> cuando a alguien le falta un corte, el letrero les avisa a todos; una sola mano puede cortar a varios; y si la ronda se alarga se apagan las luces y hay que quedarse en el reflector.
+                  </p>
+                </>
+              ) : game === "jaula" ? (
+                <>
+                  <Choice label="¿Con cuántos puntos se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {JAULA_POINTS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.jaula.meta === meta}
+                        title={`${meta} puntos`}
+                        hint={meta === 6 ? "Rápida: de 1 a 2 minutos." : meta === 9 ? "La normal: de 2 a 3 minutos." : "Larga: de 2 a 4 minutos. Da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, jaula: { meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la plaza de Dressrosa, todos contra todos. Nadie puede dejar de caminar y <b className="font-semibold">cada quien va dejando un hilo</b>. Se maneja como slither.io: apuntas con el dedo (o el ratón) y tu personaje va hacia allá. Quien toque un hilo, también el suyo, o la jaula, queda fuera de esa ronda.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">3 puntos al último de pie, 2 al segundo y 1 al tercero</b>; el último lugar no gana nada. No hay nada al azar: gana quien maneja mejor y sabe cerrarles el paso a los demás. <b className="font-semibold text-st-text">Para comentar:</b> el letrero dice en el hilo de quién cayó cada uno; por los huecos entre dos agujas doradas sí se puede pasar; y cuando la jaula se empieza a cerrar, ya no hay dónde esconderse.
+                  </p>
+                </>
+              ) : game === "impel" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {IMPEL_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.impel.rondas === rondas}
+                        title={`${rondas} rondas`}
+                        hint={rondas === 3 ? "La más rápida: como 2 minutos y medio." : rondas === 4 ? "Como 3 minutos." : "De 3 a 4 minutos. Con más de 4 personas se juegan 4."}
+                        onClick={() => void save({ options: { ...settings.options, impel: { rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la torre de Impel Down. En cada ronda cada quien <b className="font-semibold">escoge una pieza y la pone</b> (algo para pisar, o una trampa) y luego todos corren a la puerta de arriba con una sola vida, antes de que los alcance el veneno de Magellan. Las piezas se quedan: cada ronda es más difícil.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Puntos:</b> llegar a la puerta 3, llegar primero 1 más y cada persona que cae en tu trampa, otro. <b className="font-semibold text-st-text">Si llegan todos, nadie suma</b>, así que alguien tiene que ponerlo difícil. Gana quien junte más; si empatan, corren solo ellos y gana quien llegue antes. <b className="font-semibold text-st-text">Siempre se puede salir:</b> el juego no deja poner una pieza que cierre el paso. <b className="font-semibold text-st-text">Para comentar:</b> cuando alguien cae, sale de quién era la trampa.
                   </p>
                 </>
               ) : game === "bombas" ? (

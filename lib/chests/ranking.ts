@@ -10,7 +10,7 @@ import { GAMES, isTableGame, levelName, type GameKey, type GameLevel } from "@/l
  *   · Los de una persona (tren, cofres), por su mejor marca.
  *   · «Mejor marca» solo donde el marcador dice qué tan bien jugaste. Donde es a tantas rondas siempre acaba en 2 o 3: ahí el récord es la racha.
  */
-const MARKS = new Set<GameKey>(["dice", "domino", "lluvia", "haki", "cuerda", "mantra", "caceria", "saqueo", "foto", "mueca", "colores", "plaga", "crocodile", "libro", "castillo", "banquete", "tren", "cofres"]);
+const MARKS = new Set<GameKey>(["dice", "domino", "lluvia", "haki", "cuerda", "mantra", "caceria", "saqueo", "foto", "mueca", "colores", "plaga", "crocodile", "libro", "castillo", "banquete", "impel", "tren", "cofres"]);
 export const hasMark = (game: GameKey) => MARKS.has(game);
 
 export type TrenMode = "clasico" | "libre";

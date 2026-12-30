@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` (de 2 a 8), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` (de 2 a 8), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -854,7 +854,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela! y Las manotas de Robin, que son de dos, El corte de Sanji, que es por equipos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela! y Las manotas de Robin, que son de dos, El corte de Sanji, que es por equipos, Kizaru dispara, que es uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -885,7 +885,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
   donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
-- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos y Castillos en Playa Ángel; un juego nuevo donde se camina usa esa). El golpe se
+- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel y Kizaru dispara; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
 - **Que nada se trabe a media partida** (dueño 2026-12-28: «la mejor experiencia en los juegos para todos»): antes de quitar la pantalla de carga, `stage.calienta(crew, gente,
   mundo.dibujos)` (`motor/escena.js`) sube todo a la tarjeta de video, también lo escondido. Un juego nuevo la llama y su `mundo` regresa `dibujos` (Cacería, Davy Back, La trampa de colores, ¡Devuélvela! y espadas traen la suya).
@@ -1592,6 +1592,33 @@ de Luffy, con brazos de goma, y **Ohara chan de Sanji** sirve. **Gana quien coma
   `banquete-bot.js` (uno siempre es más malo) · `banquete-audio.js`. Traje `comelon` en `motor/ropa.js`: el sombrero va colgado en la espalda porque puesto te tapaba tu propio plato. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/banquete/index.html#prueba=1&d=2` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
 
+### ⚡ Kizaru dispara (`kizaru`)
+
+**Uno contra todos**, mesa de 2 a 9 en vivo: el dueño contra 1 a 8 seguidores (dueño 2026-12-29: «juegos donde yo juego como uno de los malos y el chiste es que ellos me tengan que derrotar… competitivo y entretenido, la dificultad es
+importante»; juego PROPIO). En el Archipiélago Sabaody, **Ohara chan de Kizaru** dispara su luz desde una raíz altísima; los demás, visitantes del parque con gorra de burbujas de su color, corren de sombra en sombra para darle una patada en la cara.
+Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se rompe, recarga y ¡patada!). 90 s de juego, ~1:50 en total.
+
+- **Quién es Kizaru lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en
+  `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`). Si nadie lo escoge: el primero de la fila (o el primero que toque, en un juego rápido); si el dueño juega ahí, él.
+- **«Yo soy Kizaru»** (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo»): también en las mesas de la lista de la Sala, junto a «Cambiar» o dentro de «Cambiar» (`op: quick_me` → `bossMe`). Queda guardado en esa mesa (`own.yo` = su cliente)
+  y se repite cada vez que le toca; la fila llena los demás lugares y quien ya no cupo pasa a la que sigue. Puede darle la corona a otro y él corre. Sin ficha, sin Berries y sin premio; ✕ en su lugar = ya no juega ahí. En los juegos de la lista sin jefe no se
+  puede: ahí va por «Juego rápido». `fill`, `rearrange` y `pinned` de `sala.ts` no cuentan su lugar (`host`) como de la fila.
+- **Kizaru: arrastra para apuntar y suelta para disparar** (ve el camino desde arriba, con su mano). La luz tarda `carga` en caer y se ve dónde. Trae 3 rayos (de 4 a 6 contra 5 o más); al acabarse **recarga**: es el momento de correr. En Difícil y
+  Extremo recarga VIAJANDO al otro lado y todas las sombras giran.
+- **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca, pero el refugio se rompe y luego
+  baja otro en una burbuja. Quien cae sale volando (6 formas, `MODOS`) y regresa a la salida: **nadie queda fuera**.
+- **Es una carrera**: el PRIMERO que cruza la línea le da la patada (+1). Kizaru suelta un destello, vuelan todos y vuelven a empezar juntos.
+- **Con 5 patadas lo derrotan** (con 3 corriendo, 4; con 2, 3; con uno, 2) y gana quien dio más; con las mismas, quien llegó primero a ese número. **Si aguanta 90 s gana Kizaru**; luego, quien llegó más cerca. El marcador ES el resultado.
+- Reglas en Studio: solo Dificultad (`NIVEL`). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 9.º. **Sin Kamikaze** (`hasKamikaze`).
+- **Balance medido** (`RITMO`, `rayos`, `corazones`; no mover sin volver a simular: `prueba-kizaru.mjs 1 --sim`): los que corren (todos igual de buenos que Kizaru) ganan ~50–99 % en Fácil, ~40–64 % en Normal, ~28–41 % en Difícil y ~19–41 % en Extremo, según cuántos sean.
+- **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Kizaru, `{ q, a: [x, z] }` (hacia dónde apunta) y `{ q, t, f: [x, z] }` (un rayo). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; lo que va a bajar (`rng`,
+  `bajan`) NUNCA sale en `view`. Que la luz le dio a alguien se enseña cuando la sala lo confirmó o ya pasó `SEGURO`.
+- `kizaru-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kizaru.mjs [partidas] [--sim]`) · `kizaru.js` = control, gente, cómo vuelan, cámara, podio · `mundo.js` = Sabaody, manglares, refugios y su sombra, rayos, la mano de Kizaru, burbujas, todo en
+  código · `kizaru-bot.js` · `kizaru-audio.js`. Trajes `kizaru` y `visitante` en `motor/ropa.js`. En la pantalla de Kizaru se quitan los árboles a su espalda (`mundo.atras`): su cámara queda en medio. Nada en morado ni rosa (OBS los recorta): por eso su corbata es naranja. Se practica solo mientras llegan los demás.
+- **Otro juego de uno contra todos**: `table.boss: "Nombre"` en `GAMES`; con eso Studio, la Sala, «Invitar a jugar» y OBS ya traen la corona (`isBossGame`, `BossMark`).
+- Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
+  `&espera=1` = la sala de espera).
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.
@@ -1606,7 +1633,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Kizaru, visitante de Sabaody). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

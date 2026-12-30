@@ -499,6 +499,22 @@ export const PIEZAS = [
   P("nieve_abrigo", "abrigo", "Abrigo de nieve", "Snow coat", { malla: "garp_capa", tono: "jugador" }),
   { id: "nieve_bufanda", ranura: "cuello", es: "Peluche y bufanda", en: "Fur and scarf", tipo: "codigo", hueso: "chest" },
   { id: "nieve_guantes", ranura: "cadera", es: "Guantes", en: "Mittens", tipo: "codigo", partes: [{ id: "nieve_guante", hueso: "foreL" }, { id: "nieve_guante_d", hueso: "foreR" }] },
+  // Kizaru dispara: el almirante y los visitantes de Sabaody Park
+  { id: "pelo_kizaru", ranura: "pelo", es: "Pelo chino corto", en: "Short curly hair", tipo: "codigo", hueso: "head" },
+  { id: "kizaru_lentes", ranura: "nariz", es: "Lentes ámbar", en: "Amber sunglasses", tipo: "codigo", hueso: "head" },
+  { id: "kizaru_corbata", ranura: "cuello", es: "Camisa verde y corbata naranja", en: "Green shirt and orange tie", tipo: "codigo", hueso: "chest" },
+  P("kizaru_camisa", "torso", "Camisa verde", "Green shirt", { malla: "buggy_camisa", tono: "#3c9a6c" }),
+  P("kizaru_saco", "abrigo", "Saco amarillo de rayas", "Yellow striped jacket", { malla: "garp_capa", tono: "#ffd95e" }),
+  { id: "kizaru_capa", ranura: "cadera", es: "Abrigo de almirante en los hombros", en: "Admiral coat on the shoulders", tipo: "codigo", hueso: "chest" },
+  P("kizaru_pantalon", "piernas", "Pantalón amarillo de rayas", "Yellow striped pants", { malla: "buggy_pantalon", tono: "#ffdf6e", rayas: "#e2a01f" }),
+  {
+    id: "kizaru_cara", ranura: "cara", es: "Cejas y barba de Kizaru", en: "Kizaru's brows and beard", tipo: "dibujo",
+    dibuja(g, on) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round"; for (const s of [-1, 1]) { path([[s * 0.2, 0.52], [s * 0.42, 0.6], [s * 0.62, 0.52]]); g.strokeStyle = "#2b2530"; g.lineWidth = 10; g.stroke(); }
+      g.fillStyle = "#3a3038"; for (let f = 0; f < 3; f++) for (let i = 0; i < 15; i++) { const x = (i - 7 + (f % 2) * 0.5) * 0.066, y = -0.83 - f * 0.05 + 0.004 * (i - 7) ** 2 * 0.6; const [a, b] = on(x, y); g.beginPath(); g.arc(a, b, 2.6, 0, 7); g.fill(); }
+    },
+  },
+  { id: "sabaody_gorra", ranura: "cabeza", es: "Gorra de Sabaody Park", en: "Sabaody Park cap", tipo: "codigo", hueso: "head" },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -557,6 +573,8 @@ export const TRAJES = {
   kureha: { es: "Doctora Kureha", en: "Dr. Kureha", ropa: ["pelo_kureha", "kureha_melena", "kureha_lentes", "kureha_cara", "kureha_blusa", "kureha_huesos", "kureha_chamarra", "kureha_flamas", "kureha_pantalon", "botas_negras"] },
   drum: { es: "Soldado de Drum", en: "Drum soldier", ropa: ["drum_casco", "drum_panuelo", "garp_traje", "drum_abrigo", "garp_pantalon", "botas_negras"] },
   nieve: { es: "Abrigo y gorro de Chopper", en: "Snow coat and Chopper hat", ropa: ["chopper_sombrero", "buggy_camisa", "nieve_abrigo", "nieve_bufanda", "nieve_guantes", "garp_pantalon", "botas_negras"] },
+  kizaru: { es: "Kizaru", en: "Kizaru", ropa: ["pelo_kizaru", "kizaru_cara", "kizaru_lentes", "kizaru_camisa", "kizaru_saco", "kizaru_corbata", "kizaru_capa", "kizaru_pantalon", "botas_negras"] },
+  visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

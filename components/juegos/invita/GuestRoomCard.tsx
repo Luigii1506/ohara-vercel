@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, Check, Copy, Eye, Loader2, Pause, Play, Plus, RotateCcw, Shuffle, SlidersHorizontal, X } from "lucide-react";
+import { Bot, Check, Copy, Crown, Eye, Loader2, Pause, Play, Plus, RotateCcw, Shuffle, SlidersHorizontal, X } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { rulesText } from "@/components/juegos/GameRules";
 import { Avatar } from "@/components/juegos/NameEntry";
@@ -9,7 +9,7 @@ import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
 import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAMES, TEAMS, isTableGame, isTeamGame, seatColor, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, TEAMS, bossName, isTableGame, isTeamGame, seatColor, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -126,6 +126,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
             seat={s}
             room={room}
             disabled={busy || starting}
+            onBoss={() => void act({ op: "boss", id: room.id, place: s.color })}
             onRemove={
               // Siempre queda alguien, y con quién jugar.
               room.seats.length < 3 || (s.customerId !== null && persons.length < 2)
@@ -207,7 +208,7 @@ function AddRow({ icon: Icon, children, disabled, onClick }: { icon: typeof Plus
   );
 }
 
-function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRoom; disabled: boolean; onRemove: (() => void) | null }) {
+function SeatRow({ seat, room, disabled, onBoss, onRemove }: { seat: Seat; room: GuestRoom; disabled: boolean; /** Que sea el jefe, en los de uno contra todos. */ onBoss: () => void; onRemove: (() => void) | null }) {
   const { tx, lang } = useI18n();
   const [copied, setCopied] = useState(false);
   const waiting = room.status === "WAITING";
@@ -260,6 +261,16 @@ function SeatRow({ seat, room, disabled, onRemove }: { seat: Seat; room: GuestRo
           {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
           {copied ? tx("Copiada", "Copied") : tx("Invitación", "Invite")}
         </Button>
+      ) : null}
+      {seat.boss ? (
+        <Badge tone="warn">
+          <Crown className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+          {bossName(room.game)}
+        </Badge>
+      ) : waiting && seat.boss === false ? (
+        <IconButton tone="ghost" size="sm" className="h-10 w-10" disabled={disabled} aria-label={tx(`Que ${seat.name} sea ${bossName(room.game)}`, `Make ${seat.name} ${bossName(room.game)}`)} title={tx(`Que sea ${bossName(room.game)}`, `Make them ${bossName(room.game)}`)} onClick={onBoss}>
+          <Crown className="h-4 w-4" aria-hidden />
+        </IconButton>
       ) : null}
       {waiting && onRemove ? (
         <IconButton tone="ghost" size="sm" className="h-10 w-10" disabled={disabled} aria-label={tx(`Quitar a ${seat.name}`, `Remove ${seat.name}`)} onClick={onRemove}>

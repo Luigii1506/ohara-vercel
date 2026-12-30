@@ -13,6 +13,7 @@ import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
 import { notifyTurn } from "@/lib/push/gameTurn";
+import { seatBoss } from "@/lib/chests/teams";
 
 /**
  * Las mesas (`GameTable`): quién juega, con qué ficha y qué se gana (dueño 2026-12-25). La partida de los juegos de mesa corre en Cloudflare
@@ -26,7 +27,7 @@ import { notifyTurn } from "@/lib/push/gameTurn";
  * Cancelar una mesa, o terminarla a media partida, no le cuesta nada a nadie. Ya empezada nadie cambia de lugar.
  */
 
-export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Juega una computadora (solo en la sala privada): no tiene partida ni cliente. */ bot?: true; /** Es el dueño, que se metió al juego rápido: sin ficha, sin Berries y sin premio. */ host?: true; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
+export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Juega una computadora (solo en la sala privada): no tiene partida ni cliente. */ bot?: true; /** Es el dueño, que también juega: sin ficha, sin Berries y sin premio. */ host?: true; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
 export const readSeats = (value: Prisma.JsonValue) => (Array.isArray(value) ? (value as unknown as Seat[]) : []);
 export const json = (value: unknown) => value as Prisma.InputJsonValue;
 /** `host` viaja hasta los teléfonos: el podio no le pone Berries ni premio (public/juegos/motor/sala.js). */
@@ -165,7 +166,8 @@ export async function waiting(id: unknown) {
 }
 
 /** Cambia los lugares de una mesa que espera: guarda aquí y en la sala. */
-export async function reseat(table: GameTable, seats: Seat[], skipped = table.skipped) {
+export async function reseat(table: GameTable, wanted: Seat[], skipped = table.skipped) {
+  const seats = seatBoss(gameOf(table.game), wanted);
   // Las computadoras no apartan ficha.
   const [before, people] = [readSeats(table.seats), seats].map((all) => all.filter((s) => !s.bot));
   const out = before.filter((s) => !people.some((x) => x.playId === s.playId));
@@ -178,7 +180,8 @@ export async function reseat(table: GameTable, seats: Seat[], skipped = table.sk
     return tx.gameTable.findUniqueOrThrow({ where: { id: table.id } });
   });
   await arm(saved, seats);
-  if (added.length) await notifyTurn(saved, added.map((s) => s.customerId!)).catch((error) => console.error("[juegos] notificación", error));
+  const called = added.filter((s) => !s.host);
+  if (called.length) await notifyTurn(saved, called.map((s) => s.customerId!)).catch((error) => console.error("[juegos] notificación", error));
   return saved;
 }
 

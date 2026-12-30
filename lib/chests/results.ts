@@ -6,7 +6,7 @@ import { configured, propsOf } from "@/lib/chests/notice";
 import { liveNow } from "@/lib/chests/onair";
 import { RESULTS_SCENE_ID, STREAM_TABLES, gameOf, isTableGame, readResults, type ResultsOnAir, type TableResult } from "@/lib/chests/rules";
 import { readSeats } from "@/lib/chests/tables";
-import { teamsOf } from "@/lib/chests/teams";
+import { bossesOf, teamsOf } from "@/lib/chests/teams";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
@@ -36,9 +36,9 @@ export async function dayResults(): Promise<{ title: string; tables: TableResult
     if (row.status !== "DONE" || !row.endedAt) return [];
     const game = gameOf(row.game);
     const seats = readSeats(row.seats);
-    const teams = teamsOf(game, seats);
+    const [teams, bosses] = [teamsOf(game, seats), bossesOf(game, seats)];
     const people = seats
-      .map((s, n) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, ...(teams[n] === null ? {} : { team: teams[n]! }), place: s.place ?? (isTableGame(game) ? 0 : 1), score: s.score }))
+      .map((s, n) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, ...(teams[n] === null ? {} : { team: teams[n]! }), ...(bosses[n] === null ? {} : { boss: bosses[n]! }), place: s.place ?? (isTableGame(game) ? 0 : 1), score: s.score }))
       .filter((p) => p.place > 0) // sin lugar = no estuvo en la partida
       .sort((a, b) => a.place - b.place || a.color - b.color);
     return people.length ? [{ id: row.id, number: i + 1, game, at: row.endedAt.toISOString(), people }] : [];

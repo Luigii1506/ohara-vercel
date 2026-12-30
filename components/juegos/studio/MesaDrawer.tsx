@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Gamepad2, Pin, Plus, Shuffle, X } from "lucide-react";
+import { ArrowLeft, Check, Crown, Gamepad2, Pin, Plus, Shuffle, X } from "lucide-react";
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { MesaRules, PrizeField, PrizeView, type Rules } from "@/components/juegos/studio/MesaRules";
-import { GamePick, Group, SizePick } from "@/components/juegos/studio/parts";
+import { BossMark, GamePick, Group, SizePick } from "@/components/juegos/studio/parts";
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { errorText } from "@/components/juegos/studio/shared";
-import { canJoin, canSwap, findSpot, gameName, keyOf, moves, roomIn, seatName, spotName, spotsOf, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canJoin, canSwap, findSpot, gameName, joinLabel, keyOf, moves, roomIn, seatName, spotName, spotsOf, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
-import { GAMES, TEAMS, type GameKey } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isBossGame, type GameKey } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -111,7 +111,7 @@ const stateOf = (p: SpotPerson, spot: Spot): [string, string] =>
 
 function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; onAdd: () => void; onPerson: (id: number) => void }) {
   const { busy, act } = sala;
-  const { kick, swap, join } = moves(sala);
+  const { boss, kick, swap, join } = moves(sala);
   const left = roomIn(spot);
   return (
     <section className="flex flex-col gap-2">
@@ -132,6 +132,7 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
                   <PinMark on={p.fixed && spot.kind !== "quick"} />
                   <span className={cn("shrink-0 pr-1 text-xs font-medium", tone)}>{text}</span>
                 </button>
+                {p.boss == null ? null : <BossMark game={spot.game} boss={p.boss} who={seatName(p)} disabled={busy} onPick={() => void boss(p, spot)} />}
                 <StudioIconButton label={p.host ? "Salirte" : `Quitar a @${p.name}`} title={p.host ? "Salirte de esta mesa" : "Quitar de esta mesa"} disabled={busy} onClick={() => void kick(p, spot)}>
                   <X className="h-4 w-4" />
                 </StudioIconButton>
@@ -152,7 +153,7 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
       ) : null}
       {canJoin(spot) ? (
         <StudioButton size="lg" className="h-12 w-full" disabled={busy} title="Sin gastar ficha ni ganar Berries" onClick={() => void join(spot)}>
-          <Gamepad2 className="h-4 w-4" /> Yo también juego
+          {isBossGame(spot.game) ? <Crown className="h-4 w-4" /> : <Gamepad2 className="h-4 w-4" />} {joinLabel(spot)}
         </StudioButton>
       ) : null}
       {spot.kind === "quick" ? null : (

@@ -76,7 +76,7 @@ function GameCard({ game, now, admin }: { game: GameKey; now: boolean; admin: Ad
           </div>
           <Badge className="bg-oh-surface/95 shadow-oh-xs">
             {table ? <Users className="h-3.5 w-3.5" aria-hidden /> : <User className="h-3.5 w-3.5" aria-hidden />}
-            {info.table?.max === 2 ? tx("1 contra 1", "1 vs 1") : info.table?.teams ? tx("2 contra 2", "2 vs 2") : table ? tx(`${info.table!.min} a ${info.table!.max} jugadores`, `${info.table!.min} to ${info.table!.max} players`) : tx("1 jugador", "1 player")}
+            {info.table?.max === 2 ? tx("1 contra 1", "1 vs 1") : info.table?.teams ? tx("2 contra 2", "2 vs 2") : info.table?.boss ? tx(`1 contra ${info.table.min - 1} a ${info.table.max - 1}`, `1 vs ${info.table.min - 1} to ${info.table.max - 1}`) : table ? tx(`${info.table!.min} a ${info.table!.max} jugadores`, `${info.table!.min} to ${info.table!.max} players`) : tx("1 jugador", "1 player")}
           </Badge>
         </div>
       </div>

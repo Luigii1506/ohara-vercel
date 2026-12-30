@@ -26,15 +26,38 @@ export function turnTeams<T extends { color: number }>(seats: T[], size: number,
  * entienden también las reglas del juego. Cambiar de jefe = cambiar de lugar con él.
  */
 
+/** Un lugar. `host` = es el dueño; `corre` = juega contra el jefe y nunca le toca serlo. */
+type Spot = { color: number; host?: true; corre?: true };
+const byColor = (a: Spot, b: Spot) => a.color - b.color;
+/** El primero que puede ser el jefe; Infinity = todavía nadie. */
+const firstOf = (seats: Spot[]) => Math.min(...seats.filter((s) => !s.corre).map((s) => s.color));
+
 /** Si es el jefe cada lugar, en el mismo orden; null = el juego no es de esos. */
-export function bossesOf(game: GameKey, seats: { color: number }[]): (boolean | null)[] {
+export function bossesOf(game: GameKey, seats: Spot[]): (boolean | null)[] {
   if (!isBossGame(game)) return seats.map(() => null);
-  const first = Math.min(...seats.map((s) => s.color));
+  const first = firstOf(seats);
   return seats.map((s) => s.color === first);
 }
 
-/** El lugar 1 nunca se queda vacío: `who` = el lugar de quien va a ser el jefe (sin eso, el que ya lo era o el que sigue). */
-export function seatBoss<T extends { color: number }>(game: GameKey, seats: T[], who = Math.min(...seats.map((s) => s.color))): T[] {
-  if (!isBossGame(game) || !who || !seats.some((s) => s.color === who)) return seats;
-  return seats.map((s) => (s.color === who ? { ...s, color: 0 } : s.color === 0 ? { ...s, color: who } : s)).sort((a, b) => a.color - b.color);
+/**
+ * El lugar 1 nunca se queda vacío. `who` = el lugar de quien va a ser el jefe: si no es el dueño, él corre con los demás. Sin `who`, el que ya lo era o el
+ * que sigue, nunca el dueño que quiso jugar contra el jefe (dueño 2026-12-29: «ser el jugador y no Imu»).
+ */
+export function seatBoss<T extends Spot>(game: GameKey, seats: T[], who?: number): T[] {
+  if (!isBossGame(game)) return seats;
+  const first = who ?? firstOf(seats);
+  if (!seats.some((s) => s.color === first)) return seats;
+  const next = first ? seats.map((s) => (s.color === first ? { ...s, color: 0 } : s.color === 0 ? { ...s, color: first } : s)).sort(byColor) : seats;
+  return who === undefined ? next : next.map((s) => (s.host ? sideOf(s, s.color > 0) : s));
+}
+/** El lugar del dueño, del lado que escogió. */
+export function sideOf<T extends Spot>({ corre: _corre, ...seat }: T, corre: boolean) {
+  return (corre ? { ...seat, corre } : seat) as T;
+}
+/** Quien juega contra el jefe va en el último lugar: al empezar, el jefe es el primero de los que sí llegaron, y así nunca es él. */
+export function seatLast<T extends Spot>(seats: T[], size: number): T[] {
+  const mine = seats.find((s) => s.corre);
+  const last = size - 1;
+  if (!mine || mine.color === last) return seats;
+  return seats.map((s) => (s === mine ? { ...s, color: last } : s.color === last ? { ...s, color: mine.color } : s)).sort(byColor);
 }

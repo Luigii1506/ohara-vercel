@@ -38,7 +38,8 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
   const [spend, setSpend] = useState(true);
   const [picked, setPicked] = useState<Pick[]>([]);
   const [play, setPlay] = useState(false);
-  /** Uno contra todos: a quién escogió de jefe («yo» = el dueño). */
+  /** Uno contra todos: de qué lado juega el dueño, y a quién escogió de jefe si no es él. */
+  const [side, setSide] = useState<"jefe" | "contra">("jefe");
   const [chief, setChief] = useState<string | null>(null);
   const [myself, setMyself] = useState<Person | null>(null);
   const [query, setQuery] = useState("");
@@ -56,6 +57,8 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
     setEveryone(false);
     setSpend(true);
     setPlay(false);
+    setSide("jefe");
+    setChief(null);
     setChief(null);
     setPicked(start ? [start] : []);
     setHow("pick");
@@ -77,8 +80,10 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
   const total = chosen.length + mine;
   const pick = how === "pick";
   const bossy = isBossGame(game);
-  /** Quién va contra todos: a quien escogió; si no, el dueño si juega o el primero. */
-  const boss = !bossy ? null : chief && ((chief === "yo" && me) || (pick && chosen.some((p) => p.key === chief))) ? chief : me ? "yo" : pick ? (chosen[0]?.key ?? null) : null;
+  /** El dueño juega con los demás, contra el jefe (dueño 2026-12-29: «ser el jugador y no Imu»). */
+  const against = bossy && me && side === "contra";
+  /** Quién va contra todos: el dueño si él lo es; si no, a quien escogió o el primero. null = todavía nadie. */
+  const boss = !bossy ? null : me && !against ? "yo" : !pick ? null : chosen.some((p) => p.key === chief) ? chief : (chosen[0]?.key ?? null);
 
   const choose = (next: GameKey) => {
     const top = sizesOf(next).at(-1)!;
@@ -102,7 +107,7 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
     setSaving(true);
     try {
       const ids = pick ? await Promise.all(chosen.map((p) => p.customerId ?? ensurePerson({ key: p.key, customerId: null, name: p.name }))) : [];
-      const done = await act({ op: "quick", game, ...rules, free: !spend, prizes: prizes.map((p) => p.id), ...(me ? { me, key: phoneKey() } : {}), ...(pick ? { people: ids } : { size }), ...(boss && boss !== "yo" ? { boss: ids[chosen.findIndex((p) => p.key === boss)] } : {}) });
+      const done = await act({ op: "quick", game, ...rules, free: !spend, prizes: prizes.map((p) => p.id), ...(me ? { me, corro: against, key: phoneKey() } : {}), ...(pick ? { people: ids } : { size }), ...(boss && boss !== "yo" ? { boss: ids[chosen.findIndex((p) => p.key === boss)] } : {}) });
       if (done) onClose();
     } catch (e) {
       setError(errorText(e));
@@ -131,7 +136,9 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
       </DrawerFrame>
     );
 
-  const seats: Seat[] = [...(me ? [{ key: "yo", name: "Tú", avatarUrl: myself?.avatarUrl ?? null, onRemove: () => join(false) }] : []), ...(pick ? chosen.map((p) => ({ key: p.key, name: p.name, avatarUrl: p.avatarUrl, onRemove: () => toggle(p) })) : [])].sort((a, b) => Number(b.key === boss) - Number(a.key === boss));
+  const taken: Seat[] = [...(me ? [{ key: "yo", name: "Tú", avatarUrl: myself?.avatarUrl ?? null, onRemove: () => join(false) }] : []), ...(pick ? chosen.map((p) => ({ key: p.key, name: p.name, avatarUrl: p.avatarUrl, onRemove: () => toggle(p) })) : [])].sort((a, b) => Number(b.key === boss) - Number(a.key === boss));
+  // El primer lugar es el del jefe: si todavía no hay, se queda vacío.
+  const seats = bossy && !boss ? [null, ...taken] : taken;
   const names = [me ? "Tú" : "", ...(pick ? chosen.map((p) => `@${p.name}`) : [size - mine === 1 ? "el primero que toque" : `los primeros ${size - mine} que toquen`])].filter(Boolean);
   return (
     <DrawerFrame
@@ -172,14 +179,25 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
         <Side title="¿Quién juega?" note={pick ? (max > 1 ? `${total} de ${max}` : "") : ""}>
           <Seats game={game} seats={seats} size={pick ? max : size} fast={!pick} />
           {table ? (
-            <div className="rounded-st-md border border-st-border bg-st-surface px-3.5 py-3">
+            <div className="flex flex-col gap-3 rounded-st-md border border-st-border bg-st-surface px-3.5 py-3">
               <Switch label="Yo también juego" hint={play ? "Tu juego se abre aquí al tocar «Empezar». No gastas ficha ni ganas Berries." : "Solo lo ves y lo comentas."} checked={play} onChange={join} />
+              {bossy && me ? (
+                <StudioSegmented
+                  fullWidth
+                  value={side}
+                  onChange={setSide}
+                  options={[
+                    { value: "jefe", label: `Yo soy ${bossName(game)}` },
+                    { value: "contra", label: `Contra ${bossName(game)}` },
+                  ]}
+                />
+              ) : null}
             </div>
           ) : null}
-          {bossy && seats.length ? (
+          {bossy && (against || !me) ? (
             <Group label={`¿Quién es ${bossName(game)}?`}>
-              {pick ? <StudioChips label={`Quién es ${bossName(game)}`} value={boss} onChange={setChief} options={seats.map((s) => ({ value: s.key, label: s.key === "yo" ? "Tú" : `@${s.name}` }))} /> : null}
-              <p className="text-xs text-st-subtle">{pick ? "Va contra todos los demás, en todas las rondas." : "Eres tú, contra todos. Lo puedes cambiar antes de empezar."}</p>
+              {pick && chosen.length ? <StudioChips label={`Quién es ${bossName(game)}`} value={boss} onChange={setChief} options={taken.filter((s) => s.key !== "yo").map((s) => ({ value: s.key, label: `@${s.name}` }))} /> : null}
+              <p className="text-xs text-st-subtle">{!pick ? "El primero que toque. Lo puedes cambiar antes de empezar." : chosen.length ? "Va contra todos los demás, en todas las rondas." : "Elige abajo a quién le toca."}</p>
             </Group>
           ) : null}
           <StudioSegmented
@@ -262,7 +280,7 @@ function Side({ title, note, className, children }: { title: string; note?: stri
 
 type Seat = { key: string; name: string; avatarUrl: string | null; onRemove: () => void };
 /** La mesa como va a quedar: cada lugar con su color, los dos bandos frente a frente. Tocar a alguien lo quita. */
-function Seats({ game, seats, size, fast }: { game: GameKey; seats: Seat[]; size: number; /** Los libres son de quien toque primero. */ fast: boolean }) {
+function Seats({ game, seats, size, fast }: { game: GameKey; seats: (Seat | null)[]; size: number; /** Los libres son de quien toque primero. */ fast: boolean }) {
   const slots = Array.from({ length: size }, (_, i) => i);
   const slot = (i: number, team: Team | null = null) => <Slot key={i} seat={seats[i] ?? null} fast={fast} color={size > 1 ? seatColor({ color: i, team, boss: isBossGame(game) ? i === 0 : null }) : null} crown={isBossGame(game) && i === 0} />;
   if (isBossGame(game))

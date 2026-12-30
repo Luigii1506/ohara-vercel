@@ -425,6 +425,16 @@ export const CODIGO = {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "#ff7f7a", 0.026); pon(new THREE.TorusGeometry(0.445, 0.036, 8, 48).rotateX(Math.PI / 2).scale(1, 1, 0.88).translate(0, 0.16, 0), "#ffd3dc", 0.014);
     pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 80 }, (_, j) => { const a = (j / 80) * 6.28319, r = 0.648 + Math.cos(a * 10) * 0.024; return V(Math.sin(a) * r, -0.245, Math.cos(a) * r * 0.88); }), true), 160, 0.026, 6, true), "#ffd3dc", 0.01);
   },
+  // ---------- Sugar (Dressrosa: pelo aguamarina cortito con fleco y su vestido azul y blanco) ----------
+  pelo_sugar(pon) {
+    const list = [casco(1.07), liso(1.055, 0.07, 0.03)]; for (const [az, m, to] of [[-30, -40, -52], [-18, -24, -33], [-7, -10, -15], [5, 4, 3], [16, 21, 22], [28, 38, 46]]) list.push(mechon(enCabeza(az * 0.7, 66, 0.99), enCabeza(m, 44, 1.15), enCabeza(to, 14, 1.09), 0.14, 0.62));
+    for (const s of [-1, 1]) for (const [az, el, k] of [[62, -30, 0.14], [84, -40, 0.16], [112, -44, 0.17], [142, -46, 0.17]]) list.push(mechon(enCabeza(s * az, 24, 1), enCabeza(s * az, -8, 1.17), enCabeza(s * (az - 9), el, 1.13), k, 0.6));
+    pon(junta(list), "#6fd3cb", 0.028);
+  },
+  sugar_vestido(pon) { CODIGO.conis_vestido((g, c, l) => pon(g, c === "#ff7f7a" ? "#2f7fe0" : c === "#ffd3dc" ? "#ffffff" : "#ffc53a", l)); },
+  sugar_falda(pon) {
+    CODIGO.conis_falda((g, c, l) => pon(g, c === "#ff7f7a" ? "#2f7fe0" : "#ffffff", l)); const l = []; for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.28319, k = i % 2 ? 0.34 : 0.72, r = 0.452 + k * 0.21; l.push(new THREE.SphereGeometry(0.036, 10, 8).scale(1, 1, 0.4).rotateY(a).translate(Math.sin(a) * r, 0.17 - k * 0.42, Math.cos(a) * r * 0.88)); } pon(junta(l), "#ffffff", 0);
+  },
   // ---------- Miss Goldenweek (como en OP04-065: sombrerote rojo con remaches y cinta verde, trenzas de bolitas) ----------
   pelo_semana(pon) {
     const list = [casco(1.05), liso(1.035, 0.06, 0.02)]; for (const [az, m, to] of [[-24, -34, -48], [-12, -20, -30], [0, -5, -11], [10, 12, 9], [18, 30, 28], [28, 42, 48]]) list.push(mechon(enCabeza(az * 0.7, 64, 0.99), enCabeza(m, 42, 1.13), enCabeza(to, 21, 1.08), 0.13));

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Escondidos en Dressrosa · prueba · Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#102642">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<style>
+:root{--ink:#14202f;--glass:#10264299;--gold:#ffc53a;--cream:#fff6e2;--red:#e4483a;--fat:"Lilita One","Arial Black",sans-serif;--sx:max(16px,env(safe-area-inset-left),env(safe-area-inset-right),env(safe-area-inset-top))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#102642;overscroll-behavior:none}
+body{font:700 16px/1.3 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;position:fixed;inset:0}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:none}
+#caja{position:fixed;left:0;top:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;pointer-events:none}
+/* Arriba al centro: el reloj y cuántos faltan */
+#top{left:0;right:0;top:12px;display:flex;justify-content:center;align-items:center;gap:10px}
+#reloj{min-width:92px;padding:5px 14px 6px;border-radius:12px;background:var(--glass);font:400 28px/1 var(--fat);text-align:center;font-variant-numeric:tabular-nums}
+#reloj.poco{background:var(--red)}
+#faltan{display:flex;gap:5px;padding:8px 11px;border-radius:12px;background:var(--glass)}
+#faltan i{width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;background:var(--c)}
+#faltan i.ya{opacity:.28;background:#0000}
+#dice{left:50%;top:64px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:var(--glass);font:400 19px/1.15 var(--fat);text-align:center;transition:opacity .25s;white-space:nowrap}
+#dice small{display:block;font:700 13px/1.3 "Plus Jakarta Sans",sans-serif;color:var(--gold)}
+#dice.no{opacity:0}
+/* La mira */
+#mira{left:50%;top:50%;width:34px;height:34px;margin:-17px;transition:transform .12s}
+#mira:before{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}
+#mira.sobre{transform:scale(1.15)}#mira.sobre:after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 1.5px #14202f99}
+#que{left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:3px 10px;border-radius:8px;background:#14202fb3;font-size:14px;white-space:nowrap}
+#oye{left:50%;top:50%;width:0;height:0}#oye i{position:absolute;left:-165px;top:-165px;width:330px;height:330px;border-radius:50%;border:18px solid var(--gold);filter:blur(5px);-webkit-mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);transform:rotate(var(--a));animation:oye 1.5s ease-out both}@keyframes oye{0%{opacity:0}15%{opacity:var(--f)}55%{opacity:var(--f)}to{opacity:0}}
+/* Palanca y botones: grandes y separados */
+#palanca{left:0;top:0;width:124px;height:124px;margin:-62px;border-radius:50%;background:#10264240;box-shadow:inset 0 0 0 3px #ffffff73;transform:translate(var(--x),var(--y));opacity:.55}#palanca.on{opacity:1}
+#palanca i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0005;transform:translate(var(--dx),var(--dy))}#palanca.corre{box-shadow:inset 0 0 0 4px var(--gold)}
+.boton{position:absolute;pointer-events:auto;border-radius:50%;display:grid;place-items:center;align-content:center;gap:2px;font:400 15px/1 var(--fat);text-align:center;background:var(--glass);box-shadow:inset 0 0 0 3px #ffffffa6}
+.boton svg{width:32px;height:32px}.boton:active,.boton.ap{transform:scale(.93);background:#102642d9}
+#uno{right:calc(var(--sx) + 34px);bottom:40px;width:108px;height:108px;background:#e4483ae0;font-size:18px}#uno svg{width:44px;height:44px}#uno.quieto{background:var(--glass);opacity:.75}
+#brinca{right:calc(var(--sx) + 154px);bottom:26px;width:74px;height:74px}
+#gira{right:calc(var(--sx) + 20px);bottom:164px;width:66px;height:66px;font-size:13px}
+#salir{left:var(--sx);top:12px;width:44px;height:44px;border-radius:12px;font-size:13px}#salir svg{width:22px;height:22px}
+#golpe{inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 45%,#e4483acc)}
+#miedo{inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 52%,#0b1830f2)}
+#cuenta{inset:0;display:grid;place-items:center;font:400 118px/1 var(--fat);text-shadow:0 6px 0 #14202f}
+#nota{left:50%;top:32%;transform:translate(-50%,-50%);font:400 38px/1.05 var(--fat);text-shadow:0 4px 0 #14202f;text-align:center;white-space:nowrap}
+/* Menú y final */
+.hoja{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#102642e6,#10264280);overflow:auto;padding:14px calc(var(--sx) + 8px)}
+.hoja>div{width:min(660px,100%);display:grid;gap:13px}
+h1{margin:0;font:400 clamp(28px,6.4vmin,46px)/1 var(--fat)}.hoja p{margin:0;font-weight:600;font-size:15px;color:#e6eef8}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ir{padding:15px 16px;border-radius:12px;background:var(--gold);color:var(--ink);text-align:left;box-shadow:0 4px 0 #a8650c;font:400 23px/1.05 var(--fat)}.ir span{display:block;margin-top:5px;font:700 13px/1.3 "Plus Jakarta Sans",sans-serif}.ir.b{background:#fff;box-shadow:0 4px 0 #9db0c6}.ir:active{transform:translateY(3px);box-shadow:none}
+.opc{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;font-size:15px}.opc button{min-height:44px;padding:0 10px;border-radius:10px;background:#102642b3;box-shadow:inset 0 0 0 2px #ffffff59;color:#fff;font:700 14px/1.1 "Plus Jakarta Sans",sans-serif}.opc button[aria-pressed=true]{background:#fff;color:var(--ink)}
+label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;font-size:15px}input[type=range]{width:100%;height:34px;accent-color:var(--gold);touch-action:pan-x}
+#load{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:14px;background:#102642;font:400 26px/1 var(--fat)}#load div{width:220px;height:10px;border-radius:6px;background:#ffffff2e;overflow:hidden}#load i{display:block;height:100%;width:8%;background:var(--gold);transition:width .3s}
+#fps{right:calc(var(--sx) + 2px);top:14px;font:700 12px/1.3 ui-monospace,monospace;opacity:.75;text-align:right}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="caja">
+<canvas id="c"></canvas>
+<div id="miedo" class="hud"></div><div id="golpe" class="hud"></div>
+<div id="hud" hidden>
+  <div id="top" class="hud"><div id="reloj">3:00</div><div id="faltan"></div></div><div id="dice" class="hud no" aria-live="polite"></div>
+  <div id="mira" class="hud"></div><div id="que" class="hud" hidden></div><div id="oye" class="hud"></div><div id="nota" class="hud" hidden></div>
+  <div id="palanca" class="hud"><i></i></div>
+  <button id="uno" class="boton" data-b="uno"></button>
+  <button id="brinca" class="boton" data-b="brinca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
+  <button id="gira" class="boton" data-b="gira" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/></svg></button>
+  <button id="salir" class="boton" data-ui aria-label="Salir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div id="cuenta" class="hud" hidden></div>
+</div>
+<div id="fps" class="hud" hidden></div>
+<div id="menu" class="hoja" data-ui hidden><div>
+  <h1 id="titulo">Escondidos en Dressrosa</h1><p id="texto">Es una prueba para sentir los controles y el tamaño del mapa. Dedo izquierdo camina, dedo derecho mira.</p>
+  <div class="dos"><button class="ir" id="busca">Buscar<span>Eres Sugar. Hay 5 escondidos en el pueblo.</span></button><button class="ir b" id="esconde">Esconderme<span>Vuélvete un objeto y que Sugar no te toque.</span></button></div>
+  <div class="opc">Escondidos<button id="libres">Se pueden mover</button><button id="quietos">Quietos</button></div>
+  <label>Sensibilidad<input id="sens" type="range" min="0.4" max="2.2" step="0.1"><b id="sensn"></b></label>
+</div></div>
+<div id="load">Armando Dressrosa…<div><i id="bar"></i></div></div>
+</div>
+<script type="module" src="./dressrosa.js"></script>
+</body>
+</html>

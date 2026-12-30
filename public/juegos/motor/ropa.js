@@ -309,6 +309,9 @@ export const PIEZAS = [
   { id: "saqueo_parche", ranura: "nariz", es: "Parche", en: "Eye patch", tipo: "codigo", hueso: "head" },
   // Conis (Skypiea)
   { id: "pelo_conis", ranura: "pelo", es: "Pelo rubio con antenas", en: "Blonde hair with antennae", tipo: "codigo", hueso: "head" },
+  { id: "pelo_sugar", ranura: "pelo", es: "Pelo aguamarina corto", en: "Short aqua hair", tipo: "codigo", hueso: "head" },
+  { id: "sugar_vestido", ranura: "abrigo", es: "Vestido azul con cuello blanco", en: "Blue dress with white collar", tipo: "codigo", hueso: "chest" },
+  { id: "sugar_falda", ranura: "piernas", es: "Falda azul de lunares", en: "Blue polka-dot skirt", tipo: "codigo", hueso: "spine" },
   { id: "conis_vestido", ranura: "abrigo", es: "Vestido coral", en: "Coral dress", tipo: "codigo", hueso: "chest" },
   { id: "conis_falda", ranura: "piernas", es: "Falda coral", en: "Coral skirt", tipo: "codigo", hueso: "spine" },
   P("conis_zapatos", "pies", "Zapatos blancos", "White shoes", { malla: "zapatos_cafes", tono: "#ffffff" }),
@@ -671,6 +674,7 @@ export const TRAJES = {
   payaso: { es: "Payaso de Buggy", en: "Buggy's clown", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "buggy_camisa", "luffy_chaleco", "payaso_cuello", "faja_amarilla", "payaso_pantalon", "buggy_zapatos"] },
   luffy_box: { es: "Luffy boxeador", en: "Boxer Luffy", ropa: ["luffy_afro", "luffy_cicatriz", "luffy_chaleco", "box_short", "box_botas", "box_campeon"] },
   foxy_box: { es: "Foxy boxeador", en: "Boxer Foxy", ropa: ["pelo_foxy_box", "foxy_nariz", "foxy_cara", "foxy_cuello", "box_short", "box_botas", "box_campeon"] },
+  sugar: { es: "Sugar", en: "Sugar", ropa: ["pelo_sugar", "sugar_vestido", "sugar_falda", "conis_zapatos"] },
   aokiji: { es: "Aokiji", en: "Aokiji", ropa: ["pelo_aokiji", "aokiji_antifaz", "aokiji_camisa", "aokiji_chaleco", "kizaru_capa", "aokiji_pantalon", "botas_negras"] }, // la camisa lisa (color #ffffff)
   camel: { es: "Pingüino de Aokiji", en: "Aokiji's penguin", ropa: ["camel_gorro", "buggy_camisa", "nieve_abrigo", "nieve_guantes", "garp_pantalon", "camel_patas"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },

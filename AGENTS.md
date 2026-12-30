@@ -1829,6 +1829,17 @@ Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, reca
 - Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&rondas=1&vidas=0&balas=15&dura=60` = las opciones, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
   `&espera=1` = la sala de espera).
 
+### 🧸 Escondidos en Dressrosa (`public/juegos/dressrosa/`, SOLO prueba)
+
+Dueño 2026-12-30: «prop hunt… hacerlo ya en 3D desde la perspectiva de la persona, mapas más grandes, un juego premium». Todavía NO está en `GAMES`, ni en la vitrina, ni tiene mesa en vivo:
+se juega solo contra computadoras en `/juegos/dressrosa/index.html` (solo en español) para decidir controles, velocidades y mapa.
+
+- **Buscar** = eres **Ohara chan de Sugar**, en primera persona: tocar un objeto equivocado cuesta 10 s; 5 escondidos, 3 min. **Esconderme** = 25 s para volverte un objeto y 2 min para aguantar.
+- **Controles de juego de disparos** (`motor/mira.js`, dueño: «como cod mobile»): teléfono acostado, pulgar izquierdo camina y el derecho mueve la vista en cualquier parte de la pantalla; con sensibilidad.
+- **El silbido (cada 20 s) nunca enseña cuál objeto es** (dueño: «solo es dar una pista»): solo sonido de ese lado y un arco borroso hacia el rumbo.
+- Sugar corre más (5.8) que las personas (5) y los objetos (4.2). Opción «Se pueden mover | Quietos»; 2 cambios de objeto ya que buscan, y hacen ruido.
+- Probar: `#modo=busca|esconde&seed=7&fps=1&quieto=1&quietos=1`.
+
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
 
 Dueño 2026-12-26: UN cuerpo de Ohara chan sin ropa (la X de la cara es del diseño: siempre va) + ropa por ranura que se combina.

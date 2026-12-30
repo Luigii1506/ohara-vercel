@@ -559,6 +559,14 @@ export const PIEZAS = [
   { id: "payaso_pelo", ranura: "pelo", es: "Bolitas de pelo de payaso", en: "Clown hair puffs", tipo: "codigo", hueso: "head" },
   { id: "payaso_cuello", ranura: "cuello", es: "Cuello de olanes", en: "Ruffled collar", tipo: "codigo", hueso: "chest" },
   P("payaso_pantalon", "piernas", "Pantalón de rayas de circo", "Circus striped pants", { malla: "buggy_pantalon", tono: "jugador", rayas: "#fff3dc" }),
+  // La jaula de Doflamingo: Doflamingo en coral (OBS borra el rosa) y los soldados de juguete, cada quien de su color
+  { id: "doffy_plumas", ranura: "abrigo", es: "Abrigo de plumas coral", en: "Coral feather coat", tipo: "codigo", hueso: "chest" },
+  { id: "doffy_lentes_naranja", ranura: "nariz", es: "Lentes naranjas de Doflamingo", en: "Doflamingo's orange glasses", tipo: "codigo", hueso: "head" },
+  P("doffy_pantalon_coral", "piernas", "Pantalón coral", "Coral pants", { malla: "garp_pantalon", tono: "#ffb59c" }),
+  { id: "juguete_chaco", ranura: "cabeza", es: "Gorro de soldado de juguete", en: "Toy soldier hat", tipo: "codigo", hueso: "head" },
+  P("juguete_casaca", "abrigo", "Casaca de soldado de juguete", "Toy soldier jacket", { malla: "luffy_chaleco" }),
+  { id: "juguete_bandas", ranura: "cuello", es: "Bandas y charreteras", en: "Belts and epaulettes", tipo: "codigo", hueso: "chest" },
+  { id: "juguete_llave", ranura: "cadera", es: "Llave de cuerda", en: "Wind-up key", tipo: "codigo", hueso: "chest" },
   // Boxeo pirata: Luffy con afro contra Foxy
   { id: "luffy_afro", ranura: "pelo", es: "Afro de Luffy", en: "Luffy's afro", tipo: "codigo", hueso: "head" },
   { id: "box_short", ranura: "piernas", es: "Short de boxeo", en: "Boxing trunks", tipo: "codigo", partes: [{ id: "box_cintura", hueso: "spine" }, { id: "box_piernaL", hueso: "thighL" }, { id: "box_piernaR", hueso: "thighR" }] },
@@ -628,6 +636,8 @@ export const TRAJES = {
   visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   barbablanca: { es: "Barbablanca", en: "Whitebeard", ropa: ["barba_panuelo", "barba_cara", "barba_bigote", "zoro_cicatriz", "barba_abrigo", "barba_cuello", "discipulo_faja", "barba_pantalon", "botas_negras"] },
   comandante: { es: "Comandante de Barbablanca", en: "Whitebeard commander", ropa: ["flota_panuelo", "buggy_camisa", "flota_capa", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
+  juguete: { es: "Soldado de juguete", en: "Toy soldier", ropa: ["pelo_pintor", "juguete_chaco", "garp_traje", "juguete_casaca", "juguete_bandas", "garp_cinturon", "garp_pantalon", "botas_negras", "juguete_llave"] },
+  doflamingo_coral: { es: "Doflamingo (coral)", en: "Doflamingo (coral)", ropa: ["pelo_doffy", "doffy_lentes_naranja", "doffy_plumas", "faja_amarilla", "doffy_pantalon_coral", "botas_negras"] },
   payaso: { es: "Payaso de Buggy", en: "Buggy's clown", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "buggy_camisa", "luffy_chaleco", "payaso_cuello", "faja_amarilla", "payaso_pantalon", "buggy_zapatos"] },
   luffy_box: { es: "Luffy boxeador", en: "Boxer Luffy", ropa: ["luffy_afro", "luffy_cicatriz", "luffy_chaleco", "box_short", "box_botas", "box_campeon"] },
   foxy_box: { es: "Foxy boxeador", en: "Boxer Foxy", ropa: ["pelo_foxy_box", "foxy_nariz", "foxy_cara", "foxy_cuello", "box_short", "box_botas", "box_campeon"] },

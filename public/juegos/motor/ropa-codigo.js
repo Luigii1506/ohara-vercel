@@ -187,13 +187,13 @@ export const CODIGO = {
   },
   // ---------- Doflamingo ----------
   pelo_doffy(pon) { const list = [casco(1.045)]; for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r; i++) { const az = -90 + (i / (8 - r)) * 180 + (r % 2) * 9 + (r > 1 ? 180 : 0), el = [44, 62, 58, 28][r]; list.push(mechon(enCabeza(az, el, 0.98), enCabeza(az + 5, el + 9, 1.17), enCabeza(az + 9, el + 20, 1.34), 0.14)); } pon(junta(list), "#f7d65c", 0.026); },
-  doffy_lentes(pon) {
-    for (const s of [-1, 1]) { const at = (g) => g.rotateY(s * 0.5).translate(s * 0.3, 1.13, 0.545), f = new THREE.Shape(); f.moveTo(s * -0.23, 0.06); f.lineTo(s * 0.27, 0.17); f.quadraticCurveTo(s * 0.31, 0, s * 0.17, -0.12); f.quadraticCurveTo(s * -0.08, -0.17, s * -0.23, 0.06); pon(at(new THREE.ExtrudeGeometry(f, { depth: 0.05, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 2 })), "#ff5a7e", 0.018); }
+  doffy_lentes(pon, lente = "#ff5a7e") {
+    for (const s of [-1, 1]) { const at = (g) => g.rotateY(s * 0.5).translate(s * 0.3, 1.13, 0.545), f = new THREE.Shape(); f.moveTo(s * -0.23, 0.06); f.lineTo(s * 0.27, 0.17); f.quadraticCurveTo(s * 0.31, 0, s * 0.17, -0.12); f.quadraticCurveTo(s * -0.08, -0.17, s * -0.23, 0.06); pon(at(new THREE.ExtrudeGeometry(f, { depth: 0.05, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 2 })), lente, 0.018); }
     pon(junta([new THREE.CylinderGeometry(0.03, 0.03, 0.22, 10).rotateZ(Math.PI / 2).translate(0, 1.16, 0.6)]), "#ffcf4a", 0.014);
   },
-  doffy_abrigo(pon) { // el abrigo de plumas rosas
+  doffy_abrigo(pon, una = "#ff86b8", otra = "#ffb1d2") { // el abrigo de plumas rosas
     const a1 = [], a2 = []; for (let r = 0; r < 6; r++) { const n = 13 + r, y = 0.5 - r * 0.15; for (let i = 0; i < n; i++) { const k = i / (n - 1), a = 0.62 + k * (6.283 - 1.24), w = 0.42 + r * 0.055; (((i + r) % 2) ? a1 : a2).push(mechon([Math.sin(a) * w * 0.8, y + 0.08, Math.cos(a) * w * 0.72], [Math.sin(a) * (w + 0.17), y + 0.04, Math.cos(a) * (w + 0.14)], [Math.sin(a + 0.12) * (w + 0.16), y - 0.24, Math.cos(a + 0.12) * (w + 0.13)], 0.125, 0.6)); } }
-    pon(junta(a1), "#ff86b8", 0.024); pon(junta(a2), "#ffb1d2", 0.024);
+    pon(junta(a1), una, 0.024); pon(junta(a2), otra, 0.024);
   },
   // ---------- Buscador de tesoros: la pañoleta del color de quien juega (desde arriba se sabe quién es quién) ----------
   panuelo_pirata(pon) {
@@ -794,6 +794,26 @@ export const CODIGO = {
   payaso_cuello(pon) { // los olanes del cuello, en dos vueltas
     const N = 120, vuelta = (r0, r1, y, n, f) => { const pos = [], idx = []; for (let i = 0; i <= N; i++) { const a = (i / N) * 6.28319, o = Math.sin(a * n + f) * 0.05; for (const [r, h] of [[r0, 0.03], [(r0 + r1) / 2, o * 0.5], [r1, o - 0.035]]) pos.push(Math.sin(a) * r, y + h, Math.cos(a) * r * 0.94); } for (let i = 0; i < N; i++) for (let k = 0; k < 2; k++) { const q = i * 3 + k; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
     pon(vuelta(0.2, 0.52, 0.5, 11, 0), "#fff8ea", 0.02); pon(vuelta(0.18, 0.44, 0.565, 10, 1), "jugador", 0.02);
+  },
+  // ---------- La jaula de Doflamingo: Doflamingo de color coral (el rosa se lo lleva OBS) y los soldados de juguete ----------
+  doffy_plumas: (pon) => CODIGO.doffy_abrigo(pon, "#ff7b57", "#ffae93"),
+  doffy_lentes_naranja: (pon) => CODIGO.doffy_lentes(pon, "#ff6a3c"),
+  juguete_chaco(pon) { // el gorro alto de soldadito, del color de quien juega: se le ve desde arriba y desde cualquier lado
+    const gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(-0.1).translate(0, HEAD[1], 0), at = (g, y, z = 0) => gira(g.translate(0, y, z)), M = 44;
+    pon(at(new THREE.CylinderGeometry(0.64, 0.6, 0.56, M).scale(1, 1, 0.9), 1.6), "jugador", 0.032);
+    pon(gira(junta([[0.605, 0.045, 1.35], [0.645, 0.05, 1.87]].map(([r, w, y]) => new THREE.TorusGeometry(r, w, 10, M).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, y, 0)))), "#ffc93c", 0.018);
+    pon(at(new THREE.CircleGeometry(0.4, 36).rotateX(-Math.PI / 2).scale(1, 1, 0.9), 1.886), "#ffffff", 0); pon(at(new THREE.CircleGeometry(0.3, 5).rotateX(-Math.PI / 2).rotateY(Math.PI / 10), 1.894), "#ffc93c", 0); // la tapa: así se distingue desde arriba
+    pon(gira(new THREE.CylinderGeometry(0.6, 0.86, 0.17, 34, 1, false, -1.15, 2.3).scale(1, 1, 1.02).translate(0, 1.29, 0.03)), "#23202b", 0.022); // la visera
+    pon(gira(junta([new THREE.CylinderGeometry(0.17, 0.17, 0.06, 8).rotateX(Math.PI / 2).translate(0, 1.62, 0.575), ...[-1, 1].map((s) => new THREE.SphereGeometry(0.06, 12, 8).translate(s * 0.62, 1.36, 0.1))])), "#ffc93c", 0.018);
+    pon(gira(junta([0, 1, 2].map((k) => mechon([0, 1.82 + k * 0.02, 0.55], [(k - 1) * 0.12, 2.1, 0.63], [(k - 1) * 0.24, 2.3 - Math.abs(k - 1) * 0.1, 0.52], 0.13, 0.8)))), "#ffffff", 0.02); // el penacho
+  },
+  juguete_bandas(pon) { // las bandas blancas cruzadas, los botones y las charreteras
+    const banda = (s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[s * 0.24, 0.5, 0.12], [s * 0.13, 0.4, 0.29], [-s * 0.06, 0.22, 0.35], [-s * 0.25, 0.06, 0.29]].map((q) => V(...q))), 22, 0.05, 8).scale(1, 1, 1.02); pon(junta([banda(1), banda(-1)]), "#ffffff", 0.016);
+    pon(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 20).rotateX(Math.PI / 2).translate(0.01, 0.27, 0.4), "#ffc93c", 0.014);
+    pon(junta([-1, 1].flatMap((s) => [new THREE.SphereGeometry(0.15, 18, 12).scale(1.05, 0.42, 0.95).translate(s * 0.33, 0.52, 0), ...[-1, 0, 1].map((k) => new THREE.CapsuleGeometry(0.03, 0.07, 3, 8).translate(s * 0.45, 0.45, k * 0.085))])), "#ffc93c", 0.016);
+  },
+  juguete_llave(pon) { // la llave de cuerda, en la espalda
+    pon(junta([new THREE.CylinderGeometry(0.045, 0.045, 0.3, 12).rotateX(Math.PI / 2).translate(0, 0.3, -0.45), ...[-1, 1].map((s) => new THREE.TorusGeometry(0.14, 0.05, 10, 22).scale(1, 0.86, 1).translate(s * 0.17, 0.3, -0.62))]), "#ffc93c", 0.02);
   },
   revo_capucha(pon) { // la capucha del ejército revolucionario, del color de quien juega: se le ve desde cualquier lado
     const N = 60, M = 16, pos = [], idx = [], k = 1.135, tip = V(0, 0.62, -0.79), at = (f, u) => { const o = 1.02 + 0.1 * Math.sin(f) - 0.05 * Math.cos(2 * f), a = o + (Math.PI - o) * u, d = V(Math.sin(a) * Math.cos(f), Math.sin(a) * Math.sin(f), Math.cos(a)).applyAxisAngle(V(1, 0, 0), 0.1), b = Math.exp(-5 * d.angleTo(tip) ** 2) * 0.46, cae = Math.max(0, -d.y - 0.35) * 0.35; return V(d.x * 0.69 * k * (1 - cae * 0.35), HEAD[1] + d.y * 0.54 * k + b * 0.7 - cae * 0.16, d.z * 0.6 * k - b * 0.85 - 0.01); };

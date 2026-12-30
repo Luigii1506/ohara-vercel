@@ -323,7 +323,7 @@ export function RulesView({ game }: { game: GameKey }) {
                     Uno es Kizaru y los demás, de 1 a 8, tratan de pasar. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde. Los demás avanzan poco a poco, de refugio en refugio: detrás de uno la luz no les hace nada, y nunca se rompen. Con la barrida se adelantan, o sacan a alguien de su escondite.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Cruzar la línea es 1 punto</b> y quedas a salvo hasta la siguiente ronda. Si te da la luz pierdes una vida y regresas a la salida; sin vidas, quedas fuera de esa ronda. <b className="font-semibold text-st-text">Gana quien pasó más veces;</b> con los mismos puntos, quien llegó primero a ese número, y si nadie pasó, quien llegó más lejos. <b className="font-semibold text-st-text">Kizaru no compite:</b> no se le puede golpear ni gana, siempre va al final de la tabla.
+                    <b className="font-semibold text-st-text">Cruzar la línea es 1 punto</b> y quedas a salvo hasta la siguiente ronda. Si te da la luz pierdes una vida y regresas a la salida; sin vidas, quedas fuera de esa ronda. <b className="font-semibold text-st-text">Gana quien pasó más veces;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que pase gana. <b className="font-semibold text-st-text">Kizaru no compite:</b> no se le puede golpear ni gana, siempre va al final de la tabla.
                   </p>
                 </>
               ) : game === "libro" ? (

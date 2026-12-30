@@ -1640,9 +1640,11 @@ importante»; juego PROPIO). En el Archipiélago Sabaody, **Ohara chan de Kizaru
 Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, recarga y uno pasa).
 
 - **Gana uno de los que corren, nunca Kizaru** (dueño 2026-12-30: «la idea no es que yo gane si no uno de ellos… cuando pasen solo hacen punto, no me golpean»): se juega a rondas y cada vez que pasas la línea es **1 punto**. Kizaru no tiene vidas,
-  no se le puede golpear y va siempre al final de la tabla (sus aciertos solo se leen). Con los mismos puntos, quien llegó primero a ese número; si nadie pasó, quien llegó más cerca. El marcador ES el resultado.
+  no se le puede golpear y va siempre al final de la tabla (sus aciertos solo se leen). El marcador ES el resultado.
+- **Nunca hay empate en primer lugar** (dueño 2026-12-30): después de la última ronda siguen SOLO los empatados (todos, si nadie pasó) y el primero que pasa se lleva el punto y gana; si nadie pasa, otro desempate con una vida más, hasta 5, para que no se haga eterno (`duelo`,
+  `empatados`, `sigue`). Los demás ven desde la línea (`ve`). Del 2.º lugar para abajo, con los mismos puntos va primero quien llegó antes a ese número. Solo si nadie toca nada en toda una ronda se acaba ahí.
 - **Pasas o te mueres**: cada quien trae 2 vidas por ronda. Si te da la luz pierdes una y regresas a la salida; sin vidas, quedas fuera de ESA ronda. Quien ya pasó se queda festejando detrás de la línea, a salvo. La ronda se acaba cuando ya no queda
-  nadie en el camino, o a los 60 s: un destello saca a quien no alcanzó. Los refugios cambian de lugar en cada ronda. Si nadie se mueve en toda una ronda, se acaba la partida.
+  nadie en el camino, o a los 60 s: un destello saca a quien no alcanzó. Los refugios cambian de lugar en cada ronda.
 - **Todo se escoge** (`options.kizaru` = `KIZARU_OPTIONS` en `lib/chests/rules.ts`, los mismos valores que `ESCOGE` en las reglas): rondas 1 · 2 · **3** · 5, vidas por ronda 1 · **2** · 3 · 5, rayos antes de recargar 8 · **15** · 25 y segundos por ronda 40 · **60** · 90,
   además de la dificultad (`NIVEL`). En Studio → Reglas, en «Cambiar» de una mesa, Juego rápido, «Invitar a jugar» y /juegos: `countsOf` da TODO lo que se le puede escoger a un juego (antes `countOf`, solo una cosa).
 

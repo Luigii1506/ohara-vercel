@@ -1599,8 +1599,8 @@ de Luffy, con brazos de goma, y **Ohara chan de Sanji** sirve. **Gana quien coma
 jugador»; juego PROPIO: de esconderse a oscuras y de los fantasmas que regresan). En la Sala del Trono Vacío, **Ohara chan de Imu** escoge a ciegas a cuáles escondites les cae su luz. Los demás van de revolucionarios infiltrados, con capa de su
 color. Entrada de 15.9 s con una jugada de muestra (uno saca a otro de un empujón… y la luz le cae a quien empujó).
 
-- **Quién es Imu lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Si el dueño juega, entra de Imu: «Yo soy
-  Imu» en las mesas de la lista, «Yo también juego» en las demás (lo mismo que en Kizaru dispara). Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`).
+- **Quién es Imu lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Si el dueño juega,
+  escoge su lado: «Yo soy Imu» o «Jugar contra Imu» (lo mismo que en Kizaru dispara, abajo). Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`).
 - **Cada ronda**: `oscuro` = se apaga la luz y todos corren a esconderse (en un escondite chico cabe uno; en uno grande, tres) → `vio` = quien se quedó afuera sale volando → `apunta` = Imu pasea su luz, marca con tinta y toca
   **Lanzar** → `cae` = la X en el mapa, el cielo se abre y baja la luz: esos escondites se borran con quien estuviera adentro → `luz` = se ve dónde estaban los demás.
 - **Imu no sabe nada: escoge a ciegas.** Sin pistas ni escondites que tiemblen (decisión del dueño); solo oye empujones y gritos. **Dónde está cada quien no sale ni a Imu, ni a OBS, ni a quien mira** (`para`, por lugar; la sala
@@ -1630,9 +1630,11 @@ Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se romp
 
 - **Quién es Kizaru lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en
   `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`). Si nadie lo escoge: el primero de la fila (o el primero que toque, en un juego rápido); si el dueño juega ahí, él.
-- **«Yo soy Kizaru»** (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo»): también en las mesas de la lista de la Sala, junto a «Cambiar» o dentro de «Cambiar» (`op: quick_me` → `bossMe`). Queda guardado en esa mesa (`own.yo` = su cliente)
+- **«Yo soy Kizaru» | «Jugar contra Kizaru»** (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo» y «ser el jugador y no Imu»; igual en Imu: `waysIn` de `spots.ts`): en Juego rápido y también en las mesas de la lista de la Sala, junto a «Cambiar» o dentro de «Cambiar» (`op: quick_me` → `bossMe`). Queda guardado en esa mesa (`own.yo` = su cliente)
   y se repite cada vez que le toca; la fila llena los demás lugares y quien ya no cupo pasa a la que sigue. Puede darle la corona a otro y él corre. Sin ficha, sin Berries y sin premio; ✕ en su lugar = ya no juega ahí. En los juegos de la lista sin jefe no se
-  puede: ahí va por «Juego rápido». `fill`, `rearrange` y `pinned` de `sala.ts` no cuentan su lugar (`host`) como de la fila.
+  puede: ahí va por «Juego rápido». `fill` y `places` de `sala.ts` no cuentan su lugar (`host`) como de la fila.
+  - **Contra el jefe nunca le toca serlo**: su lugar lleva `corre` (en la mesa de la lista, `own.corro`) y va en el ÚLTIMO de la mesa (`seatLast`): si el jefe se va, o no llega al empezar, lo releva el primero de los que sí están. Darle la corona a
+    alguien lo pone de este lado; la suya (o «Yo soy…») lo regresa a jefe.
 - **Kizaru: arrastra para apuntar y suelta para disparar** (ve el camino desde arriba, con su mano). La luz tarda `carga` en caer y se ve dónde. Trae 3 rayos (de 4 a 6 contra 5 o más); al acabarse **recarga**: es el momento de correr. En Difícil y
   Extremo recarga VIAJANDO al otro lado y todas las sombras giran.
 - **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca, pero el refugio se rompe y luego

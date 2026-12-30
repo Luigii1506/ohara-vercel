@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Crown, Gamepad2, Pin, Plus, Shuffle, X } from "lucide-react";
+import { ArrowLeft, Check, Crown, Gamepad2, Pin, Plus, Shuffle, Users, X } from "lucide-react";
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { MesaRules, PrizeField, PrizeView, type Rules } from "@/components/juegos/studio/MesaRules";
@@ -9,7 +9,7 @@ import { BossMark, GamePick, Group, SizePick } from "@/components/juegos/studio/
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { errorText } from "@/components/juegos/studio/shared";
-import { canJoin, canSwap, findSpot, gameName, joinLabel, keyOf, moves, roomIn, seatName, spotName, spotsOf, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canSwap, findSpot, gameName, keyOf, moves, roomIn, seatName, spotName, spotsOf, waysIn, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
@@ -151,10 +151,14 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
           <Plus className="h-4 w-4" /> Agregar persona{left > 1 && spot.people.length ? ` · quedan ${left} lugares` : ""}
         </StudioButton>
       ) : null}
-      {canJoin(spot) ? (
-        <StudioButton size="lg" className="h-12 w-full" disabled={busy} title="Sin gastar ficha ni ganar Berries" onClick={() => void join(spot)}>
-          {isBossGame(spot.game) ? <Crown className="h-4 w-4" /> : <Gamepad2 className="h-4 w-4" />} {joinLabel(spot)}
-        </StudioButton>
+      {waysIn(spot).length ? (
+        <div className="flex flex-wrap gap-2">
+          {waysIn(spot).map(({ label, corre }) => (
+            <StudioButton key={label} size="lg" className="h-12 min-w-40 flex-1" disabled={busy} title="Sin gastar ficha ni ganar Berries" onClick={() => void join(spot, corre)}>
+              {corre ? <Users className="h-4 w-4" /> : isBossGame(spot.game) ? <Crown className="h-4 w-4" /> : <Gamepad2 className="h-4 w-4" />} {label}
+            </StudioButton>
+          ))}
+        </div>
       ) : null}
       {spot.kind === "quick" ? null : (
         <div className="flex flex-col gap-1.5 pt-1">

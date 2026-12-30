@@ -16,7 +16,7 @@ import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence
 import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, gameOf, isBossGame, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
-import { bossesOf, seatBoss, teamsOf, turnTeams } from "@/lib/chests/teams";
+import { bossesOf, seatBoss, sideOf, teamsOf, turnTeams } from "@/lib/chests/teams";
 import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
@@ -144,9 +144,11 @@ type Now = Awaited<ReturnType<typeof compute>>;
 
 const ownOf = (table: Pick<GameTable, "game" | "own">) => readOwn(gameOf(table.game), table.own);
 const nowOf = (table: GameTable, seats: Seat[]) => Array.from({ length: table.size }, (_, color) => seats.find((s) => s.color === color)?.customerId ?? null);
-/** Los lugares que llena la fila: todos, menos el del dueño (si apenas va a sentarse, el 1). */
+/** Dónde se sienta el dueño: de jefe, en el lugar 1; contra el jefe, en el último. */
+const homeOf = (table: GameTable, host?: Seat) => ((host ? host.corre : ownOf(table).corro) ? table.size - 1 : 0);
+/** Los lugares que llena la fila: todos, menos el del dueño. */
 const spotsLeft = (table: GameTable, seats: Seat[]) => {
-  const mine = ownOf(table).yo ? (seats.find((s) => s.host)?.color ?? 0) : null;
+  const mine = ownOf(table).yo ? (seats.find((s) => s.host)?.color ?? homeOf(table)) : null;
   return Array.from({ length: table.size }, (_, color) => color).filter((color) => color !== mine);
 };
 /** Donde juega el dueño (`own.yo`) la fila llena un lugar menos y a él nunca lo sienta dos veces. */
@@ -171,29 +173,30 @@ function places(now: Now, change: { fixed?: number[]; out?: number[] } = {}) {
 async function fill(now: Now, change: { fixed?: number[]; out?: number[] } = {}) {
   const { current, line } = now;
   if (!current) return false;
-  const { yo } = ownOf(current);
+  const { yo, corro } = ownOf(current);
   let { seats } = now;
   let host = yo ? seats.find((s) => s.host) : undefined;
-  if (yo && (!host || host.color >= current.size)) {
-    // El dueño se sienta en el lugar 1 (es el jefe); quien estaba ahí pasa al primero libre, si cabe.
-    const first = seats.find((s) => s.color === 0);
-    const empty = Array.from({ length: current.size }, (_, color) => color).find((color) => !seats.some((s) => s.color === color));
-    if (first && empty !== undefined) seats = seats.map((s) => (s === first ? { ...s, color: empty } : s));
+  const home = homeOf(current, host);
+  if (yo && (!host || host.color >= current.size || (host.corre && host.color !== home))) {
+    // El dueño se sienta; quien estaba en su lugar pasa al primero libre, si cabe.
+    const there = seats.find((s) => s.color === home && !s.host);
+    const empty = Array.from({ length: current.size }, (_, color) => color).find((color) => !seats.some((s) => s.color === color && !s.host));
+    if (there && empty !== undefined) seats = seats.map((s) => (s === there ? { ...s, color: empty } : s));
     if (!host) {
       const me = await guestOf(yo);
-      host = { ...seatOf({ ...me, playId: await freePlay(me.customerId, me.name, gameOf(current.game)) }, 0, true), host: true };
+      host = sideOf({ ...seatOf({ ...me, playId: await freePlay(me.customerId, me.name, gameOf(current.game)) }, home, true), host: true as const }, Boolean(corro));
     }
-    host = { ...host, color: 0 };
+    host = { ...host, color: home };
   }
   const fixed = change.fixed ?? seats.filter((s) => s.fixed && !s.host).map((s) => s.customerId!);
   const others = places({ ...now, seats: host ? [...seats.filter((s) => !s.host && s.color !== host!.color), host] : seats }, change).current;
   const want: (number | null)[] = Array.from({ length: current.size }, () => null);
   spotsLeft(current, host ? [host] : []).forEach((color, i) => (want[color] = others[i] ?? null));
   if (host) want[host.color] = host.customerId;
-  // En los de uno contra todos, si el jefe se va lo releva quien ya estaba, nunca quien apenas llega.
+  // En los de uno contra todos, si el jefe se va lo releva quien ya estaba, nunca quien apenas llega ni el dueño.
   if (isBossGame(gameOf(current.game))) {
     const before = nowOf(current, now.seats);
-    const heir = want[0] === before[0] ? -1 : want.findIndex((id, i) => i > 0 && id !== null && id === before[i]);
+    const heir = want[0] === before[0] ? -1 : want.findIndex((id, i) => i > 0 && id !== null && id === before[i] && id !== host?.customerId);
     if (heir > 0 && !(host && want[0] === host.customerId)) [want[0], want[heir]] = [want[heir], want[0]];
   }
   const next = want.flatMap((id, color): Seat[] => {
@@ -474,7 +477,16 @@ export async function swapTeams(ref: unknown, back = false) {
 export async function makeBoss(ref: unknown, rawId: unknown) {
   const id = Math.floor(Number(rawId)) || 0;
   const tableId = tableRef(ref);
-  if (tableId === null) await changeSala((sala) => ({ ...sala, mesas: sala.mesas.map((m) => (m.id === ref && isBossGame(m.game) ? { ...m, fixed: [id, ...m.fixed.filter((x) => x !== id)] } : m)) }));
+  if (tableId === null)
+    await changeSala((sala) => ({
+      ...sala,
+      mesas: sala.mesas.map((m) => {
+        if (m.id !== ref || !isBossGame(m.game)) return m;
+        const { corro: _corro, ...own } = m.own;
+        if (own.yo === id) return { ...m, own };
+        return { ...m, own: own.yo ? { ...own, corro: true as const } : own, fixed: [id, ...m.fixed.filter((x) => x !== id)] };
+      }),
+    }));
   else {
     const table = await waiting(tableId);
     const seats = readSeats(table.seats);
@@ -595,7 +607,7 @@ export async function restPerson(rawId: unknown, on: boolean) {
  * Una mesa fuera de la lista (dueño 2026-12-27). `people` = tú eliges (a quien no tenga fichas se le da una); sin nadie = «¿Quién juega?», entran los
  * primeros que toquen. `me` = el dueño también juega. `own` = sus reglas, como las de cualquier mesa.
  */
-export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; own?: unknown; free?: unknown; people?: unknown; prizes?: unknown; /** Uno contra todos: quién es el jefe. Sin eso, el dueño si juega o el primero. */ boss?: unknown }, me: Person | null = null) {
+export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; own?: unknown; free?: unknown; people?: unknown; prizes?: unknown; /** Uno contra todos: quién es el jefe. Sin eso, el dueño si juega o el primero. */ boss?: unknown; /** El dueño juega contra el jefe. */ corro?: unknown }, me: Person | null = null) {
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
   const game: GameKey = input.game;
@@ -606,13 +618,13 @@ export async function quickGame(input: { game?: unknown; size?: unknown; level?:
   const seated = people.length + (me ? 1 : 0);
   const size = fitSize(game, picks && seated > 1 ? seated : (input.size ?? Math.max(seated, GAMES[game].table?.min ?? 1)));
   if (seated > size) throw new ChestError(`«${GAMES[game].name.es}» es para ${size === 1 ? "una persona" : `${size} personas`}.`);
-  const { manual: _manual, obs: _obs, yo: _yo, ...own } = readOwn(game, input.own);
+  const { manual: _manual, obs: _obs, yo: _yo, corro: _corro, ...own } = readOwn(game, input.own);
   // Se ofrece hasta que el dueño ya tiene su lugar: si no, alguien podría ganárselo.
   const table = await createTable(prisma, { game, size, level: fitLevel(game, input.level), own, mode: "elige", free: input.free === true, liveId: await liveNow() });
   try {
     await arm(table, []);
     for (const id of list(input.prizes).slice(0, 10)) await tablePrize(table.id, id, true);
-    if (me) await sitHost(table.id, me);
+    if (me) await sitHost(table.id, me, input.corro === true);
     for (const id of people) await joinQuick(table.id, (await personOf(id)).customerId, false, "gift", true);
     if (input.boss && isBossGame(game)) {
       const full = await waiting(table.id);
@@ -634,44 +646,60 @@ async function cancelQuick(table: GameTable) {
   await dropGiven(readSeats(table.seats).flatMap((s) => s.playId ?? []));
 }
 
-/** El dueño toma un lugar del juego rápido: no gasta ficha ni da Berries, aunque los demás sí. */
-async function sitHost(tableId: number, me: Person) {
+/** El dueño toma un lugar del juego rápido: no gasta ficha ni da Berries, aunque los demás sí. `corre` = contra el jefe, en los de uno contra todos. */
+async function sitHost(tableId: number, me: Person, corre = false) {
   const table = await waiting(tableId);
+  const game = gameOf(table.game);
   const seats = readSeats(table.seats);
   if (seats.some((s) => s.customerId === me.customerId)) throw new ChestError("Ya estás en esa mesa.");
   const color = freeColor(table, seats);
-  const playId = await freePlay(me.customerId, me.name, gameOf(table.game));
+  const playId = await freePlay(me.customerId, me.name, game);
   try {
-    // En los de uno contra todos el dueño entra de jefe: a eso viene (se puede cambiar después).
-    await reseat(table, seatBoss(gameOf(table.game), [...seats, { ...seatOf({ ...me, playId }, color, true), host: true }], color));
+    await reseat(table, takeSide(game, [...seats, { ...seatOf({ ...me, playId }, color, true), host: true }], corre));
   } catch (error) {
     await dropFree([playId]);
     throw error;
   }
 }
-/** El dueño se mete a un juego rápido que espera, o se sale (`me` null). Si está lleno y el juego acepta a más, se le hace lugar. */
-export async function quickMe(ref: unknown, me: Person | null) {
+/** De qué lado juega el dueño en los de uno contra todos: es el jefe, o va contra él y el jefe es `boss` (sin eso, el primero de los demás). */
+function takeSide(game: GameKey, seats: Seat[], corre: boolean, boss?: number) {
+  const who = seats.find((s) => (corre ? !s.host && s.customerId !== null && s.customerId === boss : s.host));
+  return corre && !who && isBossGame(game) ? seats.map((s) => (s.host ? sideOf(s, true) : s)) : seatBoss(game, seats, who?.color);
+}
+const hasMe = (seats: Seat[], me: Person) => seats.some((s) => s.host && s.customerId === me.customerId);
+/**
+ * El dueño se mete a un juego rápido que espera, se cambia de lado (`corre`, en los de uno contra todos; `boss` = el jefe de antes, al deshacer) o se
+ * sale (`me` null). Si está lleno y el juego acepta a más, se le hace lugar.
+ */
+export async function quickMe(ref: unknown, me: Person | null, corre = false, boss?: number) {
   const table = await quickOf(ref);
-  if (!table) return bossMe(ref, me);
-  if ( !isTableGame(gameOf(table.game))) throw new ChestError("Solo puedes jugar en un juego rápido de mesa.");
-  if (me) {
-    if (readSeats(table.seats).length >= table.size) await prisma.gameTable.updateMany({ where: { id: table.id, status: "WAITING", size: table.size }, data: { size: fitSize(gameOf(table.game), table.size + 1) } });
-    await sitHost(table.id, me);
+  if (!table) return bossMe(ref, me, corre, boss);
+  const game = gameOf(table.game);
+  if (!isTableGame(game)) throw new ChestError("Solo puedes jugar en un juego rápido de mesa.");
+  if (me && isBossGame(game) && hasMe(readSeats(table.seats), me)) await reseat(table, takeSide(game, readSeats(table.seats), corre, boss));
+  else if (me) {
+    if (readSeats(table.seats).length >= table.size) await prisma.gameTable.updateMany({ where: { id: table.id, status: "WAITING", size: table.size }, data: { size: fitSize(game, table.size + 1) } });
+    await sitHost(table.id, me, corre);
   } else await reseat(table, readSeats(table.seats).filter((s) => !s.host));
   await syncSala();
 }
 /**
- * «Yo soy Kizaru» en una mesa de la lista (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo»): se queda guardado en la mesa y vale
- * cada vez que se repita. La fila llena los demás lugares; si ya estaba llena, el último pasa a la que sigue.
+ * «Yo soy Kizaru» y «Jugar contra Kizaru» en una mesa de la lista (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo» y «ser el
+ * jugador y no Imu»): se queda guardado en la mesa y vale cada vez que se repita. La fila llena los demás lugares; si ya estaba llena, el último pasa a la
+ * que sigue.
  */
-async function bossMe(ref: unknown, me: Person | null) {
+async function bossMe(ref: unknown, me: Person | null, corre: boolean, boss?: number) {
   const id = tableRef(ref);
   const mesa = id === null ? (await readSala()).mesas.find((m) => m.id === ref) : await waiting(id);
   if (!mesa) throw new ChestError("Esa mesa ya no está en la lista.");
   const game = gameOf(mesa.game);
   if (!isBossGame(game)) throw new ChestError("En las mesas de la lista solo puedes jugar los de uno contra todos. Los demás, con «Juego rápido».");
-  const { yo: _yo, ...own } = readOwn(game, mesa.own);
-  await changeMesa(ref, { own: me ? { ...own, yo: me.customerId } : own });
+  if (me && id !== null) {
+    const table = await waiting(id);
+    if (hasMe(readSeats(table.seats), me)) await reseat(table, takeSide(game, readSeats(table.seats), corre, boss));
+  }
+  const { yo: _yo, corro: _corro, ...own } = readOwn(game, mesa.own);
+  await changeMesa(ref, { own: me ? { ...own, yo: me.customerId, ...(corre ? { corro: true as const } : {}) } : own });
 }
 const freeColor = (table: GameTable, seats: Seat[]) => {
   const color = Array.from({ length: table.size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c));
@@ -895,7 +923,7 @@ export async function salaBoard() {
   const all = places(now);
   const people = new Map(now.line.map((t) => [t.customerId, t]));
   /** El dueño, en las mesas donde él va a jugar. */
-  const bosses = new Map(await Promise.all(Array.from(new Set(now.sala.mesas.flatMap((m) => m.own.yo ?? []))).map(async (id) => [id, await guestOf(id).catch(() => null)] as const)));
+  const hosts = new Map(await Promise.all(Array.from(new Set(now.sala.mesas.flatMap((m) => m.own.yo ?? []))).map(async (id) => [id, await guestOf(id).catch(() => null)] as const)));
   const waits = waitingOf(now);
   const playing = now.open.filter((t) => t.status === "PLAYING");
   return {
@@ -917,13 +945,16 @@ export async function salaBoard() {
       prizes: prizes.filter((p) => held.includes(p.id)).map(prizeOf),
       /** Es la que se está llenando ahorita, otra vuelta. */
       repeat: mesaId === now.current?.mesaId || playing.some((t) => t.mesaId === mesaId),
-      people: [own.yo ? bosses.get(own.yo) : null].flatMap((me): NextPerson[] => (me ? [{ ...me, fixed: false, inside: true, host: true, boss: true }] : [])).concat(
-        all.next[i].flatMap((id, n): NextPerson[] => {
+      // El jefe va primero: el dueño si él lo es, o el primero de la fila.
+      people: [
+        ...all.next[i].flatMap((id): Omit<NextPerson, "boss">[] => {
           const who = id === null ? null : people.get(id);
-          // Si va el dueño, él es el jefe: a quién darle la corona se escoge cuando ya se está llenando.
-          return who ? [{ customerId: who.customerId, name: who.name, avatarUrl: who.avatarUrl, fixed: fixed.includes(id!), inside: Boolean(now.presence?.here.has(id!)), host: false, boss: isBossGame(game) && !own.yo ? n === 0 : null }] : [];
+          return who ? [{ customerId: who.customerId, name: who.name, avatarUrl: who.avatarUrl, fixed: fixed.includes(id!), inside: Boolean(now.presence?.here.has(id!)), host: false }] : [];
         }),
-      ),
+        ...[own.yo ? hosts.get(own.yo) : null].flatMap((me): Omit<NextPerson, "boss">[] => (me ? [{ ...me, fixed: false, inside: true, host: true }] : [])),
+      ]
+        .sort((a, b) => (own.corro ? 0 : Number(b.host) - Number(a.host)))
+        .map((p, n): NextPerson => ({ ...p, boss: isBossGame(game) ? n === 0 && !(own.corro && p.host) : null })),
     })),
     /** Las reglas de siempre (Juegos → Reglas): lo que cada mesa usa si no tiene lo suyo. */
     rules: { options: readOptions(settings?.options), berries: readBerries(settings?.berries) },

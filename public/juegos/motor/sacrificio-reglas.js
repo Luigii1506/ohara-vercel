@@ -61,6 +61,9 @@ export function conSacrificio(G) {
       if (G.queda) return G.queda(s, vivos[0], now, t0);
       s.phase = "over"; s.over = true; s.at = s.until = now;
     },
+    /** Un sacrificio NUNCA es un pedacito: se manda todo el estado (con `sac`). En La carta y Bombazo salía como si solo hubiera caminado, y nadie veía la animación
+     *  hasta que los dos ya no estaban (dueño 2026-12-30). Mientras vuelan no se acepta otra jugada: si vuelan, esta fue la del sacrificio. */
+    ...(G.ligero && { ligero: (s, seat, data) => (volando(s) ? null : G.ligero(s, seat, data)) }),
     /** El dueño pausó a media animación: se corre la animación; el juego ya estaba quieto desde `t0`. */
     resume(s, now, pausedAt) {
       const d = Math.max(0, now - pausedAt);

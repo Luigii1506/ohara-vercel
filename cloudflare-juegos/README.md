@@ -66,7 +66,8 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
      (`mantra` recibe además `options.lote` = las cartas con sus respuestas: las arma Ohara, quitarlo de `view`)
    - `move(state, seat, data, now)` → ¿valió la jugada? · `advance(state, now)` lo que pasa con el tiempo · `wakeAt(state)` cuándo despertar
    - `resume(state, now, pausedAt)` → seguir después de una pausa sin que nadie pierda por ella
-   - `ligero(state, seat, data)` (opcional) → el pedacito que basta mandar cuando esa jugada fue solo caminar (`{ t: "v", d }`), o null = mandar todo.
+   - `ligero(state, seat, data)` (opcional) → el pedacito que basta mandar cuando esa jugada fue solo caminar (`{ t: "v", d }`), o null = mandar todo. Un
+     sacrificio siempre manda todo (lo cuida `conSacrificio`): si no, nadie ve la animación.
      Lo usa `carta`, donde los cuatro se mueven todo el tiempo
    - `registro(state)` (opcional) → cómo jugó cada lugar, para revisar trampas: va SOLO a Ohara al terminar (`saveTaps`). Lo usan `domino` y `espadas`; quitarlo de `view`
    - (quién se sacrificó y a quién se llevó también va a Ohara al terminar, `sacrificios`: lo hace `conSacrificio`, el juego no pone nada)

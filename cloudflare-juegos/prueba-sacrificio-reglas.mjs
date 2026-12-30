@@ -36,6 +36,13 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas", "pue
   ok(`${name}: la víctima y la animación son al azar`, victimas.size === 3 && vistas.size === 3); console.log(process.exitCode ? "✗" : "✓", name, `${bien} partidas`);
 }
 
+// La sala manda solo un pedacito cuando alguien camina (`ligero`): un sacrificio NUNCA, o nadie ve la animación (La carta y Bombazo, dueño 2026-12-30).
+for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete"]) {
+  const G = await import(`../public/juegos/${name}/${name}-reglas.js`), R = conSacrificio(G), s = R.create(4, 7, 1e6, { level: 1, lives: 3, mode: "facil", sac: { on: true, sec: 1 } }); let t = 1e6, n = 0; while (!(s.phase === "play" && puede(s, 0, t)) && n++ < 4000) { t += 25; let w; while ((w = R.wakeAt(s)) !== null && w <= t) R.advance(s, w); }
+  ok(`${name}: el sacrificio se manda completo`, R.move(s, 0, { x: 1 }, t) && Boolean(R.view(s).sac) && !R.ligero?.(s, 0, { x: 1 }));
+}
+if (!process.exitCode) console.log("✓ en todos, un sacrificio se manda completo");
+
 // A lo loco: todos tocan sin parar (también en el 3, 2, 1), el dueño pausa y alguien se sacrifica: nunca truena, nunca se cicla y siempre termina.
 const loco = { kaido: (s, p, t) => ({ n: p.n + 1, h: p.on ? 0 : 1, t: t - Math.random() * 300 }), dice: (s, p) => ({ r: s.round, i: p.step, m: Math.random() < 0.9 ? s.seq[p.step] : 0 }), domino: (s, p, t) => ({ i: p.seq, t, d: [0] }), lluvia: (s, p, t) => ({ s: Math.floor(Math.random() * 3), t: t - Math.random() * 300 }), haki: (s, p, t) => ({ h: p.on ? 0 : 1, t: t - Math.random() * 300 }), cuerda: (s, p, t) => { p.jj = p.jj ?? 0; return Math.random() < 0.5 ? { j: ++p.jj, a: t - Math.random() * 200 } : { j: p.jj, h: Math.random() * 400 }; }, bombas: (s, p, t) => ({ q: p.q + 1, t, d: Math.floor(Math.random() * 5) - 1, ...(Math.random() < 0.15 ? { b: 1 } : {}), ...(Math.random() < 0.1 ? { g: 1 } : {}) }), puente: (s, p, t) => ({ r: s.ronda, f: p.f + 1, s: Math.random() < 0.8 ? s.camino[p.f + 1] : 0, t: t - Math.random() * 300 }) };
 for (const name of Object.keys(loco)) {

@@ -7,7 +7,7 @@
 //   · Es una CARRERA: el PRIMERO que cruza la línea del fondo le da una PATADA en la cara (+1 para esa persona; Kizaru pierde un corazón). Kizaru se enoja y suelta un DESTELLO
 //     que manda a volar a TODOS: regresan juntos a la salida y corre otro asalto. Por eso conviene fregar a quien va adelante.
 //   · A quien le da la luz sale volando y regresa a la salida en una burbuja. Nadie queda fuera.
-//   · Se le acaban los corazones (`corazones`, según cuánta gente) = LO DERROTARON. Aguanta `DURA` segundos = gana Kizaru.
+//   · Se le acaban los corazones (`corazones`, según cuánta gente) = LO DERROTARON. Aguanta `DURA` segundos = gana Kizaru. Cuánto dura se puede escoger (`options.dura`, ver `TIEMPOS`).
 //   · Entre los que corren gana quien dio más patadas; con las mismas, quien llegó primero a ese número; sin patadas, quien llegó más cerca.
 //
 // Nadie manda su posición ni a quién le dio: el teléfono manda { q: número, t: hora, d: rumbo 0–31 o −1, g: 1 = la barrida }; Kizaru manda { q, a: [x, z] } hacia dónde apunta y
@@ -47,8 +47,12 @@ export const NIVEL = {
   3: { carga: 450, recarga: 1450, refugios: 5, aguanta: 2, repone: 6500, viaja: true },
   4: { carga: 410, recarga: 1500, refugios: 4, aguanta: 2, repone: 7000, viaja: true },
 };
-/** Cuántas patadas aguanta Kizaru: 5; con menos de cuatro corriendo, menos. */
-export const corazones = (n) => Math.max(2, Math.min(5, n + 1));
+/**
+ * Cuántos segundos tiene que aguantar Kizaru (corta, normal, larga) y con cuántas patadas cae contra 1, 2, 3 y 4 o más. Van juntos a propósito: medido, una
+ * patada de más y los que corren ya no ganan casi nunca (7 patadas en 90 s: 0 %). No mover uno sin el otro sin volver a simular.
+ */
+export const TIEMPOS = { 50: [1, 2, 2, 3], 90: [2, 3, 4, 5], 130: [3, 4, 6, 7] };
+export const corazones = (n, dura = DURA) => TIEMPOS[dura][Math.max(1, Math.min(4, n)) - 1];
 /** Con poca gente recarga más lento y con mucha más rápido, para que esté parejo (medido con miles de partidas, ver prueba-kizaru.mjs). */
 export const RITMO = [2.1, 1.18, 1, 1.1, 1, 0.88, 0.86, 0.68];
 /** Cuántos rayos trae: 3; con mucha gente, uno o dos más (en Extremo contra 7 u 8, tres). */
@@ -98,8 +102,8 @@ function clava(s, p, t) { if (t <= p.t) return; const o = donde(s, p, t); p.x = 
 
 const nuevo = () => ({ jefe: false, quieto: 0, in: true, out: null, score: 0, x: 0, z: 0, t: 0, d: -1, f: 24, s: null, g: 0, k: null, v: null, pat: null, inm: 0, nt: 0, ult: 0, cerca: 0, veces: 0, emp: 0, mal: 0, q: 0 });
 export function create(count, seed, now, options) {
-  const level = NIVEL[options?.level] ? options.level : 2, col = options?.lugares, n = Math.max(1, count - 1);
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, ...campo(n), jefe: 0, gana: null, vida: corazones(n), vidas: corazones(n), wait: 0, foto: 0, ya: now, jugado: false, refugios: [], tiros: [], balas: rayos(n, level), carga: rayos(n, level), rec: 0, lis: 0, brilla: 0, sale: now + INTRO, asalto: 1, lado: 0, viaje: null, mira: { x: 0, z: 0 }, cola: [], hechos: [], rng: seed >>> 0, sig: 1, bajan: [], players: Array.from({ length: count }, nuevo) };
+  const level = NIVEL[options?.level] ? options.level : 2, col = options?.lugares, n = Math.max(1, count - 1), dura = TIEMPOS[options?.dura] ? options.dura : DURA, vidas = corazones(n, dura);
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, ...campo(n), jefe: 0, gana: null, vida: vidas, vidas, dura, wait: 0, foto: 0, ya: now, jugado: false, refugios: [], tiros: [], balas: rayos(n, level), carga: rayos(n, level), rec: 0, lis: 0, brilla: 0, sale: now + INTRO, asalto: 1, lado: 0, viaje: null, mira: { x: 0, z: 0 }, cola: [], hechos: [], rng: seed >>> 0, sig: 1, bajan: [], players: Array.from({ length: count }, nuevo) };
   if (Array.isArray(col) && col.length === count) s.jefe = col.reduce((m, c, i) => (c < col[m] ? i : m), 0); if (count) s.players[s.jefe].jefe = true;
   if (NIVEL[level].viaja) s.lado = corta(s.a * 0.92) * (next(s) < 0.5 ? -1 : 1);
   const l = s.players.flatMap((p, i) => (p.jefe ? [] : [i])); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(next(s) * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } l.forEach((i, k) => { const p = s.players[i]; p.x = corta(puesto(s, k, l.length)); p.z = corta(s.b - 0.75); p.t = now; p.cerca = p.z; });
@@ -197,7 +201,7 @@ export function ligero(s, seat, data) { if (data?.a) return { l: [s.mira.x, s.mi
 
 // ---------- Las fases: intro → play → fin → over ----------
 export function wakeAt(s) { if (s.over) return null; return s.phase === "play" ? Math.min(s.foto, s.until + GRACIA) : s.until; }
-function empieza(s, now) { s.phase = "play"; s.at = s.sale = now; s.ya = now; s.wait = 0; s.foto = now + LATIDO; s.cola = []; s.until = now + DURA * 1000; for (const p of s.players) p.t = now; for (const h of s.refugios) { h.cae = now - BAJA; h.at = now; } }
+function empieza(s, now) { s.phase = "play"; s.at = s.sale = now; s.ya = now; s.wait = 0; s.foto = now + LATIDO; s.cola = []; s.until = now + s.dura * 1000; for (const p of s.players) p.t = now; for (const h of s.refugios) { h.cae = now - BAJA; h.at = now; } }
 function acaba(s, now) {
   for (const p of s.players) { p.d = -1; p.s = null; } s.gana = s.vida <= 0 ? s.players.map((_, i) => i).filter((i) => i !== s.jefe).sort((a, b) => orden(s.players[a], s.players[b]) || a - b)[0] : s.jefe; s.tiros = []; s.cola = []; s.phase = "fin"; s.at = now; s.until = now + FIN;
 }

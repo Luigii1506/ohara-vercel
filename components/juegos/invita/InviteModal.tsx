@@ -9,7 +9,7 @@ import { Avatar } from "@/components/juegos/NameEntry";
 import type { GuestRoomState } from "@/components/juegos/invita/useGuestRoom";
 import { Button, Chip, ResponsiveModal, SearchField } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAME_KEYS, GAMES, bossName, isBossGame, isTableGame, levelOf, type GameKey, type GameOptions } from "@/lib/chests/rules";
+import { COMPU, GAME_KEYS, GAMES, bossName, isBossGame, isTableGame, levelOf, type GameKey, type GameOptions } from "@/lib/chests/rules";
 
 /** Alguien elegido. `customerId: null` = solo ha entrado al live: su ficha se crea al invitarlo. */
 type Pick = { key: string; customerId: number | null; name: string; label: string; avatarUrl: string | null };
@@ -33,7 +33,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
   const [picked, setPicked] = useState<Pick[]>([]);
   const [playing, setPlaying] = useState(true);
   const [bots, setBots] = useState(0);
-  /** Uno contra todos: a quién escogió de jefe («yo» = el admin); null = como estaba. */
+  /** Uno contra todos: a quién escogió de jefe («yo» = el admin, `COMPU` = una computadora); null = como estaba. */
   const [chief, setChief] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
@@ -85,15 +85,19 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
 
   const crew = [...(joins && me ? [{ key: "yo", label: tx("Yo", "Me") }] : []), ...picked];
   const was = room?.game === game ? room?.seats.find((s) => s.boss) : undefined;
-  /** El jefe de ahorita: el que escogió, el que ya lo era (`null` = es una computadora), él mismo o el primero. */
-  const boss = !game || !isBossGame(game) ? undefined : crew.some((p) => p.key === chief) ? chief : was ? (was.me ? "yo" : was.customerId === null ? null : `c:${was.customerId}`) : crew[0]?.key;
+  /** Todos los que pueden ser el jefe: la gente y, si cabe, una computadora (dueño 2026-12-29: «jugar contra las computadoras no siendo Kizaru»). */
+  const chiefs = [...crew, ...(spare ? [{ key: COMPU, label: tx("La computadora", "The computer") }] : [])];
+  /** El jefe de ahorita: el que escogió, el que ya lo era, él mismo o el primero. */
+  const can = (key: string | null) => (key === COMPU ? compus > 0 : crew.some((p) => p.key === key));
+  const wasKey = !was ? null : was.me ? "yo" : was.customerId === null ? COMPU : `c:${was.customerId}`;
+  const boss = !game || !isBossGame(game) ? undefined : can(chief) ? chief : can(wasKey) ? wasKey : crew[0]?.key;
 
   const save = async () => {
     setSaving(true);
     try {
       const ids = await Promise.all(picked.map((p) => p.customerId ?? ensurePerson(p)));
       const editing = room && room.status === "WAITING" ? room.id : null;
-      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids], ...(boss ? { boss: boss === "yo" ? me?.customerId : ids[picked.findIndex((p) => p.key === boss)] } : {}) })) onClose();
+      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids], ...(boss ? { boss: boss === COMPU ? COMPU : boss === "yo" ? me?.customerId : ids[picked.findIndex((p) => p.key === boss)] } : {}) })) onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -220,8 +224,16 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
         {game && isBossGame(game) && crew.length ? (
           <Group title={tx(`¿Quién es ${bossName(game)}?`, `Who is ${bossName(game)}?`)}>
             <div className="flex flex-wrap gap-2">
-              {crew.map((p) => (
-                <Chip key={p.key} active={boss === p.key} aria-pressed={boss === p.key} onClick={() => setChief(p.key)}>
+              {chiefs.map((p) => (
+                <Chip
+                  key={p.key}
+                  active={boss === p.key}
+                  aria-pressed={boss === p.key}
+                  onClick={() => {
+                    setChief(p.key);
+                    if (p.key === COMPU && !compus) setBots(1);
+                  }}
+                >
                   {boss === p.key ? <Crown className="h-4 w-4" aria-hidden /> : null}
                   {p.label}
                 </Chip>

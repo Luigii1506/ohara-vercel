@@ -741,11 +741,12 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   - **Todas las reglas de cada juego** (dueño 2026-12-29: «falta poner todas las opciones de los juegos»; `GameRules` en `components/juegos/GameRules.tsx`, también en las tarjetas
     «Jugar contra la computadora»): dificultad, rondas / cartas / corazones (`countOf` de `rules.ts`, la MISMA cuenta que usa Studio), cómo se maneja el tren, Kamikaze y su segundo,
     Maldad y «Empieza sola» (si él no juega). Empiezan como están en Juegos → Reglas, van en `own` de esa sala y se quedan en «Otra vez». Una regla nueva de un juego se agrega en
-    `countOf` / `MesaOwn` y sale sola en los tres lugares.
+    `countOf` / `MesaOwn` y sale sola en los tres lugares; para que Studio la guarde, también en `saveChestSettings` (`lib/chests/index.ts`), que va juego por juego.
   - **Computadoras** (dueño 2026-12-29: «poder poner computadoras o cuántas puedan entrar»): de ninguna a todos los lugares libres, en los juegos de mesa. Basta UNA persona: también él solo
     contra ellas. Se eligen al hacer la sala o en la tarjeta («Poner una computadora», ✕). Son un lugar de la mesa con `bot: true`, sin cliente ni partida (nada de fichas, récords ni
     Clientes; se llaman «Compu 1», «Compu 2»…). Juegan DENTRO de la sala de Cloudflare (`cloudflare-juegos/src/computadoras.ts`, cada 16 ms) con las mismas jugadas que un teléfono; siguen
     después de una pausa o de que la sala se reinicie. Sin ninguna persona adentro no empieza. Las mesas del live no llevan computadoras.
+    En los juegos de uno contra todos, **la computadora puede ser el jefe** («¿Quién es Kizaru?» → «La computadora», `boss: "compu"`): él y sus invitados corren contra ella, y «Otra vez» se acuerda.
   - **Una sola forma de jugar solas**: cada `<juego>-bot.js` exporta `crearBots(lugares)` (`motor/computadora.js`) y la usan la sala y la prueba (`#prueba=1`). Todas juntas:
     `node cloudflare-juegos/prueba-computadoras.mjs [juego] [partidas]`.
   - Quien solo mira la ve con su barra «Viendo la partida · Salir» (`GameFrame watching`), nunca encima del juego.
@@ -850,7 +851,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Aviso en el stream** (`lib/chests/notice.ts`, escena `gamecall`, `scenes/GameNotice.tsx`): «oharatcg.com/jugar» lo deja puesto el dueño (Sala o «En OBS»);
   «¿Quién juega?» sale y se quita solo con el juego rápido.
 - **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `JUEGOS_SECRET`; se despliega A
-  MANO, ver su README; nunca con una partida en curso). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
+  MANO, ver su README; con el live al aire, mejor entre mesas). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
@@ -892,6 +893,9 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Internet que se atora** (`motor/sala.js`): una conexión muerta se nota en ~5 s (antes ~10), lo que tocaste sin conexión sale al regresar (máx. 1.5 s) y el reloj se corrige si el celular movió su hora.
   Nadie pierde por su internet: en la Cuerda, a quien le daría la cuerda se le espera hasta 0.7 s por si su salto viene en camino (`cuenta`); en el Coliseo cada teléfono confirma su última mano (`f: 1`) y la
   sala la espera hasta 0.9 s (`ESPERA`). En partidas reales el peor retraso de un toque fue ~0.3 s (Dominó, `lag`).
+- **La partida vive en la memoria de la sala** (dueño 2026-12-29: «lo mejor para tener una mejor experiencia»; `cloudflare-juegos/README.md`): su reloj también, y solo se guarda una foto cada 10 s.
+  Guardar detiene un momento los avisos a los teléfonos y se cobra: nunca un `put` ni un `setAlarm` por jugada. Si Cloudflare reinicia la sala, sale «Pausa» un momento y sigue desde la última
+  foto. Esperando, en pausa o al terminar, la sala duerme con todos conectados (`duerme` en `motor/sala.js`). Pruebas: `prueba-mesas.mjs` (con `REINICIA=40`, el corte de golpe).
 - **Las mesas nacen del lado oeste** (`locationHint: "wnam"` en `cloudflare-juegos/src/index.ts`), cerca de quienes juegan: sin eso nacen junto a Vercel (costa este). El estado completo de un juego
   donde se camina sale a hora fija, nunca contado desde el último movimiento.
 - **Un link, un teléfono a la vez, y volver SIEMPRE deja entrar** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo
@@ -1598,8 +1602,8 @@ de Luffy, con brazos de goma, y **Ohara chan de Sanji** sirve. **Gana quien coma
 jugador»; juego PROPIO: de esconderse a oscuras y de los fantasmas que regresan). En la Sala del Trono Vacío, **Ohara chan de Imu** escoge a ciegas a cuáles escondites les cae su luz. Los demás van de revolucionarios infiltrados, con capa de su
 color. Entrada de 15.9 s con una jugada de muestra (uno saca a otro de un empujón… y la luz le cae a quien empujó).
 
-- **Quién es Imu lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Si el dueño juega, entra de Imu: «Yo soy
-  Imu» en las mesas de la lista, «Yo también juego» en las demás (lo mismo que en Kizaru dispara). Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`).
+- **Quién es Imu lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Si el dueño juega,
+  escoge su lado: «Yo soy Imu» o «Jugar contra Imu» (lo mismo que en Kizaru dispara, abajo). Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`).
 - **Cada ronda**: `oscuro` = se apaga la luz y todos corren a esconderse (en un escondite chico cabe uno; en uno grande, tres) → `vio` = quien se quedó afuera sale volando → `apunta` = Imu pasea su luz, marca con tinta y toca
   **Lanzar** → `cae` = la X en el mapa, el cielo se abre y baja la luz: esos escondites se borran con quien estuviera adentro → `luz` = se ve dónde estaban los demás.
 - **Imu no sabe nada: escoge a ciegas.** Sin pistas ni escondites que tiemblen (decisión del dueño); solo oye empujones y gritos. **Dónde está cada quien no sale ni a Imu, ni a OBS, ni a quien mira** (`para`, por lugar; la sala
@@ -1625,27 +1629,30 @@ color. Entrada de 15.9 s con una jugada de muestra (uno saca a otro de un empuj�
 
 **Uno contra todos**, mesa de 2 a 9 en vivo: el dueño contra 1 a 8 seguidores (dueño 2026-12-29: «juegos donde yo juego como uno de los malos y el chiste es que ellos me tengan que derrotar… competitivo y entretenido, la dificultad es
 importante»; juego PROPIO). En el Archipiélago Sabaody, **Ohara chan de Kizaru** dispara su luz desde una raíz altísima; los demás, visitantes del parque con gorra de burbujas de su color, corren de sombra en sombra para darle una patada en la cara.
-Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se rompe, recarga y ¡patada!). 90 s de juego, ~1:50 en total.
+Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se rompe, recarga y ¡patada!). 90 s de juego en Normal, ~1:50 en total.
 
 - **Quién es Kizaru lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en
   `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`). Si nadie lo escoge: el primero de la fila (o el primero que toque, en un juego rápido); si el dueño juega ahí, él.
-- **«Yo soy Kizaru»** (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo»): también en las mesas de la lista de la Sala, junto a «Cambiar» o dentro de «Cambiar» (`op: quick_me` → `bossMe`). Queda guardado en esa mesa (`own.yo` = su cliente)
+- **«Yo soy Kizaru» | «Jugar contra Kizaru»** (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo» y «ser el jugador y no Imu»; igual en Imu: `waysIn` de `spots.ts`): en Juego rápido y también en las mesas de la lista de la Sala, junto a «Cambiar» o dentro de «Cambiar» (`op: quick_me` → `bossMe`). Queda guardado en esa mesa (`own.yo` = su cliente)
   y se repite cada vez que le toca; la fila llena los demás lugares y quien ya no cupo pasa a la que sigue. Puede darle la corona a otro y él corre. Sin ficha, sin Berries y sin premio; ✕ en su lugar = ya no juega ahí. En los juegos de la lista sin jefe no se
-  puede: ahí va por «Juego rápido». `fill`, `rearrange` y `pinned` de `sala.ts` no cuentan su lugar (`host`) como de la fila.
+  puede: ahí va por «Juego rápido». `fill` y `places` de `sala.ts` no cuentan su lugar (`host`) como de la fila.
+  - **Contra el jefe nunca le toca serlo**: su lugar lleva `corre` (en la mesa de la lista, `own.corro`) y va en el ÚLTIMO de la mesa (`seatLast`): si el jefe se va, o no llega al empezar, lo releva el primero de los que sí están. Darle la corona a
+    alguien lo pone de este lado; la suya (o «Yo soy…») lo regresa a jefe.
 - **Kizaru: arrastra para apuntar y suelta para disparar** (ve el camino desde arriba, con su mano). La luz tarda `carga` en caer y se ve dónde. Trae 3 rayos (de 4 a 6 contra 5 o más); al acabarse **recarga**: es el momento de correr. En Difícil y
   Extremo recarga VIAJANDO al otro lado y todas las sombras giran.
 - **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca, pero el refugio se rompe y luego
   baja otro en una burbuja. Quien cae sale volando (6 formas, `MODOS`) y regresa a la salida: **nadie queda fuera**.
 - **Es una carrera**: el PRIMERO que cruza la línea le da la patada (+1). Kizaru suelta un destello, vuelan todos y vuelven a empezar juntos.
-- **Con 5 patadas lo derrotan** (con 3 corriendo, 4; con 2, 3; con uno, 2) y gana quien dio más; con las mismas, quien llegó primero a ese número. **Si aguanta 90 s gana Kizaru**; luego, quien llegó más cerca. El marcador ES el resultado.
-- Reglas en Studio: solo Dificultad (`NIVEL`). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 9.º. **Sin Kamikaze** (`hasKamikaze`).
-- **Balance medido** (`RITMO`, `rayos`, `corazones`; no mover sin volver a simular: `prueba-kizaru.mjs 1 --sim`): los que corren (todos igual de buenos que Kizaru) ganan ~50–99 % en Fácil, ~40–64 % en Normal, ~28–41 % en Difícil y ~19–41 % en Extremo, según cuántos sean.
+- **Con 5 patadas lo derrotan** (con 3 corriendo, 4; con 2, 3; con uno, 2) y gana quien dio más; con las mismas, quien llegó primero a ese número. **Si aguanta los 90 s gana Kizaru**; luego, quien llegó más cerca. El marcador ES el resultado.
+- Reglas en Studio, en «Invitar a jugar» y en /juegos: Dificultad (`NIVEL`) y **cuánto dura** (`options.kizaru.dura`, `KIZARU_DURA`; dueño 2026-12-29: «no tengo la opción de cambiar las reglas»): Corta 50 s y 3 patadas · Normal 90 y 5 · Larga 130 y 7. Las patadas
+  van SIEMPRE con el tiempo y con cuántos corren (`TIEMPOS` en `kizaru-reglas.js`): escogerlas por separado lo hacía imposible (7 en 90 s o 5 en 60 s = Kizaru gana siempre). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 9.º. **Sin Kamikaze** (`hasKamikaze`).
+- **Balance medido** (`RITMO`, `rayos`, `corazones`; no mover sin volver a simular: `prueba-kizaru.mjs 1 --sim`): los que corren (todos igual de buenos que Kizaru) ganan ~50–99 % en Fácil, ~40–64 % en Normal, ~28–41 % en Difícil y ~19–41 % en Extremo, según cuántos sean. Corta y Larga, en Normal, ~42–82 %; en Extremo la Larga es la más dura (~8–22 %).
 - **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Kizaru, `{ q, a: [x, z] }` (hacia dónde apunta) y `{ q, t, f: [x, z] }` (un rayo). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; lo que va a bajar (`rng`,
   `bajan`) NUNCA sale en `view`. Que la luz le dio a alguien se enseña cuando la sala lo confirmó o ya pasó `SEGURO`.
 - `kizaru-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kizaru.mjs [partidas] [--sim]`) · `kizaru.js` = control, gente, cómo vuelan, cámara, podio · `mundo.js` = Sabaody, manglares, refugios y su sombra, rayos, la mano de Kizaru, burbujas, todo en
   código · `kizaru-bot.js` · `kizaru-audio.js`. Trajes `kizaru` y `visitante` en `motor/ropa.js`. En la pantalla de Kizaru se quitan los árboles a su espalda (`mundo.atras`): su cámara queda en medio. Nada en morado ni rosa (OBS los recorta): por eso su corbata es naranja. Se practica solo mientras llegan los demás.
 - **Otro juego de uno contra todos**: `table.boss: "Nombre"` en `GAMES`; con eso Studio, la Sala, «Invitar a jugar» y OBS ya traen la corona (`isBossGame`, `BossMark`).
-- Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
+- Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&dura=50` = corta, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
   `&espera=1` = la sala de espera).
 
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
@@ -1724,6 +1731,7 @@ live**; empate en primer lugar = partida de desempate.
   **ADMIN juega TODO cuando quiera** (sin ficha ni live, las veces que quiera): GET `/api/juegos` manda `admin` (modelo, ruta del tren
   y opciones) SOLO si `User.role === "ADMIN"`; cada tarjeta trae su dificultad y «Jugar» = las pruebas (`demoHref`; no guardan nada ni
   cuentan en la tabla) y los de mesa «Jugar contra la computadora» (`tableDemoHref`, los demás juegan solos), con «Todas las reglas» (`GameRules`).
+  En los de uno contra todos (Kizaru, Imu) escoge ahí mismo de qué lado: «Soy Kizaru | Contra Kizaru» y cuántos corren (`DemoRole`, `roleHash`; dueño 2026-12-29: «jugar contra las computadoras no siendo Kizaru»).
 - **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
   ronda pedida dos veces regresa lo mismo (sin internet se reintenta sin perder la partida); recargar = «Seguir jugando».
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego

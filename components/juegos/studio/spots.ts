@@ -64,9 +64,15 @@ export const canSwap = (s: Spot) => isTeamGame(s.game) && s.kind !== "next" && s
  * El dueño se puede meter a un juego rápido de mesa mientras el juego acepte a uno más (dueño 2026-12-29: «quiero jugar, inclusive los 1 vs 1») y, en los de
  * uno contra todos, también a las mesas de la lista: ahí la fila llena los demás lugares.
  */
-export const canJoin = (s: Spot) => !s.people.some((p) => p.host) && (s.kind === "quick" ? isTableGame(s.game) && s.people.length < sizesOf(s.game).at(-1)! : isBossGame(s.game));
-/** En los de uno contra todos el dueño entra de jefe. */
-export const joinLabel = (s: Spot) => (isBossGame(s.game) ? `Yo soy ${bossName(s.game)}` : "Yo también juego");
+const canJoin = (s: Spot) => !s.people.some((p) => p.host) && (s.kind === "quick" ? isTableGame(s.game) && s.people.length < sizesOf(s.game).at(-1)! : isBossGame(s.game));
+/** Cómo puede entrar el dueño. En los de uno contra todos escoge su lado (dueño 2026-12-29: «ser el jugador y no Imu»); ya sentado, sale el otro lado. */
+export function waysIn(s: Spot): { label: string; corre: boolean }[] {
+  if (!isBossGame(s.game)) return canJoin(s) ? [{ label: "Yo también juego", corre: false }] : [];
+  const me = s.people.find((p) => p.host);
+  if (!me && !canJoin(s)) return [];
+  const sides = [{ label: `Yo soy ${bossName(s.game)}`, corre: false }, { label: `Jugar contra ${bossName(s.game)}`, corre: true }];
+  return me ? sides.filter((side) => side.corre === Boolean(me.boss)) : sides;
+}
 export const seatName = (p: { name: string; host?: boolean }) => (p.host ? "Tú" : `@${p.name}`);
 
 type Who = Pick<SpotPerson, "customerId" | "name">;
@@ -91,11 +97,17 @@ export function moves({ act, board }: Pick<SalaState, "act" | "board">) {
         },
       );
     },
-    /** «Yo también juego» / «Yo soy Kizaru»: el dueño toma un lugar. En una mesa de la lista vale también cuando se repita. */
-    join: (spot: Spot) => act({ op: "quick_me", ref: spot.ref, on: true, key: phoneKey() }, { text: isBossGame(spot.game) ? `Tú eres ${bossName(spot.game)}, contra todos. Entras al tocar «Empezar».` : "Ya estás en el juego. Entras al tocar «Empezar».", undo: { op: "quick_me", ref: spot.ref, on: false } }),
+    /** «Yo también juego», «Yo soy Kizaru» o «Jugar contra Kizaru» (`corre`): el dueño toma un lugar o cambia de lado. En una mesa de la lista vale también cuando se repita. */
+    join: (spot: Spot, corre: boolean) => {
+      const name = bossName(spot.game);
+      const seated = spot.people.some((p) => p.host);
+      const text = !isBossGame(spot.game) ? "Ya estás en el juego." : corre ? `Juegas contra ${name}, con los demás.` : `Tú eres ${name}, contra todos.`;
+      return act({ op: "quick_me", ref: spot.ref, on: true, corro: corre, key: phoneKey() }, { text: `${text} Entras al tocar «Empezar».`, undo: { op: "quick_me", ref: spot.ref, on: seated, corro: !corre, boss: spot.people.find((p) => p.boss && !p.host)?.customerId, key: phoneKey() } });
+    },
     /** Quitarla de ESA mesa. */
     kick: (who: Seated, from: Spot) => {
-      if (from.people.some((p) => p.host && p.customerId === who.customerId)) return act({ op: "quick_me", ref: from.ref, on: false }, { text: "Ya no juegas. Los demás siguen.", undo: { op: "quick_me", ref: from.ref, on: true, key: phoneKey() } });
+      const me = from.people.find((p) => p.host && p.customerId === who.customerId);
+      if (me) return act({ op: "quick_me", ref: from.ref, on: false }, { text: "Ya no juegas. Los demás siguen.", undo: { op: "quick_me", ref: from.ref, on: true, corro: me.boss === false, key: phoneKey() } });
       return act(
         { op: "out", ref: from.ref, customerId: who.customerId },
         {

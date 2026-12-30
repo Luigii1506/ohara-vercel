@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, ChevronDown, Crown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, X, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Crown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, Users, X, Zap } from "lucide-react";
 import { GameFrame } from "@/components/juegos/envivo/GameFrame";
 import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
@@ -15,7 +15,7 @@ import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
 import { ResultsDrawer, showResults } from "@/components/juegos/studio/ResultsDrawer";
 import { LEVELS, chestApi, errorText, fichasLabel, score } from "@/components/juegos/studio/shared";
-import { canJoin, canSwap, gameName, joinLabel, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, waysIn, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
 import { hostSeat } from "@/components/juegos/studio/useHostGame";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
@@ -311,7 +311,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             : teams && ready < 4
               ? "Si empiezas así, la computadora completa las parejas."
               : isBossGame(table.game) && !playing
-                ? `Toca la corona de quien quieras para que sea ${bossName(table.game)}${me ? "" : `, o «Yo soy ${bossName(table.game)}»`}.`
+                ? `Toca la corona de quien quieras para que sea ${bossName(table.game)}.`
                 : null;
 
   return (
@@ -406,11 +406,13 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               <SlidersHorizontal className="h-3.5 w-3.5" /> Cambiar
             </StudioButton>
           ) : null}
-          {spot && isBossGame(spot.game) && canJoin(spot) ? (
-            <StudioButton size="sm" disabled={busy} title="Tú contra todos: sin gastar ficha ni ganar Berries" onClick={() => void moves(sala).join(spot)}>
-              <Crown className="h-3.5 w-3.5" /> {joinLabel(spot)}
-            </StudioButton>
-          ) : null}
+          {spot && isBossGame(spot.game)
+            ? waysIn(spot).map(({ label, corre }) => (
+                <StudioButton key={label} size="sm" disabled={busy} title={`${corre ? "Juegas con los demás" : "Tú contra todos"}: sin gastar ficha ni ganar Berries`} onClick={() => void moves(sala).join(spot, corre)}>
+                  {corre ? <Users className="h-3.5 w-3.5" /> : <Crown className="h-3.5 w-3.5" />} {label}
+                </StudioButton>
+              ))
+            : null}
           {spot && canSwap(spot) ? (
             <StudioButton size="sm" disabled={busy} onClick={() => void moves(sala).swap(spot)}>
               <Shuffle className="h-3.5 w-3.5" /> Cambiar parejas

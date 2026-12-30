@@ -43,7 +43,8 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
       </Group>
       {count ? (
         <Group label={count.label}>
-          <StudioChips label={count.label} value={count.value} onChange={(n) => set(count.own(n))} options={count.values.map((n) => ({ value: n, label: String(n) }))} />
+          <StudioChips label={count.label} value={count.value} onChange={(n) => set(count.own(n))} options={count.options} />
+          {count.hint ? <p className="text-xs text-st-subtle">{count.hint}</p> : null}
         </Group>
       ) : null}
       {isTableGame(game) || lead ? (

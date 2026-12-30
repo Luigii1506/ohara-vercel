@@ -13,7 +13,7 @@ import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { liveCustomerId } from "@/lib/customers";
 import { notifyTurn } from "@/lib/push/gameTurn";
-import { seatBoss } from "@/lib/chests/teams";
+import { seatBoss, seatLast } from "@/lib/chests/teams";
 
 /**
  * Las mesas (`GameTable`): quién juega, con qué ficha y qué se gana (dueño 2026-12-25). La partida de los juegos de mesa corre en Cloudflare
@@ -27,7 +27,7 @@ import { seatBoss } from "@/lib/chests/teams";
  * Cancelar una mesa, o terminarla a media partida, no le cuesta nada a nadie. Ya empezada nadie cambia de lugar.
  */
 
-export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Juega una computadora (solo en la sala privada): no tiene partida ni cliente. */ bot?: true; /** Es el dueño, que también juega: sin ficha, sin Berries y sin premio. */ host?: true; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
+export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Juega una computadora (solo en la sala privada): no tiene partida ni cliente. */ bot?: true; /** Es el dueño, que también juega: sin ficha, sin Berries y sin premio. */ host?: true; /** El dueño, en los de uno contra todos: juega contra el jefe (lib/chests/teams.ts). */ corre?: true; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
 export const readSeats = (value: Prisma.JsonValue) => (Array.isArray(value) ? (value as unknown as Seat[]) : []);
 export const json = (value: unknown) => value as Prisma.InputJsonValue;
 /** `host` viaja hasta los teléfonos: el podio no le pone Berries ni premio (public/juegos/motor/sala.js). */
@@ -53,7 +53,7 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" ? options[game] : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "kizaru" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
   const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
   return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
@@ -167,7 +167,7 @@ export async function waiting(id: unknown) {
 
 /** Cambia los lugares de una mesa que espera: guarda aquí y en la sala. */
 export async function reseat(table: GameTable, wanted: Seat[], skipped = table.skipped) {
-  const seats = seatBoss(gameOf(table.game), wanted);
+  const seats = seatLast(seatBoss(gameOf(table.game), wanted), table.size);
   // Las computadoras no apartan ficha.
   const [before, people] = [readSeats(table.seats), seats].map((all) => all.filter((s) => !s.bot));
   const out = before.filter((s) => !people.some((x) => x.playId === s.playId));

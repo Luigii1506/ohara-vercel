@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, ChevronDown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, X, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Crown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, X, Zap } from "lucide-react";
 import { GameFrame } from "@/components/juegos/envivo/GameFrame";
 import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
@@ -15,7 +15,7 @@ import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
 import { ResultsDrawer, showResults } from "@/components/juegos/studio/ResultsDrawer";
 import { LEVELS, chestApi, errorText, fichasLabel, score } from "@/components/juegos/studio/shared";
-import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canJoin, canSwap, gameName, joinLabel, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
 import { hostSeat } from "@/components/juegos/studio/useHostGame";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
@@ -311,7 +311,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             : teams && ready < 4
               ? "Si empiezas así, la computadora completa las parejas."
               : isBossGame(table.game) && !playing
-                ? `Toca la corona de quien quieras para que sea ${bossName(table.game)}.`
+                ? `Toca la corona de quien quieras para que sea ${bossName(table.game)}${me ? "" : `, o «Yo soy ${bossName(table.game)}»`}.`
                 : null;
 
   return (
@@ -404,6 +404,11 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
           {spot ? (
             <StudioButton size="sm" onClick={() => onOpen()}>
               <SlidersHorizontal className="h-3.5 w-3.5" /> Cambiar
+            </StudioButton>
+          ) : null}
+          {spot && isBossGame(spot.game) && canJoin(spot) ? (
+            <StudioButton size="sm" disabled={busy} title="Tú contra todos: sin gastar ficha ni ganar Berries" onClick={() => void moves(sala).join(spot)}>
+              <Crown className="h-3.5 w-3.5" /> {joinLabel(spot)}
             </StudioButton>
           ) : null}
           {spot && canSwap(spot) ? (
@@ -573,18 +578,19 @@ function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, onDrop, children
 }
 
 function SeatChip({ person, spot, busy, onPerson, onKick }: { person: SpotPerson; spot: Spot; busy: boolean; onPerson: () => void; onKick: () => void }) {
-  const drag = useDrag(`de:${spot.ref}:${person.customerId}`, person, spot, busy);
-  const over = useDroppable({ id: `seat:${spot.ref}:${person.customerId}`, data: { spot, instead: person } });
+  const drag = useDrag(`de:${spot.ref}:${person.customerId}`, person, spot, busy || person.host);
+  const over = useDroppable({ id: `seat:${spot.ref}:${person.customerId}`, data: { spot, instead: person }, disabled: person.host });
   return (
     <li ref={over.setNodeRef} className={cn("flex h-9 min-w-0 items-center rounded-st-sm bg-st-muted/60 pr-0.5", over.isOver && !drag.isDragging && OVER, drag.isDragging && "opacity-40")}>
-      <button ref={drag.setNodeRef} {...drag.listeners} type="button" onClick={onPerson} title={person.inside ? "Adentro de la sala" : "No ha llegado"} className={cn("flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-st-sm pl-1.5 text-left hover:bg-st-hover", GRAB, STUDIO_FOCUS)}>
+      <button ref={drag.setNodeRef} {...(person.host ? {} : drag.listeners)} type="button" onClick={onPerson} title={person.host ? "Juegas tú" : person.inside ? "Adentro de la sala" : "No ha llegado"} className={cn("flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-st-sm pl-1.5 text-left hover:bg-st-hover", !person.host && GRAB, STUDIO_FOCUS)}>
         <span className={cn("flex shrink-0", !person.inside && "opacity-45")}>
           <Avatar url={person.avatarUrl} name={person.name} size={22} />
         </span>
-        <span className={cn("min-w-0 flex-1 truncate text-xs font-medium", person.inside ? "text-st-ink" : "text-st-subtle")}>{person.name}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-xs font-medium", person.inside ? "text-st-ink" : "text-st-subtle")}>{person.host ? "Tú" : person.name}</span>
+        {person.boss ? <Crown className="h-3.5 w-3.5 shrink-0 text-st-gold-ink" aria-label={bossName(spot.game)} /> : null}
         <PinMark on={person.fixed && spot.kind === "next"} />
       </button>
-      <button type="button" disabled={busy} onClick={onKick} aria-label={`Quitar a @${person.name}`} title="Quitar de esta mesa" className={cn("grid h-8 w-7 shrink-0 place-items-center rounded-st-sm text-st-subtle hover:bg-st-hover hover:text-st-ink disabled:opacity-45", STUDIO_FOCUS)}>
+      <button type="button" disabled={busy} onClick={onKick} aria-label={person.host ? "Salirte" : `Quitar a @${person.name}`} title={person.host ? "Salirte de esta mesa" : "Quitar de esta mesa"} className={cn("grid h-8 w-7 shrink-0 place-items-center rounded-st-sm text-st-subtle hover:bg-st-hover hover:text-st-ink disabled:opacity-45", STUDIO_FOCUS)}>
         <X className="h-3.5 w-3.5" />
       </button>
     </li>

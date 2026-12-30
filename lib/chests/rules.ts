@@ -825,6 +825,8 @@ export type MesaOwn = {
   berries?: number[];
   /** Solo en la sala privada: su partida también sale en OBS. */
   obs?: true;
+  /** Uno contra todos, en una mesa de la lista: aquí juega el dueño y es el jefe (su cliente). La fila llena los demás lugares. */
+  yo?: number;
 };
 const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? value : undefined);
 /**
@@ -872,6 +874,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     lado: hasLado(game) && typeof r.lado === "boolean" ? r.lado : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
     obs: r.obs === true ? true : undefined,
+    yo: isBossGame(game) && Number.isInteger(r.yo) && (r.yo as number) > 0 ? (r.yo as number) : undefined,
   };
   return Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)) as MesaOwn;
 }

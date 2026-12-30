@@ -41,9 +41,9 @@ async function describe(id: number, own: boolean, door: string): Promise<Who | n
   return person && { id, own, door, name: whoIs(person).name, avatarUrl: person.avatarUrl };
 }
 
-/** Entran con su cuenta aunque no tenga Palmstreet: a quién se invitó a una sala privada (lib/chests/invita.ts) y el dueño, si juega en un juego rápido. */
+/** Entran con su cuenta aunque no tenga Palmstreet: a quién se invitó a una sala privada (lib/chests/invita.ts) y el dueño, si él también juega. */
 async function invitedIds() {
-  const [guests, quick] = await Promise.all([openGuests(), prisma.gameTable.findMany({ where: { test: false, mode: { in: ["elige", "rapidos"] }, status: { in: ["WAITING", "PLAYING"] } }, select: { seats: true } })]);
+  const [guests, quick] = await Promise.all([openGuests(), prisma.gameTable.findMany({ where: { test: false, mode: { in: ["fila", "elige", "rapidos"] }, status: { in: ["WAITING", "PLAYING"] } }, select: { seats: true } })]);
   return new Set([...guests.flatMap((t) => readSeats(t.seats)), ...quick.flatMap((t) => readSeats(t.seats).filter((s) => s.host))].map((s) => s.customerId));
 }
 

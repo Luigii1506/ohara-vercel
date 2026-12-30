@@ -1599,7 +1599,10 @@ importante»; juego PROPIO). En el Archipiélago Sabaody, **Ohara chan de Kizaru
 Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se rompe, recarga y ¡patada!). 90 s de juego, ~1:50 en total.
 
 - **Quién es Kizaru lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en
-  `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`).
+  `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`). Si nadie lo escoge: el primero de la fila (o el primero que toque, en un juego rápido); si el dueño juega ahí, él.
+- **«Yo soy Kizaru»** (dueño 2026-12-29: «si no es una persona, puedo seleccionar que sea yo»): también en las mesas de la lista de la Sala, junto a «Cambiar» o dentro de «Cambiar» (`op: quick_me` → `bossMe`). Queda guardado en esa mesa (`own.yo` = su cliente)
+  y se repite cada vez que le toca; la fila llena los demás lugares y quien ya no cupo pasa a la que sigue. Puede darle la corona a otro y él corre. Sin ficha, sin Berries y sin premio; ✕ en su lugar = ya no juega ahí. En los juegos de la lista sin jefe no se
+  puede: ahí va por «Juego rápido». `fill`, `rearrange` y `pinned` de `sala.ts` no cuentan su lugar (`host`) como de la fila.
 - **Kizaru: arrastra para apuntar y suelta para disparar** (ve el camino desde arriba, con su mano). La luz tarda `carga` en caer y se ve dónde. Trae 3 rayos (de 4 a 6 contra 5 o más); al acabarse **recarga**: es el momento de correr. En Difícil y
   Extremo recarga VIAJANDO al otro lado y todas las sombras giran.
 - **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca, pero el refugio se rompe y luego

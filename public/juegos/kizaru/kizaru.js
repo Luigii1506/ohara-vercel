@@ -218,8 +218,8 @@ function practican(t) { if (!ensayo || !base || base.phase !== "play") return; l
 let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), deDedo = new Set();
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended && !soyK(), cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
 function controles() {
-  const juegan = me() >= 0 && propio() >= 0 && !ended && u === null, corro = juegan && !soyK(); $("pad").hidden = !corro; $("palanca").hidden = !corro || (!tactil && !palo.puesta); $("teclas").hidden = !juegan || tactil; $("cargas").hidden = !juegan || !soyK();
-  if (!tactil) $("teclas").innerHTML = soyK() ? T("<b>Mueve el ratón</b> para apuntar · <b>clic</b> para disparar", "<b>Move the mouse</b> to aim · <b>click</b> to fire") : T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> barrida", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> slide"); if (corro && !palo.puesta) palo.reposo();
+  const juegan = me() >= 0 && propio() >= 0 && !ended && u === null, corro = juegan && !soyK(); $("pad").hidden = !corro; $("palanca").hidden = !corro || (!tactil && !palo.puesta); $("teclas").hidden = !corro || tactil; $("cargas").hidden = !juegan || !soyK(); // Kizaru: cómo se juega va en su cajita de luces, nunca en dos letreros
+  $("cargas").querySelector("small").textContent = tactil ? T("Arrastra para apuntar, suelta para disparar", "Drag to aim, release to fire") : T("Mueve el ratón para apuntar, clic para disparar", "Move the mouse to aim, click to fire"); if (!tactil) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> barrida", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> slide"); if (corro && !palo.puesta) palo.reposo();
 }
 /** Hacia dónde apunta el dedo o las teclas. */
 function rumbea() {

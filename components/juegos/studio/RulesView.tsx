@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -320,7 +320,7 @@ export function RulesView({ game }: { game: GameKey }) {
                   <div className="grid gap-4 sm:grid-cols-2">
                     {countsOf("kizaru", settings.options).map((count) => (
                       <StudioField key={count.key} label={count.label} hint={count.hint}>
-                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, kizaru: { ...settings.options.kizaru, ...count.own(n) } } })} />
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, kizaru: { ...settings.options.kizaru, [count.key]: n } } })} />
                       </StudioField>
                     ))}
                   </div>
@@ -492,6 +492,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos al último de pie, 2 al segundo y 1 al tercero</b>; el último lugar no gana nada. No hay nada al azar: gana quien maneja mejor y sabe cerrarles el paso a los demás. <b className="font-semibold text-st-text">Para comentar:</b> el letrero dice en el hilo de quién cayó cada uno; por los huecos entre dos agujas doradas sí se puede pasar; y cuando la jaula se empieza a cerrar, ya no hay dónde esconderse.
+                  </p>
+                </>
+              ) : game === "impel" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {IMPEL_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.impel.rondas === rondas}
+                        title={`${rondas} rondas`}
+                        hint={rondas === 3 ? "La más rápida: como 2 minutos y medio." : rondas === 4 ? "Como 3 minutos." : "De 3 a 4 minutos. Con más de 4 personas se juegan 4."}
+                        onClick={() => void save({ options: { ...settings.options, impel: { rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la torre de Impel Down. En cada ronda cada quien <b className="font-semibold">escoge una pieza y la pone</b> (algo para pisar, o una trampa) y luego todos corren a la puerta de arriba con una sola vida, antes de que los alcance el veneno de Magellan. Las piezas se quedan: cada ronda es más difícil.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Puntos:</b> llegar a la puerta 3, llegar primero 1 más y cada persona que cae en tu trampa, otro. <b className="font-semibold text-st-text">Si llegan todos, nadie suma</b>, así que alguien tiene que ponerlo difícil. Gana quien junte más; si empatan, corren solo ellos y gana quien llegue antes. <b className="font-semibold text-st-text">Siempre se puede salir:</b> el juego no deja poner una pieza que cierre el paso. <b className="font-semibold text-st-text">Para comentar:</b> cuando alguien cae, sale de quién era la trampa.
                   </p>
                 </>
               ) : game === "bombas" ? (

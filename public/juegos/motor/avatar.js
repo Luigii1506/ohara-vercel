@@ -16,7 +16,7 @@ const BASE = new Set(["face", "cuerpo", "cuerpo_det"]);
 const pieceOf = (name) => name.replace(/_(det|paja)$/, "");
 const onFace = (x, y) => { const t = Math.acos(Math.max(-1, Math.min(1, y))), s = Math.max(1e-3, Math.sin(t)); return [256 + (Math.asin(Math.max(-1, Math.min(1, x / s))) / 6.28319) * 1024, (t / 3.14159) * 512]; };
 
-export const COLORES = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8", "#e08a00", "#e0559a", "#0f9ea3", "#4c4a5c"]; // los mismos de SEAT_COLORS (lib/chests/rules.ts)
+export const COLORES = ["#e23b32", "#2f7fe0", "#1fa35c", "#e08a00", "#0f9ea3", "#8f5a34", "#4c4a5c", "#83ad14"]; // los mismos de SEAT_COLORS (lib/chests/rules.ts). Nada de morado ni rosa: OBS recorta el magenta y se los lleva
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), INK = "#14110f", MOODS = ["open", "blink", "cat", "happy", "wink", "ouch", "stars", "cry"];
 
 // Los brazos no pasan de media altura: más arriba los tapa la cabeza.

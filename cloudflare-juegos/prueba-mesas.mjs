@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const TODOS = { dice: 4, domino: 4, lluvia: 4, haki: 4, cuerda: 4, carta: 4, bombas: 4, mantra: 4, puente: 4, kaido: 4, caceria: 4, saqueo: 4, foto: 4, hancock: 4, nieve: 4, mueca: 4, colores: 4, castillo: 4, banquete: 6, plaga: 6, crocodile: 6, estampida: 6, libro: 6, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, corte: 4 };
+const TODOS = { dice: 4, domino: 4, lluvia: 4, haki: 4, cuerda: 4, carta: 4, bombas: 4, mantra: 4, puente: 4, kaido: 4, caceria: 4, saqueo: 4, foto: 4, hancock: 4, nieve: 4, mueca: 4, colores: 4, castillo: 4, banquete: 6, plaga: 6, crocodile: 6, estampida: 6, libro: 6, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, corte: 4, imu: 5, kizaru: 5 };
 const JUEGOS = process.argv[2] ? process.argv[2].split(",") : Object.keys(TODOS), CORTE = Number(process.env.REINICIA) || 0, SECRET = "secreto-local", PORT = Number(process.env.PUERTO) || 8798, BASE = CORTE ? "http://127.0.0.1:8789" : process.env.SALA || "http://127.0.0.1:8788";
 const LOTE = Array.from({ length: 9 }, (_, i) => ({ ok: i % 4, n: ["a", "b", "c", "d"], k: Array(6).fill("k"), llaves: Array(6).fill("k") })), pausa = (ms) => new Promise((f) => setTimeout(f, ms));
 const guarda = CORTE ? mkdtempSync(join(tmpdir(), "ohara-mesas-")) : null; let dev = null, mal = 0;

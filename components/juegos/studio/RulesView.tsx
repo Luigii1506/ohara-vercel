@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -359,8 +359,13 @@ export function RulesView({ game }: { game: GameKey }) {
                         active={settings.options.estampida.gana === gana}
                         title={gana === 1 ? "Una sola" : `A ${gana} ganadas`}
                         hint={gana === 1 ? "El último de pie, gana. Menos de 1 minuto." : gana === 2 ? "Gana quien junte 2 rondas. De 1 a 2 minutos y medio." : "Gana quien junte 3 rondas. De 2 a 4 minutos."}
-                        onClick={() => void save({ options: { ...settings.options, estampida: { gana } } })}
+                        onClick={() => void save({ options: { ...settings.options, estampida: { ...settings.options.estampida, gana } } })}
                       />
+                    ))}
+                  </Choice>
+                  <Choice label="¿Cómo se ve?" columns="grid-cols-1 sm:grid-cols-2">
+                    {[false, true].map((lado) => (
+                      <Option key={String(lado)} active={settings.options.estampida.lado === lado} title={lado ? LADO.name : "Según la pantalla"} hint={lado ? LADO.hint : LADO.off} onClick={() => void save({ options: { ...settings.options, estampida: { ...settings.options.estampida, lado } } })} />
                     ))}
                   </Choice>
                   {start}

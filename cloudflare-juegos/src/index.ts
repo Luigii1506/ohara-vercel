@@ -344,6 +344,7 @@ export class Mesa {
       game: room.game,
       level: (room.options as { level?: number } | undefined)?.level ?? null, // para armar su mundo desde que esperan, no al empezar
       maldad: (room.options as { maldad?: boolean } | undefined)?.maldad === true, // para decirlo desde que esperan
+      lado: (room.options as { lado?: boolean } | undefined)?.lado === true, // «Siempre de lado»: cómo se ve, también mientras esperan (las reglas no lo usan)
       error: room.error,
       seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k] || room.came?.[k]) })),
       view: this.state ? this.rules.view(this.state) : null,

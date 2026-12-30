@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d2340">
+<link rel="icon" href="/favicon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- El marco de un juego que se juega acostado, abierto con su link directo (acostado.js): #/juegos/<juego>/index.html#m=… Adentro de /juegos esto lo hace GameFrame. -->
+<style>
+html,body{height:100%;margin:0;overflow:hidden;background:#0d2340;overscroll-behavior:none}
+iframe{position:fixed;left:0;top:0;width:100%;height:100%;border:0}
+@media(orientation:portrait){.acostado iframe{width:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:100vw;transform-origin:0 0;transform:translate(100vw,env(safe-area-inset-top)) rotate(90deg)}}
+</style>
+</head>
+<body class="acostado">
+<iframe title="Juego de Ohara chan" allow="autoplay; fullscreen; screen-wake-lock; vibrate"></iframe>
+<script>
+const marco = document.querySelector("iframe"), parado = matchMedia("(orientation: portrait)"), JUEGO = /^\/juegos\/[a-z]+\/(index\.html)?$/, [pagina, ...llave] = location.hash.slice(1).split("#");
+const sale = (entra) => location.replace(entra ? "/juegos#entra" : "/juegos");
+/** Girado, la orilla del teléfono ya la cuida este marco. */
+const orilla = () => { const s = marco.contentDocument?.documentElement?.style; if (parado.matches && document.body.classList.contains("acostado")) s?.setProperty("--sat", "0px"); else s?.removeProperty("--sat"); };
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.source !== marco.contentWindow) return;
+  if (e.data?.ohara === "acuesta") { document.body.classList.toggle("acostado", e.data.on === true); orilla(); }
+  if (e.data?.ohara === "salir") sale(e.data.entra === true);
+});
+parado.addEventListener("change", orilla);
+marco.onload = () => {
+  const juego = marco.contentWindow; if (juego.location.href === "about:blank") return; if (!JUEGO.test(juego.location.pathname)) return sale(); document.title = juego.document.title; orilla(); juego.focus();
+  juego.document.addEventListener("click", (e) => { const a = e.target.closest?.("a[href]"); if (a) { e.preventDefault(); location.href = a.href; } }, true); // «Volver a Ohara» sale de aquí, no se abre adentro
+};
+if (JUEGO.test(pagina)) marco.src = `${pagina}#${llave.join("#")}`; else sale();
+</script>
+</body>
+</html>

@@ -8,15 +8,25 @@ import { Waves } from "@/components/juegos/envivo/LivePanel";
 import { callaJuego } from "@/components/juegos/envivo/sonido";
 import { live, useLive } from "@/components/juegos/envivo/vivo";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { useMediaQuery } from "@/components/oh/useMedia";
 import { cn } from "@/lib/utils";
+
+/** Girado un cuarto de vuelta, sin meterse a la cámara ni a la orilla de abajo del teléfono. `--gf-*` = lo que adentro se mide con la pantalla. */
+const TURNED = {
+  width: "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))",
+  height: "100vw",
+  transform: "translate(100vw, env(safe-area-inset-top)) rotate(90deg)",
+  "--gf-top": "0px",
+  "--gf-chat": "48vw",
+} as React.CSSProperties;
 
 /**
  * El juego abierto DENTRO de /juegos (dueño 2026-12-26): así no se sale de la sala, y con el live (`live`) sigue oyendo y leyendo. Si fuera otra página, la voz de Ohara se cortaría al entrar y el
  * teléfono pediría otro toque. La barra del live tiene su propio espacio arriba (en computadora, una columna a la derecha): nunca tapa el
  * juego ni le quita toques. Los últimos comentarios se ven SIEMPRE; tocarlos abre el chat completo encima.
  *
- * El juego no sabe que está adentro, salvo cinco cosas: el sonido que ya se prendió en la sala (./sonido.ts), `--sat` (la orilla de arriba ya la cuida la barra), «habla» (baja su música,
- * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
+ * El juego no sabe que está adentro, salvo seis cosas: el sonido que ya se prendió en la sala (./sonido.ts), `--sat` (la orilla de arriba ya la cuida la barra), «habla» (baja su música,
+ * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js), «acuesta» (se juega acostado: ver `TURNED`) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
  * public/juegos/motor/botonera.js).
  */
 export function GameFrame({ href, live: onAir, watching, onClose }: { href: string; live: boolean; /** Solo la está viendo (la sala privada del admin): lleva su propia barra para salirse, que el juego no trae. */ watching: boolean; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
@@ -34,6 +44,20 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
   useEffect(tellGame, [talking, listening, tellGame]);
   useEffect(() => callaJuego, []);
 
+  // Se juega acostado y el teléfono está parado: se gira todo, también la barra del live.
+  const [sideways, setSideways] = useState(false);
+  useEffect(() => setSideways(false), [href]); // otra mesa puede ser otro juego
+  const upright = useMediaQuery("(orientation: portrait)");
+  const turned = sideways && upright;
+  /** La orilla de arriba ya la cuidamos aquí: el juego no la vuelve a sumar. */
+  const covered = onAir || watching || turned;
+  const trimGame = useCallback(() => {
+    const style = frame.current?.contentDocument?.documentElement?.style;
+    if (covered) style?.setProperty("--sat", "0px");
+    else style?.removeProperty("--sat");
+  }, [covered]);
+  useEffect(trimGame, [trimGame]);
+
   // «Atrás» del teléfono cierra el juego, no la página.
   useEffect(() => {
     document.documentElement.setAttribute("data-jugando", "");
@@ -44,7 +68,9 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
       close.current(false);
     };
     const message = (event: MessageEvent) => {
-      if (event.origin === window.location.origin && event.source === frame.current?.contentWindow && event.data?.ohara === "salir") close.current(event.data.entra === true);
+      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
+      if (event.data?.ohara === "salir") close.current(event.data.entra === true);
+      if (event.data?.ohara === "acuesta") setSideways(event.data.on === true);
     };
     window.addEventListener("popstate", back);
     window.addEventListener("message", message);
@@ -61,7 +87,7 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
     if (!page) return;
     // Se salió del juego por su cuenta: aquí ya está /juegos.
     if (!/^\/juegos\/[a-z]+\/(index\.html)?$/.test(page.location.pathname)) return close.current(false);
-    if (onAir || watching) page.document.documentElement.style.setProperty("--sat", "0px");
+    trimGame();
     // «Volver a Ohara», «Salir»: cierran esto en vez de abrir la web adentro.
     page.document.addEventListener(
       "click",
@@ -82,20 +108,22 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9000] flex h-[100dvh] flex-col bg-[#0d2340] font-oh-sans text-white lg:flex-row-reverse" role="dialog" aria-modal="true" aria-label={tx("Juego", "Game")}>
-      {onAir ? <LiveBar /> : null}
-      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
-        {watching ? (
-          <div className={cn("shrink-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]", !onAir && "pt-[env(safe-area-inset-top)]")}>
-            <div className="flex h-[54px] items-center justify-between gap-3">
-              <span className="truncate text-[15px] font-semibold">{tx("Viendo la partida", "Watching the game")}</span>
-              <button type="button" onClick={() => close.current(false)} className="oh-press h-10 shrink-0 rounded-oh-control bg-white/10 px-4 text-sm font-bold">
-                {tx("Salir", "Exit")}
-              </button>
+    <div className="fixed inset-0 z-[9000] h-[100dvh] overflow-hidden bg-[#0d2340] font-oh-sans text-white" role="dialog" aria-modal="true" aria-label={tx("Juego", "Game")}>
+      <div className={cn("flex flex-col lg:flex-row-reverse", turned ? "absolute left-0 top-0 origin-top-left" : "h-full")} style={turned ? TURNED : undefined}>
+        {onAir ? <LiveBar /> : null}
+        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+          {watching ? (
+            <div className={cn("shrink-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]", !onAir && "pt-[var(--gf-top,env(safe-area-inset-top))]")}>
+              <div className="flex h-[54px] items-center justify-between gap-3">
+                <span className="truncate text-[15px] font-semibold">{tx("Viendo la partida", "Watching the game")}</span>
+                <button type="button" onClick={() => close.current(false)} className="oh-press h-10 shrink-0 rounded-oh-control bg-white/10 px-4 text-sm font-bold">
+                  {tx("Salir", "Exit")}
+                </button>
+              </div>
             </div>
-          </div>
-        ) : null}
-        <iframe ref={frame} src={href} title={tx("Juego de Ohara chan", "Ohara chan’s game")} allow="autoplay; fullscreen; screen-wake-lock; vibrate" onLoad={loaded} className="min-h-0 w-full min-w-0 flex-1 border-0" />
+          ) : null}
+          <iframe ref={frame} src={href} title={tx("Juego de Ohara chan", "Ohara chan’s game")} allow="autoplay; fullscreen; screen-wake-lock; vibrate" onLoad={loaded} className="min-h-0 w-full min-w-0 flex-1 border-0" />
+        </div>
       </div>
     </div>,
     document.body,
@@ -123,7 +151,7 @@ function LiveBar() {
   return (
     <>
       {/* Celular y tableta: una barra arriba. */}
-      <div className="relative z-10 shrink-0 border-b border-white/15 pl-[max(8px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] lg:hidden">
+      <div className="relative z-10 shrink-0 border-b border-white/15 pl-[max(8px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))] pt-[var(--gf-top,env(safe-area-inset-top))] lg:hidden">
         <div className="flex h-[54px] items-center gap-2 py-1.5">
           {speaker}
           <button type="button" onClick={() => setFull((v) => !v)} aria-expanded={full} aria-label={tx("Ver todo el chat del live", "See the full live chat")} className="flex h-full min-w-0 flex-1 flex-col justify-center gap-0.5 text-left text-[14px] leading-tight">
@@ -150,7 +178,7 @@ function LiveBar() {
             <ChevronDown className={cn("h-5 w-5 transition-transform", full && "rotate-180")} aria-hidden />
           </button>
         </div>
-        {full ? <LiveChat dark className="absolute inset-x-0 top-full h-[48dvh] border-b border-white/15 bg-[#0d2340f2] p-4 shadow-2xl" /> : null}
+        {full ? <LiveChat dark className="absolute inset-x-0 top-full h-[var(--gf-chat,48dvh)] border-b border-white/15 bg-[#0d2340f2] p-4 shadow-2xl" /> : null}
       </div>
       {/* Computadora: una columna a la derecha. */}
       <aside className="hidden w-[330px] shrink-0 flex-col gap-3 border-l border-white/15 p-4 lg:flex">

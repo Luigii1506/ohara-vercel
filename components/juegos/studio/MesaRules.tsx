@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { MALDADES, MAX_BERRIES, TREN_MODES, berryLabels, countOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, kamikazeSeconds, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { LADO, MALDADES, MAX_BERRIES, TREN_MODES, berryLabels, countOf, hasKamikaze, hasLado, hasMaldad, isTableGame, isTeamGame, kamikazeSeconds, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +58,7 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
             </div>
           ) : null}
           {hasMaldad(game) ? <Switch label={`Maldad: ${MALDADES[game].name.toLowerCase()}`} hint={options.maldad[game] ? MALDADES[game].hint : "Apagada: se juega como siempre."} checked={options.maldad[game]} onChange={(maldad) => set({ maldad })} /> : null}
+          {hasLado(game) ? <Switch label={LADO.name} hint={options[game].lado ? LADO.hint : LADO.off} checked={options[game].lado} onChange={(lado) => set({ lado })} /> : null}
           {isTableGame(game) ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => set({ auto })} /> : null}
         </div>
       ) : null}

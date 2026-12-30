@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Chip, FilterToggle } from "@/components/oh";
-import { MALDADES, TREN_MODES, countOf, hasKamikaze, hasMaldad, isTableGame, kamikazeSeconds, levelName, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import { LADO, MALDADES, TREN_MODES, countOf, hasKamikaze, hasLado, hasMaldad, isTableGame, kamikazeSeconds, levelName, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import type { Lang } from "@/lib/i18n/lang";
 
 /**
@@ -24,6 +24,7 @@ export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rule
     levelName(levelOf(game, options), lang),
     countOf(game, options, lang)?.text,
     hasMaldad(game) && options.maldad[game] ? (es ? "con maldad" : "with mischief") : null,
+    hasLado(game) && options[game].lado ? (es ? "de lado" : "sideways") : null,
   ]
     .filter(Boolean)
     .join("\u00a0· "); // si se parte, el punto se queda arriba
@@ -40,6 +41,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
   const count = countOf(game, options, lang);
   const kamikaze = hasKamikaze(game) ? options.kamikaze[game] : null;
   const mal = hasMaldad(game) ? MALDADES[game] : null;
+  const lado = hasLado(game) ? { on: options[game].lado, text: lang === "es" ? LADO : LADO.en } : null;
   const starts = auto && isTableGame(game);
   return (
     <>
@@ -60,7 +62,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
         onChange={(next) => onChange({ level: next, own })}
       />
       {count ? <Pick title={count.label} value={count.value} options={count.values.map((n) => ({ value: n, label: String(n) }))} onChange={(n) => set(count.own(n))} /> : null}
-      {kamikaze || mal || starts ? (
+      {kamikaze || mal || lado || starts ? (
         <Group title={tx("Más reglas", "More rules")}>
           {kamikaze && hasKamikaze(game) ? (
             <>
@@ -89,6 +91,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
               onChange={(maldad) => set({ maldad })}
             />
           ) : null}
+          {lado ? <FilterToggle checked={lado.on} label={lado.text.name} hint={lado.on ? lado.text.hint : lado.text.off} onChange={(on) => set({ lado: on })} /> : null}
           {starts ? <FilterToggle checked={options.dice.auto} label={tx("Empieza sola", "Starts by itself")} hint={tx("En cuanto entren todos, sin tocar «Empezar».", "As soon as everyone’s in, without tapping “Start”.")} onChange={(on) => set({ auto: on })} /> : null}
         </Group>
       ) : null}

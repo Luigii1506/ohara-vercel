@@ -695,8 +695,19 @@ export type BombasOptions = { gana: 1 | 2 | 3 };
 export type PuenteOptions = { gana: 1 | 2 | 3 };
 /** «Kaido dormido»: a cuántos robos es la partida. */
 export type KaidoOptions = { gana: 1 | 2 | 3 };
-/** «La estampida de los dugongos»: a cuántas rondas ganadas es la partida. */
-export type EstampidaOptions = { gana: 1 | 2 | 3 };
+/** «La estampida de los dugongos»: a cuántas rondas ganadas es la partida y si se ve siempre de lado (`LADO`). */
+export type EstampidaOptions = { gana: 1 | 2 | 3; lado: boolean };
+/**
+ * «Siempre de lado» (dueño 2026-12-29): la manada va de derecha a izquierda en todas las pantallas, también en OBS, y en el teléfono se juega acostado aunque lo
+ * traigan parado (public/juegos/motor/acostado.js). Apagado, cada pantalla según su forma, como siempre. Solo cambia cómo se ve: la sala lo pasa como `lado`.
+ */
+export const LADO = {
+  name: "Siempre de lado",
+  hint: "Va de derecha a izquierda para todos, también en OBS. En el celular se juega acostado: tienen que girarlo.",
+  off: "En computadora va de derecha a izquierda; en celular y en OBS, de arriba hacia abajo.",
+  en: { name: "Always sideways", hint: "It runs right to left for everyone, on stream too. Phones have to be turned sideways to play.", off: "Right to left on computers; top to bottom on phones and on stream." },
+};
+export const hasLado = (game: GameKey): game is "estampida" => game === "estampida";
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
 export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
@@ -785,7 +796,7 @@ export function readOptions(raw: unknown): GameOptions {
     puente: { gana: puente.gana === 1 || puente.gana === 3 ? puente.gana : 2 },
     kaido: { gana: kaido.gana === 1 || kaido.gana === 3 ? kaido.gana : 2 },
     mueca: { caras: mueca.caras === 1 || mueca.caras === 2 ? mueca.caras : 3 },
-    estampida: { gana: estampida.gana === 1 || estampida.gana === 3 ? estampida.gana : 2 },
+    estampida: { gana: estampida.gana === 1 || estampida.gana === 3 ? estampida.gana : 2, lado: estampida.lado === true },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },
     devuelvela: { gana: devuelvela.gana === 1 || devuelvela.gana === 2 ? devuelvela.gana : 3 },
@@ -810,6 +821,7 @@ export type MesaOwn = {
   mode?: TrenMode;
   kamikaze?: Kamikaze;
   maldad?: boolean;
+  lado?: boolean;
   berries?: number[];
   /** Solo en la sala privada: su partida también sale en OBS. */
   obs?: true;
@@ -857,6 +869,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
+    lado: hasLado(game) && typeof r.lado === "boolean" ? r.lado : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
     obs: r.obs === true ? true : undefined,
   };
@@ -875,7 +888,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     puente: game === "puente" && own.gana ? { gana: own.gana } : options.puente,
     kaido: game === "kaido" && own.gana ? { gana: own.gana } : options.kaido,
     mueca: game === "mueca" && own.caras ? { caras: own.caras } : options.mueca,
-    estampida: game === "estampida" && own.gana ? { gana: own.gana } : options.estampida,
+    estampida: game === "estampida" ? { gana: own.gana ?? options.estampida.gana, lado: own.lado ?? options.estampida.lado } : options.estampida,
     coliseo: game === "coliseo" && own.gana ? { gana: own.gana } : options.coliseo,
     espadas: game === "espadas" && own.gana ? { gana: own.gana } : options.espadas,
     devuelvela: game === "devuelvela" && own.gana ? { gana: own.gana } : options.devuelvela,
@@ -975,7 +988,8 @@ export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("di
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false) =>
   (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
-  (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "");
+  (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "") +
+  (hasLado(game) && options[game].lado ? "&lado=1" : "");
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */
 export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>
   `${page(game)}#prueba=1&d=${levelOf(game, options)}${game === "tren" ? `&n=${route}&modo=${options.tren.mode}` : game === "cofres" ? `&m=${model}` : ""}`;

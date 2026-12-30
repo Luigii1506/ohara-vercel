@@ -57,6 +57,7 @@ Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes y
    - `registro(state)` (opcional) → cómo jugó cada lugar, para revisar trampas: va SOLO a Ohara al terminar (`saveTaps`). Lo usan `domino` y `espadas`; quitarlo de `view`
    - (quién se sacrificó y a quién se llevó también va a Ohara al terminar, `sacrificios`: lo hace `conSacrificio`, el juego no pone nada)
    - `view(state)` lo que se manda a TODOS (quitar aquí lo que nadie debe saber) · `places(state)` lugares, o null si no ha terminado
+   - `para(view, seat)` y `toca(state, bit, seat)` (opcionales, juegos con secretos) → lo que le toca ver a ese lugar (−1 = quien mira y OBS) y si le llega ese pedacito. Lo usa `imu`: Imu y el stream no saben dónde se escondió nadie.
 2. La pantalla en `public/juegos/<juego>/` con las piezas de `public/juegos/motor/` (`sala`, `avatar`, `escena`, `sonido`).
    El sacrificio ya viene hecho: `const R = conSacrificio(REGLAS)`, `crearSacrificio({…})` de `motor/sacrificio.js`, el reloj del juego =
    `sacri.hora(real())`, `sacri.activo()` cuenta como pausa y `sacri.pinta(dt)` antes de `stage.pintar(dt)` (ver `cuerda/cuerda.js`). En la

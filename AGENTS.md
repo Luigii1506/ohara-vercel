@@ -1676,20 +1676,22 @@ Mesa de **2 a 8** en vivo (dueño 2026-12-30: pidió juegos «competitivos, que 
 Doflamingo** (de color coral: con su rosa, el recorte de OBS lo borraba) cierra su jaula de hilos. Los demás van de soldaditos de juguete con su color. Entrada de 14.6 s con una jugada de muestra (uno cierra el paso, otro pasa por el
 hueco y el que no alcanza queda colgado).
 
-- **Solo dos botones: Izquierda y Derecha** (se mantienen; también tocar ese lado de la pantalla, ← → o A/D). **Nadie puede dejar de caminar** y cada quien va dejando un hilo de su color. Quien toque un hilo (también el suyo) o la jaula
+- **Un solo control, como slither.io** (dueño 2026-12-30: con dos botones de izquierda y derecha «están raros los controles»; no volver a ellos): apuntas y tu personaje da la vuelta hacia allá lo más rápido que puede (`giro`, `NIVEL.w`). Palanca
+  donde pongas el dedo (`motor/palanca.js`), ratón (hacia donde está, sin apretar) o flechas / WASD; al soltar sigues para allá. **Nadie puede dejar de caminar** y cada quien va dejando un hilo de su color. Quien toque un hilo (también el suyo) o la jaula
   queda fuera de esa ronda: los hilos lo levantan y mira colgado como marioneta. Si dos chocan de frente, caen los dos.
 - **Cada hilo trae un hueco a cada rato** (`PERIODO`), siempre igual y entre dos agujas doradas: por ahí sí se pasa.
 - **Nada al azar y sin poderes, a propósito**: gana quien maneja mejor y sabe cerrarles el paso a los demás. No agregar poderes.
-- La jaula empieza a cerrarse a los `cierra` pasitos y en 22 s llega a su tamaño más chico: ninguna ronda dura para siempre.
+- La jaula empieza a cerrarse a los `cierra` pasitos y en 22 s más llega a su tamaño más chico: ninguna ronda dura para siempre.
 - **Puntos por aguantar**: 3 al último de pie, 2 al segundo y 1 al tercero; el último lugar no gana nada y los que caen a la vez comparten el lugar de abajo. Gana el primero que junte los de Reglas al acabar una ronda. **El marcador ES el
   resultado**; empate en primer lugar = una ronda más solo entre ellos (máx. 3; luego, quien aguantó más tiempo): nunca hay empate.
-- **Todo se cuenta con ENTEROS y en pasitos de 25 ms**: la sala y cada teléfono sacan exactamente los mismos hilos. El teléfono manda `{ q, t, g }` (número, hora, −1 izquierda | 0 derecho | 1 derecha) y `cuenta()` hace lo mismo en los dos
+- **Todo se cuenta con ENTEROS y en pasitos de 25 ms**: la sala y cada teléfono sacan exactamente los mismos hilos. El teléfono manda `{ q, t, d }` (número, hora, a dónde apunta: 0–719 medios grados, de 5° en 5° y máximo cada 45 ms) y `cuenta()` hace lo mismo en los dos
   lados (`GRACIA` 200 ms). Un hilo viaja como sus vueltas (`tr`), no como puntos: el estado completo pesa ~3 KB con 8 personas. Lo tuyo gira al instante; que alguien cayó se enseña cuando la sala lo confirmó o ya no se puede deshacer
   (`seguro`).
-- La jaula completa se ve siempre, igual en teléfono, computadora y OBS (`encuadra`): la cámara no se mueve mientras se juega. En el teléfono los nombres se quitan a los 2.5 s de empezar para no tapar el camino; en OBS se quedan.
+- **Plaza grande** (`tamano`: 6.4 con 2 personas, 9.3 con 6, 10.6 con 8; antes 4.9 a 7.5, «se siente muy pequeño»). **Jugando, la cámara va contigo** y el **mapita** (`mapa`) enseña la jaula completa, los hilos y a todos; si la jaula cabe con buen
+  tamaño (`cerca`: iPad, pocas personas en computadora) se ve completa. También se ve completa al empezar cada ronda, cuando quedas fuera y en OBS (`encuadra`); en OBS se acerca despacito cuando quedan pocos. En el teléfono los nombres se quitan a los 2.5 s de empezar para no tapar el camino; en OBS se quedan.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; uno por ronda, en escena aparte (`reune`).
 - Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido caminan, qué tan grande es el hueco y cuándo se cierra la jaula) y **con cuántos puntos se gana** (`options.jaula.meta` 6 · 9 · 12, por defecto 9; `MesaOwn.meta`, el mismo campo que La
-  bandera y Buggy). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. A 9, en Normal y con la entrada: ~1:45 (2:15 con 8 personas; simulado).
+  bandera y Buggy). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. A 9, en Normal y con la entrada: ~1:45 con 2 a 4 personas, ~2:25 con 6 y ~3:00 con 8 (simulado).
 - `jaula-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-jaula.mjs [partidas]`) · `jaula.js` = control, hilos, marionetas, Doflamingo, cámara, podio · `mundo.js` = plaza, palacio, jaula, piso que se come, hilos (cintas), agujas, todo
   en código · `jaula-bot.js` · `jaula-audio.js`. Trajes `doflamingo_coral` y `juguete` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/jaula/index.html#prueba=1&d=2&meta=9` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).

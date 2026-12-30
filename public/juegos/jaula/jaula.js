@@ -2,7 +2,8 @@
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
 //   index.html#prueba=1[&ver=1][&solo=1][&d=2][&meta=9][&lag=160][&bucle=1][&ya=1][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
-// Dos botones: girar a la izquierda y a la derecha (cada mitad de la pantalla también cuenta; ← → o A / D). La cámara no se mueve: siempre se ve la jaula completa.
+// Como slither.io: apuntas y tu personaje da la vuelta hacia allá. Con el dedo, una palanca que nace donde lo pones (motor/palanca.js); con el ratón, hacia donde está; con teclas, flechas o WASD.
+// La cámara te sigue de cerca y el mapita enseña la jaula completa. Si ya no estás jugando, si solo miras o en el stream, se ve la jaula completa.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso tu vuelta se ve al instante. Si alguien toca un hilo se queda quieto
 // ahí mismo, pero que quede fuera se enseña hasta que la sala lo dijo o ya es seguro (`seguro`): así nadie cae y luego «se levanta».
 import * as THREE from "three";
@@ -17,6 +18,7 @@ import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
+import { crearPalanca } from "../motor/palanca.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { ANCHO, crearMundo } from "./mundo.js";
 
@@ -32,7 +34,7 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- Escena ----------
 const stage = crearEscena($("c")), { scene, camera, brillos } = stage, GRANDE = 1.2, { UNO, hacia, vivo: esta } = REGLAS;
-let mundo, crew, jefe, hebrasJefe = [], guys = [], podio = [], mio, vueltas = [], shake = 0, pista = 0, talla = 0.74;
+let mundo, crew, jefe, hebrasJefe = [], guys = [], podio = [], mio, flecha, shake = 0, pista = 0, talla = 0.74;
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), spin = new THREE.Quaternion();
 /** Gira un hueso visto desde su cuerpo (se suma a la animación; va después de `update`). */
 function turn(g, bone, axis, angle) { const b = g.bones[bone]; if (!b || !angle) return; q0.identity(); for (let o = b.parent; o && o !== g.root; o = o.parent) q0.premultiply(q1.copy(o.quaternion)); spin.setFromAxisAngle(axis, angle); b.quaternion.premultiply(q1.copy(q0).invert().multiply(spin).multiply(q0)); }
@@ -76,10 +78,10 @@ function seats() {
 /** La plaza se arma con su tamaño (crece con cuánta gente juega). Si cambia cuántos son mientras esperan, se quita la anterior. */
 let armada = "", base0 = null;
 function arma(n) {
-  const r = REGLAS.tamano(n), k = `${r}`; if (k === armada) return; if (armada) { for (const o of [...scene.children]) if (!base0.has(o) && !o.userData.fijo) scene.remove(o); seats.key = ""; } else base0 = new Set(scene.children); armada = k; pista = r; talla = n > 5 ? 0.62 : 0.68; mundo = crearMundo(stage, r); encuadra();
-  jefe = crew.crear({ color: COLORES[0], ropa: TRAJES.doflamingo_coral.ropa }); jefe.root.scale.setScalar(GRANDE); jefe.root.position.copy(mundo.doffy); scene.add(jefe.root); const s = mundo.sombra(1); s.position.copy(mundo.doffy).setY(mundo.doffy.y + 0.02); scene.add(s); hebrasJefe = [0, 1, 2, 3].map(() => mundo.crearHebra(0.02));
+  const r = REGLAS.tamano(n), k = `${r}`; if (k === armada) return; if (armada) { for (const o of [...scene.children]) if (!base0.has(o) && !o.userData.fijo) scene.remove(o); seats.key = ""; } else base0 = new Set(scene.children); armada = k; pista = r; talla = MIRA ? 0.5 + r * 0.045 : 0.7; mundo = crearMundo(stage, r); encuadra();
+  jefe = crew.crear({ color: COLORES[0], ropa: TRAJES.doflamingo_coral.ropa }); jefe.root.scale.setScalar(GRANDE * mundo.K); jefe.root.position.copy(mundo.doffy); scene.add(jefe.root); const s = mundo.sombra(mundo.K); s.position.copy(mundo.doffy).setY(mundo.doffy.y + 0.02); scene.add(s); hebrasJefe = [0, 1, 2, 3].map(() => mundo.crearHebra(0.02));
   mio = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.53, 44).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: "#14213d", transparent: true, opacity: 0.85, depthWrite: false })); mio.renderOrder = 4; mio.visible = false; scene.add(mio);
-  vueltas = [-1, 1].map((lado) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86).rotateX(-PI / 2).rotateY(PI).scale(lado, 1, 1), new THREE.MeshBasicMaterial({ map: mundo.vuelta(lado < 0 ? "#2f8fe6" : "#ff7a3d"), transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 6; m.visible = false; scene.add(m); return Object.assign(m, { lado }); });
+  flecha = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52).rotateX(-PI / 2).rotateY(PI), new THREE.MeshBasicMaterial({ map: mundo.flecha(), transparent: true, depthWrite: false })); flecha.renderOrder = 6; flecha.visible = false; scene.add(flecha);
 }
 
 // ---------- Textos ----------
@@ -96,7 +98,7 @@ function pintaGlobos() {
 const techoAlto = () => (innerWidth >= innerHeight || $("marca").hidden || document.documentElement.classList.contains("cine") ? 8 : $("marca").getBoundingClientRect().bottom);
 /** El sacrificio: el botón y la animación (motor/sacrificio.js). Los dos que vuelan regresan en la ronda siguiente. */
 const sacri = crearSacrificio({ stage, T, room: () => room, me, guys: () => guys, tags: () => tags, real: () => real(), jugada: (d) => sala.jugada(d), big, mira: MIRA, mueve: true, lejos: "ruedo", tramo: ["de esta ronda", "for this round"], regreso: () => T("Regresas en la siguiente ronda, con tus puntos", "You're back next round, points and all"), suelta: (i) => vacia(guys[i]), esconde: (i) => { vacia(guys[i]); guys[i].fuera = true; if (i === me()) sinGuia(); } });
-const sinGuia = () => { if (mio) mio.visible = false; for (const f of vueltas) f.visible = false; };
+const sinGuia = () => { if (mio) mio.visible = flecha.visible = false; };
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
 
 function waiting() {
@@ -106,7 +108,7 @@ function waiting() {
   const line = b.slice(0, 4).map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: "Entra a oharatcg.com\u200b/juegos" })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("No puedes parar: solo girar, a la izquierda o a la derecha. Si tocas un hilo (el de quien sea, también el tuyo) quedas fuera de esa ronda. Practica mientras empieza.", "You can't stop, only turn left or right. Touch any thread, even your own, and you're out for that round. Practice while you wait.") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: (tactil ? T("Pon el dedo donde quieras y apunta: tu personaje va hacia allá y nunca se detiene.", "Put your finger anywhere and aim: your character heads that way and never stops.") : T("Tu personaje va hacia donde apuntas con el ratón (o las flechas) y nunca se detiene.", "Your character heads wherever you aim the mouse (or arrow keys) and never stops.")) + T(" Si toca un hilo, de quien sea, también el tuyo, quedas fuera de esa ronda.", " Touch any thread, even your own, and you're out for that round.") })] : []));
 }
 const pts = (n) => T(`${n} ${n === 1 ? "punto" : "puntos"}`, `${n} ${n === 1 ? "point" : "points"}`);
 /** Lo que gana cada lugar, según cuántos juegan. */
@@ -116,7 +118,7 @@ function podium() {
   for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: [pts(p.score), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", color(p.seat)); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${arroba(won.seat)} se lleva: `, `${arroba(won.seat)} takes home: `) + room.stakes.prizes[i].name)); const orden = (room.view?.players ?? []).map((q, i) => [q.atrapo ?? 0, i]).sort((a, c) => c[0] - a[0]), marioneta = orden[0]?.[0] >= 2 && orden[0][0] > (orden[1]?.[0] ?? 0) ? orden[0] : null, extra = n > 1 && rank[0].score === rank[1].score;
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${arroba(won.seat)}!`, `${arroba(won.seat)} wins!`).replace(/[_.](?=\w)/g, "$&\u200b") }), list, ...(extra ? [el("p", { textContent: T("Ganó en el desempate", "Won in the tiebreaker") })] : []), ...(marioneta ? [el("div", { className: "malvado" }, el("span", { textContent: T("🕸️ Más cayeron en su hilo:", "🕸️ Most caught in their thread:") }), el("b", { textContent: `${arroba(marioneta[1])} · ${marioneta[0]}` }))] : []), ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
-  for (const id of ["pad", "teclas", "say", "marca", "big"]) $(id).hidden = true; $("panel").hidden = false; said = ""; sinGuia(); for (const g of guys) g.hilo.limpia(); mundo.agujero.empieza(); mundo.agujero.listo(); for (const h of hebrasJefe) h.visible = false; document.body.classList.add("podio"); entra.destello("#fff3c4", 0.7); view = null; mundo.limpia();
+  for (const id of ["palanca", "mapa", "teclas", "say", "marca", "big"]) $(id).hidden = true; $("panel").hidden = false; said = ""; sinGuia(); for (const g of guys) g.hilo.limpia(); mundo.agujero.empieza(); mundo.agujero.listo(); for (const h of hebrasJefe) h.visible = false; document.body.classList.add("podio"); entra.destello("#fff3c4", 0.7); view = null; mundo.limpia();
   // Los tres primeros en sus tambores; los demás atrás, en una tarima, donde también se ven.
   const atras = rank.length - 3, lugar = (k) => (k % 2 ? 1 : -1) * (1 + (k >> 1) * 1.3), largo = atras > 1 ? 2 * lugar(1) + 2 * ((atras - 1) >> 1) * 1.3 + 1.3 : 1.7, centro = atras === 1 ? -1 : atras % 2 ? -0.65 : 0; /* nadie queda justo detrás de quien ganó */ if (atras > 0) { const d = new THREE.Group(); mundo.pon(d, new THREE.BoxGeometry(largo, 2, 1.3).translate(centro, 1, -2.3), mundo.toon("#c94a30"), 0.035); mundo.pon(d, new THREE.BoxGeometry(largo + 0.1, 0.12, 1.4).translate(centro, 2, -2.3), mundo.toon("#ffcf3f"), 0.02); scene.add(d); podio.push(d); }
   rank.forEach((p, k) => {
@@ -142,10 +144,10 @@ function pedacito({ m }) { const p = playing() && base?.phase === "play" ? base.
 const alReves = (g) => { g.caida = null; g.estaba = ""; g.ladea = 0; g.hilo.limpia(); };
 /** Nada de lo de antes cuenta: se ve como si apenas llegáramos. */
 function olvida() { mundo.limpia(); mios = []; base = eco = previo = null; dichos.clear(); suena.clear(); for (const g of guys) { alReves(g); g.root.visible = true; } }
-function pausa() { quieto = paused(); $("pausa").hidden = !room.pausedAt || ended; $("big").hidden = true; audio.volumen(paused() ? 0.06 : 0.3); mios = []; mando = 0; }
+function pausa() { quieto = paused(); $("pausa").hidden = !room.pausedAt || ended; $("big").hidden = true; audio.volumen(paused() ? 0.06 : 0.3); mios = []; mando = null; if (quieto) olvidaRumbo(); }
 function phase(v, antes) {
-  countdown = 9; mios = []; mando = 0; tags.forEach((t) => t.classList.remove("out")); if (v.phase === "intro") { audio.ponte("calma"); audio.volumen(0.3); guys.forEach(alReves); }
-  if (v.phase === "lista") { suena.clear(); dichos.clear(); musica = ""; if (antes && antes !== "intro") corte(); view = view && { ...view }; for (const g of guys) alReves(g); } if (v.phase === "play" && antes !== "lista") { suena.clear(); dichos.clear(); mundo.limpia(); } if (v.phase === "over") { ended = true; setTimeout(podium, antes ? 300 : 0); }
+  countdown = 9; mios = []; mando = null; tags.forEach((t) => t.classList.remove("out")); if (v.phase === "intro") { audio.ponte("calma"); audio.volumen(0.3); guys.forEach(alReves); }
+  if (v.phase === "lista") { olvidaRumbo(); suena.clear(); dichos.clear(); musica = ""; if (antes && antes !== "intro") corte(); view = view && { ...view }; for (const g of guys) alReves(g); } if (v.phase === "play" && antes !== "lista") { suena.clear(); dichos.clear(); mundo.limpia(); } if (v.phase === "over") { ended = true; setTimeout(podium, antes ? 300 : 0); }
 }
 /** Lo que acaba de pasar: se ve y se oye una vez. */
 function novedades(v, t, muestra = "") {
@@ -165,34 +167,42 @@ function novedades(v, t, muestra = "") {
   }
 }
 
-// ---------- Girar ----------
-/** Lo que está apretado, en orden: manda lo último que tocaste; al soltarlo regresa a lo que siga apretado. `mando` = lo último que le dije a la sala. */
-const apretados = new Map(); let mando = 0; const lado = () => { let g = 0; for (const x of apretados.values()) g = x; return g; };
+// ---------- Apuntar ----------
+/** A dónde quiero ir (medios grados, 0 = derecha, 180 = hacia la cámara), o null si todavía no apunto a nada. Manda lo último que usaste: dedo, teclas o ratón. Al soltar sigue para allá.
+ *  `mando` = lo último que le dije a la sala. */
+const teclas = new Set(), DE_TECLA = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }, FINO = 10, CADA = 45;
+let quiero = null, mando = null, mandado = 0, raton = null, tactil = matchMedia("(pointer: coarse)").matches;
+const fija = (x, z) => { quiero = (Math.round(REGLAS.rumbo(x, z) / FINO) * FINO) % REGLAS.GIROS; };
 const puedo = () => { const p = propio() >= 0 ? eco?.players[me()] : null; return Boolean(p) && eco.phase === "play" && !ended && !paused() && u === null && real() >= eco.wait && esta(p); };
-function manda(t, g) { const m = { q: ++qn, t: Math.round(t), g }; mando = g; mandado = performance.now(); if (g) audio.efecto("gira"); if (ensayo) { REGLAS.move(ensayo, me(), m, m.t); return deLaSala(copia(REGLAS.view(ensayo))); } mios.push({ i: me(), ...m }); eco = null; sala.jugada(m); }
-let mandado = 0; /** Sale en el instante en que tocas, no en el siguiente cuadro. */
-function gira() { const g = lado(); $("izq").classList.toggle("on", g < 0); $("der").classList.toggle("on", g > 0); if (g !== mando && puedo()) manda(now(), g); }
-/** En cada cuadro: al empezar (o después de una pausa) toma lo que ya traías apretado, y si algo se perdió en el camino lo vuelve a mandar. */
-function juega(t) { if (!puedo()) return; if (!ensayo && !mios.length && performance.now() - mandado > 700) mando = eco.cola.findLast((m) => m.i === me())?.g ?? eco.players[me()].g; if (lado() !== mando) manda(t, lado()); }
+const lejos = (a, b) => (a === null || b === null ? 999 : Math.abs(((a - b + REGLAS.GIROS * 1.5) % REGLAS.GIROS) - REGLAS.GIROS / 2));
+function manda(t, d) { const m = { q: ++qn, t: Math.round(t), d }; if (lejos(d, mando) > 90) audio.efecto("gira"); mando = d; mandado = performance.now(); if (ensayo) { REGLAS.move(ensayo, me(), m, m.t); return deLaSala(copia(REGLAS.view(ensayo))); } mios.push({ i: me(), ...m }); eco = null; sala.jugada(m); }
+/** Sale en el instante en que apuntas, no en el siguiente cuadro; si mueves mucho el dedo, máximo cada `CADA` ms (lo último siempre sale: lo revisa `juega`). */
+function apunta() { if (quiero !== null && quiero !== mando && performance.now() - mandado >= CADA && puedo()) manda(now(), quiero); }
+/** En cada cuadro: el ratón quieto también cambia de rumbo (tú caminas), al empezar o después de una pausa toma lo que ya apuntabas, y si algo se perdió en el camino lo vuelve a mandar. */
+function juega(t, k) { if (raton) delRaton(k); if (!puedo()) { if (eco.players[me()] && !esta(eco.players[me()])) olvidaRumbo(); return; } if (!ensayo && !mios.length && performance.now() - mandado > 700) mando = eco.cola.findLast((m) => m.i === me())?.d ?? eco.players[me()].d; if (quiero !== null && quiero !== mando && performance.now() - mandado >= CADA) manda(t, quiero); }
+/** En otra ronda (o al regresar) sales derecho, a menos que ya estés apuntando. */
+const olvidaRumbo = () => { if (!palo.puesta && !raton && !teclas.size) quiero = null; };
+/** Del personaje al ratón, sobre el piso. */
+const rayo = new THREE.Raycaster(), suelo = new THREE.Plane(V(0, 1), 0), dedo = new THREE.Vector2(), cae = V();
+function delRaton(k = 0) { const p = eco?.players[me()]; if (!p || !eco || u !== null) return; rayo.setFromCamera(dedo.set((raton.x / innerWidth) * 2 - 1, 1 - (raton.y / innerHeight) * 2), camera); if (!rayo.ray.intersectPlane(suelo, cae)) return; const c = cabeza(eco, me(), k), x = cae.x - c.x, z = cae.z - c.z; if (Math.hypot(x, z) > 0.45) fija(x, z); }
+const palo = crearPalanca({ nodo: $("palanca"), R: 54, casa: () => (innerWidth > innerHeight ? [innerWidth - 104, innerHeight - 92] : [innerWidth / 2, innerHeight - 104]), sirve: () => me() >= 0 && !ended, cambia: () => { if (!palo.puesta) return controles(); if (Math.hypot(palo.dx, palo.dy) < 9) return; raton = null; fija(palo.dx, palo.dy); apunta(); } });
 const copia = (x) => JSON.parse(JSON.stringify(x));
 /** Mientras espera a los demás: contra los que ya están (juegan solos). Los hilos se borran solos y quien cae regresa enseguida. */
 let bots = null;
 function practica() {
-  if (me() < 0 || MIRA) return; const t = now(), n = room.seats.length; ensayo = REGLAS.create(n, (Math.random() * 2 ** 32) >>> 0, t, { level: Math.min(2, room.level ?? 2) }); ensayo.practica = true; REGLAS.advance(ensayo, t); REGLAS.advance(ensayo, t); ensayo.until = t + 3600000; mando = 0; bots = ensayo.players.map((_, j) => (j === me() ? null : crearBot(j, 0.3, Math.random, 0.1))); olvida(); deLaSala(copia(REGLAS.view(ensayo)));
+  if (me() < 0 || MIRA) return; const t = now(), n = room.seats.length; ensayo = REGLAS.create(n, (Math.random() * 2 ** 32) >>> 0, t, { level: Math.min(2, room.level ?? 2) }); ensayo.practica = true; REGLAS.advance(ensayo, t); REGLAS.advance(ensayo, t); ensayo.until = t + 3600000; mando = null; bots = ensayo.players.map((_, j) => (j === me() ? null : crearBot(j, 0.3, Math.random, 0.1))); olvida(); deLaSala(copia(REGLAS.view(ensayo)));
 }
 function practican(t) { const v = eco; let hubo = false; if (!v || v.phase !== "play") return false; if (ensayo.n > REGLAS.TOPE - 200) { practica(); return false; } bots.forEach((b, i) => { const d = b?.(v, t); if (d) hubo = REGLAS.move(ensayo, i, { q: ensayo.players[i].q + 1, t, ...d }, t) || hubo; }); return hubo; }
-let tactil = matchMedia("(pointer: coarse)").matches;
-function controles() { const va = propio() >= 0 && !ended && u === null; $("pad").hidden = !va; $("teclas").hidden = true; if (!va) { apretados.clear(); gira(); } }
-const TECLA = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
+function controles() { const va = propio() >= 0 && !ended && u === null; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("Apunta con el <b>ratón</b>, o con <kbd>flechas</kbd> o <kbd>WASD</kbd>", "Aim with the <b>mouse</b>, or <kbd>arrows</kbd> or <kbd>WASD</kbd>"); if (!va) teclas.clear(); if (!palo.puesta) palo.reposo(); }
 addEventListener("pointerdown", (e) => {
-  if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch") tactil = true;
-  window.focus(); if (e.isPrimary) for (const k of [...apretados.keys()]) if (typeof k === "number") apretados.delete(k); // un dedo que se fue sin avisar ya no cuenta
-  if (me() < 0 || ended || $("pad").hidden) return; const b = e.target.closest?.(".boton"); apretados.delete(e.pointerId); apretados.set(e.pointerId, (b ? b.id === "izq" : e.clientX < innerWidth / 2) ? -1 : 1); gira();
+  if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
+  window.focus(); if (me() < 0 || ended || u !== null || e.pointerType === "mouse") return; palo.abajo(e);
 }, { passive: false });
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (apretados.delete(e.pointerId)) gira(); });
-addEventListener("keydown", (e) => { const g = TECLA[e.code]; if (!g || e.metaKey || e.ctrlKey) return; e.preventDefault(); if (e.repeat || me() < 0) return; audio.abrir(); apretados.delete(e.code); apretados.set(e.code, g); gira(); });
-addEventListener("keyup", (e) => { if (apretados.delete(e.code)) gira(); });
-addEventListener("blur", () => { for (const k of [...apretados.keys()]) if (typeof k === "string") apretados.delete(k); gira(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) { apretados.clear(); gira(); } }); // perder el foco solo suelta las teclas: los dedos siguen ahí
+addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || me() < 0) return; if (teclas.size) return; raton = { x: e.clientX, y: e.clientY }; delRaton(); apunta(); }, { passive: true });
+const conTeclas = () => { let x = 0, z = 0; for (const c of teclas) { x += DE_TECLA[c][0]; z += DE_TECLA[c][1]; } if (x || z) { fija(x, z); apunta(); } };
+addEventListener("keydown", (e) => { if (!DE_TECLA[e.code] || e.metaKey || e.ctrlKey) return; e.preventDefault(); if (e.repeat || me() < 0) return; audio.abrir(); raton = null; teclas.add(e.code); conTeclas(); });
+addEventListener("keyup", (e) => { if (teclas.delete(e.code)) setTimeout(conTeclas, 60); }); // si sueltas dos casi juntas, se queda la diagonal
+addEventListener("blur", () => teclas.clear()); document.addEventListener("visibilitychange", () => { if (document.hidden) { teclas.clear(); palo.suelta(); } }); // perder el foco solo suelta las teclas: el dedo sigue ahí
 
 // ---------- La entrada ----------
 /** Tomas (ms desde que empieza): la plaza con el nombre · Doflamingo baja la jaula · una jugada de muestra. El 3, 2, 1 es el de la ronda. */
@@ -202,7 +212,7 @@ const RUTA = [
   { x: -2.7, z: 4, h: 0, v: [[-1.3, 3.3], [0.3, 4.3], [1.9, 3.4], [2.2, 1.6], null, [2.7, -2], [2.5, -3.6], [1.2, -3.9], [0.9, -2.4], [1.4, -1.3], [0, -1.2]] },
   { x: -3.9, z: -0.3, h: 0, v: [[2.7, -0.3], [3.9, 0.5], [4, 1.8], [3.2, 2.8], [1, 3], [-2, 3]] },
   { x: 0.2, z: -5, h: 360, v: [[-1.8, -4.6], [-3.1, -3.4], [-3.6, -1.9], [-2.7, -1.2], [-1.2, -1.2], [-0.3, -2.2], [-0.8, -3.4], [-2.1, -3.2]] },
-], muestra = { s: null, m: 0, va: [], q: [] }, rumbo = (x, z) => ((Math.round((Math.atan2(z, x) / TAU) * REGLAS.GIROS) % REGLAS.GIROS) + REGLAS.GIROS) % REGLAS.GIROS;
+], muestra = { s: null, m: 0, va: [], q: [] };
 function guion(m) {
   const M = muestra; if (!M.s || m < M.m - 60) {
     M.m = 0; M.va = RUTA.map(() => 0); M.q = RUTA.map(() => 0); const s = (M.s = REGLAS.create(guys.length, 5, 0, { level: 2 })); Object.assign(s, { phase: "play", at: 0, latido: 1e9, wait: 0, tocado: true, ronda: 1 });
@@ -212,7 +222,7 @@ function guion(m) {
     s.players.forEach((p, i) => {
       const r = RUTA[i]; if (!r || !esta(p)) return; let a = r.v[M.va[i]]; if (a === undefined) return; const x = p.x / UNO, z = p.z / UNO;
       if (a === null) { if (z < -0.35) return void M.va[i]++; const c = REGLAS.hilos(s).p[1]; let d = -1, e = -1; for (let n = 12; n < s.n; n++) if (!c.V[n]) { if (d < 0) d = n; e = n; } a = d < 0 ? [2.1, 0] : [c.X[(d + e) >> 1] / UNO, c.Z[(d + e) >> 1] / UNO]; } else if (Math.hypot(a[0] - x, a[1] - z) < 0.7) return void M.va[i]++;
-      const d = ((rumbo(a[0] - x, a[1] - z) - p.h + 1080) % 720) - 360, g = Math.abs(d) < 9 ? 0 : Math.sign(d); if (g !== p.g) REGLAS.forma(s, { i, q: ++M.q[i], t: M.m + 1, g });
+      const d = REGLAS.rumbo(a[0] - x, a[1] - z); if (d !== p.d) REGLAS.forma(s, { i, q: ++M.q[i], t: M.m + 1, d });
     });
     s.until = 1e9; M.m += REGLAS.PASO; REGLAS.cuenta(s, M.m);
   }
@@ -231,7 +241,7 @@ function entrada(v, t) {
 /** Qué tanto va del pasito que sigue (0–1): entre uno y otro se camina parejo. */
 const entre = (v, t) => (v.phase === "play" ? clamp((t - REGLAS.hora(v, v.n)) / REGLAS.PASO) : 0);
 /** Dónde va dibujada esa persona ahorita: entre su último pasito y el que sigue. */
-function cabeza(v, i, k) { const p = v.players[i], c = REGLAS.NIVEL[v.level]; if (!esta(p) || v.phase !== "play") return { x: p.x / UNO, z: p.z / UNO, h: p.h, on: 1 }; const h = p.h + p.g * c.w, d = hacia(h); return { x: (p.x + d.x * c.v * k) / UNO, z: (p.z + d.z * c.v * k) / UNO, h: p.h + p.g * c.w * k, on: REGLAS.conHilo(v, i, v.n + 1) ? 1 : 0 }; }
+function cabeza(v, i, k) { const p = v.players[i], c = REGLAS.NIVEL[v.level]; if (!esta(p) || v.phase !== "play") return { x: p.x / UNO, z: p.z / UNO, h: p.h, on: 1 }; const g = REGLAS.giro(p.h, p.d, c.w), h = p.h + g * c.w, d = hacia(h); return { x: (p.x + d.x * c.v * k) / UNO, z: (p.z + d.z * c.v * k) / UNO, h: p.h + g * c.w * k, on: REGLAS.conHilo(v, i, v.n + 1) ? 1 : 0 }; }
 function losHilos(v, k) {
   mundo.agujero.empieza(); if (!v || (v.phase !== "play" && v.phase !== "fin")) { for (const g of guys) g.hilo.limpia(); return mundo.agujero.listo(); } const C = REGLAS.hilos(v), desde = v.practica ? v.n - REGLAS.VIEJO : -1, f = REGLAS.abierta(v, v.n);
   guys.forEach((g, i) => {
@@ -249,7 +259,7 @@ function laJaula(v, k, t, dt) {
 
 // ---------- La gente en cada cuadro ----------
 /** Donde cuelgan los que ya cayeron, siempre en su mismo lugar: atrás de la jaula, a los lados de Doflamingo. */
-const percha = (i) => { const x = (i % 2 ? 1 : -1) * (1.75 + (i >> 1) * 1.3); return V(x, 0.95, -Math.sqrt(Math.max(0.1, 1 - (x / (pista + 1.6)) ** 2)) * (mundo.B + 0.75)); }, mano = V(), sube = V();
+const percha = (i) => { const x = (i % 2 ? 1 : -1) * (1.75 + (i >> 1) * 1.3) * mundo.K; return V(x, 0.95, -Math.sqrt(Math.max(0.1, 1 - (x / (pista + 1.6)) ** 2)) * (mundo.B + 0.75)); }, mano = V(), sube = V();
 /** Los hilos de marioneta: de sus manos para arriba. */
 function deHilos(g, alto = 9) { g.root.updateMatrixWorld(true); g.hebras.forEach((h, k) => { g.bones[k ? "handR" : "handL"].getWorldPosition(mano); sube.set(mix(mano.x, g.root.position.x, 0.4), mano.y + alto, mano.z - alto * 0.06); h.une(mano, sube); }); }
 const brazos = (g, k) => { turn(g, "upperL", Z, 1.5 * k); turn(g, "upperR", Z, -1.5 * k); turn(g, "foreL", Z, 0.5 * k); turn(g, "foreR", Z, -0.5 * k); };
@@ -289,7 +299,7 @@ function reune(dt) {
 // ---------- Doflamingo ----------
 let dijo = { text: "", desde: 0, hasta: 0 }; /** Lo que dice durante la partida (cortito y sin estorbar). */ const dice = (text, dura = 1500, espera = 0) => (dijo = { text, desde: performance.now() + espera, hasta: performance.now() + espera + dura });
 function capitan(v, t, ms, dt) {
-  const g = jefe, o = g.root.position; let anim = "idle", cara = "wink", alza = 0.55, tira = false; const cab = () => o.clone().setY(o.y + 2.75), habla = ms > dijo.desde && ms < dijo.hasta;
+  const g = jefe, o = g.root.position; let anim = "idle", cara = "wink", alza = 0.55, tira = false; const cab = () => o.clone().setY(o.y + 2.75 * mundo.K), habla = ms > dijo.desde && ms < dijo.hasta;
   if (u !== null && u >= E.doffy && u < E.muestra) { const m = u - E.doffy; cara = "happy"; alza = mix(0.2, 1.75, suave((m - 1450) / 350)); tira = m > 1700; globo("d", m < 1500 ? T("¡Fufufufu!", "Fufufufu!") : T("¡Bailen, marionetas!", "Dance, my puppets!"), cab(), "grande"); }
   else if (u !== null && u < E.doffy) cara = "happy"; else if (ended) { cara = "cry"; alza = 0; } else if (v?.phase === "fin" && v.gana >= 0 && t - v.at > 1000) { cara = "ouch"; anim = "panic"; alza = 0; globo("d", T("¡¿Mi jaula?!", "My cage?!"), cab()); } else if (v?.phase === "fin") { cara = "happy"; alza = 1.2; } else if (v?.phase === "play" && !v.practica && v.n > REGLAS.NIVEL[v.level].cierra) { alza = 1.75; cara = "happy"; tira = true; }
   if (habla && u === null && !ended && !paused() && !(v?.phase === "fin" && v.gana >= 0)) globo("d", dijo.text, cab()); g.root.rotation.y = corre(g.root.rotation.y, Math.sin(ms / 2600) * 0.12, Math.min(1, dt * 8)); g.root.rotation.x = ended || (u !== null && u < E.muestra) ? 0 : -0.4; g.anima(anim); g.cara(cara); g.update(dt); g.alza = mix(g.alza ?? 0, alza, Math.min(1, dt * 9));
@@ -303,25 +313,37 @@ function toma(v, t) {
   if (ended) { const n = guys.length; return { x: n === 8 || n === 6 ? -0.45 : 0, y: n > 3 ? 2.3 : 1.95, z: 0, w: n > 6 ? 7.8 : n > 4 ? 7 : 6.4, h: n > 3 ? 5.2 : 4.7, tilt: 0.13, dist: 14, e: 9 }; } const f = v && sacri.foco(), k = ancho(), muchos = v && v.players.filter(esta).length > 5;
   if (f) return f.de === "a" ? { x: 0, y: 1.1, z: 2.8, w: muchos ? 5.2 : 4.3, h: 4.2, tilt: 0.36, dist: 12, e: 7 } : f.de === "todos" ? { x: 0, y: 0.9, z: muchos ? 0.8 : 1.3, w: v.players.length > 6 ? 8.2 : v.players.length > 4 ? 7.2 : 5.8, h: muchos ? 5.4 : 4.9, tilt: 0.46, dist: 14, e: 9 } : { x: 0, y: 2, z: 0, w: 5.6, h: 5, tilt: 0.16, dist: 14, e: 7 };
   if (v?.phase === "fin" && v.gana >= 0 && t - v.at > 250) { const o = v.players[v.gana], x = o.x / UNO, z = o.z / UNO; return { x: x * 0.7, y: 1.5, z: z * 0.7, w: mix(6.6, 11, k), h: 7, tilt: 0.62, dist: 22, e: 2.6 }; }
+  // Jugando, la cámara va contigo (un poquito adelante, hacia donde caminas). Al empezar cada ronda primero se ve la jaula completa, y otra vez cuando quedas fuera.
+  const i = propio(), p = v?.players[i]; if (cerca && p && u === null && !paused() && (v.phase === "play" ? esta(p) || t - p.out < 1100 : v.phase === "lista" && esta(p) && t - v.at > 850)) {
+    const c = cabeza(v, i, entre(v, t)), d = hacia(c.h), va = v.phase === "play" && esta(p) ? 1.15 : 0.5, w = 8.6 * Math.max(1, innerWidth / innerHeight) ** 0.75, h = innerWidth > innerHeight && innerHeight > 600 ? 13.5 : 9.4, ve = Math.max(w, (h * innerWidth) / innerHeight), mx = Math.max(ve > w ? 3.2 : 0, pista + 0.9 - ve / 2) /* 3.2: que la lista de la izquierda no te tape */, mz = Math.max(0, mundo.B + 1.1 - h / 2);
+    return { x: clamp(c.x + d.x * va, -mx, mx), y: 0, z: clamp(c.z + d.z * va, -mz, mz), w, h, tilt: 1.14, dist: 26, e: v.phase === "lista" ? 5 : 7 };
+  }
+  // En el stream: todos los que siguen de pie. Con muchos es la jaula completa; con pocos se acerca, despacito.
+  if (MIRA && v?.phase === "play" && u === null && !paused() && v.n > 160) {
+    let a = 99, b = -99, c = 99, d = -99; for (const o of v.players) if (esta(o)) { a = Math.min(a, o.x / UNO); b = Math.max(b, o.x / UNO); c = Math.min(c, o.z / UNO); d = Math.max(d, o.z / UNO); } const w = Math.max(11.5, b - a + 5.5), h = Math.max(11, d - c + 6), mx = Math.max(0, pista + 0.8 - w / 2), mz = Math.max(0, mundo.B + 0.8 - h / 2);
+    if (b >= a && w < todo.w * 0.92 && h < mundo.B * 1.9) return { x: clamp((a + b) / 2, -mx, mx), y: 0, z: clamp((c + d) / 2, -mz, mz), w, h, tilt: CAE, dist: todo.dist, e: 1.1 };
+  }
   // La jaula completa, con Doflamingo atrás y los que cuelgan: desde la orilla de enfrente hasta arriba de su cabeza.
   return { ...todo, e: 5 };
 }
+/** ¿No cabe la jaula completa con buen tamaño en esta pantalla? Entonces, si juegas, la cámara va contigo. */
+let cerca = false; const mide = () => { cerca = !MIRA && Math.min(innerWidth / (pista * 2 + 0.7), innerHeight / (mundo.B * 2 + 4.5)) < 46; }; addEventListener("resize", () => mundo && mide());
 /** Desde dónde y qué tan lejos se ve la jaula completa (con Doflamingo atrás), ya con lo que crece lo que está más cerca de la cámara. */
 let todo = null; function encuadra() {
-  const c = Math.cos(CAE), n = Math.sin(CAE), D = 40, d = mundo.doffy, ve = (y, z, z0) => ((y * c - (z - z0) * n) * D) / (D - (y * n + (z - z0) * c)); let z = -1.5; for (let i = 0; i < 12; i++) z -= (ve(d.y + 3.05, d.z, z) + ve(0, mundo.B + 0.45, z)) / 2 / n;
-  todo = { x: 0, y: 0, z, w: pista * 2 + 0.7, h: ve(d.y + 3.05, d.z, z) * 2, tilt: CAE, dist: D };
+  const c = Math.cos(CAE), n = Math.sin(CAE), D = 52, d = mundo.doffy, ve = (y, z, z0) => ((y * c - (z - z0) * n) * D) / (D - (y * n + (z - z0) * c)); let z = -1.5; for (let i = 0; i < 12; i++) z -= (ve(d.y + 3.05 * mundo.K, d.z, z) + ve(0, mundo.B + 0.45, z)) / 2 / n;
+  todo = { x: 0, y: 0, z, w: pista * 2 + 0.7, h: ve(d.y + 3.05 * mundo.K, d.z, z) * 2, tilt: CAE, dist: D }; mide();
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {
   if (u === null || u >= E.muestra + MFIN) return null; const libre = entra.libre, k = ancho();
-  if (u < E.doffy) { const q = calm ? 0.7 : paso(u, 0, E.doffy); return { x: 0, y: 2.6 - q * 0.9, z: -1.5, w: mix(12.5, 23, k) - q * 1.5, h: 14 - q * 2, tilt: 0.3 + q * 0.16, yaw: calm ? 0 : 0.4 - q * 0.4, dist: 26, ...libre }; }
-  if (u < E.muestra) { const m = u - E.doffy, q = calm ? 1 : suave((m - 1500) / 900), p = mundo.doffy; return { x: p.x, y: p.y + mix(1.35, 2.2, q), z: p.z, w: mix(4.8, 9.5, q), h: mix(4.6, 9, q), tilt: mix(0.03, 0.16, q), yaw: calm ? 0 : -0.24 + paso(u, E.doffy, E.muestra) * 0.3, dist: mix(11, 19, q), ...libre }; }
+  if (u < E.doffy) { const q = calm ? 0.7 : paso(u, 0, E.doffy); return { x: 0, y: 2.6 - q * 0.9, z: -1.5, w: (mix(12.5, 23, k) - q * 1.5) * mundo.K, h: (14 - q * 2) * mundo.K, tilt: 0.3 + q * 0.16, yaw: calm ? 0 : 0.4 - q * 0.4, dist: 26 * mundo.K, ...libre }; }
+  if (u < E.muestra) { const m = u - E.doffy, q = calm ? 1 : suave((m - 1500) / 900), p = mundo.doffy; return { x: p.x, y: p.y + mix(1.35, 2.2, q) * mundo.K, z: p.z, w: mix(4.8, 9.5, q) * mundo.K, h: mix(4.6, 9, q) * mundo.K, tilt: mix(0.03, 0.16, q), yaw: calm ? 0 : -0.24 + paso(u, E.doffy, E.muestra) * 0.3, dist: mix(11, 19, q) * mundo.K, ...libre }; }
   const m = u - E.muestra, q = calm ? 0 : suave((m - 2600) / 900) - suave((m - 4100) / 700); return { x: mix(0, 1.2, q), y: 0, z: mix(-0.4, 0.9, q), w: mix(mix(10.4, 15, k), mix(7.8, 12, k), q), h: mix(mix(11.6, 11, k), 8.4, q), tilt: 1, yaw: 0, dist: 30 };
 }
 const raiz = document.documentElement.style; let topes = ""; const pone = (a, b) => { const k = `${a}·${b}`; if (k === topes) return; topes = k; raiz.setProperty("--mapa-top", `${a}px`); raiz.setProperty("--sacri-top", `calc(${b}px - var(--sat,env(safe-area-inset-top)))`); };
 function frameCamera(dt, v, t) {
-  const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")), pad = shown($("pad")); if (marca) { const y = Math.round(marca.bottom) + 8; pone(y, wide ? 70 : y); }
-  const izq = wide && marca && W < H * 0.72 + marca.right * 2 ? marca.right + 4 : 4, free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 8 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : sacri.activo() ? Math.round(H * (H < 480 ? 0.16 : 0.2)) : wide ? 8 : pad ? H - pad.top + 8 : 14, left: ended || sacri.activo() ? 4 : izq, right: wide && pnl ? W - pnl.left + 14 : 4 };
+  const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")), mira = propio() >= 0 && u === null && tactil; if (marca) { const y = Math.round(marca.bottom) + 8; pone(y, wide ? 70 : y); } else if (esp) { const y = Math.round(esp.bottom) + 8; pone(y, y); }
+  const izq = wide && marca && W < H * 0.72 + marca.right * 2 ? marca.right + 4 : 4, free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 8 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : sacri.activo() ? Math.round(H * (H < 480 ? 0.16 : 0.2)) : wide ? 8 : mira && cerca && v?.phase === "play" ? Math.round(H * 0.1) : 14, left: ended || sacri.activo() ? 4 : izq, right: wide && pnl ? W - pnl.left + 14 : 4 };
   const goal = { yaw: 0, ...free, ...toma(v, t) }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.12, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
   camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W, H, t); pintaGlobos();
@@ -353,7 +375,7 @@ function script(v, t) {
   marcador(v); const own = v?.players[propio()], e = v ? t - v.at : 0;
   if (!v || ended || ensayo) return; if (paused()) return say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), "");
   const META = T(`Gana quien junte ${pts(v.meta)}`, `First to ${pts(v.meta)} wins`), n = v.players.length;
-  if (v.phase === "intro") { const m = u - E.muestra; if (m < 0) return say(""); if (m > MFIN) return say(META, premio(n)); return m < 1800 ? say(T("No puedes parar: solo girar", "You can't stop, only turn"), T("Izquierda o derecha", "Left or right")) : m < 3350 ? say(T("Por el hueco sí se pasa", "You can slip through the gaps"), T("Va entre dos agujas doradas", "Look for the two golden pins")) : say(T("Si tocas un hilo, quedas fuera", "Touch a thread and you're out"), T("El de quien sea, también el tuyo", "Anyone's, even your own")); }
+  if (v.phase === "intro") { const m = u - E.muestra; if (m < 0) return say(""); if (m > MFIN) return say(META, premio(n)); return m < 1800 ? say(T("Apunta y tu personaje va hacia allá", "Aim, and your character heads that way"), T("Nunca se detiene", "You can never stop")) : m < 3350 ? say(T("Por el hueco sí se pasa", "You can slip through the gaps"), T("Va entre dos agujas doradas", "Look for the two golden pins")) : say(T("Si tocas un hilo, quedas fuera", "Touch a thread and you're out"), T("El de quien sea, también el tuyo", "Anyone's, even your own")); }
   if (v.phase === "lista") {
     musica !== "juego" && audio.ponte((musica = "juego")); if (al("ronda", e, 40, 700)) { audio.efecto("ronda"); big(v.duelo ? T("¡Desempate!", "Tiebreaker!") : T(`Ronda ${v.ronda}`, `Round ${v.ronda}`), 0.72); } for (let k = 0; k < 3; k++) if (al(`l${k}`, e, REGLAS.LISTA - 1830 + k * 610, 400)) { big(String(3 - k), 0.58); audio.efecto("cuenta"); }
     return v.duelo ? say(T("¡Desempate!", "Tiebreaker!"), entrambos(v.duelo)) : say(META, v.ronda < 3 ? premio(n) : "");
@@ -372,19 +394,28 @@ function script(v, t) {
   }
 }
 let musica = "";
-/** Tu círculo y las dos flechas del piso: dicen para dónde es izquierda y para dónde derecha según hacia dónde caminas. */
-function guia(v, k, t, ms) {
-  const i = propio(), p = v?.players[i], va = Boolean(p) && (v.phase === "play" || v.phase === "lista") && !ended && !paused() && esta(p) && u === null; for (const id of ["izq", "der"]) $(id).classList.toggle("no", Boolean(p) && !ensayo && v.phase === "play" && !esta(p)); if (!va) return sinGuia(); const c = cabeza(v, i, k), f = hacia(c.h), l = lado(); mio.visible = true; mio.position.set(c.x, 0.09, c.z); mio.scale.setScalar(v.phase === "lista" ? 1.15 + Math.sin(ms / 120) * 0.16 : 1);
-  for (const m of vueltas) { m.visible = true; const on = l === m.lado, a = on ? 0.98 : 0.86; m.position.set(c.x + f.x * 0.3 - f.z * m.lado * a, 0.095, c.z + f.z * 0.3 + f.x * m.lado * a); m.rotation.y = Math.atan2(f.x, f.z); m.scale.setScalar(on ? 1.3 : 0.92); m.material.opacity = on ? 1 : v.phase === "lista" || v.ronda < 3 ? 0.85 : 0.5; }
+/** Tu círculo y la flecha de a dónde apuntas: tu personaje da la vuelta hacia ella. */
+let vira = 0; function guia(v, k, t, ms, dt) {
+  const i = propio(), p = v?.players[i], va = Boolean(p) && (v.phase === "play" || v.phase === "lista") && !ended && !paused() && esta(p) && u === null; $("palanca").classList.toggle("no", Boolean(p) && u === null && (v.phase === "fin" || (v.phase === "play" && !esta(p)))); if (!va) return sinGuia(); const c = cabeza(v, i, k), hacia1 = Math.PI / 2 - ((quiero ?? c.h) / REGLAS.GIROS) * TAU; vira = mio.visible ? corre(vira, hacia1, Math.min(1, dt * 26)) : hacia1;
+  mio.visible = flecha.visible = true; mio.position.set(c.x, 0.09, c.z); mio.scale.setScalar(v.phase === "lista" ? 1.15 + Math.sin(ms / 120) * 0.16 : 1); flecha.position.set(c.x + Math.sin(vira) * 0.98, 0.1, c.z + Math.cos(vira) * 0.98); flecha.rotation.y = vira; flecha.scale.setScalar(palo.puesta || raton || teclas.size ? 1.12 : 0.9); flecha.material.opacity = quiero === null ? 0.55 : 1;
+}
+/** El mapita: la jaula completa, los hilos y dónde va cada quien. Solo si juegas y tu pantalla no la enseña toda. */
+let pintado = 0; const lapiz = $("mapa").getContext("2d");
+function mapa(v, k, ms) {
+  const on = Boolean(v) && cerca && u === null && !ended && !sacri.activo() && (v.phase === "play" || v.phase === "lista") && propio() >= 0 && esta(v.players[propio()]), m = $("mapa"); m.hidden = !on; if (!on || ms - pintado < 66) return; pintado = ms;
+  const W = m.clientWidth, H = Math.round(W * REGLAS.ALTA), d = Math.min(2, devicePixelRatio || 1); if (m.width !== Math.round(W * d)) { m.width = Math.round(W * d); m.height = Math.round(H * d); } const x = lapiz, q = (W / 2 - 3) / pista, X1 = (a) => W / 2 + a * q, Z1 = (a) => H / 2 + a * q; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); x.lineJoin = x.lineCap = "round";
+  const ovalo = (f, c) => { x.beginPath(); x.ellipse(W / 2, H / 2, pista * f * q, pista * REGLAS.ALTA * f * q, 0, 0, 7); x.fillStyle = c; x.fill(); }, f = REGLAS.abierta(v, v.n); ovalo(1, "#5a1f16e6"); ovalo(f, "#f4eee3f2"); x.lineWidth = 2; x.strokeStyle = f < 1 ? "#ff4a2e" : "#ffffff"; x.stroke();
+  if (v.phase === "play") { const C = REGLAS.hilos(v), desde = v.practica ? v.n - REGLAS.VIEJO : 0; guys.forEach((g, i) => { const p = v.players[i], c = C.p[i]; if (!p.tr) return; x.beginPath(); let abajo = false; for (let n = Math.max(c.n0, desde); n <= Math.min(v.n, p.fin ?? 1e9); n += 3) { if (!c.V[n]) { abajo = false; continue; } const a = X1(c.X[n] / UNO), b = Z1(c.Z[n] / UNO); abajo ? x.lineTo(a, b) : x.moveTo(a, b); abajo = true; } x.lineWidth = 2; x.strokeStyle = color(i); x.globalAlpha = p.out === null ? 1 : 0.45; x.stroke(); x.globalAlpha = 1; }); }
+  const punto = (i, r) => { const p = v.players[i]; if (!esta(p)) return; const c = cabeza(v, i, k); x.beginPath(); x.arc(X1(c.x), Z1(c.z), r, 0, 7); x.fillStyle = color(i); x.fill(); x.lineWidth = 1.6; x.strokeStyle = "#101622"; x.stroke(); }; guys.forEach((_, i) => i !== propio() && punto(i, 3.4)); const p = v.players[propio()]; if (esta(p)) { const c = cabeza(v, propio(), k); x.beginPath(); x.arc(X1(c.x), Z1(c.z), 7, 0, 7); x.fillStyle = "#fff"; x.fill(); x.strokeStyle = "#101622"; x.lineWidth = 2; x.stroke(); punto(propio(), 4.4); }
 }
 function loop(ms) {
   const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return;
   if (ensayo) { const t = now(); let w, hubo = practican(t); while (ensayo && (w = REGLAS.wakeAt(ensayo)) !== null && w <= t) { REGLAS.advance(ensayo, t); hubo = true; if (ensayo.phase !== "play") { practica(); break; } } if (hubo && ensayo) deLaSala(copia(REGLAS.view(ensayo))); }
-  const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(t); if (v && !eco) v = cuenta(t);
+  const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(t, entre(v, t)); if (v && !eco) v = cuenta(t);
   entrada(playing() ? v : null, t); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m) : null, [w, h] = mv ? [mv, m] : [v, t], k = w ? entre(w, h) : 0; script(v, t); reune(room.pausedAt ? 0 : dt);
   if (v && !paused()) { if (!ended) { novedades(w, h, mv ? "m" : ""); gente(w, k, h, ms, dt, Boolean(mv)); losHilos(u !== null && !mv ? null : w, k); } else guys.forEach((g) => g.update(dt)); }
   else if (!v) guys.forEach((g, i) => { const a = (i / guys.length) * TAU + 0.4; vacia(g); g.root.position.set(Math.cos(a) * pista * 0.5, 0, Math.sin(a) * mundo.B * 0.5); g.root.rotation.y = 0; g.anima("idle"); g.update(dt); for (const o of [g.sombra, g.aro, g.fondo]) { o.visible = true; o.position.x = g.root.position.x; o.position.z = g.root.position.z; } });
-  laJaula(w, k, h, room.pausedAt ? 0 : dt); capitan(v, t, ms, dt * (room.pausedAt ? 0.3 : 1)); frameCamera(dt, v, t); guia(v, k, t, ms); mundo.mueve(paused() && !sacri.activo() ? 0 : dt); sacri.pinta(dt); stage.pintar(dt); vivo = true;
+  laJaula(w, k, h, room.pausedAt ? 0 : dt); capitan(v, t, ms, dt * (room.pausedAt ? 0.3 : 1)); frameCamera(dt, v, t); guia(v, k, t, ms, dt); mapa(v, k, ms); mundo.mueve(paused() && !sacri.activo() ? 0 : dt); sacri.pinta(dt); stage.pintar(dt); vivo = true;
 }
 
 // ---------- Arranque ----------
@@ -393,7 +424,7 @@ if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** Todo lo que puede salir se dibuja una vez mientras carga: así nada se traba a media partida. */
 async function calienta() {
-  mundo.llena(); const v = REGLAS.create(guys.length, 7, 0, {}); Object.assign(v, { phase: "play", at: 0 }); REGLAS.cuenta(v, 1500); losHilos(v, 0); for (const g of guys) for (const o of cosas(g)) o.visible = true; for (const o of [mio, ...vueltas, ...hebrasJefe]) o.visible = true;
+  mundo.llena(); const v = REGLAS.create(guys.length, 7, 0, {}); Object.assign(v, { phase: "play", at: 0 }); REGLAS.cuenta(v, 1500); losHilos(v, 0); for (const g of guys) for (const o of cosas(g)) o.visible = true; for (const o of [mio, flecha, ...hebrasJefe]) o.visible = true;
   await stage.calienta(crew, [jefe, ...guys], mundo.DIBUJOS); mundo.limpia(); for (const g of guys) { vacia(g); alReves(g); } sinGuia(); for (const h of hebrasJefe) h.visible = false; mundo.agujero.empieza(); mundo.agujero.listo(); view = null;
 }
 
@@ -418,5 +449,5 @@ function demo() {
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.race([Promise.all([jefe, ...guys].map((g) => g.lista)), new Promise((f) => setTimeout(f, 6000))]); progress(88); await calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
-if (DEMO || location.hostname === "localhost") globalThis.ohara = { get room() { return room; }, get eco() { return eco; }, get base() { return base; }, hora: () => now(), get guys() { return guys; }, stage, project, R, get mundo() { return mundo; }, get view() { return view; }, get jefe() { return jefe; }, get u() { return u; }, get lado() { return lado(); }, set ritmo(k) { hora(); ritmo = k; } };
+if (DEMO || location.hostname === "localhost") globalThis.ohara = { get room() { return room; }, get eco() { return eco; }, get base() { return base; }, hora: () => now(), get guys() { return guys; }, stage, project, R, get mundo() { return mundo; }, get view() { return view; }, get jefe() { return jefe; }, get u() { return u; }, get quiero() { return quiero; }, get cerca() { return cerca; }, cabeza, set ritmo(k) { hora(); ritmo = k; } };
 

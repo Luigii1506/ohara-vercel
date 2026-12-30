@@ -262,6 +262,7 @@ export const PIEZAS = [
   { id: "ladron_bulto", ranura: "cadera", es: "Bulto con tesoro", en: "Bundle of treasure", tipo: "codigo", hueso: "chest" },
   // Foxy
   { id: "pelo_foxy", ranura: "pelo", es: "Pelo de zorro", en: "Fox hair", tipo: "codigo", hueso: "head" },
+  { id: "pelo_foxy_box", ranura: "pelo", es: "Pelo de zorro azul", en: "Blue fox hair", tipo: "codigo", hueso: "head" },
   { id: "foxy_nariz", ranura: "nariz", es: "Nariz de Foxy", en: "Foxy's nose", tipo: "codigo", hueso: "head" },
   { id: "foxy_cuello", ranura: "cuello", es: "Cuello de feria", en: "Carnival collar", tipo: "codigo", hueso: "chest" },
   P("foxy_abrigo", "abrigo", "Abrigo rosa mexicano", "Magenta coat", { malla: "garp_capa", tono: "#d8477c" }),
@@ -553,6 +554,16 @@ export const PIEZAS = [
   },
   { id: "flota_panuelo", ranura: "cabeza", es: "Pañoleta de la flota", en: "Fleet bandana", tipo: "codigo", hueso: "head" },
   P("flota_capa", "abrigo", "Capa de comandante", "Commander's cape", { malla: "garp_capa", tono: "jugador" }),
+  // Las manos de Buggy: los payasos de su tripulación, cada quien de su color
+  { id: "payaso_gorro", ranura: "cabeza", es: "Gorro de payaso pirata", en: "Pirate clown hat", tipo: "codigo", hueso: "head" },
+  { id: "payaso_pelo", ranura: "pelo", es: "Bolitas de pelo de payaso", en: "Clown hair puffs", tipo: "codigo", hueso: "head" },
+  { id: "payaso_cuello", ranura: "cuello", es: "Cuello de olanes", en: "Ruffled collar", tipo: "codigo", hueso: "chest" },
+  P("payaso_pantalon", "piernas", "Pantalón de rayas de circo", "Circus striped pants", { malla: "buggy_pantalon", tono: "jugador", rayas: "#fff3dc" }),
+  // Boxeo pirata: Luffy con afro contra Foxy
+  { id: "luffy_afro", ranura: "pelo", es: "Afro de Luffy", en: "Luffy's afro", tipo: "codigo", hueso: "head" },
+  { id: "box_short", ranura: "piernas", es: "Short de boxeo", en: "Boxing trunks", tipo: "codigo", partes: [{ id: "box_cintura", hueso: "spine" }, { id: "box_piernaL", hueso: "thighL" }, { id: "box_piernaR", hueso: "thighR" }] },
+  { id: "box_botas", ranura: "pies", es: "Botas de boxeo", en: "Boxing boots", tipo: "codigo", partes: [{ id: "box_botaL", hueso: "footL" }, { id: "box_botaR", hueso: "footR" }] },
+  { id: "box_campeon", ranura: "cintura", es: "Cinturón de campeón", en: "Champion belt", tipo: "codigo", hueso: "spine" },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -617,6 +628,9 @@ export const TRAJES = {
   visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
   barbablanca: { es: "Barbablanca", en: "Whitebeard", ropa: ["barba_panuelo", "barba_cara", "barba_bigote", "zoro_cicatriz", "barba_abrigo", "barba_cuello", "discipulo_faja", "barba_pantalon", "botas_negras"] },
   comandante: { es: "Comandante de Barbablanca", en: "Whitebeard commander", ropa: ["flota_panuelo", "buggy_camisa", "flota_capa", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
+  payaso: { es: "Payaso de Buggy", en: "Buggy's clown", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "buggy_camisa", "luffy_chaleco", "payaso_cuello", "faja_amarilla", "payaso_pantalon", "buggy_zapatos"] },
+  luffy_box: { es: "Luffy boxeador", en: "Boxer Luffy", ropa: ["luffy_afro", "luffy_cicatriz", "luffy_chaleco", "box_short", "box_botas", "box_campeon"] },
+  foxy_box: { es: "Foxy boxeador", en: "Boxer Foxy", ropa: ["pelo_foxy_box", "foxy_nariz", "foxy_cara", "foxy_cuello", "box_short", "box_botas", "box_campeon"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

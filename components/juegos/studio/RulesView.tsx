@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -414,6 +414,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana el primero que junte los segundos:</b> el número que se ve es el que cuenta. <b className="font-semibold text-st-text">Para comentar:</b> cuando a alguien le faltan 5, el letrero les avisa a todos; y al final se dice quién pegó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> del agua se regresa en 2 segundos y del kamikaze, en unos cuantos. <b className="font-semibold text-st-text">Si se tardan mucho:</b> a 20 segundos el tope son 3 minutos y gana quien lleve más; si van iguales, siguen hasta que uno se adelante.
                   </p>
                 </>
+              ) : game === "buggy" ? (
+                <>
+                  <Choice label="¿Con cuántos cortes se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {BUGGY_CUTS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.buggy.meta === meta}
+                        title={`${meta} cortes`}
+                        hint={meta === 5 ? "Rápida: como un minuto." : meta === 7 ? "La normal: de minuto y medio a 2 minutos." : "Larga: de 2 a 3 minutos. Da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, buggy: { meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la carpa de Buggy, todos contra todos. Cada quien <b className="font-semibold">avienta su mano con cuchillos</b>: corta de ida y de regreso, y vuelve sola. Mientras anda fuera, su dueño no se puede defender. De cerca está el cuchillazo, que corta o desvía la mano que venga; a quien se la desvían le toca ir por ella.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Cada corte es un punto</b> y gana el primero que junte los de arriba: esconderse no da nada. A quien cortan se desarma y regresa en la siguiente ronda. <b className="font-semibold text-st-text">Para comentar:</b> cuando a alguien le falta un corte, el letrero les avisa a todos; una sola mano puede cortar a varios; y si la ronda se alarga se apagan las luces y hay que quedarse en el reflector.
+                  </p>
+                </>
               ) : game === "bombas" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
@@ -496,6 +517,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
+                  </p>
+                </>
+              ) : game === "boxeo" ? (
+                <>
+                  <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {([1, 2, 3] as const).map((gana) => (
+                      <Option
+                        key={gana}
+                        active={settings.options.boxeo.gana === gana}
+                        title={gana === 1 ? "Una sola ronda" : `Gana quien se lleve ${gana}`}
+                        hint={gana === 1 ? "Todo o nada. Como medio minuto de pelea." : gana === 2 ? "2 o 3 rondas. Como minuto y medio." : "De 3 a 5 rondas. Un poco más de 2 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, boxeo: { gana } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En el barco de Foxy, Ohara chan de Luffy con afro contra Ohara chan de Foxy; Ohara chan de Usopp presenta la pelea. Dos botones: Golpe y Esquivar. Quien esquiva justo a tiempo contesta con un golpe mucho más fuerte.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Tocar a lo loco cansa:</b> sin aire te quedas parado un momento y te pegan más fuerte. <b className="font-semibold text-st-text">Quien no tira golpes</b> se lleva un tomatazo del público. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
                   </p>
                 </>
               ) : game === "manotas" ? (

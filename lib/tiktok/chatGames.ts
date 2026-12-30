@@ -3,6 +3,8 @@ import { bumpPolls } from "@/lib/live-stream/polls";
 import { matchPollOption, normalizeVoter } from "@/lib/live-stream/types";
 import { applyWordGuesses } from "@/lib/live-stream/wordGame";
 import { parsePrivacyCommand, setViewerOptOut } from "@/lib/live-assistant/viewers";
+import { parseDebtCommand } from "@/lib/debts/command";
+import { saveDebtFromChat } from "@/lib/debts";
 import { DEFAULT_TIKTOK_USERNAME } from "./defaultAccount";
 
 /**
@@ -12,6 +14,8 @@ import { DEFAULT_TIKTOK_USERNAME } from "./defaultAccount";
  * Para no juntar a dos personas distintas que se llaman igual en las dos plataformas, todo lo de TikTok va con `tt:`
  * (votante `tt:<usuario>`, jugador `tt:<id>`). La cuenta que transmite no vota ni juega. El duelo no entra aquí: sus
  * peleadores son compradores de la fila, así que llega con las compras de TikTok.
+ *
+ * «!debo una caja» queda como deuda de su cuenta de TikTok (lib/debts), igual que en Palmstreet.
  *
  * También «!olvidame» / «!recuerdame» (Muse lee el chat de TikTok): se guarda en LiveViewer con plataforma "tiktok".
  */
@@ -26,6 +30,8 @@ export type TikTokChatInput = {
   text: string;
   /** Fila de LiveStreamEvent (para el voto). */
   eventId?: number | null;
+  /** Live donde se escribió (para la deuda). */
+  liveId?: string | null;
   /** @ de la cuenta que transmite (no juega). */
   streamer?: string | null;
 };
@@ -48,6 +54,21 @@ export async function applyTikTokChat(token: string, input: TikTokChatInput): Pr
     await setViewerOptOut("tiktok", { userId, username: user }, optOut).catch((error) => {
       console.error("[tiktok-chat] !olvidame falló", String(error));
     });
+    return false;
+  }
+
+  // «!debo …»: su deuda. Necesita el id de TikTok, que es como se reconoce a la persona en Clientes.
+  const debt = parseDebtCommand(text);
+  if (debt) {
+    try {
+      if (!userId) throw new Error(`@${user} llegó sin id de TikTok`);
+      await saveDebtFromChat({ identityKey: `${TIKTOK_KEY_PREFIX}${userId}`, username: user, avatarUrl }, debt, {
+        eventId: input.eventId ?? null,
+        liveId: input.liveId ?? null,
+      });
+    } catch (error) {
+      console.error("[tiktok-chat] !debo falló", String(error));
+    }
     return false;
   }
 

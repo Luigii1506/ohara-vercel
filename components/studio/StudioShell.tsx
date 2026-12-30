@@ -332,6 +332,13 @@ export default function StudioShell({ children }: { children: React.ReactNode })
     if (onVoice) setVoiceMounted(true);
   }, [onVoice]);
   useEffect(() => setMoreOpen(false), [pathname]);
+  // Si las pestañas no caben, la que está abierta siempre queda a la vista (Pedidos tiene 7).
+  const activeTabHref = activeTab?.href;
+  useEffect(() => {
+    document
+      .querySelectorAll('[data-studio-tab][aria-current="page"]')
+      .forEach((tab) => tab.scrollIntoView({ inline: "center", block: "nearest" }));
+  }, [activeTabHref]);
 
   const handleToggleMic = useCallback(() => {
     if (!voiceMounted) {
@@ -361,6 +368,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
             <Link
               key={tab.href}
               href={tab.href}
+              data-studio-tab=""
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative inline-flex shrink-0 items-center text-[13px] transition-colors",

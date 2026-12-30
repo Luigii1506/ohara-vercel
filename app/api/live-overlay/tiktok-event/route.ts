@@ -136,6 +136,7 @@ export async function POST(request: NextRequest) {
             avatar,
             text,
             eventId: logged?.eventId ?? null,
+            liveId: logged?.roomId ?? null,
             streamer: body.streamer ?? null,
           }).catch((error) => {
             console.error("[tiktok-event] juegos fallaron", String(error));

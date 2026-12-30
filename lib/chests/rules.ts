@@ -225,7 +225,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   hielo: {
     name: { es: "El hielo de Aokiji", en: "Aokiji's Ice" },
     hint: { es: "El hielo que pisas se rompe y ya no regresa. Brinca de pedazo en pedazo: correr gasta más piso. Toca otra vez en el aire para lanzarte más lejos. Si te caes, sigues en el piso de abajo; del último caes al mar.", en: "The ice you step on breaks and won't come back. Jump from piece to piece: running uses up more floor. Tap again in the air to dive farther. If you fall, you keep going one floor down. Below the last floor is the sea." },
-    goal: { es: "Se juega entre 2 y 8 personas del live sobre los tres pisos de hielo de Aokiji. Gana cada ronda la última persona que no se cae: 3 puntos, 2 la que sigue y 1 la tercera. Si te caes, regresas en la siguiente ronda.", en: "2 to 8 people from the live play on Aokiji's three floors of ice. The last one standing wins each round: 3 points, then 2 for the next and 1 for the third. If you fall, you're back next round." },
+    goal: { es: "Se juega entre 2 y 8 personas del live sobre los pisos de hielo de Aokiji. Gana cada ronda la última persona que no se cae: 3 puntos, 2 la que sigue y 1 la tercera. Si te caes, regresas en la siguiente ronda.", en: "2 to 8 people from the live play on Aokiji's floors of ice. The last one standing wins each round: 3 points, then 2 for the next and 1 for the third. If you fall, you're back next round." },
     cover: "/juegos/hielo/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
     table: { min: 2, max: 8 },
@@ -543,10 +543,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Rapidísimo, por los huecos apenas se cabe y la jaula se cierra desde los 7 segundos." },
   ],
   hielo: [
-    { value: 1, label: "Fácil", hint: "El hielo aguanta casi un segundo y el sol sale a los 45 segundos: da tiempo de pensar." },
-    { value: 2, label: "Normal", hint: "El hielo aguanta poco más de medio segundo. El sol sale a los 40 segundos y derrite la orilla." },
+    { value: 1, label: "Fácil", hint: "El hielo aguanta casi un segundo: da tiempo de pensar. Con 3 pisos, el sol sale a los 45 segundos." },
+    { value: 2, label: "Normal", hint: "El hielo aguanta poco más de medio segundo. Con 3 pisos, el sol sale a los 40 segundos y derrite la orilla." },
     { value: 3, label: "Difícil", hint: "Se rompe más rápido, el sol sale antes y uno de cada 10 hielos ya no está desde el principio." },
-    { value: 4, label: "Extremo", hint: "Aguanta medio segundo, el sol sale a los 30 y casi uno de cada 5 hielos ya no está." },
+    { value: 4, label: "Extremo", hint: "Aguanta medio segundo y casi uno de cada 5 hielos ya no está. Con 3 pisos, el sol sale a los 30 segundos." },
   ],
   imu: [
     { value: 1, label: "Fácil", hint: "10 segundos para esconderse, y la luz le cae a menos escondites. Las partidas duran más." },
@@ -816,10 +816,12 @@ const buggyCuts = (value: unknown) => BUGGY_CUTS.find((n) => n === value);
 export type JaulaOptions = { meta: 6 | 9 | 12 };
 export const JAULA_POINTS = [6, 9, 12] as const;
 const jaulaPoints = (value: unknown) => JAULA_POINTS.find((n) => n === value);
-/** «El hielo de Aokiji»: cuántas rondas se juegan (gana quien junte más puntos; `RONDAS` en hielo-reglas.js). */
-export type HieloOptions = { rondas: 1 | 2 | 3 | 5 };
+/** «El hielo de Aokiji»: cuántas rondas se juegan (gana quien junte más puntos) y cuántos pisos de hielo hay (`RONDAS` y `PISOS` en hielo-reglas.js). */
+export type HieloOptions = { rondas: 1 | 2 | 3 | 5; pisos: 3 | 4 | 5 };
 export const ICE_ROUNDS = [1, 2, 3, 5] as const;
+export const ICE_FLOORS = [3, 4, 5] as const;
 const iceRounds = (value: unknown) => ICE_ROUNDS.find((n) => n === value);
+const iceFloors = (value: unknown) => ICE_FLOORS.find((n) => n === value);
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
 export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; bandera: BanderaOptions; buggy: BuggyOptions; jaula: JaulaOptions; hielo: HieloOptions; kizaru: KizaruOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; boxeo: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
@@ -928,7 +930,7 @@ export function readOptions(raw: unknown): GameOptions {
     bandera: { meta: flagSeconds(bandera.meta) ?? 20 },
     buggy: { meta: buggyCuts(buggy.meta) ?? 7 },
     jaula: { meta: jaulaPoints(jaula.meta) ?? 9 },
-    hielo: { rondas: iceRounds(hielo.rondas) ?? 3 },
+    hielo: { rondas: iceRounds(hielo.rondas) ?? 3, pisos: iceFloors(hielo.pisos) ?? 3 },
     kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru) },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },
@@ -954,6 +956,7 @@ export type MesaOwn = {
   caras?: MuecaOptions["caras"];
   meta?: BanderaOptions["meta"] | BuggyOptions["meta"] | JaulaOptions["meta"];
   rondas?: KizaruOptions["rondas"] | HieloOptions["rondas"];
+  pisos?: HieloOptions["pisos"];
   vidas?: KizaruOptions["vidas"];
   balas?: KizaruOptions["balas"];
   dura?: KizaruOptions["dura"];
@@ -978,7 +981,7 @@ const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? v
  * mesa en Studio, los de «Invitar a jugar» y los de las pruebas del admin: un juego nuevo que se juegue a N se agrega aquí y sale en todos.
  */
 type Count = {
-  own: "gana" | "cartas" | "caras" | "lives" | "meta" | KizaruKey;
+  own: "gana" | "cartas" | "caras" | "lives" | "meta" | "pisos" | KizaruKey;
   values: readonly number[];
   label: Text;
   one: Text;
@@ -1005,7 +1008,10 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
   bandera: { own: "meta", values: FLAG_SECONDS, label: { es: "Segundos con la bandera para ganar", en: "Seconds with the flag to win" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, race: true },
   buggy: { own: "meta", values: BUGGY_CUTS, label: { es: "Cortes para ganar", en: "Cuts to win" }, one: { es: "corte", en: "cut" }, many: { es: "cortes", en: "cuts" }, race: true },
   jaula: { own: "meta", values: JAULA_POINTS, label: { es: "Puntos para ganar", en: "Points to win" }, one: { es: "punto", en: "point" }, many: { es: "puntos", en: "points" }, race: true },
-  hielo: { own: "rondas", values: ICE_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
+  hielo: [
+    { own: "rondas", values: ICE_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
+    { own: "pisos", values: ICE_FLOORS, label: { es: "Pisos de hielo", en: "Floors of ice" }, one: { es: "piso", en: "floor" }, many: { es: "pisos", en: "floors" }, hint: { es: "Con más pisos hay más oportunidades antes de caer al mar: cada ronda dura más y el sol sale más tarde.", en: "More floors, more chances before you hit the sea: rounds last longer and the sun rises later." } },
+  ],
   bombas: ROUNDS,
   estampida: ROUNDS,
   coliseo: ROUNDS,
@@ -1048,7 +1054,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     gana: game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" ? three(r.gana) : undefined,
     caras: game === "mueca" ? three(r.caras) : undefined,
     meta: game === "bandera" ? flagSeconds(r.meta) : game === "buggy" ? buggyCuts(r.meta) : game === "jaula" ? jaulaPoints(r.meta) : undefined,
-    ...(game === "kizaru" ? readKizaru(r) : game === "hielo" ? { rondas: iceRounds(r.rondas) } : {}),
+    ...(game === "kizaru" ? readKizaru(r) : game === "hielo" ? { rondas: iceRounds(r.rondas), pisos: iceFloors(r.pisos) } : {}),
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
@@ -1077,7 +1083,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     bandera: { meta: (game === "bandera" && flagSeconds(own.meta)) || options.bandera.meta },
     buggy: { meta: (game === "buggy" && buggyCuts(own.meta)) || options.buggy.meta },
     jaula: { meta: (game === "jaula" && jaulaPoints(own.meta)) || options.jaula.meta },
-    hielo: { rondas: (game === "hielo" && iceRounds(own.rondas)) || options.hielo.rondas },
+    hielo: game === "hielo" ? { rondas: iceRounds(own.rondas) ?? options.hielo.rondas, pisos: iceFloors(own.pisos) ?? options.hielo.pisos } : options.hielo,
     kizaru: game === "kizaru" ? { ...options.kizaru, ...readKizaru(own as Record<string, unknown>) } : options.kizaru,
     coliseo: game === "coliseo" && own.gana ? { gana: own.gana } : options.coliseo,
     espadas: game === "espadas" && own.gana ? { gana: own.gana } : options.espadas,
@@ -1183,7 +1189,7 @@ export const againstOf = (game: GameKey) => sizesOf(game).map((n) => n - 1);
 const roleHash = ({ boss, against }: DemoRole) => `&yo=${boss ? 1 : 2}&a=${[...(boss ? ["@tu"] : ["@Compu", "@tu"]), ...BOTS].slice(0, against + 1).join()}`;
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" ? `&meta=${options[game].meta}` : game === "hielo" ? `&n=${options.hielo.rondas}` : game === "kizaru" ? `&${new URLSearchParams(Object.entries(options.kizaru).map(([k, n]) => [k, String(n)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" ? `&meta=${options[game].meta}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "kizaru" ? `&${new URLSearchParams(Object.entries(options.kizaru).map(([k, n]) => [k, String(n)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "") +
   (hasLado(game) && options[game].lado ? "&lado=1" : "") +

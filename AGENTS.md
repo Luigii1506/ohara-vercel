@@ -1696,26 +1696,29 @@ hueco y el que no alcanza queda colgado).
 
 ### 🐧 El hielo de Aokiji (`hielo`)
 
-Mesa de **2 a 8** en vivo (dueño 2026-12-30: «ok, haz el de Aokiji»; es la mecánica de *Hex-A-Gone* de Fall Guys). Aokiji congela el mar al pasar en su bici, y al Rey Marino que se le echa encima; en medio quedan **tres pisos de hielo**, uno
+Mesa de **2 a 8** en vivo (dueño 2026-12-30: «ok, haz el de Aokiji»; es la mecánica de *Hex-A-Gone* de Fall Guys). Aokiji congela el mar al pasar en su bici, y al Rey Marino que se le echa encima; en medio quedan **3, 4 o 5 pisos de hielo**, uno
 encima del otro. **Ohara chan de Aokiji** se duerme parada junto a su bicicleta y al pingüino Camel; los demás llevan gorro de Camel y abrigo de su color. Entrada de 14.8 s con una jugada de muestra.
 
 - **Palanca y un solo botón: Brincar** (también WASD/flechas y Espacio). **Otra vez en el aire = lanzarte**: llegas más lejos, pero caes de panza y tardas en pararte. El botón cambia a «¡Lánzate!» y late cuando ese hielo ya se va.
 - El hielo que pisas se rompe a los `aguanta` ms (0.9 / 0.65 / 0.55 / 0.5 s), camines o no, y **no regresa en toda la ronda**. La primera pisada manda. Si te quedas sin piso caes al de abajo; del último, al mar: miras hasta la siguiente ronda.
 - **Correr gasta casi 4 veces más hielo que brincar de uno en uno**: ahí está la habilidad. Un brinco libra dos hoyos justos; lanzándote en el momento bueno, tres; cuatro, nunca. Se friega rompiéndole el piso a otro o empujándolo con el cuerpo.
   Sin poderes, sin golpes y sin escudos (decisión del plan que aprobó): no agregar.
-- A los `sol` segundos sale el sol y el hielo se derrite de la orilla al centro, en los tres pisos: ninguna ronda pasa de ~70 s.
+- A los `sol` segundos sale el sol y el hielo se derrite de la orilla al centro, en todos los pisos: ninguna ronda es eterna (con 3 pisos, máx. ~70 s). Con 4 y 5 pisos sale más tarde (`solDe`: × pisos / 3): si no, los de abajo se
+  derretían antes de jugarse.
 - **3, 2 y 1 puntos a las últimas en caer** (con 3 personas, dos lugares; con 2, uno). El marcador ES el resultado. Empate en primer lugar = una ronda más solo esas personas; si caen en el mismo milisegundo, gana quien rompió menos hielo.
 - El hielo se rompe a una hora exacta que ya sabe todo el mundo; caer y romper usan esa hora, no la del paso. Un toque un poco antes de caer se guarda (`GUARDA`) y recién salido de la orilla todavía se puede brincar (`COYOTE`).
 - **Nadie manda su posición**: el teléfono manda `{ q, t, d, g }` (número, hora, rumbo, 1 = brincar / 2 = lanzarse) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 160 ms). `aguanta` nunca menos de 450 ms: con
   internet lento se rompería un hielo que todavía se ve entero.
-- **La altura entre pisos no existe en las reglas**, solo en el dibujo: en tu teléfono van juntos y ves lo de abajo por los hoyos (el aro dice si ahí hay hielo); en OBS y para quien mira, separados (`mundo.separa`, `SEP`), con la gente más
-  grande (`talla`) y la cámara en los pisos donde queda alguien (`todo`). El mar sale completo o no sale.
+- **La altura entre pisos no existe en las reglas**, solo en el dibujo: en tu teléfono van juntos y ves lo de abajo por los hoyos (el aro dice si ahí hay hielo); en OBS y para quien mira,
+  separados (`separados`; con 4 y 5 se ve menos desde arriba, `LADEA`, para que quepan sin que la gente se haga chiquita), con la gente más grande (`talla`) y la cámara en los pisos donde queda alguien (`todo`). El mar sale completo o no sale.
 - **Kamikaze**: los dos que vuelan salen de esa ronda sin puntos y regresan en la que sigue; uno por ronda, en escena aparte (`reune`).
-- Reglas en Studio: Dificultad (`NIVEL`: cuánto aguanta, cuándo sale el sol, hoyos desde el principio en Difícil y Extremo) y **cuántas rondas** (`options.hielo.rondas` 1 · 2 · 3 · 5, por defecto 3; `MesaOwn.rondas`). Berries 50 / 25 / 15 / 10 y
-  5 del 5.º al 8.º. A 3 rondas y con la entrada: ~1:35 a 2:35 en Normal y ~1:20 a 2:15 en Extremo (simulado).
+- Reglas en Studio: Dificultad (`NIVEL`: cuánto aguanta, cuándo sale el sol, hoyos desde el principio en Difícil y Extremo) y **cuántas rondas** (`options.hielo.rondas` 1 · 2 · 3 · 5, por defecto 3; `MesaOwn.rondas`) y
+  **cuántos pisos** (`options.hielo.pisos` 3 · 4 · 5, por defecto 3; `MesaOwn.pisos`; dueño 2026-12-30: «quiero elegir de 3 a 5»); los dos salen también en «Cambiar», Juego rápido e Invitar a jugar. Berries 50 / 25 / 15 / 10 y
+  5 del 5.º al 8.º. A 3 rondas y con la entrada, en Normal: ~2 min con 3 pisos, ~2:30 con 4 y ~3 con 5 (rondas de ~30, 40 y 47 s; simulado). El dibujo hace los 5 pisos al cargar
+  (`TONOS`: blanco, celeste, azul, menta y azul fuerte) y prende los de la partida (`mundo.niveles`); una partida que no dice cuántos = 3 (`pisosDe`).
 - `hielo-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-hielo.mjs [partidas] [--sim]`) · `hielo.js` = control, cámara, gente, podio (quien gana se va en la bici; los demás, en su cubo de hielo) · `mundo.js` = mar, Rey Marino, pisos
   (InstancedMesh), pedazos, bicicleta, Camel, todo en código · `hielo-bot.js` · `hielo-audio.js`. Trajes `aokiji` y `camel` en `motor/ropa.js`. Se practica solo mientras llegan los demás (el hielo se vuelve a congelar).
-- Probar: `/juegos/hielo/index.html#prueba=1&d=2&n=3` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
+- Probar: `/juegos/hielo/index.html#prueba=1&d=2&n=3&p=5` (`n` = rondas, `p` = pisos; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
 
 ### 🌑 La luz de Imu (`imu`)
 

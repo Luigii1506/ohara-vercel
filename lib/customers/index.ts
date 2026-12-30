@@ -146,6 +146,8 @@ export async function mergeCustomers(fromRaw: number, intoRaw: number) {
     // Sus Berries (lib/berries) se van con la persona.
     prisma.berryEntry.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.berryRedemption.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
+    // Lo que debe (lib/debts).
+    prisma.customerDebt.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     // Y sus partidas, las cartas que ganó y sus sacrificios en los juegos (lib/chests).
     prisma.chestPlay.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.gamePrize.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
@@ -179,7 +181,11 @@ export async function splitIdentity(key: string) {
   const count = await prisma.customerIdentity.count({ where: { customerId: identity.customerId } });
   if (count < 2) throw new CustomerError("Es su única cuenta");
   const created = await prisma.customer.create({ data: { name: identity.label }, select: { id: true } });
-  await prisma.customerIdentity.update({ where: { key }, data: { customerId: created.id } });
+  await prisma.$transaction([
+    prisma.customerIdentity.update({ where: { key }, data: { customerId: created.id } }),
+    // Lo que debe esa cuenta se va con ella (lib/debts).
+    prisma.customerDebt.updateMany({ where: { identityKey: key }, data: { customerId: created.id } }),
+  ]);
   return created.id;
 }
 

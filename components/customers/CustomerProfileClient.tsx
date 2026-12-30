@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Check,
   Coins,
+  HandCoins,
   Crown,
   History,
   FolderOpen,
@@ -32,6 +33,7 @@ import type { Clue } from "@/lib/customers/matching";
 import { CustomerLabelButton, LabelNoticeLine } from "@/components/live-stream/labels/LabelControls";
 import { LabelPrinterProvider, useLabelPrinterState, type LabelPrinter } from "@/components/live-stream/labels/useLabelPrinter";
 import { PalmstreetIcon, PlatformIcon, TikTokIcon } from "@/components/live-stream/PlatformIcon";
+import { formatPesos } from "@/lib/debts/money";
 import { LORE_KIND } from "@/components/live-assistant/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
@@ -196,6 +198,7 @@ function CustomerProfile({ refParam, printer }: { refParam: string; printer: Lab
             <TwinsCard key={`t-${profile.id}-${profile.identities.length}`} customerId={profile.id} />
             <BirthdayCard key={`b-${profile.id}`} birthday={profile.birthday} busy={busy} act={act} />
             {profile.berries && (profile.berries.earned || profile.berries.moves.length) ? <BerriesCard berries={profile.berries} /> : null}
+            {profile.debts.count ? <DebtsCard debts={profile.debts} /> : null}
             <Notes key={profile.id} initial={profile.ownerNotes ?? ""} onSave={(notes) => act({ op: "notes", notes })} />
           </div>
 
@@ -1005,6 +1008,41 @@ function ShippingTab({ profile }: { profile: Profile }) {
         ) : null}
       </StudioCard>
     </div>
+  );
+}
+
+/** Lo que debe (escribió «!debo …» en el chat). Solo informa: precio y pagada van en Studio → Pedidos → Deudas. */
+function DebtsCard({ debts }: { debts: NonNullable<CustomerProfile>["debts"] }) {
+  return (
+    <StudioCard>
+      <div className="flex items-center justify-between gap-2 border-b border-st-border-soft px-4 py-3">
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-st-ink">
+          <HandCoins className="h-4 w-4 text-st-gold-ink" /> Debe
+        </span>
+        <Link href={`/studio/pedidos/deudas?q=${encodeURIComponent(debts.name)}`} className="text-xs font-medium text-st-subtle hover:text-st-ink">
+          Poner precio o cobrar
+        </Link>
+      </div>
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <div className="flex items-center gap-2">
+          {debts.unpriced < debts.count ? (
+            <span className="mr-auto text-[26px] font-semibold leading-none tabular-nums text-st-ink">{formatPesos(debts.totalCents)}</span>
+          ) : null}
+          {debts.unpriced ? <StudioBadge tone="warning">{debts.unpriced} sin precio</StudioBadge> : null}
+        </div>
+        <ul className="flex flex-col gap-1.5">
+          {debts.latest.map((debt) => (
+            <li key={debt.id} className="flex items-center gap-2 text-xs">
+              <span className="min-w-0 flex-1 truncate text-st-text">{debt.text}</span>
+              <span className="font-st-mono tabular-nums text-st-subtle">{debt.amountCents === null ? "Sin precio" : formatPesos(debt.amountCents)}</span>
+            </li>
+          ))}
+        </ul>
+        {debts.count > debts.latest.length ? (
+          <span className="text-[11px] text-st-subtle">Y {debts.count - debts.latest.length} más</span>
+        ) : null}
+      </div>
+    </StudioCard>
   );
 }
 

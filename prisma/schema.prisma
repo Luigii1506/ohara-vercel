@@ -2701,6 +2701,33 @@ model CardTransferItem {
   @@index([transferId])
 }
 
+/// Deudas (dueño 2026-12-30, lib/debts): lo que alguien escribe con «!debo …» en el chat, y el precio que le pone el
+/// dueño en Studio → Pedidos → Deudas. Una fila por mensaje; nada se borra (PAID / DISCARDED).
+model CustomerDebt {
+  id          Int       @id @default(autoincrement())
+  /// Cliente vigente: al unir clientes se cambia (lib/customers), igual que los Berries.
+  customerId  Int
+  /// Cuenta con la que lo escribió (ps:<viewerKey> | tt:<userId>): si la cuenta se separa, su deuda se va con ella.
+  identityKey String
+  /// Lo que escribió después de «!debo».
+  text        String
+  /// Precio en centavos de peso; null = todavía sin precio.
+  amountCents Int?
+  /// OPEN | PAID | DISCARDED
+  status      String    @default("OPEN")
+  liveId      String?
+  /// Mensaje del chat que la creó (no se repite si la extensión reenvía).
+  externalId  String?   @unique
+  /// Cuándo se marcó pagada o descartada.
+  closedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([customerId, status])
+  @@index([status, id])
+  @@index([identityKey])
+}
+
 /// Historial de órdenes de Palmstreet (export del Seller Hub: Orders → Export, lib/palmstreet/orderExport.ts).
 /// Solo historial: NO entra a la fila del live, Mystery ni Pedidos (eso es LiveStreamOrder). Una fila por
 /// artículo de la orden. Precio = el de lista del export (en pesos aunque diga USD), no lo cobrado.

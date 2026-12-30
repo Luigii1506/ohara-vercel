@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Crown, Gamepad2, Pin, Plus, Shuffle, Users, X } from "lucide-react";
+import { ArrowLeft, Check, Pin, Plus, Shuffle, X } from "lucide-react";
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { MesaRules, PrizeField, PrizeView, type Rules } from "@/components/juegos/studio/MesaRules";
-import { BossMark, GamePick, Group, SizePick } from "@/components/juegos/studio/parts";
+import { BossMark, GamePick, Group, HOST_HINT, SizePick, WayIcon } from "@/components/juegos/studio/parts";
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { errorText } from "@/components/juegos/studio/shared";
@@ -13,7 +13,7 @@ import { canSwap, findSpot, gameName, keyOf, moves, roomIn, seatName, spotName, 
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
-import { GAMES, TEAMS, isBossGame, type GameKey } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isTableGame, type GameKey } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -154,8 +154,8 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
       {waysIn(spot).length ? (
         <div className="flex flex-wrap gap-2">
           {waysIn(spot).map(({ label, corre }) => (
-            <StudioButton key={label} size="lg" className="h-12 min-w-40 flex-1" disabled={busy} title="Sin gastar ficha ni ganar Berries" onClick={() => void join(spot, corre)}>
-              {corre ? <Users className="h-4 w-4" /> : isBossGame(spot.game) ? <Crown className="h-4 w-4" /> : <Gamepad2 className="h-4 w-4" />} {label}
+            <StudioButton key={label} size="lg" className="h-12 min-w-40 flex-1" disabled={busy} title={HOST_HINT} onClick={() => void join(spot, corre)}>
+              <WayIcon game={spot.game} corre={corre} className="h-4 w-4" /> {label}
             </StudioButton>
           ))}
         </div>
@@ -259,7 +259,8 @@ function HowItPlays({ spot, rules, busy, onGame, onPrize, onDropPrize, change }:
       </Group>
       <SizePick game={game} value={size} onChange={(next) => put({ size: next })} />
       <MesaRules game={game} size={size} level={level} own={own} rules={rules} free={spot.free} disabled={busy} onChange={put}>
-        <PrizeField game={game} prizes={spot.prizes} busy={busy} onAdd={onPrize} onDrop={onDropPrize} />
+        {/* Si es de una persona y la juega el dueño, no hay a quién darle premio. */}
+        {!spot.prizes.length && !isTableGame(game) && spot.people.some((p) => p.host) ? null : <PrizeField game={game} prizes={spot.prizes} busy={busy} onAdd={onPrize} onDrop={onDropPrize} />}
       </MesaRules>
     </>
   );

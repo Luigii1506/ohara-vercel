@@ -15,7 +15,7 @@
 //   s.sac = { a: quién, b: a quién, v: animación, t0, at, end, vivos: [lugares que se quedan], fin }
 //   s.muertes = [[quién, a quién, a qué hora], …] todos los de la partida (`sac` solo es el último). No sale a los teléfonos: al terminar la sala se lo
 //     manda a Ohara (`sacrificios`), que lleva el récord (lib/chests/sacrifices.ts).
-export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10, ESPERA_DE = { domino: 5, puente: 5 }, DE_UN_TOQUE = ["cuerda"];
+export const DURA = 5600, ANIMACIONES = 3, ESPERA = 10, ESPERA_DE = { domino: 5, puente: 5, impel: 5 }, DE_UN_TOQUE = ["cuerda"];
 /** Lo que eligió el dueño, en ms (null = este juego no lo tiene). */
 const esperaDe = (key, sac) => (sac?.on === false ? null : Math.round(1000 * Math.min(60, Math.max(1, Number(sac?.sec) || ESPERA_DE[key] || ESPERA))));
 

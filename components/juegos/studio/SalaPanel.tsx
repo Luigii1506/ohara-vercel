@@ -3,19 +3,19 @@
 import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowUp, Check, ChevronDown, Crown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, Users, X, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Crown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, X, Zap } from "lucide-react";
 import { GameFrame } from "@/components/juegos/envivo/GameFrame";
 import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
-import { BossMark } from "@/components/juegos/studio/parts";
+import { BossMark, HOST_HINT, WayIcon } from "@/components/juegos/studio/parts";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
 import { ResultsDrawer, showResults } from "@/components/juegos/studio/ResultsDrawer";
 import { LEVELS, chestApi, errorText, fichasLabel, score } from "@/components/juegos/studio/shared";
-import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, waysIn, type Spot, type SpotPerson } from "@/components/juegos/studio/spots";
+import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, waysIn, type Spot, type SpotPerson, type Way } from "@/components/juegos/studio/spots";
 import { hostSeat } from "@/components/juegos/studio/useHostGame";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
@@ -127,7 +127,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
           <Heading title="Siguen" note="Arrastra a alguien para pasarlo de mesa" />
           <ul className="divide-y divide-st-border-soft">
             {rest.map((s) => (
-              <MesaRow key={`${s.ref}-${s.number}`} spot={s} rules={board.rules} busy={busy} onOpen={(view) => open(s, view)} onPerson={setPerson} onKick={(p) => void moves(sala).kick(p, s)} onDrop={() => void moves(sala).drop(s)}>
+              <MesaRow key={`${s.ref}-${s.number}`} spot={s} rules={board.rules} busy={busy} onOpen={(view) => open(s, view)} onPerson={setPerson} onKick={(p) => void moves(sala).kick(p, s)} onJoin={(corre) => void moves(sala).join(s, corre)} onDrop={() => void moves(sala).drop(s)}>
                 {s.kind === "next" ? (
                   <StudioButton size="sm" className="grow" aria-label={`Que siga la Mesa ${s.number}`} disabled={busy} onClick={() => void act({ op: "mesa_first", id: s.ref })}>
                     <ArrowUp className="h-3.5 w-3.5" /> Que siga
@@ -339,7 +339,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             {seat.team !== null && seat.team !== table.seats[i - 1]?.team ? <li className={cn("px-1 text-xs font-medium text-st-subtle", i > 0 && "pt-1.5")}>{TEAMS[seat.team].name.es}</li> : null}
             <SeatRow game={table.game} seat={seat} spot={spot} color={mesa ? seatColor(seat) : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)} onBoss={() => spot && seat.customerId !== null && void moves(sala).boss({ customerId: seat.customerId, name: seat.name }, spot)}>
               {playing ? (
-                <span className={cn("shrink-0 text-xs", seat.ready ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready ? (mesa ? "En juego" : score(table.game, seat.score)) : seat.host ? "Te saliste" : "Se salió"}</span>
+                <span className={cn("shrink-0 text-xs", seat.ready || (seat.host && !mesa) ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready || (seat.host && !mesa) ? (mesa ? "En juego" : score(table.game, seat.score)) : seat.host ? "Te saliste" : "Se salió"}</span>
               ) : (
                 <span className={cn("flex shrink-0 items-center gap-1 text-xs font-medium", seat.ready || seat.host ? "text-st-ok-ink" : seat.away || seat.inside ? "text-st-warn-ink" : "text-st-subtle")}>
                   {seat.ready ? <Check className="h-4 w-4" aria-hidden /> : null}
@@ -394,7 +394,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             <Play className="h-5 w-5 fill-current" /> {mine.starting ? "Abriendo tu juego…" : mesa && ready >= min && ready < table.seats.length ? `Empezar con ${ready}` : me && !me.ready ? "Empezar y jugar" : "Empezar"}
           </StudioButton>
         )}
-        {me && !inside && (playing || me.ready) ? (
+        {me && !inside && (playing || (mesa && me.ready)) ? (
           <StudioButton size="lg" className="h-12 w-full" disabled={busy} onClick={() => mine.open(table)}>
             <Gamepad2 className="h-4 w-4" /> {playing && !me.ready ? "Volver a mi juego" : "Jugar aquí"}
           </StudioButton>
@@ -406,10 +406,10 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               <SlidersHorizontal className="h-3.5 w-3.5" /> Cambiar
             </StudioButton>
           ) : null}
-          {spot && isBossGame(spot.game)
+          {spot
             ? waysIn(spot).map(({ label, corre }) => (
-                <StudioButton key={label} size="sm" disabled={busy} title={`${corre ? "Juegas con los demás" : "Tú contra todos"}: sin gastar ficha ni ganar Berries`} onClick={() => void moves(sala).join(spot, corre)}>
-                  {corre ? <Users className="h-3.5 w-3.5" /> : <Crown className="h-3.5 w-3.5" />} {label}
+                <StudioButton key={label} size="sm" disabled={busy} title={HOST_HINT} onClick={() => void moves(sala).join(spot, corre)}>
+                  <WayIcon game={spot.game} corre={corre} className="h-3.5 w-3.5" /> {label}
                 </StudioButton>
               ))
             : null}
@@ -423,7 +423,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               <Eye className="h-3.5 w-3.5" /> Ver
             </a>
           ) : null}
-          {table.prizes.length ? null : (
+          {table.prizes.length || (me && !mesa) ? null : (
             <StudioButton size="sm" variant="ghost" disabled={busy} onClick={onPrize}>
               <Gift className="h-3.5 w-3.5" /> {teams ? "Premio al equipo" : mesa ? "Premio al 1.º" : "Darle un premio"}
             </StudioButton>
@@ -491,7 +491,7 @@ function Result({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sal
   if (gone || !winner) return null;
   const solo = !isTableGame(table.game);
   /** Si ganó el dueño no hay a quién dárselo. */
-  const forWhom = solo || table.seats.some((s) => s.place === 1 && !s.host);
+  const forWhom = solo ? !winner.host : table.seats.some((s) => s.place === 1 && !s.host);
   const odd = table.seats.filter((s) => s.taps === "maquina" || s.taps === "revisar");
   return (
     <div className="flex flex-col gap-1.5">
@@ -499,7 +499,7 @@ function Result({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sal
         <div className="flex items-center gap-2.5">
           <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
           <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
-            <span className={cn("text-[13px] font-semibold text-st-ink", won.length > 1 ? "line-clamp-2" : "truncate")}>{solo ? `@${winner.name}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => (s.host ? "tú" : `@${s.name}`)).join(" y ")}` : winner.host ? "Ganaste tú" : `Ganó @${winner.name}`}</span>
+            <span className={cn("text-[13px] font-semibold text-st-ink", won.length > 1 ? "line-clamp-2" : "truncate")}>{solo ? `${seatName(winner)}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => (s.host ? "tú" : `@${s.name}`)).join(" y ")}` : winner.host ? "Ganaste tú" : `Ganó @${winner.name}`}</span>
             <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, won.length > 1 ? "" : GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : ""].filter(Boolean).join(" · ")}</span>
           </button>
           {table.prizes.length ? <StudioBadge tone="gold">{table.prizes.length > 1 ? `${table.prizes.length} premios` : table.prizes[0].code || table.prizes[0].name}</StudioBadge> : null}
@@ -535,9 +535,11 @@ function Result({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sal
 }
 
 /** Una de las que siguen: su juego y sus lugares. */
-function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, onDrop, children }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onOpen: (view?: "people") => void; onPerson: (id: number) => void; onKick: (p: SpotPerson) => void; onDrop: () => void; children: React.ReactNode }) {
+function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, onJoin, onDrop, children }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onOpen: (view?: "people") => void; onPerson: (id: number) => void; onKick: (p: SpotPerson) => void; onJoin: (corre: boolean) => void; onDrop: () => void; children: React.ReactNode }) {
   const area = useDroppable({ id: `mesa:${spot.ref}`, data: { spot } });
   const left = roomIn(spot);
+  /** Ya sentado, cambiar de lado se hace en «Cambiar». */
+  const ways: Way[] = spot.people.some((p) => p.host) ? [] : waysIn(spot);
   return (
     <li ref={area.setNodeRef} className={cn("flex flex-col gap-2 p-3", area.isOver && OVER)}>
       {/* En la columna angosta los botones pasan abajo: el nombre del juego se lee completo. */}
@@ -566,13 +568,21 @@ function MesaRow({ spot, rules, busy, onOpen, onPerson, onKick, onDrop, children
           <SeatChip key={p.customerId} person={p} spot={spot} busy={busy} onPerson={() => onPerson(p.customerId)} onKick={() => onKick(p)} />
         ))}
         {left ? (
-          <li className={cn(!spot.people.length && "col-span-2")}>
+          <li className={cn(!spot.people.length && ways.length !== 1 && "col-span-2")}>
             <button type="button" onClick={() => onOpen("people")} aria-label={`Agregar persona a la Mesa ${spot.number}`} className={cn("flex h-9 w-full items-center gap-1 whitespace-nowrap rounded-st-sm border border-dashed border-st-border px-1.5 text-xs font-medium text-st-text hover:border-st-subtle/40 hover:bg-st-hover hover:text-st-ink", STUDIO_FOCUS)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden /> {spot.people.length ? "Agregar" : "Agregar persona"}
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden /> {spot.people.length || ways.length === 1 ? "Agregar" : "Agregar persona"}
               <span className="ml-auto text-st-subtle">{left === 1 ? "1 lugar" : `${left} lugares`}</span>
             </button>
           </li>
         ) : null}
+        {ways.map(({ label, corre }) => (
+          <li key={label}>
+            <button type="button" disabled={busy} title={HOST_HINT} onClick={() => onJoin(corre)} className={cn("flex h-9 w-full min-w-0 items-center gap-1.5 rounded-st-sm border border-st-border bg-st-surface px-1.5 text-xs font-medium text-st-ink hover:bg-st-hover disabled:opacity-45", STUDIO_FOCUS)}>
+              <WayIcon game={spot.game} corre={corre} className="h-3.5 w-3.5 shrink-0 text-st-gold-ink" />
+              <span className="truncate">{label}</span>
+            </button>
+          </li>
+        ))}
       </ul>
       {spot.prizes.length ? (
         <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-st-gold-ink">

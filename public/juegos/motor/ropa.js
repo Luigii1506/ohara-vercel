@@ -4,7 +4,7 @@
 //   tipo "codigo" = hecha con código en motor/ropa-codigo.js (sombreros, pelo, collares): no se baja nada.
 //   `malla` + `tono` = una malla de ohara-avatar.glb con otro nombre y otro color (el saco de Sabo es la capa blanca teñida de azul).
 //     `tono: "jugador"` = del color de quien juega (la chaqueta de los samuráis).
-//     `partes` = varias piezas de código, cada una en su hueso (los brazaletes) · `lunares` / `rayas` = la tela lleva círculos o rayas de ese color.
+//     `partes` = varias piezas de código, cada una en su hueso (los brazaletes) · `lunares` / `rayas` / `aros` = la tela lleva círculos, rayas a lo largo o aros de ese color.
 //   tipo "dibujo" = se pinta sobre la cara (cicatrices, maquillaje, barba): `dibuja(g, on, cara)` con on(x, y) de la cara (−1…1, y hacia arriba).
 // Una ranura lleva UNA pieza a la vez. Lo de los juegos (el malo, los jugadores) y el perfil usan los mismos ids.
 
@@ -262,6 +262,7 @@ export const PIEZAS = [
   { id: "ladron_bulto", ranura: "cadera", es: "Bulto con tesoro", en: "Bundle of treasure", tipo: "codigo", hueso: "chest" },
   // Foxy
   { id: "pelo_foxy", ranura: "pelo", es: "Pelo de zorro", en: "Fox hair", tipo: "codigo", hueso: "head" },
+  { id: "pelo_foxy_box", ranura: "pelo", es: "Pelo de zorro azul", en: "Blue fox hair", tipo: "codigo", hueso: "head" },
   { id: "foxy_nariz", ranura: "nariz", es: "Nariz de Foxy", en: "Foxy's nose", tipo: "codigo", hueso: "head" },
   { id: "foxy_cuello", ranura: "cuello", es: "Cuello de feria", en: "Carnival collar", tipo: "codigo", hueso: "chest" },
   P("foxy_abrigo", "abrigo", "Abrigo rosa mexicano", "Magenta coat", { malla: "garp_capa", tono: "#d8477c" }),
@@ -538,6 +539,67 @@ export const PIEZAS = [
     },
   },
   { id: "sabaody_gorra", ranura: "cabeza", es: "Gorra de Sabaody Park", en: "Sabaody Park cap", tipo: "codigo", hueso: "head" },
+  // Barbablanca y los comandantes de su flota (La bandera de Barbablanca)
+  { id: "barba_bigote", ranura: "nariz", es: "Bigote de media luna", en: "Crescent mustache", tipo: "codigo", hueso: "head" },
+  { id: "barba_panuelo", ranura: "cabeza", es: "Pañoleta negra de capitán", en: "Captain's black bandana", tipo: "codigo", hueso: "head" },
+  { id: "barba_cuello", ranura: "cuello", es: "Cuello de capitán con oro", en: "Captain's collar with gold", tipo: "codigo", hueso: "chest" },
+  P("barba_abrigo", "abrigo", "Abrigo blanco de capitán", "White captain's coat", { malla: "garp_capa", tono: "#dbe5f5" }),
+  P("barba_pantalon", "piernas", "Pantalón claro", "Light pants", { malla: "buggy_pantalon", tono: "#8d8a9c" }),
+  {
+    id: "barba_cara", ranura: "cara", es: "Cejas y arrugas de Barbablanca", en: "Whitebeard's brows and wrinkles", tipo: "dibujo",
+    dibuja(g, on) {
+      const linea = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      for (const s of [-1, 1]) { linea([[s * 0.22, 0.32], [s * 0.42, 0.44], [s * 0.64, 0.42]], ink, 13); linea([[s * 0.22, 0.32], [s * 0.42, 0.44], [s * 0.64, 0.42]], "#f4f1ea", 8); linea([[s * 0.66, 0.12], [s * 0.76, 0.16]], "#c98a6a", 3.4); linea([[s * 0.66, 0.02], [s * 0.76, 0.0]], "#c98a6a", 3.4); }
+    },
+  },
+  { id: "flota_panuelo", ranura: "cabeza", es: "Pañoleta de la flota", en: "Fleet bandana", tipo: "codigo", hueso: "head" },
+  P("flota_capa", "abrigo", "Capa de comandante", "Commander's cape", { malla: "garp_capa", tono: "jugador" }),
+  // Las manos de Buggy: los payasos de su tripulación, cada quien de su color
+  { id: "payaso_gorro", ranura: "cabeza", es: "Gorro de payaso pirata", en: "Pirate clown hat", tipo: "codigo", hueso: "head" },
+  { id: "payaso_pelo", ranura: "pelo", es: "Bolitas de pelo de payaso", en: "Clown hair puffs", tipo: "codigo", hueso: "head" },
+  { id: "payaso_cuello", ranura: "cuello", es: "Cuello de olanes", en: "Ruffled collar", tipo: "codigo", hueso: "chest" },
+  P("payaso_pantalon", "piernas", "Pantalón de rayas de circo", "Circus striped pants", { malla: "buggy_pantalon", tono: "jugador", rayas: "#fff3dc" }),
+  // La jaula de Doflamingo: Doflamingo en coral (OBS borra el rosa) y los soldados de juguete, cada quien de su color
+  { id: "doffy_plumas", ranura: "abrigo", es: "Abrigo de plumas coral", en: "Coral feather coat", tipo: "codigo", hueso: "chest" },
+  { id: "doffy_lentes_naranja", ranura: "nariz", es: "Lentes naranjas de Doflamingo", en: "Doflamingo's orange glasses", tipo: "codigo", hueso: "head" },
+  P("doffy_pantalon_coral", "piernas", "Pantalón coral", "Coral pants", { malla: "garp_pantalon", tono: "#ffb59c" }),
+  { id: "juguete_chaco", ranura: "cabeza", es: "Gorro de soldado de juguete", en: "Toy soldier hat", tipo: "codigo", hueso: "head" },
+  P("juguete_casaca", "abrigo", "Casaca de soldado de juguete", "Toy soldier jacket", { malla: "luffy_chaleco" }),
+  { id: "juguete_bandas", ranura: "cuello", es: "Bandas y charreteras", en: "Belts and epaulettes", tipo: "codigo", hueso: "chest" },
+  { id: "juguete_llave", ranura: "cadera", es: "Llave de cuerda", en: "Wind-up key", tipo: "codigo", hueso: "chest" },
+  // La fuga de Impel Down: Magellan (como en sus cartas OP02-071 y OP16-074) y los presos de rayas (OP16-042), cada quien de su color
+  { id: "pelo_magellan", ranura: "pelo", es: "Pelo negro de Magellan", en: "Magellan's black hair", tipo: "codigo", hueso: "head" },
+  { id: "magellan_gorra", ranura: "cabeza", es: "Gorra de alcaide", en: "Warden's cap", tipo: "codigo", hueso: "head" },
+  { id: "magellan_cuernos", ranura: "orejas", es: "Cuernos y orejas de Magellan", en: "Magellan's horns and ears", tipo: "codigo", hueso: "head" },
+  { id: "magellan_barba", ranura: "nariz", es: "Barba cerrada", en: "Full beard", tipo: "codigo", hueso: "head" },
+  { id: "magellan_cuello", ranura: "cuello", es: "Cuello alto con vuelta roja", en: "High collar with red lining", tipo: "codigo", hueso: "chest" },
+  { id: "magellan_alas", ranura: "cadera", es: "Alas y guantes de Magellan", en: "Magellan's wings and gloves", tipo: "codigo", partes: [{ id: "magellan_ala", hueso: "chest" }, { id: "magellan_guante", hueso: "foreL" }, { id: "magellan_guante_d", hueso: "foreR" }] },
+  P("magellan_abrigo", "abrigo", "Abrigo negro de alcaide", "Warden's black coat", { malla: "garp_capa", tono: "#474250" }),
+  P("magellan_pantalon", "piernas", "Pantalón negro de alcaide", "Warden's black pants", { malla: "buggy_pantalon", tono: "#4b4655" }),
+  {
+    id: "magellan_cara", ranura: "cara", es: "Mirada de Magellan", en: "Magellan's glare", tipo: "dibujo",
+    dibuja(g, on) {
+      const linea = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      for (const s of [-1, 1]) { linea([[s * 0.16, 0.36], [s * 0.4, 0.52], [s * 0.7, 0.6]], ink, 15); linea([[s * 0.24, -0.2], [s * 0.42, -0.27], [s * 0.6, -0.2]], "#8f6a74", 5); linea([[s * 0.72, 0.16], [s * 0.82, 0.2]], "#b98672", 3.4); }
+    },
+  },
+  { id: "preso_gorra", ranura: "cabeza", es: "Gorra de preso", en: "Prisoner's cap", tipo: "codigo", hueso: "head" },
+  P("preso_camisa", "torso", "Camisa de preso", "Prisoner's shirt", { malla: "buggy_camisa", tono: "#fffaf0", aros: "jugador" }),
+  P("preso_pantalon", "piernas", "Pantalón de preso", "Prisoner's pants", { malla: "buggy_pantalon", tono: "#fffaf0", aros: "#2a2632" }),
+  { id: "preso_grilletes", ranura: "cadera", es: "Grilletes rotos", en: "Broken shackles", tipo: "codigo", partes: [{ id: "preso_grillete", hueso: "foreL" }, { id: "preso_grillete_d", hueso: "foreR" }] },
+  // Boxeo pirata: Luffy con afro contra Foxy
+  { id: "luffy_afro", ranura: "pelo", es: "Afro de Luffy", en: "Luffy's afro", tipo: "codigo", hueso: "head" },
+  { id: "box_short", ranura: "piernas", es: "Short de boxeo", en: "Boxing trunks", tipo: "codigo", partes: [{ id: "box_cintura", hueso: "spine" }, { id: "box_piernaL", hueso: "thighL" }, { id: "box_piernaR", hueso: "thighR" }] },
+  { id: "box_botas", ranura: "pies", es: "Botas de boxeo", en: "Boxing boots", tipo: "codigo", partes: [{ id: "box_botaL", hueso: "footL" }, { id: "box_botaR", hueso: "footR" }] },
+  { id: "box_campeon", ranura: "cintura", es: "Cinturón de campeón", en: "Champion belt", tipo: "codigo", hueso: "spine" },
+  // El hielo de Aokiji: el almirante y el gorro de Camel, su pingüino
+  { id: "pelo_aokiji", ranura: "pelo", es: "Pelo chino al cuello", en: "Neck-length curly hair", tipo: "codigo", hueso: "head" },
+  { id: "aokiji_antifaz", ranura: "cabeza", es: "Antifaz para dormir", en: "Sleep mask", tipo: "codigo", hueso: "head" },
+  P("aokiji_camisa", "torso", "Camisa azul marino", "Navy shirt", { malla: "buggy_camisa", tono: "#34548c" }),
+  { id: "aokiji_chaleco", ranura: "cuello", es: "Chaleco blanco y corbata amarilla", en: "White vest and yellow tie", tipo: "codigo", hueso: "chest" },
+  P("aokiji_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#eef4fb" }),
+  { id: "camel_gorro", ranura: "cabeza", es: "Gorro de pingüino", en: "Penguin hat", tipo: "codigo", hueso: "head" },
+  { id: "camel_patas", ranura: "pies", es: "Patas de pingüino", en: "Penguin feet", tipo: "codigo", partes: [{ id: "camel_pataL", hueso: "footL" }, { id: "camel_pataR", hueso: "footR" }] },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -600,6 +662,17 @@ export const TRAJES = {
   infiltrado: { es: "Revolucionario infiltrado", en: "Undercover revolutionary", ropa: ["revo_capucha", "buggy_camisa", "revo_capa", "revo_broche", "garp_cinturon", "zoro_pantalon", "botas_negras"] },
   kizaru: { es: "Kizaru", en: "Kizaru", ropa: ["pelo_kizaru", "kizaru_cara", "kizaru_lentes", "kizaru_camisa", "kizaru_saco", "kizaru_corbata", "kizaru_capa", "kizaru_pantalon", "botas_negras"] },
   visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
+  barbablanca: { es: "Barbablanca", en: "Whitebeard", ropa: ["barba_panuelo", "barba_cara", "barba_bigote", "zoro_cicatriz", "barba_abrigo", "barba_cuello", "discipulo_faja", "barba_pantalon", "botas_negras"] },
+  comandante: { es: "Comandante de Barbablanca", en: "Whitebeard commander", ropa: ["flota_panuelo", "buggy_camisa", "flota_capa", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
+  juguete: { es: "Soldado de juguete", en: "Toy soldier", ropa: ["pelo_pintor", "juguete_chaco", "garp_traje", "juguete_casaca", "juguete_bandas", "garp_cinturon", "garp_pantalon", "botas_negras", "juguete_llave"] },
+  doflamingo_coral: { es: "Doflamingo (coral)", en: "Doflamingo (coral)", ropa: ["pelo_doffy", "doffy_lentes_naranja", "doffy_plumas", "faja_amarilla", "doffy_pantalon_coral", "botas_negras"] },
+  magellan: { es: "Magellan", en: "Magellan", ropa: ["pelo_magellan", "magellan_gorra", "magellan_cuernos", "magellan_cara", "magellan_barba", "garp_traje", "magellan_abrigo", "magellan_cuello", "magellan_alas", "garp_cinturon", "magellan_pantalon", "botas_negras"] },
+  preso: { es: "Preso de Impel Down", en: "Impel Down prisoner", ropa: ["preso_gorra", "preso_camisa", "preso_grilletes", "preso_pantalon", "zapatos_cafes"] },
+  payaso: { es: "Payaso de Buggy", en: "Buggy's clown", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "buggy_camisa", "luffy_chaleco", "payaso_cuello", "faja_amarilla", "payaso_pantalon", "buggy_zapatos"] },
+  luffy_box: { es: "Luffy boxeador", en: "Boxer Luffy", ropa: ["luffy_afro", "luffy_cicatriz", "luffy_chaleco", "box_short", "box_botas", "box_campeon"] },
+  foxy_box: { es: "Foxy boxeador", en: "Boxer Foxy", ropa: ["pelo_foxy_box", "foxy_nariz", "foxy_cara", "foxy_cuello", "box_short", "box_botas", "box_campeon"] },
+  aokiji: { es: "Aokiji", en: "Aokiji", ropa: ["pelo_aokiji", "aokiji_antifaz", "aokiji_camisa", "aokiji_chaleco", "kizaru_capa", "aokiji_pantalon", "botas_negras"] }, // la camisa lisa (color #ffffff)
+  camel: { es: "Pingüino de Aokiji", en: "Aokiji's penguin", ropa: ["camel_gorro", "buggy_camisa", "nieve_abrigo", "nieve_guantes", "garp_pantalon", "camel_patas"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

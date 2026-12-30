@@ -53,7 +53,7 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "kizaru" ? options[game] : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "hielo" || game === "impel" || game === "kizaru" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
   const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
   return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
@@ -364,26 +364,27 @@ export async function saveTaps(id: number, present: string[], registro: unknown)
 
 /** Terminó un juego de una persona: su mesa también. Repetirlo no hace nada. */
 export async function finishSolo(playId: number) {
-  const play = await prisma.chestPlay.findUnique({ where: { id: playId }, select: { id: true, tableId: true, status: true, keys: true, customerId: true } });
+  const play = await prisma.chestPlay.findUnique({ where: { id: playId }, select: { id: true, tableId: true, status: true, keys: true } });
   if (!play?.tableId || play.status !== "DONE") return false;
   const table = await prisma.gameTable.findUnique({ where: { id: play.tableId } });
   if (table?.status !== "PLAYING" || !isSolo(table)) return false;
   const done = await prisma.$transaction(async (tx) => {
     const mine = await tx.gameTable.updateMany({ where: { id: table.id, status: "PLAYING" }, data: { status: "DONE", endedAt: new Date(), seats: json(readSeats(table.seats).map((s) => ({ ...s, score: play.keys }))) } });
-    if (mine.count) await tx.gamePrize.updateMany({ where: { tableId: table.id, status: "HELD" }, data: { status: "WON", playId: play.id, customerId: play.customerId, wonAt: new Date() } });
+    if (mine.count) await givePrizes(tx, table.id);
     return mine.count > 0;
   });
   return done;
 }
 
 /**
- * Los premios de la mesa son del primer lugar. En los de parejas, uno para cada quien: el primero que se puso es del primero de los dos. Si ganó el
+ * Los premios de la mesa son del primer lugar; en un juego de una persona, de quien lo jugó. En los de parejas, uno para cada quien: el primero que se puso es del primero de los dos. Si ganó el
  * dueño, regresan a Premios (en parejas, se los queda su compañero).
  */
 async function givePrizes(tx: Prisma.TransactionClient, tableId: number) {
-  const seats = readSeats((await tx.gameTable.findUniqueOrThrow({ where: { id: tableId }, select: { seats: true } })).seats);
+  const table = await tx.gameTable.findUniqueOrThrow({ where: { id: tableId }, select: { game: true, seats: true } });
+  const seats = readSeats(table.seats);
   const host = seats.find((s) => s.host)?.playId;
-  const winners = (await tx.chestPlay.findMany({ where: { tableId, place: 1, voidedAt: null }, select: { id: true, customerId: true, game: true } })).filter((w) => w.id !== host);
+  const winners = (await tx.chestPlay.findMany({ where: { tableId, voidedAt: null, ...(isSolo(table) ? { status: "DONE" } : { place: 1 }) }, select: { id: true, customerId: true, game: true } })).filter((w) => w.id !== host);
   const [winner] = winners;
   if (winners.length > 1 && isTeamGame(gameOf(winner.game))) {
     const prizes = await tx.gamePrize.findMany({ where: { tableId, status: { in: ["HELD", "WON"] } }, orderBy: { id: "asc" }, select: { id: true, status: true, playId: true } });

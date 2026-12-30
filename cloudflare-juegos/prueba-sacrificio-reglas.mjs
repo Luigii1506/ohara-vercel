@@ -37,7 +37,7 @@ for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "bombas", "pue
 }
 
 // La sala manda solo un pedacito cuando alguien camina (`ligero`): un sacrificio NUNCA, o nadie ve la animación (La carta y Bombazo, dueño 2026-12-30).
-for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete"]) {
+for (const name of ["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete", "bandera", "buggy", "jaula", "hielo", "impel"]) {
   const G = await import(`../public/juegos/${name}/${name}-reglas.js`), R = conSacrificio(G), s = R.create(4, 7, 1e6, { level: 1, lives: 3, mode: "facil", sac: { on: true, sec: 1 } }); let t = 1e6, n = 0; while (!(s.phase === "play" && puede(s, 0, t)) && n++ < 4000) { t += 25; let w; while ((w = R.wakeAt(s)) !== null && w <= t) R.advance(s, w); }
   ok(`${name}: el sacrificio se manda completo`, R.move(s, 0, { x: 1 }, t) && Boolean(R.view(s).sac) && !R.ligero?.(s, 0, { x: 1 }));
 }

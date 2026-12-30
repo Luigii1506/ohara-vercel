@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Crown } from "lucide-react";
+import { Check, Crown, Gamepad2, Users } from "lucide-react";
 import { GAMES, GAME_KEYS, bossName, isBossGame, isTeamGame, sizeLabel, sizesOf, type GameKey } from "@/lib/chests/rules";
 import { STUDIO_FOCUS, StudioChips, StudioIconButton } from "@/components/studio/ui";
 import { cn } from "@/lib/utils";
@@ -77,6 +77,14 @@ export function SizePick({ game, value, onChange }: { game: GameKey; value: numb
     </Group>
   );
 }
+
+/** Cómo entra el dueño: de jefe, contra el jefe o como uno más (`waysIn`). */
+export const WayIcon = ({ game, corre, className }: { game: GameKey; corre: boolean; className?: string }) => {
+  const Icon = corre ? Users : isBossGame(game) ? Crown : Gamepad2;
+  return <Icon className={className} aria-hidden />;
+};
+/** Lo que dicen los botones con los que el dueño se mete a jugar. */
+export const HOST_HINT = "No gastas ficha ni ganas Berries. Tu partida cuenta en el ranking.";
 
 /** Uno contra todos: la corona dice quién es el jefe, y en los demás sirve para dársela. Sin `onPick` ya no se puede cambiar. */
 export function BossMark({ game, boss, who, disabled, onPick }: { game: GameKey; boss: boolean; who: string; disabled?: boolean; onPick?: () => void }) {

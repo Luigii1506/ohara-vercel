@@ -42,6 +42,7 @@ import * as coliseo from "../../public/juegos/coliseo/coliseo-reglas.js";
 import * as espadas from "../../public/juegos/espadas/espadas-reglas.js";
 import * as devuelvela from "../../public/juegos/devuelvela/devuelvela-reglas.js";
 import * as manotas from "../../public/juegos/manotas/manotas-reglas.js";
+import * as boxeo from "../../public/juegos/boxeo/boxeo-reglas.js";
 import * as corte from "../../public/juegos/corte/corte-reglas.js";
 import * as carta from "../../public/juegos/carta/carta-reglas.js";
 import * as mantra from "../../public/juegos/mantra/mantra-reglas.js";
@@ -60,6 +61,11 @@ import * as estampida from "../../public/juegos/estampida/estampida-reglas.js";
 import * as libro from "../../public/juegos/libro/libro-reglas.js";
 import * as castillo from "../../public/juegos/castillo/castillo-reglas.js";
 import * as banquete from "../../public/juegos/banquete/banquete-reglas.js";
+import * as bandera from "../../public/juegos/bandera/bandera-reglas.js";
+import * as buggy from "../../public/juegos/buggy/buggy-reglas.js";
+import * as jaula from "../../public/juegos/jaula/jaula-reglas.js";
+import * as hielo from "../../public/juegos/hielo/hielo-reglas.js";
+import * as impel from "../../public/juegos/impel/impel-reglas.js";
 import * as kizaru from "../../public/juegos/kizaru/kizaru-reglas.js";
 import * as puente from "../../public/juegos/puente/puente-reglas.js";
 import * as imu from "../../public/juegos/imu/imu-reglas.js";
@@ -101,7 +107,7 @@ interface Rules {
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, corte: corte as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, imu: imu as unknown as Rules, kizaru: kizaru as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2», «La luz de Imu» y «Kizaru dispara» van sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), bandera: mesa(bandera), buggy: mesa(buggy), jaula: mesa(jaula), hielo: mesa(hielo), impel: mesa(impel), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, boxeo: boxeo as unknown as Rules, corte: corte as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, imu: imu as unknown as Rules, kizaru: kizaru as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2», «La luz de Imu» y «Kizaru dispara» van sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number; /** Juega una computadora. */ bot?: true };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";

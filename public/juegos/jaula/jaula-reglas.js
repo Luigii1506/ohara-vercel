@@ -1,6 +1,7 @@
 // Reglas de «La jaula de Doflamingo» (dueño 2026-12-30), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
 // Es la mecánica de Achtung, die Kurve! (Curve Fever): nadie puede dejar de caminar y cada quien va dejando un hilo. De 2 a 8, todos contra todos.
-//   · Dos botones: girar a la izquierda y girar a la derecha (se mantienen). Sin tocar nada vas derecho.
+//   · Un solo control, como en slither.io (dueño 2026-12-30: con dos botones de izquierda y derecha se sentía raro): apuntas a un lado y tu personaje da la vuelta hacia allá lo más rápido que puede.
+//     Sin tocar nada sigues derecho.
 //   · Si tocas un hilo (cualquiera, también el tuyo) o la jaula, quedas fuera de esa ronda. Si dos chocan de frente, caen los dos.
 //   · Cada hilo trae un hueco a cada rato, siempre igual (entre dos agujas doradas): por ahí se puede pasar. No hay nada al azar ni poderes.
 //   · La jaula se va cerrando: ninguna ronda dura para siempre.
@@ -9,7 +10,7 @@
 //   · Sacrificio: los dos que vuelan regresan en la ronda siguiente.
 //
 // Todo se cuenta con ENTEROS (1 = una diezmilésima) y en pasitos de `PASO` ms: la sala y cada teléfono sacan exactamente los mismos hilos. Nadie manda su posición: el teléfono manda
-// { q: número, t: hora, g: −1 izquierda | 0 derecho | 1 derecha }. La sala lo forma en `cola` y espera `GRACIA` antes de contarlo. En el estado, el hilo de cada quien son solo sus vueltas
+// { q: número, t: hora, d: hacia dónde apunta (0–719, medios grados) }. La sala lo forma en `cola` y espera `GRACIA` antes de contarlo. En el estado, el hilo de cada quien son solo sus vueltas
 // (`tr`); los puntos por donde pasó se sacan de ahí y viven aparte (`hilos`), con cuadritos para buscar rápido.
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "jaula", MIN = 2, MAX = 8, REGRESAN = true;
@@ -21,7 +22,7 @@ export const CUERPO = 1600, HILO = 1000, TOCA = CUERPO + HILO, CHOCAN = 3000;
 /** Tu propio hilo no cuenta los primeros pasitos (vienes saliendo de él) · cuántos pasitos caminas al empezar sin dejar hilo · cada cuántos pasitos hay hueco. */
 export const PROPIO = 9, ARRANCA = 10, PERIODO = 116;
 /** En cuántos pasitos se cierra la jaula y hasta dónde (en unidades del juego). Es un óvalo: `ALTA` = cuánto más larga que ancha (así llena un teléfono parado). */
-export const ENCOGE = 880, CHICA = 0.95, ALTA = 1.2;
+export const ENCOGE = 900, CHICA = 0.95, ALTA = 1.2;
 /** La entrada: la plaza con el nombre · Doflamingo · una jugada de muestra (y 3, 2, 1). */
 export const TOMAS = { lugar: 2600, doffy: 3600, muestra: 8400 }, INTRO = TOMAS.lugar + TOMAS.doffy + TOMAS.muestra;
 /** Antes de cada ronda (3, 2, 1) · al acabar la ronda · al acabar la partida · después de una pausa. */
@@ -32,22 +33,24 @@ const BORRA = 2400, IZQ = "L", REC = "S", DER = "R";
 
 /** v = cuánto avanza en un pasito · w = cuánto gira en un pasito (medios grados) · hueco = pasitos que mide · cierra = a los cuántos pasitos empieza a cerrarse la jaula. */
 export const NIVEL = {
-  1: { v: 650, w: 8, hueco: 27, cierra: 640 },
-  2: { v: 776, w: 9, hueco: 19, cierra: 480 },
-  3: { v: 924, w: 10, hueco: 15, cierra: 380 },
-  4: { v: 1100, w: 11, hueco: 11, cierra: 280 },
+  1: { v: 650, w: 13, hueco: 27, cierra: 680 },
+  2: { v: 776, w: 15, hueco: 19, cierra: 520 },
+  3: { v: 924, w: 17, hueco: 15, cierra: 400 },
+  4: { v: 1100, w: 20, hueco: 11, cierra: 300 },
 };
 /** Para dónde queda cada rumbo (0 = derecha, 180 = hacia la cámara). Con `v` par nunca cae en medio: sale el mismo entero en todos los aparatos. */
 const TABLA = Object.fromEntries(Object.entries(NIVEL).map(([l, { v }]) => [l, { dx: Int32Array.from({ length: GIROS }, (_, h) => Math.round(Math.cos((h / GIROS) * 2 * Math.PI) * v)), dz: Int32Array.from({ length: GIROS }, (_, h) => Math.round(Math.sin((h / GIROS) * 2 * Math.PI) * v)) }]));
 export const hacia = (h) => { const a = (h / GIROS) * 2 * Math.PI; return { x: Math.cos(a), z: Math.sin(a) }; };
-const rumbo = (x, z) => ((Math.round((Math.atan2(z, x) / (2 * Math.PI)) * GIROS) % GIROS) + GIROS) % GIROS, corta = (n) => Math.round(n * 100) / 100;
+export const rumbo = (x, z) => ((Math.round((Math.atan2(z, x) / (2 * Math.PI)) * GIROS) % GIROS) + GIROS) % GIROS, corta = (n) => Math.round(n * 100) / 100;
+/** Para qué lado da la vuelta en el siguiente pasito quien va hacia `h` y apunta a `d` (null = a ningún lado): por el camino más corto, y derecho cuando ya casi. */
+export const giro = (h, d, w) => { if (d === null || d === undefined) return 0; const x = ((d - h + GIROS * 1.5) % GIROS) - GIROS / 2; return Math.abs(x) * 2 <= w ? 0 : x < 0 ? -1 : 1; };
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** ¿Sigue en la ronda? */
 export const vivo = (p) => p.in && p.out === null;
 export const quedan = (s) => s.players.filter(vivo).length;
-/** Lo ancho de la jaula (la mitad) según cuánta gente juega. */
-export const tamano = (n) => corta(4.9 + ((7.5 - 4.9) * (Math.min(8, Math.max(2, n)) - 2)) / 6);
+/** Lo ancho de la jaula (la mitad) según cuánta gente juega (dueño 2026-12-30: con 6 se sentía muy chica; antes 4.9 a 7.5). */
+export const tamano = (n) => corta(6.4 + ((10.6 - 6.4) * (Math.min(8, Math.max(2, n)) - 2)) / 6);
 /** Qué tan abierta está la jaula en ese pasito (1 = toda). */
 export function abierta(s, n) { if (s.practica) return 1; const e = n - NIVEL[s.level].cierra, c = CHICA / s.r; return e <= 0 ? 1 : 1 - (1 - c) * Math.min(1, e / ENCOGE); }
 /** ¿Trae hilo en ese pasito, o va en el hueco? Los huecos de cada quien van corridos para que no coincidan. */
@@ -58,14 +61,14 @@ export const hora = (s, n) => s.at + n * PASO;
 export const puntos = (lugar, cuantos) => (lugar === 1 ? 3 : lugar >= cuantos ? 0 : Math.max(0, 4 - lugar));
 
 // p = { in, out: a qué hora cayó, lugar, por: de quién era el hilo, score, pts: lo de esta ronda, atrapo: cuántos cayeron en su hilo, ms: cuánto ha aguantado,
-//       n0, x0, z0, h0: dónde y en qué pasito empezó su hilo · x, z, h: dónde va · g: para dónde gira · c: en qué pasito cambió · fin: en cuál se acabó · tr: sus vueltas }
-const nuevo = () => ({ in: true, out: null, lugar: 0, vuelve: false, por: -1, score: 0, pts: 0, atrapo: 0, ms: 0, n0: 0, x0: 0, z0: 0, h0: 0, x: 0, z: 0, h: 0, g: 0, c: 0, fin: null, tr: REC + "0", q: 0 });
+//       n0, x0, z0, h0: dónde y en qué pasito empezó su hilo · x, z, h: dónde va · d: a dónde apunta · g: para dónde gira · c: en qué pasito cambió · fin: en cuál se acabó · tr: sus vueltas }
+const nuevo = () => ({ in: true, out: null, lugar: 0, vuelve: false, por: -1, score: 0, pts: 0, atrapo: 0, ms: 0, n0: 0, x0: 0, z0: 0, h0: 0, x: 0, z: 0, h: 0, d: null, g: 0, c: 0, fin: null, tr: REC + "0", q: 0 });
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, meta = METAS.includes(options?.meta) ? options.meta : META;
   const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, meta, r: tamano(count), ronda: 0, n: 0, wait: 0, latido: 0, tocado: false, sin: 0, gana: -1, duelo: null, extra: 0, cola: [], hechos: [], rng: seed >>> 0, players: Array.from({ length: count }, nuevo) };
   coloca(s); return s;
 }
-const pone = (p, n, x, z, h) => Object.assign(p, { n0: n, x0: Math.round(x), z0: Math.round(z), h0: h, x: Math.round(x), z: Math.round(z), h, g: 0, c: n, fin: null, tr: REC + "0", out: null, lugar: 0, por: -1, pts: 0 });
+const pone = (p, n, x, z, h) => Object.assign(p, { n0: n, x0: Math.round(x), z0: Math.round(z), h0: h, x: Math.round(x), z: Math.round(z), h, d: null, g: 0, c: n, fin: null, tr: REC + "0", out: null, lugar: 0, por: -1, pts: 0 });
 /** Todos en rueda, igual de lejos entre sí, para el mismo lado y un poco hacia adentro; en cada ronda, otro orden y otro giro. */
 function coloca(s) {
   const l = s.players.flatMap((p, i) => (p.in ? [i] : [])), n = l.length, a0 = next(s) * 2 * Math.PI, lado = next(s) < 0.5 ? 1 : -1; for (let i = n - 1; i > 0; i--) { const j = Math.floor(next(s) * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
@@ -77,7 +80,7 @@ function coloca(s) {
 // ---------- Los hilos: por dónde pasó cada quien ----------
 // Se sacan de las vueltas (`tr`) y se guardan aparte del estado. `C` = { de: el estado al que corresponden, n: hasta qué pasito van, p: [{ X, Z, H, G, V }], cuadros, orden, sucio: desde qué pasito
 // cambió el dibujo }. Si llega un estado distinto, solo se rehace desde donde ya no es igual.
-const LADO = 40, CUADRO = 5000, MEDIO = (LADO * CUADRO) / 2, CACHE = new WeakMap();
+const LADO = 56, CUADRO = 5000, MEDIO = (LADO * CUADRO) / 2, CACHE = new WeakMap();
 const cuadro = (x) => Math.max(0, Math.min(LADO - 1, Math.floor((x + MEDIO) / CUADRO)));
 const nuevosHilos = (count) => ({ de: null, n: 0, ronda: -1, sucio: 0, cuadros: Array.from({ length: LADO * LADO }, () => []), orden: [], p: Array.from({ length: count }, () => ({ X: new Int32Array(TOPE + 100), Z: new Int32Array(TOPE + 100), H: new Int16Array(TOPE + 100), G: new Int8Array(TOPE + 100), V: new Uint8Array(TOPE + 100), n0: -1, x0: 0, z0: 0, h0: 0, fin: null })) });
 /** Las vueltas de alguien, en pasitos: [desde, para dónde, desde, para dónde…]. */
@@ -119,7 +122,7 @@ export function afuera(s, n, x, z, mas = 0) { const f = abierta(s, n), a = s.r *
 /** Un pasito: todos caminan a la vez y luego se ve quién tocó qué. Por eso nadie sale perjudicado por su lugar. */
 function pasa(s, C) {
   const c = NIVEL[s.level], T = TABLA[s.level], n = s.n + 1, t = hora(s, n), caen = [], live = s.players.flatMap((p, i) => (vivo(p) ? [i] : []));
-  for (const i of live) { const p = s.players[i], h = C.p[i]; h.G[n] = p.g; p.h = (p.h + p.g * c.w + GIROS) % GIROS; h.H[n] = p.h; p.x += T.dx[p.h]; p.z += T.dz[p.h]; }
+  for (const i of live) { const p = s.players[i], h = C.p[i]; vira(s, p, giro(p.h, p.d, c.w)); h.G[n] = p.g; p.h = (p.h + p.g * c.w + GIROS) % GIROS; h.H[n] = p.h; p.x += T.dx[p.h]; p.z += T.dz[p.h]; }
   for (const i of live) {
     const p = s.players[i]; let j = -2, como = "", m = 0;
     for (const k of live) if (k !== i) { const o = s.players[k], dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz < CHOCAN * CHOCAN && n - Math.max(p.n0, o.n0) > ARRANCA) { j = k; como = "frente"; } }
@@ -137,8 +140,10 @@ function pasa(s, C) {
   if (s.practica) { s.players.forEach((p, i) => { if (p.out !== null && t - p.out > REGRESA) { const a = next(s) * 2 * Math.PI, k = 0.55; pone(p, n, Math.cos(a) * s.r * k * UNO, Math.sin(a) * s.r * ALTA * k * UNO, rumbo(-Math.sin(a), Math.cos(a))); Object.assign(C.p[i], { n0: n, x0: p.x, z0: p.z, h0: p.h, fin: null }); C.p[i].H[n] = p.h; apunta(C, i, n, p.x, p.z, false); C.sucio = Math.min(C.sucio, n - 1); } }); return; }
   if (quedan(s) < 2 || n >= TOPE) s.until = Math.min(s.until, t);
 }
-/** Empieza a girar (o deja de girar). */
-function hace(s, m) { const p = s.players[m.i]; if (!vivo(p)) return; if (m.g !== 0 || p.g !== 0) s.tocado = true; if (p.g === m.g) return; if (p.c === s.n) { p.tr = p.tr.replace(/[LSR][0-9a-z]+$/, (q) => (m.g < 0 ? IZQ : m.g ? DER : REC) + q.slice(1)); } else p.tr += (m.g < 0 ? IZQ : m.g ? DER : REC) + (s.n - p.c).toString(36); p.c = s.n; p.g = m.g; }
+/** Apunta para otro lado. */
+function hace(s, m) { const p = s.players[m.i]; if (!vivo(p)) return; if (m.d !== null) s.tocado = true; p.d = m.d; }
+/** Empieza a girar (o deja de girar): se anota en sus vueltas. */
+function vira(s, p, g) { if (p.g === g) return; const l = g < 0 ? IZQ : g ? DER : REC; if (p.c === s.n) p.tr = p.tr.replace(/[LSR][0-9a-z]+$/, (q) => l + q.slice(1)); else p.tr += l + (s.n - p.c).toString(36); p.c = s.n; p.g = g; }
 /** Avanza el juego hasta esa hora con lo que mandó cada quien. */
 export function cuenta(s, hasta) {
   if (s.phase !== "play") return; let C = null;
@@ -149,16 +154,16 @@ export function forma(s, m) { let k = s.cola.length; while (k > 0 && (s.cola[k -
 /** Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
 export function move(s, seat, data, now) {
   const p = s.players[seat]; if (!p || s.phase !== "play" || !p.in || now < s.wait - 400 || now >= s.until + GRACIA) return false;
-  if (!Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000 || (data.g !== -1 && data.g !== 0 && data.g !== 1)) return false;
+  if (!Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000 || !Number.isInteger(data.d) || data.d < 0 || data.d >= GIROS) return false;
   cuenta(s, now - GRACIA); if (!vivo(p) || s.cola.length > 300) return false;
   const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(hora(s, s.n) + 1, s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > s.until) return false;
-  p.q = data.q; forma(s, { i: seat, q: data.q, t, g: data.g }); return true;
+  p.q = data.q; forma(s, { i: seat, q: data.q, t, d: data.d }); return true;
 }
 /** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. */
 export const ligero = (s, seat, data) => { const m = s.cola.findLast((q) => q.i === seat && q.q === data.q); return m ? { m } : null; };
 
 // ---------- Las fases: intro → (lista → play → fin) × las que hagan falta → over ----------
-export function wakeAt(s) { if (s.over) return null; return s.phase === "play" ? Math.min(s.latido, s.until + GRACIA) : s.until; } // a hora fija: con todos girando no se puede posponer
+export function wakeAt(s) { if (s.over) return null; return s.phase === "play" ? Math.min(s.latido, s.until + GRACIA) : s.until; } // a hora fija: con todos apuntando no se puede posponer
 function lista(s, now) { s.ronda += 1; s.players.forEach((p, i) => { p.in = !s.duelo || s.duelo.includes(i); p.vuelve = false; }); coloca(s); s.phase = "lista"; s.at = now; s.until = now + LISTA; }
 /** Quienes van en primer lugar. */
 export const primeros = (s) => { const top = Math.max(...s.players.map((p) => p.score)); return s.players.flatMap((p, i) => (p.score === top ? [i] : [])); };
@@ -184,7 +189,7 @@ export function advance(s, now) {
 export function resume(s, now, pausedAt) {
   if (s.over) return; const d = Math.max(0, now - pausedAt); if (s.phase !== "play") { s.at += d; s.until += d; return; }
   for (const p of s.players) if (!p.in && p.tr && p.fin === null) p.fin = s.n; // los que volaron: su hilo se queda hasta donde iban
-  cuenta(s, pausedAt); s.cola = []; for (const m of s.players.map((p, i) => ({ i, g: 0 }))) if (vivo(s.players[m.i])) { const t = s.tocado; hace(s, m); s.tocado = t; }
+  cuenta(s, pausedAt); s.cola = []; for (const p of s.players) p.d = null;
   const solo = quedan(s) < 2; s.wait = solo ? now : now + SIGUE; const k = s.wait - hora(s, s.n); for (const p of s.players) if (p.out !== null) p.out += k; for (const h of s.hechos) h.t += k; s.at += k; s.until = solo ? now : s.until + k; s.latido = s.wait + LATIDO;
 }
 /** Si después de un sacrificio queda uno solo, la ronda se acaba; los que volaron regresan en la que sigue. */

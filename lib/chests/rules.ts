@@ -216,7 +216,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   jaula: {
     name: { es: "La jaula de Doflamingo", en: "Doflamingo's Birdcage" },
-    hint: { es: "Nadie puede dejar de caminar y vas dejando un hilo. Dos botones: izquierda y derecha. Si tocas un hilo, también el tuyo, o la jaula, quedas fuera de esa ronda. Cada hilo trae un hueco entre dos agujas doradas: por ahí sí se pasa.", en: "Nobody can stop walking, and you leave a string behind you. Two buttons: left and right. If you touch a string, even your own, or the cage, you're out for that round. Every string has a gap between two golden needles: you can go through there." },
+    hint: { es: "Apunta con el dedo y tu personaje va hacia allá, sin detenerse nunca y dejando un hilo. Si tocas un hilo, también el tuyo, o la jaula, quedas fuera de esa ronda. Cada hilo trae un hueco entre dos agujas doradas: por ahí sí se pasa.", en: "Aim with your finger and your character heads that way, never stopping and leaving a string behind. If you touch a string, even your own, or the cage, you're out for that round. Every string has a gap between two golden needles: you can go through there." },
     goal: { es: "Se juega entre 2 y 8 personas del live en la plaza de Dressrosa, todos contra todos. Ciérrales el paso y aguanta: 3 puntos a quien quede de pie, 2 al segundo y 1 al tercero. La jaula se va cerrando y todos regresan en la siguiente ronda.", en: "2 to 8 people from the live play in Dressrosa's plaza, everyone against everyone. Cut them off and outlast them: 3 points for the last one standing, 2 for second and 1 for third. The cage keeps closing in, and everyone comes back next round." },
     cover: "/juegos/jaula/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
@@ -537,10 +537,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Casi no se ve venir, la pista es la más chica y las luces se apagan a los 17 segundos." },
   ],
   jaula: [
-    { value: 1, label: "Fácil", hint: "Caminan despacio y los huecos de los hilos son grandes. La jaula empieza a cerrarse a los 16 segundos." },
-    { value: 2, label: "Normal", hint: "Da tiempo de pensar por dónde cerrarle el paso a alguien. La jaula se cierra desde los 12 segundos." },
-    { value: 3, label: "Difícil", hint: "Más rápido y con huecos chicos. La jaula se cierra desde los 9 segundos y medio." },
-    { value: 4, label: "Extremo", hint: "Rapidísimo, por los huecos apenas se cabe y la jaula se cierra desde los 7 segundos." },
+    { value: 1, label: "Fácil", hint: "Caminan despacio y los huecos de los hilos son grandes. La jaula empieza a cerrarse a los 17 segundos." },
+    { value: 2, label: "Normal", hint: "Da tiempo de pensar por dónde cerrarle el paso a alguien. La jaula se cierra desde los 13 segundos." },
+    { value: 3, label: "Difícil", hint: "Más rápido y con huecos chicos. La jaula se cierra desde los 10 segundos." },
+    { value: 4, label: "Extremo", hint: "Rapidísimo, por los huecos apenas se cabe y la jaula se cierra desde los 7 segundos y medio." },
   ],
   hielo: [
     { value: 1, label: "Fácil", hint: "El hielo aguanta casi un segundo y el sol sale a los 45 segundos: da tiempo de pensar." },

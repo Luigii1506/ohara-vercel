@@ -464,14 +464,14 @@ export function RulesView({ game }: { game: GameKey }) {
                         key={meta}
                         active={settings.options.jaula.meta === meta}
                         title={`${meta} puntos`}
-                        hint={meta === 6 ? "Rápida: poco más de un minuto." : meta === 9 ? "La normal: de minuto y medio a 2 minutos." : "Larga: de 2 a 3 minutos. Da tiempo de voltear el marcador."}
+                        hint={meta === 6 ? "Rápida: de 1 a 2 minutos." : meta === 9 ? "La normal: de 2 a 3 minutos." : "Larga: de 2 a 4 minutos. Da tiempo de voltear el marcador."}
                         onClick={() => void save({ options: { ...settings.options, jaula: { meta } } })}
                       />
                     ))}
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Juegan de 2 a 8 personas en la plaza de Dressrosa, todos contra todos. Nadie puede dejar de caminar y <b className="font-semibold">cada quien va dejando un hilo</b>. Solo hay dos botones: izquierda y derecha. Quien toque un hilo, también el suyo, o la jaula, queda fuera de esa ronda.
+                    Juegan de 2 a 8 personas en la plaza de Dressrosa, todos contra todos. Nadie puede dejar de caminar y <b className="font-semibold">cada quien va dejando un hilo</b>. Se maneja como slither.io: apuntas con el dedo (o el ratón) y tu personaje va hacia allá. Quien toque un hilo, también el suyo, o la jaula, queda fuera de esa ronda.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos al último de pie, 2 al segundo y 1 al tercero</b>; el último lugar no gana nada. No hay nada al azar: gana quien maneja mejor y sabe cerrarles el paso a los demás. <b className="font-semibold text-st-text">Para comentar:</b> el letrero dice en el hilo de quién cayó cada uno; por los huecos entre dos agujas doradas sí se puede pasar; y cuando la jaula se empieza a cerrar, ya no hay dónde esconderse.

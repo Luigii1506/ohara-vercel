@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `bandera` | `buggy` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `bandera` | `buggy` | `impel` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · bandera = Barbablanca · buggy = Buggy · imu = Imu · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · bandera = Barbablanca · buggy = Buggy · impel = Magellan · imu = Imu · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -864,12 +864,12 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
-  segundos se prende (por defecto sí, a los 10; Dominó a los 5, máx. 9; el puente también a los 5). Viaja a la sala como `options.sac` y a la prueba como
+  segundos se prende (por defecto sí, a los 10; Dominó a los 5, máx. 9; el puente y La fuga de Impel Down también a los 5). Viaja a la sala como `options.sac` y a la prueba como
   `&k=` (0 = sin kamikaze). Tu Ohara chan se enciende, el destino escoge a un rival AL AZAR, lo abraza, salen volando (una de 3 formas: cohete, remolino o
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
-  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark, Davy Back, La foto de SE BUSCA, La trampa de colores, La plaga de Queen, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, La mesa de Luffy, La bandera de Barbablanca y Las manos de Buggy): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark, Davy Back, La foto de SE BUSCA, La trampa de colores, La plaga de Queen, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, La mesa de Luffy, La bandera de Barbablanca, Las manos de Buggy y La fuga de Impel Down): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
     siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos y `tramo` dice de qué quedaron fuera
     («de esta carta», «de este robo»).
   - **Se avisa completo** (dueño 2026-12-30: «la animación sigue sin funcionar» en La carta): la sala manda solo un pedacito cuando alguien camina (`ligero`) y en La
@@ -1670,6 +1670,30 @@ picos, nariz roja), con su color y una manota con cuchillos. Entrada de 14.4 s c
   llegan los demás.
 - Probar: `/juegos/buggy/index.html#prueba=1&d=2&meta=7` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
 
+### 🗼 La fuga de Impel Down (`impel`)
+
+Mesa de **2 a 8** en vivo (dueño 2026-12-30: «quedó pendiente… hay que hacerlo»; es la mecánica de *Ultimate Chicken Horse*, parada como *Leap Day* para el teléfono). En la torre
+de Impel Down, con sus pisos y sus presos asomados, **Ohara chan de Magellan** cuida la salida. Los demás van de presos a rayas con su color. Entrada de 14.8 s con una jugada de muestra (uno llega, al otro lo tumba su trampa).
+
+- **Escoge → Pon → Corre → Puntos** (~40 s por ronda). Salen dos piezas más que personas y es de quien la toque primero (`ESCOGE` 7 s) · todos ponen la suya a la vez (`PON` 18 s; se arrastra, «Girar» y «Poner aquí») · todos corren a la
+  puerta de arriba con **una sola vida**, antes de que los alcance el veneno rojo (`NIVEL.veneno`) · las piezas se quedan: cada ronda es más difícil.
+- **Puntos**: llegar 3 · llegar primero +1 · tu trampa tumbó a alguien +1 por cada uno. **Si llegan TODOS, nadie suma**: es lo que obliga a ponerlo difícil (su secuela lo quitó y se murió); no cambiarlo.
+- **Piezas** (`PIEZAS`): cera de Mr. 3, goma de Luffy (te avienta para arriba) y hielo (resbala) se pisan · navajas, mazo, cañón y lumbre tumban · la bala de Buggy quita UNA pieza de rondas anteriores. Todas van al mismo ritmo (`T`) y solo
+  dependen de la hora: hacen lo mismo para todos. Nadie choca con nadie, así que cada quien corre su propia carrera y el internet de otro no te afecta.
+- **Tres botones: ◀ ▶ y BRINCA** (también flechas / A D y Espacio). Mantener = más alto; pegado a una pared te resbalas y brincas de ella. El brinco perdona (`COYOTE`, `GUARDA`). Sin palanca, a propósito.
+- **Siempre se puede salir**: una pieza solo se acepta con una RUTA que de verdad llegue. La busca el teléfono de quien la pone (`impel-busca.js`, en un Worker; si no se puede, de a poquito en la página) y la sala solo la camina (`sirve`). Si no
+  hay, «Así nadie puede salir. Muévela». Cambiar la física = volver a sacar `SALIDAS` con `prueba-impel.mjs --rutas`.
+- **El marcador ES el resultado.** Empate en primer lugar = corren solo ellos en la misma torre y gana quien llegue antes (si nadie llega, quien subió más). Nunca queda empatado.
+- **Nadie manda su posición**: el teléfono manda `{ q, n, b }` (número, en qué paso de 60 por segundo, qué trae apretado) y `corre()` saca la MISMA cuenta en la sala y en cada teléfono; lo tuyo se ve al instante y a los demás `DEMORA` 180 ms atrás.
+  Con 320 ms de retraso: cero correcciones. Lo que va a salir (`rng`) NUNCA sale en `view`.
+- **Kamikaze** (a los 5 s de correr): los dos que vuelan regresan en la ronda siguiente con sus puntos; uno por ronda, en escena aparte (`reune`). Si queda uno solo, todavía tiene que llegar.
+- Reglas en Studio: Dificultad (`NIVEL`: cuántas trampas salen, qué tan rápido van y cuánto tarda el veneno) y **cuántas rondas** (`options.impel.rondas` 3 · 4 · 5, por defecto 5; con más de 4 personas, 4 como máximo). `MesaOwn.rondas` es el
+  mismo campo que en Kizaru. Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. A 5 rondas dura ~2:45 con computadoras; con gente, de 3 a 4 minutos.
+- La torre se ve completa, sin mover la cámara: los puntos van arriba en el teléfono y a un lado en OBS y la computadora (`forma`, `hueco`). Al correr, en tu teléfono solo sale tu nombre; en OBS y si ya nada más miras, todos.
+- `impel-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-impel.mjs [partidas]`) · `impel.js` = tarjetas, poner, control, gente, cámara, podio · `mundo.js` = torre, celdas, piezas, veneno, mar del final, todo en código · `impel-bot.js` (busca su
+  ruta como cualquiera) · `impel-audio.js`. Trajes `magellan` y `preso` en `motor/ropa.js`. Se practica solo en una torre de muestra mientras llegan los demás.
+- Probar: `/juegos/impel/index.html#prueba=1&d=2&r=5` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = esperando a alguien, `&lag=160`).
+
 ### 🌑 La luz de Imu (`imu`)
 
 **Uno contra todos**, mesa de 3 a 9 en vivo: el dueño contra 2 a 8 seguidores (dueño 2026-12-29: «un juego donde yo pueda chingarme a mis seguidores… que sea muy chistoso cómo salen volando… que yo pueda seleccionar quién será el
@@ -1749,7 +1773,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Barbablanca, comandante de su flota, payaso de Buggy, Luffy boxeador, Foxy boxeador). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Barbablanca, comandante de su flota, payaso de Buggy, Luffy boxeador, Foxy boxeador, Magellan, preso). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

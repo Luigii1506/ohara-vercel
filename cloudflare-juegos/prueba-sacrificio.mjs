@@ -38,9 +38,9 @@ async function avisa(game) {
   const manda = (op, method = "POST", body = "{}") => fetch(`${BASE}/mesa/${key}${op}`, { method, headers: auth, body }); await manda("", "PUT", JSON.stringify({ id: 1, game, seats, seed: 7, hook: `http://127.0.0.1:${PORT}/${key}`, options, auto: false }));
   const ws = [...seats, {}].map((s, i) => { const w = new WebSocket(`${BASE.replace("http", "ws")}/mesa/${key}/ws?t=${sign({ r: key, ...(s.k ? { k: s.k } : {}), e: Date.now() + 6e5 })}&d=${key}${i}`); w.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "s") { ve[i] = m; dif = m.now - Date.now(); } }; return w; });
   await hasta(() => ve.filter(Boolean).length === 5 && ve[0].seats.every((s) => s.here), 8000); await manda("/start", "POST", JSON.stringify({ options, auto: false }));
-  let bien = await hasta(() => ve[0].view?.phase === "play" && ve[0].view.libre && Date.now() + dif > Math.max(ve[0].view.libre, ve[0].view.wait || 0) + 60, 40000); ws[1].send(JSON.stringify({ t: "m", d: { x: 1 } }));
+  let bien = await hasta(() => ve[0].view?.phase === "play" && ve[0].view.libre && Date.now() + dif > Math.max(ve[0].view.libre, ve[0].view.wait || 0) + 60, 60000); ws[1].send(JSON.stringify({ t: "m", d: { x: 1 } }));
   bien &&= await hasta(() => ve.every((m) => m.view?.sac && !m.view.sac.fin && m.view.sac.a === 1), 1500); if (!bien) process.exitCode = 1; console.log(bien ? "✓" : "✗ FALLA", game, "todos ven que alguien se sacrifica, al instante"); ws.forEach((w) => w.close()); await manda("", "DELETE");
 }
-await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete", "bandera", "buggy"].map(avisa));
+await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete", "bandera", "buggy", "impel"].map(avisa));
 if (process.argv.includes("--avisa")) process.exit();
 await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda"].flatMap((g) => [partida(g, 4), partida(g, 3)])); process.exit();

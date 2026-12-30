@@ -572,6 +572,14 @@ export const PIEZAS = [
   { id: "box_short", ranura: "piernas", es: "Short de boxeo", en: "Boxing trunks", tipo: "codigo", partes: [{ id: "box_cintura", hueso: "spine" }, { id: "box_piernaL", hueso: "thighL" }, { id: "box_piernaR", hueso: "thighR" }] },
   { id: "box_botas", ranura: "pies", es: "Botas de boxeo", en: "Boxing boots", tipo: "codigo", partes: [{ id: "box_botaL", hueso: "footL" }, { id: "box_botaR", hueso: "footR" }] },
   { id: "box_campeon", ranura: "cintura", es: "Cinturón de campeón", en: "Champion belt", tipo: "codigo", hueso: "spine" },
+  // El hielo de Aokiji: el almirante y el gorro de Camel, su pingüino
+  { id: "pelo_aokiji", ranura: "pelo", es: "Pelo chino al cuello", en: "Neck-length curly hair", tipo: "codigo", hueso: "head" },
+  { id: "aokiji_antifaz", ranura: "cabeza", es: "Antifaz para dormir", en: "Sleep mask", tipo: "codigo", hueso: "head" },
+  P("aokiji_camisa", "torso", "Camisa azul marino", "Navy shirt", { malla: "buggy_camisa", tono: "#34548c" }),
+  { id: "aokiji_chaleco", ranura: "cuello", es: "Chaleco blanco y corbata amarilla", en: "White vest and yellow tie", tipo: "codigo", hueso: "chest" },
+  P("aokiji_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#eef4fb" }),
+  { id: "camel_gorro", ranura: "cabeza", es: "Gorro de pingüino", en: "Penguin hat", tipo: "codigo", hueso: "head" },
+  { id: "camel_patas", ranura: "pies", es: "Patas de pingüino", en: "Penguin feet", tipo: "codigo", partes: [{ id: "camel_pataL", hueso: "footL" }, { id: "camel_pataR", hueso: "footR" }] },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -641,6 +649,8 @@ export const TRAJES = {
   payaso: { es: "Payaso de Buggy", en: "Buggy's clown", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "buggy_camisa", "luffy_chaleco", "payaso_cuello", "faja_amarilla", "payaso_pantalon", "buggy_zapatos"] },
   luffy_box: { es: "Luffy boxeador", en: "Boxer Luffy", ropa: ["luffy_afro", "luffy_cicatriz", "luffy_chaleco", "box_short", "box_botas", "box_campeon"] },
   foxy_box: { es: "Foxy boxeador", en: "Boxer Foxy", ropa: ["pelo_foxy_box", "foxy_nariz", "foxy_cara", "foxy_cuello", "box_short", "box_botas", "box_campeon"] },
+  aokiji: { es: "Aokiji", en: "Aokiji", ropa: ["pelo_aokiji", "aokiji_antifaz", "aokiji_camisa", "aokiji_chaleco", "kizaru_capa", "aokiji_pantalon", "botas_negras"] }, // la camisa lisa (color #ffffff)
+  camel: { es: "Pingüino de Aokiji", en: "Aokiji's penguin", ropa: ["camel_gorro", "buggy_camisa", "nieve_abrigo", "nieve_guantes", "garp_pantalon", "camel_patas"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

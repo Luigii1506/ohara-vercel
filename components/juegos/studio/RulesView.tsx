@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -391,6 +391,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Gana la ronda el último de pie.</b> Quien cae mira desde el río y regresa en la siguiente ronda, también los del kamikaze. <b className="font-semibold text-st-text">Si tardan más de 30 segundos:</b> empieza la estampida final, que se va cerrando hasta que solo queda uno. <b className="font-semibold text-st-text">Si caen juntos:</b> gana la ronda quien estaba más lejos de la orilla.
+                  </p>
+                </>
+              ) : game === "bandera" ? (
+                <>
+                  <Choice label="¿Con cuántos segundos se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {FLAG_SECONDS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.bandera.meta === meta}
+                        title={`${meta} segundos`}
+                        hint={meta === 15 ? "Rápida: de medio minuto a 2 minutos, según cuántos jueguen." : meta === 20 ? "La normal: de medio minuto a 2 minutos y medio." : "Larga: de 1 a 4 minutos. Da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, bandera: { meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la plaza de Marineford, con la bahía congelada. Barbablanca avienta su bandera al centro y <b className="font-semibold">cada segundo que alguien la trae es un punto</b>. Si le pegan, la suelta y es de quien la agarre primero; a quien se la tiraron le toca esperar un momento. Quien la trae corre un poco más lento, pero puede barrer a todos los de enfrente con un banderazo. Cerca de la orilla, un golpe te manda al agua helada.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana el primero que junte los segundos:</b> el número que se ve es el que cuenta. <b className="font-semibold text-st-text">Para comentar:</b> cuando a alguien le faltan 5, el letrero les avisa a todos; y al final se dice quién pegó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> del agua se regresa en 2 segundos y del kamikaze, en unos cuantos. <b className="font-semibold text-st-text">Si se tardan mucho:</b> a 20 segundos el tope son 3 minutos y gana quien lleve más; si van iguales, siguen hasta que uno se adelante.
                   </p>
                 </>
               ) : game === "bombas" ? (

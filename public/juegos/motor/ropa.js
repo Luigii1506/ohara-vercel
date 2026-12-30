@@ -538,6 +538,21 @@ export const PIEZAS = [
     },
   },
   { id: "sabaody_gorra", ranura: "cabeza", es: "Gorra de Sabaody Park", en: "Sabaody Park cap", tipo: "codigo", hueso: "head" },
+  // Barbablanca y los comandantes de su flota (La bandera de Barbablanca)
+  { id: "barba_bigote", ranura: "nariz", es: "Bigote de media luna", en: "Crescent mustache", tipo: "codigo", hueso: "head" },
+  { id: "barba_panuelo", ranura: "cabeza", es: "Pañoleta negra de capitán", en: "Captain's black bandana", tipo: "codigo", hueso: "head" },
+  { id: "barba_cuello", ranura: "cuello", es: "Cuello de capitán con oro", en: "Captain's collar with gold", tipo: "codigo", hueso: "chest" },
+  P("barba_abrigo", "abrigo", "Abrigo blanco de capitán", "White captain's coat", { malla: "garp_capa", tono: "#dbe5f5" }),
+  P("barba_pantalon", "piernas", "Pantalón claro", "Light pants", { malla: "buggy_pantalon", tono: "#8d8a9c" }),
+  {
+    id: "barba_cara", ranura: "cara", es: "Cejas y arrugas de Barbablanca", en: "Whitebeard's brows and wrinkles", tipo: "dibujo",
+    dibuja(g, on) {
+      const linea = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      for (const s of [-1, 1]) { linea([[s * 0.22, 0.32], [s * 0.42, 0.44], [s * 0.64, 0.42]], ink, 13); linea([[s * 0.22, 0.32], [s * 0.42, 0.44], [s * 0.64, 0.42]], "#f4f1ea", 8); linea([[s * 0.66, 0.12], [s * 0.76, 0.16]], "#c98a6a", 3.4); linea([[s * 0.66, 0.02], [s * 0.76, 0.0]], "#c98a6a", 3.4); }
+    },
+  },
+  { id: "flota_panuelo", ranura: "cabeza", es: "Pañoleta de la flota", en: "Fleet bandana", tipo: "codigo", hueso: "head" },
+  P("flota_capa", "abrigo", "Capa de comandante", "Commander's cape", { malla: "garp_capa", tono: "jugador" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -600,6 +615,8 @@ export const TRAJES = {
   infiltrado: { es: "Revolucionario infiltrado", en: "Undercover revolutionary", ropa: ["revo_capucha", "buggy_camisa", "revo_capa", "revo_broche", "garp_cinturon", "zoro_pantalon", "botas_negras"] },
   kizaru: { es: "Kizaru", en: "Kizaru", ropa: ["pelo_kizaru", "kizaru_cara", "kizaru_lentes", "kizaru_camisa", "kizaru_saco", "kizaru_corbata", "kizaru_capa", "kizaru_pantalon", "botas_negras"] },
   visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
+  barbablanca: { es: "Barbablanca", en: "Whitebeard", ropa: ["barba_panuelo", "barba_cara", "barba_bigote", "zoro_cicatriz", "barba_abrigo", "barba_cuello", "discipulo_faja", "barba_pantalon", "botas_negras"] },
+  comandante: { es: "Comandante de Barbablanca", en: "Whitebeard commander", ropa: ["flota_panuelo", "buggy_camisa", "flota_capa", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

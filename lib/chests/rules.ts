@@ -858,7 +858,10 @@ export type MesaOwn = {
   berries?: number[];
   /** Solo en la sala privada: su partida también sale en OBS. */
   obs?: true;
-  /** Uno contra todos, en una mesa de la lista: aquí juega el dueño (su cliente) y es el jefe. La fila llena los demás lugares. */
+  /**
+   * En una mesa de la lista: aquí juega el dueño (su cliente) y la fila llena los demás lugares. Vale para esa vuelta; en los de uno contra todos se
+   * queda para siempre, y es el jefe.
+   */
   yo?: number;
   /** …o juega contra el jefe, con los demás: el jefe es el primero de la fila. */
   corro?: true;
@@ -938,9 +941,9 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     lado: hasLado(game) && typeof r.lado === "boolean" ? r.lado : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
     obs: r.obs === true ? true : undefined,
-    yo: isBossGame(game) && Number.isInteger(r.yo) && (r.yo as number) > 0 ? (r.yo as number) : undefined,
+    yo: Number.isInteger(r.yo) && (r.yo as number) > 0 ? (r.yo as number) : undefined,
   };
-  if (own.yo && r.corro === true) own.corro = true;
+  if (own.yo && isBossGame(game) && r.corro === true) own.corro = true;
   return Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)) as MesaOwn;
 }
 /** Cómo se juega en esa mesa: las reglas de siempre con lo suyo encima. */

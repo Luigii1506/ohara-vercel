@@ -5,7 +5,7 @@ import { ArrowLeft, Crown, Gamepad2, Megaphone, Plus, X, Zap } from "lucide-reac
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
 import { MesaRules, PrizeField, PrizeView, type Prize, type Rules } from "@/components/juegos/studio/MesaRules";
-import { GamePick, Group, SizePick, Switch, kindLabel } from "@/components/juegos/studio/parts";
+import { GamePick, Group, HOST_HINT, SizePick, Switch, kindLabel } from "@/components/juegos/studio/parts";
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
 import { errorText } from "@/components/juegos/studio/shared";
 import { rulesLine } from "@/components/juegos/studio/spots";
@@ -73,12 +73,14 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
   const sizes = sizesOf(game);
   const [min, max] = [sizes[0], sizes.at(-1)!];
   const table = isTableGame(game);
-  const me = table && play;
+  const me = play;
   const mine = me ? 1 : 0;
   const isMe = (p: Pick) => me && p.customerId !== null && p.customerId === myself?.customerId;
   const chosen = picked.filter((p) => !isMe(p));
   const total = chosen.length + mine;
-  const pick = how === "pick";
+  /** Un juego de una persona, y lo juega el dueño. */
+  const alone = me && max === 1;
+  const pick = alone || how === "pick";
   const bossy = isBossGame(game);
   /** El dueño juega con los demás, contra el jefe (dueño 2026-12-29: «ser el jugador y no Imu»). */
   const against = bossy && me && side === "contra";
@@ -90,24 +92,27 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
     if (next !== game) setRules(FRESH);
     setGame(next);
     setSize(top);
-    setPicked((now) => now.slice(0, top - (isTableGame(next) && play ? 1 : 0)));
+    setPicked((now) => now.slice(0, top - (play ? 1 : 0)));
     setView("setup");
   };
   const join = (on: boolean) => {
     setPlay(on);
     if (on) setPicked((now) => now.filter((p) => p.customerId === null || p.customerId !== myself?.customerId).slice(0, max - 1));
   };
-  const toggle = (p: Pick) => setPicked(chosen.some((x) => x.key === p.key) ? chosen.filter((x) => x.key !== p.key) : max === 1 ? [p] : total < max ? [...chosen, p] : chosen);
+  const toggle = (p: Pick) => {
+    if (max === 1) setPlay(false);
+    setPicked(chosen.some((x) => x.key === p.key) ? chosen.filter((x) => x.key !== p.key) : max === 1 ? [p] : total < max ? [...chosen, p] : chosen);
+  };
 
   const listed = (found ?? [...chosen.filter((p) => !line.some((l) => l.key === p.key)), ...line]).filter((p) => !isMe(p));
   const missing = min - total;
-  const wait = !pick ? null : !chosen.length ? (me ? "Elige con quién juegas" : max === 1 ? "Elige a alguien" : max === 2 ? "Elige a 2 personas" : `Elige de ${min} a ${max}`) : missing > 0 ? (missing === 1 ? "Falta 1 persona" : `Faltan ${missing} personas`) : null;
+  const wait = !pick || alone ? null : !chosen.length ? (me ? "Elige con quién juegas" : max === 1 ? "Elige a alguien" : max === 2 ? "Elige a 2 personas" : `Elige de ${min} a ${max}`) : missing > 0 ? (missing === 1 ? "Falta 1 persona" : `Faltan ${missing} personas`) : null;
 
   const go = async () => {
     setSaving(true);
     try {
       const ids = pick ? await Promise.all(chosen.map((p) => p.customerId ?? ensurePerson({ key: p.key, customerId: null, name: p.name }))) : [];
-      const done = await act({ op: "quick", game, ...rules, free: !spend, prizes: prizes.map((p) => p.id), ...(me ? { me, corro: against, key: phoneKey() } : {}), ...(pick ? { people: ids } : { size }), ...(boss && boss !== "yo" ? { boss: ids[chosen.findIndex((p) => p.key === boss)] } : {}) });
+      const done = await act({ op: "quick", game, ...rules, free: !spend, prizes: alone ? [] : prizes.map((p) => p.id), ...(me ? { me, corro: against, key: phoneKey() } : {}), ...(pick ? { people: ids } : { size }), ...(boss && boss !== "yo" ? { boss: ids[chosen.findIndex((p) => p.key === boss)] } : {}) });
       if (done) onClose();
     } catch (e) {
       setError(errorText(e));
@@ -165,7 +170,7 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
             <span className="flex min-w-0 flex-1 flex-col text-[13px]">
               <span className="truncate font-medium text-st-ink">{names.length ? sentence(names) : "Todavía nadie"}</span>
-              <span className="truncate text-st-subtle">{board ? [rulesLine({ game, ...rules }, board.rules), spend ? "gasta ficha" : "regalo", prizes.length ? (prizes.length === 1 ? "con premio" : `${prizes.length} premios`) : ""].filter(Boolean).join(" · ") : ""}</span>
+              <span className="truncate text-st-subtle">{board ? [rulesLine({ game, ...rules }, board.rules), alone ? "sin gastar ficha" : spend ? "gasta ficha" : "regalo", prizes.length && !alone ? (prizes.length === 1 ? "con premio" : `${prizes.length} premios`) : ""].filter(Boolean).join(" · ") : ""}</span>
             </span>
             <StudioButton variant="primary" size="lg" className="h-12 w-full text-base md:w-64" disabled={busy || saving || wait !== null} onClick={() => void go()}>
               {wait ? null : pick ? <Zap className="h-5 w-5" /> : <Megaphone className="h-5 w-5" />}
@@ -178,38 +183,38 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
       <div className="grid border-t border-st-border-soft md:h-full md:min-h-0 md:grid-cols-2">
         <Side title="¿Quién juega?" note={pick ? (max > 1 ? `${total} de ${max}` : "") : ""}>
           <Seats game={game} seats={seats} size={pick ? max : size} fast={!pick} />
-          {table ? (
-            <div className="flex flex-col gap-3 rounded-st-md border border-st-border bg-st-surface px-3.5 py-3">
-              <Switch label="Yo también juego" hint={play ? "Tu juego se abre aquí al tocar «Empezar». No gastas ficha ni ganas Berries." : "Solo lo ves y lo comentas."} checked={play} onChange={join} />
-              {bossy && me ? (
-                <StudioSegmented
-                  fullWidth
-                  value={side}
-                  onChange={setSide}
-                  options={[
-                    { value: "jefe", label: `Yo soy ${bossName(game)}` },
-                    { value: "contra", label: `Contra ${bossName(game)}` },
-                  ]}
-                />
-              ) : null}
-            </div>
-          ) : null}
+          <div className="flex flex-col gap-3 rounded-st-md border border-st-border bg-st-surface px-3.5 py-3">
+            <Switch label={table ? "Yo también juego" : "Lo juego yo"} hint={play ? `Tu juego se abre aquí al tocar «Empezar». ${HOST_HINT}` : "Solo lo ves y lo comentas."} checked={play} onChange={join} />
+            {bossy && me ? (
+              <StudioSegmented
+                fullWidth
+                value={side}
+                onChange={setSide}
+                options={[
+                  { value: "jefe", label: `Yo soy ${bossName(game)}` },
+                  { value: "contra", label: `Contra ${bossName(game)}` },
+                ]}
+              />
+            ) : null}
+          </div>
           {bossy && (against || !me) ? (
             <Group label={`¿Quién es ${bossName(game)}?`}>
               {pick && chosen.length ? <StudioChips label={`Quién es ${bossName(game)}`} value={boss} onChange={setChief} options={taken.filter((s) => s.key !== "yo").map((s) => ({ value: s.key, label: `@${s.name}` }))} /> : null}
               <p className="text-xs text-st-subtle">{!pick ? "El primero que toque. Lo puedes cambiar antes de empezar." : chosen.length ? "Va contra todos los demás, en todas las rondas." : "Elige abajo a quién le toca."}</p>
             </Group>
           ) : null}
-          <StudioSegmented
-            fullWidth
-            value={how}
-            onChange={setHow}
-            options={[
-              { value: "pick", label: "Tú eliges" },
-              { value: "fast", label: max - mine === 1 ? "El primero que toque" : "Los primeros que toquen" },
-            ]}
-          />
-          {pick ? (
+          {alone ? null : (
+            <StudioSegmented
+              fullWidth
+              value={how}
+              onChange={setHow}
+              options={[
+                { value: "pick", label: "Tú eliges" },
+                { value: "fast", label: max - mine === 1 ? "El primero que toque" : "Los primeros que toquen" },
+              ]}
+            />
+          )}
+          {alone ? null : pick ? (
             <div className="flex flex-col gap-2">
               <StudioSearchInput value={query} onChange={setQuery} placeholder="Buscar @usuario" />
               <ul className="flex flex-col gap-1">
@@ -240,13 +245,13 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
               size={pick ? Math.max(total, min) : size}
               {...rules}
               rules={board.rules}
-              free={!spend}
+              free={!spend || alone}
               extra
               instant
               onChange={(patch) => setRules((now) => ({ ...now, ...patch }))}
-              lead={<Switch label="Gasta su ficha" hint={!spend ? "Es un regalo: no gastan ficha y no da Berries." : pick ? "Ganan Berries. A quien no tenga ficha, le das 1." : "Ganan Berries. Solo entra quien tenga ficha."} checked={spend} onChange={setSpend} />}
+              lead={alone ? null : <Switch label="Gasta su ficha" hint={!spend ? "Es un regalo: no gastan ficha y no da Berries." : pick ? "Ganan Berries. A quien no tenga ficha, le das 1." : "Ganan Berries. Solo entra quien tenga ficha."} checked={spend} onChange={setSpend} />}
             >
-              <PrizeField game={game} prizes={prizes} busy={busy} onAdd={() => setView("prize")} onDrop={(id) => setPrizes((now) => now.filter((p) => p.id !== id))} />
+              {alone ? null : <PrizeField game={game} prizes={prizes} busy={busy} onAdd={() => setView("prize")} onDrop={(id) => setPrizes((now) => now.filter((p) => p.id !== id))} />}
             </MesaRules>
           ) : null}
         </Side>

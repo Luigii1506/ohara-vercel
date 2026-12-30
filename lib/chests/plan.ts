@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { GAME_LEVELS, isGameKey, productKey, readOwn, sizesOf, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { GAME_LEVELS, isBossGame, isGameKey, productKey, readOwn, sizesOf, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 
 /**
  * Lo que el dueño deja listo antes de que entre la gente (dueño 2026-12-27; `ChestGameSettings.sala`): si la sala está abierta y la lista de
@@ -77,7 +77,7 @@ export const addMesa = (raw: { game?: unknown; size?: unknown; level?: unknown }
     if (sala.mesas.length >= MAX_MESAS) throw new ChestError(`Máximo ${MAX_MESAS} mesas en la lista.`);
     return { ...sala, mesas: [...sala.mesas, newMesa(raw)] };
   });
-/** Cambiar cualquier cosa de una mesa. Con otro juego empieza con las reglas de siempre de ese juego; su gente y su premio se quedan. */
+/** Cambiar cualquier cosa de una mesa. Con otro juego empieza con las reglas de siempre de ese juego; su gente (también el dueño, si juega) y su premio se quedan. */
 export type MesaChange = { game?: unknown; size?: unknown; level?: unknown; own?: unknown };
 export const changed = <T extends Pick<PlanMesa, "game" | "size" | "level" | "own">>(m: T, raw: MesaChange): T => {
   const game = isGameKey(raw.game) ? raw.game : m.game;
@@ -87,9 +87,11 @@ export const changed = <T extends Pick<PlanMesa, "game" | "size" | "level" | "ow
     game,
     size: fitSize(game, raw.size ?? (same ? m.size : undefined)),
     level: raw.level === undefined ? (same ? m.level : null) : fitLevel(game, raw.level),
-    own: raw.own === undefined ? (same ? m.own : m.own.manual ? { manual: true } : {}) : readOwn(game, raw.own),
+    own: raw.own === undefined ? (same ? m.own : readOwn(game, { manual: m.own.manual, yo: m.own.yo })) : readOwn(game, raw.own),
   };
 };
+/** Lo que se queda para cuando la mesa se repita. Que juegue el dueño vale para una vuelta (la de `before`), menos en los de uno contra todos. */
+export const nextLap = (game: GameKey, own: MesaOwn, before: MesaOwn = {}): MesaOwn => (isBossGame(game) ? own : readOwn(game, { ...own, yo: before.yo }));
 export const setMesa = (id: unknown, raw: MesaChange) => editMesa(id, (m) => changed(m, raw));
 export const dropMesa = (id: unknown) =>
   changeSala(async (sala, tx) => {

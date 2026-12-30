@@ -504,18 +504,18 @@ export const PIEZAS = [
   { id: "imu_corona", ranura: "cabeza", es: "Corona de Imu", en: "Imu's crown", tipo: "codigo", hueso: "head" },
   { id: "imu_cuello", ranura: "cuello", es: "Cuello alto con oro", en: "High golden collar", tipo: "codigo", hueso: "chest" },
   { id: "imu_tunica", ranura: "piernas", es: "Túnica hasta el piso", en: "Floor-length robe", tipo: "codigo", hueso: "spine" },
-  P("imu_manto", "abrigo", "Manto de Imu", "Imu's mantle", { malla: "garp_capa", tono: "#4a3a80" }),
-  P("imu_camisa", "torso", "Blusa oscura", "Dark top", { malla: "buggy_camisa", tono: "#5a4a8c" }),
+  P("imu_manto", "abrigo", "Manto de Imu", "Imu's mantle", { malla: "garp_capa", tono: "#3f567b" }),
+  P("imu_camisa", "torso", "Blusa oscura", "Dark top", { malla: "buggy_camisa", tono: "#4f6487" }),
   {
     id: "imu_ojos", ranura: "cara", es: "Ojos de anillos", en: "Ringed eyes", tipo: "dibujo",
     dibuja(g, on, cara) {
       const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }, oval = (x, y, rx, ry) => path(Array.from({ length: 41 }, (_, i) => [x + Math.cos((i / 40) * 6.2832) * rx, y + Math.sin((i / 40) * 6.2832) * ry])); g.lineCap = g.lineJoin = "round";
       const ojo = (s) => {
-        oval(s * 0.45, 0.07, 0.2, 0.27); g.fillStyle = "#fff4ea"; g.fill(); g.save(); oval(s * 0.45, 0.07, 0.2, 0.27); g.clip(); for (const [r, c] of [[0.19, "#e8183c"], [0.148, "#ffd9d4"], [0.112, "#e8183c"], [0.074, "#ffd9d4"], [0.044, "#5c0418"]]) { oval(s * 0.44, 0.06, r, r * 1.22); g.fillStyle = c; g.fill(); } path([[s * 0.2, 0.29], [s * 0.45, 0.33], [s * 0.7, 0.31], [s * 0.7, 0.6], [s * 0.2, 0.6]]); g.closePath(); g.fillStyle = "#2b2148"; g.fill(); g.restore();
+        oval(s * 0.45, 0.07, 0.2, 0.27); g.fillStyle = "#fff4ea"; g.fill(); g.save(); oval(s * 0.45, 0.07, 0.2, 0.27); g.clip(); for (const [r, c] of [[0.19, "#e84918"], [0.148, "#ffe7d4"], [0.112, "#e84918"], [0.074, "#ffe7d4"], [0.044, "#5c1904"]]) { oval(s * 0.44, 0.06, r, r * 1.22); g.fillStyle = c; g.fill(); } path([[s * 0.2, 0.29], [s * 0.45, 0.33], [s * 0.7, 0.31], [s * 0.7, 0.6], [s * 0.2, 0.6]]); g.closePath(); g.fillStyle = "#243145"; g.fill(); g.restore();
         path([[s * 0.24, 0.2], [s * 0.34, 0.3], [s * 0.5, 0.33], [s * 0.66, 0.24], [s * 0.76, 0.3]]); g.strokeStyle = ink; g.lineWidth = 11; g.stroke(); path([[s * 0.65, 0.1], [s * 0.76, 0.12]]); g.lineWidth = 6; g.stroke();
       };
       if (cara === "open" || cara === "cat" || cara === "stars") { ojo(-1); ojo(1); } if (cara === "wink") ojo(-1);
-      for (const s of [-1, 1]) { path(cara === "ouch" || cara === "cry" ? [[s * 0.22, 0.52], [s * 0.44, 0.5], [s * 0.64, 0.4]] : [[s * 0.2, 0.42], [s * 0.42, 0.54], [s * 0.68, 0.55]]); g.strokeStyle = "#2b2148"; g.lineWidth = 8; g.stroke(); }
+      for (const s of [-1, 1]) { path(cara === "ouch" || cara === "cry" ? [[s * 0.22, 0.52], [s * 0.44, 0.5], [s * 0.64, 0.4]] : [[s * 0.2, 0.42], [s * 0.42, 0.54], [s * 0.68, 0.55]]); g.strokeStyle = "#243145"; g.lineWidth = 8; g.stroke(); }
       if (cara === "blink") for (const s of [-1, 1]) { path([[s * 0.62, 0.02], [s * 0.74, -0.02]]); g.strokeStyle = ink; g.lineWidth = 7; g.stroke(); }
     },
   },

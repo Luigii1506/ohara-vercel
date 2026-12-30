@@ -1615,6 +1615,8 @@ color. Entrada de 15.9 s con una jugada de muestra (uno saca a otro de un empuj�
   `view`.
 - `imu-reglas.js` (mismo contrato + `para` y `toca`; `cloudflare-juegos/prueba-imu.mjs [partidas] [--sim]`) · `imu.js` = control, gente, cámara, cómo se van, podio · `mundo.js` = Sala del Trono Vacío, escondites, mapa, cielo que se abre, luz, todo
   en código · `imu-bot.js` · `imu-audio.js`. Trajes `imu` e `infiltrado` en `motor/ropa.js`. Se practica solo mientras llegan los demás, también con una sola persona.
+- **Nada morado ni rosa**: el mundo es azul marino, oro y rojo naranja. El fondo de OBS es magenta y su filtro borra esos tonos (en morado se perdía hasta el 18 % de la pantalla). Ojo con las mezclas: luz roja sobre azul también da rosa
+  (por eso el rayo y su luz son dorados). Lo mismo aplica a cualquier juego que salga en el stream.
 - **Otro juego de uno contra todos**: `table.boss: "Nombre"` en `GAMES`; con eso Studio, la Sala, «Invitar a jugar» y OBS ya traen la corona (`isBossGame`, `BossMark`).
 - Probar: `/juegos/imu/index.html#prueba=1&d=2` (tú eres Imu; `&yo=2` = te escondes, `&a=@uno,@dos,…` = de 3 a 9 nombres, el primero es Imu, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
   `&espera=1` = la sala de espera).

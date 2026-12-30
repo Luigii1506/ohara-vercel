@@ -309,6 +309,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana el último que quede en pie;</b> si Imu acaba con todos, gana Imu. <b className="font-semibold text-st-text">Nadie se queda sin jugar:</b> a quien le toca regresa de fantasma, y con un «¡Bu!» por ronda saca del susto a los que quedan: si a esa persona le cae la luz, el fantasma revive. <b className="font-semibold text-st-text">Para comentar:</b> la pantalla de Imu y la del stream se quedan a oscuras mientras se esconden, así nadie le puede soplar.
                   </p>
                 </>
+              ) : game === "kizaru" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Uno es Kizaru contra todos los demás, de 1 a 8. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde. Los demás corren hacia él de sombra en sombra, porque detrás de un refugio la luz no les hace nada, pero los refugios se rompen. A los 3 rayos tiene que recargar (contra 5 o más personas trae de 4 a 6): ese es el momento de correr. Con la barrida se adelantan, o sacan a alguien de su escondite. Dura 90 segundos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Lo derrotan con 5 patadas</b> (con 3 personas corriendo, 4; con 2, 3; con una, 2). El primero que llega le da la patada, él suelta un destello y todos vuelven a la salida. <b className="font-semibold text-st-text">Gana quien dio más patadas;</b> con las mismas, quien llegó primero a ese número. Si Kizaru aguanta los 90 segundos, gana él. <b className="font-semibold text-st-text">Nadie queda fuera:</b> a quien le da la luz sale volando y regresa a la salida. Tumbar a alguien no da puntos: es para quitarlo de adelante.
+                  </p>
+                </>
               ) : game === "libro" ? (
                 <>
                   {start}

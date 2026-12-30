@@ -1,6 +1,6 @@
 import { phoneKey } from "@/components/juegos/useSala";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
-import { GAMES, bossName, countOf, hasLado, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
+import { GAMES, bossName, countOf, hasLado, isBossGame, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
 import type { MesaView, NextMesa, SalaBoard } from "@/lib/chests/sala";
 
 /**
@@ -60,8 +60,13 @@ export const gameName = (game: GameKey) => GAMES[game].name.es;
 /** Con 3 o 4 personas hay varias formas de armar las parejas; con 2, cada quien es un equipo. */
 export const canSwap = (s: Spot) => isTeamGame(s.game) && s.kind !== "next" && s.people.length > 2;
 
-/** El dueño se puede meter a un juego rápido de mesa mientras el juego acepte a uno más (dueño 2026-12-29: «quiero jugar, inclusive los 1 vs 1»). */
-export const canJoin = (s: Spot) => s.kind === "quick" && isTableGame(s.game) && s.people.length < sizesOf(s.game).at(-1)! && !s.people.some((p) => p.host);
+/**
+ * El dueño se puede meter a un juego rápido de mesa mientras el juego acepte a uno más (dueño 2026-12-29: «quiero jugar, inclusive los 1 vs 1») y, en los de
+ * uno contra todos, también a las mesas de la lista: ahí la fila llena los demás lugares.
+ */
+export const canJoin = (s: Spot) => !s.people.some((p) => p.host) && (s.kind === "quick" ? isTableGame(s.game) && s.people.length < sizesOf(s.game).at(-1)! : isBossGame(s.game));
+/** En los de uno contra todos el dueño entra de jefe. */
+export const joinLabel = (s: Spot) => (isBossGame(s.game) ? `Yo soy ${bossName(s.game)}` : "Yo también juego");
 export const seatName = (p: { name: string; host?: boolean }) => (p.host ? "Tú" : `@${p.name}`);
 
 type Who = Pick<SpotPerson, "customerId" | "name">;
@@ -86,8 +91,8 @@ export function moves({ act, board }: Pick<SalaState, "act" | "board">) {
         },
       );
     },
-    /** «Yo también juego»: el dueño toma un lugar libre de ese juego rápido. */
-    join: (spot: Spot) => act({ op: "quick_me", ref: spot.ref, on: true, key: phoneKey() }, { text: "Ya estás en el juego. Entras al tocar «Empezar».", undo: { op: "quick_me", ref: spot.ref, on: false } }),
+    /** «Yo también juego» / «Yo soy Kizaru»: el dueño toma un lugar. En una mesa de la lista vale también cuando se repita. */
+    join: (spot: Spot) => act({ op: "quick_me", ref: spot.ref, on: true, key: phoneKey() }, { text: isBossGame(spot.game) ? `Tú eres ${bossName(spot.game)}, contra todos. Entras al tocar «Empezar».` : "Ya estás en el juego. Entras al tocar «Empezar».", undo: { op: "quick_me", ref: spot.ref, on: false } }),
     /** Quitarla de ESA mesa. */
     kick: (who: Seated, from: Spot) => {
       if (from.people.some((p) => p.host && p.customerId === who.customerId)) return act({ op: "quick_me", ref: from.ref, on: false }, { text: "Ya no juegas. Los demás siguen.", undo: { op: "quick_me", ref: from.ref, on: true, key: phoneKey() } });

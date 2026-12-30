@@ -22,7 +22,7 @@ export function turnTeams<T extends { color: number }>(seats: T[], size: number,
 }
 
 /**
- * Los de uno contra todos («La luz de Imu», dueño 2026-12-29: «donde yo pueda seleccionar quién será»). El jefe es SIEMPRE quien está en el lugar 1; así lo
+ * Los de uno contra todos («La luz de Imu» y «Kizaru dispara», dueño 2026-12-29: «donde yo pueda seleccionar quién será»). El jefe es SIEMPRE quien está en el lugar 1; así lo
  * entienden también las reglas del juego. Cambiar de jefe = cambiar de lugar con él.
  */
 

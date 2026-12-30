@@ -8,11 +8,10 @@ import { guestOnObs, obsOf } from "@/lib/chests/obs";
 import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
 import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isBossGame, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
-import { createTable, personOf, syncSala } from "@/lib/chests/sala";
+import { createTable, guestOf, syncSala } from "@/lib/chests/sala";
 import { cancelTable, dropFree, freePlay, json, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
 import { bossesOf, seatBoss, teamsOf, turnTeams } from "@/lib/chests/teams";
 import { ensureCustomers } from "@/lib/customers";
-import { shortLabelName } from "@/lib/live-stream/orderLabel";
 
 /**
  * La sala privada de un ADMIN (dueño 2026-12-27: «invitar a uno de mis seguidores a jugar aunque no exista el live, que no tenga que ver con las
@@ -46,13 +45,6 @@ export async function meOf(host: Host): Promise<Pick<Who, "id" | "name" | "avata
   return { id: person.customerId, name: person.name, avatarUrl: person.avatarUrl };
 }
 
-/** Quien no tiene usuario del live se ve con su nombre corto: los demás invitados no deben leer su nombre completo. */
-async function guestOf(rawId: unknown) {
-  const person = await personOf(rawId);
-  const live = await prisma.customerIdentity.count({ where: { customerId: person.customerId, OR: [{ key: { startsWith: "ps:" } }, { key: { startsWith: "tt:" } }] } });
-  return live ? person : { ...person, name: shortLabelName(person.name) ?? person.name };
-}
-
 const mine = (host: Host) => ({ mode: GUEST_MODE, mesaId: hostKey(host.userId) });
 async function own(host: Host, id: unknown) {
   const table = await prisma.gameTable.findFirst({ where: { ...mine(host), id: Math.floor(Number(id)) || 0 } });
@@ -61,7 +53,7 @@ async function own(host: Host, id: unknown) {
 }
 
 /** Las reglas que él le puso, sin lo que aquí no existe: no hay fila que la llene ni Berries, y OBS va aparte. */
-const rulesIn = (game: GameKey, raw: unknown): MesaOwn => ({ ...readOwn(game, raw), manual: undefined, berries: undefined, obs: undefined });
+const rulesIn = (game: GameKey, raw: unknown): MesaOwn => ({ ...readOwn(game, raw), manual: undefined, berries: undefined, obs: undefined, yo: undefined });
 
 const botsOf = (table: Pick<GameTable, "seats"> | null) => (table ? readSeats(table.seats).filter((s) => s.bot) : []);
 
@@ -135,7 +127,7 @@ export async function swapGuests(host: Host, id: unknown) {
   const table = await waiting((await own(host, id)).id);
   await reseat(table, turnTeams(readSeats(table.seats), table.size));
 }
-/** «Que sea Imu»: el lugar `place` va contra todos los demás. Puede ser una computadora. */
+/** «Que sea Imu» (o Kizaru): el lugar `place` va contra todos los demás. Puede ser una computadora. */
 export async function bossOfGuests(host: Host, id: unknown, place: unknown) {
   const table = await waiting((await own(host, id)).id);
   await reseat(table, seatBoss(gameOf(table.game), readSeats(table.seats), Number(place)));

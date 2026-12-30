@@ -137,9 +137,9 @@ export const kick = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: h.f
 /** Se unieron dos clientes: lo que estaba a nombre de uno queda a nombre del otro. */
 export async function joinInSala(from: number, into: number) {
   const sala = await readSala();
-  if (![sala.rest, ...sala.mesas.flatMap((m) => [m.fixed, m.out])].some((list) => list.includes(from))) return;
+  if (![sala.rest, ...sala.mesas.flatMap((m) => [m.fixed, m.out, m.own.yo ? [m.own.yo] : []])].some((list) => list.includes(from))) return;
   const swap = (list: number[]) => Array.from(new Set(list.map((id) => (id === from ? into : id))));
-  await changeSala((now) => ({ ...now, rest: swap(now.rest), mesas: now.mesas.map((m) => ({ ...m, fixed: swap(m.fixed), out: swap(m.out) })) }));
+  await changeSala((now) => ({ ...now, rest: swap(now.rest), mesas: now.mesas.map((m) => ({ ...m, fixed: swap(m.fixed), out: swap(m.out), own: m.own.yo === from ? { ...m.own, yo: into } : m.own })) }));
 }
 
 export const setProduct = (name: unknown, on: boolean) =>

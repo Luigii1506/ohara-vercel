@@ -31,14 +31,28 @@ uno se va y regresa, y el resultado se insiste hasta que Ohara contesta. Correrl
 
 Del sacrificio (todos los juegos): `node prueba-sacrificio-reglas.mjs` (solo reglas, sin sala; también juega «a lo loco» con pausas) y
 `node prueba-sacrificio.mjs` (5 juegos a la vez, con 4 y con 3 personas).
+De la sala con todos los juegos a la vez, con computadoras: `node prueba-mesas.mjs [juego,juego…]`; con `REINICIA=40` delante, apaga la sala de golpe a los 40 s y revisa que
+todas sigan y terminen.
 De las computadoras (todos los juegos, partidas completas con el reloj acelerado): `node prueba-computadoras.mjs [juego] [partidas]`.
 Del puente: `node prueba-puente.mjs` (solo reglas, sin sala). De Kaido dormido: `node prueba-kaido.mjs` (igual). De Cacería en Thriller Bark: `node prueba-caceria.mjs` (igual). De Davy Back: `node prueba-saqueo.mjs` (igual). De La foto de SE BUSCA: `node prueba-foto.mjs [partidas]` (igual; tarda, con 150 basta). De Guerra de nieve en Drum: `node prueba-nieve.mjs` (igual). De La mirada de Hancock: `node prueba-hancock.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De La cara de Mr. 2: `node prueba-mueca.mjs` (igual; `--sim`). De La trampa de colores: `node prueba-colores.mjs` (igual). De La plaga: `node prueba-plaga.mjs` (igual). De Las manotas de Robin: `node prueba-manotas.mjs` (igual; `--sim` = cuánto dura y qué tan parejo es). De El corte de Sanji: `node prueba-corte.mjs` (igual). De Las arenas de Crocodile: `node prueba-crocodile.mjs [partidas]` (igual). De El libro de Mont-d'Or: `node prueba-libro.mjs [partidas]` (igual; `--sim` = cuánto dura y qué tan parejo es). De La estampida de los dugongos: `node prueba-estampida.mjs [partidas]` (igual; con 14 basta). De Castillos en Playa Ángel: `node prueba-castillo.mjs [partidas]` (igual; `--sim` = cuánto se construye y cuánto se tira). De La mesa de Luffy: `node prueba-banquete.mjs [partidas]` (igual; `--sim` = más partidas para medir qué tan parejo es). De La luz de Imu: `node prueba-imu.mjs [partidas]` (igual; revisa que a Imu, a OBS y a quien mira nunca les llegue dónde está nadie; `--sim` = cuánto gana Imu y cuánto dura). De Kizaru dispara: `node prueba-kizaru.mjs` (igual; `--sim`).
 
 ## Quién manda
 
 La sala NO empieza sola (a menos que `auto` sea true): Ohara le dice `/start` (con las opciones), `/pause`, `/resume`, `/end` (terminar sin
-ganador) y `/cancel`. En pausa nadie puede jugar y el reloj no corre; una pausa olvidada 2 horas termina la partida. No subas el worker con
-una partida en curso.
+ganador) y `/cancel`. En pausa nadie puede jugar y el reloj no corre; una pausa olvidada 2 horas termina la partida.
+
+## Qué se guarda y cuándo duerme (dueño 2026-12-29)
+
+Mientras se juega, la partida y su reloj viven en la memoria de la sala: cada cosa que se guarda detiene un momento los avisos a los teléfonos y se cobra
+(antes ~470 por partida, ahora ~26). Solo se guarda una foto (`foto` = `{ at, state }`) cada `FOTO_MS` 10 s, y un despertador de respaldo cada
+`RESPALDO_MS` 60 s. **Nunca poner un `storage.put` ni un `setAlarm` en cada jugada o cada paso.** Lo que sí se guarda al momento: entrar, empezar, pausar y terminar.
+
+- **Si Cloudflare reinicia la sala**, sigue desde la última foto como después de una pausa (`volviendo`: espera `VUELVEN_MS` a los teléfonos y sigue con 3, 2, 1):
+  nadie pierde por el corte y se repiten cuando mucho 10 segundos. Por eso el estado es JSON puro y `resume` tiene que aguantar cualquier momento.
+- **Cuando no se juega** (esperando, en pausa, al terminar) la sala duerme con todos conectados y no se cobra: el teléfono manda «p» suelto y Cloudflare lo contesta
+  solo. Un `setTimeout` o `setInterval` olvidado la dejaría despierta.
+- **Subir una versión** con una partida en curso ya no la corta: esa sala sigue con la suya hasta que duerme (`code_update_strategy` en `wrangler.toml`, máximo 30 min;
+  pide wrangler 4: `npm install`). Cloudflare no lo garantiza, así que con el live al aire mejor entre mesas.
 
 Cada lugar está abierto en un teléfono a la vez (`locks`); si en el de antes ya no está, otro puede entrar, también a media partida. Quien ya entró
 (`came`) sigue en la partida aunque se haya salido al empezar; quien no estuvo nunca llega a Ohara con `out` y recupera su ficha. `/free` suelta un lugar.

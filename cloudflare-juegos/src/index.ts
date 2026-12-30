@@ -26,7 +26,12 @@
  *   /vivo/…                  el chat del live y la voz de Ohara para quien está en /juegos o jugando: ver vivo.ts
  *
  * Mensajes: teléfono → { t: "m", d } jugada · { t: "p", c } reloj.   Sala → { t: "s", … } todo lo que se ve ·
- * { t: "v", d } solo el pedacito que cambió (juegos donde la gente camina: `ligero`) · { t: "p", c, s }.
+ * { t: "v", d } solo el pedacito que cambió (juegos donde la gente camina: `ligero`) · { t: "p", c, s }. Un «p» suelto se contesta solo, sin
+ * despertar a la sala: es lo que manda el teléfono mientras no se juega.
+ *
+ * Mientras se juega, la partida vive en la memoria de la sala y su reloj también (dueño 2026-12-29: «lo mejor para tener una mejor experiencia»):
+ * cada cosa que se guarda detiene un momento los avisos a los teléfonos, así que solo se guarda una foto cada 10 segundos. Si Cloudflare reinicia
+ * la sala, sigue desde la última foto como después de una pausa. Cuando nadie juega, la sala duerme con todos conectados.
  */
 import * as dice from "../../public/juegos/dice/dice-reglas.js";
 import * as lluvia from "../../public/juegos/lluvia/lluvia-reglas.js";
@@ -139,6 +144,12 @@ const BLIP_MS = 8000;
 const FORGET_MS = 2 * 3600_000;
 /** Cada cuánto piensan las computadoras. */
 const PIENSA_MS = 16;
+/** Cada cuánto se guarda la partida: es lo más que se repite si la sala se reinicia. */
+const FOTO_MS = 10_000;
+/** Si la sala se reinicia y nadie la busca, un despertador guardado la levanta. */
+const RESPALDO_MS = 60_000;
+/** Después de reiniciarse espera este rato, en pausa, a que se vuelvan a conectar los teléfonos. */
+const VUELVEN_MS = 2500;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const sameText = (a: string, b: string) => {
@@ -308,18 +319,32 @@ export class Mesa {
   private room: Room | null = null;
   private state: any = null;
   private pace = new WeakMap<WebSocket, { at: number; n: number }>();
-  /** A qué hora está puesto el despertador. */
+  /** El reloj de la partida y a qué hora está puesto. */
+  private reloj: ReturnType<typeof setTimeout> | null = null;
   private despierta: number | null = null;
+  /** La próxima foto. */
+  private foto: ReturnType<typeof setTimeout> | null = null;
+  /** La sala se reinició a media partida: está en pausa mientras vuelven los teléfonos. */
+  private volviendo = false;
   /** Cuándo se cerró la última conexión de cada lugar. */
   private gone = new Map<string, number>();
   /** Las computadoras de esta partida y su reloj. */
   private compus: { paso: Paso; reloj: ReturnType<typeof setInterval>; /** Tropezaron: vuelven a pensar a esta hora. */ quietas: number } | null = null;
 
   constructor(private ctx: DurableObjectState, private env: Env) {
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("p", "p"));
     ctx.blockConcurrencyWhile(async () => {
       this.room = (await ctx.storage.get<Room>("room")) ?? null;
-      this.state = (await ctx.storage.get("state")) ?? null;
-      this.despiertaCompus();
+      let foto = await ctx.storage.get<{ at: number; state: unknown }>("foto");
+      // Una mesa guardada antes del 29 de diciembre de 2026: su última jugada, tal cual.
+      const antes = this.room && !foto ? await ctx.storage.get("state") : null;
+      if (antes) foto = { at: Date.now(), state: antes };
+      this.state = foto?.state ?? null;
+      if (!foto || this.room?.status !== "playing" || this.room.pausedAt) return;
+      // A media partida: nadie pierde por lo que pasó mientras. En pausa desde la foto, y sigue con 3, 2, 1.
+      this.volviendo = true;
+      this.room.pausedAt = foto.at;
+      setTimeout(() => void (this.volviendo && this.pause(false)), VUELVEN_MS);
     });
   }
 
@@ -335,7 +360,18 @@ export class Mesa {
     const keys = new Set(this.ctx.getWebSockets().filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN).map(this.keyOf));
     return this.room!.seats.map((s) => s.bot === true || keys.has(s.k));
   }
-  private save = () => this.ctx.storage.put({ room: this.room, state: this.state });
+  private save = () => this.ctx.storage.put({ room: this.volviendo ? { ...this.room, pausedAt: null } : this.room, ...(this.state ? { foto: { at: this.room?.pausedAt ?? Date.now(), state: this.state } } : {}) });
+  /** Mientras se juega, una foto cada 10 segundos. Nadie espera a que se guarde. */
+  private retrata() {
+    this.foto ??= setTimeout(() => {
+      this.foto = null;
+      if (this.room?.status !== "playing" || this.room.pausedAt) return;
+      void this.ctx.storage.put("foto", { at: Date.now(), state: this.state }, { allowUnconfirmed: true });
+      this.retrata();
+    }, FOTO_MS);
+  }
+  /** Cuándo fue la última vez que ese teléfono dijo que sigue ahí. */
+  private seenAt = (ws: WebSocket) => Math.max((ws.deserializeAttachment() as Who | null)?.at ?? 0, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0);
 
   private summary(except?: WebSocket) {
     const room = this.room!;
@@ -353,6 +389,7 @@ export class Mesa {
       stakes: room.stakes,
       auto: room.auto === true,
       pausedAt: room.pausedAt ?? null,
+      duerme: true, // el teléfono puede mandar «p» suelto mientras no se juega
     };
   }
   private tellAll(except?: WebSocket) {
@@ -413,7 +450,7 @@ export class Mesa {
       if (this.compus) this.compus.quietas = now + 500;
     }
     if (todo) this.tellAll();
-    if (todo || camino) void this.schedule(!todo);
+    if (todo || camino) this.schedule();
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -493,7 +530,7 @@ export class Mesa {
     // (mismo día: «quiero tener eso súper blindado»): basta que en el de antes ya no esté abierto. Con su cuenta se pasa de una vez.
     const phone = (new URL(request.url).searchParams.get("d") ?? "").slice(0, 40);
     const holder = k ? this.room.locks?.[k] : undefined;
-    const inUse = sockets.some((ws) => this.keyOf(ws) === k && ws.readyState === WebSocket.OPEN && Date.now() - ((ws.deserializeAttachment() as Who).at ?? 0) < AWAY_MS);
+    const inUse = sockets.some((ws) => this.keyOf(ws) === k && ws.readyState === WebSocket.OPEN && Date.now() - this.seenAt(ws) < AWAY_MS);
     const blip = this.room.status === "playing" && Date.now() - (this.gone.get(k) ?? 0) < BLIP_MS;
     if (holder && holder !== phone && !request.headers.get("x-own") && (inUse || blip)) {
       const no = new WebSocketPair();
@@ -558,7 +595,8 @@ export class Mesa {
       // `lugares` = el lugar que cada quien tenía en la mesa: en los de parejas dice con quién va.
       this.state = this.rules.create(room.seats.length, room.seed, Date.now(), { ...(room.options as object | undefined), lugares: room.seats.map((s) => s.color) });
       await this.save();
-      await this.schedule();
+      await this.ctx.storage.setAlarm(Date.now() + RESPALDO_MS);
+      this.schedule();
       this.despiertaCompus();
     } else if (answer.final || ++room.tries >= 4) {
       room.status = "waiting";
@@ -572,17 +610,17 @@ export class Mesa {
   private async pause(stop: boolean): Promise<Response> {
     const room = this.room!;
     if (room.status !== "playing") return json({ error: "Esa partida no está en juego." }, 409);
-    if (stop === Boolean(room.pausedAt)) return json({ ok: true });
+    if (stop === Boolean(room.pausedAt) && !this.volviendo) return json({ ok: true });
+    this.volviendo = false;
     const now = Date.now();
-    if (stop) {
-      room.pausedAt = now;
-      await this.ctx.storage.setAlarm(now + FORGET_MS);
-    } else {
+    if (stop) room.pausedAt ??= now;
+    else {
       this.rules.resume(this.state, now, room.pausedAt!);
       room.pausedAt = null;
     }
+    this.schedule();
     await this.save();
-    if (!stop) await this.schedule();
+    await this.ctx.storage.setAlarm(now + (stop ? FORGET_MS : RESPALDO_MS));
     this.despiertaCompus();
     this.tellAll();
     return json({ ok: true });
@@ -590,6 +628,7 @@ export class Mesa {
 
   private async end() {
     this.room!.status = "cancelled";
+    this.schedule();
     await this.save();
     await this.ctx.storage.setAlarm(Date.now() + FORGET_MS);
     this.tellAll();
@@ -610,32 +649,53 @@ export class Mesa {
     }
   }
 
-  /** `camino` = solo caminó alguien: si despierta a la misma hora, no se vuelve a escribir. */
-  private async schedule(camino = false) {
-    const at = this.state ? this.rules.wakeAt(this.state) : null;
-    if (at === null || (camino && at === this.despierta)) return;
+  /** Pone el reloj a la hora en que toca lo siguiente. Va en memoria: puntual y sin escribir nada. Sin partida en juego, lo quita. */
+  private schedule() {
+    const plays = this.room?.status === "playing" && !this.room.pausedAt && this.state;
+    if (plays) this.retrata();
+    // Sin siguiente hora, la última jugada la terminó: falta contar los lugares.
+    const at = plays ? (this.rules.wakeAt(this.state) ?? 0) : null;
+    if (at === this.despierta) return;
+    clearTimeout(this.reloj);
     this.despierta = at;
-    await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 1));
+    if (at !== null) this.reloj = setTimeout(() => void this.tic(), Math.min(RESPALDO_MS, Math.max(1, at - Date.now())));
+  }
+  /** Lo que pasa solo, a su hora. */
+  private async tic() {
+    this.despierta = null;
+    const room = this.room;
+    if (room?.status !== "playing" || room.pausedAt) return;
+    const now = Date.now();
+    let news = false;
+    for (let i = 0; i < 50; i++) {
+      const at = this.rules.wakeAt(this.state);
+      if (at === null || at > now) break;
+      this.rules.advance(this.state, now);
+      news = true;
+    }
+    const places = this.rules.places(this.state);
+    if (places) {
+      room.places = places.map((p) => (room.played?.[room.seats[p.seat].k] ? p : { ...p, out: true as const }));
+      room.status = "done";
+      this.despiertaCompus();
+      await this.save();
+      this.tellAll();
+      return this.ctx.storage.setAlarm(Date.now()); // a avisarle a Ohara, con sus reintentos
+    }
+    if (news) this.tellAll();
+    if (this.rules.wakeAt(this.state) !== null) this.schedule();
   }
 
   async alarm() {
-    this.despierta = null;
     const room = this.room;
     if (!room) return;
     if (room.status === "starting") return this.begin();
-    if (room.status === "playing" && room.pausedAt) return this.end(); // pausa olvidada: Ohara regresa las fichas al verla
     if (room.status === "playing") {
-      const now = Date.now();
-      for (let i = 0; i < 50; i++) {
-        const at = this.rules.wakeAt(this.state);
-        if (at === null || at > now) break;
-        this.rules.advance(this.state, now);
-      }
-      room.places = this.rules.places(this.state)?.map((p) => (room.played?.[room.seats[p.seat].k] ? p : { ...p, out: true as const })) ?? null;
-      if (room.places) room.status = "done";
-      await this.save();
-      this.tellAll();
-      if (room.status !== "done") return this.schedule();
+      // La pausa se olvida a su hora: que el de respaldo suene justo al pausar no termina la partida.
+      const olvidada = room.pausedAt && !this.volviendo ? room.pausedAt + FORGET_MS : null;
+      if (olvidada !== null && olvidada <= Date.now()) return this.end(); // Ohara regresa las fichas al verla
+      this.schedule();
+      return this.ctx.storage.setAlarm(olvidada ?? Date.now() + RESPALDO_MS, { allowUnconfirmed: true });
     }
     if (room.status === "done" && !room.saved) {
       const answer = await this.callHome({ op: "finish", id: room.id, seats: room.seats.map((s) => s.k), places: room.places, registro: this.rules.registro?.(this.state) ?? null, sacrificios: this.rules.sacrificios?.(this.state) ?? [] });
@@ -651,7 +711,7 @@ export class Mesa {
     await this.ctx.storage.deleteAll();
   }
 
-  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+  webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (typeof raw !== "string" || raw.length > 500) return;
     const now = Date.now();
     // Nadie toca 40 veces por segundo.
@@ -672,12 +732,9 @@ export class Mesa {
     const seat = this.seatOf(ws);
     if (seat < 0 || !this.rules.move(this.state, seat, msg.d, now)) return;
     const bit = this.rules.ligero?.(this.state, seat, msg.d);
-    if (bit) {
-      this.tellBit(bit);
-      return this.schedule(true); // por donde va ahora puede pisar algo antes
-    }
-    this.tellAll();
-    await this.schedule();
+    if (bit) this.tellBit(bit);
+    else this.tellAll();
+    this.schedule(); // también si solo caminó: por donde va ahora puede pisar algo antes
   }
 
   webSocketClose(ws: WebSocket) {

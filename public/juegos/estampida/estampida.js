@@ -1,15 +1,17 @@
 // «La estampida de los dugongos»: dibujo, controles y sonido. Las reglas (las mismas de la sala) están en estampida-reglas.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&g=2][&lag=160][&bucle=1][&ya=1][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
+//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&g=2][&lado=1][&lag=160][&bucle=1][&ya=1][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
 // Palanca (o WASD / flechas) y un solo botón: Empujar (Espacio). La cámara no se mueve y se ve todo el muelle, como en el original: hay que ver venir los huecos. Parado (teléfono, OBS) la
-// manada viene de arriba hacia ti; acostado, de derecha a izquierda.
+// manada viene de arriba hacia ti; acostado, de derecha a izquierda. Con «Siempre de lado» (Studio → Juegos → Reglas; `room.lado`) es de derecha a izquierda en
+// todas las pantallas: en OBS se ve así en su misma ventana y en un teléfono se juega acostado aunque lo traigan parado (../motor/acostado.js).
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante. Una caída solo se anuncia
 // cuando la sala ya la dijo o ya pasó `SEGURO`; mientras, quien se cae ya va en el aire.
 import * as THREE from "three";
 import * as REGLAS from "./estampida-reglas.js";
 import * as audio from "./estampida-audio.js";
 import { crearBot, crearBots } from "./estampida-bot.js";
+import { acuesta } from "../motor/acostado.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
@@ -35,8 +37,10 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- Escena ----------
 const stage = crearEscena($("c")), { scene, camera, brillos } = stage, SIZE = 0.62, { hacia, dePie } = REGLAS, FIN_Z = REGLAS.FIN_Z;
-/** Acostado se ve de lado, como el original: la manada va de derecha a izquierda. */
+/** La forma de la pantalla. Acostada se ve de lado, como el original: la manada va de derecha a izquierda. */
 const ancha = () => innerWidth / innerHeight > 1.15;
+/** ¿Se ve de lado? Siempre en una pantalla acostada; parada (OBS), solo si Ohara lo prendió (dueño 2026-12-29). Es pura cámara y palanca: las reglas no se enteran. */
+const deLado = () => ancha() || Boolean(room?.lado); /** De lado en una ventana parada (OBS): el río se ve angosto y los que flotan van más cerca. */ const angosta = () => deLado() && !ancha();
 let mundo, crew, luffy, guys = [], podio = [], objetivo, shake = 0;
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), spin = new THREE.Quaternion();
 /** Gira un hueso visto desde su cuerpo (se suma a la animación; va después de `update`). */
@@ -133,7 +137,7 @@ function estado(m) {
   const before = room; room = m; if (!crew) return; const otra = armada; arma(m.seats.length); const antesK = seats.key; seats(); if (vivo && (otra !== armada || antesK !== seats.key)) calienta();
   if (m.status === "cancelled") { sala?.salir(); if (OBS) return tell("done"); return stop(T("Esta partida se canceló. Tu turno sigue guardado.", "This game was cancelled. Your turn is safe.")); }
   if (before?.me >= 0 && m.me < 0) { sala?.salir(); return stop(T("Ohara le dio tu lugar a otra persona. Tu turno sigue guardado.", "Ohara gave your seat to someone else. Your turn is safe.")); }
-  controles();
+  document.body.classList.toggle("lado", Boolean(m.lado)); if (before && Boolean(before.lado) !== Boolean(m.lado)) { if (vivo) corte(); view = null; rumbea(); } if (!MIRA) acuesta(Boolean(m.lado), T); controles();
   if (!playing()) { if (before) m.seats.forEach((s, i) => { if (s.here && before.seats[i]?.here === false) { audio.efecto("entra"); const p = guys[i]?.root.position; if (p) mundo.humo(p.clone().setY(0.2), 4, { size: 0.7 }); } }); $("espera").hidden = false; waiting(); if (!ensayo) practica(); return m.seats.forEach((s, i) => tags[i].classList.toggle("out", !s.here)); }
   if (ensayo) { ensayo = null; olvida(); } $("espera").hidden = true; const v = m.view; if (paused() !== quieto) pausa(); deLaSala(v); const id = `${v.phase}·${v.ronda}`; if (seenPhase !== id) { const antes = seenPhase; seenPhase = id; phase(v, antes); }
 }
@@ -185,8 +189,8 @@ function practican(t) { const v = eco; let hubo = false; if (!v || v.phase !== "
 let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), deDedo = new Set();
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
 function controles() { const va = propio() >= 0 && !ended && u === null; $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> empujar", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> push"); if (va && !palo.puesta) palo.reposo(); }
-/** Hacia dónde apunta el dedo o las teclas. Acostado se ve de lado: «derecha» en la pantalla es hacia la puerta. */
-const enElMuelle = (d) => (d >= 0 && ancha() ? (d + 24) % REGLAS.RUMBOS : d);
+/** Hacia dónde apunta el dedo o las teclas. Cuando se ve de lado, «derecha» en la pantalla es hacia la puerta. */
+const enElMuelle = (d) => (d >= 0 && deLado() ? (d + 24) % REGLAS.RUMBOS : d);
 function rumbea() {
   if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : enElMuelle(REGLAS.rumbo(palo.dx, palo.dy)); return; }
   const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? enElMuelle(REGLAS.rumbo(x, y)) : -1;
@@ -238,14 +242,14 @@ function entrada(v, t) {
 const ESTRELLAS = [];
 function estrella(k, pos, a) { let s = ESTRELLAS[k]; if (!s) { s = ESTRELLAS[k] = new THREE.Sprite(new THREE.SpriteMaterial({ map: mundo.DIBUJOS.estrellita, transparent: true, depthWrite: false })); s.scale.setScalar(0.26); s.renderOrder = 10; scene.add(s); } s.visible = true; s.position.set(pos.x + Math.cos(a) * 0.5, pos.y + 1.42 + Math.sin(a * 2) * 0.04, pos.z + Math.sin(a) * 0.34); }
 /** Del borde al agua (ms) y a los cuántos ms sale a flote, ya en su dona. */
-const CAIDA = 600, FLOTE = 1450; const camara = () => view?.yaw ?? (ancha() ? PI / 2 : 0);
+const CAIDA = 600, FLOTE = 1450; const camara = () => view?.yaw ?? (deLado() ? PI / 2 : 0);
 /** Se cayó: vuela al río, se hunde y sale a flote con su dona, donde se queda viendo a los demás. */
 function enElRio(g, i, p, e, n, ms, dt, own) {
   const pos = g.root.position, lado = p.z > FIN_Z ? 0 : Math.sign(p.x), k = e / 1000; g.sombra.visible = g.disco.visible = false; tags[i].classList.toggle("agua", e > CAIDA);
   if (e < CAIDA) { if (g.lejos) pos.set(p.x, 0, p.z); g.lejos = false; g.flota.visible = false; g.visto.moja = false; pos.x += lado * 2.1 * dt; pos.z += (lado ? 0.4 : 2.3) * dt; pos.y = 2.4 * k - 7.4 * k * k; g.root.visible = true; g.giro = corre(g.giro, lado ? lado * PI / 2 : 0, Math.min(1, dt * 12)); g.root.rotation.set(k * 2.1, g.giro, 0, "YXZ"); g.root.scale.setScalar(SIZE); g.anima("panic"); g.cara("ouch"); g.update(dt * 1.6); return; }
   if (!g.visto.moja) { g.visto.moja = true; if (vivo && e < FLOTE && !g.lejos) { mundo.salpica(pos.x, pos.z, 1.9); audio.efecto("splash", own || propio() < 0 ? 1 : 0.55); } }
   if (e < FLOTE) { g.root.visible = false; g.flota.visible = false; return; }
-  const s = (n >> 1) + 1, x = (n % 2 ? 1 : -1) * (s * 1.62 - (guys.length > 6 ? 0.1 : 0)), z = FIN_Z + 3.3 + (s % 2) * 0.75, q = brinco((e - FLOTE) / 420), y = AGUA + Math.sin(ms / 420 + i * 1.7) * 0.07 - (1 - q) * 1.1; if (g.visto.moja !== 2) { g.visto.moja = 2; if (vivo && e < FLOTE + 500) { mundo.salpica(x, z, 1.1); audio.efecto("flota", own || propio() < 0 ? 1 : 0.4); } }
+  const s = (n >> 1) + 1, x = (n % 2 ? 1 : -1) * (s * 1.62 - (guys.length > 6 ? 0.1 : 0)), z = FIN_Z + (angosta() ? 2.2 : 3.3) + (s % 2) * 0.75, q = brinco((e - FLOTE) / 420), y = AGUA + Math.sin(ms / 420 + i * 1.7) * 0.07 - (1 - q) * 1.1; if (g.visto.moja !== 2) { g.visto.moja = 2; if (vivo && e < FLOTE + 500) { mundo.salpica(x, z, 1.1); audio.efecto("flota", own || propio() < 0 ? 1 : 0.4); } }
   g.lejos = false; pos.set(x, y - 0.2, z); g.flota.visible = true; g.flota.position.set(x, y + 0.08, z); g.flota.rotation.set(Math.sin(ms / 520 + i) * 0.07, i, Math.cos(ms / 470 + i) * 0.07); g.root.visible = true; const h = camara(); g.giro = h + Math.sin(ms / 1500 + i * 2) * 0.35; g.root.rotation.set(0, g.giro, 0); g.root.scale.setScalar(SIZE); g.anima(e < FLOTE + 1500 ? "sit" : i % 2 ? "wave" : "idle"); g.cara(e < FLOTE + 1500 ? "stars" : "open"); g.update(dt);
 }
 function gente(v, t, ms, dt, esMuestra) {
@@ -283,12 +287,12 @@ function estampida(v, t, mv, m, ms, dt) {
 /** Luffy, su maestro, en lo alto de la puerta: avienta la carne al río y la manada se va tras ella. */
 const LANZA = 900, VUELA = 1150;
 function maestro(v, t, ms, dt) {
-  const g = luffy, c = mundo.carne, yaw = camara(); let anim = "idle", cara = "happy", giro = yaw * 0.8, arriba = 0; const cab = () => g.root.position.clone().setY(g.root.position.y + 3.05), mano = () => c.position.copy(g.root.position).add(V(0, 3.15 + Math.sin(ms / 130) * 0.05, 0.25)), rio = V(0, AGUA + 0.14, FIN_Z + 3); g.root.visible = !ended; c.visible = !ended && !sacri.activo(); c.rotation.set(0, ms / 700, 0.25); c.scale.setScalar(2.1);
+  const g = luffy, c = mundo.carne, yaw = camara(); let anim = "idle", cara = "happy", giro = yaw * 0.8, arriba = 0; const cab = () => g.root.position.clone().setY(g.root.position.y + 3.05), mano = () => c.position.copy(g.root.position).add(V(0, 3.15 + Math.sin(ms / 130) * 0.05, 0.25)), rio = V(0, AGUA + 0.14, FIN_Z + (angosta() ? 1.9 : 3)); g.root.visible = !ended; c.visible = !ended && !sacri.activo(); c.rotation.set(0, ms / 700, 0.25); c.scale.setScalar(2.1);
   const flota = () => { c.position.copy(rio); c.position.y += Math.sin(ms / 480) * 0.08; c.rotation.set(Math.sin(ms / 640) * 0.12, 0.5 + Math.sin(ms / 2300) * 0.4, Math.sin(ms / 520) * 0.14); };
   if (u !== null && u >= E.luffy && u < E.muestra) { const m = u - E.luffy; giro = 0; anim = "cheer"; c.scale.setScalar(1.5); if (m < 1450) { arriba = suave(m / 300); mano(); anim = "stand"; globo("q", T("¡Muchachos! ¿Quién tiene hambre?", "Hey, guys! Who's hungry?"), cab().setY(g.root.position.y + 3.9), "grande"); } else { arriba = 1; mano(); if (m > 2650) { const k = (m - 2650) / 750; c.position.add(V(0, 2.2 * k - 1.5 * k * k, 7 * k)); c.rotation.x = k * 9; arriba = 1 - k; } globo("q", T("¡¡CARNEEE!!", "MEEEAT!!"), cab().setY(g.root.position.y + 3.9), "grande"); } }
   else if (v?.phase === "lista") {
     const e = t - v.at; if (e < LANZA) { arriba = suave(e / 250); anim = "stand"; mano(); } else if (e < LANZA + VUELA) { const k = (e - LANZA) / VUELA, a = g.root.position; c.position.set(mix(a.x, rio.x, k), mix(a.y + 3, rio.y, k) + Math.sin(PI * k) * 5, mix(a.z + 0.3, rio.z, k)); c.rotation.set(k * 12, 0.5, 0); c.scale.setScalar(2.1 + Math.sin(PI * k) * 0.7); arriba = Math.max(0, 1 - k * 4); anim = "cheer"; } else { flota(); anim = "cheer"; }
-    if (al("lanza", e, LANZA)) audio.efecto("lanza"); if (al("splash", e, LANZA + VUELA)) { mundo.salpica(rio.x, rio.z, 1.7); audio.efecto("splash", 0.6); } if (e > 150 && e < 2000) globo("q", T("¡CARNEEE!", "MEEEAT!"), ancha() ? cab() : V(0, 0.6, -FIN_Z + 1.4), "grande"); /* parado, debajo de la puerta: arriba está la lista y le taparía la cara */ giro = yaw * (e < LANZA ? 0.8 : 0.35);
+    if (al("lanza", e, LANZA)) audio.efecto("lanza"); if (al("splash", e, LANZA + VUELA)) { mundo.salpica(rio.x, rio.z, 1.7); audio.efecto("splash", 0.6); } if (e > 150 && e < 2000) globo("q", T("¡CARNEEE!", "MEEEAT!"), deLado() ? cab() : V(0, 0.6, -FIN_Z + 1.4), "grande"); /* parado, debajo de la puerta: arriba está la lista y le taparía la cara */ giro = yaw * (e < LANZA ? 0.8 : 0.35);
   } else { flota(); if (u !== null && u < E.luffy) { anim = "cheer"; } else if (v?.phase === "fin") anim = "cheer"; else if (v?.phase === "play") anim = Math.floor(ms / 4000) % 2 ? "cheer" : "wave"; }
   g.root.rotation.y = corre(g.root.rotation.y, giro, Math.min(1, dt * 8)); g.anima(anim); g.cara(cara); g.update(dt); if (arriba) { turn(g, "upperL", Z, 1.5 * arriba); turn(g, "upperR", Z, -1.5 * arriba); turn(g, "foreL", Z, 0.5 * arriba); turn(g, "foreR", Z, -0.5 * arriba); }
 }
@@ -303,7 +307,7 @@ function reune(dt) {
 // ---------- Cámara ----------
 let view = null, last = performance.now(); const at = V(), cam = V(), ancho = () => suave((innerWidth / innerHeight - 0.62) / 0.95);
 /** Todo el muelle, de la puerta al río. */
-const toda = () => (ancha() ? { x: 0, y: 0.4, z: 0.4, w: 28.4, h: armada * 0.8 + 1.5, tilt: 0.93, yaw: PI / 2, dist: 44, e: 5 } : { x: 0, y: 0.6, z: -0.55, w: armada + 1.6, h: 20, tilt: 0.78, yaw: 0, dist: 44, e: 5 });
+const toda = () => (ancha() ? { x: 0, y: 0.4, z: 0.4, w: 28.4, h: armada * 0.8 + 1.5, tilt: 0.93, yaw: PI / 2, dist: 44, e: 5 } : deLado() ? { x: 0, y: 0.4, z: 0.1, w: 26.6, h: armada * 0.86 + 1.5, tilt: 1, yaw: PI / 2, dist: 44, e: 5 } : { x: 0, y: 0.6, z: -0.55, w: armada + 1.6, h: 20, tilt: 0.78, yaw: 0, dist: 44, e: 5 });
 function toma(v, t) {
   if (ended) { const n = guys.length; return { x: n === 8 || n === 6 ? -0.45 : 0, y: n > 3 ? 2.1 : 1.6, z: 0, w: n > 6 ? 7.4 : n > 4 ? 6.6 : 6, h: n > 3 ? 4.7 : 3.9, tilt: 0.15, yaw: 0, dist: 14, e: 9 }; } const f = v && sacri.foco(), k = ancho(), muchos = v && v.players.filter(dePie).length > 5;
   if (f) return f.de === "a" ? { x: 0, y: 1.1, z: 2.8, w: 4.3, h: 4.2, tilt: 0.36, yaw: 0, dist: 12, e: 7 } : f.de === "todos" ? { x: 0, y: 0.9, z: muchos ? 0.8 : 1.3, w: muchos ? 6.6 : 5.4, h: muchos ? 5.4 : 4.9, tilt: 0.46, yaw: 0, dist: 14, e: 9 } : { x: 0, y: 2, z: 0, w: 5.6, h: 5, tilt: 0.16, yaw: 0, dist: 14, e: 7 };
@@ -386,6 +390,7 @@ function loop(ms) {
 }
 
 // ---------- Arranque ----------
+if (DEMO && !MIRA && HASH.has("lado")) acuesta(true, T); // en la prueba se sabe desde antes de cargar
 function stop(text) { ended = true; $("load").classList.remove("bye"); $("bar").hidden = true; $("lt").textContent = text; $("back").hidden = Boolean(OBS); }
 if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }); else if (HASH.has("s")) audio.abrir(); else audio.callar(true);
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
@@ -397,7 +402,7 @@ async function calienta() {
 /** En este aparato, sin internet: las mismas reglas y los demás juegan solos. `ohara.ritmo = 0.2` = cámara lenta para revisar. */
 let ritmo = 1, horaBase = Date.now(), horaVista = Date.now(); const hora = () => { const t = Date.now(); horaBase += (t - horaVista) * ritmo; horaVista = t; return horaBase; };
 function demo() {
-  const own = HASH.has("ver") || HASH.has("bucle") ? -1 : Number(HASH.get("yo") ?? 1) - 1, level = Number(HASH.get("d")) || 2, gana = Number(HASH.get("g")) || 2, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto,@caro,@dani").split(",").slice(0, REGLAS.MAX), m = { t: "s", me: own, level, status: "waiting", error: null, places: null, pausedAt: null, stakes: { berries: [50, 25, 15, 10, 5, 5, 5, 5], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
+  const own = HASH.has("ver") || HASH.has("bucle") ? -1 : Number(HASH.get("yo") ?? 1) - 1, level = Number(HASH.get("d")) || 2, gana = Number(HASH.get("g")) || 2, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto,@caro,@dani").split(",").slice(0, REGLAS.MAX), m = { t: "s", me: own, level, lado: HASH.has("lado"), status: "waiting", error: null, places: null, pausedAt: null, stakes: { berries: [50, 25, 15, 10, 5, 5, 5, 5], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Math.round(hora()) + 300 - (HASH.has("ya") ? REGLAS.INTRO : 0), { level, gana, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: copia(R.view(s)), places: R.places(s) }; luego(() => estado(x)); }, entraJ = (i, d) => { if (m.pausedAt || !R.move(s, i, d, Math.round(hora()))) return; const bit = R.ligero(s, i, d); if (bit) { const c = copia(bit); luego(() => pedacito(c)); } else send(); }; globalThis.__s = s;
   const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO)); real = () => m.pausedAt ?? hora(); sala = { jugada: (d) => luego(() => entraJ(own, d)), ahora: hora, salir() {} };

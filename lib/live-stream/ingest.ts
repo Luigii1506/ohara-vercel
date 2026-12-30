@@ -12,7 +12,7 @@ import { activePolls, recordVote } from "./pollVotes";
 import { pushOverlayState } from "./overlayPush";
 import { announceShoutout, announceVipJumps } from "./orderQueue";
 import { fireRankMoments, type RankCandidate } from "@/lib/ranking/momentsServer";
-import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
+import { PALMSTREET_SELLER_ID, parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
 import { voidCancelledPlays } from "@/lib/chests/fichas";
@@ -25,6 +25,9 @@ import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./due
 import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
 import { parseTransferCommand } from "@/lib/transfers/command";
 import { createChatTransfer } from "@/lib/transfers";
+import { parseDebtCommand } from "@/lib/debts/command";
+import { saveDebtFromChat } from "@/lib/debts";
+import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { saveBirthdaysFromChat, type BirthdayMessage } from "@/lib/customers/birthdays";
 import { registerPalmstreetPeople, type SeenPerson } from "@/lib/customers/palmstreetNames";
 import { BIRTHDAY_HINT_RE } from "@/lib/customers/birthday";
@@ -92,6 +95,8 @@ export type IngestResult = {
   mysteryReturned?: number;
   /** Intercambios creados con «!cambio». */
   transfers?: number;
+  /** Deudas guardadas con «!debo». */
+  debts?: number;
   /** Momentos del ranking (Rey / Yonko compró o entró) que salieron en el overlay. */
   rankMoments?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
@@ -431,6 +436,28 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
           }
         } catch (error) {
           console.error("[live-stream] transfer command failed:", error);
+        }
+      }
+    }
+
+    // ── Procesador: «!debo una caja» = queda como deuda de quien lo escribió (lib/debts) ─
+    // El precio se lo pone el dueño en Studio → Pedidos → Deudas. No sale en el overlay.
+    if (event.kind === "chat" && event.username && event.userId !== PALMSTREET_SELLER_ID && liveId !== LIVE_SANDBOX_LIVE_ID) {
+      const debt = parseDebtCommand(event.text);
+      if (debt) {
+        try {
+          const saved = await saveDebtFromChat(
+            {
+              identityKey: `ps:${viewerKeyOf({ userId: event.userId ?? null, username: event.username })}`,
+              username: event.username,
+              avatarUrl: clip(event.avatarUrl, 1000),
+            },
+            debt,
+            { eventId: stored.id, liveId }
+          );
+          if (saved) result.debts = (result.debts ?? 0) + 1;
+        } catch (error) {
+          console.error("[live-stream] debt command failed:", error);
         }
       }
     }

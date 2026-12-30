@@ -62,8 +62,11 @@ const NOISE_RE = new RegExp("^[\\d\\s\\p{P}\\p{S}]+$", "u");
 const EMOJI_RE = new RegExp("\\p{Extended_Pictographic}", "u");
 
 export const SHIPPING_CODE_RE = /^\s*!\s*env[ií]o\b/i;
-/** «!cuenta 123456» (vincular su cuenta, lib/profile/link.ts) y «!jugar 4821» (entrar a un juego, lib/chests/door.ts): no es plática. */
-export const ACCOUNT_CODE_LINE_RE = /^\s*!\s*(?:cuenta|jugar)(?![a-zñ])/i;
+/**
+ * «!cuenta 123456» (vincular su cuenta, lib/profile/link.ts), «!jugar 4821» (entrar a un juego, lib/chests/door.ts) y
+ * «!debo …» (lo que debe, lib/debts: es de dinero, Muse no lo comenta): no es plática.
+ */
+export const ACCOUNT_CODE_LINE_RE = /^\s*!\s*(?:cuenta|jugar|debo)(?![a-zñ])/i;
 
 /** Solo números/puntuación (picks de juegos, votos) o una letra: no aporta. */
 export const isNoise = (text: string | null | undefined) => {

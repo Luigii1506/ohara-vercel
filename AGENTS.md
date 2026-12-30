@@ -588,6 +588,24 @@ y el que recibe **no confirma**. `lib/transfers/` (`index.ts` servidor, `command
 
 ---
 
+## 💸 Deudas («!debo» en el chat)
+
+Lo que alguien escribe después de «!debo» en el chat queda guardado como deuda de SU ficha (dueño 2026-12-30). Texto o
+dinero, y el dueño le pone precio a cada una. `lib/debts/` (`command.ts` y `money.ts` puros, `index.ts` servidor, `types.ts`
+compartido); modelo `CustomerDebt` (una fila por mensaje, precio en centavos de peso, `null` = sin precio).
+
+- **Chat**: `!debo una caja`, `!debo "una caja"`, `!debo 200`. Palmstreet (`ingest.ts`) y TikTok (`lib/tiktok/chatGames.ts`,
+  con su id `tt:`). Si es SOLO dinero («200», «$1,500», «200 pesos») ya queda con ese precio; si trae más texto no se adivina.
+  La cuenta de la tienda y el sandbox no cuentan. Un mensaje repetido no duplica (`externalId = evt:<LiveStreamEvent.id>`).
+- **No sale** en el overlay como aviso ni lo lee Muse (`ACCOUNT_CODE_LINE_RE`).
+- **Studio → Pedidos → Deudas** (`components/debts/DebtsClient.tsx`, `GET/POST /api/admin/debts`): junto por persona con su
+  total; el precio se guarda solo; «Pagada» y «Descartar» con «Deshacer» 10 s. Nada se borra (`OPEN` / `PAID` / `DISCARDED`).
+- **Ficha del cliente**: tarjeta «Debe», solo informa y enlaza con `?q=`.
+- Unir clientes se lleva sus deudas; separar una cuenta se lleva las que escribió esa cuenta (`identityKey`).
+- **Antes de subir a producción** hay que crear la tabla (`npm run prisma:push`): sin ella fallan la ficha y «unir clientes».
+
+---
+
 ## 👑 Ranking en el stream (Studio → Ranking, `/studio/ranking`)
 
 Rey de los Piratas (1.º) + 4 Yonko (2.º–5.º) = los que más compraron la ÚLTIMA semana completa (lunes a domingo, hora de

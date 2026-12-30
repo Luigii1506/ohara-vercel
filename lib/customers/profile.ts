@@ -6,6 +6,7 @@ import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "
 
 import { loadSales, type Sale } from "@/lib/sales/center";
 import { berryStatement } from "@/lib/berries";
+import { debtsOfCustomer } from "@/lib/debts";
 import { platformBuyerKeys, platformHistoryOf } from "@/lib/palmstreet/orderExport";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { customerFacts, notSameKeys, type WebAccount } from "./facts";
@@ -419,6 +420,8 @@ export async function customerProfile(id: number) {
   const myVips = vipsOf(vips, ps);
   // Sus Berries (/perfil): solo para ver; dar o quitar va en Studio → Berries → Saldos.
   const berries = await berryStatement(customer.id, new Date(), 6).catch(() => null);
+  // Lo que debe (lib/debts): solo para ver; precio y pagada van en Studio → Pedidos → Deudas.
+  const debts = await debtsOfCustomer(customer.id);
   // Historial completo de Palmstreet (export de órdenes): desde antes de que Ohara leyera el live.
   const platformHistory = await platformHistoryOf(ps);
   const liveIdsOf = (platform: string) =>
@@ -457,6 +460,7 @@ export async function customerProfile(id: number) {
     ownerNotes: customer.ownerNotes,
     createdAt: customer.createdAt.toISOString(),
     berries: berries ? { balance: berries.balance, pending: berries.pending, earned: berries.earned, moves: berries.moves } : null,
+    debts,
     birthday:
       customer.birthMonth && customer.birthDay
         ? {

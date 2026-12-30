@@ -10,7 +10,7 @@ function camino(m, ruta) { const e = R.nace(), l = []; let b = 0; for (const q o
 
 /** `listo` 0–1: qué tan poco se equivoca. `piensa(estado, hora, juega)` manda sus propias jugadas. */
 export function crearBot(seat, listo = 0.6) {
-  let ronda = -1, fase = "", hora = 0, pos = null, veces = 0, plan = null, busca = null, falla = 0, espera = 0;
+  let ronda = -1, fase = "", hora = 0, pos = null, veces = 0, plan = null, busca = null, falla = 0, espera = 0, antes = 0, piensa = 36;
   const corre = (s, m, p, t, juega) => {
     const va = R.pasoDe(s, t), manda = (n, b) => juega(seat, { q: p.q + 1, n, b });
     if (plan) {
@@ -28,10 +28,11 @@ export function crearBot(seat, listo = 0.6) {
       if (!yo.e.su) { if (yo.b & 4) manda(va + 1, yo.b & 3); return; } // primero que caiga en algo
       if (yo.b) manda(va + 1, 0); const n0 = va + Math.round(azar(10, 26) + (1 - listo) * 26); yo.b = 0; yo.c = []; R.corre(m, yo, n0); if (yo.fin) return; busca = { n0, x: yo.e.x, y: yo.e.y, b: buscador(m, 3400, { e: { ...yo.e, vx: 0, gu: 0 }, n: n0 }, 14) }; return;
     }
-    const r = busca.b.sigue(5, 36); if (!r) return; const { n0, x, y } = busca, T = Math.round(m.T * 60), ruta = r.ruta ?? r.alto; busca = null; if (!ruta) { espera = va + 40; return; }
+    const r = busca.b.sigue(5, piensa); if (!r) return; const { n0, x, y } = busca, T = Math.round(m.T * 60), ruta = r.ruta ?? r.alto; busca = null; if (!ruta) { espera = va + 40; return; }
     let n = n0; while (n < va + 1) n += T; if (Math.abs(yo.e.x - x) > 0.02 || yo.e.y !== y) return; plan = { ruta, n0: n, k: 0, b: 0, tarde: 0, corta: 0 }; // las trampas van a ritmo: lo mismo vale una vuelta después
   };
-  return function piensa(s, t, juega) {
+  return function (s, t, juega) {
+    piensa = Math.round(36 * Math.min(4, Math.max(1, (t - antes) / 16))); antes = t; // si la sala va lenta, piensa más en cada vuelta: así no se queda abajo
     const p = s.players[seat]; if (!p.in || volando(s)) return; if (s.phase !== fase || s.ronda !== ronda) { fase = s.phase; ronda = s.ronda; veces = 0; pos = null; if (fase === "escoge") hora = t + azar(700, 4200); if (fase === "pon") hora = t + azar(1200, 3600); if (fase === "lista") { plan = busca = null; espera = 0; falla = (1 - listo) * 0.16; } }
     if (s.phase === "escoge") { if (t < hora || p.tiene >= 0) return; const l = s.mesa.flatMap((q, e) => (q.d < 0 ? [e] : [])); if (l.length) juega(seat, { e: uno(l) }); hora = t + 500; return; }
     if (s.phase === "pon") {
@@ -43,7 +44,7 @@ export function crearBot(seat, listo = 0.6) {
       const q = { k, x: pos[0], y: pos[1], g: pos[2] }; if (R.cabe(s, q) && R.sirve(R.con(s, q), s.ruta)) juega(seat, { p: pos }); else { pos = null; hora = t + 250; } return;
     }
     if (s.phase === "lista" && !busca && !plan) { const n0 = Math.round(azar(8, 24) + (1 - listo) * 40); busca = { n0, x: p.x0, y: 0, b: buscador(R.torre(s), 3400, { e: R.nace(p.x0), n: n0 }, 14) }; return; }
-    if (s.phase === "lista" && busca) { if (!busca.r) busca.r = busca.b.sigue(5, 36); return; }
+    if (s.phase === "lista" && busca) { if (!busca.r) busca.r = busca.b.sigue(5, piensa); return; }
     if (s.phase !== "play" || t < s.wait || p.fin) return;
     if (busca?.r) { const { r, n0 } = busca; busca = null; if (r.ruta ?? r.alto) plan = { ruta: r.ruta ?? r.alto, n0, k: 0, b: 0, tarde: 0, corta: 0 }; } corre(s, R.torre(s), p, t, juega);
   };

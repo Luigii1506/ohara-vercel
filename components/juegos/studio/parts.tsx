@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
-import { GAMES, GAME_KEYS, isTeamGame, sizeLabel, sizesOf, type GameKey } from "@/lib/chests/rules";
-import { STUDIO_FOCUS, StudioChips } from "@/components/studio/ui";
+import { Check, Crown } from "lucide-react";
+import { GAMES, GAME_KEYS, bossName, isBossGame, isTeamGame, sizeLabel, sizesOf, type GameKey } from "@/lib/chests/rules";
+import { STUDIO_FOCUS, StudioChips, StudioIconButton } from "@/components/studio/ui";
 import { cn } from "@/lib/utils";
 
 /** Piezas que se repiten en los cajones de la sala. */
@@ -15,14 +15,16 @@ const KINDS = [
   { value: "teams", label: "2 vs 2" },
   { value: "four", label: "Hasta 4" },
   { value: "party", label: "Hasta 8" },
+  { value: "boss", label: "1 vs todos" },
 ] as const;
 type Kind = (typeof KINDS)[number]["value"];
 const kindOf = (game: GameKey): Kind => {
   const max = sizesOf(game).at(-1)!;
-  return max === 1 ? "solo" : max === 2 ? "duel" : isTeamGame(game) ? "teams" : max > 4 ? "party" : "four";
+  return max === 1 ? "solo" : isBossGame(game) ? "boss" : max === 2 ? "duel" : isTeamGame(game) ? "teams" : max > 4 ? "party" : "four";
 };
 export const kindLabel = (game: GameKey) => {
   const [kind, sizes] = [kindOf(game), sizesOf(game)];
+  if (kind === "boss") return `1 vs ${sizes[0] - 1} a ${sizes.at(-1)! - 1}`;
   return kind === "four" || kind === "party" ? `${sizes[0]} a ${sizes.at(-1)}` : KINDS.find((k) => k.value === kind)!.label;
 };
 
@@ -74,6 +76,22 @@ export function SizePick({ game, value, onChange }: { game: GameKey; value: numb
       {isTeamGame(game) && value < 4 ? <p className="text-xs text-st-subtle">Son parejas: a quien le falte, la computadora le ayuda.</p> : null}
     </Group>
   );
+}
+
+/** Uno contra todos: la corona dice quién es el jefe, y en los demás sirve para dársela. Sin `onPick` ya no se puede cambiar. */
+export function BossMark({ game, boss, who, disabled, onPick }: { game: GameKey; boss: boolean; who: string; disabled?: boolean; onPick?: () => void }) {
+  const name = bossName(game);
+  if (boss)
+    return (
+      <span title={`Va contra todos los demás`} className="inline-flex h-7 shrink-0 items-center gap-1 rounded-st-sm bg-st-gold-soft px-2 text-xs font-semibold text-st-gold-ink">
+        <Crown className="h-3.5 w-3.5" aria-hidden /> {name}
+      </span>
+    );
+  return onPick ? (
+    <StudioIconButton label={`Que ${who} sea ${name}`} disabled={disabled} onClick={onPick}>
+      <Crown className="h-4 w-4" />
+    </StudioIconButton>
+  ) : null;
 }
 
 /** Lo que se escribe se guarda al dejar de escribir. */

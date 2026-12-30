@@ -5,7 +5,7 @@ import { ArrowLeft, Check, Gamepad2, Pin, Plus, Shuffle, X } from "lucide-react"
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { MesaRules, PrizeField, PrizeView, type Rules } from "@/components/juegos/studio/MesaRules";
-import { GamePick, Group, SizePick } from "@/components/juegos/studio/parts";
+import { BossMark, GamePick, Group, SizePick } from "@/components/juegos/studio/parts";
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { errorText } from "@/components/juegos/studio/shared";
@@ -111,7 +111,7 @@ const stateOf = (p: SpotPerson, spot: Spot): [string, string] =>
 
 function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; onAdd: () => void; onPerson: (id: number) => void }) {
   const { busy, act } = sala;
-  const { kick, swap, join } = moves(sala);
+  const { boss, kick, swap, join } = moves(sala);
   const left = roomIn(spot);
   return (
     <section className="flex flex-col gap-2">
@@ -132,6 +132,7 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
                   <PinMark on={p.fixed && spot.kind !== "quick"} />
                   <span className={cn("shrink-0 pr-1 text-xs font-medium", tone)}>{text}</span>
                 </button>
+                {p.boss == null ? null : <BossMark game={spot.game} boss={p.boss} who={seatName(p)} disabled={busy} onPick={() => void boss(p, spot)} />}
                 <StudioIconButton label={p.host ? "Salirte" : `Quitar a @${p.name}`} title={p.host ? "Salirte de esta mesa" : "Quitar de esta mesa"} disabled={busy} onClick={() => void kick(p, spot)}>
                   <X className="h-4 w-4" />
                 </StudioIconButton>

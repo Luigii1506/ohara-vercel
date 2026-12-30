@@ -12,7 +12,7 @@ import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { productKey } from "@/lib/chests/rules";
 import { dayResults, showResults } from "@/lib/chests/results";
-import { changeMesa, closeSala, endMesa, mesaFirst, openSala, prizeFor, putIn, quickGame, quickMe, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { changeMesa, closeSala, endMesa, makeBoss, mesaFirst, openSala, prizeFor, putIn, quickGame, quickMe, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
 import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
@@ -33,8 +33,9 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
  *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
  *     mesa_teams { ref, back } (El corte de Sanji: otra forma de armar las parejas)
+ *     mesa_boss { ref, customerId } (La luz de Imu: quién va contra todos los demás)
  *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
- *     quick { game, size, level, own, free, people, prizes, me, key } (juego rápido; `me` = el dueño también juega, `key` = la llave de su teléfono)
+ *     quick { game, size, level, own, free, people, prizes, boss, me, key } (juego rápido; `boss` = quién es Imu, `me` = el dueño también juega, `key` = la llave de su teléfono)
  *     quick_me { ref, on, key } (meterse o salirse de uno que espera) | me { key } → con quién juega el dueño | tiebreak { game, people }
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
@@ -99,6 +100,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   mesa_back: async (body) => (await mesaBack(body.mesa, body.at), body.at === "now" ? mesaFirst((body.mesa as Body).id) : syncSala()),
   mesa_prize: (body) => prizeFor(body.ref, body.prizeId, body.add === true),
   mesa_teams: (body) => swapTeams(body.ref, body.back === true),
+  mesa_boss: (body) => makeBoss(body.ref, body.customerId),
   mesa_order: async (body) => (await orderMesas(body.ids), syncSala()),
   mesa_first: (body) => mesaFirst(body.id),
   put: (body) => putIn(body.ref, body.customerId, { from: body.from, instead: body.instead, loose: body.loose }),

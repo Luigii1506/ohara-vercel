@@ -9,6 +9,7 @@ import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
+import { BossMark } from "@/components/juegos/studio/parts";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
@@ -20,7 +21,7 @@ import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioAlerts, StudioBadge, StudioBanner, StudioButton, StudioCard, StudioIconButton } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, SALA_URL, TEAMS, isTableGame, isTeamGame, seatColor } from "@/lib/chests/rules";
+import { GAMES, SALA_URL, TEAMS, bossName, isBossGame, isTableGame, isTeamGame, seatColor } from "@/lib/chests/rules";
 import type { MesaView, SalaBoard, Turn } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -309,7 +310,9 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             ? `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
             : teams && ready < 4
               ? "Si empiezas así, la computadora completa las parejas."
-              : null;
+              : isBossGame(table.game) && !playing
+                ? `Toca la corona de quien quieras para que sea ${bossName(table.game)}.`
+                : null;
 
   return (
     <div ref={area.setNodeRef}>
@@ -334,7 +337,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
           {table.seats.map((seat, i) => (
             <Fragment key={seat.customerId ?? seat.color}>
             {seat.team !== null && seat.team !== table.seats[i - 1]?.team ? <li className={cn("px-1 text-xs font-medium text-st-subtle", i > 0 && "pt-1.5")}>{TEAMS[seat.team].name.es}</li> : null}
-            <SeatRow seat={seat} spot={spot} color={mesa ? seatColor(seat) : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)}>
+            <SeatRow game={table.game} seat={seat} spot={spot} color={mesa ? seatColor(seat) : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)} onBoss={() => spot && seat.customerId !== null && void moves(sala).boss({ customerId: seat.customerId, name: seat.name }, spot)}>
               {playing ? (
                 <span className={cn("shrink-0 text-xs", seat.ready ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready ? (mesa ? "En juego" : score(table.game, seat.score)) : seat.host ? "Te saliste" : "Se salió"}</span>
               ) : (
@@ -439,7 +442,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
   );
 }
 
-function SeatRow({ seat, spot, color, busy, children, onPerson, onKick }: { seat: MesaView["seats"][number]; spot: Spot | null; color: string | null; busy: boolean; children: React.ReactNode; onPerson: (id: number) => void; onKick: () => void }) {
+function SeatRow({ game, seat, spot, color, busy, children, onPerson, onKick, onBoss }: { game: MesaView["game"]; seat: MesaView["seats"][number]; spot: Spot | null; color: string | null; busy: boolean; children: React.ReactNode; onPerson: (id: number) => void; onKick: () => void; onBoss: () => void }) {
   const id = seat.customerId;
   const who = spot?.people.find((p) => p.customerId === id) ?? null;
   // El lugar del dueño no se arrastra ni se cambia por otro: se quita con la ✕.
@@ -451,10 +454,17 @@ function SeatRow({ seat, spot, color, busy, children, onPerson, onKick }: { seat
       <button ref={drag.setNodeRef} {...(fixed ? {} : drag.listeners)} type="button" disabled={id === null} onClick={() => id !== null && onPerson(id)} className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-st px-3 text-left enabled:hover:bg-st-hover", !fixed && GRAB, STUDIO_FOCUS)}>
         {color ? <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} /> : null}
         <Avatar url={seat.avatarUrl} name={seat.name} size={28} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-st-ink">{seatName(seat)}</span>
-        <PinMark on={seat.fixed && spot?.kind === "now"} />
-        {children}
+        {/* Con la corona ya no cabe todo en un renglón: cómo va cada quien baja, y el nombre se lee completo. */}
+        <span className={cn("flex min-w-0 flex-1", seat.boss === null ? "items-center gap-2.5" : "flex-col items-start")}>
+          <span className={cn("flex min-w-0 max-w-full items-center gap-2", seat.boss === null && "flex-1")}>
+            <span className={cn("truncate text-sm font-medium text-st-ink", seat.boss === null && "min-w-0 flex-1")}>{seatName(seat)}</span>
+            <PinMark on={seat.fixed && spot?.kind === "now"} />
+          </span>
+          {children}
+        </span>
+        {seat.boss && !spot ? <BossMark game={game} boss who="" /> : null}
       </button>
+      {seat.boss === null || !spot ? null : <BossMark game={spot.game} boss={seat.boss} who={seatName(seat)} disabled={busy} onPick={onBoss} />}
       {who ? (
         <StudioIconButton label={seat.host ? "Salirte" : `Quitar a @${seat.name}`} title={seat.host ? "Salirte de esta mesa" : "Quitar de esta mesa"} disabled={busy} onClick={onKick}>
           <X className="h-4 w-4" />

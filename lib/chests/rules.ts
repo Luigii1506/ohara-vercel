@@ -9,11 +9,11 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "corte" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "corte" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "imu" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "corte" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "imu" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "corte" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
-export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De parejas: los lugares 1 y 2 contra el 3 y 4. */ teams?: true } }> = {
+export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De parejas: los lugares 1 y 2 contra el 3 y 4. */ teams?: true; /** Uno contra todos los demás: cómo se llama el jefe. Lo es el lugar 1, en todas las rondas (lib/chests/teams.ts). */ boss?: string } }> = {
   dice: {
     name: { es: "Ohara chan dice", en: "Ohara chan Says" },
     hint: { es: "Ohara chan baila y sus pasos quedan en el pizarrón: apréndetelos antes de que se borren y repítelos. Se queda el último que no se equivoque.", en: "Ohara chan dances and her moves stay on the board: learn them before they are wiped, then repeat them. The last one standing wins." },
@@ -198,6 +198,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: n === 1 ? "1 bocado" : `${n} bocados`, en: n === 1 ? "1 bite" : `${n} bites` }),
     table: { min: 2, max: 8 },
   },
+  imu: {
+    name: { es: "La luz de Imu", en: "Imu's Light" },
+    hint: { es: "Uno es Imu contra todos los demás. Se apaga la luz: corre, escóndete y, si no hay lugar, saca a alguien de un empujón. Imu no ve nada: escoge a ciegas a cuáles escondites les cae su luz. ¿Te tocó? De fantasma asusta a los que quedan: si sacas a alguien y le cae la luz, regresas tú.", en: "One player is Imu against everyone else. The lights go out: run, hide, and if there's no room, shove someone out. Imu can't see a thing and picks blindly which hiding spots get hit. Got you? As a ghost, scare the ones left: if you push someone out and the light gets them, you come back." },
+    goal: { es: "Se juega entre 3 y 9 personas del live, una contra todas. Cada ronda quedan menos escondites. Gana el último que quede en pie; si Imu acaba con todos, gana Imu.", en: "3 to 9 people from the live play, one against all. Every round leaves fewer hiding spots. The last one standing wins; if Imu gets everyone, Imu wins." },
+    cover: "/juegos/imu/portada.webp",
+    score: (n) => ({ es: `${n} ${n === 1 ? "ronda" : "rondas"}`, en: `${n} ${n === 1 ? "round" : "rounds"}` }),
+    table: { min: 3, max: 9, boss: "Imu" },
+  },
   coliseo: {
     name: { es: "Duelo en el Coliseo", en: "Colosseum Duel" },
     hint: { es: "Piedra, papel o tijera en el Coliseo Corrida. Primero todos ven tu mano: ¡engaña! Luego se cubre de haki y todavía puedes cambiar en secreto.", en: "Rock, paper, scissors at the Corrida Colosseum. First everyone sees your hand: bluff! Then haki covers it and you can still switch in secret." },
@@ -257,6 +265,9 @@ export const GAME_KEYS = Object.keys(GAMES) as GameKey[];
 export const isTableGame = (game: GameKey): game is TableGameKey => Boolean(GAMES[game].table);
 /** Los de parejas (2 contra 2): ganan dos, y si falta gente la computadora completa. Quién va con quién: lib/chests/teams.ts. */
 export const isTeamGame = (game: GameKey) => Boolean(GAMES[game].table?.teams);
+/** Uno contra todos («La luz de Imu», dueño 2026-12-29): el dueño escoge quién es el jefe. Cómo se guarda: lib/chests/teams.ts. */
+export const isBossGame = (game: GameKey) => Boolean(GAMES[game].table?.boss);
+export const bossName = (game: GameKey) => GAMES[game].table?.boss ?? "";
 export type Team = 0 | 1;
 export const TEAMS = [
   { name: { es: "Equipo rojo", en: "Red team" }, color: "#e23b32" },
@@ -266,8 +277,8 @@ export const TEAMS = [
 export const placeText = (game: GameKey, place: number): Text => (isTeamGame(game) && place === 1 ? { es: "Equipo ganador", en: "Winning team" } : { es: `${place}.º lugar`, en: `Place ${place}` });
 /** Lo que da Berries en un juego de mesa: cada lugar o, en los de parejas, cada equipo. */
 export const berryLabels = (game: GameKey, size: number) => (isTeamGame(game) ? ["Cada quien del equipo ganador", "Cada quien del otro equipo"] : Array.from({ length: size }, (_, i) => `${i + 1}.º lugar`));
-/** «1 vs 1», «2 vs 2»… */
-export const sizeLabel = (game: GameKey, size: number) => (size === 2 ? "1 vs 1" : size === 4 && isTeamGame(game) ? "2 vs 2" : String(size));
+/** «1 vs 1», «2 vs 2», «1 vs 8»… */
+export const sizeLabel = (game: GameKey, size: number) => (isBossGame(game) ? `1 vs ${size - 1}` : size === 2 ? "1 vs 1" : size === 4 && isTeamGame(game) ? "2 vs 2" : String(size));
 /** Para cuántas personas puede ser una mesa. */
 export const sizesOf = (game: GameKey) => {
   const table = GAMES[game].table;
@@ -285,7 +296,8 @@ export const MAX_BERRIES = 1000;
 const BY_PLACE = [50, 25, 15, 10];
 /** Los de más de 4 personas: del 5.º en adelante, por haber jugado. */
 const BY_PLACE_8 = [...BY_PLACE, 5, 5, 5, 5];
-const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, banquete: BY_PLACE_8, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], corte: [40, 10], tren: [50], cofres: [10, 50] };
+const BY_PLACE_9 = [...BY_PLACE_8, 5];
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, banquete: BY_PLACE_8, imu: BY_PLACE_9, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], corte: [40, 10], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
 const readAmounts = (game: GameKey, raw: unknown) =>
@@ -297,7 +309,7 @@ export function readBerries(raw: unknown): GameBerries {
   const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const saved = all.v === BERRIES_V ? all : {};
   const read = (game: GameKey) => readAmounts(game, saved[game]);
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), banquete: read("banquete"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), corte: read("corte"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), banquete: read("banquete"), imu: read("imu"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), corte: read("corte"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
 export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
@@ -462,6 +474,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Todavía más rápidos, y Sanji voltea de vez en cuando: a quien cacha robando lo patea (avisa antes)." },
     { value: 4, label: "Extremo", hint: "Las manos casi no se ven venir y Sanji voltea más seguido; a veces solo amaga." },
   ],
+  imu: [
+    { value: 1, label: "Fácil", hint: "10 segundos para esconderse, y la luz le cae a menos escondites. Las partidas duran más." },
+    { value: 2, label: "Normal", hint: "8 segundos y medio para esconderse. Imu gana 4 de cada 10 partidas." },
+    { value: 3, label: "Difícil", hint: "7 segundos y medio para esconderse, y la luz le cae a más escondites por ronda." },
+    { value: 4, label: "Extremo", hint: "6 segundos y medio, y al último en pie solo le quedan 2 escondites: 50 y 50. Aquí manda Imu." },
+  ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
     { value: 2, label: "Normal", hint: "5 segundos para elegir a la vista y 3 tapados." },
@@ -500,7 +518,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, banquete: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, corte: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, banquete: 2, imu: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, corte: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -638,9 +656,9 @@ export type DiceOptions = {
  */
 export type Kamikaze = { on: boolean; sec: number };
 export type TableGameKey = Exclude<GameKey, "tren" | "cofres">;
-/** Los que tienen kamikaze: pide más de 2 en pie, así que en un 1 contra 1 no existe. En «La mirada de Hancock» y «Guerra de nieve» tampoco (explotar rompería el 3 contra 1), ni en «La cara de Mr. 2» (cada quien está en su espejo), ni en los de parejas. */
-export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas" | "devuelvela" | "manotas" | "corte" | "hancock" | "nieve" | "mueca">;
-export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2 && game !== "hancock" && game !== "nieve" && game !== "mueca" && !isTeamGame(game);
+/** Los que tienen kamikaze: pide más de 2 en pie, así que en un 1 contra 1 no existe. En «La mirada de Hancock» y «Guerra de nieve» tampoco (explotar rompería el 3 contra 1), ni en «La cara de Mr. 2» (cada quien está en su espejo), ni en los de parejas, ni en los de uno contra todos. */
+export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas" | "devuelvela" | "manotas" | "corte" | "hancock" | "nieve" | "mueca" | "imu">;
+export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2 && game !== "hancock" && game !== "nieve" && game !== "mueca" && !isTeamGame(game) && !isBossGame(game);
 /** Dominó dura 10 segundos: a los 5, y nunca después de los 9. El puente también empieza en 5, pero dura más y se puede subir. */
 export const kamikazeMax = (game: KamikazeGame) => (game === "domino" ? 9 : 60);
 /** Los segundos que se ofrecen con un toque, con el que ya tenga. */
@@ -725,6 +743,7 @@ export function readOptions(raw: unknown): GameOptions {
     libro: isLevelOf("libro", saved.libro) ? saved.libro : DEFAULT_LEVELS.libro,
     castillo: isLevelOf("castillo", saved.castillo) ? saved.castillo : DEFAULT_LEVELS.castillo,
     banquete: isLevelOf("banquete", saved.banquete) ? saved.banquete : DEFAULT_LEVELS.banquete,
+    imu: isLevelOf("imu", saved.imu) ? saved.imu : DEFAULT_LEVELS.imu,
     coliseo: isLevelOf("coliseo", saved.coliseo) ? saved.coliseo : DEFAULT_LEVELS.coliseo,
     espadas: isLevelOf("espadas", saved.espadas) ? saved.espadas : DEFAULT_LEVELS.espadas,
     devuelvela: isLevelOf("devuelvela", saved.devuelvela) ? saved.devuelvela : DEFAULT_LEVELS.devuelvela,
@@ -867,8 +886,11 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
 }
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). */
 export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#8a4fd8", "#e08a00", "#e0559a", "#0f9ea3", "#4c4a5c"] as const;
-/** De qué color se ve un lugar: el suyo o, en los de parejas, el de su equipo. */
-export const seatColor = (seat: { color: number; team?: Team | null }) => (seat.team == null ? SEAT_COLORS[seat.color] : TEAMS[seat.team].color);
+/** El jefe, en los de uno contra todos. */
+export const BOSS_COLOR = "#d4a72c";
+/** De qué color se ve un lugar: el suyo; en los de parejas, el de su equipo; en los de uno contra todos, el jefe va de dorado y los demás empiezan en el primero. */
+export const seatColor = (seat: { color: number; team?: Team | null; boss?: boolean | null }) =>
+  seat.team != null ? TEAMS[seat.team].color : seat.boss ? BOSS_COLOR : SEAT_COLORS[Math.max(0, seat.color - (seat.boss === false ? 1 : 0))];
 /** Cómo se llama un lugar de la mesa de prueba mientras no se elija a nadie. */
 export const testName = (color: number) => `Jugador ${color + 1}`;
 
@@ -1125,7 +1147,7 @@ export type RoomOnStream = {
   /** Los lugares vacíos: los toma quien entre, o los escoge Ohara. */
   open: boolean;
   /** `here`: adentro; "away" = se salió hace un momento; null = no ha llegado. */
-  seats: (RoomPerson & { color: number; team?: Team | null; here: "here" | "away" | null })[];
+  seats: (RoomPerson & { color: number; team?: Team | null; boss?: boolean; here: "here" | "away" | null })[];
   /** Adentro, sin lugar en esta mesa. */
   waiting: RoomPerson[];
   /** Con ficha y sin entrar: primero los que compraron en este live. */
@@ -1150,7 +1172,7 @@ export type TableResult = {
   /** Cuándo terminó. */
   at: string;
   /** Del primero al último; en los de parejas, los dos que ganan van en el lugar 1. */
-  people: (RoomPerson & { color: number; team?: Team; place: number; score: number })[];
+  people: (RoomPerson & { color: number; team?: Team; boss?: boolean; place: number; score: number })[];
 };
 /** `show`: el id de una mesa, "all" = todas las de ese día (solo quién ganó) o null = no está puesto. `at` = desde cuándo. */
 export type ResultsOnAir = { show: number | "all" | null; at: string; title: string; tables: TableResult[] };

@@ -499,6 +499,29 @@ export const PIEZAS = [
   P("nieve_abrigo", "abrigo", "Abrigo de nieve", "Snow coat", { malla: "garp_capa", tono: "jugador" }),
   { id: "nieve_bufanda", ranura: "cuello", es: "Peluche y bufanda", en: "Fur and scarf", tipo: "codigo", hueso: "chest" },
   { id: "nieve_guantes", ranura: "cadera", es: "Guantes", en: "Mittens", tipo: "codigo", partes: [{ id: "nieve_guante", hueso: "foreL" }, { id: "nieve_guante_d", hueso: "foreR" }] },
+  // La luz de Imu: Imu y los revolucionarios que se cuelan en la Sala del Trono Vacío
+  { id: "pelo_imu", ranura: "pelo", es: "Pelo larguísimo de Imu", en: "Imu's very long hair", tipo: "codigo", partes: [{ id: "imu_pelo", hueso: "head" }, { id: "imu_melena", hueso: "chest" }] },
+  { id: "imu_corona", ranura: "cabeza", es: "Corona de Imu", en: "Imu's crown", tipo: "codigo", hueso: "head" },
+  { id: "imu_cuello", ranura: "cuello", es: "Cuello alto con oro", en: "High golden collar", tipo: "codigo", hueso: "chest" },
+  { id: "imu_tunica", ranura: "piernas", es: "Túnica hasta el piso", en: "Floor-length robe", tipo: "codigo", hueso: "spine" },
+  P("imu_manto", "abrigo", "Manto de Imu", "Imu's mantle", { malla: "garp_capa", tono: "#4a3a80" }),
+  P("imu_camisa", "torso", "Blusa oscura", "Dark top", { malla: "buggy_camisa", tono: "#5a4a8c" }),
+  {
+    id: "imu_ojos", ranura: "cara", es: "Ojos de anillos", en: "Ringed eyes", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }, oval = (x, y, rx, ry) => path(Array.from({ length: 41 }, (_, i) => [x + Math.cos((i / 40) * 6.2832) * rx, y + Math.sin((i / 40) * 6.2832) * ry])); g.lineCap = g.lineJoin = "round";
+      const ojo = (s) => {
+        oval(s * 0.45, 0.07, 0.2, 0.27); g.fillStyle = "#fff4ea"; g.fill(); g.save(); oval(s * 0.45, 0.07, 0.2, 0.27); g.clip(); for (const [r, c] of [[0.19, "#e8183c"], [0.148, "#ffd9d4"], [0.112, "#e8183c"], [0.074, "#ffd9d4"], [0.044, "#5c0418"]]) { oval(s * 0.44, 0.06, r, r * 1.22); g.fillStyle = c; g.fill(); } path([[s * 0.2, 0.29], [s * 0.45, 0.33], [s * 0.7, 0.31], [s * 0.7, 0.6], [s * 0.2, 0.6]]); g.closePath(); g.fillStyle = "#2b2148"; g.fill(); g.restore();
+        path([[s * 0.24, 0.2], [s * 0.34, 0.3], [s * 0.5, 0.33], [s * 0.66, 0.24], [s * 0.76, 0.3]]); g.strokeStyle = ink; g.lineWidth = 11; g.stroke(); path([[s * 0.65, 0.1], [s * 0.76, 0.12]]); g.lineWidth = 6; g.stroke();
+      };
+      if (cara === "open" || cara === "cat" || cara === "stars") { ojo(-1); ojo(1); } if (cara === "wink") ojo(-1);
+      for (const s of [-1, 1]) { path(cara === "ouch" || cara === "cry" ? [[s * 0.22, 0.52], [s * 0.44, 0.5], [s * 0.64, 0.4]] : [[s * 0.2, 0.42], [s * 0.42, 0.54], [s * 0.68, 0.55]]); g.strokeStyle = "#2b2148"; g.lineWidth = 8; g.stroke(); }
+      if (cara === "blink") for (const s of [-1, 1]) { path([[s * 0.62, 0.02], [s * 0.74, -0.02]]); g.strokeStyle = ink; g.lineWidth = 7; g.stroke(); }
+    },
+  },
+  { id: "revo_capucha", ranura: "cabeza", es: "Capucha revolucionaria", en: "Revolutionary hood", tipo: "codigo", hueso: "head" },
+  { id: "revo_broche", ranura: "cuello", es: "Broche del dragón", en: "Dragon brooch", tipo: "codigo", hueso: "chest" },
+  P("revo_capa", "abrigo", "Capa revolucionaria", "Revolutionary cape", { malla: "garp_capa", tono: "jugador" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -557,6 +580,8 @@ export const TRAJES = {
   kureha: { es: "Doctora Kureha", en: "Dr. Kureha", ropa: ["pelo_kureha", "kureha_melena", "kureha_lentes", "kureha_cara", "kureha_blusa", "kureha_huesos", "kureha_chamarra", "kureha_flamas", "kureha_pantalon", "botas_negras"] },
   drum: { es: "Soldado de Drum", en: "Drum soldier", ropa: ["drum_casco", "drum_panuelo", "garp_traje", "drum_abrigo", "garp_pantalon", "botas_negras"] },
   nieve: { es: "Abrigo y gorro de Chopper", en: "Snow coat and Chopper hat", ropa: ["chopper_sombrero", "buggy_camisa", "nieve_abrigo", "nieve_bufanda", "nieve_guantes", "garp_pantalon", "botas_negras"] },
+  imu: { es: "Imu", en: "Imu", ropa: ["pelo_imu", "imu_corona", "imu_ojos", "imu_camisa", "imu_manto", "imu_cuello", "imu_tunica", "botas_negras"] },
+  infiltrado: { es: "Revolucionario infiltrado", en: "Undercover revolutionary", ropa: ["revo_capucha", "buggy_camisa", "revo_capa", "revo_broche", "garp_cinturon", "zoro_pantalon", "botas_negras"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
 

@@ -3,13 +3,14 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
 import { ChestError } from "@/lib/chests/errors";
-import { closeGuestRoom, guestRoom, hostOf, pauseGuestRoom, setGuestRoom, startGuestRoom, obsGuestRoom, swapGuests } from "@/lib/chests/invita";
+import { bossOfGuests, closeGuestRoom, guestRoom, hostOf, pauseGuestRoom, setGuestRoom, startGuestRoom, obsGuestRoom, swapGuests } from "@/lib/chests/invita";
 
 /**
  * /juegos → «Invita a jugar»: la sala privada del admin (lib/chests/invita.ts; solo ADMIN, lo cuida middleware.ts). Todo contesta { me, room }.
  *   POST { key }                             → cómo va (`key` = la llave de este teléfono en los juegos, para saber con quién juega el admin)
- *   POST { op: "set", id?, game, level, own?, people, bots? } → invitar, sacar, cambiar de juego, sus reglas (`own`, como una mesa) o cuántas computadoras, u «Otra vez»
+ *   POST { op: "set", id?, game, level, own?, people, bots?, boss? } → invitar, sacar, cambiar de juego, sus reglas (`own`, como una mesa) o cuántas computadoras, u «Otra vez»
  *   POST { op: "teams", id }                → «Cambiar parejas» (El corte de Sanji)
+ *   POST { op: "boss", id, place }          → «Que sea Imu» (La luz de Imu): quién va contra todos, también una computadora
  *   POST { op: "start" | "pause" (stop) | "obs" (on: que salga en OBS) | "close", id }
  */
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
     if (body.op === "set") await setGuestRoom(host, body);
     else if (body.op === "start") await startGuestRoom(host, body.id);
     else if (body.op === "teams") await swapGuests(host, body.id);
+    else if (body.op === "boss") await bossOfGuests(host, body.id, body.place);
     else if (body.op === "pause") await pauseGuestRoom(host, body.id, body.stop === true);
     else if (body.op === "obs") await obsGuestRoom(host, body.id, body.on === true);
     else if (body.op === "close") await closeGuestRoom(host, body.id);

@@ -97,7 +97,9 @@ export const freeRoomSeat = (key: string, k: string) => must(`/mesa/${key}/free`
 export async function readRoom(key: string): Promise<RoomState | null | "down"> {
   try {
     const res = await call(`/mesa/${key}`, { method: "GET" }, 4000);
-    return res.ok ? (res.json as unknown as RoomState) : res.status === 404 ? null : "down";
+    // Una respuesta que llegó cortada también es «no contestó».
+    if (res.ok) return Array.isArray((res.json as Partial<RoomState>).seats) ? (res.json as unknown as RoomState) : "down";
+    return res.status === 404 ? null : "down";
   } catch {
     return "down";
   }

@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Chip, FilterToggle } from "@/components/oh";
-import { LADO, MALDADES, TREN_MODES, countOf, hasKamikaze, hasLado, hasMaldad, isTableGame, kamikazeSeconds, levelName, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import { LADO, MALDADES, TREN_MODES, countText, countsOf, hasKamikaze, hasLado, hasMaldad, isTableGame, kamikazeSeconds, levelName, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import type { Lang } from "@/lib/i18n/lang";
 
 /**
@@ -13,7 +13,7 @@ export type Rules = { level: GameLevel | null; own: MesaOwn };
 const TREN_EN = { clasico: { label: "Classic", hint: "Pick your track before each crossing; it switches there." }, libre: { label: "Free", hint: "Switch tracks anytime, and jump." } };
 
 /** ¿Trae algo más que la dificultad (y la forma de manejar del tren)? */
-export const hasMoreRules = (game: GameKey, options: GameOptions) => Boolean(countOf(game, options)) || hasKamikaze(game) || hasMaldad(game);
+export const hasMoreRules = (game: GameKey, options: GameOptions) => countsOf(game, options).length > 0 || hasKamikaze(game) || hasMaldad(game);
 
 /** Cómo quedó, en un renglón: «Normal · a 2 rondas · con maldad». */
 export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rules, lang: Lang) => {
@@ -22,7 +22,7 @@ export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rule
   return [
     game === "tren" ? modeName(options.tren.mode, es) : null,
     levelName(levelOf(game, options), lang),
-    countOf(game, options, lang)?.text,
+    countText(game, options, lang),
     hasMaldad(game) && options.maldad[game] ? (es ? "con maldad" : "with mischief") : null,
     hasLado(game) && options[game].lado ? (es ? "de lado" : "sideways") : null,
   ]
@@ -38,7 +38,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
   const set = (patch: MesaOwn) => onChange({ level, own: { ...own, ...patch } });
   const levels = levelsOf(game, options);
   const now = levelOf(game, options);
-  const count = countOf(game, options, lang);
+  const counts = countsOf(game, options, lang);
   const kamikaze = hasKamikaze(game) ? options.kamikaze[game] : null;
   const mal = hasMaldad(game) ? MALDADES[game] : null;
   const lado = hasLado(game) ? { on: options[game].lado, text: lang === "es" ? LADO : LADO.en } : null;
@@ -61,7 +61,9 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
         hint={lang === "es" ? levels.find((l) => l.value === now)?.hint : undefined}
         onChange={(next) => onChange({ level: next, own })}
       />
-      {count ? <Pick title={count.label} value={count.value} options={count.options} hint={count.hint} onChange={(n) => set(count.own(n))} /> : null}
+      {counts.map((count) => (
+        <Pick key={count.key} title={count.label} value={count.value} options={count.options} hint={count.hint} onChange={(n) => set(count.own(n))} />
+      ))}
       {kamikaze || mal || lado || starts ? (
         <Group title={tx("Más reglas", "More rules")}>
           {kamikaze && hasKamikaze(game) ? (

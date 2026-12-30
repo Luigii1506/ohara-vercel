@@ -739,9 +739,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     lista y «Yo también juego» se quita. Estar en /juegos ya es «Listo» y al tocar «Empezar» se le abre solo. No tienen sala en Cloudflare: la partida es su `ChestPlay`
     (`watchHref` para verla), no se pausa y el tren no da carta física. Los de mesa siguen pidiendo 2 (La plaga, 4), contando computadoras.
   - **Todas las reglas de cada juego** (dueño 2026-12-29: «falta poner todas las opciones de los juegos»; `GameRules` en `components/juegos/GameRules.tsx`, también en las tarjetas
-    «Jugar contra la computadora»): dificultad, rondas / cartas / corazones (`countOf` de `rules.ts`, la MISMA cuenta que usa Studio), cómo se maneja el tren, Kamikaze y su segundo,
+    «Jugar contra la computadora»): dificultad, rondas / cartas / corazones (`countsOf` de `rules.ts`, la MISMA cuenta que usa Studio), cómo se maneja el tren, Kamikaze y su segundo,
     Maldad y «Empieza sola» (si él no juega). Empiezan como están en Juegos → Reglas, van en `own` de esa sala y se quedan en «Otra vez». Una regla nueva de un juego se agrega en
-    `countOf` / `MesaOwn` y sale sola en los tres lugares; para que Studio la guarde, también en `saveChestSettings` (`lib/chests/index.ts`), que va juego por juego.
+    `COUNTS` / `MesaOwn` y sale sola en los tres lugares; para que Studio la guarde, también en `saveChestSettings` (`lib/chests/index.ts`), que va juego por juego.
   - **Computadoras** (dueño 2026-12-29: «poder poner computadoras o cuántas puedan entrar»): de ninguna a todos los lugares libres, en los juegos de mesa. Basta UNA persona: también él solo
     contra ellas. Se eligen al hacer la sala o en la tarjeta («Poner una computadora», ✕). Son un lugar de la mesa con `bot: true`, sin cliente ni partida (nada de fichas, récords ni
     Clientes; se llaman «Compu 1», «Compu 2»…). Juegan DENTRO de la sala de Cloudflare (`cloudflare-juegos/src/computadoras.ts`, cada 16 ms) con las mismas jugadas que un teléfono; siguen
@@ -1631,8 +1631,15 @@ color. Entrada de 15.9 s con una jugada de muestra (uno saca a otro de un empuj�
 ### ⚡ Kizaru dispara (`kizaru`)
 
 **Uno contra todos**, mesa de 2 a 9 en vivo: el dueño contra 1 a 8 seguidores (dueño 2026-12-29: «juegos donde yo juego como uno de los malos y el chiste es que ellos me tengan que derrotar… competitivo y entretenido, la dificultad es
-importante»; juego PROPIO). En el Archipiélago Sabaody, **Ohara chan de Kizaru** dispara su luz desde una raíz altísima; los demás, visitantes del parque con gorra de burbujas de su color, corren de sombra en sombra para darle una patada en la cara.
-Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se rompe, recarga y ¡patada!). 90 s de juego en Normal, ~1:50 en total.
+importante»; juego PROPIO). En el Archipiélago Sabaody, **Ohara chan de Kizaru** dispara su luz desde una raíz altísima; los demás, visitantes del parque con gorra de burbujas de su color, avanzan de sombra en sombra hasta cruzar la línea.
+Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, recarga y uno pasa).
+
+- **Gana uno de los que corren, nunca Kizaru** (dueño 2026-12-30: «la idea no es que yo gane si no uno de ellos… cuando pasen solo hacen punto, no me golpean»): se juega a rondas y cada vez que pasas la línea es **1 punto**. Kizaru no tiene vidas,
+  no se le puede golpear y va siempre al final de la tabla (sus aciertos solo se leen). Con los mismos puntos, quien llegó primero a ese número; si nadie pasó, quien llegó más cerca. El marcador ES el resultado.
+- **Pasas o te mueres**: cada quien trae 2 vidas por ronda. Si te da la luz pierdes una y regresas a la salida; sin vidas, quedas fuera de ESA ronda. Quien ya pasó se queda festejando detrás de la línea, a salvo. La ronda se acaba cuando ya no queda
+  nadie en el camino, o a los 60 s: un destello saca a quien no alcanzó. Los refugios cambian de lugar en cada ronda. Si nadie se mueve en toda una ronda, se acaba la partida.
+- **Todo se escoge** (`options.kizaru` = `KIZARU_OPTIONS` en `lib/chests/rules.ts`, los mismos valores que `ESCOGE` en las reglas): rondas 1 · 2 · **3** · 5, vidas por ronda 1 · **2** · 3 · 5, rayos antes de recargar 8 · **15** · 25 y segundos por ronda 40 · **60** · 90,
+  además de la dificultad (`NIVEL`). En Studio → Reglas, en «Cambiar» de una mesa, Juego rápido, «Invitar a jugar» y /juegos: `countsOf` da TODO lo que se le puede escoger a un juego (antes `countOf`, solo una cosa).
 
 - **Quién es Kizaru lo escoge el dueño con la corona** (mesa de ahorita, las que siguen, «Juego rápido» e «Invitar a jugar»; `op: mesa_boss` / `boss`) y lo es TODA la partida. Se guarda como «quien está en el lugar 1» (`seatBoss` / `bossesOf` en
   `lib/chests/teams.ts`; en las reglas, el color más chico de `lugares`). Si nadie lo escoge: el primero de la fila (o el primero que toque, en un juego rápido); si el dueño juega ahí, él.
@@ -1641,21 +1648,17 @@ Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se romp
   puede: ahí va por «Juego rápido». `fill` y `places` de `sala.ts` no cuentan su lugar (`host`) como de la fila.
   - **Contra el jefe nunca le toca serlo**: su lugar lleva `corre` (en la mesa de la lista, `own.corro`) y va en el ÚLTIMO de la mesa (`seatLast`): si el jefe se va, o no llega al empezar, lo releva el primero de los que sí están. Darle la corona a
     alguien lo pone de este lado; la suya (o «Yo soy…») lo regresa a jefe.
-- **Kizaru: arrastra para apuntar y suelta para disparar** (ve el camino desde arriba, con su mano). La luz tarda `carga` en caer y se ve dónde. Trae 3 rayos (de 4 a 6 contra 5 o más); al acabarse **recarga**: es el momento de correr. En Difícil y
+- **Kizaru: arrastra para apuntar y suelta para disparar** (ve el camino desde arriba, con su mano). La luz tarda `carga` en caer y se ve dónde. Trae 15 rayos y al acabarse **recarga** ~1.5 s. En Difícil y
   Extremo recarga VIAJANDO al otro lado y todas las sombras giran.
-- **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca, pero el refugio se rompe y luego
-  baja otro en una burbuja. Quien cae sale volando (6 formas, `MODOS`) y regresa a la salida: **nadie queda fuera**.
-- **Es una carrera**: el PRIMERO que cruza la línea le da la patada (+1). Kizaru suelta un destello, vuelan todos y vuelven a empezar juntos.
-- **Con 5 patadas lo derrotan** (con 3 corriendo, 4; con 2, 3; con uno, 2) y gana quien dio más; con las mismas, quien llegó primero a ese número. **Si aguanta los 90 s gana Kizaru**; luego, quien llegó más cerca. El marcador ES el resultado.
-- Reglas en Studio, en «Invitar a jugar» y en /juegos: Dificultad (`NIVEL`) y **cuánto dura** (`options.kizaru.dura`, `KIZARU_DURA`; dueño 2026-12-29: «no tengo la opción de cambiar las reglas»): Corta 50 s y 3 patadas · Normal 90 y 5 · Larga 130 y 7. Las patadas
-  van SIEMPRE con el tiempo y con cuántos corren (`TIEMPOS` en `kizaru-reglas.js`): escogerlas por separado lo hacía imposible (7 en 90 s o 5 en 60 s = Kizaru gana siempre). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 9.º. **Sin Kamikaze** (`hasKamikaze`).
-- **Balance medido** (`RITMO`, `rayos`, `corazones`; no mover sin volver a simular: `prueba-kizaru.mjs 1 --sim`): los que corren (todos igual de buenos que Kizaru) ganan ~50–99 % en Fácil, ~40–64 % en Normal, ~28–41 % en Difícil y ~19–41 % en Extremo, según cuántos sean. Corta y Larga, en Normal, ~42–82 %; en Extremo la Larga es la más dura (~8–22 %).
-- **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Kizaru, `{ q, a: [x, z] }` (hacia dónde apunta) y `{ q, t, f: [x, z] }` (un rayo). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; lo que va a bajar (`rng`,
-  `bajan`) NUNCA sale en `view`. Que la luz le dio a alguien se enseña cuando la sala lo confirmó o ya pasó `SEGURO`.
-- `kizaru-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kizaru.mjs [partidas] [--sim]`) · `kizaru.js` = control, gente, cómo vuelan, cámara, podio · `mundo.js` = Sabaody, manglares, refugios y su sombra, rayos, la mano de Kizaru, burbujas, todo en
+- **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca y **los refugios nunca se
+  rompen**: son muchos, en 7 filas, para ir avanzando poco a poco de uno en uno (dueño 2026-12-30: «muchas más balas… que no se rompan las barreras… el área más grande, con más lugares para cubrirse»). A quien le da la luz sale volando de una de 6 formas (`MODOS`).
+- **Quién gana no se mide con simulaciones** (dueño 2026-12-30: «no pruebes si gana o no… son 8 personas, siempre pasa gente»): los números de antes ya no valen. Si se siente disparejo: `recarga`, `refugios` y las opciones de arriba.
+- **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Kizaru, `{ q, a: [x, z] }` (hacia dónde apunta) y `{ q, t, f: [x, z] }` (un rayo). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; el azar (`rng`) NUNCA sale en
+  `view`. Que la luz le dio a alguien se enseña cuando la sala lo confirmó o ya pasó `SEGURO`.
+- `kizaru-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kizaru.mjs [partidas]`) · `kizaru.js` = control, gente, cómo vuelan, cámara, podio · `mundo.js` = Sabaody, manglares, refugios y su sombra, rayos, la mano de Kizaru, burbujas, todo en
   código · `kizaru-bot.js` · `kizaru-audio.js`. Trajes `kizaru` y `visitante` en `motor/ropa.js`. En la pantalla de Kizaru se quitan los árboles a su espalda (`mundo.atras`): su cámara queda en medio. Nada en morado ni rosa (OBS los recorta): por eso su corbata es naranja. Se practica solo mientras llegan los demás.
 - **Otro juego de uno contra todos**: `table.boss: "Nombre"` en `GAMES`; con eso Studio, la Sala, «Invitar a jugar» y OBS ya traen la corona (`isBossGame`, `BossMark`).
-- Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&dura=50` = corta, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
+- Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&rondas=1&vidas=2&balas=15&dura=60` = las opciones, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
   `&espera=1` = la sala de espera).
 
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)

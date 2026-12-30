@@ -1,6 +1,6 @@
 import { phoneKey } from "@/components/juegos/useSala";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
-import { GAMES, bossName, countOf, hasLado, isBossGame, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
+import { GAMES, bossName, countText, hasLado, isBossGame, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
 import type { MesaView, NextMesa, SalaBoard } from "@/lib/chests/sala";
 
 /**
@@ -48,7 +48,7 @@ export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBo
   const options = optionsOfMesa(s.game, rules.options, s.level, s.own);
   return [
     levelsOf(s.game, options).find((l) => l.value === levelOf(s.game, options))?.label,
-    countOf(s.game, options)?.text,
+    countText(s.game, options),
     hasLado(s.game) && options[s.game].lado ? "de lado" : "",
     s.own.manual ? "la llenas tú" : "",
   ]

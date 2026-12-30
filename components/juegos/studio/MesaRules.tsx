@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { LADO, MALDADES, MAX_BERRIES, TREN_MODES, berryLabels, countOf, hasKamikaze, hasLado, hasMaldad, isTableGame, isTeamGame, kamikazeSeconds, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { LADO, MALDADES, MAX_BERRIES, TREN_MODES, berryLabels, countsOf, hasKamikaze, hasLado, hasMaldad, isTableGame, isTeamGame, kamikazeSeconds, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,7 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
   const options = optionsOfMesa(game, rules.options, level, own);
   const levels = levelsOf(game, options);
   const picked = levels.find((l) => l.value === levelOf(game, options));
-  const count = countOf(game, options);
+  const counts = countsOf(game, options);
   const mode = TREN_MODES.find((m) => m.value === options.tren.mode)!;
   const kamikaze = hasKamikaze(game) && (extra || size > 2) ? options.kamikaze[game] : null;
   const berries = own.berries ?? rules.berries[game];
@@ -41,12 +41,12 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
         <StudioChips label="Dificultad" value={picked?.value ?? null} onChange={(next) => onChange({ level: next })} options={levels.map((l) => ({ value: l.value as GameLevel | null, label: l.label }))} />
         {picked ? <p className="text-xs text-st-subtle">{picked.hint}</p> : null}
       </Group>
-      {count ? (
-        <Group label={count.label}>
+      {counts.map((count) => (
+        <Group key={count.key} label={count.label}>
           <StudioChips label={count.label} value={count.value} onChange={(n) => set(count.own(n))} options={count.options} />
           {count.hint ? <p className="text-xs text-st-subtle">{count.hint}</p> : null}
         </Group>
-      ) : null}
+      ))}
       {isTableGame(game) || lead ? (
         <div className="divide-y divide-st-border-soft rounded-st-md border border-st-border bg-st-surface [&>*]:px-3.5 [&>*]:py-3">
           {lead}

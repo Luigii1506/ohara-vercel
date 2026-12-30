@@ -502,7 +502,7 @@ export const PIEZAS = [
   // Kizaru dispara: el almirante y los visitantes de Sabaody Park
   { id: "pelo_kizaru", ranura: "pelo", es: "Pelo chino corto", en: "Short curly hair", tipo: "codigo", hueso: "head" },
   { id: "kizaru_lentes", ranura: "nariz", es: "Lentes ámbar", en: "Amber sunglasses", tipo: "codigo", hueso: "head" },
-  { id: "kizaru_corbata", ranura: "cuello", es: "Camisa verde y corbata lila", en: "Green shirt and lilac tie", tipo: "codigo", hueso: "chest" },
+  { id: "kizaru_corbata", ranura: "cuello", es: "Camisa verde y corbata naranja", en: "Green shirt and orange tie", tipo: "codigo", hueso: "chest" },
   P("kizaru_camisa", "torso", "Camisa verde", "Green shirt", { malla: "buggy_camisa", tono: "#3c9a6c" }),
   P("kizaru_saco", "abrigo", "Saco amarillo de rayas", "Yellow striped jacket", { malla: "garp_capa", tono: "#ffd95e" }),
   { id: "kizaru_capa", ranura: "cadera", es: "Abrigo de almirante en los hombros", en: "Admiral coat on the shoulders", tipo: "codigo", hueso: "chest" },

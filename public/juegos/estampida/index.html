@@ -75,6 +75,7 @@ body.sacri #big{inset:auto 8px calc(17% + env(safe-area-inset-bottom));font-size
 @media(min-aspect-ratio:1/1){#panel{left:auto;right:0;transform:none;width:min(400px,44vw);max-height:100%;border-radius:22px 0 0 0}}
 /* Parado: en medio queda un hueco para que a Luffy, arriba de la puerta, siempre se le vea la cara */
 @media(max-aspect-ratio:1.149/1){#marca:is(.m2,.m3,.m4,.m5,.m6,.m7,.m8){grid-template-columns:1fr 46px 1fr}#marca:is(.m2,.m3,.m4,.m5,.m6,.m7,.m8) .ficha:nth-child(even){grid-column:3}#marca:is(.m5,.m6,.m7,.m8){gap:3px 4px}#marca:is(.m5,.m6,.m7,.m8) .ficha{min-height:26px;padding-block:0}#marca:is(.m5,.m6,.m7,.m8) .ficha b{font-size:12.5px}#marca:is(.m5,.m6,.m7,.m8) .ficha b br{display:none}}
+@media(max-aspect-ratio:1.149/1){body.lado #marca:is(.m2,.m3,.m4,.m5,.m6,.m7,.m8){grid-template-columns:1fr 1fr}body.lado #marca:is(.m2,.m3,.m4,.m5,.m6,.m7,.m8) .ficha:nth-child(even){grid-column:2}} /* de lado, Luffy ya no queda en medio */
 @media(max-width:480px){#marca:is(.m2,.m3,.m4) .ficha{padding:3px 7px 3px 13px;gap:0 4px}#marca:is(.m2,.m3,.m4) .ficha b{font-size:12.5px}#marca:is(.m2,.m3,.m4) .ficha i{width:14px;height:14px}}
 @media(max-height:700px) and (max-width:700px){body.sacri #big{bottom:2%;font-size:clamp(28px,min(8.4vw,8.4vh),52px)}}
 @media(max-width:600px){body:has(#oye) #say{margin-top:50px}body:has(#oye) #espera{top:calc(128px + var(--sat,env(safe-area-inset-top)))}body:has(#oye) #marca{top:calc(130px + var(--sat,env(safe-area-inset-top)))}}

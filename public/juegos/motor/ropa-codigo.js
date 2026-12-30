@@ -604,9 +604,9 @@ export const CODIGO = {
     const l = [], o = [], b = []; for (const s of [-1, 1]) { const at = (g) => g.rotateX(-0.05).rotateY(s * 0.42).translate(s * 0.262, 1.125, 0.572); l.push(at(new THREE.SphereGeometry(0.2, 28, 14).scale(1.06, 0.86, 0.24))); o.push(at(new THREE.TorusGeometry(0.2, 0.026, 8, 32).scale(1.06, 0.86, 1))); b.push(at(new THREE.CapsuleGeometry(0.022, 0.13, 4, 8).rotateZ(-0.7).translate(-0.05, 0.05, 0.058)), at(new THREE.SphereGeometry(0.02, 8, 6).translate(0.045, -0.05, 0.055))); }
     o.push(new THREE.CylinderGeometry(0.024, 0.024, 0.15, 8).rotateZ(Math.PI / 2).translate(0, 1.15, 0.622)); for (const s of [-1, 1]) o.push(new THREE.CylinderGeometry(0.02, 0.02, 0.44, 8).rotateX(Math.PI / 2).rotateY(s * -0.36).translate(s * 0.585, 1.16, 0.28)); pon(junta(l), "#f08a1c", 0); pon(junta(o), "#4a2a1a", 0.01); pon(junta(b), "#ffe9b0", 0);
   },
-  kizaru_corbata(pon) { // camisa verde, corbata lila
+  kizaru_corbata(pon) { // camisa verde y corbata naranja (la suya es lila, pero OBS recorta el morado)
     pon(junta([-1, 1].map((s) => new THREE.ConeGeometry(0.15, 0.23, 4).scale(1, 1, 0.34).rotateX(Math.PI).rotateZ(s * 0.5).translate(s * 0.13, 0.5, 0.325).toNonIndexed())), "#2f7a55", 0.014);
-    pon(junta([new THREE.OctahedronGeometry(0.075).scale(1.05, 0.85, 0.6).translate(0, 0.5, 0.375), new THREE.ConeGeometry(0.095, 0.4, 4).scale(1, 1, 0.42).rotateX(Math.PI).translate(0, 0.27, 0.41).toNonIndexed()]), "#c48ad8", 0.016);
+    pon(junta([new THREE.OctahedronGeometry(0.075).scale(1.05, 0.85, 0.6).translate(0, 0.5, 0.375), new THREE.ConeGeometry(0.095, 0.4, 4).scale(1, 1, 0.42).rotateX(Math.PI).translate(0, 0.27, 0.41).toNonIndexed()]), "#ff9a3d", 0.016);
   },
   kizaru_capa(pon) { // el abrigo de almirante, puesto en los hombros: blanco, con charreteras de oro y su «Justicia» en la espalda
     const N = 40, M = 16, pos = [], idx = [], at = (u, v, k = 0) => { const a = Math.PI + (u - 0.5) * 3.9, r = 0.4 + 0.27 * v ** 0.8 + Math.cos(a * 9) * 0.02 * v + k, y = 0.6 - v * 0.98 - 0.1 * Math.cos((u - 0.5) * Math.PI) * v; return [Math.sin(a) * r * 1.06, y, Math.cos(a) * r * 0.9 - 0.06 * v]; };

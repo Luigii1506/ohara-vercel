@@ -1460,7 +1460,7 @@ Mesa de **4 a 8** en vivo (dueño 2026-12-28: «pudiera ser que quepan hasta 8 p
 - **Nadie manda su posición** (`{ q, t, d, g }`), `cuenta()` da lo mismo en la sala y en cada teléfono; lo que viene (`rng`, `orden`, `prox`) NUNCA sale en `view`. ~10 KB/s por teléfono con 8.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; se ve en una escena aparte con todos en dos filas (`reune`).
 - Reglas en Studio: solo Dificultad (`NIVEL`: quién corre más, medicinas, hielo, y en Extremo la pista resbala). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º (`BY_PLACE_8`).
-- **Para juegos de más de 4**: `COLORES` (`motor/avatar.js`) y `SEAT_COLORS` (`rules.ts`) tienen 8, los mismos y en el mismo orden; «Sala en el stream» pone de 5 a 8 en dos columnas; el podio lleva 3 en
+- **Para juegos de más de 4**: `COLORES` (`motor/avatar.js`) y `SEAT_COLORS` (`rules.ts`) tienen 8, los mismos y en el mismo orden (rojo, azul, verde, naranja, turquesa, café, negro, lima; NUNCA morado ni rosa: el overlay va sobre magenta y OBS los borra, dueño 2026-12-29); «Sala en el stream» pone de 5 a 8 en dos columnas; el podio lleva 3 en
   sus tambores y los demás en la grada de atrás, nadie justo detrás de quien ganó.
 - `plaga-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-plaga.mjs`) · `plaga.js` = control, gente, miedo, cámara, podio · `mundo.js` = concierto, pista, hielo, cubo, todo en código ·
   `plaga-bot.js` · `plaga-audio.js`. Trajes `queen`, `samurai` y `plaga` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
@@ -1536,10 +1536,17 @@ muestra (uno pasa por el hueco; el azul empuja al rojo a la fila y se lo llevan)
 - **Balance medido** (no mover sin volver a simular; 200 partidas): con 4 iguales, cada lugar gana entre 23 y 28 %. Con la entrada dura ~1:45 en Fácil, ~1:35 en Normal, ~1:30 en Difícil y ~1:10 en Extremo a 2 rondas; con 8 personas, ~2:20.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente; uno por ronda, en escena aparte (`reune`).
 - Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido corren, cuántos salen, cuántos maestros y qué tan grande es el hueco) y **a cuántas rondas** (`options.estampida.gana` 1–3, por defecto 2). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º.
+- **Siempre de lado** (opcional, apagado; dueño 2026-12-29; `options.estampida.lado`, `hasLado` / `LADO`; Studio → Reglas → «¿Cómo se ve?», «Cambiar» en una mesa y las demás reglas): apagado = como siempre (de arriba hacia abajo en un
+  teléfono parado y en OBS; de lado en pantallas anchas). Prendido = la manada va de derecha a izquierda en TODAS las pantallas; en OBS, dentro de su misma ventana. Es pura cámara y palanca (`deLado()`; la sala lo manda en cada estado, `lado`):
+  las reglas no lo usan.
+  - **En el teléfono se juega acostado, a fuerza** («que siempre se inicie así y no se mueva para obligarlos a jugar así»): se dibuja acostado aunque lo traigan parado, con el aviso «Gira tu teléfono para jugar». Sirve también con la rotación
+    bloqueada y en la app instalada. Pieza única `public/juegos/motor/acostado.js` (`acuesta(on, T)`; otro juego que se juegue acostado usa esa): quien gira es la página de afuera (`GameFrame`, con todo y la barra del live; con link directo,
+    `motor/acostado.html`), así el juego recibe una pantalla acostada de verdad y sus toques no cambian.
+  - El anuncio «Gira tu dispositivo a modo vertical» de la web (`OrientationLock`) no sale en `/juegos`.
 - La lista de nombres deja un hueco en medio para que a Luffy siempre se le vea la cara; con el celular acostado va a un lado, sobre el río (el muelle se ve de lado: la manada corre de derecha a izquierda).
 - `estampida-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-estampida.mjs [partidas]`, 40 tardan unos 4 min) · `estampida.js` = control, gente, cámara, podio · `mundo.js` = muelle, río, puerta, palacio, dugongos (InstancedMesh, más de 100 a la vez), carne,
   polvo, todo en código · `estampida-bot.js` · `estampida-audio.js`. Traje `discipulo` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
-- Probar: `/juegos/estampida/index.html#prueba=1&d=2&g=2` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
+- Probar: `/juegos/estampida/index.html#prueba=1&d=2&g=2` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lado=1` = siempre de lado, `&lag=160`).
 
 ### 🏰 Castillos en Playa Ángel (`castillo`)
 
@@ -1604,7 +1611,7 @@ Entrada de 14.6 s con una jugada de muestra (la sombra salva, el refugio se romp
 - **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Kizaru, `{ q, a: [x, z] }` (hacia dónde apunta) y `{ q, t, f: [x, z] }` (un rayo). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; lo que va a bajar (`rng`,
   `bajan`) NUNCA sale en `view`. Que la luz le dio a alguien se enseña cuando la sala lo confirmó o ya pasó `SEGURO`.
 - `kizaru-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kizaru.mjs [partidas] [--sim]`) · `kizaru.js` = control, gente, cómo vuelan, cámara, podio · `mundo.js` = Sabaody, manglares, refugios y su sombra, rayos, la mano de Kizaru, burbujas, todo en
-  código · `kizaru-bot.js` · `kizaru-audio.js`. Trajes `kizaru` y `visitante` en `motor/ropa.js`. En la pantalla de Kizaru se quitan los árboles a su espalda (`mundo.atras`): su cámara queda en medio. Se practica solo mientras llegan los demás.
+  código · `kizaru-bot.js` · `kizaru-audio.js`. Trajes `kizaru` y `visitante` en `motor/ropa.js`. En la pantalla de Kizaru se quitan los árboles a su espalda (`mundo.atras`): su cámara queda en medio. Nada en morado ni rosa (OBS los recorta): por eso su corbata es naranja. Se practica solo mientras llegan los demás.
 - **Otro juego de uno contra todos**: `table.boss: "Nombre"` en `GAMES`; con eso Studio, la Sala, «Invitar a jugar» y OBS ya traen la corona (`isBossGame`, `BossMark`).
 - Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
   `&espera=1` = la sala de espera).

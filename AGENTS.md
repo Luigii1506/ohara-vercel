@@ -627,7 +627,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `bandera` | `buggy` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `bandera` | `buggy` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -647,7 +647,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · bandera = Barbablanca · buggy = Buggy · imu = Imu · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · bandera = Barbablanca · buggy = Buggy · imu = Imu · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -860,7 +860,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela! y Las manotas de Robin, que son de dos, El corte de Sanji, que es por equipos, La luz de Imu y Kizaru dispara, que son uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela!, Las manotas de Robin y Boxeo pirata, que son de dos, El corte de Sanji, que es por equipos, La luz de Imu y Kizaru dispara, que son uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, y La cara de Mr. 2, donde cada quien está en su espejo, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -1123,6 +1123,29 @@ de flores, **Ohara chan de Robin**. Entrada de 21 s: la Torre de la Justicia, a 
 - `manotas-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-manotas.mjs [--sim]`) · `manotas.js` = director, cámara, gente, podio · `mundo.js` = Enies Lobby, pilar, botones, la mano gigante, todo en código ·
   `manotas-bot.js` · `manotas-audio.js`. Trajes `franky`, `lucci` y `spandam` en `motor/ropa.js`. En pantallas anchas el final enseña a quien ganó con Robin (`ancha`); en el teléfono parado, solo a quien ganó.
 - Probar: `/juegos/manotas/index.html#prueba=1&d=2&g=2` (`&yo=2` = tú eres Lucci, `&ver=1` = los dos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno&b=@dos` = nombres).
+
+### 🥊 Boxeo pirata (`boxeo`)
+
+1 contra 1 (dueño 2026-12-30: pidió juegos «competitivos, que el ser bueno se recompense ganando… como el de Zoro» y de la lista escogió «la del boxeo»; la base es *Untitled Boxing Game* de Roblox y *Punch-Out!!*).
+El asalto final del Davy Back: en el barco de Foxy al atardecer, con su público enmascarado y el Going Merry junto, **Ohara chan de Luffy con afro** (lugar 1) contra **Ohara chan de Foxy** (lugar 2); **Ohara chan de
+Usopp** presenta. Entrada de 21.7 s: el barco, Usopp, cada quien cae al ring, frente a frente y una jugada de muestra (esquiva y contesta; tocar a lo loco cansa).
+
+- **Dos botones: Esquivar** (azul; ← o Espacio) y **Golpe** (rojo; →); también tocar media pantalla. El golpe tarda en llegar y se ve venir (el guante se levanta y brilla). Seguidos salen distintos: corto, largo y
+  **gancho** (lento y fuerte).
+- **Esquivar justo a tiempo** deja al otro vendido y tu siguiente golpe es **¡CONTRA!**: el botón se pone dorado, sale rapidísimo y pega más. Esa es la jugada que gana. Esquivar también detiene tu propio golpe si te
+  arrepientes al principio.
+- **Aire** (5): cada golpe y cada esquive cuesta 1 (esquivar bien lo regresa). Sin aire te quedas cansado `CANSA` 1.3 s y duele más: picarle a lo loco no sirve. Golpes a la vez = chocan los guantes.
+- **Quien no tira golpes** en `ABURRE` 7 s se lleva un tomatazo del público (avisa antes): sin eso, esperar siempre convenía.
+- Sin vida pierdes la ronda; a los 60 s gana quien tenga más vida; empatados, el siguiente golpe decide. Nada al azar.
+- Reglas en Studio: Dificultad (`NIVEL`: cuánto avisan los golpes, qué tan justo hay que esquivar) y **a cuántas rondas** (`options.boxeo.gana` 1–3, por defecto 2; como minuto y medio). Berries 50 / 25. Sin Kamikaze.
+- El teléfono manda `{ r, n, a, t }` (ronda, número, `"g"` | `"e"`, hora) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`base` + `q`); la sala cierra `GRACIA` 320 ms atrás. Lo tuyo se ve al instante; el golpe
+  que le das al otro se enseña 80 ms después (`DUDA`), por si su esquive viene en camino.
+- En tu teléfono la cámara va sobre el hombro del tuyo (el barco gira para que el zorro quede atrás, `gira`) y se quitan el poste y las cuerdas que taparían (`despeja`); de lado en OBS. Nocaut final: vuela, le pega en la
+  nariz al mascarón («¡HONK!») y se pierde en el cielo. El cinturón (`box_campeon`) solo se ve en quien ganó.
+- `boxeo-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-boxeo.mjs [--sim]`) · `boxeo.js` = director, poses, cámara, podio · `mundo.js` = barco, ring, público, guantes, golpes, todo en código · `boxeo-bot.js` ·
+  `boxeo-audio.js`. Trajes `luffy_box` y `foxy_box` en `motor/ropa.js` (el pelo de Foxy va en azul noche: en el stream no se usa morado). El brazo es el de `coliseo/mano.js`. Se practica solo mientras llega el rival, aunque
+  haya una sola persona en la mesa.
+- Probar: `/juegos/boxeo/index.html#prueba=1&d=2&g=2` (`&yo=2` = tú eres Foxy, `&ver=1` = los dos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno&b=@dos` = nombres).
 
 ### 🔪 El corte de Sanji (`corte`)
 
@@ -1726,7 +1749,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Barbablanca, comandante de su flota, payaso de Buggy). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Barbablanca, comandante de su flota, payaso de Buggy, Luffy boxeador, Foxy boxeador). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

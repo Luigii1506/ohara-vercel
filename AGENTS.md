@@ -850,7 +850,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Aviso en el stream** (`lib/chests/notice.ts`, escena `gamecall`, `scenes/GameNotice.tsx`): «oharatcg.com/jugar» lo deja puesto el dueño (Sala o «En OBS»);
   «¿Quién juega?» sale y se quita solo con el juego rápido.
 - **La partida corre en Cloudflare** (`cloudflare-juegos/`, worker `ohara-juegos`, `JUEGOS_URL` + `JUEGOS_SECRET`; se despliega A
-  MANO, ver su README; nunca con una partida en curso). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
+  MANO, ver su README; con el live al aire, mejor entre mesas). La sala avisa a `POST /api/juegos/sala` cuando empieza y termina, e insiste hasta que
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
@@ -892,6 +892,9 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Internet que se atora** (`motor/sala.js`): una conexión muerta se nota en ~5 s (antes ~10), lo que tocaste sin conexión sale al regresar (máx. 1.5 s) y el reloj se corrige si el celular movió su hora.
   Nadie pierde por su internet: en la Cuerda, a quien le daría la cuerda se le espera hasta 0.7 s por si su salto viene en camino (`cuenta`); en el Coliseo cada teléfono confirma su última mano (`f: 1`) y la
   sala la espera hasta 0.9 s (`ESPERA`). En partidas reales el peor retraso de un toque fue ~0.3 s (Dominó, `lag`).
+- **La partida vive en la memoria de la sala** (dueño 2026-12-29: «lo mejor para tener una mejor experiencia»; `cloudflare-juegos/README.md`): su reloj también, y solo se guarda una foto cada 10 s.
+  Guardar detiene un momento los avisos a los teléfonos y se cobra: nunca un `put` ni un `setAlarm` por jugada. Si Cloudflare reinicia la sala, sale «Pausa» un momento y sigue desde la última
+  foto. Esperando, en pausa o al terminar, la sala duerme con todos conectados (`duerme` en `motor/sala.js`). Pruebas: `prueba-mesas.mjs` (con `REINICIA=40`, el corte de golpe).
 - **Las mesas nacen del lado oeste** (`locationHint: "wnam"` en `cloudflare-juegos/src/index.ts`), cerca de quienes juegan: sin eso nacen junto a Vercel (costa este). El estado completo de un juego
   donde se camina sale a hora fija, nunca contado desde el último movimiento.
 - **Un link, un teléfono a la vez, y volver SIEMPRE deja entrar** (dueño 2026-12-26: «que nomás 1 persona pueda estar dentro con un mismo

@@ -37,6 +37,8 @@ export function crearSonido() {
     },
     /** Solo los efectos: la música tiene su propia salida (habla.js). */
     callar(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); },
+    /** Una salida cargada a un lado: −1 izquierda, 1 derecha (para oír DE DÓNDE viene algo). */
+    lado(p) { const n = ctx.createStereoPanner?.(); if (!n) return master; n.pan.value = Math.max(-1, Math.min(1, p)); n.connect(master); return n; },
     volumen(v) { music?.gain.setTargetAtTime(v, ctx.currentTime, 0.12); },
     /** `fn(hora)` toca un pedacito y regresa cuánto dura. */
     melodia(fn) { player = fn; },

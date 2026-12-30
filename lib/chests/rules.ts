@@ -208,8 +208,8 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   kizaru: {
     name: { es: "Kizaru dispara", en: "Kizaru Fires" },
-    hint: { es: "Uno es Kizaru contra todos los demás. Él dispara su luz desde lo alto de Sabaody; los demás corren de sombra en sombra y, cuando recarga, ¡van por él a darle una patada en la cara! Con la barrida te adelantas… o sacas a alguien de su escondite.", en: "One player is Kizaru against everyone else. He fires his light from high above Sabaody; the rest run from shadow to shadow and, while he reloads, rush in to kick him in the face! Slide to get ahead… or to knock someone out of their cover." },
-    goal: { es: "Se juega entre 2 y 9 personas del live, una contra todas. Kizaru cae cuando se le acaban los corazones y gana quien más patadas le dio; si aguanta hasta que se acabe el tiempo, gana Kizaru.", en: "2 to 9 people from the live play, one against all. Kizaru falls when he runs out of hearts and whoever landed the most kicks wins; if he holds on until time runs out, Kizaru wins." },
+    hint: { es: "Uno es Kizaru y dispara su luz desde lo alto de Sabaody. Los demás avanzan de refugio en refugio, porque en la sombra no les pega, hasta cruzar la línea: cada vez que pasas es 1 punto. Si la luz te da, pierdes una vida; sin vidas, quedas fuera de esa ronda. Con la barrida te adelantas… o sacas a alguien de su escondite.", en: "One player is Kizaru, firing his light from high above Sabaody. The rest move from cover to cover, safe in the shade, until they cross the line: every time you make it is 1 point. Get hit and you lose a life; with none left, you're out for that round. Slide to get ahead… or to knock someone out of their cover." },
+    goal: { es: "Se juega entre 2 y 9 personas del live. Gana quien pase más veces. Con los mismos puntos, quien llegó primero a ese número. Kizaru no compite: solo trata de que nadie pase.", en: "2 to 9 people from the live play. Whoever makes it across the most times wins; on a tie, whoever got there first. Kizaru doesn't compete: he just tries to stop everyone." },
     cover: "/juegos/kizaru/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "punto" : "puntos"}`, en: `${n} ${n === 1 ? "point" : "points"}` }),
     table: { min: 2, max: 9, boss: "Kizaru" },
@@ -491,10 +491,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "6 segundos y medio, y al último en pie solo le quedan 2 escondites: 50 y 50. Aquí manda Imu." },
   ],
   kizaru: [
-    { value: 1, label: "Fácil", hint: "Muchos refugios, que aguantan 3 rayos, y la luz tarda en caer: da tiempo de quitarse. Casi siempre cae Kizaru." },
-    { value: 2, label: "Normal", hint: "Menos refugios, a los 2 rayos se rompen, y la luz cae más rápido. Es el más parejo: mitad y mitad." },
-    { value: 3, label: "Difícil", hint: "Kizaru recarga viajando al otro lado: todas las sombras giran y hay que cambiar de escondite. Lo derrotan 1 de cada 3 veces." },
-    { value: 4, label: "Extremo", hint: "Casi no hay refugios, las sombras giran y la luz cae en un parpadeo. Aquí manda Kizaru." },
+    { value: 1, label: "Fácil", hint: "Muchísimos refugios y la luz tarda en caer: da tiempo de quitarse." },
+    { value: 2, label: "Normal", hint: "Un poco menos refugios y la luz cae más rápido." },
+    { value: 3, label: "Difícil", hint: "Cada vez que recarga, Kizaru se va al otro lado: todas las sombras giran y hay que cambiar de escondite." },
+    { value: 4, label: "Extremo", hint: "Menos refugios, las sombras giran y la luz cae en un parpadeo. Aquí cuesta mucho pasar." },
   ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
@@ -725,12 +725,15 @@ export const LADO = {
 };
 export const hasLado = (game: GameKey): game is "estampida" => game === "estampida";
 /**
- * «Kizaru dispara» (dueño 2026-12-29: «no tengo la opción de cambiar las reglas»): cuántos segundos tiene que aguantar. Las patadas que lo derrotan salen de
- * ahí y de cuántos corran, para que siempre se pueda ganar (`TIEMPOS` en kizaru-reglas.js: los mismos valores).
+ * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): rondas, vidas de cada quien por ronda, rayos antes de recargar y segundos por
+ * ronda. Los mismos valores que `ESCOGE` en kizaru-reglas.js.
  */
-export type KizaruOptions = { dura: 50 | 90 | 130 };
-export const KIZARU_DURA = [50, 90, 130] as const;
-const kizaruDura = (value: unknown) => KIZARU_DURA.find((n) => n === value);
+export const KIZARU_OPTIONS = { rondas: [1, 2, 3, 5], vidas: [1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] } as const;
+export type KizaruKey = keyof typeof KIZARU_OPTIONS;
+export type KizaruOptions = { [K in KizaruKey]: (typeof KIZARU_OPTIONS)[K][number] };
+const KIZARU_DEFAULT: KizaruOptions = { rondas: 3, vidas: 2, balas: 15, dura: 60 };
+/** Solo los valores que existen. */
+const readKizaru = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(KIZARU_OPTIONS) as KizaruKey[]).filter((k) => (KIZARU_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<KizaruOptions>;
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
 export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; kizaru: KizaruOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
@@ -822,7 +825,7 @@ export function readOptions(raw: unknown): GameOptions {
     kaido: { gana: kaido.gana === 1 || kaido.gana === 3 ? kaido.gana : 2 },
     mueca: { caras: mueca.caras === 1 || mueca.caras === 2 ? mueca.caras : 3 },
     estampida: { gana: estampida.gana === 1 || estampida.gana === 3 ? estampida.gana : 2, lado: estampida.lado === true },
-    kizaru: { dura: kizaruDura(kizaru.dura) ?? 90 },
+    kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru) },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },
     devuelvela: { gana: devuelvela.gana === 1 || devuelvela.gana === 2 ? devuelvela.gana : 3 },
@@ -844,6 +847,9 @@ export type MesaOwn = {
   cartas?: CartaOptions["cartas"] | MantraOptions["cartas"];
   gana?: 1 | 2 | 3;
   caras?: MuecaOptions["caras"];
+  rondas?: KizaruOptions["rondas"];
+  vidas?: KizaruOptions["vidas"];
+  balas?: KizaruOptions["balas"];
   dura?: KizaruOptions["dura"];
   mode?: TrenMode;
   kamikaze?: Kamikaze;
@@ -863,21 +869,21 @@ const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? v
  * mesa en Studio, los de «Invitar a jugar» y los de las pruebas del admin: un juego nuevo que se juegue a N se agrega aquí y sale en todos.
  */
 type Count = {
-  own: "gana" | "cartas" | "caras" | "lives" | "dura";
+  own: "gana" | "cartas" | "caras" | "lives" | KizaruKey;
   values: readonly number[];
   label: Text;
   one: Text;
   many: Text;
   /** Gana el primero que llegue. */
   race?: true;
-  /** Lo que dice el botón, si no es el puro número. */
-  names?: Record<number, Text>;
+  /** Va en los botones, no en el resumen de un renglón. */
+  quiet?: true;
   /** Qué cambia al moverle. */
   hint?: Text;
 };
 const THREE = [1, 2, 3] as const;
 const ROUNDS: Count = { own: "gana", values: THREE, label: { es: "Rondas para ganar", en: "Rounds to win" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, race: true };
-const COUNTS: Partial<Record<GameKey, Count>> = {
+const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
   dice: { own: "lives", values: THREE, label: { es: "Corazones", en: "Hearts" }, one: { es: "corazón", en: "heart" }, many: { es: "corazones", en: "hearts" } },
   carta: { own: "cartas", values: THREE, label: { es: "Cartas para ganar", en: "Cards to win" }, one: { es: "carta", en: "card" }, many: { es: "cartas", en: "cards" }, race: true },
   mantra: { own: "cartas", values: MANTRA_CARDS, label: { es: "Cuántas cartas salen", en: "How many cards" }, one: { es: "carta", en: "card" }, many: { es: "cartas", en: "cards" } },
@@ -890,34 +896,31 @@ const COUNTS: Partial<Record<GameKey, Count>> = {
   coliseo: ROUNDS,
   espadas: ROUNDS,
   manotas: ROUNDS,
-  kizaru: {
-    own: "dura",
-    values: KIZARU_DURA,
-    label: { es: "Cuánto dura", en: "How long it lasts" },
-    one: { es: "segundo", en: "second" },
-    many: { es: "segundos", en: "seconds" },
-    names: { 50: { es: "Corta", en: "Short" }, 90: { es: "Normal", en: "Normal" }, 130: { es: "Larga", en: "Long" } },
-    hint: {
-      es: "Corta: 50 segundos, cae con 3 patadas. Normal: 90 segundos, con 5. Larga: 130 segundos, con 7. Si corren menos de 4, cae con menos.",
-      en: "Short: 50 seconds, 3 kicks beat him. Normal: 90 seconds, 5 kicks. Long: 130 seconds, 7 kicks. Fewer kicks when under 4 people run.",
-    },
-  },
+  kizaru: [
+    { own: "rondas", values: KIZARU_OPTIONS.rondas, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
+    { own: "vidas", values: KIZARU_OPTIONS.vidas, label: { es: "Vidas por ronda", en: "Lives per round" }, one: { es: "vida", en: "life" }, many: { es: "vidas", en: "lives" }, hint: { es: "Las de cada quien que corre. Kizaru no tiene vidas.", en: "For each runner. Kizaru has no lives." } },
+    { own: "balas", values: KIZARU_OPTIONS.balas, label: { es: "Rayos antes de recargar", en: "Shots before reloading" }, one: { es: "rayo", en: "shot" }, many: { es: "rayos", en: "shots" }, quiet: true },
+    { own: "dura", values: KIZARU_OPTIONS.dura, label: { es: "Segundos por ronda", en: "Seconds per round" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Quien no alcance a pasar queda fuera de esa ronda.", en: "Anyone who hasn't made it by then is out for that round." }, quiet: true },
+  ],
 };
-/** Sus botones, cuál está elegido y cómo se dice («a 2 rondas», «6 cartas»); null = ese juego siempre dura lo mismo. */
-export function countOf(game: GameKey, options: GameOptions, lang: keyof Text = "es") {
-  const count = COUNTS[game];
-  if (!count) return null;
-  const value = (options[game as "dice"] as unknown as Record<Count["own"], number>)[count.own];
-  const what = `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
-  return {
-    value,
-    options: count.values.map((n) => ({ value: n, label: count.names?.[n]?.[lang] ?? String(n) })),
-    label: count.label[lang],
-    hint: count.hint?.[lang],
-    text: count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what,
-    own: (n: number) => ({ [count.own]: n }) as Pick<MesaOwn, Count["own"]>,
-  };
+/** Lo que se le puede escoger a un juego: sus botones, cuál está elegido y cómo se dice («a 2 rondas», «6 cartas»). Vacío = siempre dura lo mismo. */
+export function countsOf(game: GameKey, options: GameOptions, lang: keyof Text = "es") {
+  return [COUNTS[game] ?? []].flat().map((count) => {
+    const value = (options[game as "dice"] as unknown as Record<Count["own"], number>)[count.own];
+    const what = `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
+    return {
+      key: count.own,
+      value,
+      options: count.values.map((n) => ({ value: n, label: String(n) })),
+      label: count.label[lang],
+      hint: count.hint?.[lang],
+      text: count.quiet ? null : count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what,
+      own: (n: number) => ({ [count.own]: n }) as Pick<MesaOwn, Count["own"]>,
+    };
+  });
 }
+/** En un renglón: «3 rondas · 2 vidas»; null = no hay nada que decir. */
+export const countText = (game: GameKey, options: GameOptions, lang: keyof Text = "es") => countsOf(game, options, lang).flatMap((c) => c.text ?? []).join(" · ") || null;
 /** Solo lo que ese juego entiende. */
 export function readOwn(game: GameKey, raw: unknown): MesaOwn {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -928,7 +931,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     cartas: game === "carta" ? three(r.cartas) : game === "mantra" ? mantraCards(r.cartas) : undefined,
     gana: game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" ? three(r.gana) : undefined,
     caras: game === "mueca" ? three(r.caras) : undefined,
-    dura: game === "kizaru" ? kizaruDura(r.dura) : undefined,
+    ...(game === "kizaru" ? readKizaru(r) : {}),
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
@@ -954,7 +957,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     kaido: game === "kaido" && own.gana ? { gana: own.gana } : options.kaido,
     mueca: game === "mueca" && own.caras ? { caras: own.caras } : options.mueca,
     estampida: game === "estampida" ? { gana: own.gana ?? options.estampida.gana, lado: own.lado ?? options.estampida.lado } : options.estampida,
-    kizaru: game === "kizaru" && own.dura ? { dura: own.dura } : options.kizaru,
+    kizaru: game === "kizaru" ? { ...options.kizaru, ...readKizaru(own as Record<string, unknown>) } : options.kizaru,
     coliseo: game === "coliseo" && own.gana ? { gana: own.gana } : options.coliseo,
     espadas: game === "espadas" && own.gana ? { gana: own.gana } : options.espadas,
     devuelvela: game === "devuelvela" && own.gana ? { gana: own.gana } : options.devuelvela,
@@ -1058,7 +1061,7 @@ export const againstOf = (game: GameKey) => sizesOf(game).map((n) => n - 1);
 const roleHash = ({ boss, against }: DemoRole) => `&yo=${boss ? 1 : 2}&a=${[...(boss ? ["@tu"] : ["@Compu", "@tu"]), ...BOTS].slice(0, against + 1).join()}`;
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "kizaru" ? `&dura=${options.kizaru.dura}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "kizaru" ? `&${new URLSearchParams(Object.entries(options.kizaru).map(([k, n]) => [k, String(n)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "") +
   (hasLado(game) && options[game].lado ? "&lado=1" : "") +

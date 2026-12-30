@@ -5,9 +5,9 @@ import { useState } from "react";
 import { Check, Heart, Play } from "lucide-react";
 import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
-import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioField, StudioInput } from "@/components/studio/ui";
+import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { CHEST_MODELS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, KIZARU_DURA, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { CHEST_MODELS, GAMES, GAME_KEYS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -311,23 +311,19 @@ export function RulesView({ game }: { game: GameKey }) {
                 </>
               ) : game === "kizaru" ? (
                 <>
-                  <Choice label="¿Cuánto dura?" columns="grid-cols-1 sm:grid-cols-3">
-                    {KIZARU_DURA.map((dura) => (
-                      <Option
-                        key={dura}
-                        active={settings.options.kizaru.dura === dura}
-                        title={dura === 50 ? "Corta" : dura === 90 ? "Normal" : "Larga"}
-                        hint={dura === 50 ? "50 segundos y cae con 3 patadas." : dura === 90 ? "90 segundos y cae con 5 patadas." : "130 segundos y cae con 7 patadas."}
-                        onClick={() => void save({ options: { ...settings.options, kizaru: { dura } } })}
-                      />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("kizaru", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, kizaru: { ...settings.options.kizaru, ...count.own(n) } } })} />
+                      </StudioField>
                     ))}
-                  </Choice>
+                  </div>
                   {start}
                   <p className="text-sm text-st-text">
-                    Uno es Kizaru contra todos los demás, de 1 a 8. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde. Los demás corren hacia él de sombra en sombra, porque detrás de un refugio la luz no les hace nada, pero los refugios se rompen. A los 3 rayos tiene que recargar (contra 5 o más personas trae de 4 a 6): ese es el momento de correr. Con la barrida se adelantan, o sacan a alguien de su escondite.
+                    Uno es Kizaru y los demás, de 1 a 8, tratan de pasar. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde. Los demás avanzan poco a poco, de refugio en refugio: detrás de uno la luz no les hace nada, y nunca se rompen. Con la barrida se adelantan, o sacan a alguien de su escondite.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Si corren menos de 4,</b> cae con menos patadas, para que siempre esté parejo. El primero que llega le da la patada, él suelta un destello y todos vuelven a la salida. <b className="font-semibold text-st-text">Gana quien dio más patadas;</b> con las mismas, quien llegó primero a ese número. Si Kizaru aguanta todo el tiempo, gana él. <b className="font-semibold text-st-text">Nadie queda fuera:</b> a quien le da la luz sale volando y regresa a la salida. Tumbar a alguien no da puntos: es para quitarlo de adelante.
+                    <b className="font-semibold text-st-text">Cruzar la línea es 1 punto</b> y quedas a salvo hasta la siguiente ronda. Si te da la luz pierdes una vida y regresas a la salida; sin vidas, quedas fuera de esa ronda. <b className="font-semibold text-st-text">Gana quien pasó más veces;</b> con los mismos puntos, quien llegó primero a ese número, y si nadie pasó, quien llegó más lejos. <b className="font-semibold text-st-text">Kizaru no compite:</b> no se le puede golpear ni gana, siempre va al final de la tabla.
                   </p>
                 </>
               ) : game === "libro" ? (

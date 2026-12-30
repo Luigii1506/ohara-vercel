@@ -3,13 +3,16 @@
 import { useRef, useState } from "react";
 import { Bot, Play, SlidersHorizontal, User, Users } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { GameRules, hasMoreRules, type Rules } from "@/components/juegos/GameRules";
+import { GameRules, Pick, hasMoreRules, type Rules } from "@/components/juegos/GameRules";
 import { Badge, Button, ResponsiveModal, Segmented } from "@/components/oh";
 import { btnInk } from "@/components/shop/kit";
 import {
   GAME_KEYS,
   GAMES,
+  againstOf,
+  bossName,
   demoHref,
+  isBossGame,
   isTableGame,
   levelName,
   levelOf,
@@ -17,6 +20,7 @@ import {
   optionsOfMesa,
   tableDemoHref,
   type ChestModel,
+  type DemoRole,
   type GameKey,
   type GameOptions,
   type PrizeLevel,
@@ -100,11 +104,14 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
   const { tx, lang } = useI18n();
   const [rules, setRules] = useState<Rules>({ level: null, own: {} });
   const [more, setMore] = useState(false);
+  /** Uno contra todos: de qué lado juega y cuántos van contra el jefe. */
+  const [role, setRole] = useState<DemoRole>({ boss: true, against: 5 });
+  const boss = isBossGame(game) ? bossName(game) : null;
   const play = useRef<HTMLAnchorElement>(null);
   const options = optionsOfMesa(game, admin.options, rules.level, rules.own);
   const level = levelOf(game, options);
   const table = isTableGame(game);
-  const href = table ? tableDemoHref(game, options) : demoHref(game, admin.model, admin.prizeLevel, options);
+  const href = table ? tableDemoHref(game, options, false, role) : demoHref(game, admin.model, admin.prizeLevel, options);
   const label = table ? tx("Jugar contra la computadora", "Play against the computer") : tx("Jugar", "Play");
   const icon = table ? <Bot className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />;
   return (
@@ -118,6 +125,18 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
           options={[
             { value: "clasico", label: tx("Clásico", "Classic") },
             { value: "libre", label: tx("Libre", "Free") },
+          ]}
+        />
+      ) : null}
+      {boss ? (
+        <Segmented
+          full
+          ariaLabel={tx("¿Quién eres?", "Who are you?")}
+          value={role.boss ? "jefe" : "contra"}
+          onChange={(side) => setRole({ ...role, boss: side === "jefe" })}
+          options={[
+            { value: "jefe", label: tx(`Soy ${boss}`, `I’m ${boss}`) },
+            { value: "contra", label: tx(`Contra ${boss}`, `Against ${boss}`) },
           ]}
         />
       ) : null}
@@ -142,7 +161,7 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
           );
         })}
       </div>
-      {hasMoreRules(game, options) ? (
+      {boss || hasMoreRules(game, options) ? (
         <button type="button" onClick={() => setMore(true)} className="oh-press inline-flex h-9 items-center gap-1.5 self-start text-sm font-semibold text-oh-heading underline underline-offset-4">
           <SlidersHorizontal className="h-4 w-4" aria-hidden />
           {tx("Todas las reglas", "All the rules")}
@@ -172,6 +191,15 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
         }
       >
         <div className="flex flex-col gap-7 pt-1">
+          {boss ? (
+            <Pick
+              title={tx(`¿Cuántos contra ${boss}?`, `How many against ${boss}?`)}
+              value={role.against}
+              options={againstOf(game).map((n) => ({ value: n, label: String(n) }))}
+              hint={role.boss ? tx(`Tú eres ${boss} y ellos juegan solos.`, `You’re ${boss} and they play on their own.`) : tx(`Contándote a ti. ${boss} y los demás juegan solos.`, `Including you. ${boss} and the rest play on their own.`)}
+              onChange={(against) => setRole({ ...role, against })}
+            />
+          ) : null}
           <GameRules game={game} base={admin.options} value={rules} onChange={setRules} />
         </div>
       </ResponsiveModal>

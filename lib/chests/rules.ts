@@ -209,7 +209,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   kizaru: {
     name: { es: "Kizaru dispara", en: "Kizaru Fires" },
     hint: { es: "Uno es Kizaru contra todos los demás. Él dispara su luz desde lo alto de Sabaody; los demás corren de sombra en sombra y, cuando recarga, ¡van por él a darle una patada en la cara! Con la barrida te adelantas… o sacas a alguien de su escondite.", en: "One player is Kizaru against everyone else. He fires his light from high above Sabaody; the rest run from shadow to shadow and, while he reloads, rush in to kick him in the face! Slide to get ahead… or to knock someone out of their cover." },
-    goal: { es: "Se juega entre 2 y 9 personas del live, una contra todas, y dura 90 segundos. Con 5 patadas cae Kizaru y gana quien más le dio; si aguanta, gana Kizaru.", en: "2 to 9 people from the live play, one against all, for 90 seconds. Five kicks take Kizaru down and whoever landed the most wins; if he holds on, Kizaru wins." },
+    goal: { es: "Se juega entre 2 y 9 personas del live, una contra todas. Kizaru cae cuando se le acaban los corazones y gana quien más patadas le dio; si aguanta hasta que se acabe el tiempo, gana Kizaru.", en: "2 to 9 people from the live play, one against all. Kizaru falls when he runs out of hearts and whoever landed the most kicks wins; if he holds on until time runs out, Kizaru wins." },
     cover: "/juegos/kizaru/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "punto" : "puntos"}`, en: `${n} ${n === 1 ? "point" : "points"}` }),
     table: { min: 2, max: 9, boss: "Kizaru" },
@@ -275,6 +275,8 @@ export const isTableGame = (game: GameKey): game is TableGameKey => Boolean(GAME
 export const isTeamGame = (game: GameKey) => Boolean(GAMES[game].table?.teams);
 /** Uno contra todos («La luz de Imu» y «Kizaru dispara», dueño 2026-12-29): el dueño escoge quién es el jefe. Cómo se guarda: lib/chests/teams.ts. */
 export const isBossGame = (game: GameKey) => Boolean(GAMES[game].table?.boss);
+/** En una sala privada, «quién es el jefe»: una computadora. */
+export const COMPU = "compu";
 export const bossName = (game: GameKey) => GAMES[game].table?.boss ?? "";
 export type Team = 0 | 1;
 export const TEAMS = [
@@ -722,9 +724,16 @@ export const LADO = {
   en: { name: "Always sideways", hint: "It runs right to left for everyone, on stream too. Phones have to be turned sideways to play.", off: "Right to left on computers; top to bottom on phones and on stream." },
 };
 export const hasLado = (game: GameKey): game is "estampida" => game === "estampida";
+/**
+ * «Kizaru dispara» (dueño 2026-12-29: «no tengo la opción de cambiar las reglas»): cuántos segundos tiene que aguantar. Las patadas que lo derrotan salen de
+ * ahí y de cuántos corran, para que siempre se pueda ganar (`TIEMPOS` en kizaru-reglas.js: los mismos valores).
+ */
+export type KizaruOptions = { dura: 50 | 90 | 130 };
+export const KIZARU_DURA = [50, 90, 130] as const;
+const kizaruDura = (value: unknown) => KIZARU_DURA.find((n) => n === value);
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
-export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; kizaru: KizaruOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
 export function readOptions(raw: unknown): GameOptions {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const dice = (r.dice ?? {}) as Record<string, unknown>;
@@ -736,6 +745,7 @@ export function readOptions(raw: unknown): GameOptions {
   const kaido = (r.kaido ?? {}) as Record<string, unknown>;
   const mueca = (r.mueca ?? {}) as Record<string, unknown>;
   const estampida = (r.estampida ?? {}) as Record<string, unknown>;
+  const kizaru = (r.kizaru ?? {}) as Record<string, unknown>;
   const coliseo = (r.coliseo ?? {}) as Record<string, unknown>;
   const espadas = (r.espadas ?? {}) as Record<string, unknown>;
   const devuelvela = (r.devuelvela ?? {}) as Record<string, unknown>;
@@ -812,6 +822,7 @@ export function readOptions(raw: unknown): GameOptions {
     kaido: { gana: kaido.gana === 1 || kaido.gana === 3 ? kaido.gana : 2 },
     mueca: { caras: mueca.caras === 1 || mueca.caras === 2 ? mueca.caras : 3 },
     estampida: { gana: estampida.gana === 1 || estampida.gana === 3 ? estampida.gana : 2, lado: estampida.lado === true },
+    kizaru: { dura: kizaruDura(kizaru.dura) ?? 90 },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },
     devuelvela: { gana: devuelvela.gana === 1 || devuelvela.gana === 2 ? devuelvela.gana : 3 },
@@ -833,6 +844,7 @@ export type MesaOwn = {
   cartas?: CartaOptions["cartas"] | MantraOptions["cartas"];
   gana?: 1 | 2 | 3;
   caras?: MuecaOptions["caras"];
+  dura?: KizaruOptions["dura"];
   mode?: TrenMode;
   kamikaze?: Kamikaze;
   maldad?: boolean;
@@ -848,7 +860,19 @@ const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? v
  * Lo que dura una partida de cada juego (rondas, cartas, caras, corazones…), en `options[juego][own]` y `MesaOwn[own]`. De aquí salen los botones de una
  * mesa en Studio, los de «Invitar a jugar» y los de las pruebas del admin: un juego nuevo que se juegue a N se agrega aquí y sale en todos.
  */
-type Count = { own: "gana" | "cartas" | "caras" | "lives"; values: readonly number[]; label: Text; one: Text; many: Text; /** Gana el primero que llegue. */ race?: true };
+type Count = {
+  own: "gana" | "cartas" | "caras" | "lives" | "dura";
+  values: readonly number[];
+  label: Text;
+  one: Text;
+  many: Text;
+  /** Gana el primero que llegue. */
+  race?: true;
+  /** Lo que dice el botón, si no es el puro número. */
+  names?: Record<number, Text>;
+  /** Qué cambia al moverle. */
+  hint?: Text;
+};
 const THREE = [1, 2, 3] as const;
 const ROUNDS: Count = { own: "gana", values: THREE, label: { es: "Rondas para ganar", en: "Rounds to win" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, race: true };
 const COUNTS: Partial<Record<GameKey, Count>> = {
@@ -864,6 +888,18 @@ const COUNTS: Partial<Record<GameKey, Count>> = {
   coliseo: ROUNDS,
   espadas: ROUNDS,
   manotas: ROUNDS,
+  kizaru: {
+    own: "dura",
+    values: KIZARU_DURA,
+    label: { es: "Cuánto dura", en: "How long it lasts" },
+    one: { es: "segundo", en: "second" },
+    many: { es: "segundos", en: "seconds" },
+    names: { 50: { es: "Corta", en: "Short" }, 90: { es: "Normal", en: "Normal" }, 130: { es: "Larga", en: "Long" } },
+    hint: {
+      es: "Corta: 50 segundos, cae con 3 patadas. Normal: 90 segundos, con 5. Larga: 130 segundos, con 7. Si corren menos de 4, cae con menos.",
+      en: "Short: 50 seconds, 3 kicks beat him. Normal: 90 seconds, 5 kicks. Long: 130 seconds, 7 kicks. Fewer kicks when under 4 people run.",
+    },
+  },
 };
 /** Sus botones, cuál está elegido y cómo se dice («a 2 rondas», «6 cartas»); null = ese juego siempre dura lo mismo. */
 export function countOf(game: GameKey, options: GameOptions, lang: keyof Text = "es") {
@@ -871,7 +907,14 @@ export function countOf(game: GameKey, options: GameOptions, lang: keyof Text = 
   if (!count) return null;
   const value = (options[game as "dice"] as unknown as Record<Count["own"], number>)[count.own];
   const what = `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
-  return { value, values: count.values, label: count.label[lang], text: count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what, own: (n: number) => ({ [count.own]: n }) as Pick<MesaOwn, Count["own"]> };
+  return {
+    value,
+    options: count.values.map((n) => ({ value: n, label: count.names?.[n]?.[lang] ?? String(n) })),
+    label: count.label[lang],
+    hint: count.hint?.[lang],
+    text: count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what,
+    own: (n: number) => ({ [count.own]: n }) as Pick<MesaOwn, Count["own"]>,
+  };
 }
 /** Solo lo que ese juego entiende. */
 export function readOwn(game: GameKey, raw: unknown): MesaOwn {
@@ -883,6 +926,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     cartas: game === "carta" ? three(r.cartas) : game === "mantra" ? mantraCards(r.cartas) : undefined,
     gana: game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" ? three(r.gana) : undefined,
     caras: game === "mueca" ? three(r.caras) : undefined,
+    dura: game === "kizaru" ? kizaruDura(r.dura) : undefined,
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
@@ -907,6 +951,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     kaido: game === "kaido" && own.gana ? { gana: own.gana } : options.kaido,
     mueca: game === "mueca" && own.caras ? { caras: own.caras } : options.mueca,
     estampida: game === "estampida" ? { gana: own.gana ?? options.estampida.gana, lado: own.lado ?? options.estampida.lado } : options.estampida,
+    kizaru: game === "kizaru" && own.dura ? { dura: own.dura } : options.kizaru,
     coliseo: game === "coliseo" && own.gana ? { gana: own.gana } : options.coliseo,
     espadas: game === "espadas" && own.gana ? { gana: own.gana } : options.espadas,
     devuelvela: game === "devuelvela" && own.gana ? { gana: own.gana } : options.devuelvela,
@@ -1002,12 +1047,19 @@ export const tableHref = (game: GameKey, token: string) => `${page(game)}#m=${to
 export const playHref = (play: { game: GameKey; code: string }) => `${page(play.game)}#c=${play.code}`;
 export const watchHref = (play: { game: GameKey; id: number }) => `${page(play.game)}#ver=${play.id}`;
 export const diceDemoHref = (options: DiceOptions, watch = false) => `${page("dice")}#prueba=1&modo=${options.mode}&vidas=${options.lives}${watch ? "&ver=1&bucle=1" : ""}`;
+/** Uno contra todos, contra la computadora (dueño 2026-12-29: «ni de elegir jugar contra las computadoras no siendo Kizaru»): si él es el jefe y cuántos van en su contra. */
+export type DemoRole = { boss: boolean; against: number };
+const BOTS = ["@luna", "@roy", "@ana", "@beto", "@max", "@sofi", "@leo", "@nico"];
+/** Cuántos pueden ir contra el jefe. */
+export const againstOf = (game: GameKey) => sizesOf(game).map((n) => n - 1);
+const roleHash = ({ boss, against }: DemoRole) => `&yo=${boss ? 1 : 2}&a=${[...(boss ? ["@tu"] : ["@Compu", "@tu"]), ...BOTS].slice(0, against + 1).join()}`;
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
-export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "kizaru" ? `&dura=${options.kizaru.dura}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "") +
-  (hasLado(game) && options[game].lado ? "&lado=1" : "");
+  (hasLado(game) && options[game].lado ? "&lado=1" : "") +
+  (role && isBossGame(game) ? roleHash(role) : "");
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */
 export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>
   `${page(game)}#prueba=1&d=${levelOf(game, options)}${game === "tren" ? `&n=${route}&modo=${options.tren.mode}` : game === "cofres" ? `&m=${model}` : ""}`;

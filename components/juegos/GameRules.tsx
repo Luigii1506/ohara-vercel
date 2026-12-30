@@ -61,7 +61,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
         hint={lang === "es" ? levels.find((l) => l.value === now)?.hint : undefined}
         onChange={(next) => onChange({ level: next, own })}
       />
-      {count ? <Pick title={count.label} value={count.value} options={count.values.map((n) => ({ value: n, label: String(n) }))} onChange={(n) => set(count.own(n))} /> : null}
+      {count ? <Pick title={count.label} value={count.value} options={count.options} hint={count.hint} onChange={(n) => set(count.own(n))} /> : null}
       {kamikaze || mal || lado || starts ? (
         <Group title={tx("Más reglas", "More rules")}>
           {kamikaze && hasKamikaze(game) ? (
@@ -100,7 +100,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
 }
 
 type Option<T> = { value: T; label: string };
-function Pick<T extends string | number>({ title, value, options, hint, onChange }: { title: string; value: T; options: Option<T>[]; hint?: string; onChange: (next: T) => void }) {
+export function Pick<T extends string | number>({ title, value, options, hint, onChange }: { title: string; value: T; options: Option<T>[]; hint?: string; onChange: (next: T) => void }) {
   return (
     <Group title={title}>
       <Choices label={title} value={value} options={options} onChange={onChange} />

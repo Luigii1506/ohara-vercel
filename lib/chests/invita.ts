@@ -7,7 +7,7 @@ import { hostKey } from "@/lib/chests/guests";
 import { guestOnObs, obsOf } from "@/lib/chests/obs";
 import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, gameOf, isBossGame, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { COMPU, GAMES, GUEST_MODE, GUEST_MS, gameOf, isBossGame, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 import { createTable, guestOf, syncSala } from "@/lib/chests/sala";
 import { cancelTable, dropFree, freePlay, json, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
 import { bossesOf, seatBoss, teamsOf, turnTeams } from "@/lib/chests/teams";
@@ -58,7 +58,7 @@ const rulesIn = (game: GameKey, raw: unknown): MesaOwn => ({ ...readOwn(game, ra
 const botsOf = (table: Pick<GameTable, "seats"> | null) => (table ? readSeats(table.seats).filter((s) => s.bot) : []);
 
 /** Invitar, sacar gente, cambiar las reglas o el juego, y «Otra vez»: cómo queda la sala. Sin `own` o sin `bots`, se queda con lo que tenía. */
-export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; own?: unknown; people?: unknown; /** Cuántas computadoras. */ bots?: unknown; /** Uno contra todos: quién es el jefe (su cliente). */ boss?: unknown }) {
+export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; own?: unknown; people?: unknown; /** Cuántas computadoras. */ bots?: unknown; /** Uno contra todos: quién es el jefe (su cliente, o `COMPU` = una computadora). */ boss?: unknown }) {
   if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   const game = input.game;
@@ -82,8 +82,10 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
 
   const compus = isTableGame(game) ? Math.min(size - people.size, Math.max(0, Math.floor(Number(input.bots ?? (last?.game === game ? botsOf(last).length : 0))) || 0)) : 0;
   const before = readSeats(table.seats);
-  // Uno contra todos: a quien escogió; si no, el que ya lo era y, en una nueva, él mismo si juega.
-  const bossId = Number(input.boss) || (same ? null : isBossGame(game) ? ((last?.game === game ? readSeats(last.seats).find((s) => s.color === 0)?.customerId : null) ?? (await meOf(host)).id) : null);
+  // Uno contra todos: a quien escogió; si no, el que ya lo era (también una computadora) y, en una nueva, él mismo si juega.
+  const lastBoss = last?.game === game ? readSeats(last.seats).find((s) => s.color === 0) : undefined;
+  const compuBoss = isBossGame(game) && compus > 0 && (input.boss === COMPU || (!input.boss && Boolean(lastBoss?.bot)));
+  const bossId = Number(input.boss) || (same ? null : isBossGame(game) ? (lastBoss?.customerId ?? (await meOf(host)).id) : null);
   const made: number[] = [];
   try {
     // Quien ya estaba conserva su lugar y su color; los demás toman los libres.
@@ -101,7 +103,8 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
       const color = old && !seats.some((s) => s.color === old.color) ? old.color : free();
       seats.push({ ...(old ?? seatOf({ playId: null, customerId: null, name: "", avatarUrl: null }, color)), color, name: `Compu ${n + 1}`, bot: true });
     }
-    await reseat(table, seatBoss(game, seats, isBossGame(game) ? seats.find((s) => s.customerId !== null && s.customerId === bossId)?.color : undefined));
+    const boss = compuBoss ? (seats.find((s) => s.bot && s.color === 0) ?? seats.find((s) => s.bot)) : seats.find((s) => s.customerId !== null && s.customerId === bossId);
+    await reseat(table, seatBoss(game, seats, isBossGame(game) ? boss?.color : undefined));
   } catch (error) {
     if (same) await dropFree(made);
     else {

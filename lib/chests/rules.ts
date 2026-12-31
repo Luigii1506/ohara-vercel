@@ -685,9 +685,9 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Rapidísimo. Las rondas duran un suspiro." },
   ],
   sogeking: [
-    { value: 1, label: "Fácil", hint: "La mira se queda quieta y ayuda a no pasarte. Perdona tiros que casi dan y recargas rápido." },
-    { value: 2, label: "Normal", hint: "La mira respira un poquito y ayuda menos. Ves el destello de quien te está apuntando." },
-    { value: 3, label: "Difícil", hint: "Hay que atinarle de verdad: la mira se mueve más, casi no ayuda y recargar tarda." },
+    { value: 1, label: "Fácil", hint: "La mira se queda quieta y ayuda a no pasarte. Perdona un poquito y recargas rápido." },
+    { value: 2, label: "Normal", hint: "Hay que atinarle justo: no perdona nada. La mira respira un poquito y ves el destello de quien te está apuntando." },
+    { value: 3, label: "Difícil", hint: "La mira se mueve más, casi no ayuda y recargar tarda." },
     { value: 4, label: "Extremo", hint: "Sin ayudas ni destello: no sabes si ya te están apuntando. Si fallas, tardas mucho en recargar." },
   ],
   corte: [

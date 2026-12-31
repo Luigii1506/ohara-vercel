@@ -1215,19 +1215,23 @@ frente a frente y dos jugadas de muestra.
 
 1 contra 1 de francotiradores, en primera persona (dueño 2026-12-31: Kizaru y espadas «fueron un éxito», pidió más así y escogió este primero: «hermoso, profesional, pensado para mobile, con todas las opciones razonables
 configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** (lugar 1, resortera) contra **Ohara chan de Van Augur** (lugar 2, rifle), cada quien en su azotea; **Ohara chan de Chopper** presenta. Entrada de
-17.4 s con una jugada de muestra (se asoma, la mira, el tiro; y un escondite que truena).
+19.6 s con una jugada de muestra (el tiro; asomarse y meterse; y un escondite que truena).
 
 - **Un pulgar camina y el otro apunta** (`motor/mira.js`, el de Dressrosa); en el teléfono SIEMPRE acostado. Un solo botón: **MANTENER = se abre la mira, SOLTAR = sale el tiro**. Si enfrente está tu propio escondite, soltar solo
   baja el arma. En computadora: ratón, WASD y clic. Al soltar en el teléfono vale a donde apuntabas un instante antes (`TEMBLOR` 75 ms), para que levantar el dedo no mueva el tiro.
-- **Pura puntería, nada al azar**: el tiro va derecho a donde está la mira. Después de cada tiro se recarga (`recarga`): ahí es cuando conviene taparse. Nada de poderes ni botones de más.
+- **Pura puntería, nada al azar**: el tiro va derecho a donde está la mira. Desde Normal no perdona nada (`mas` 0). Después de cada tiro se recarga (`recarga`): ahí es cuando conviene taparse. Nada de poderes ni botones de más.
+- **Como en Valorant o CS** (dueño 2026-12-31: «salgo de la caja para engañarlo y aun así alcanza a matarme aunque sé que no me debió haber dado»): le das a lo que ves en tu mira, la bala llega en 0.14 s (`VUELO`) y, **si a esa hora el
+  otro ya estaba tapado EN SU PANTALLA, no le da** (`tapado`): así, asomarse y meterse gasta el tiro del otro («¡Lo hiciste fallar!», `esq`, y en el podio cuántas esquivó). Al descubierto, correr no salva. Antes contaba dónde lo
+  veía quien disparaba hasta 0.75 s atrás. Probó en idea una bala lenta y NO: la quiere casi instantánea.
+- **Primero el golpe, luego la película**: 0.95 s (`VIVO`) tal como pasó, desde donde estaba cada quien, y después la bala con el letrero «Repetición» (`golpeVivo`, `caida`).
 - **Un tiro gana la ronda.** Los escondites aguantan `aguante` tiros y se rompen; al acabarse el tiempo se caen todos y quedan 15 s (`REMATE`). Si se dan casi a la vez (`CASI` 70 ms), nadie suma y se repite.
 - **Las dos azoteas son iguales** y cambian en cada ronda (`PLANOS`, 6 acomodos). La aspillera tiene ventana: por ahí tiras y por ahí te dan. `escondites.js` lo usan las reglas y el dibujo: lo que se ve es lo que tapa.
 - **Todo se escoge** (`options.sogeking` = `SOGEKING_OPTIONS`, los mismos valores que `ESCOGE` en las reglas; con `countsOf`, igual que Kizaru): rondas para ganar 3 · **5** · 7, tiros para ganar la ronda **1** · 2 · 3, tiros que aguanta un
   escondite 1 · **2** · 4 · no se rompen (0), segundos por ronda 30 · **45** · 60 · 90 y distancia cerca · **normal** · lejos (17 / 25 / 36 m), además de la dificultad (`NIVEL`: recarga, cuánto perdona, cuánto ayuda la mira, cuánto
   se mueve sola y si se ve el destello de quien te apunta).
-- **Lo que viste es lo que cuenta**: como en Dressrosa, cada teléfono manda dónde está (`{ q, t, c, p, g, a, m }`) y la sala revisa que se pueda; el tiro manda además `f: 1` y `e` = dónde VEÍA al rival, y la sala solo revisa que
-  sí haya estado ahí hace un momento (`ATRAS`). Espera `GRACIA` 320 ms por si el tiro del otro salió antes.
-- **En el stream** se ve a los dos a la vez, cada quien en su mitad (arriba y abajo; en pantallas anchas, lado a lado), con lo que ven por la mira. Al caer alguien, la cámara se va con la bala y sale volando de 3 formas. En tu
+- **Lo que viste es lo que cuenta**: como en Dressrosa, cada teléfono manda dónde está (`{ q, t, c, p, g, a, m }`) y la sala revisa que se pueda; el tiro manda además `f: 1` y `e` = dónde VEÍA al rival, y la sala revisa que
+  sí haya estado ahí hace un momento (`ATRAS`). Al llegarle una bala, el teléfono avisa luego luego dónde está y con eso se decide (`decide`); si no contesta, espera `GRACIA` 320 ms. Gana quien disparó primero, no quien tiene mejor internet.
+- **En el stream** se ve a los dos a la vez, cada quien en su mitad (arriba y abajo; en pantallas anchas, lado a lado), con lo que ven por la mira. Al caer alguien se ve en su mitad y luego la repetición con la bala; sale volando de 3 formas. En tu
   teléfono no hay letrero sobre el rival (diría dónde se esconde): los nombres van arriba. Quien vea el stream sí ve al otro, pero con el retraso de la transmisión.
 - Berries 50 / 25. Sin Kamikaze. A 5 rondas en Normal, ~2:15 más la entrada (simulado).
 - `sogeking-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-sogeking.mjs`) · `escondites.js` = azoteas, qué tapa y a qué le pega un tiro · `sogeking.js` = control, cámaras, entrada, bala, podio · `mundo.js` = isla, torres, escondites, la

@@ -21,6 +21,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #dice{left:50%;top:60px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:var(--glass);font:400 19px/1.15 var(--fat);text-align:center;transition:opacity .25s;white-space:nowrap}
 #dice small{display:block;font:700 13px/1.3 "Plus Jakarta Sans",sans-serif;color:var(--gold)}
 #dice.no{opacity:0}
+#rep{left:12px;bottom:12px;padding:7px 14px 7px 12px;border-radius:10px;background:var(--glass);font:400 18px/1 var(--fat);display:flex;align-items:center;gap:8px}#rep[hidden]{display:none}#rep::before{content:"";width:11px;height:11px;border-radius:50%;background:#e2473c}.obs #rep{font-size:24px;left:10px;bottom:10px}
 /* Palanca y botones: grandes y separados */
 #palanca{left:0;top:0;width:124px;height:124px;margin:-62px;border-radius:50%;background:#10264240;box-shadow:inset 0 0 0 3px #ffffff73;transform:translate(var(--x),var(--y));opacity:.55}#palanca.on{opacity:1}
 #palanca i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0005;transform:translate(var(--dx),var(--dy))}#palanca.corre{box-shadow:inset 0 0 0 4px var(--gold)}
@@ -93,7 +94,7 @@ html.cine :is(#top,#espera,#clic,#punto){visibility:hidden}html.cine .mirilla{z-
   <div id="punto" class="hud" hidden><i></i><i></i><i></i><i></i></div>
   <div id="placa0" class="placa" hidden></div><div id="placa1" class="placa" hidden></div><div id="tags"></div>
   <div id="top" class="hud" hidden><div class="lado i"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div><div id="reloj">45</div><div class="lado d"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div></div>
-  <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div><div id="nota" class="hud" hidden></div><div id="pops" class="hud" style="inset:0"></div>
+  <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div><div id="nota" class="hud" hidden></div><div id="rep" class="hud" hidden data-en="Replay">Repetición</div><div id="pops" class="hud" style="inset:0"></div>
   <div id="palanca" class="hud" hidden><i></i></div>
   <button id="uno" class="boton" data-b="uno" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1.200" fill="currentColor"/></svg><span data-en="Hold">Mantén</span></button>
   <div id="clic" class="hud" data-en="Click to look around · WASD to walk · Hold the click to aim, release to shoot" hidden>Haz clic para mirar · WASD camina · mantén el clic para apuntar y suéltalo para disparar</div>

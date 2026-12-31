@@ -338,7 +338,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   sogeking: {
     name: { es: "Sogeking contra Van Augur", en: "Sogeking vs Van Augur" },
-    hint: { es: "Un duelo de francotiradores, cada quien en su azotea. Mantén para apuntar con la mira y suelta para disparar. Un tiro gana la ronda. ¡Y tápate mientras recargas: los escondites se rompen!", en: "A sniper duel, each player on their own rooftop. Hold to look through the scope and release to shoot. One hit wins the round. And take cover while you reload: cover breaks!" },
+    hint: { es: "Un duelo de francotiradores, cada quien en su azotea. Mantén para apuntar con la mira y suelta para disparar. Un tiro en la cabeza gana la ronda. ¡Y tápate mientras recargas: los escondites se rompen!", en: "A sniper duel, each player on their own rooftop. Hold to look through the scope and release to shoot. One headshot wins the round. And take cover while you reload: cover breaks!" },
     goal: { es: "Es un 1 contra 1 de pura puntería, en primera persona. Gana quien llegue primero a 5 rondas (o a las que escojas).", en: "One on one, pure aim, in first person. First to 5 rounds wins (or however many you choose)." },
     cover: "/juegos/sogeking/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "ronda" : "rondas"}`, en: `${n} ${n === 1 ? "round" : "rounds"}` }),

@@ -82,9 +82,9 @@ export function tapado(s, b, q) {
 /** Cuándo se puede decidir: en cuanto el otro ya dijo dónde estaba, o al acabarse la gracia. */
 const listo = (s, b) => (!b.le || s.players[1 - b.i].t >= b.fin ? b.fin : b.fin + GRACIA);
 function decide(s, b) {
-  const j = 1 - b.i, p = s.players[b.i], q = s.players[j], ya = b.le && donde(s.hist[j], b.fin), esq = Boolean(ya && tapado(s, b, ya));
-  if (b.le && !esq && b.fin >= q.inm) { p.dio++; if (b.le.cab) p.cab++; s.imp.push({ i: b.i, t: b.fin - b.antes, tiro: { i: b.i, x: b.x, z: b.z, g: b.g, a: b.a, d: c2(b.le.d), cab: b.le.cab, e: [c2(ya.x), c2(ya.z)] } }); return di(s, { h: "llega", b: b.n, i: b.i, t: b.fin, que: b.le.cab ? "cabeza" : "cuerpo", d: c2(b.le.d) }); }
-  const h = { h: "llega", b: b.n, i: b.i, t: b.fin, que: b.que, d: b.d }; if (b.que === "suyo" && s.aguante && s.cub[j][b.k] > 0) { h.k = b.k; h.queda = --s.cub[j][b.k]; } if (esq) { h.esq = 1; q.esq++; } di(s, h);
+  const j = 1 - b.i, p = s.players[b.i], q = s.players[j], ya = b.le?.cab && donde(s.hist[j], b.fin), esq = Boolean(ya && tapado(s, b, ya));
+  if (ya && !esq && b.fin >= q.inm) { p.dio++; p.cab++; s.imp.push({ i: b.i, t: b.fin - b.antes, tiro: { i: b.i, x: b.x, z: b.z, g: b.g, a: b.a, d: c2(b.le.d), cab: b.le.cab, e: [c2(ya.x), c2(ya.z)] } }); return di(s, { h: "llega", b: b.n, i: b.i, t: b.fin, que: "cabeza", d: c2(b.le.d) }); }
+  const h = { h: "llega", b: b.n, i: b.i, t: b.fin, que: b.que, d: b.d }; if (b.que === "suyo" && s.aguante && s.cub[j][b.k] > 0) { h.k = b.k; h.queda = --s.cub[j][b.k]; } if (esq) { h.esq = 1; q.esq++; } if (b.le && !b.le.cab) h.cuerpo = 1; di(s, h); // al cuerpo no cuenta: solo se le avisa a quien disparó
 }
 /** El pedacito que basta mandar cuando alguien solo se movió. */
 export function ligero(s, seat, data) { if (data?.f || s.phase !== "duelo") return null; const p = s.players[seat]; return { i: seat, p: [Math.round(p.x * 100), Math.round(p.z * 100)], g: p.g, a: p.a, m: p.m, t: p.t, c: p.c }; }

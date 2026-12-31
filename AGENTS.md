@@ -1224,6 +1224,8 @@ configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** 
   otro ya estaba tapado EN SU PANTALLA, no le da** (`tapado`): así, asomarse y meterse gasta el tiro del otro («¡Lo hiciste fallar!», `esq`, y en el podio cuántas esquivó). Al descubierto, correr no salva. Antes contaba dónde lo
   veía quien disparaba hasta 0.75 s atrás. Probó en idea una bala lenta y NO: la quiere casi instantánea.
 - **Primero el golpe, luego la película**: 0.95 s (`VIVO`) tal como pasó, desde donde estaba cada quien, y después la bala con el letrero «Repetición» (`golpeVivo`, `caida`).
+- **Solo cuenta la cabeza** (dueño 2026-12-31: «solo mueres si te disparan en la cabeza»; antes también el cuerpo): al cuerpo sale «¡Al cuerpo no cuenta!» (`h.cuerpo`). Sombreros, picos y alas nunca cuentan, así que un traje propio no da
+  desventaja: medidos desde el centro, las alas de la Cabra demonio llegan a 1.37 m, el sombrero de Van Augur a 1.33 y los picos de Sogeking a 1.34.
 - **Un tiro gana la ronda.** Los escondites aguantan `aguante` tiros y se rompen; al acabarse el tiempo se caen todos y quedan 15 s (`REMATE`). Si se dan casi a la vez (`CASI` 70 ms), nadie suma y se repite.
 - **Las dos azoteas son iguales** y cambian en cada ronda (`PLANOS`, 6 acomodos). La aspillera tiene ventana: por ahí tiras y por ahí te dan. `escondites.js` lo usan las reglas y el dibujo: lo que se ve es lo que tapa.
   - **Un tiro pasa por donde se ve libre** (dueño 2026-12-31: «puedo apuntar pero me sale la línea»): lo que tapa (`FORMA`) sigue el dibujo (`ARMA` en `mundo.js`), entero y ya golpeado (`golpeado`); cambiar uno = cambiar el otro. Antes era un bloque completo y había

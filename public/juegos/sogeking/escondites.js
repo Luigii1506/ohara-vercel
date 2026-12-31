@@ -84,12 +84,12 @@ export function choca(o, d, plano, mios, suyos, lejos, aguante, max = 90) {
     if (suyos[n]) for (const [x0, x1, y0, y1, z0, z1] of cajasDe(plano, n, golpeado(suyos[n], aguante))) { const t = caja(o, d, [-x1, -x0, y0, y1, lejos + z0, lejos + z1], m?.d ?? max); if (t !== null) m = { d: t, mio: false, n }; }
   }); return m;
 }
-/** ¿Le da a quien está en `q` (de la otra azotea)? `mas` = cuánto más grande cuenta. Regresa { d, cab } o null. */
+/** ¿Le da a quien está en `q` (de la otra azotea)? `mas` = cuánto más grande cuenta. Regresa { d, cab } o null; `cab` false = al cuerpo, que NO cuenta (dueño 2026-12-31: «solo mueres si te disparan en la cabeza»). Sombreros, picos y alas tampoco. */
 export function leDa(o, d, q, lejos, mas = 0) {
   const c = alla(q, CABEZA.y, lejos), rx = CABEZA.rx + mas, ry = CABEZA.ry + mas, rz = CABEZA.rz + mas, ox = (o[0] - c[0]) / rx, oy = (o[1] - c[1]) / ry, oz = (o[2] - c[2]) / rz, dx = d[0] / rx, dy = d[1] / ry, dz = d[2] / rz, A = dx * dx + dy * dy + dz * dz, B = ox * dx + oy * dy + oz * dz, D = B * B - A * (ox * ox + oy * oy + oz * oz - 1), cab = D >= 0 ? (-B - Math.sqrt(D)) / A : null;
-  const cu = caja(o, d, [c[0] - CUERPO.rx - mas, c[0] + CUERPO.rx + mas, 0, CUERPO.y1, c[2] - CUERPO.rz - mas, c[2] + CUERPO.rz + mas], 200); if (cab !== null && cab > 0 && (cu === null || cab <= cu)) return { d: cab, cab: true }; return cu === null ? null : { d: cu, cab: false };
+  const cu = caja(o, d, [c[0] - CUERPO.rx - mas, c[0] + CUERPO.rx + mas, 0, CUERPO.y1, c[2] - CUERPO.rz - mas, c[2] + CUERPO.rz + mas], 200); if (cab !== null && cab > 0) return { d: cab, cab: true }; return cu === null ? null : { d: cu, cab: false };
 }
-/** ¿Desde aquí se le ve algo a quien está allá? Prueba la cabeza por en medio y por las orillas, y el cuerpo. */
+/** ¿Desde aquí se le ve algo a quien está allá? Solo la cabeza, por en medio y por las orillas: es lo único que cuenta. */
 export function seVe(p, q, plano, mios, suyos, lejos, aguante) {
-  const o = ojo(p); return [[0, CABEZA.y], [-0.5, CABEZA.y], [0.5, CABEZA.y], [0, 0.6]].some(([x, y]) => { const c = alla(q, y, lejos); c[0] += x; const v = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], l = Math.hypot(...v); return !choca(o, v.map((n) => n / l), plano, mios, suyos, lejos, aguante, l - 0.3); });
+  const o = ojo(p); return [[0, CABEZA.y], [-0.5, CABEZA.y], [0.5, CABEZA.y]].some(([x, y]) => { const c = alla(q, y, lejos); c[0] += x; const v = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], l = Math.hypot(...v); return !choca(o, v.map((n) => n / l), plano, mios, suyos, lejos, aguante, l - 0.3); });
 }

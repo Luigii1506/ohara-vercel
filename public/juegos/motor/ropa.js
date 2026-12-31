@@ -617,6 +617,21 @@ export const PIEZAS = [
   P("aokiji_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#eef4fb" }),
   { id: "camel_gorro", ranura: "cabeza", es: "Gorro de pingüino", en: "Penguin hat", tipo: "codigo", hueso: "head" },
   { id: "camel_patas", ranura: "pies", es: "Patas de pingüino", en: "Penguin feet", tipo: "codigo", partes: [{ id: "camel_pataL", hueso: "footL" }, { id: "camel_pataR", hueso: "footR" }] },
+  // El sumo de Wano: los luchadores, cada quien de su color, y Urashima
+  { id: "sumo_chongo", ranura: "pelo", es: "Chongo de sumo con cinta", en: "Sumo topknot with headband", tipo: "codigo", hueso: "head" },
+  { id: "sumo_panza", ranura: "torso", es: "Panza de sumo", en: "Sumo belly", tipo: "codigo", hueso: "spine" },
+  { id: "sumo_mawashi", ranura: "cintura", es: "Mawashi", en: "Mawashi", tipo: "codigo", hueso: "spine" },
+  { id: "urashima_pelo", ranura: "pelo", es: "Pelo y chongo de Urashima", en: "Urashima's hair and topknot", tipo: "codigo", hueso: "head" },
+  { id: "urashima_panza", ranura: "torso", es: "Panzota de Urashima", en: "Urashima's big belly", tipo: "codigo", hueso: "spine" },
+  { id: "urashima_mawashi", ranura: "cintura", es: "Mawashi de Urashima", en: "Urashima's mawashi", tipo: "codigo", hueso: "spine" },
+  { id: "urashima_cuerda", ranura: "cadera", es: "Cuerda de yokozuna", en: "Yokozuna rope", tipo: "codigo", hueso: "spine" },
+  {
+    id: "urashima_cara", ranura: "cara", es: "Cejotas de Urashima", en: "Urashima's big brows", tipo: "dibujo",
+    dibuja(g, on) {
+      const linea = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      for (const s of [-1, 1]) { linea([[s * 0.17, 0.27], [s * 0.36, 0.4], [s * 0.64, 0.38]], ink, 21); linea([[s * 0.12, -0.62], [s * 0.2, -0.68]], ink, 4); }
+    },
+  },
   // Verdusaurio y la cabra demonio: los trajes de una sola persona (lib/chests/trajes.ts dice de quién)
   { id: "verdu_casco", ranura: "cabeza", es: "Casco de Verdusaurio", en: "Veggiesaur helmet", tipo: "codigo", hueso: "head" },
   P("verdu_mono", "torso", "Mono verde", "Green bodysuit", { malla: "buggy_camisa", tono: "#6bbf48", aros: "#6bbf48" }),
@@ -719,6 +734,8 @@ export const TRAJES = {
   camel: { es: "Pingüino de Aokiji", en: "Aokiji's penguin", ropa: ["camel_gorro", "buggy_camisa", "nieve_abrigo", "nieve_guantes", "garp_pantalon", "camel_patas"] },
   cricket: { es: "Montblanc Cricket", en: "Montblanc Cricket", ropa: ["pelo_cricket", "cricket_castana", "cricket_cara", "zoro_cicatriz", "cricket_soga", "cricket_pantalon", "luffy_sandalias"] },
   pajarero: { es: "Cazador de pájaros", en: "Bird catcher", ropa: ["nido_gorro", "luffy_chaleco", "usopp_tirantes", "faja_amarilla", "luffy_short", "botas_negras"] },
+  sumo: { es: "Luchador de sumo", en: "Sumo wrestler", ropa: ["sumo_chongo", "sumo_panza", "sumo_mawashi"] },
+  urashima: { es: "Urashima", en: "Urashima", ropa: ["urashima_pelo", "urashima_cara", "urashima_panza", "urashima_mawashi", "urashima_cuerda"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
   cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },

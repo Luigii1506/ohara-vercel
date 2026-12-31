@@ -402,6 +402,7 @@ export class Mesa {
       mapa: (room.options as { mapa?: number } | undefined)?.mapa, // Dressrosa: de qué tamaño es el pueblo, para practicar en el mismo
       lado: (room.options as { lado?: boolean } | undefined)?.lado === true, // «Siempre de lado»: cómo se ve, también mientras esperan (las reglas no lo usan)
       kizarus: (room.options as { kizarus?: number } | undefined)?.kizarus, // Kizaru dispara: cuántos son, para que cada quien practique de su lado
+      disparo: (room.options as { disparo?: number } | undefined)?.disparo, // Kizaru dispara: con aviso o al instante, para practicar igual
       error: room.error,
       seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k] || room.came?.[k]) })),
       view: this.state ? this.rules.view(this.state) : null,

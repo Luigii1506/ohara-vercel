@@ -637,10 +637,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "6 segundos y medio, y al último en pie solo le quedan 2 escondites: 50 y 50. Aquí manda Imu." },
   ],
   kizaru: [
-    { value: 1, label: "Fácil", hint: "Muchísimos refugios y la luz tarda en caer: da tiempo de quitarse." },
-    { value: 2, label: "Normal", hint: "Un poco menos refugios y la luz cae más rápido." },
-    { value: 3, label: "Difícil", hint: "Pocos refugios y la luz cae rápido: hay que escoger bien cuándo correr." },
-    { value: 4, label: "Extremo", hint: "Poquísimos refugios y la luz cae en un parpadeo. Aquí cuesta mucho pasar." },
+    { value: 1, label: "Fácil", hint: "Muchísimos refugios y dispara lento: da tiempo de avanzar." },
+    { value: 2, label: "Normal", hint: "Un poco menos refugios y dispara más rápido." },
+    { value: 3, label: "Difícil", hint: "Pocos refugios y dispara rápido: hay que escoger bien cuándo correr." },
+    { value: 4, label: "Extremo", hint: "Poquísimos refugios y dispara rapidísimo. Aquí cuesta mucho pasar." },
   ],
   banaro: [
     { value: 1, label: "Fácil", hint: "Todo baja despacio, hay muchos hoyos y Barbanegra tarda en volver a tragar." },
@@ -915,14 +915,14 @@ const KIZARU_ACOSTADO: typeof LADO = {
 };
 export const ladoText = (game: GameKey) => (game === "estampida" ? LADO : game === "kizaru" ? KIZARU_ACOSTADO : ACOSTADO);
 /**
- * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): cuántos Kizarus (2026-12-31), rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar y segundos por
- * ronda. Los mismos valores que `ESCOGE` en kizaru-reglas.js.
+ * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): cuántos Kizarus (2026-12-31), rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar, segundos por
+ * ronda y cómo dispara (1 = la luz tarda en caer y se ve dónde · 2 = al instante). Los mismos valores que `ESCOGE` en kizaru-reglas.js.
  */
-export const KIZARU_OPTIONS = { kizarus: [1, 2], rondas: [1, 2, 3, 5], vidas: [0, 1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] } as const;
+export const KIZARU_OPTIONS = { kizarus: [1, 2], rondas: [1, 2, 3, 5], vidas: [0, 1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90], disparo: [1, 2] } as const;
 export type KizaruKey = keyof typeof KIZARU_OPTIONS;
 /** `v: 2` = guardado desde que Kizaru se juega parado por defecto. */
 export type KizaruOptions = { [K in KizaruKey]: (typeof KIZARU_OPTIONS)[K][number] } & { lado: boolean; v: 2 };
-const KIZARU_DEFAULT: KizaruOptions = { kizarus: 1, rondas: 3, vidas: 0, balas: 15, dura: 60, lado: false, v: 2 };
+const KIZARU_DEFAULT: KizaruOptions = { kizarus: 1, rondas: 3, vidas: 0, balas: 15, dura: 60, disparo: 1, lado: false, v: 2 };
 /** Con menos personas hay un solo Kizaru (`PARA_DOS` en kizaru-reglas.js). */
 export const FOR_TWO = 4;
 /** Cuántos van contra los demás si juegan `people`; 0 = el juego no es de esos. */
@@ -1156,6 +1156,7 @@ export type MesaOwn = {
   rondas?: KizaruOptions["rondas"] | HieloOptions["rondas"] | ImpelOptions["rondas"] | SogekingOptions["rondas"];
   pisos?: HieloOptions["pisos"];
   kizarus?: KizaruOptions["kizarus"];
+  disparo?: KizaruOptions["disparo"];
   vidas?: KizaruOptions["vidas"];
   balas?: KizaruOptions["balas"] | BanaroOptions["balas"];
   dura?: KizaruOptions["dura"] | DressrosaOptions["dura"] | SogekingOptions["dura"];
@@ -1246,6 +1247,15 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
       many: { es: "Kizarus", en: "Kizarus" },
       names: { 1: { button: { es: "1", en: "1" } }, 2: { button: { es: "2", en: "2" }, text: { es: "2 Kizarus", en: "2 Kizarus" } } },
       hint: { es: "Con dos, uno dispara de cada lado: comparten los rayos y recargan juntos. Se necesitan 4 personas o más; con menos, hay uno solo.", en: "With two, one fires from each side: they share the same shots and reload together. Needs 4 people or more; with fewer, there's just one." },
+    },
+    {
+      own: "disparo",
+      values: KIZARU_OPTIONS.disparo,
+      label: { es: "¿Cómo dispara?", en: "How does he fire?" },
+      one: { es: "", en: "" },
+      many: { es: "", en: "" },
+      names: { 1: { button: { es: "Con aviso", en: "With warning" } }, 2: { button: { es: "Al instante", en: "Instant" }, text: { es: "disparo al instante", en: "instant shots" } } },
+      hint: { es: "Con aviso: la luz tarda un momento en caer y da tiempo de quitarse. Al instante: cae en cuanto dispara, pero su círculo es más chico y tarda más entre un tiro y otro.", en: "With warning: the light takes a moment to land, so there's time to dodge. Instant: it lands right away, but its circle is smaller and there's more time between shots." },
     },
     { own: "rondas", values: KIZARU_OPTIONS.rondas, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
     { own: "vidas", values: KIZARU_OPTIONS.vidas, label: { es: "Vidas por ronda", en: "Lives per round" }, one: { es: "vida", en: "life" }, many: { es: "vidas", en: "lives" }, none: { button: { es: "Sin límite", en: "No limit" }, text: { es: "vidas sin límite", en: "unlimited lives" } }, hint: { es: "Las de cada quien que corre. Sin límite: a quien le da la luz vuelve a empezar las veces que haga falta.", en: "For each runner. No limit: anyone who gets hit just starts over." } },

@@ -77,7 +77,10 @@ function caja(o, d, [x0, x1, y0, y1, f0, f1], max) {
 const ORILLA = 0.045;
 export function choca(o, d, plano, mios, suyos, lejos, aguante, max = 90) {
   let m = null; PLANOS[plano].l.forEach((_, n) => {
-    if (mios[n]) for (const [x0, x1, y0, y1, z0, z1] of cajasDe(plano, n, golpeado(mios[n], aguante))) { const t = caja(o, d, [x0 + ORILLA, x1 - ORILLA, y0, y1 - ORILLA, -z1, -z0], m?.d ?? max); if (t !== null) m = { d: t, mio: true, n }; }
+    if (mios[n]) { // tapa solo si tampoco se libra tantito a los lados ni por arriba (así la orilla perdona y las cajas pegadas no dejan rendijas)
+      const l = cajasDe(plano, n, golpeado(mios[n], aguante)), da = (dx, dy, tope) => { let r = null; for (const [x0, x1, y0, y1, z0, z1] of l) { const t = caja([o[0] + dx, o[1] + dy, o[2]], d, [x0, x1, y0, y1, -z1, -z0], r ?? tope); if (t !== null) r = t; } return r; };
+      const t = da(0, 0, m?.d ?? max); if (t !== null && da(ORILLA, 0, max) !== null && da(-ORILLA, 0, max) !== null && da(0, ORILLA, max) !== null) m = { d: t, mio: true, n };
+    }
     if (suyos[n]) for (const [x0, x1, y0, y1, z0, z1] of cajasDe(plano, n, golpeado(suyos[n], aguante))) { const t = caja(o, d, [-x1, -x0, y0, y1, lejos + z0, lejos + z1], m?.d ?? max); if (t !== null) m = { d: t, mio: false, n }; }
   }); return m;
 }

@@ -58,7 +58,7 @@ function llega(i, p, t, corta = false) {
 function anda(r, t, dt) { const b = r.buf; while (b.length > 1 && b[1].t <= t) b.shift(); const p = b[0], q = b[1], x = r.x, z = r.z, k = q ? clamp((t - p.t) / Math.max(1, q.t - p.t)) : 0; for (const c of ["x", "z", "g", "a"]) r[c] = q ? mix(p[c], q[c], k) : p[c]; r.m = p.m; r.v += (Math.min(7, Math.hypot(r.x - x, r.z - z) / Math.max(dt, 1e-3)) - r.v) * Math.min(1, dt * 11); r.k = clamp(r.k + (r.m ? dt : -dt) * 6); }
 const yo = { x: 0, z: 3, g: 0, a: 0, c: -1, tiro: 0, k: 0, v: 0, vx: 0, vz: 0, pasos: 0, mando: 0, ult: "", pulso: 0, hist: [], lista: true, lento: 1 };
 /** Cómo están los escondites ahorita (en la práctica, los del primer acomodo). */
-const ENSAYO = { plano: 0, cub: [[0, 0, 0], [0, 0, 0]], lejos: 25, level: 2 }, campo = () => base ?? ENSAYO, nivel = () => R.NIVEL[campo().level];
+const ENSAYO = { plano: 0, cub: [[0, 0, 0], [0, 0, 0]], lejos: 25, level: 2, aguante: 2 }, campo = () => base ?? ENSAYO, nivel = () => R.NIVEL[campo().level];
 
 // ---------- La gente ----------
 const duelo = []; let chopper = null; const a0 = V(), a1 = V(), a2 = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), spin = new THREE.Quaternion();
@@ -169,11 +169,17 @@ function jugador(dt, m) {
   const re = rec(t); if (re >= 1 && !yo.lista) { yo.lista = true; S.efecto("lista"); } if (re < 1 && re > 0.45 && yo.clac !== yo.tiro) { yo.clac = yo.tiro; S.efecto(`carga${i}`); } mano(i, yo.k < 0.8, { recarga: re, golpe }, dt);
   // ¿Qué hay justo en la mira?
   const o = ojo(yo), d = rumbo(G, A), r = rival(); sobre = false; if (r && !SOLO) { const h = hacia(o, alla(r, 1.35, s.lejos)), sep = Math.hypot(h.g - G, h.a - A) * s.lejos; sobre = sep < 0.75; yo.lento += ((sep < 1.3 ? 1 - N.iman * (1 - clamp((sep - 0.5) / 0.8)) : 1) - yo.lento) * Math.min(1, dt * 14); } else yo.lento = 1;
-  const tapa = choca(o, d, s.plano, s.cub[i], [], s.lejos, 8); $("punto").classList.toggle("tapa", Boolean(tapa)); $("mirilla0").classList.toggle("tapa", Boolean(tapa)); $("uno").style.setProperty("--r", re.toFixed(3)); $("uno").classList.toggle("carga", re < 1); $("punto").style.setProperty("--r", re.toFixed(3)); $("punto").classList.toggle("carga", re < 1); pon($("uno").querySelector("span"), re < 1 ? T("Recarga", "Reload") : alzada ? (tapa ? T("Baja", "Lower") : T("¡Suelta!", "Release!")) : T("Mantén", "Hold"));
+  const tapa = choca(o, d, s.plano, s.cub[i], [], s.lejos, s.aguante, 8); $("punto").classList.toggle("tapa", Boolean(tapa)); $("mirilla0").classList.toggle("tapa", Boolean(tapa)); asomate(tapa && alzada, o, d, s, i); $("uno").style.setProperty("--r", re.toFixed(3)); $("uno").classList.toggle("carga", re < 1); $("punto").style.setProperty("--r", re.toFixed(3)); $("punto").classList.toggle("carga", re < 1); pon($("uno").querySelector("span"), re < 1 ? T("Recarga", "Reload") : alzada ? (tapa ? T("Baja", "Lower") : T("¡Suelta!", "Release!")) : T("Mantén", "Hold"));
   if (solto) { // el dedo tiembla al despegarse: si solo fue eso, vale a donde apuntabas un instante antes
     const antes = yo.hist.findLast((q) => q[0] < solto - TEMBLOR) ?? yo.hist[0], chico = antes && Math.hypot(antes[1] - G, antes[2] - A) < 0.03 * mix(1, 0.34, k); solto = 0; if (chico && mira.tactil) dispara(i, antes[1], antes[2], ensayo); else dispara(i, G, A, ensayo); alzada = 0;
   }
   if (m === "juega" && !SOLO && !frena && ms() - yo.mando >= MANDA) { const c = `${Math.round(yo.x * 100)}|${Math.round(yo.z * 100)}|${Math.round(yo.g * 500)}|${Math.round(yo.a * 500)}|${alzada ? 1 : 0}`; if (c !== yo.ult || ms() - yo.mando > 900) { yo.ult = c; jugada({}); } }
+}
+/** Tu propio escondite tapa el tiro: hacia qué lado asomarte (el que quede más cerca). Solo al apuntar y si dura un momento. */
+let tapado = 0;
+function asomate(si, o, d, s, i) {
+  if (!si) { tapado = 0; $("sal").hidden = true; return; } tapado ||= ms(); if (ms() - tapado < 140) return; const c = Math.cos(yo.g), q = Math.sin(yo.g), libre = (k) => !choca([o[0] + k * c, o[1], o[2] - k * q], d, s.plano, s.cub[i], [], s.lejos, s.aguante, 8); let lado = 0;
+  for (let k = 0.1; k < 2.6 && !lado; k += 0.1) lado = libre(k) ? 1 : libre(-k) ? -1 : 0; $("sal").hidden = false; pon($("sal"), lado > 0 ? T("Tu escondite tapa · asómate ▶", "Your cover is in the way · lean ▶") : lado < 0 ? T("◀ Asómate · tu escondite tapa", "◀ Lean out · your cover is in the way") : T("Tu escondite tapa el tiro", "Your cover is in the way"));
 }
 function dispara(i, g, a, ensayo) {
   const s = campo(), t = now(); if (rec(t) < 1) { if (t - yo.tiro > nivel().recarga * 0.8) setTimeout(() => activo() && rec(now()) >= 1 && dispara(i, yo.g, yo.a, ensayo), nivel().recarga - (t - yo.tiro) + 5); return; }
@@ -196,7 +202,7 @@ function gente(dt, m) {
   if (!base || (m !== "juega" && m !== "mira")) return; const t = now() - tarda, a = base.phase === "ronda" ? 0 : 1;
   for (const i of [0, 1]) { const r = rastros[i], d = duelo[i]; if (!r) continue; if (!quieto) anda(r, t, dt); if (i === me()) { d.g.root.visible = false; continue; } const re = clamp((now() - base.players[i].tiro) / nivel().recarga), cam = r.v > 2.6 ? "run" : r.v > 0.4 ? "walk" : "idle"; para(d, { x: r.x, z: r.z, g: r.g, a: r.a, anima: cam, k: a, tira: i ? 1 : base.players[i].tiro && re < 1 ? clamp((re - 0.45) / 0.45) : 1, carga: re > 0.4 }, dt); }
   // El destello de la mira de quien te está apuntando
-  if (m === "juega" && nivel().brillo && base.phase === "duelo" && ms() - brillaT > 260) { const j = 1 - me(), r = rastros[j]; if (r?.m && r.k > 0.6) { const h = hacia(ojo(r), alla(yo, 1.4, base.lejos)); if (Math.hypot(h.g - r.g, h.a - r.a) < 0.055 && seVe(yo, r, base.plano, base.cub[me()], base.cub[j], base.lejos)) { if (ms() - brillaT > 900) S.efecto("brilla"); brillaT = ms(); mundo.dibujo("brillo", punta(duelo[j]).add(V(0, 0.2, 0)), { de: 0.6, a: 1.7, vida: 0.34, color: j ? "#bffcf6" : "#fff0b0", giro: 0, gira: 1 }); } } }
+  if (m === "juega" && nivel().brillo && base.phase === "duelo" && ms() - brillaT > 260) { const j = 1 - me(), r = rastros[j]; if (r?.m && r.k > 0.6) { const h = hacia(ojo(r), alla(yo, 1.4, base.lejos)); if (Math.hypot(h.g - r.g, h.a - r.a) < 0.055 && seVe(yo, r, base.plano, base.cub[me()], base.cub[j], base.lejos, base.aguante)) { if (ms() - brillaT > 900) S.efecto("brilla"); brillaT = ms(); mundo.dibujo("brillo", punta(duelo[j]).add(V(0, 0.2, 0)), { de: 0.6, a: 1.7, vida: 0.34, color: j ? "#bffcf6" : "#fff0b0", giro: 0, gira: 1 }); } } }
 }
 
 // ---------- Quien solo mira: los dos a la vez, cada quien en su mitad ----------

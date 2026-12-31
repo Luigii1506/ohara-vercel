@@ -64,7 +64,7 @@ export function move(s, seat, data, now) {
 }
 /** Un tiro, con la misma cuenta en la sala y en el teléfono: con qué escondite choca (`que`, `d`, `k`) y si antes le da a quien se ve en `q` (`g`). */
 export function tiro(s, seat, p, q) {
-  const o = ojo(p), d = rumbo(p.g / 1e4, p.a / 1e4), c = choca(o, d, s.plano, s.cub[seat], s.cub[1 - seat], s.lejos), g = q ? leDa(o, d, q, s.lejos, NIVEL[s.level].mas) : null;
+  const o = ojo(p), d = rumbo(p.g / 1e4, p.a / 1e4), c = choca(o, d, s.plano, s.cub[seat], s.cub[1 - seat], s.lejos, s.aguante), g = q ? leDa(o, d, q, s.lejos, NIVEL[s.level].mas) : null;
   return { ...(c ? { que: c.mio ? "mio" : "suyo", d: c.d, k: c.n } : { que: "aire", d: 70 }), g: g && (!c || g.d < c.d) ? g : null };
 }
 /** Dónde estaba alguien a esa hora, según lo que mandó su teléfono. */
@@ -77,7 +77,7 @@ function dispara(s, i, t, now, e) {
 }
 /** ¿Eso que le iban a dar ya está atrás de un escondite? `b.le` = donde lo veían · `q` = donde ya estaba. */
 export function tapado(s, b, q) {
-  const o = ojo(b), d = rumbo(b.g / 1e4, b.a / 1e4), v = [0, 1, 2].map((n) => d[n] * b.le.d + (n === 0 ? b.le.x - q.x : n === 2 ? q.z - b.le.z : 0)), l = Math.hypot(...v), c = choca(o, v.map((n) => n / l), s.plano, s.cub[b.i], s.cub[1 - b.i], s.lejos, l); return Boolean(c && !c.mio);
+  const o = ojo(b), d = rumbo(b.g / 1e4, b.a / 1e4), v = [0, 1, 2].map((n) => d[n] * b.le.d + (n === 0 ? b.le.x - q.x : n === 2 ? q.z - b.le.z : 0)), l = Math.hypot(...v), c = choca(o, v.map((n) => n / l), s.plano, s.cub[b.i], s.cub[1 - b.i], s.lejos, s.aguante, l); return Boolean(c && !c.mio);
 }
 /** Cuándo se puede decidir: en cuanto el otro ya dijo dónde estaba, o al acabarse la gracia. */
 const listo = (s, b) => (!b.le || s.players[1 - b.i].t >= b.fin ? b.fin : b.fin + GRACIA);

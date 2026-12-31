@@ -1226,6 +1226,8 @@ configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** 
 - **Primero el golpe, luego la película**: 0.95 s (`VIVO`) tal como pasó, desde donde estaba cada quien, y después la bala con el letrero «Repetición» (`golpeVivo`, `caida`).
 - **Un tiro gana la ronda.** Los escondites aguantan `aguante` tiros y se rompen; al acabarse el tiempo se caen todos y quedan 15 s (`REMATE`). Si se dan casi a la vez (`CASI` 70 ms), nadie suma y se repite.
 - **Las dos azoteas son iguales** y cambian en cada ronda (`PLANOS`, 6 acomodos). La aspillera tiene ventana: por ahí tiras y por ahí te dan. `escondites.js` lo usan las reglas y el dibujo: lo que se ve es lo que tapa.
+  - **Un tiro pasa por donde se ve libre** (dueño 2026-12-31: «puedo apuntar pero me sale la línea»): lo que tapa (`FORMA`) sigue el dibujo (`ARMA` en `mundo.js`), entero y ya golpeado (`golpeado`); cambiar uno = cambiar el otro. Antes era un bloque completo y había
+    pared invisible. Para caminar sí es el bloque (`TIPOS`). Al tuyo se le perdona la orilla (`ORILLA`). Si de verdad te tapa, al apuntar sale «Tu escondite tapa · asómate ▶» con el lado más cercano (`asomate`); ya no hay rayita.
 - **Todo se escoge** (`options.sogeking` = `SOGEKING_OPTIONS`, los mismos valores que `ESCOGE` en las reglas; con `countsOf`, igual que Kizaru): rondas para ganar 3 · **5** · 7, tiros para ganar la ronda **1** · 2 · 3, tiros que aguanta un
   escondite 1 · **2** · 4 · no se rompen (0), segundos por ronda 30 · **45** · 60 · 90 y distancia cerca · **normal** · lejos (17 / 25 / 36 m), además de la dificultad (`NIVEL`: recarga, cuánto perdona, cuánto ayuda la mira, cuánto
   se mueve sola y si se ve el destello de quien te apunta).

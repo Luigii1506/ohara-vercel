@@ -13,7 +13,7 @@ export function crearBots(lugares) {
     for (const b of bots) {
       const yo = s.players[b.i], el = R.donde(s.hist[1 - b.i], t - 130), /* te ve con el retraso de un teléfono */ vivos = s.cub[b.i], suyos = s.cub[1 - b.i]; if (!yo || t - b.antes < PASITO) continue; const dt = Math.min(0.12, (t - (b.antes || t - PASITO)) / 1000); b.antes = t;
       if (b.c !== yo.c || !b.p) Object.assign(b, { c: yo.c, p: { x: yo.x, z: yo.z }, plan: "tapa", hasta: t + entre(500, 1500), va: null, cual: PLANOS[s.plano].sale, lado: azar() < 0.5 ? 1 : -1, g: 0, a: 0, vio: 0, mira: null });
-      const quedan = PLANOS[s.plano].l.map((_, n) => n).filter((n) => vivos[n]), lista = R.lista(s, yo, t), veo = seVe(b.p, el, s.plano, vivos, suyos, s.lejos);
+      const quedan = PLANOS[s.plano].l.map((_, n) => n).filter((n) => vivos[n]), lista = R.lista(s, yo, t), veo = seVe(b.p, el, s.plano, vivos, suyos, s.lejos, s.aguante);
       if (b.plan === "tapa") {
         if (!quedan.length) { b.plan = "corre"; b.va = null; } else {
           if (!vivos[b.cual]) b.cual = quedan.reduce((m, n) => (Math.abs(PLANOS[s.plano].l[n].x - b.p.x) < Math.abs(PLANOS[s.plano].l[m].x - b.p.x) ? n : m)); const c = PLANOS[s.plano].l[b.cual], q = TIPOS[c.k]; b.va = { x: c.x + (q.hueco ? b.lado * 1.05 : 0), z: c.z + q.d / 2 + 0.8 };

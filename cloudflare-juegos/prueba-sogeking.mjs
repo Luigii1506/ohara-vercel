@@ -11,7 +11,7 @@ const tira = (s, i, t, { now = t + 40, dx = 0, y = 1.58, q = s.players[1 - i], e
 const camina = (s, i, x, z, t, now = t + 40) => { const p = s.players[i]; return R.move(s, i, { q: p.q + 1, t, c: p.c, p: [Math.round(x * 100), Math.round(z * 100)], g: 0, a: 0, m: 0 }, now); };
 
 { const s = R.create(2, 3, 0, {}); ok("por defecto: a 5 rondas, un tiro, 45 s, los escondites aguantan 2", s.rondas === 5 && s.vidas === 1 && s.dura === 45 && s.aguante === 2 && s.lejos === 25 && s.level === 2); ok("en la entrada no se dispara", !tira(s, 0, 100)); paso(s); ok("ni en el 3, 2, 1", !tira(s, 0, s.at + 10)); }
-{ let bien = true; E.PLANOS.forEach((P, k) => { const v = P.l.map(() => 9), a = E.salida(k); for (const m of [17, 25, 36]) if (E.seVe(a, a, k, v, v, m)) bien = false; if (!E.cabe(a.x, a.z, k, v)) bien = false; }); ok("en los seis acomodos empiezan tapados y con lugar", bien); }
+{ let bien = true; E.PLANOS.forEach((P, k) => { const v = P.l.map(() => 9), a = E.salida(k); for (const m of [17, 25, 36]) if (E.seVe(a, a, k, v, v, m, 0)) bien = false; if (!E.cabe(a.x, a.z, k, v)) bien = false; }); ok("en los seis acomodos empiezan tapados y con lugar", bien); }
 { let bien = true; E.PLANOS.forEach((P, k) => { const v = P.l.map(() => 9); P.l.forEach((c) => { for (const s of [-1, 1]) { const x = c.x + s * (E.TIPOS[c.k].w / 2 + 0.55); if (Math.abs(x) > E.ANCHO - 0.6) continue; if (!E.cabe(x, c.z, k, v)) bien = false; } }); }); ok("siempre se puede asomar por los lados", bien); }
 /** Avanza hasta que se decidan las balas que van en el aire. */
 const cae = (s) => { while (s.phase === "duelo" && (s.balas.length || s.imp.length)) paso(s); return s.hechos.findLast((h) => h.h === "llega"); };

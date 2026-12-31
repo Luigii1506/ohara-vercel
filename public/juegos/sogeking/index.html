@@ -58,16 +58,17 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #reloj{align-self:center;min-width:56px;padding:6px 9px 7px;border-radius:12px;background:var(--glass);font:400 27px/1 var(--fat);text-align:center;font-variant-numeric:tabular-nums}#reloj.poco{background:var(--red)}
 .lejos{visibility:hidden}
 #dice{top:66px;z-index:2;text-shadow:0 1px 0 var(--ink)}
-/* El punto de la mira (sin apuntar): el aro se llena mientras recargas; tachado = enfrente está tu propio escondite */
+/* El punto de la mira (sin apuntar): el aro se llena mientras recargas; apagado = enfrente está tu propio escondite; ya apuntando, #sal dice hacia dónde asomarte */
 #punto{z-index:1;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%}#punto.no{display:none}
 #punto:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--r,1)*360deg),#ffffff40 0);-webkit-mask:radial-gradient(circle,#0000 18px,#000 18.500px);mask:radial-gradient(circle,#0000 18px,#000 18.500px);opacity:0;transition:opacity .2s}#punto.carga:before{opacity:1}
-#punto:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}#punto.tapa:after{width:20px;height:5px;margin:-2.500px -10px;border-radius:3px;background:#ff8a7a;transform:rotate(-45deg)}
+#punto:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}#punto.tapa:after{background:#ffffff80;box-shadow:0 0 0 2px #14202f59}
+#sal{z-index:3;left:50%;top:calc(50% + 34px);transform:translateX(-50%);padding:7px 14px;border-radius:9px;background:#fff;color:#14202f;font:800 15px/1.2 var(--f,inherit);white-space:nowrap;box-shadow:0 3px 0 #14202f59}html.cine #sal{visibility:hidden}
 #punto i{position:absolute;background:#fff;box-shadow:0 0 0 1.5px #14202f99;border-radius:2px}#punto i:nth-child(1),#punto i:nth-child(2){width:2.500px;height:8px;left:21.7px}#punto i:nth-child(1){top:4px}#punto i:nth-child(2){bottom:4px}#punto i:nth-child(3),#punto i:nth-child(4){height:2.500px;width:8px;top:21.7px}#punto i:nth-child(3){left:4px}#punto i:nth-child(4){right:4px}#punto:is(.carga,.tapa) i{opacity:0}#punto.dio i{background:var(--red);transform:scale(1.5)}
 /* La mira telescópica: el círculo es igual para los dos; solo cambia el color del aro */
 .mirilla{position:absolute;z-index:1;pointer-events:none;overflow:hidden;background:radial-gradient(circle at 50% 50%,#0000 calc(var(--r) - 8px),var(--l) calc(var(--r) - 7px),var(--l) calc(var(--r) - 3px),#0a1220 calc(var(--r) - 2px),#0a1220 calc(var(--r) + 5px),#0b1526f5 calc(var(--r) + 7px))}
 .mirilla:before,.mirilla:after{content:"";position:absolute;left:50%;top:50%}.mirilla:before{width:calc(var(--r)*2 - 16px);height:2px;margin:-1px calc(8px - var(--r));background:linear-gradient(90deg,#14202f 0 43%,#0000 43% 57%,#14202f 57%)}.mirilla:after{height:calc(var(--r)*2 - 16px);width:2px;margin:calc(8px - var(--r)) -1px;background:linear-gradient(#14202f 0 43%,#0000 43% 57%,#14202f 57%)}
 .mirilla b{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.500px;border-radius:50%;background:var(--red);box-shadow:0 0 0 1.5px #fff}.mirilla i{position:absolute;left:50%;top:50%;width:calc(var(--r)*.62);height:calc(var(--r)*.62);margin:calc(var(--r)*-.31);border-radius:50%;box-shadow:inset 0 0 0 1.5px #14202f8c}
-.mirilla.tapa b{width:34px;height:7px;margin:-3.500px -17px;border-radius:4px;transform:rotate(-45deg)}.mirilla.dio b{animation:dio .42s}@keyframes dio{0%{transform:scale(4);background:#fff}}
+.mirilla.tapa b{background:#14202f59}.mirilla.dio b{animation:dio .42s}@keyframes dio{0%{transform:scale(4);background:#fff}}
 /* El botón: mantener = la mira, soltar = el tiro. Se llena mientras recarga */
 #uno{z-index:2;right:calc(var(--sx) + 30px);bottom:34px;width:118px;height:118px;font-size:19px;background:conic-gradient(#e4483af2 calc(var(--r,1)*360deg),#4a2430e6 0)}#uno:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#e4483a}#uno.carga:before{background:#5a3140}#uno.ap:before{background:var(--gold)}#uno.ap{color:var(--ink)}#uno>*{position:relative}#uno svg{width:46px;height:46px}#palanca{z-index:2}
 #nota{z-index:2;left:50%;top:34%;transform:translate(-50%,-50%);font:400 clamp(34px,11vmin,58px)/1.02 var(--fat);-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;text-align:center;width:max-content;max-width:94%;text-wrap:balance}#nota small{-webkit-text-stroke:3.5px var(--ink);paint-order:stroke fill}#nota.abajo{top:auto;bottom:5%;transform:translate(-50%,0)}@keyframes nota{0%{scale:.6;opacity:0}}
@@ -91,6 +92,7 @@ html.cine :is(#top,#espera,#clic,#punto){visibility:hidden}html.cine .mirilla{z-
 <div id="golpe" class="hud"></div><div id="corte"></div>
 <div id="hud" hidden>
   <div id="mirilla0" class="mirilla" hidden><i></i><b></b></div><div id="mirilla1" class="mirilla" hidden><i></i><b></b></div>
+  <div id="sal" class="hud" hidden></div>
   <div id="punto" class="hud" hidden><i></i><i></i><i></i><i></i></div>
   <div id="placa0" class="placa" hidden></div><div id="placa1" class="placa" hidden></div><div id="tags"></div>
   <div id="top" class="hud" hidden><div class="lado i"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div><div id="reloj">45</div><div class="lado d"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div></div>

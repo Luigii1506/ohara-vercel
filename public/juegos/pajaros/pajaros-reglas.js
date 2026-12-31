@@ -27,7 +27,7 @@ export const DORADO = 3, BAJAN = [18_000, 52_000, 78_000];
 export const TOMAS = { lugar: 3000, cricket: 3700, muestra: 8600 }, INTRO = TOMAS.lugar + TOMAS.cricket + TOMAS.muestra;
 export const DURA = 100_000, EXTRA = 45_000, QUIETOS = 60_000, FIN = 3800, SIGUE = 2600, REGRESA = 3500;
 /** Cada cuánto se cuenta (ms), cuánto espera la sala, hasta cuánto atrás acepta y cada cuánto manda todo el estado. */
-export const PASO = 50, GRACIA = 160, ATRAS = 420, LATIDO = 350;
+export const PASO = 50, GRACIA = 160, ATRAS = 420, LATIDO = 500;
 const BORRA = 1800, DT = PASO / 1000;
 
 /** huye = qué tan rápido corre un pájaro asustado · asusta = desde dónde te ve · corre = cuánto aguanta corriendo y cuánto descansa · por = pájaros por persona. */

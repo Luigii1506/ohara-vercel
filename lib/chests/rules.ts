@@ -232,8 +232,8 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   impel: {
     name: { es: "La fuga de Impel Down", en: "Escape from Impel Down" },
-    hint: { es: "Escoge una pieza y ponla en la torre: algo para pisar, o una trampa. Luego todos corren a la puerta de arriba, con una sola vida, antes de que los alcance el veneno de Magellan. Si llegan todos, nadie suma.", en: "Pick a piece and place it in the tower: something to stand on, or a trap. Then everyone races to the door at the top, with just one life, before Magellan's poison catches up. If everyone makes it, nobody scores." },
-    goal: { es: "Se juega entre 2 y 8 personas del live en la torre de Impel Down. Llegar a la puerta vale 3 puntos, llegar primero 1 más, y cada persona que cae en tu trampa, otro. Gana quien junte más puntos.", en: "2 to 8 people from the live play in the tower of Impel Down. Reaching the door is worth 3 points, getting there first 1 more, and each person who falls for your trap, another. Most points wins." },
+    hint: { es: "Escoge una de tus 3 piezas y ponla en la torre: algo para pisar, o una trampa. Luego todos corren a la puerta de arriba, con una sola vida, antes de que los alcance el veneno de Magellan. Si llegan todos, nadie suma.", en: "Pick one of your 3 pieces and place it in the tower: something to stand on, or a trap. Then everyone races to the door at the top, with just one life, before Magellan's poison catches up. If everyone makes it, nobody scores." },
+    goal: { es: "Se juega entre 2 y 8 personas del live en la torre de Impel Down. Llegar a la puerta vale 3 puntos; llegar primero, 1 más, y si nadie más llega, 2 más. Salir con la bolsa de Berries da otros 2, y cada persona que cae en tu trampa, 1. Gana quien junte más puntos.", en: "2 to 8 people from the live play in the tower of Impel Down. Reaching the door is worth 3 points; getting there first, 1 more, or 2 more if nobody else makes it. Escaping with the bag of Berries adds 2, and each person who falls for your trap, 1. Most points wins." },
     cover: "/juegos/impel/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
     table: { min: 2, max: 8 },
@@ -565,10 +565,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Aguanta medio segundo y casi uno de cada 5 hielos ya no está. Con 3 pisos, el sol sale a los 30 segundos." },
   ],
   impel: [
-    { value: 1, label: "Fácil", hint: "Salen más piezas para pisar que trampas, las trampas van lentas y hay 32 segundos para llegar." },
-    { value: 2, label: "Normal", hint: "Un poco más de trampas que de piezas para pisar. 26 segundos para llegar." },
-    { value: 3, label: "Difícil", hint: "Dos de cada tres son trampas, van más rápido y hay 21 segundos." },
-    { value: 4, label: "Extremo", hint: "Casi puras trampas, rapidísimas, y el veneno sube en 17 segundos." },
+    { value: 1, label: "Fácil", hint: "La sorpresa casi siempre ayuda, las trampas van lentas y hay 28 segundos para llegar." },
+    { value: 2, label: "Normal", hint: "La sorpresa a veces es otra trampa. 22 segundos para llegar." },
+    { value: 3, label: "Difícil", hint: "Más de la mitad de las sorpresas son trampas, van más rápido y hay 18 segundos." },
+    { value: 4, label: "Extremo", hint: "Casi todas las sorpresas son trampas, van rapidísimo y el veneno sube en 15 segundos." },
   ],
   dressrosa: [
     { value: 1, label: "Fácil", hint: "26 segundos para esconderse y silban cada 10: es más fácil encontrarlos." },
@@ -850,7 +850,7 @@ export const ICE_ROUNDS = [1, 2, 3, 5] as const;
 export const ICE_FLOORS = [3, 4, 5] as const;
 const iceRounds = (value: unknown) => ICE_ROUNDS.find((n) => n === value);
 const iceFloors = (value: unknown) => ICE_FLOORS.find((n) => n === value);
-/** «La fuga de Impel Down»: cuántas rondas son (`RONDAS` en impel-reglas.js; con más de 4 personas, 4 como máximo). */
+/** «La fuga de Impel Down»: cuántas rondas son (`RONDAS` y `rondasDe` en impel-reglas.js: con 5 o 6 personas, 4 como máximo; con 7 u 8, 3). */
 export type ImpelOptions = { rondas: 3 | 4 | 5 };
 export const IMPEL_ROUNDS = [3, 4, 5] as const;
 const impelRounds = (value: unknown) => IMPEL_ROUNDS.find((n) => n === value);
@@ -1066,7 +1066,7 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
     { own: "rondas", values: ICE_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
     { own: "pisos", values: ICE_FLOORS, label: { es: "Pisos de hielo", en: "Floors of ice" }, one: { es: "piso", en: "floor" }, many: { es: "pisos", en: "floors" }, hint: { es: "Con más pisos hay más oportunidades antes de caer al mar: cada ronda dura más y el sol sale más tarde.", en: "More floors, more chances before you hit the sea: rounds last longer and the sun rises later." } },
   ],
-  impel: { own: "rondas", values: IMPEL_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Con más de 4 personas se juegan 4 como máximo.", en: "With more than 4 people, it's 4 at most." } },
+  impel: { own: "rondas", values: IMPEL_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Con 5 o 6 personas se juegan 4 como máximo; con 7 u 8, 3.", en: "With 5 or 6 people, it's 4 at most; with 7 or 8, 3." } },
   dressrosa: { own: "dura", values: DRESSROSA_SECONDS, label: { es: "Segundos para buscar", en: "Seconds to seek" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Los de cada ronda. A todos les toca buscar una vez.", en: "Per round. Everyone takes a turn seeking." } },
   bombas: ROUNDS,
   estampida: ROUNDS,

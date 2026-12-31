@@ -27,7 +27,7 @@ export const PLANOS = [
 ];
 /** Lo que tapa cada escondite, IGUAL a como se dibuja (`ARMA` en mundo.js; cambiar uno = cambiar el otro): entero y ya golpeado. Cajas [x0, x1, y0, y1, medio fondo] con el centro en 0. Antes era una sola caja
  *  y tapaba por donde se veía claro (dueño 2026-12-31: «puedo apuntar pero me sale la línea»). `node prueba-sogeking.mjs` no lo ve: comparar con el dibujo. */
-const barril = (x, y, z = 0.46) => [[x - 0.44, x + 0.44, y - 0.42, y - 0.26, z], [x - 0.49, x + 0.49, y - 0.26, y + 0.26, z], [x - 0.44, x + 0.44, y + 0.26, y + 0.42, z]];
+const barril = (x, y, z = 0.46) => [[x - 0.44, x + 0.44, y - 0.43, y - 0.26, z], [x - 0.49, x + 0.49, y - 0.26, y + 0.26, z], [x - 0.44, x + 0.44, y + 0.26, y + 0.43, z]];
 const redonda = (r, cy, abajo, corte) => { const l = []; for (let y = abajo; y < cy + r - 0.01; y += 0.115) { const m = y + 0.0575 - cy, w = Math.sqrt(Math.max(0, r * r - m * m)); if (!corte || m < 0) { l.push([-w, w, y, y + 0.115, 0.12]); continue; } const c = Math.sqrt(Math.max(0, 0.476 - m * m)); l.push([0.187 * m, w, y, y + 0.115, 0.12]); if (c) l.push([-c, c, y, y + 0.115, 0.12]); if (w > 1.258 * m) l.push([-w, -1.258 * m, y, y + 0.115, 0.12]); } return l; };
 const FORMA = {
   muro: [[[-1.15, 1.15, 0, 2.6, 0.28]], [[-1.15, 1.15, 0, 2.15, 0.28], [-0.57, 0, 2.15, 2.6, 0.28]]],

@@ -1145,7 +1145,48 @@ export const CODIGO = {
   },
   cabra_lanaL(pon) { lana(pon, 1); }, cabra_lanaR(pon) { lana(pon, -1); },
   cabra_pezunaL(pon) { pezuna(pon, 1); }, cabra_pezunaR(pon) { pezuna(pon, -1); },
+  // ---------- Los muros de Pica: el ejecutivo de Doflamingo y los enanitos Tontatta ----------
+  pica_pelo(pon) { // largo y ondulado, a los lados y atrás; en gris azulado (en la serie es lila y OBS lo borraría)
+    const l = [casco(1.05)], b = []; for (const s of [-1, 1]) for (const [az, el, x, y, z] of [[64, 6, 0.78, 0.42, 0.2], [82, 4, 0.92, 0.3, 0.02], [102, 0, 0.88, 0.16, -0.22], [124, -4, 0.74, 0.02, -0.44], [150, -6, 0.46, -0.06, -0.62], [172, -6, 0.16, -0.12, -0.68]]) { const a = enCabeza(s * az, el, 0.98); l.push(mechon(a, [s * x * 1.2, (a[1] + y) / 2, z * 1.15], [s * x * 0.86, y, z], 0.17, 0.62)); if (az < 110) b.push(mechon(enCabeza(s * (az + 4), el - 6, 1.08), [s * x * 1.27, (a[1] + y) / 2, z * 1.2 + 0.05], [s * x * 0.95, y + 0.08, z + 0.05], 0.035, 0.5)); }
+    pon(junta(l), "#8fa0bd", 0.028); pon(junta(b), "#c9d5e8", 0);
+  },
+  pica_casco(pon) { // el yelmo dorado: picos alrededor, la estrella de cuatro puntas y la espada de la baraja en lo alto
+    const t = -0.24, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), k = 1.09, cap = new THREE.SphereGeometry(1, 40, 22, 0, 6.2832, 0, 1.36).scale(0.69 * k, 0.54 * k, 0.6 * k).translate(0, HEAD[1], 0), y = HEAD[1] + Math.cos(1.36) * 0.54 * k, r = Math.sin(1.36) * k;
+    pon(gira(cap), "#f0b93a", 0.032); pon(gira(new THREE.TorusGeometry(1, 0.06, 10, 52).rotateX(Math.PI / 2).scale(0.69 * r, 1.1, 0.6 * r).translate(0, y, 0)), "#d1922a", 0.024);
+    const picos = []; for (let i = 0; i < 11; i++) { const a = ((i + 0.5) / 11) * 6.2832; if (Math.cos(a) > 0.86) continue; picos.push(new THREE.ConeGeometry(0.075, 0.34, 10).translate(0, 0.17, 0).rotateX(Math.PI / 2 - 0.42).rotateY(a).translate(Math.sin(a) * 0.69 * r, y + 0.03, Math.cos(a) * 0.6 * r)); } pon(gira(junta(picos)), "#ffd766", 0.022);
+    const e = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = Math.PI / 2 + (i / 8) * 6.2832, q = i % 2 ? 0.085 : i % 4 ? 0.36 : 0.3; e[i ? "lineTo" : "moveTo"](Math.cos(a) * q, Math.sin(a) * q); } e.closePath(); const [ex, ey, ez] = enCabeza(0, 42, k); pon(new THREE.ExtrudeGeometry(e, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 }).rotateX(-0.62).translate(ex, ey, ez), "#ffe07a", 0.02); pon(new THREE.SphereGeometry(0.06, 14, 10).translate(0, ey + 0.045, ez + 0.05), "#23305a", 0);
+    pon(new THREE.CylinderGeometry(0.03, 0.04, 0.28, 10).translate(0, 1.78, -0.13), "#d1922a", 0.016); pon(new THREE.ExtrudeGeometry(ESPADA(0.2), { depth: 0.07, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 }).translate(0, 2.06, -0.165), "#ffd766", 0.022);
+  },
+  pica_cejas(pon) { pon(junta([-1, 1].map((s) => { const [x, y, z] = enCabeza(s * 24, 14.5, 1.04); return new THREE.CapsuleGeometry(0.052, 0.24, 6, 12).rotateZ(Math.PI / 2 + s * 0.42).rotateY(s * 0.4).translate(x, y, z); })), "#5c6b88", 0.016); },
+  pica_hombro(pon, s = 1) { // sus hombros: dos bolas enormes con picos y la espada de la baraja tatuada
+    const x = s * 0.47, y = 0.5; pon(new THREE.SphereGeometry(0.285, 28, 20).translate(x, y, 0), "#fffdf9", 0.03); pon(junta([[0.55, 0.62], [1.15, 0.2], [0.05, 0.98], [1.5, -0.35]].map(([a, b]) => { const d = V(Math.sin(a) * Math.cos(b) * s, Math.cos(a), Math.sin(-b) * Math.sin(a)).normalize(); return new THREE.ConeGeometry(0.072, 0.3, 10).translate(0, 0.38, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)).translate(x, y, 0); })), "#e9dccb", 0.024);
+    pon(new THREE.ExtrudeGeometry(ESPADA(0.12), { depth: 0.02, bevelEnabled: false }).translate(0, 0, 0.277).rotateY(s * 0.32).translate(x, y - 0.02, 0), "#23305a", 0);
+  },
+  pica_hombro_d(pon) { CODIGO.pica_hombro(pon, -1); },
+  pica_pecho(pon) { // los tirantes de cuero, la argolla y las costillas doradas de su armadura
+    const cinta = (s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.3, 0.5, -0.12), V(s * 0.3, 0.55, 0.12), V(s * 0.2, 0.42, 0.33), V(s * 0.08, 0.33, 0.385)]), 20, 0.05, 8); pon(junta([cinta(1), cinta(-1)]), "#6b4327", 0.018); pon(new THREE.TorusGeometry(0.075, 0.028, 8, 22).translate(0, 0.31, 0.4), "#ffd766", 0.018);
+    const c = []; for (let i = 0; i < 4; i++) for (const s of [-1, 1]) c.push(new THREE.CapsuleGeometry(0.036, 0.13, 6, 12).rotateZ(Math.PI / 2 + s * 0.42).translate(s * 0.085, 0.235 - i * 0.075, 0.385 + Math.sin(i * 0.9) * 0.012)); pon(junta(c), "#f0b93a", 0.018);
+  },
+  pica_guante(pon, s = 1) { // el brazalete dorado y el guantote, azul noche
+    const d = (k) => [s * (0.36 + k * 0.72), 0.38 - k * 0.72]; { const [x, y] = d(0.02); pon(new THREE.CylinderGeometry(0.165, 0.165, 0.085, 26).rotateZ(s * 0.785).translate(x, y, 0), "#f0b93a", 0.02); } const [x, y] = d(0.27), [a, b] = d(0.4); pon(new THREE.CapsuleGeometry(0.165, 0.12, 10, 24).rotateZ(s * 0.785).translate(x, y, 0), "#2b3a6b", 0.028); pon(new THREE.SphereGeometry(0.205, 24, 18).translate(a, b, 0.01), "#2b3a6b", 0.028); pon(new THREE.TorusGeometry(0.17, 0.028, 8, 26).rotateX(Math.PI / 2).rotateZ(s * 0.785).translate(...d(0.14), 0), "#435594", 0.014);
+  },
+  pica_bota(pon, s = 1) { pon(new THREE.SphereGeometry(1, 28, 20, 0, 6.2832, 0, 1.9).scale(0.215, 0.2, 0.31).translate(s * 0.2, -0.4, 0.07), "#f0b93a", 0.028); pon(new THREE.CylinderGeometry(0.19, 0.2, 0.14, 26).translate(s * 0.19, -0.2, 0), "#ffd766", 0.024); pon(new THREE.ConeGeometry(0.06, 0.2, 10).rotateX(1.15).translate(s * 0.2, -0.3, 0.36), "#ffe07a", 0.018); },
+  pica_bota_d(pon) { CODIGO.pica_bota(pon, -1); },
+  pica_guante_d(pon) { CODIGO.pica_guante(pon, -1); },
+  tonta_pelo(pon) { pon(junta([88, 112, 138, 164, -170, -144, -118, -90].map((az, i) => mechon(enCabeza(az, 2, 0.98), enCabeza(az, -20, 1.17), enCabeza(az + (i % 2 ? 9 : -9), -44, 1.1), 0.15, 0.6))), "#7a4a2b", 0.026); },
+  tonta_gorro(pon) { // el gorro puntiagudo de los Tontatta, de su color, con dos hojas en la punta y un girasol
+    const t = -0.26, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), k = 1.085, cap = new THREE.SphereGeometry(1, 30, 12, 0, 6.2832, 0, 1.42).scale(0.69 * k, 0.56 * k, 0.6 * k).translate(0, HEAD[1], 0), y = HEAD[1] + Math.cos(1.42) * 0.56 * k, r = Math.sin(1.42) * k; pon(gira(cap), "jugador", 0.032);
+    pon(gira(mechon([0, 1.58, 0.02], [0, 2.06, 0], [0, 2.16, -0.44], 0.27, 1, 0.62)), "jugador", 0.03);
+    pon(junta([-1, 1].map((s) => new THREE.SphereGeometry(1, 10, 7).scale(0.13, 0.03, 0.065).rotateZ(s * 0.5).rotateY(s * 0.7).translate(s * 0.11, 1.98, -0.8))), "#6fbf4a", 0.02); pon(gira(new THREE.TorusGeometry(1, 0.055, 8, 34).rotateX(Math.PI / 2).scale(0.69 * r, 1, 0.6 * r).translate(0, y, 0)), "#8a5a34", 0.024);
+    const [x, h, z] = enCabeza(38, 36, 1.12), en = (g) => g.rotateX(-0.55).rotateY(0.65).translate(x, h, z); pon(en(junta(Array.from({ length: 10 }, (_, i) => new THREE.SphereGeometry(1, 7, 5).scale(0.075, 0.034, 0.025).translate(0.125, 0, 0).rotateZ(i * 0.6283)))), "#ffd23f", 0.014); pon(en(new THREE.SphereGeometry(0.082, 14, 10).scale(1, 1, 0.55)), "#5d3a20", 0.01);
+  },
+  tonta_nariz(pon) { pon(new THREE.ConeGeometry(0.085, 0.3, 16).rotateX(Math.PI / 2 - 0.12).translate(0, 1.03, 0.74), "#fdf6f0", 0.024); },
+  tonta_cola(pon) { // la cola esponjada, con la punta de su color: se le ve desde arriba y desde atrás
+    const c = new THREE.CatmullRomCurve3([V(0, 0.02, -0.3), V(0, 0.06, -0.62), V(0, 0.42, -0.86), V(0, 0.84, -0.8), V(0, 1.0, -0.98)]), hebra = (de, a) => Array.from({ length: 8 }, (_, i) => { const k = de + ((a - de) * i) / 7, r = 0.13 + 0.17 * Math.sin(Math.PI * Math.min(1, k * 0.86 + 0.06)); return new THREE.SphereGeometry(r, 12, 9).translate(...c.getPoint(k).toArray()); }); pon(junta(hebra(0, 0.62)), "#fff1d6", 0.026); pon(junta(hebra(0.7, 1)), "jugador", 0.026);
+  },
 };
+/** La espada de la baraja (♠), el signo de Pica. `r` = medio ancho. */
+function ESPADA(r) { const f = new THREE.Shape(); f.moveTo(0, r * 1.25); f.bezierCurveTo(r * 0.25, r * 0.6, r, r * 0.35, r, -r * 0.2); f.bezierCurveTo(r, -r * 0.75, r * 0.3, -r * 0.7, r * 0.14, -r * 0.35); f.lineTo(r * 0.36, -r * 1.05); f.lineTo(-r * 0.36, -r * 1.05); f.lineTo(-r * 0.14, -r * 0.35); f.bezierCurveTo(-r * 0.3, -r * 0.7, -r, -r * 0.75, -r, -r * 0.2); f.bezierCurveTo(-r, r * 0.35, -r * 0.25, r * 0.6, 0, r * 1.25); return f; }
 /** Garra de dinosaurio: el pie redondo con tres uñas. */
 function garra(pon, s, piel, una) { pon(new THREE.SphereGeometry(1, 24, 16).scale(0.215, 0.14, 0.27).rotateY(s * 0.1).translate(s * 0.3, -0.39, 0.07), piel, 0.026); pon(junta([-1, 0, 1].map((i) => new THREE.SphereGeometry(0.055, 12, 10).scale(1, 0.95, 1.4).translate(s * 0.3 + i * 0.115 + s * 0.02, -0.43, 0.3 - Math.abs(i) * 0.045))), una, 0.014); }
 /** El tobillo lanudo de la cabra. */

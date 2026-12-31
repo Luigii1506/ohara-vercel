@@ -305,6 +305,16 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Gana quien coma más bocados:</b> el número que se ve es el que cuenta. En los últimos 12 segundos se tapan los de los demás y al final se descubren uno por uno. <b className="font-semibold text-st-text">Para comentar:</b> al final se dice quién robó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos y una campana cuida su plato mientras. <b className="font-semibold text-st-text">Si empatan:</b> gana quien robó menos y, si también es igual, quien llegó primero a ese número.
                   </p>
                 </>
+              ) : game === "pajaros" ? (
+                <>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la isla de Jaya. Agarran un pájaro del sur, se lo ponen en la cabeza y lo llevan a su corral: cada uno vale 1 punto. Cargando se camina más lento, pero <b className="font-semibold">si brincas de lo alto con un pájaro, vuelas</b>: desde la cima se llega hasta el corral. Con el mismo botón se le quita el pájaro a quien lo trae (hasta en el aire) o se roba de su corral. Tres veces sale un pájaro dorado en la cima, que vale 3. Dura 1 minuto y 40 segundos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana quien tenga más puntos en su corral al final:</b> el número que se ve es el que cuenta, y lo que traigas en la cabeza no. <b className="font-semibold text-st-text">Para comentar:</b> al final se dice quién robó más. <b className="font-semibold text-st-text">Nadie queda fuera:</b> con el kamikaze los dos regresan en unos segundos. <b className="font-semibold text-st-text">Si empatan:</b> sale un dorado solo para ellos y gana quien lo lleve a su corral.
+                  </p>
+                </>
               ) : game === "imu" ? (
                 <>
                   {start}

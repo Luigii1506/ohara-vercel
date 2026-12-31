@@ -570,6 +570,20 @@ export const PIEZAS = [
   P("juguete_casaca", "abrigo", "Casaca de soldado de juguete", "Toy soldier jacket", { malla: "luffy_chaleco" }),
   { id: "juguete_bandas", ranura: "cuello", es: "Bandas y charreteras", en: "Belts and epaulettes", tipo: "codigo", hueso: "chest" },
   { id: "juguete_llave", ranura: "cadera", es: "Llave de cuerda", en: "Wind-up key", tipo: "codigo", hueso: "chest" },
+  // Los pájaros del sur: Montblanc Cricket (como en sus cartas EB01-058 y OP08-108) y los cazadores de pájaros
+  { id: "pelo_cricket", ranura: "pelo", es: "Pelo rubio de Cricket", en: "Cricket's blond hair", tipo: "codigo", hueso: "head" },
+  { id: "cricket_castana", ranura: "cabeza", es: "Castaña de Montblanc", en: "Montblanc chestnut", tipo: "codigo", hueso: "head" },
+  { id: "cricket_soga", ranura: "cintura", es: "Faja con soga", en: "Rope sash", tipo: "codigo", hueso: "spine" },
+  P("cricket_pantalon", "piernas", "Pantalón de buzo", "Diver's pants", { malla: "buggy_pantalon", tono: "#3c4668" }),
+  {
+    id: "cricket_cara", ranura: "cara", es: "Cejas rubias y barba de tres días", en: "Blond brows and stubble", tipo: "dibujo",
+    dibuja(g, on) {
+      const linea = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      for (const s of [-1, 1]) { linea([[s * 0.17, 0.3], [s * 0.4, 0.46], [s * 0.68, 0.48]], ink, 15); linea([[s * 0.18, 0.31], [s * 0.4, 0.46], [s * 0.67, 0.48]], "#ffd23f", 9); }
+      g.fillStyle = "#b98a4a"; for (let f = 0; f < 3; f++) for (let i = 0; i < 13; i++) { const [a, b] = on((i - 6 + (f % 2) * 0.5) * 0.07, -0.8 - f * 0.06 + 0.003 * (i - 6) ** 2); g.beginPath(); g.arc(a, b, 2.3, 0, 7); g.fill(); }
+    },
+  },
+  { id: "nido_gorro", ranura: "cabeza", es: "Gorro de nido", en: "Nest hat", tipo: "codigo", hueso: "head" },
   // La fuga de Impel Down: Magellan (como en sus cartas OP02-071 y OP16-074) y los presos de rayas (OP16-042), cada quien de su color
   { id: "pelo_magellan", ranura: "pelo", es: "Pelo negro de Magellan", en: "Magellan's black hair", tipo: "codigo", hueso: "head" },
   { id: "magellan_gorra", ranura: "cabeza", es: "Gorra de alcaide", en: "Warden's cap", tipo: "codigo", hueso: "head" },
@@ -703,6 +717,8 @@ export const TRAJES = {
   sugar: { es: "Sugar", en: "Sugar", ropa: ["pelo_sugar", "sugar_vestido", "sugar_falda", "conis_zapatos"] },
   aokiji: { es: "Aokiji", en: "Aokiji", ropa: ["pelo_aokiji", "aokiji_antifaz", "aokiji_camisa", "aokiji_chaleco", "kizaru_capa", "aokiji_pantalon", "botas_negras"] }, // la camisa lisa (color #ffffff)
   camel: { es: "Pingüino de Aokiji", en: "Aokiji's penguin", ropa: ["camel_gorro", "buggy_camisa", "nieve_abrigo", "nieve_guantes", "garp_pantalon", "camel_patas"] },
+  cricket: { es: "Montblanc Cricket", en: "Montblanc Cricket", ropa: ["pelo_cricket", "cricket_castana", "cricket_cara", "zoro_cicatriz", "cricket_soga", "cricket_pantalon", "luffy_sandalias"] },
+  pajarero: { es: "Cazador de pájaros", en: "Bird catcher", ropa: ["nido_gorro", "luffy_chaleco", "usopp_tirantes", "faja_amarilla", "luffy_short", "botas_negras"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
   cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },

@@ -665,7 +665,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `bandera` | `buggy` | `jaula` | `hielo` | `impel` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `pajaros` | `bandera` | `buggy` | `jaula` | `hielo` | `impel` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -685,7 +685,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · hielo = Aokiji · impel = Magellan · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · pajaros = Cricket · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · hielo = Aokiji · impel = Magellan · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -1665,6 +1665,25 @@ de Luffy, con brazos de goma, y **Ohara chan de Sanji** sirve. **Gana quien coma
   `banquete-bot.js` (uno siempre es más malo) · `banquete-audio.js`. Traje `comelon` en `motor/ropa.js`: el sombrero va colgado en la espalda porque puesto te tapaba tu propio plato. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/banquete/index.html#prueba=1&d=2` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
 
+### 🐔 Los pájaros del sur (`pajaros`)
+
+Mesa de **2 a 8** en vivo (dueño 2026-12-30: «uno donde capturas gallinas, las tienes que llevar a tu corral y puedes como volar con las gallinas… que sea hermoso, relacionado con One Piece, un mapa de tamaño decente»; es la mecánica de juntar
+las gallinas de Zelda). En la isla de **Jaya**, con su montaña de tres pisos, Mock Town, la media casa de **Ohara chan de Cricket** (el anfitrión) y la Knock Up Stream al fondo. Los demás van con gorro de nido y chaleco de su color. Entrada de
+15.3 s con una jugada de muestra. ~2 min en total.
+
+- **Palanca y un solo botón** (también WASD/flechas y Espacio; el dedo derecho voltea la cámara). Manos vacías = **Agarrar**: el pájaro suelto, el que otro trae en la cabeza (hasta volando) o uno de un corral ajeno. Con pájaro = **Aventar**.
+- **Cargando corres menos, pero si te pasas de una orilla con un pájaro VUELAS** (`PLANEA`, más rápido que nadie): desde la cima se llega a cualquier corral. Entrar o caer en tu corral con él lo deja ahí; también aventándolo de cerca.
+- Cada pájaro vale 1. El **dorado** baja a la cima tres veces (`BAJAN`) y vale 3. Dura `DURA` 100 s. **El marcador ES el resultado**: lo que traigas en la cabeza no cuenta. Empate en primer lugar = un dorado solo para ellos con los corrales
+  cerrados (`EXTRA` 45 s; si nadie lo lleva, quien juntó sus puntos primero). En el podio sale 😈 quién robó más.
+- **Nadie sale nunca.** Kamikaze: los dos que vuelan regresan a los 3.5 s; mientras, nadie roba de su corral. Uno por partida, en escena aparte (el islote).
+- **Nadie manda su posición ni qué agarró**: el teléfono manda `{ q, t, d, g, v }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 160 ms). Lo que viene (`rng`) NUNCA sale en `view`. ~12 KB/s por teléfono con 6.
+- **Lo que se ve es lo que se pisa**: `pajaros-mapa.js` (pisos, subidas, techos, árboles) lo usan las reglas y el dibujo. Solo suma, resta, multiplica, divide y saca raíz: nada de `sin` ni `hypot` en lo que se cuenta.
+- Tu cámara va detrás de ti y se acomoda sola; lo que te tape se desvanece (`mundo.despeja`). OBS y quien solo mira van detrás de quien va ganando (o de quien escojas, o toda la isla: ver «A quién sigue la cámara en OBS»).
+- Reglas en Studio: solo Dificultad (`NIVEL`: qué tan rápido y desde qué tan lejos huyen los pájaros, y cuántos hay). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º.
+- `pajaros-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-pajaros.mjs [partidas]`) · `pajaros.js` = control, cámara, gente, podio · `mundo.js` = isla, pájaros, corrales, todo en código · `pajaros-bot.js` · `pajaros-audio.js`. Trajes
+  `cricket` y `pajarero` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
+- Probar: `/juegos/pajaros/index.html#prueba=1&d=2` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`).
+
 ### 🏴 La bandera de Barbablanca (`bandera`)
 
 Mesa de **2 a 8** en vivo (dueño 2026-12-30: «quiero un juego de agarra la bandera»; escogió la de UNA sola bandera, todos contra todos; es la mecánica de *Shine Thief* de Mario Kart y *Oddball* de Halo). En la plaza de Marineford, con la
@@ -1805,7 +1824,7 @@ jugada de muestra.
 - **Puntos** (`POR`): encontrar 2 · seguir escondido cuando encuentran a otro 1 · que no te encuentren 3. Tocar lo que no era te deja tieso y le quita 5 s al reloj. **El marcador ES el resultado**; con los mismos puntos, quien aguantó más escondido.
 - **El silbido nunca enseña cuál objeto es** (dueño: «solo es dar una pista»): sonido de ese lado y un arco borroso. Nunca ponerle brillo ni marca al objeto.
 - Sugar corre más (5.8) que las personas (5) y los objetos (4.2). Ya que buscan se pueden cambiar 2 veces de objeto y hacen ruido.
-- **Nadie sabe quién es cada objeto**: los disfrazados viajan anónimos (`cosas`), y mientras se esconden, a quien busca, a OBS y a quien solo mira no les llega nada. **OBS va detrás de quien busca** y ve lo mismo que él: ver el live no sirve para hacer
+- **Nadie sabe quién es cada objeto**: los disfrazados viajan anónimos (`cosas`), y mientras se esconden, a quien busca, a OBS y a quien solo mira no les llega nada. **OBS va detrás de quien busca** (salvo que el dueño escoja a otra persona, ver «A quién sigue la cámara en OBS») y ve lo mismo que él: ver el live no sirve para hacer
   trampa. Los nombres nunca se ven a través de una pared.
 - Al final de cada ronda la cámara va con cada quien que no encontraron, enseña el objeto y luego quién era.
 - **Cada teléfono manda dónde está** (`{ q, t, p, g, a, m, c }`) y la sala revisa que se pueda (velocidad, paredes); los demás se ven `DEMORA` 150 ms atrás. Es la excepción a «nadie manda su posición»: en primera persona, corregirla marea.
@@ -1897,7 +1916,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Barbablanca, comandante de su flota, payaso de Buggy, Luffy boxeador, Foxy boxeador, Doflamingo coral, soldado de juguete, Aokiji, gorro de Camel, Magellan, preso, Sugar). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Barbablanca, comandante de su flota, cazador de pájaros, Cricket, payaso de Buggy, Luffy boxeador, Foxy boxeador, Doflamingo coral, soldado de juguete, Aokiji, gorro de Camel, Magellan, preso, Sugar). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).
@@ -1975,6 +1994,11 @@ live**; empate en primer lugar = partida de desempate.
   que empieza hasta el podio. **A mano**: botón de pantalla en cada partida. Al terminar, la página de OBS avisa (`POST`, `chestsDone`) y se quita.
   «Quitar» o prender «Sale sola» = de ahí en adelante. Solo efectos de sonido, sin música (se puede callar). Guardado en la escena `chests` de
   `scenes`; también en el menú «En OBS» de En vivo (apagarlo quita la que está).
+- **A quién sigue la cámara en OBS** (dueño 2026-12-30; juegos en 3D: `pajaros` y `dressrosa`; `table.camera` en `GAMES`): **sola** = quien va ganando y, si van empatados, cualquiera de ellos (cambia
+  cada 12 s); en Dressrosa, quien busca. **A mano** = «Cámara en OBS» (`ObsCamera`): cualquier persona o, en los pájaros, toda la isla. Sale en la mesa de la Sala (En vivo y Juegos) y en la sala privada, solo mientras esa partida se ve en
+  el stream; cambia al instante (`setObsCam` → escena `chests` → `postMessage` → `motor/sigue.js`). Una persona escogida vale solo en esa mesa.
+  - Seguir a alguien ESCONDIDO enseña dónde está: solo pasa a mano y Studio lo avisa. La sala no le manda a OBS lo que ve esa persona sin una llave firmada de esa mesa (`camKey`, mensaje `o`, `miraDe` en el worker).
+  - Otro juego donde la cámara va atrás de alguien = `table.camera` + `crearSigue` en su pantalla.
 - **El juego** (`public/juegos/cofres/`: three.js 0.170 por importmap de jsdelivr, sin build): `juego.js` (escena y reglas de pantalla),
   `chan.js` (cuerpo, caras y movimientos), `audio.js`; `chan2.glb` = nueva, `chan.glb` = original, `tienda.glb` + luces horneadas en
   `.webp`. Los modelos se hacen en Blender en la carpeta aparte `ohara-juego-prototipo/blender/*.py`. Cuidar: la tapa abre `OPEN` = 1.5

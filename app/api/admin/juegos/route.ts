@@ -6,11 +6,11 @@ import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChes
 import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, takeBackFichas, takeFicha } from "@/lib/chests/fichas";
 import { hostOf, meOf } from "@/lib/chests/invita";
 import { setNotice } from "@/lib/chests/notice";
-import { chestsOnAir, setChestsOnAir } from "@/lib/chests/obs";
+import { chestsOnAir, setChestsOnAir, setObsCam } from "@/lib/chests/obs";
 import { peopleBoard, personBoard } from "@/lib/chests/people";
 import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
-import { productKey } from "@/lib/chests/rules";
+import { STREAM_TABLES, productKey } from "@/lib/chests/rules";
 import { dayResults, showResults } from "@/lib/chests/results";
 import { changeMesa, closeSala, endMesa, hostIn, makeBoss, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
@@ -41,6 +41,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } → { ids } | ficha_take { customerId } (una) o { ids } (deshacer) | ficha_back { ids } | product { name, on }
  *     settings | link_create { game, count, name } | link_cancel { id } | notice { show } | sala_show { show } | results_show { show: id | "all" | null } | obs { playId, tableId, follow, sound, box }
+ *     obs_cam { id, cam: "auto" | "arriba" | <color de alguien> } (a quién sigue la cámara en OBS, en los juegos en 3D)
  *     rank_out { playId, out } (que la partida de alguien no cuente en el ranking)
  *     prize_add | prize_remove { key } | prize_return { id } | prize_give { prizeId, playId }
  */
@@ -113,6 +114,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   table_pause: (body) => pauseTable(body.id, body.stop === true),
   table_end: (body) => endMesa(body.id),
   table_free: (body) => freeSeat(body.id, body.place),
+  obs_cam: (body) => setObsCam({ id: int(body.id), ...STREAM_TABLES }, body.cam),
   notice: (body) => setNotice(body.show === true),
   sala_show: (body) => showSala(body.show === true),
   results_show: (body) => showResults(body.show),

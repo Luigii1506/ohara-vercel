@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { roomToken } from "@/lib/chests/room";
-import { CHESTS_SCENE_ID, GUEST_MODE, OBS_GUESTS, STREAM_TABLES, fitGameBox, gameOf, isPlayingNow, isTableGame, readOnAir, readOwn, type ChestsOnAir } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, GAMES, GUEST_MODE, OBS_GUESTS, STREAM_TABLES, camIn, fitGameBox, gameOf, isPlayingNow, isTableGame, readOnAir, readOwn, type ChestsOnAir, type ObsCam } from "@/lib/chests/rules";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
@@ -16,6 +16,7 @@ import { pushOverlayState } from "@/lib/live-stream/overlayPush";
  *     verse (`hold`): si no, los juegos cortos empezarían sin público.
  *   · La sala privada (lib/chests/invita.ts) sale igual, solo si su dueño lo prendió (`own.obs`); vale aunque `follow` esté apagado.
  *   · A mano: «Poner en OBS» en una partida.   · Tamaño y lugar: `box`.
+ *   · A quién sigue la cámara, en los juegos en 3D: `cam` (`setObsCam`); se puede cambiar a media partida.
  *   · Termina: el overlay de OBS avisa (`chestsDone`).
  */
 
@@ -42,7 +43,7 @@ export async function chestsOnAir() {
   if (!overlay) return null;
   const { onAir, visible } = await readScene(overlay);
   const on = visible && !onAir.hold;
-  return { follow: onAir.follow, sound: onAir.sound, box: onAir.box, playId: on ? onAir.playId : null, tableId: on ? onAir.tableId : null, name: on ? onAir.name : "" };
+  return { follow: onAir.follow, sound: onAir.sound, box: onAir.box, playId: on ? onAir.playId : null, tableId: on ? onAir.tableId : null, name: on ? onAir.name : "", cam: onAir.cam, camTable: onAir.camTable };
 }
 
 /** `change` regresa lo nuevo o null si, al volver a leer, ya no aplica (otro cambio se adelantó). */
@@ -137,12 +138,32 @@ export async function guestOnObs(where: Prisma.GameTableWhereInput, on: boolean)
   else if (!on) await save(overlay, (now) => (sameShow(now.onAir, show) ? NOTHING : null));
   await syncObs();
 }
+/** A quién sigue la cámara en esa mesa; null = en ese juego no se escoge, o no se está viendo en el stream. */
+export function camOf(table: { id: number; game: string; status: string }, onAir: Awaited<ReturnType<typeof chestsOnAir>>): ObsCam | null {
+  const camera = GAMES[gameOf(table.game)].table?.camera;
+  if (!camera || !onAir || onAir.tableId !== table.id || table.status !== "PLAYING") return null;
+  const cam = camIn(onAir, table.id);
+  return cam === "arriba" && !camera.top ? "auto" : cam;
+}
 /** ¿La mesa se está viendo, y hay un OBS abierto? null = no hay overlay configurado. */
-export async function obsOf(table: Parameters<typeof showOf>[0]) {
+export async function obsOf(table: Parameters<typeof showOf>[0] & { status: string }) {
   const overlay = getLiveOverlayToken();
   if (!overlay) return null;
   const [air, row] = await Promise.all([chestsOnAir(), prisma.liveOverlayState.findUnique({ where: { token: overlay }, select: { mainSeenAt: true } })]);
-  return { showing: sameShow(air, showOf(table)), open: Boolean(row?.mainSeenAt && Date.now() - row.mainSeenAt.getTime() < OBS_OPEN_MS) };
+  return { showing: sameShow(air, showOf(table)), open: Boolean(row?.mainSeenAt && Date.now() - row.mainSeenAt.getTime() < OBS_OPEN_MS), cam: camOf(table, air) };
+}
+
+/** A quién sigue la cámara en esa mesa: "auto", "arriba" o el color de alguien. */
+export async function setObsCam(where: Prisma.GameTableWhereInput, raw: unknown) {
+  const overlay = token();
+  const table = await prisma.gameTable.findFirst({ where: { ...where, status: "PLAYING" } });
+  if (!table) throw new ChestError("Esa partida ya terminó.");
+  const camera = GAMES[gameOf(table.game)].table?.camera;
+  if (!camera) throw new ChestError("En este juego la cámara no se escoge.");
+  const colors = (Array.isArray(table.seats) ? (table.seats as { color?: unknown }[]) : []).map((s) => s.color);
+  const cam: ObsCam = raw === "arriba" && camera.top ? "arriba" : typeof raw === "number" ? raw : "auto";
+  if (typeof cam === "number" && !colors.includes(cam)) throw new ChestError("Esa persona ya no está en la mesa.");
+  await save(overlay, () => ({ cam, camTable: typeof cam === "number" ? table.id : null, camKey: camera.secret && typeof cam === "number" ? roomToken(table.key, "", { eye: cam }) : null }));
 }
 
 /** El overlay de OBS terminó de enseñar la que apareció en `shownAt`. */

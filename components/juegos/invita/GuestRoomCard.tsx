@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot, Check, Copy, Crown, Eye, Loader2, Pause, Play, Plus, RotateCcw, Shuffle, SlidersHorizontal, X } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { ObsCamera } from "@/components/juegos/ObsCamera";
 import { rulesText } from "@/components/juegos/GameRules";
 import { Avatar } from "@/components/juegos/NameEntry";
 import { InviteModal } from "@/components/juegos/invita/InviteModal";
@@ -153,6 +154,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
         </Button>
       ) : null}
       {room.obs ? <ObsToggle key={room.id} room={room} obs={room.obs} onChange={(on) => act({ op: "obs", id: room.id, on })} /> : null}
+      {room.obs && room.obs.cam !== null ? <ObsCamera game={room.game} seats={room.seats} cam={room.obs.cam} onChange={(cam) => act({ op: "cam", id: room.id, cam })} /> : null}
       {error || room.error ? (
         <p role="alert" className="text-sm font-medium text-oh-live">
           {error ?? room.error}

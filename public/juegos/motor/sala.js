@@ -1,6 +1,7 @@
 // Conexión del teléfono con la mesa (cloudflare-juegos/). La usa cualquier juego de varios.
 //   const sala = entrar(token, { estado(msg), aviso: avisos({ T, stop, fuera }) })
 //   aviso("sin-internet" | "movido" | "ocupado" | "libre" | "viejo" | "sin-lugar" | "no-existe" | null)
+//   sala.camara(llave) = quien solo mira (OBS) ve lo mismo que la persona que escogió el dueño (motor/sigue.js); null = lo de siempre
 //   sala.jugada(datos) · sala.ahora() = la hora de la sala: todos los teléfonos ven lo mismo a la vez
 // Qué teléfono es: un lugar está abierto en UNO a la vez. Salirse y volver, también desde otro navegador, siempre deja entrar (dueño
 // 2026-12-26): basta que en el de antes ya no esté abierto.
@@ -42,11 +43,12 @@ const sinHost = (m) => {
 
 /** `ligero(d)` = llegó solo un pedacito (alguien caminó): lo usan los juegos cuyas reglas traen `ligero`. */
 export async function entrar(token, { estado, aviso, ligero }) {
-  let base = null, ws = null, offset = 0, best = Infinity, tries = 0, duerme = false, seen = false, over = false, oido = 0, nacio = 0; const cola = []; // cola = lo que tocaste mientras no había conexión
+  let base = null, ws = null, offset = 0, best = Infinity, tries = 0, duerme = false, seen = false, over = false, oido = 0, nacio = 0, ojo = null; const cola = []; // cola = lo que tocaste mientras no había conexión
   while (!base) { try { base = (await (await fetch("/api/juegos/sala", { cache: "no-store" })).json()).url; if (!base) return aviso("no-existe"); } catch { aviso("sin-internet"); await wait(2000); } }
   let room, prueba, lugar; try { ({ r: room, p: prueba, k: lugar } = JSON.parse(atob(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")))); } catch { return aviso("no-existe"); }
   // Sin conexión un momento: lo que tocaste se guarda y sale en cuanto regresa (cada juego ya ignora lo que no viene al caso).
   const jugada = (d) => { if (ws?.readyState === 1) return ws.send(JSON.stringify({ t: "m", d })); cola.push({ at: Date.now(), d }); if (cola.length > 12) cola.shift(); };
+  const camara = (llave) => { if (lugar || llave === ojo) return; ojo = llave; if (ws?.readyState === 1) ws.send(JSON.stringify({ t: "o", o: ojo })); };
   // El reloj: de varias idas y vueltas se queda la más rápida, que es la menos equivocada.
   const ping = () => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "p", c: Date.now() })), afina = () => [0, 250, 600, 1200].forEach((ms) => setTimeout(ping, ms));
   // Un celular que se bloqueó puede volver con la conexión muerta y no saberlo: si nadie contesta, se abre otra.
@@ -59,7 +61,7 @@ export async function entrar(token, { estado, aviso, ligero }) {
   }, 3000);
   const open = () => {
     if (over) return; const antes = ws, mine = (ws = liga()); nacio = Date.now(); antes?.close();
-    mine.onopen = () => { tries = 0; best = Infinity; aviso(null); afina(); for (const q of cola.splice(0)) if (Date.now() - q.at < 1500) jugada(q.d); };
+    mine.onopen = () => { tries = 0; best = Infinity; aviso(null); afina(); if (ojo) mine.send(JSON.stringify({ t: "o", o: ojo })); for (const q of cola.splice(0)) if (Date.now() - q.at < 1500) jugada(q.d); };
     mine.onmessage = (e) => {
       const now = Date.now(); oido = now; if (e.data === "p") return; const m = JSON.parse(e.data);
       if (m.t === "p") { const trip = now - m.c, de = m.s - now; if (trip < best || offset < de - 8 || offset > de + trip + 8) { best = trip; offset = de + trip / 2; } return; } // o si el celular movió su reloj: la hora guardada ya es imposible
@@ -83,5 +85,5 @@ export async function entrar(token, { estado, aviso, ligero }) {
   // Al salirse avisa de una vez (el navegador tarda en soltar la conexión); si regresa con «atrás», vuelve a entrar.
   addEventListener("pagehide", () => { over = true; ws?.close(); });
   addEventListener("pageshow", (e) => e.persisted && location.reload());
-  return { jugada, ahora: () => Date.now() + offset, salir: () => { over = true; ws?.close(); } };
+  return { jugada, camara, ahora: () => Date.now() + offset, salir: () => { over = true; ws?.close(); } };
 }

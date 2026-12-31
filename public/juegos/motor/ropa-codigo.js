@@ -917,6 +917,23 @@ export const CODIGO = {
     pon(gira(junta([-1, 0, 1].map((i) => mechon([i * 0.05, 1.7, -0.06], [i * 0.12, 1.92, -0.1], [i * 0.24, 1.98 - Math.abs(i) * 0.05, -0.24], 0.06)))), "jugador", 0.02); // su copetito
   },
   camel_pataL(pon) { pata(pon, 1); }, camel_pataR(pon) { pata(pon, -1); },
+  // ---------- Los pájaros del sur: Cricket (como en sus cartas EB01-058 y OP08-108) y los cazadores de pájaros ----------
+  pelo_cricket(pon) { // rubio, corto y de punta; en medio, la castaña
+    const list = [casco(1.035)]; for (const [el, n, k, r] of [[20, 15, 1.13, 0.1], [40, 13, 1.17, 0.1], [58, 10, 1.2, 0.095]]) for (let i = 0; i < n; i++) { const az = el < 30 ? 66 + (i / (n - 1)) * 228 : (i / n) * 360 + el; list.push(mechon(enCabeza(az, el, 0.97), enCabeza(az, el + 5, 1.08), enCabeza(az, el + 12, k), r, 0.7, 0.8)); }
+    for (const az of [-52, -34, -17, 0, 17, 34, 52]) list.push(mechon(enCabeza(az, 38, 0.97), enCabeza(az, 48, 1.12), enCabeza(az * 1.05, 62, 1.24), 0.1, 0.7, 0.8)); for (const s of [-1, 1]) list.push(mechon(enCabeza(s * 74, 8, 0.99), enCabeza(s * 74, -4, 1.06), enCabeza(s * 72, -18, 1.03), 0.075, 0.5)); pon(junta(list), "#ffd23f", 0.024);
+  },
+  cricket_castana(pon) { // la castaña de los Montblanc, bien plantada
+    const p = [[0, 1.55], [0.25, 1.55], [0.31, 1.62], [0.32, 1.72], [0.26, 1.85], [0.14, 1.95], [0.05, 2.03], [0, 2.1]], g = new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 30).scale(1, 1, 0.95); pon(g, "#7a3f1c", 0.028); pon(new THREE.LatheGeometry([[0, 1.545], [0.26, 1.545], [0.325, 1.62], [0.327, 1.66], [0.3, 1.665]].map(([x, y]) => new THREE.Vector2(x, y)), 30).scale(1, 1, 0.95), "#e8bf85", 0.012); pon(new THREE.SphereGeometry(0.06, 10, 8).scale(0.55, 1.5, 0.4).rotateZ(0.4).translate(-0.12, 1.83, 0.235), "#c98a55", 0);
+  },
+  cricket_soga(pon) { // la faja roja con manchas y su soga gruesa amarrada enfrente
+    const Y0 = 0.035; pon(new THREE.CylinderGeometry(0.335, 0.36, 0.17, 30, 1, true).scale(1, 1, 0.9).translate(0, Y0 + 0.06, 0), "#c9342c", 0.022); pon(junta(Array.from({ length: 13 }, (_, i) => { const a = (i / 13) * 6.28319; return new THREE.SphereGeometry(0.04, 9, 7).scale(1, 0.8, 0.35).rotateY(a).translate(Math.sin(a) * 0.352, Y0 + 0.06 + (i % 2 ? 0.035 : -0.03), Math.cos(a) * 0.317); })), "#231a20", 0);
+    const l = []; for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28319; l.push(new THREE.CapsuleGeometry(0.05, 0.075, 5, 9).rotateZ(0.75).rotateY(a).translate(Math.sin(a) * 0.385, Y0 - 0.055, Math.cos(a) * 0.35)); } l.push(new THREE.SphereGeometry(0.09, 14, 10).translate(0.1, Y0 - 0.05, 0.4)); for (const [x, n] of [[0.05, 4], [0.17, 5]]) for (let i = 0; i < n; i++) l.push(new THREE.CapsuleGeometry(0.038, 0.05, 5, 8).rotateZ(i % 2 ? 0.6 : -0.6).translate(x + i * 0.012, Y0 - 0.13 - i * 0.07, 0.41 + i * 0.006)); pon(junta(l), "#e6c98d", 0.018);
+  },
+  nido_gorro(pon) { // un nido de ramitas en la cabeza (ahí se sienta el pájaro) con su cinta del color de quien juega
+    const aro = (r, y, n, g0, c) => { const l = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319 + g0, k = ((i * 7) % 5) * 0.012; l.push(new THREE.CapsuleGeometry(0.038, 0.25, 2, 5).rotateZ(Math.PI / 2 - 0.16 + ((i * 3) % 4) * 0.12).rotateY(a).translate(Math.sin(a) * (r + k) * 1.08, y + ((i * 5) % 4) * 0.012, Math.cos(a) * (r + k) * 0.95)); } pon(junta(l), c, 0.018); };
+    pon(new THREE.SphereGeometry(1, 26, 8, 0, 6.2832, 0, 1.2).scale(0.72, 0.565, 0.625).translate(0, HEAD[1], 0), "jugador", 0.028); pon(new THREE.SphereGeometry(1, 16, 6).scale(0.44, 0.1, 0.4).translate(0, 1.66, 0), "#b9803f", 0.02); aro(0.45, 1.6, 15, 0, "#c98f4a"); aro(0.47, 1.68, 16, 0.2, "#e3b264"); aro(0.43, 1.755, 14, 0.1, "#c98f4a");
+    for (const [s, c] of [[0.5, "#7ccc48"], [2.7, "#7ccc48"]]) pon(mechon([Math.sin(s) * 0.42, 1.68, Math.cos(s) * 0.4], [Math.sin(s) * 0.62, 1.82, Math.cos(s) * 0.58], [Math.sin(s) * 0.74, 1.74, Math.cos(s) * 0.7], 0.09, 0.25), c, 0.016); pon(new THREE.TorusGeometry(1, 0.055, 6, 32).rotateX(Math.PI / 2).scale(0.69, 1, 0.6).translate(0, 1.27, 0), "#fff3d8", 0.016);
+  },
   // ---------- Trajes de una sola persona (TRAJES con `de`): diseños propios de Ohara, siempre los llevan puestos ----------
   verdu_casco(pon) { // Verdusaurio: casco de barro con pico, holán de lechuga y tres zanahorias de cuernos
     const t = -0.24, k = 1.1, a = 1.36, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), y = HEAD[1] + Math.cos(a) * 0.56 * k, r = Math.sin(a) * k;

@@ -9,11 +9,13 @@
  * quien haga más EN ESE LIVE; el empate se resuelve con una partida de desempate, que no cambia el marcador.
  */
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "bandera" | "buggy" | "jaula" | "hielo" | "impel" | "dressrosa" | "imu" | "kizaru" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "boxeo" | "corte" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "bandera" || value === "buggy" || value === "jaula" || value === "hielo" || value === "impel" || value === "dressrosa" || value === "imu" || value === "kizaru" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "boxeo" || value === "corte" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "pajaros" | "bandera" | "buggy" | "jaula" | "hielo" | "impel" | "dressrosa" | "imu" | "kizaru" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "boxeo" | "corte" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "pajaros" || value === "bandera" || value === "buggy" || value === "jaula" || value === "hielo" || value === "impel" || value === "dressrosa" || value === "imu" || value === "kizaru" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "boxeo" || value === "corte" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
-export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De parejas: los lugares 1 y 2 contra el 3 y 4. */ teams?: true; /** Uno contra todos los demás: cómo se llama el jefe. Lo es el lugar 1, en todas las rondas (lib/chests/teams.ts). */ boss?: string } }> = {
+/** Juegos en 3D donde OBS va atrás de alguien (dueño 2026-12-30): `auto` = a quién sigue solo · `top` = también se puede ver todo desde arriba · `secret` = ver a alguien que se esconde enseña dónde está. */
+export type GameCamera = { auto: Text; hint: Text; top?: Text; secret?: true };
+export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De parejas: los lugares 1 y 2 contra el 3 y 4. */ teams?: true; /** Uno contra todos los demás: cómo se llama el jefe. Lo es el lugar 1, en todas las rondas (lib/chests/teams.ts). */ boss?: string; camera?: GameCamera } }> = {
   dice: {
     name: { es: "Ohara chan dice", en: "Ohara chan Says" },
     hint: { es: "Ohara chan baila y sus pasos quedan en el pizarrón: apréndetelos antes de que se borren y repítelos. Se queda el último que no se equivoque.", en: "Ohara chan dances and her moves stay on the board: learn them before they are wiped, then repeat them. The last one standing wins." },
@@ -198,6 +200,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: n === 1 ? "1 bocado" : `${n} bocados`, en: n === 1 ? "1 bite" : `${n} bites` }),
     table: { min: 2, max: 8 },
   },
+  pajaros: {
+    name: { es: "Los pájaros del sur", en: "The South Birds" },
+    hint: { es: "Agarra un pájaro, póntelo en la cabeza y llévalo a tu corral. Si brincas de lo alto con uno, ¡vuelas! También se los puedes quitar a los demás, hasta en el aire, o robarlos de sus corrales. El dorado sale en la cima y vale 3.", en: "Grab a bird, put it on your head and bring it to your pen. Jump off a high place with one and you glide! You can also snatch them from other people, even in midair, or steal from their pens. The golden one shows up at the top and is worth 3." },
+    goal: { es: "Se juega entre 2 y 8 personas del live en la isla de Jaya, durante 100 segundos. Gana quien tenga más puntos en su corral al final: cada pájaro vale 1 y el dorado 3.", en: "2 to 8 people from the live play on Jaya for 100 seconds. Whoever has the most points in their pen at the end wins: each bird is worth 1 and the golden one 3." },
+    cover: "/juegos/pajaros/portada.webp",
+    score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
+    table: { min: 2, max: 8, camera: { auto: { es: "Quien va ganando", en: "Whoever is winning" }, hint: { es: "Sigue a quien va ganando. Si van empatados, a cualquiera de ellos.", en: "Follows whoever is winning. If it’s a tie, any one of them." }, top: { es: "Toda la isla", en: "Whole island" } } },
+  },
   bandera: {
     name: { es: "La bandera de Barbablanca", en: "Whitebeard's Flag" },
     hint: { es: "Hay una sola bandera y todos la quieren. Cada segundo que la traigas es un punto. Si la trae otro, pégale para que la suelte y agárrala tú. Si la traes tú, corre y quítatelos de encima a banderazos.", en: "There's only one flag and everybody wants it. Every second you carry it is one point. If someone else has it, hit them so they drop it and grab it yourself. If you have it, run, and swing it to knock them all away." },
@@ -244,7 +254,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live, con el teléfono acostado. A todos les toca buscar. Encontrar a alguien vale 2 puntos, seguir escondido cuando encuentran a otro 1, y que no te encuentren 3. Gana quien junte más puntos.", en: "2 to 8 people from the live play, phone held sideways. Everyone takes a turn seeking. Finding someone is worth 2 points, staying hidden when someone else is found 1, and never being found 3. Most points wins." },
     cover: "/juegos/dressrosa/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8 },
+    table: { min: 2, max: 8, camera: { auto: { es: "Quien busca", en: "Whoever seeks" }, hint: { es: "Sigue a quien busca (si son dos, a quien lleva más puntos). Nunca enseña dónde están los demás.", en: "Follows the seeker (with two, the one with more points). It never shows where the others are." }, secret: true } },
   },
   imu: {
     name: { es: "La luz de Imu", en: "Imu's Light" },
@@ -363,7 +373,7 @@ const BY_PLACE = [50, 25, 15, 10];
 /** Los de más de 4 personas: del 5.º en adelante, por haber jugado. */
 const BY_PLACE_8 = [...BY_PLACE, 5, 5, 5, 5];
 const BY_PLACE_9 = [...BY_PLACE_8, 5];
-const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, banquete: BY_PLACE_8, bandera: BY_PLACE_8, buggy: BY_PLACE_8, jaula: BY_PLACE_8, hielo: BY_PLACE_8, impel: BY_PLACE_8, dressrosa: BY_PLACE_8, imu: BY_PLACE_9, kizaru: BY_PLACE_9, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], boxeo: [50, 25], corte: [40, 10], tren: [50], cofres: [10, 50] };
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, banquete: BY_PLACE_8, pajaros: BY_PLACE_8, bandera: BY_PLACE_8, buggy: BY_PLACE_8, jaula: BY_PLACE_8, hielo: BY_PLACE_8, impel: BY_PLACE_8, dressrosa: BY_PLACE_8, imu: BY_PLACE_9, kizaru: BY_PLACE_9, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], boxeo: [50, 25], corte: [40, 10], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
 const readAmounts = (game: GameKey, raw: unknown) =>
@@ -375,7 +385,7 @@ export function readBerries(raw: unknown): GameBerries {
   const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const saved = all.v === BERRIES_V ? all : {};
   const read = (game: GameKey) => readAmounts(game, saved[game]);
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), banquete: read("banquete"), bandera: read("bandera"), buggy: read("buggy"), jaula: read("jaula"), hielo: read("hielo"), impel: read("impel"), dressrosa: read("dressrosa"), imu: read("imu"), kizaru: read("kizaru"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), boxeo: read("boxeo"), corte: read("corte"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), banquete: read("banquete"), pajaros: read("pajaros"), bandera: read("bandera"), buggy: read("buggy"), jaula: read("jaula"), hielo: read("hielo"), impel: read("impel"), dressrosa: read("dressrosa"), imu: read("imu"), kizaru: read("kizaru"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), boxeo: read("boxeo"), corte: read("corte"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
 export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
@@ -540,6 +550,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "Todavía más rápidos, y Sanji voltea de vez en cuando: a quien cacha robando lo patea (avisa antes)." },
     { value: 4, label: "Extremo", hint: "Las manos casi no se ven venir y Sanji voltea más seguido; a veces solo amaga." },
   ],
+  pajaros: [
+    { value: 1, label: "Fácil", hint: "Hay más pájaros, corren despacio y descansan mucho: se dejan agarrar." },
+    { value: 2, label: "Normal", hint: "Los pájaros te ven venir y corren más: hay que cerrarles el paso." },
+    { value: 3, label: "Difícil", hint: "Hay menos pájaros, se asustan de más lejos y casi no descansan. Conviene quitárselos a alguien." },
+    { value: 4, label: "Extremo", hint: "Muy pocos pájaros y corren casi igual que tú: casi todo es quitar y robar." },
+  ],
   bandera: [
     { value: 1, label: "Fácil", hint: "Plaza grande y quien trae la bandera corre casi igual que los demás: da tiempo de escaparse." },
     { value: 2, label: "Normal", hint: "Quien trae la bandera corre un poco más lento: tarde o temprano lo alcanzan." },
@@ -632,7 +648,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, banquete: 2, bandera: 2, buggy: 2, jaula: 2, hielo: 2, impel: 2, dressrosa: 2, imu: 2, kizaru: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, boxeo: 2, corte: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, banquete: 2, pajaros: 2, bandera: 2, buggy: 2, jaula: 2, hielo: 2, impel: 2, dressrosa: 2, imu: 2, kizaru: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, boxeo: 2, corte: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -922,6 +938,7 @@ export function readOptions(raw: unknown): GameOptions {
     libro: isLevelOf("libro", saved.libro) ? saved.libro : DEFAULT_LEVELS.libro,
     castillo: isLevelOf("castillo", saved.castillo) ? saved.castillo : DEFAULT_LEVELS.castillo,
     banquete: isLevelOf("banquete", saved.banquete) ? saved.banquete : DEFAULT_LEVELS.banquete,
+    pajaros: isLevelOf("pajaros", saved.pajaros) ? saved.pajaros : DEFAULT_LEVELS.pajaros,
     bandera: isLevelOf("bandera", saved.bandera) ? saved.bandera : DEFAULT_LEVELS.bandera,
     buggy: isLevelOf("buggy", saved.buggy) ? saved.buggy : DEFAULT_LEVELS.buggy,
     jaula: isLevelOf("jaula", saved.jaula) ? saved.jaula : DEFAULT_LEVELS.jaula,
@@ -964,6 +981,7 @@ export function readOptions(raw: unknown): GameOptions {
       libro: readKamikaze("libro", kamikaze.libro),
       castillo: readKamikaze("castillo", kamikaze.castillo),
       banquete: readKamikaze("banquete", kamikaze.banquete),
+      pajaros: readKamikaze("pajaros", kamikaze.pajaros),
       bandera: readKamikaze("bandera", kamikaze.bandera),
       buggy: readKamikaze("buggy", kamikaze.buggy),
       jaula: readKamikaze("jaula", kamikaze.jaula),
@@ -1379,7 +1397,17 @@ export type ChestsOnAir = {
   name: string;
   /** Ya se está cargando, pero no se ve: la mesa todavía no empieza. */
   hold: boolean;
+  /** A quién sigue la cámara. */
+  cam: ObsCam;
+  /** De qué mesa es la persona que se escogió. */
+  camTable: number | null;
+  /** Juegos con secretos: con esto la sala le enseña a OBS lo que ve esa persona. */
+  camKey: string | null;
 };
+/** Solo (lo que toca en cada juego), todo desde arriba o una persona de esa mesa, por su color. */
+export type ObsCam = "auto" | "arriba" | number;
+/** Lo escogido, en esa mesa: una persona solo vale en la suya. */
+export const camIn = (onAir: Pick<ChestsOnAir, "cam" | "camTable">, tableId: number | null): ObsCam => (typeof onAir.cam === "number" && onAir.camTable !== tableId ? "auto" : onAir.cam);
 export function readOnAir(raw: unknown): ChestsOnAir {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const id = (value: unknown) => (Number.isInteger(value) && (value as number) > 0 ? (value as number) : null);
@@ -1393,6 +1421,9 @@ export function readOnAir(raw: unknown): ChestsOnAir {
     game: gameOf(r.game),
     name: typeof r.name === "string" ? r.name : "",
     hold: r.hold === true,
+    cam: r.cam === "arriba" || (Number.isInteger(r.cam) && (r.cam as number) >= 0) ? (r.cam as ObsCam) : "auto",
+    camTable: id(r.camTable),
+    camKey: typeof r.camKey === "string" ? r.camKey : null,
   };
 }
 /** El aviso de los juegos en el stream (lib/chests/notice.ts): la invitación a entrar o «¿Quién juega?». */

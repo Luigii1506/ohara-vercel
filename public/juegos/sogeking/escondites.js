@@ -1,0 +1,74 @@
+// Las dos azoteas de «Sogeking contra Van Augur» como puras cajas, y todo lo que se mide con ellas: por dónde se camina, qué tapa a quién y a qué le pega un tiro. Sin dibujos: lo usan igual la
+// sala, los teléfonos y las computadoras.
+//   Cada quien cuenta desde SU azotea: x = hacia su derecha · z = qué tan lejos está de la orilla que da al rival (0 = en la orilla) · y = altura. Las dos son la misma, girada media vuelta: nadie trae ventaja.
+//   Para un tiro todo se pasa a los ojos de quien dispara: X = su derecha, F = hacia enfrente (su orilla está en 0; la del rival, a `lejos` metros).
+export const ANCHO = 7, FONDO = 6.2, RADIO = 0.42, OJOS = 1.55, ALTO = 2.1;
+/** Lo que se le puede dar a alguien: la cabeza (así de grande se ve) y el cuerpo. */
+export const CABEZA = { y: 1.58, rx: 0.66, ry: 0.54, rz: 0.6 }, CUERPO = { rx: 0.36, rz: 0.3, y1: 1.12 };
+
+/** Los escondites: cuánto miden (ancho, fondo, alto). La aspillera es un muro con una ventana: por ahí se tira… y por ahí te dan. */
+export const TIPOS = {
+  muro: { w: 2.3, d: 0.55, h: 2.6 },
+  cajas: { w: 2.2, d: 1.05, h: 2.6 },
+  barriles: { w: 2.1, d: 0.95, h: 2.55 },
+  chimenea: { w: 1.9, d: 1.2, h: 3.2 },
+  diana: { w: 2.3, d: 0.4, h: 2.65 },
+  aspillera: { w: 3.2, d: 0.5, h: 2.7, hueco: { x: 0.5, y0: 1.14, y1: 2.05 } },
+};
+const e = (k, x, z) => ({ k, x, z });
+/** Cómo se acomodan en cada ronda. `sale` = detrás de cuál empiezan. */
+export const PLANOS = [
+  { sale: 1, l: [e("muro", -4.7, 1.5), e("cajas", 0, 2.6), e("barriles", 4.7, 1.5)] },
+  { sale: 0, l: [e("diana", -4.8, 2.5), e("aspillera", 0, 1.2), e("chimenea", 4.9, 2.7)] },
+  { sale: 2, l: [e("chimenea", -5.2, 1.6), e("diana", -1.7, 3), e("cajas", 1.8, 1.3), e("muro", 5.2, 2.9)] },
+  { sale: 1, l: [e("barriles", -3.4, 1.2), e("muro", 3.4, 1.2), e("aspillera", 0, 3.5)] },
+  { sale: 2, l: [e("aspillera", -4, 1.3), e("aspillera", 4, 1.3), e("diana", 0, 3)] },
+  { sale: 0, l: [e("cajas", -5, 3), e("muro", -1.9, 1.3), e("barriles", 1.9, 1.3), e("chimenea", 5, 3)] },
+];
+/** Las cajas de un escondite: [x0, x1, y0, y1, z0, z1]. */
+const hechas = new Map();
+export function cajasDe(plano, n) {
+  const key = plano * 10 + n; if (hechas.has(key)) return hechas.get(key); const c = PLANOS[plano].l[n], t = TIPOS[c.k], a = c.x - t.w / 2, b = c.x + t.w / 2, z0 = c.z - t.d / 2, z1 = c.z + t.d / 2, h = t.hueco;
+  const l = h ? [[a, c.x - h.x, 0, t.h, z0, z1], [c.x + h.x, b, 0, t.h, z0, z1], [c.x - h.x, c.x + h.x, 0, h.y0, z0, z1], [c.x - h.x, c.x + h.x, h.y1, t.h, z0, z1]] : [[a, b, 0, t.h, z0, z1]]; hechas.set(key, l); return l;
+}
+/** Dónde empieza la ronda: pegado a su escondite, tapado. */
+export const salida = (plano) => { const P = PLANOS[plano], c = P.l[P.sale]; return { x: c.x, z: Math.min(FONDO - 1.1, c.z + TIPOS[c.k].d / 2 + 1.5) }; };
+
+/** Un pasito, sin atravesar los escondites que siguen en pie (`vivos[n]` > 0) ni salirse de la azotea. Cambia `p`. */
+export function mueve(p, dx, dz, plano, vivos) {
+  const pasos = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2)); for (let k = 0; k < pasos; k++) { p.x += dx / pasos; p.z += dz / pasos; saca(p, plano, vivos); } return p;
+}
+function saca(p, plano, vivos) {
+  for (let v = 0; v < 2; v++) PLANOS[plano].l.forEach((c, n) => {
+    if (!vivos[n]) return; const t = TIPOS[c.k], x0 = c.x - t.w / 2, x1 = c.x + t.w / 2, z0 = c.z - t.d / 2, z1 = c.z + t.d / 2, qx = Math.max(x0, Math.min(x1, p.x)), qz = Math.max(z0, Math.min(z1, p.z)), ex = p.x - qx, ez = p.z - qz, d = Math.hypot(ex, ez); if (d >= RADIO) return;
+    if (d > 1e-5) { p.x = qx + (ex / d) * RADIO; p.z = qz + (ez / d) * RADIO; return; }
+    const s = [[p.x - x0, -1, 0], [x1 - p.x, 1, 0], [p.z - z0, 0, -1], [z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0]; p.x += s[1] * (s[0] + RADIO); p.z += s[2] * (s[0] + RADIO);
+  });
+  p.x = Math.max(-ANCHO + RADIO, Math.min(ANCHO - RADIO, p.x)); p.z = Math.max(RADIO + 0.12, Math.min(FONDO - RADIO, p.z));
+}
+/** ¿Se puede estar aquí? (con un poquito de perdón) */
+export function cabe(x, z, plano, vivos, r = RADIO - 0.14) { if (Math.abs(x) > ANCHO - r || z < r || z > FONDO - r) return false; return !PLANOS[plano].l.some((c, n) => { if (!vivos[n]) return false; const t = TIPOS[c.k]; return Math.hypot(x - Math.max(c.x - t.w / 2, Math.min(c.x + t.w / 2, x)), z - Math.max(c.z - t.d / 2, Math.min(c.z + t.d / 2, z))) < r; }); }
+
+/** Hacia dónde va un tiro: `g` = giro (derecha +), `a` = arriba +. En los ejes de quien dispara: [X, Y, F]. */
+export const rumbo = (g, a) => [Math.sin(g) * Math.cos(a), Math.sin(a), Math.cos(g) * Math.cos(a)];
+/** De un punto a otro: { g, a }. */
+export const hacia = (o, q) => { const dx = q[0] - o[0], dy = q[1] - o[1], df = q[2] - o[2]; return { g: Math.atan2(dx, df), a: Math.atan2(dy, Math.hypot(dx, df)) }; };
+export const ojo = (p) => [p.x, OJOS, -p.z];
+/** Lo de la azotea del rival, visto por quien dispara. */
+export const alla = (q, y, lejos) => [-q.x, y, lejos + q.z];
+function caja(o, d, [x0, x1, y0, y1, f0, f1], max) {
+  let lo = 0, hi = max; for (const [a, v, p, q] of [[o[0], d[0], x0, x1], [o[1], d[1], y0, y1], [o[2], d[2], f0, f1]]) { if (Math.abs(v) < 1e-9) { if (a < p || a > q) return null; continue; } let u = (p - a) / v, w = (q - a) / v; if (u > w) [u, w] = [w, u]; if (u > lo) lo = u; if (w < hi) hi = w; if (lo > hi) return null; } return lo > 0 ? lo : null;
+}
+/** El primer escondite con el que choca: { d: a cuántos metros, mio: es de mi azotea, n: cuál } o null. `mios` / `suyos` = cuántos tiros aguanta cada uno. */
+export function choca(o, d, plano, mios, suyos, lejos, max = 90) {
+  let m = null; PLANOS[plano].l.forEach((_, n) => { for (const [x0, x1, y0, y1, z0, z1] of cajasDe(plano, n)) { if (mios[n]) { const t = caja(o, d, [x0, x1, y0, y1, -z1, -z0], m?.d ?? max); if (t !== null) m = { d: t, mio: true, n }; } if (suyos[n]) { const t = caja(o, d, [-x1, -x0, y0, y1, lejos + z0, lejos + z1], m?.d ?? max); if (t !== null) m = { d: t, mio: false, n }; } } }); return m;
+}
+/** ¿Le da a quien está en `q` (de la otra azotea)? `mas` = cuánto más grande cuenta. Regresa { d, cab } o null. */
+export function leDa(o, d, q, lejos, mas = 0) {
+  const c = alla(q, CABEZA.y, lejos), rx = CABEZA.rx + mas, ry = CABEZA.ry + mas, rz = CABEZA.rz + mas, ox = (o[0] - c[0]) / rx, oy = (o[1] - c[1]) / ry, oz = (o[2] - c[2]) / rz, dx = d[0] / rx, dy = d[1] / ry, dz = d[2] / rz, A = dx * dx + dy * dy + dz * dz, B = ox * dx + oy * dy + oz * dz, D = B * B - A * (ox * ox + oy * oy + oz * oz - 1), cab = D >= 0 ? (-B - Math.sqrt(D)) / A : null;
+  const cu = caja(o, d, [c[0] - CUERPO.rx - mas, c[0] + CUERPO.rx + mas, 0, CUERPO.y1, c[2] - CUERPO.rz - mas, c[2] + CUERPO.rz + mas], 200); if (cab !== null && cab > 0 && (cu === null || cab <= cu)) return { d: cab, cab: true }; return cu === null ? null : { d: cu, cab: false };
+}
+/** ¿Desde aquí se le ve algo a quien está allá? Prueba la cabeza por en medio y por las orillas, y el cuerpo. */
+export function seVe(p, q, plano, mios, suyos, lejos) {
+  const o = ojo(p); return [[0, CABEZA.y], [-0.5, CABEZA.y], [0.5, CABEZA.y], [0, 0.6]].some(([x, y]) => { const c = alla(q, y, lejos); c[0] += x; const v = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], l = Math.hypot(...v); return !choca(o, v.map((n) => n / l), plano, mios, suyos, lejos, l - 0.3); });
+}

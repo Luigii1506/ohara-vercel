@@ -622,6 +622,42 @@ export const CODIGO = {
   sanji_cigarro(pon) {
     const c = (g) => g.scale(1.15, 1.15, 1.15).rotateX(1.42).rotateY(-0.95).rotateZ(0.12).translate(-0.27, 0.86, 0.64); pon(c(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 12)), "#ffffff", 0.012); pon(c(new THREE.CylinderGeometry(0.031, 0.031, 0.07, 12).translate(0, -0.1, 0)), "#e8a04a", 0); pon(c(new THREE.SphereGeometry(0.036, 12, 10).translate(0, 0.13, 0)), "#ff6a2a", 0.008);
   },
+  // ---------- Sogeking contra Van Augur ----------
+  soge_mascara(pon) { // su máscara: capucha amarilla con la frente de rayas azul marino, los tres picos y los goggles arriba (la cara queda libre: ahí va la X de Ohara chan)
+    const k = 1.085, cap = (desde, hasta, r) => new THREE.SphereGeometry(1, 44, 20, 0, 6.2832, desde, hasta - desde).scale(0.69 * r, 0.54 * r, 0.6 * r), t = -0.24, gira = (g) => g.rotateX(t).translate(0, HEAD[1], 0);
+    pon(gira(cap(0, 1.3, k)), "#27376b", 0.03);
+    // las rayas amarillas de la frente, de lado a lado
+    const raya = (a) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const u = -1.25 + (i / 14) * 2.5, e = a + 0.24 * Math.abs(u) ** 1.5; return V(Math.sin(u) * Math.cos(e) * 0.69 * (k + 0.012), Math.sin(e) * 0.54 * (k + 0.012), Math.cos(u) * Math.cos(e) * 0.6 * (k + 0.012)); })), 30, 0.034, 8); pon(gira(junta([raya(0.62), raya(0.95), raya(1.24)])), "#f7cf3a", 0);
+    pon(gira(new THREE.TorusGeometry(1, 0.075, 12, 52).rotateX(Math.PI / 2).scale(0.69 * k * 0.965, 1, 0.6 * k * 0.965).translate(0, Math.cos(1.3) * 0.54 * k, 0)), "#f7cf3a", 0.024);
+    // la capucha: atrás y a los lados, hasta la barbilla
+    { const g = new THREE.SphereGeometry(1, 48, 26, 0, 6.2832, 1.2, 1.35), p = g.attributes.position, ix = g.index.array, keep = []; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 0.69 * 1.075, HEAD[1] + p.getY(i) * 0.54 * 1.075, p.getZ(i) * 0.6 * 1.075); for (let i = 0; i < ix.length; i += 3) { let z = -9; for (let j = 0; j < 3; j++) z = Math.max(z, p.getZ(ix[i + j]) - Math.abs(p.getX(ix[i + j])) * 0.08); if (z < 0.12) keep.push(ix[i], ix[i + 1], ix[i + 2]); } g.setIndex(keep); g.computeVertexNormals(); pon(g, "#f7cf3a", 0.026); }
+    // los picos: uno a cada lado y el de atrás, como hojas
+    for (const s of [-1, 1]) pon(junta([mechon([s * 0.6, 1.26, -0.02], [s * 1.02, 1.36, -0.05], [s * 1.36, 1.8, -0.12], 0.25, 0.4), mechon([s * 0.62, 1.12, -0.05], [s * 0.94, 1.08, -0.1], [s * 1.2, 1.3, -0.18], 0.16, 0.4)]), "#f7cf3a", 0.03);
+    pon(junta([mechon([0, 1.5, -0.3], [0, 1.98, -0.42], [0.06, 2.3, -0.74], 0.27, 0.4)]), "#f7cf3a", 0.03);
+    // los goggles, subidos en la frente
+    const o = [], v = [], n = []; for (const s of [-1, 1]) { const at = (g) => g.rotateX(-0.42).rotateY(s * 0.36).translate(s * 0.235, 1.515, 0.5); o.push(at(new THREE.CylinderGeometry(0.155, 0.175, 0.13, 24).rotateX(Math.PI / 2))); v.push(at(new THREE.SphereGeometry(0.115, 20, 12).scale(1, 1, 0.45).translate(0, 0, 0.065))); for (let i = 0; i < 6; i++) n.push(at(new THREE.SphereGeometry(0.02, 8, 6).translate(Math.cos(i * 1.047) * 0.138, Math.sin(i * 1.047) * 0.138, 0.072))); }
+    pon(junta(o), "#f2b21f", 0.022); pon(junta(v), "#3d2320", 0.01); pon(junta(n), "#8a5a14", 0); pon(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.032, 10, 8).rotateX(-0.42).translate(s * 0.235 - 0.045, 1.59, 0.585))), "#ffffff", 0);
+  },
+  soge_rizos(pon) { const l = []; for (let r = 0; r < 2; r++) for (let i = 0; i < 9 - r; i++) { const [x, y, z] = enCabeza(112 + (i / (8 - r)) * 136, [-26, -48][r], [1.12, 1.12][r]); l.push(new THREE.SphereGeometry(0.15 + (i % 2) * 0.02, 12, 9).translate(x, y, z)); } pon(junta(l), "#241f22", 0.024); }, // el pelo chino que se le sale por la nuca
+  soge_nariz(pon) { const a = Math.PI / 2 - 0.1; pon(new THREE.CapsuleGeometry(0.078, 0.44, 8, 18).rotateX(a).translate(0, 1.03, 0.83), "#fdf6f0", 0.026); pon(junta([0.14, 0.05, -0.04].map((y) => new THREE.TorusGeometry(0.08, 0.011, 6, 20).rotateX(Math.PI / 2).translate(0, y, 0).rotateX(a).translate(0, 1.03, 0.83))), "#8d8178", 0); }, // la nariz de la máscara, con sus anillos
+  soge_capa(pon) { capaLarga(pon, "#a3202c", "#7c141f"); pon(junta([new THREE.TorusGeometry(0.36, 0.105, 12, 36).rotateX(Math.PI / 2).scale(1.05, 1, 0.92).translate(0, 0.56, 0.01), new THREE.TorusGeometry(0.33, 0.085, 10, 32).rotateX(Math.PI / 2 + 0.16).scale(1.05, 1, 0.95).translate(0, 0.47, 0.04)]), "#a3202c", 0.022); }, // la capa vino, enrollada en el cuello
+  augur_sombrero(pon) { // el sombrerote negro: una media luna que se dobla sobre los hombros, con las puntas hacia abajo
+    const N = 44, M = 16, pos = [], idx = []; for (let i = 0; i <= N; i++) { const u = -1 + (i / N) * 2, w = Math.max(0.002, (1 - Math.abs(u) ** 2.1)) ** 0.75, cx = u * 1.32, cy = 1.63 - 0.46 * Math.abs(u) ** 1.9, cz = -0.03 - 0.1 * u * u; for (let j = 0; j < M; j++) { const a = (j / M) * 6.28319, z = Math.cos(a) * 0.86 * w, y = Math.sin(a) * 0.115 * w; pos.push(cx, cy + y + 0.1 * (z / 0.86) ** 2 * (z > 0 ? -0.55 : 0.9), cz + z); } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * M + j, w = i * M + ((j + 1) % M); idx.push(q, w, q + M, w, w + M, q + M); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(giraX(g, -0.1), "#262a36", 0.034);
+    pon(giraX(new THREE.SphereGeometry(1, 40, 20, 0, 6.2832, 0, 1.55).scale(0.64, 0.44, 0.58).translate(0, 1.6, -0.02), -0.1), "#262a36", 0.034); pon(giraX(new THREE.CylinderGeometry(0.632, 0.655, 0.11, 44, 1, true).scale(1, 1, 0.91).translate(0, 1.69, -0.02), -0.1), "#5b6273", 0.01);
+  },
+  pelo_augur(pon) { // cobrizo y chino, hasta los hombros
+    const list = [liso(1.03, 0.08, 0.05)]; for (let r = 0; r < 4; r++) { const el = [4, -16, -36, -56][r], n = [11, 12, 12, 10][r]; for (let i = 0; i < n; i++) { const az = 72 + (i / (n - 1)) * 216, [x, y, z] = enCabeza(az, el, [1.06, 1.13, 1.16, 1.12][r]); list.push(new THREE.SphereGeometry(0.135 + ((i + r) % 2) * 0.03, 11, 8).translate(x, y - r * 0.02, z)); } } pon(junta(list), "#9a4f2a", 0.024);
+  },
+  augur_lente(pon) { // el monóculo de francotirador, con su retícula, y el lente delgado del otro ojo
+    const at = (s) => (g) => g.rotateX(-0.05).rotateY(s * 0.4).translate(s * 0.262, 1.12, 0.6), m = at(-1), f = at(1); pon(m(new THREE.CylinderGeometry(0.2, 0.215, 0.1, 30).rotateX(Math.PI / 2)), "#d9a035", 0.02); pon(m(new THREE.SphereGeometry(0.172, 26, 14).scale(1, 1, 0.3).translate(0, 0, 0.045)), "#1fb7ae", 0);
+    pon(m(junta([new THREE.BoxGeometry(0.33, 0.016, 0.012), new THREE.BoxGeometry(0.016, 0.33, 0.012), new THREE.TorusGeometry(0.085, 0.009, 6, 26)]).translate(0, 0, 0.1)), "#0e3b40", 0); pon(m(new THREE.CapsuleGeometry(0.02, 0.075, 4, 8).rotateZ(-0.7).translate(-0.075, 0.075, 0.105)), "#eafffb", 0);
+    pon(f(new THREE.TorusGeometry(0.165, 0.02, 8, 30)), "#d9a035", 0.008); pon(junta([new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8).rotateZ(Math.PI / 2).translate(0, 1.15, 0.64), ...[-1, 1].map((s) => new THREE.CylinderGeometry(0.018, 0.018, 0.44, 8).rotateX(Math.PI / 2).rotateY(s * -0.36).translate(s * 0.585, 1.15, 0.3))]), "#d9a035", 0.008);
+  },
+  augur_capa(pon) { // la capa negra, con el cuello parado y las balas cruzadas en el pecho
+    capaLarga(pon, "#2b303c", "#4a5364"); const N = 34, pos = [], idx = []; for (let i = 0; i <= N; i++) { const a = 0.95 + (i / N) * (6.2832 - 1.9), h = Math.sin((i / N) * Math.PI) ** 0.6; for (const [r, y] of [[0.35, 0.44], [0.5, 0.46 + 0.26 * h]]) pos.push(Math.sin(a) * r, y, Math.cos(a) * r * 0.94); } for (let i = 0; i < N; i++) { const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "#2b303c", 0.024);
+    const l = [], b = []; for (let i = 0; i <= 12; i++) { const k = i / 12, x = -0.27 + k * 0.54, y = 0.47 - k * 0.46, z = Math.sqrt(Math.max(0.01, 0.13 - x * x * 0.75)) + 0.035; l.push(V(x, y, z)); if (i % 2) b.push(new THREE.CapsuleGeometry(0.024, 0.075, 4, 8).rotateZ(-0.7).translate(x, y, z + 0.045)); } pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l), 26, 0.045, 7), "#6b4426", 0.014); pon(junta(b), "#ffcf4a", 0.008);
+  },
   // ---------- Kizaru dispara: el almirante y los que se cuelan en Sabaody ----------
   pelo_kizaru(pon) { // negro, corto y chinito: bolitas apretadas sobre una cabeza de pelo; las mejillas quedan libres
     const list = [liso(1.045, 0.085, 0.06)], b = (az, el, r, k = 1.045) => { const [x, y, z] = enCabeza(az, el, k); list.push(new THREE.SphereGeometry(r, 9, 7).translate(x, y + 0.02, z)); };
@@ -752,6 +788,9 @@ export const CODIGO = {
     pon(junta([...peluche(24, 0.76, 0.67, 1.34, 0.105), ...[-1, 1].flatMap((s) => [new THREE.SphereGeometry(0.17, 14, 12).scale(0.6, 1.25, 1).translate(s * 0.75, 1.06, 0.02), new THREE.SphereGeometry(0.13, 14, 12).scale(0.6, 1.1, 1).translate(s * 0.68, 0.83, 0.06)])]), "#f3efe6", 0.02); pon(new THREE.SphereGeometry(0.1, 16, 12).scale(1, 1, 0.5).translate(0, 1.55, 0.63), "#6b46c8", 0.016);
   },
   drum_panuelo(pon) { pon(placa(-66, 66, -50, -14, 1.06), "#2f3444", 0.026); pon(junta(peluche(17, 0.42, 0.38, 0.55, 0.105, 0.35, 5.93)), "#e4dfd2", 0.018); }, // media cara tapada por el frío y el cuello de peluche
+  chopper_nariz(pon) { // la naricita azul de Chopper
+    pon(new THREE.SphereGeometry(0.085, 18, 14).scale(1.25, 0.85, 0.8).translate(0, 1.04, 0.63), "#3f8fe0", 0.016);
+  },
   chopper_sombrero(pon) { // el gorro de Chopper, del color de quien juega: copa alta, ala, la X y los cuernos
     const t = -0.1, copa = new THREE.LatheGeometry([[0.001, 1.98], [0.3, 1.965], [0.48, 1.88], [0.57, 1.72], [0.6, 1.54], [0.61, 1.36]].map(([x, y]) => new THREE.Vector2(x, y)), 40).scale(1, 1, 0.92); pon(giraX(copa, t), "jugador", 0.032); pon(giraX(ala(0.52, 0.98, 1.36, (a) => 0.1 - 0.16 * Math.cos(a), 0.94), t), "jugador", 0.032);
     const at = (g) => giraX(g.rotateX(-0.1).translate(0, 1.66, 0.555), t); pon(at(junta([-1, 1].map((s) => new THREE.CapsuleGeometry(0.05, 0.25, 6, 12).scale(1, 1, 0.55).rotateZ(s * 0.8)))), "#ffffff", 0.014);
@@ -1075,3 +1114,9 @@ function faja(pon, color, hilos) {
 function pezuna(pon, s) { pon(new THREE.SphereGeometry(1, 20, 14).scale(0.2, 0.125, 0.262).rotateY(s * 0.1).translate(s * 0.3, -0.39, 0.07), "#1f1b1c", 0); pon(junta([-1, 1].map((i) => new THREE.SphereGeometry(1, 18, 14).scale(0.135, 0.15, 0.275).rotateY(i * 0.08).translate(s * 0.3 + i * 0.085, -0.385, 0.075))), "#4a4038", 0.024); pon(new THREE.TorusGeometry(0.185, 0.026, 8, 26).rotateX(Math.PI / 2).translate(s * 0.295, -0.275, 0.03), "#ffc93c", 0.012); }
 /** Pata de pingüino, con sus tres dedos. */
 function pata(pon, s) { pon(junta([new THREE.SphereGeometry(0.19, 18, 12).scale(1, 0.55, 1).translate(s * 0.3, -0.41, 0.03), ...[-1, 0, 1].map((i) => new THREE.SphereGeometry(0.1, 14, 10).scale(0.85, 0.62, 1.5).rotateY(i * 0.42).translate(s * 0.3 + i * 0.12, -0.44, 0.2 - Math.abs(i) * 0.03))]), "#ffa31f", 0.024); }
+/** Una capa puesta en los hombros, abierta al frente y con la tela ondulada (`orilla` = el filo de abajo). */
+function capaLarga(pon, color, orilla) {
+  const N = 44, M = 16, pos = [], idx = [], at = (u, v, k = 0) => { const a = Math.PI + (u - 0.5) * 4.1, r = 0.4 + 0.33 * v ** 0.85 + Math.cos(a * 9) * 0.03 * v + k, y = 0.6 - v * 0.98 - 0.1 * Math.cos((u - 0.5) * Math.PI) * v; return [Math.sin(a) * r * 1.06, y, Math.cos(a) * r * 0.9 - 0.1 * v]; };
+  for (let i = 0; i <= M; i++) for (let j = 0; j <= N; j++) pos.push(...at(j / N, i / M)); for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = i * (N + 1) + j, w = q + N + 1; idx.push(q, w, q + 1, q + 1, w, w + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, color, 0.024); pon(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => V(...at(i / 40, 0.985, 0.004)))), 60, 0.022, 6), orilla, 0);
+}

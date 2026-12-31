@@ -606,6 +606,26 @@ compartido); modelo `CustomerDebt` (una fila por mensaje, precio en centavos de 
 
 ---
 
+## 🎁 Giveaway de fichas («!ficha» en el chat, Studio → Giveaway)
+
+Quien escribe «!ficha» entra a un sorteo de fichas de juego (dueño 2026-12-30). El dueño elige cuántas personas ganan (una ficha cada una), cuánto dura y si
+el anuncio sale en el stream. `lib/giveaway/` (`rules.ts` puro, `index.ts` servidor); modelos `FichaGiveaway` + `FichaGiveawayEntry`; uno abierto a la vez.
+
+- **Solo entra quien tiene su cuenta vinculada** (su cliente tiene cuenta web `u:` y de Palmstreet `ps:`). Se guarda a TODO el que escribe y se decide al leer: quien
+  se vincula mientras sigue abierto entra solo, y dos cuentas de la misma persona cuentan una vez. Los demás salen en la pestaña «Sin cuenta vinculada». Palmstreet
+  (`ingest.ts`) y TikTok (`lib/tiktok/chatGames.ts`); la cuenta de la tienda no participa y un «!ficha» de antes de empezar no cuenta.
+- **Al acabarse el tiempo se sortea solo**: la primera lectura (overlay o Studio) después de `endsAt` + 4 s, para los mensajes que venían en camino; de respaldo, el cron
+  de Mystery cada minuto. Se elige con `crypto.randomInt` y solo una lectura puede sortear.
+- **Las fichas** son `ChestPlay` `source: "extra"` con llave única `sorteo:<giveaway>:<entrada>`: duran 30 días y entran a la fila de juegos como cualquier otra.
+- **Studio** (`/studio/giveaway`, `components/giveaway/GiveawayClient.tsx`, `GET/POST /api/admin/giveaway`): mientras está abierto se puede cambiar cuántos ganan,
+  «+1 min», «Sortear ya», «Cancelar» y prender o apagar el anuncio (también en «En OBS»).
+- **En OBS** (`components/live-overlay/scenes/Giveaway.tsx`): franja con qué escribir, el reloj, cuántos participan y cuántos ganan. Al cerrar giran los nombres y salen los
+  ganadores (también con el anuncio apagado). Con una partida o el break en pantalla, los ganadores salen en la franja, para no taparlos.
+- `!ficha` no le llega a Muse.
+- **Antes de subir a producción** hay que crear las tablas (`npm run prisma:push`): el overlay las lee.
+
+---
+
 ## 👑 Ranking en el stream (Studio → Ranking, `/studio/ranking`)
 
 Rey de los Piratas (1.º) + 4 Yonko (2.º–5.º) = los que más compraron la ÚLTIMA semana completa (lunes a domingo, hora de
@@ -2746,8 +2766,13 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   - **A dónde se manda** (dueño 2026-12-28: «¿cómo sé cuál dirección es la correcta?… muy visual… que ahí mismo pueda hacer lo que tenga que
     hacer… no quiero mandar ningún paquete por error»). UNA pieza, `components/shipping/guide/AddressDesk.tsx`, en el panel de la guía, Envíos J&T, Direcciones
     y «Revisar / Completar / Direcciones» de la tabla: letrero (verde = lista · ámbar = tú decides · rojo = qué falta), la dirección como en la
-    etiqueta y ahí mismo se completa (número, «¿Es Col. X?», teléfono) o se edita. Las otras direcciones: «Otro lugar» con lo distinto marcado, o
-    plegadas si es la misma casa.
+    etiqueta y ahí mismo se completa (número, «¿Es Col. X?», teléfono) o se edita.
+    - **TODAS las direcciones a la vista, también las incompletas** (dueño 2026-12-30: la buena era la de Palmstreet, le faltaba un dato y no salía; nunca
+      volver a plegarlas ni esconderlas). En verde SOLO la que se manda; abajo «Otras direcciones que tenemos» (`AddressDoctor.others`): Palmstreet TAL COMO
+      VIENE en su pedido (sin rellenarla con lo guardado: rellena quedaba igual a otra y desaparecía), la que llenó, la que escribiste, las que escribiste
+      antes, la de antes de un cambio, sus otras cuentas y a donde ya se le mandó una guía. Cada una dice qué le falta y trae «Mandar aquí» / «Corregir» o
+      «Completar y mandar aquí». Lo corregido se guarda como «La que escribiste tú» y no borra las demás: las tuyas de antes quedan en
+      `ownerAddress.antes` (máx. 4, `ownerJson` / `olderOwnerAddresses` en `merge.ts`; todo lo que escriba `ownerAddress` pasa por ahí).
     - **Una sola regla de «¿se puede mandar?»**: `lib/shipping/guideStatus.ts` (`guideStateOf`, `guideBlock`, `guideLabel`), en la tabla, los paneles, el Excel y el
       servidor. Nunca volver a escribir «completa» a mano. Filtros de la tabla: Listas · Por revisar · Les falta algo · Sin dirección (cada cliente en uno).
     - **Direcciones distintas** (`addressConflict` en `merge.ts`, `placeDiff` en `samePlace.ts`: escribirla de otra manera no cuenta): si dos llevan a

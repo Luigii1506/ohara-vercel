@@ -3260,3 +3260,46 @@ model GamePrize {
   @@index([playId])
   @@index([tableId])
 }
+
+/// Giveaway de fichas (dueño 2026-12-30): «!ficha» en el chat = entra. Ver lib/giveaway.
+model FichaGiveaway {
+  id            Int       @id @default(autoincrement())
+  /// "ACTIVE" | "DONE" (ya se sorteó) | "CANCELLED"
+  status        String    @default("ACTIVE")
+  /// Cuántas personas ganan (una ficha cada una).
+  winners       Int
+  durationSec   Int
+  /// El anuncio en el stream; los ganadores salen aunque esté apagado.
+  showOnOverlay Boolean   @default(true)
+  startedAt     DateTime  @default(now())
+  endsAt        DateTime
+  drawnAt       DateTime?
+  /// Cuántos participaron, contado al sortear.
+  entrants      Int?
+  /// Desde cuándo y hasta cuándo se ven los ganadores en el stream.
+  shownAt       DateTime?
+  overlayUntil  DateTime?
+
+  entries FichaGiveawayEntry[]
+
+  @@index([status, endsAt])
+}
+
+/// Quien escribió «!ficha». Se guarda su cuenta del chat, no su cliente: si entra o no se ve al leer (¿tiene cuenta vinculada?).
+model FichaGiveawayEntry {
+  id          Int      @id @default(autoincrement())
+  giveawayId  Int
+  /// ps:<viewerKey> | tt:<userId>
+  identityKey String
+  username    String
+  avatarUrl   String?
+  /// Ganador: en qué orden salió (1, 2, 3…).
+  place       Int?
+  /// La ficha que se le dio (ChestPlay).
+  playId      Int?
+  createdAt   DateTime @default(now())
+
+  giveaway FichaGiveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+
+  @@unique([giveawayId, identityKey])
+}

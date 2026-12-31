@@ -93,7 +93,7 @@ export type PeopleBoard = Awaited<ReturnType<typeof peopleBoard>>;
 
 export type PersonFicha = {
   id: number;
-  /** Qué compró; null = se la dio el dueño. */
+  /** De dónde salió: lo que compró o el giveaway; null = se la dio el dueño. */
   product: string | null;
   source: ChestSource;
   /** Sin usar · en una mesa que espera · jugando · usada · vencida · la quitó el dueño (se puede regresar) · compra cancelada */
@@ -113,7 +113,7 @@ export async function personBoard(rawId: number) {
   const id = await liveCustomerId(rawId);
   if (!id) throw new ChestError("Esa persona ya no está en Clientes.");
   await issueFichas().catch((error) => console.error("[juegos] fichas", error));
-  const all = await prisma.chestPlay.findMany({ where: { customerId: id }, orderBy: { id: "desc" }, take: 200, select: { ...PLAY, game: true, keys: true, tableId: true, orderId: true, voidedAt: true } });
+  const all = await prisma.chestPlay.findMany({ where: { customerId: id }, orderBy: { id: "desc" }, take: 200, select: { ...PLAY, game: true, keys: true, tableId: true, orderId: true, voidedAt: true, sourceKey: true } });
   const [orders, prizes, [person], sacrifices] = await Promise.all([
     prisma.liveStreamOrder.findMany({ where: { id: { in: all.flatMap((p) => p.orderId ?? []) } }, select: { id: true, productName: true, platformStatus: true, paymentStatus: true } }),
     prisma.gamePrize.findMany({ where: { status: "WON", playId: { in: all.map((p) => p.id) } } }),
@@ -134,7 +134,7 @@ export async function personBoard(rawId: number) {
         const state = p.voidedAt ? (unused && !(order && isPlatformVoided(order)) ? "removed" : "cancelled") : p.status === "DONE" ? "used" : p.status === "PLAYING" ? "playing" : p.tableId !== null ? "table" : isGood(p) ? "free" : "expired";
         return {
           id: p.id,
-          product: order?.productName ?? null,
+          product: order?.productName ?? (p.sourceKey.startsWith("sorteo:") ? "La ganó en el giveaway" : null),
           source: p.source as ChestSource,
           state,
           game: unused && state !== "table" ? null : gameOf(p.game),

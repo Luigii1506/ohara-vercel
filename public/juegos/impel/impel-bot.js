@@ -34,11 +34,11 @@ export function crearBot(seat, listo = 0.6) {
   return function (s, t, juega) {
     piensa = Math.round(36 * Math.min(4, Math.max(1, (t - antes) / 16))); antes = t; // si la sala va lenta, piensa más en cada vuelta: así no se queda abajo
     const p = s.players[seat]; if (!p.in || volando(s)) return; if (s.phase !== fase || s.ronda !== ronda) { fase = s.phase; ronda = s.ronda; veces = 0; pos = null; if (fase === "escoge") hora = t + azar(700, 4200); if (fase === "pon") hora = t + azar(1200, 3600); if (fase === "lista") { plan = busca = null; espera = 0; falla = (1 - listo) * 0.16; } }
-    if (s.phase === "escoge") { if (t < hora || p.tiene >= 0) return; const l = s.mesa.flatMap((q, e) => (q.d < 0 ? [e] : [])); if (l.length) juega(seat, { e: uno(l) }); hora = t + 500; return; }
+    if (s.phase === "escoge") { if (t < hora || p.tiene >= 0) return; juega(seat, { e: Math.random() < 0.5 ? 0 : uno([1, 2]) }); hora = t + 500; return; }
     if (s.phase === "pon") {
-      if (p.puso || t < hora) return; const k = s.mesa[p.tiene]?.k; if (!k) return;
+      if (p.puso || t < hora) return; const k = R.trae(p); if (!k) return;
       if (!pos) { // unos cuantos lugares por vuelta, cerca de por donde se pasa
-        const l = camino(R.torre(s), s.ruta); for (let i = 0; i < 4 && !pos; i++) { veces++; const viejas = s.piezas.filter((q) => q.r < s.ronda), b = k === "bomba" ? uno(viejas) : null, [x, y] = uno(l.slice(6)), lejos = 1.6 + veces * 0.02, q = b ? { k, x: b.x, y: b.y, g: 0 } : { k, x: Math.floor(x + azar(-lejos, lejos)), y: Math.floor(y + azar(-lejos, lejos)), g: Math.random() < 0.4 ? 1 : 0 }; if (R.cabe(s, q) && R.sirve(R.con(s, q), s.ruta)) pos = [q.x, q.y, q.g]; }
+        const l = camino(R.torre(s), s.ruta); for (let i = 0; i < 4 && !pos; i++) { veces++; const viejas = s.piezas.filter((q) => q.r < s.ronda), b = k === "bomba" ? uno(viejas) : null, [x, y] = uno(l.slice(6)), lejos = 1.6 + veces * 0.02, q = b ? { k, x: b.x, y: b.y, g: 0 } : { k, x: Math.floor(x + azar(-lejos, lejos)), y: Math.floor(y + azar(-lejos, lejos)), g: Math.random() < 0.4 ? 1 : 0 }; if (!R.cabe(s, q)) continue; const m = R.con(s, q), yo = m.malas.find((o) => !o.id); if (!(yo && R.tapada(yo) && veces < 60) && R.sirve(m, s.ruta)) pos = [q.x, q.y, q.g]; } // una trampa tapada no sirve de nada
         if (pos) { hora = t + azar(500, 2600); juega(seat, { f: pos }); } return;
       }
       const q = { k, x: pos[0], y: pos[1], g: pos[2] }; if (R.cabe(s, q) && R.sirve(R.con(s, q), s.ruta)) juega(seat, { p: pos }); else { pos = null; hora = t + 250; } return;

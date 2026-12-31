@@ -502,17 +502,17 @@ export function RulesView({ game }: { game: GameKey }) {
                         key={rondas}
                         active={settings.options.impel.rondas === rondas}
                         title={`${rondas} rondas`}
-                        hint={rondas === 3 ? "La más rápida: como 2 minutos y medio." : rondas === 4 ? "Como 3 minutos." : "De 3 a 4 minutos. Con más de 4 personas se juegan 4."}
+                        hint={rondas === 3 ? "La más rápida: como 2 minutos." : rondas === 4 ? "Como 2 minutos y medio. Con 7 u 8 personas se juegan 3." : "Como 3 minutos. Con 5 o 6 personas se juegan 4; con 7 u 8, 3."}
                         onClick={() => void save({ options: { ...settings.options, impel: { rondas } } })}
                       />
                     ))}
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Juegan de 2 a 8 personas en la torre de Impel Down. En cada ronda cada quien <b className="font-semibold">escoge una pieza y la pone</b> (algo para pisar, o una trampa) y luego todos corren a la puerta de arriba con una sola vida, antes de que los alcance el veneno de Magellan. Las piezas se quedan: cada ronda es más difícil.
+                    Juegan de 2 a 8 personas en la torre de Impel Down. En cada ronda cada quien <b className="font-semibold">escoge una de sus 3 piezas y la pone</b> (una trampa, algo que ayuda o una sorpresa) y luego todos corren a la puerta de arriba con una sola vida, antes de que los alcance el veneno de Magellan. Las piezas se quedan: cada ronda es más difícil. Hay 4 torres distintas y sale una al azar.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Puntos:</b> llegar a la puerta 3, llegar primero 1 más y cada persona que cae en tu trampa, otro. <b className="font-semibold text-st-text">Si llegan todos, nadie suma</b>, así que alguien tiene que ponerlo difícil. Gana quien junte más; si empatan, corren solo ellos y gana quien llegue antes. <b className="font-semibold text-st-text">Siempre se puede salir:</b> el juego no deja poner una pieza que cierre el paso. <b className="font-semibold text-st-text">Para comentar:</b> cuando alguien cae, sale de quién era la trampa.
+                    <b className="font-semibold text-st-text">Puntos:</b> llegar a la puerta 3; llegar primero 1 más (si nadie más llega, 2); llegar después de dos rondas sin lograrlo, 2; salir con la bolsa de Berries, 2; y 1 por cada persona que cae en tu trampa. <b className="font-semibold text-st-text">Si llegan todos, o no llega nadie, nadie suma</b>. Si llegaron todos, en la siguiente salen más trampas; si no llegó nadie, bombas para quitar piezas. <b className="font-semibold text-st-text">Los bloques defienden:</b> tapan la bala, la lumbre y el mazo. Gana quien junte más; si empatan, corren solo ellos y gana quien llegue antes. <b className="font-semibold text-st-text">Siempre se puede salir:</b> el juego no deja poner una pieza que cierre el paso. <b className="font-semibold text-st-text">Para comentar:</b> cuando alguien cae, sale de quién era la trampa.
                   </p>
                 </>
               ) : game === "bombas" ? (

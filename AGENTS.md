@@ -1745,22 +1745,31 @@ encima del otro. **Ohara chan de Aokiji** se duerme parada junto a su bicicleta 
 Mesa de **2 a 8** en vivo (dueño 2026-12-30: «quedó pendiente… hay que hacerlo»; es la mecánica de *Ultimate Chicken Horse*, parada como *Leap Day* para el teléfono). En la torre
 de Impel Down, con sus pisos y sus presos asomados, **Ohara chan de Magellan** cuida la salida. Los demás van de presos a rayas con su color. Entrada de 14.8 s con una jugada de muestra (uno llega, al otro lo tumba su trampa).
 
-- **Escoge → Pon → Corre → Puntos** (~40 s por ronda). Salen dos piezas más que personas y es de quien la toque primero (`ESCOGE` 7 s) · todos ponen la suya a la vez (`PON` 18 s; se arrastra, «Girar» y «Poner aquí») · todos corren a la
-  puerta de arriba con **una sola vida**, antes de que los alcance el veneno rojo (`NIVEL.veneno`) · las piezas se quedan: cada ronda es más difícil.
-- **Puntos**: llegar 3 · llegar primero +1 · tu trampa tumbó a alguien +1 por cada uno. **Si llegan TODOS, nadie suma**: es lo que obliga a ponerlo difícil (su secuela lo quitó y se murió); no cambiarlo.
+- **Balance pensado para 4** (dueño 2026-12-30: preguntó si era justo que las piezas que no son trampa fueran «las peores», y luego «haz todos los cambios necesarios pensando que serán 4 personas»). 5 rondas × 4 = hasta 20 piezas; con 5 o 6
+  personas se juegan 4 rondas y con 7 u 8, 3 (`rondasDe`): nunca más de 24.
+- **Escoge → Pon → Corre → Puntos** (~35 s por ronda). A cada quien le salen SUS 3 (`p.op`, `ofrece`): una trampa, una que ayuda y una sorpresa; **no hay carrera por escoger** (antes era de quien la tocara primero) · todos ponen la suya a la
+  vez (`PON` 18 s; se arrastra, «Girar» y «Poner aquí») · todos corren a la puerta de arriba con **una sola vida**, antes de que los alcance el veneno rojo (`NIVEL.veneno`) · las piezas se quedan: cada ronda es más difícil.
+- **Lo que sale depende de cómo les fue** (`s.caso`): llegaron todos → dos trampas para cada quien · no llegó nadie → una bomba para cada quien · si no, la sorpresa es bomba, la bolsa, otra trampa u otra que ayuda.
+- **Puntos** (`PUNTOS`): llegar 3 · llegar primero +1 (si nadie más llegó, +2 en vez de eso; con 2 personas no aplica) · llegar después de dos rondas sin lograrlo +2 (`p.sin`) · llegar con la **bolsa de Berries** +2 · tu trampa tumbó a
+  alguien +1 por cada uno. **Si llegan TODOS, o no llega nadie, nadie suma nada**: es lo que obliga a ponerlo difícil pero no imposible (su secuela lo quitó y se murió); no cambiarlo.
+- **La bolsa**: solo una en la torre; alguien la pone donde sea peligroso y a cada quien le sirve la suya (que otro la agarre no te la quita). Se queda hasta que alguien salga con ella.
+- **Los bloques defienden**: lo macizo para la bala (`alcance`), corta la lumbre (`llama`) y frena el mazo (`barre`: si choca con algo se mece en el hueco más grande; sin hueco se queda quieto). Una trampa tapada sale con un escudo azul (`tapada`).
+  El cañón dispara dos veces por vuelta y la lumbre quema para arriba y para abajo.
+- **4 torres de 9 × 12** (`TORRES`, cada una también al revés; sale una al azar), cada una un piso de la cárcel (`TEMAS`, `PISO`): Dos caminos = Infierno Carmesí · Islas = Helado · Tres carriles = del Hambre · El tubo = Ardiente. Se escogieron
+  midiendo por dónde se puede subir: en las de antes 73–100 % de las rutas pasaban por el mismo cuadro (una trampa cerraba todo); en estas, 52–63 %. De abajo hacia arriba, porque en un teléfono parado la gente se ve más grande.
 - **Piezas** (`PIEZAS`): cera de Mr. 3, goma de Luffy (te avienta para arriba) y hielo (resbala) se pisan · navajas, mazo, cañón y lumbre tumban · la bala de Buggy quita UNA pieza de rondas anteriores. Todas van al mismo ritmo (`T`) y solo
   dependen de la hora: hacen lo mismo para todos. Nadie choca con nadie, así que cada quien corre su propia carrera y el internet de otro no te afecta.
 - **Tres botones: ◀ ▶ y BRINCA** (también flechas / A D y Espacio). Mantener = más alto; pegado a una pared te resbalas y brincas de ella. El brinco perdona (`COYOTE`, `GUARDA`). Sin palanca, a propósito.
 - **Siempre se puede salir**: una pieza solo se acepta con una RUTA que de verdad llegue. La busca el teléfono de quien la pone (`impel-busca.js`, en un Worker; si no se puede, de a poquito en la página) y la sala solo la camina (`sirve`). Si no
-  hay, «Así nadie puede salir. Muévela». Cambiar la física = volver a sacar `SALIDAS` con `prueba-impel.mjs --rutas`.
+  hay, «Así nadie puede salir. Muévela». Cambiar la física o una torre = volver a sacar `SALIDAS` con `prueba-impel.mjs --rutas`.
 - **El marcador ES el resultado.** Empate en primer lugar = corren solo ellos en la misma torre y gana quien llegue antes (si nadie llega, quien subió más). Nunca queda empatado.
 - **Nadie manda su posición**: el teléfono manda `{ q, n, b }` (número, en qué paso de 60 por segundo, qué trae apretado) y `corre()` saca la MISMA cuenta en la sala y en cada teléfono; lo tuyo se ve al instante y a los demás `DEMORA` 180 ms atrás.
   Con 320 ms de retraso: cero correcciones. Lo que va a salir (`rng`) NUNCA sale en `view`.
 - **Kamikaze** (a los 5 s de correr): los dos que vuelan regresan en la ronda siguiente con sus puntos; uno por ronda, en escena aparte (`reune`). Si queda uno solo, todavía tiene que llegar.
-- Reglas en Studio: Dificultad (`NIVEL`: cuántas trampas salen, qué tan rápido van y cuánto tarda el veneno) y **cuántas rondas** (`options.impel.rondas` 3 · 4 · 5, por defecto 5; con más de 4 personas, 4 como máximo). `MesaOwn.rondas` es el
-  mismo campo que en Kizaru. Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. A 5 rondas dura ~2:45 con computadoras; con gente, de 3 a 4 minutos.
+- Reglas en Studio: Dificultad (`NIVEL`: qué tan seguido la sorpresa es otra trampa, qué tan rápido van y cuánto tarda el veneno) y **cuántas rondas** (`options.impel.rondas` 3 · 4 · 5, por defecto 5). `MesaOwn.rondas` es el
+  mismo campo que en Kizaru. Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. A 5 rondas dura ~2:35 con computadoras; con gente, como 3 minutos.
 - La torre se ve completa, sin mover la cámara: los puntos van arriba en el teléfono y a un lado en OBS y la computadora (`forma`, `hueco`). Al correr, en tu teléfono solo sale tu nombre; en OBS y si ya nada más miras, todos.
-- `impel-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-impel.mjs [partidas]`) · `impel.js` = tarjetas, poner, control, gente, cámara, podio · `mundo.js` = torre, celdas, piezas, veneno, mar del final, todo en código · `impel-bot.js` (busca su
+- `impel-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-impel.mjs [partidas]`) · `impel.js` = tarjetas (en OBS, un renglón por persona con sus 3), poner, control, gente, cámara, podio · `mundo.js` = torre, celdas, piezas, veneno, mar del final, todo en código · `impel-bot.js` (busca su
   ruta como cualquiera) · `impel-audio.js`. Trajes `magellan` y `preso` en `motor/ropa.js`. Se practica solo en una torre de muestra mientras llegan los demás.
 - Probar: `/juegos/impel/index.html#prueba=1&d=2&r=5` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = esperando a alguien, `&lag=160`).
 

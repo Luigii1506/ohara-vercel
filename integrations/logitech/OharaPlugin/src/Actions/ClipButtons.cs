@@ -91,4 +91,12 @@ namespace Loupedeck.OharaPlugin
         {
         }
     }
+
+    public class CornetaButton : ClipButton
+    {
+        public CornetaButton()
+            : base("corneta", "Corneta", "Sonido corneta", 0, KeyArt.IconHorn, new BitmapColor(8, 145, 178))
+        {
+        }
+    }
 }

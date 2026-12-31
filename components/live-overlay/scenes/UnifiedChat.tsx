@@ -16,7 +16,7 @@ import {
 } from "@/lib/live-overlay/unifiedChat";
 
 /**
- * Chat unificado en pantalla (Live Desk → Efectos → Chat en pantalla): los comentarios de Palmstreet y de TikTok juntos,
+ * Chat unificado en pantalla (Live Desk → Chat en pantalla): los comentarios de Palmstreet y de TikTok juntos,
  * cada uno con el ícono de su plataforma, en la esquina que diga el dueño. El más nuevo entra deslizándose y cada uno se
  * desvanece al cumplir su tiempo (hora del servidor: recargar OBS sigue igual). Fondo chroma magenta: todo opaco y nada
  * verde (la palmera va en lima, como el resto del HUD).
@@ -212,7 +212,10 @@ export function ChatBubble({
         // (recortaría el contorno de la letra): el texto se acorta antes, a lo que cabe en ~3 renglones.
         <span style={{ minWidth: 0, fontSize: size.font, fontWeight: 800, lineHeight: 1.2, overflowWrap: "anywhere" }}>
           {item.user ? (
-            <span style={{ color: NAME_ON_VIDEO[platform], fontWeight: 900, marginRight: Math.round(size.font * 0.35) }}>@{item.user}</span>
+            <>
+              <span style={{ color: NAME_ON_VIDEO[platform], fontWeight: 900, marginRight: Math.round(size.font * 0.1) }}>@{item.user}</span>
+              {/* Espacio de verdad: sin él «@usuario» y la primera palabra son una sola y se parte a la mitad. */}{" "}
+            </>
           ) : null}
           {fitText(item.text, (item.user ? item.user.length + 2 : 0), settings.width, size.font, showIcon(settings, avatar, size.font))}
         </span>

@@ -1743,7 +1743,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
         {/* Adivina la palabra: ¡A adivinar!, quién la atinó, nadie la sacó y el podio final */}
         {wordGame?.active ? <WordGameSplash game={wordGame} className={hudFont.className} onPlaying={setWordSplash} /> : null}
 
-        {/* Chat de Palmstreet + TikTok juntos, con el ícono de cada plataforma (Efectos → Chat en pantalla) */}
+        {/* Chat de Palmstreet + TikTok juntos, con el ícono de cada plataforma (Live Desk → Chat en pantalla) */}
         <UnifiedChatScene
           scenes={state.scenes}
           feed={state.chatFeed}

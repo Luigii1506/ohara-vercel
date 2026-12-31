@@ -108,7 +108,7 @@ function estado(m) {
   if (me() >= 0 && v.phase === "juego") { const n = v.players[me()].n; mios = mios.filter((x) => x.n > n && now() - x.t < 2600); num = Math.max(num, n); }
 }
 function phase(v) {
-  if (v.phase === "ronda" || v.phase === "intro") { mios = []; num = 0; vistos.clear(); fuera(); marcador(v); reloj("VS"); mundo.limpia(); }
+  if (v.phase === "ronda" || v.phase === "intro") { mios = []; num = 0; vistos.clear(); fuera(); reloj("VS"); mundo.limpia(); } marcador(v, v.phase === "punto" ? v.vs.won : -1);
   if (v.phase !== "juego") { mios = []; quitaLider(); } if (v.phase !== "intro") letrero(null); $("top").hidden = v.phase === "intro"; $("mandos").hidden = !juego() || !(v.phase === "ronda" || v.phase === "juego"); boton(null);
   audio.musica(v.phase === "juego" ? "duelo" : v.phase === "punto" ? "nada" : "plaza"); audio.volumen({ intro: 0.42, ronda: 0.26, juego: 0.3, punto: 0.2 }[v.phase] ?? 0.2); audio.apura(0);
   if (v.phase === "over") { ended = true; setTimeout(podium, 200); }
@@ -151,7 +151,7 @@ const estira = (d, x, y, kk = 1) => { d.q.pata = kk; d.pieV.set(x, y, d.z + 0.2)
 function enPicada(d, t) { d.rx = -0.62; d.sig = 40; Object.assign(d.q, { lean: -0.2, legs: 0, muslo: -0.7, twist: 0, roll: 0, cab: 0.35, brL: d.i ? 1.3 : 0.55, brR: d.i ? 1.3 : 0.55 }); estira(d, d.x + d.f * (R.PIE[0] - 0.02), d.y + R.PIE[1] + Math.sin(t / 22) * 0.012); }
 
 /** Cuánto tarda en verse la patada que le das al OTRO: si se quitó y viene en camino por internet, alcanza a llegar. Lo tuyo se ve al instante. */
-const DUDA = 85, tarda = (i) => (i === me() && juego() ? 0 : juego() ? DUDA : 0), yo = (i) => i === me() && juego();
+const DUDA = 120, tarda = (i) => (i === me() && juego() ? 0 : juego() ? DUDA : 0), yo = (i) => i === me() && juego();
 let pasito = 0.016;
 /** Dónde se ve `d`: lo de las reglas; si el internet lo corrige, se acomoda rápido en vez de brincar. */
 function sitio(d, b, t) {
@@ -170,7 +170,7 @@ function pose(d, b, t, N) {
 }
 /** Lo que se ve cuando la patada conecta en (x, y). */
 function pum(at, { cara = false, ko = false, mio = false, cisne = false } = {}) {
-  mundo.dibujo("fuerte", at, { de: 1.2, a: ko ? 3.4 : 2.7, vida: 0.28 }); mundo.dibujo("rayas", at, { de: 2.6, a: 6.6, vida: 0.24, detras: false }); mundo.dibujo("aro", at, { de: 0.5, a: 4, vida: 0.28, detras: false, color: cara ? "#ffd23a" : "#fff" }); mundo.saltan("estrellita", at, cara ? 9 : 6, { fuerza: 4.2 }); if (cisne) mundo.saltan("pluma", at, 8, { fuerza: 3, size: 0.42, cae: 2.4, vida: 0.9 });
+  mundo.dibujo("fuerte", V(at.x, at.y, -0.8), { de: 1.2, a: ko ? 3.4 : 2.7, vida: 0.28 }); mundo.dibujo("rayas", at, { de: 2.6, a: 6.6, vida: 0.24, detras: false }); mundo.dibujo("aro", at, { de: 0.5, a: 4, vida: 0.28, detras: false, color: cara ? "#ffd23a" : "#fff" }); mundo.saltan("estrellita", at, cara ? 9 : 6, { fuerza: 4.2 }); if (cisne) mundo.saltan("pluma", at, 8, { fuerza: 3, size: 0.42, cae: 2.4, vida: 0.9 });
   brillos(at, 18, ["#ffd23a", "#ffffff", "#ff8a2a"], { up: 3, spread: 4.6, size: 0.36, life: 0.45 }); audio.efecto(ko ? "nocaut" : cara ? "cara" : "pega"); shake = Math.max(shake, mio ? 1.4 : 1.15); empuja = Math.max(empuja, 0.08); rayas(0.5, 240); if (mio) { destello(0.34, 190, "#ff3a2a"); navigator.vibrate?.([50, 20, 60]); } mundo.grita(1);
 }
 /** La ronda completa como va a la hora `t`: gente y efectos (cada uno una sola vez). `clave` = de quién son los efectos. */
@@ -260,7 +260,7 @@ function partida(v, t, ms, dt) {
 const PUM = 460;
 function remate(b, u, ms, dt, N) {
   const { fin } = b, L = duelo[fin.pierde], W = duelo[1 - fin.pierde], at = V(fin.x, fin.y, 0.3); dibuja(b, fin.t + tarda(fin.pierde), dt, N); if (pasa(`${room.view.round}·fin`, u, 0, vistos)) { fuera(); quitaLider(); negativo(60); destello(0.6, 190); pum(at, { cara: fin.cara, mio: yo(fin.pierde), cisne: W.i === 1 }); }
-  L.g.cara("ouch", 0.3); L.sq = 0.26 + Math.sin(ms / 13) * 0.05; L.x += Math.sin(ms / 8) * 0.035; L.q.lean = -0.35; L.q.cab = fin.cara ? -0.6 : 0.3; W.g.cara("happy", 0.3); if (ms > (remate.r ?? 0)) { remate.r = ms + 70; mundo.dibujo("fuerte", at, { de: 1.7 + Math.random() * 0.5, a: 2.3, vida: 0.12 }); } mundo.raya(0); mundo.dorado(0); pelea(12, 0.5 + 0.14 * clamp(u / PUM), fin.x);
+  L.g.cara("ouch", 0.3); L.sq = 0.26 + Math.sin(ms / 13) * 0.05; L.x += Math.sin(ms / 8) * 0.035; L.q.lean = -0.35; L.q.cab = fin.cara ? -0.6 : 0.3; W.g.cara("happy", 0.3); if (Math.floor(u / 75) !== remate.r) { remate.r = Math.floor(u / 75); mundo.dibujo("fuerte", V(at.x, at.y, -0.8), { de: 1.7 + Math.random() * 0.5, a: 2.3, vida: 0.12 }); } mundo.raya(0); mundo.dorado(0); pelea(12, 0.5 + 0.14 * clamp(u / PUM), fin.x);
 }
 const lema = ({ vs: { como, cara } }) => (como === "raya" ? T("Quedó más cerca de la raya", "Closer to the line") : como === "volado" ? T("Se lo dio la moneda de Vivi", "Vivi's coin decided") : cara ? T("¡En plena cara!", "Right in the face!") : T("¡Qué patadón!", "What a kick!"));
 function punto(v, t, ms, dt) {

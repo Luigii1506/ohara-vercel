@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -650,6 +650,28 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
+                  </p>
+                </>
+              ) : game === "patadas" ? (
+                <>
+                  <Choice label="¿Con cuántos puntos se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {KICK_POINTS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.patadas.meta === meta}
+                        title={`${meta} puntos`}
+                        hint={meta === 3 ? "Rápida. Como 1 minuto." : meta === 5 ? "La normal. Como minuto y medio." : "Larga. Como 2 minutos: da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, patadas: { ...settings.options.patadas, meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {lado}
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En la plaza de Alubarna, Ohara chan de Sanji contra Ohara chan de Mr. 2; Ohara chan de Vivi presenta el duelo desde su balcón. Dos botones: Brinca y Patada. En el aire, la patada sale en picada; en el piso, te hace para atrás. <b className="font-semibold">Un solo golpe ya es un punto.</b>
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Quien falla queda vendido</b> un momento: ahí es cuando se le pega. <b className="font-semibold text-st-text">Si se acaban los 15 segundos,</b> el punto es de quien esté más cerca de la raya de en medio; así, esconderse no sirve. <b className="font-semibold text-st-text">Es parejo:</b> no hay nada al azar y cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
                   </p>
                 </>
               ) : game === "boxeo" ? (

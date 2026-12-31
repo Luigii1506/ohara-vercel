@@ -1,5 +1,5 @@
 // Reglas de «Kizaru dispara» (dueño 2026-12-29), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-// UNO contra los demás: Kizaru, en lo alto del Archipiélago Sabaody, y de 1 a 8 que corren hacia él. Kizaru lo es TODA la partida: el lugar con el color más chico (`options.lugares`).
+// UNO contra los demás: Kizaru, en lo alto del Archipiélago Sabaody, y de 1 a 8 que corren hacia él. Kizaru lo es TODA la partida: el lugar con el color más chico (`options.lugares`); si son dos, los dos más chicos.
 //   · Kizaru ES la luz y los refugios dan SOMBRA (del lado contrario a él): en la sombra no te toca. Apunta con el dedo y suelta: el rayo tarda `carga` ms en caer y se ve dónde.
 //   · Trae `RAYOS` y al acabárselos recarga (`recarga`): esa es la ventana para cruzar, por eso no se mueve de su lugar (dueño 2026-12-30).
 //   · Los refugios NUNCA se rompen: muchos al principio y muy pocos cerca de Kizaru (`PESO`).
@@ -10,6 +10,8 @@
 //   · A media ronda sube el AGUA por atrás (`borde`), hasta la mitad del camino (en un desempate, más: `hastaDonde`): nadie se queda escondido. La burbuja de la salida flota en su orilla y ahí se reaparece; a quien alcanza el agua se lo lleva igual que la luz.
 //   · Cada ronda trae menos refugios y la luz cae más rápido (`grado`).
 //   · Kizaru no tiene vidas ni puede ganar: gana quien junte más puntos.
+//   · Puede haber DOS Kizarus (`kizarus`: 2, dueño 2026-12-31; desde `PARA_DOS` personas): uno a la izquierda y otro a la derecha (`foco`). Cada refugio da una sombra por
+//     cada uno y solo estás a salvo de los dos donde se juntan. Comparten los rayos y recargan a la vez: si no, casi nunca habría ventana para cruzar.
 //   · NUNCA hay empate en primer lugar (dueño 2026-12-30): sigue un desempate solo entre esas personas y el PRIMERO que pase se lleva el punto; si nadie pasa, otro más fácil y, si hay vidas, con una más (`MAS`: así no se hace eterno).
 //     Los demás ven desde la línea (`ve`). De ahí para abajo, con los mismos puntos va primero quien llegó antes a ese número.
 //
@@ -32,8 +34,8 @@ export const DESCANSO = 3800, ULTIMA = 2600, SALEN = 1700;
 export const MAS = 5;
 /** Lo más que dura un desempate (segundos). */
 export const CORTO = 40;
-/** Lo que se puede escoger (`options`; los mismos valores en KIZARU_OPTIONS de lib/chests/rules.ts): rondas · vidas por ronda (0 = sin límite) · rayos antes de recargar · segundos por ronda. */
-export const ESCOGE = { rondas: [1, 2, 3, 5], vidas: [0, 1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] };
+/** Lo que se puede escoger (`options`; los mismos valores en KIZARU_OPTIONS de lib/chests/rules.ts): cuántos Kizarus · rondas · vidas por ronda (0 = sin límite) · rayos antes de recargar · segundos por ronda. */
+export const ESCOGE = { kizarus: [1, 2], rondas: [1, 2, 3, 5], vidas: [0, 1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] };
 /** La sombra: qué tan larga (desde la orilla del refugio) y cuánto se abre. */
 export const SOMBRA = 1.75, ABRE = 0.1;
 /** Lo que gana el 1.º, el 2.º y el 3.º de cada ronda. */
@@ -64,7 +66,7 @@ export const RAYOS = 15;
 export const grado = (s) => (s.duelo ? Math.max(-4, Math.min(3, s.rondas - 1) - s.fallas * 2) : Math.min(3, s.ronda - 1));
 /** Cuánto tarda en caer la luz en esta ronda. */
 export const carga = (s) => NIVEL[s.level].carga - 25 * grado(s);
-export const recarga = (s) => Math.round(NIVEL[s.level].recarga * RITMO[Math.max(0, Math.min(7, s.players.length - 2))]);
+export const recarga = (s) => Math.round(NIVEL[s.level].recarga * RITMO[Math.max(0, Math.min(7, gente(s) - 1))]);
 /** La mitad del campo: a lo ancho (crece con la gente) y a lo largo. */
 export const campo = (n) => ({ a: corta(5.4 + 0.24 * Math.max(0, n - 2)), b: 17 });
 /** Los refugios: qué tan anchos y qué dibujo (ver mundo.js). */
@@ -81,9 +83,15 @@ export const rumbo = (x, z) => ((Math.round((Math.atan2(z, x) / (Math.PI * 2)) *
 /** Empujado · volando por la luz · ya pasó o quedó fuera de esta ronda · no está en el camino · no puede moverse. */
 export const tirado = (p, t) => Boolean(p.k && t < p.k.u), volando = (p, t) => Boolean(p.v && t < p.v.u), acabo = (p) => Boolean(p.paso || p.muere || p.ve);
 export const ausente = (p, t) => p.jefe || acabo(p) || volando(p, t), atado = (p, t) => ausente(p, t) || tirado(p, t) || t < p.quieto;
-/** Dónde está Kizaru (de dónde viene la luz) a esa hora. */
+/** Con dos Kizarus: a cuánto del centro va cada uno · desde cuántas personas se puede (con menos, hay uno solo). */
+export const SEPARA = 3, PARA_DOS = 4;
+/** Los lugares de los Kizarus, el de la izquierda primero. */
+export const jefes = (s) => s.jefes ?? [s.jefe];
+/** Cuántos corren en la partida, juegue o no esta ronda. */
+const gente = (s) => s.players.length - jefes(s).length;
+/** Dónde está ese Kizaru (de dónde viene su luz). Sin decir cuál: en medio de los dos. */
 export const FONDO = 2.6;
-export const foco = (s) => ({ x: 0, z: -s.b - FONDO });
+export const foco = (s, i = -1) => { const l = jefes(s), k = l.indexOf(i); return { x: l.length < 2 || k < 0 ? 0 : k ? SEPARA : -SEPARA, z: -s.b - FONDO }; };
 /** Cuánto dura esta ronda, en ms: un desempate es corto. */
 export const largo = (s) => (s.duelo ? Math.min(CORTO, s.dura) : s.dura) * 1000;
 /** Cuándo empieza a subir el agua en esta ronda (0 = en la práctica no sube). */
@@ -96,10 +104,12 @@ const vado = (s, t) => { const z = borde(s, t); return corta(z - (z < s.b ? 1.3 
 export const refugio = (s, id) => s.refugios.find((h) => h.id === id) ?? null;
 /** ¿Ese punto está en la sombra de ese refugio, con la luz ahí? */
 export function sombraDe(h, k, x, z) { const dx = h.x - k.x, dz = h.z - k.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, px = x - h.x, pz = z - h.z, va = px * ux + pz * uz, lado = Math.abs(px * uz - pz * ux); return va > -0.1 && va < h.r + SOMBRA && lado < h.r + 0.06 + Math.max(0, va) * ABRE; }
-/** En la sombra de cuál refugio está (null = le da la luz). */
-export function sombra(s, x, z) { const k = foco(s); return s.refugios.find((h) => sombraDe(h, k, x, z)) ?? null; }
-/** ¿Está a salvo de la luz? En la sombra o adentro de la burbuja de la salida. */
-export const salvo = (s, x, z, t) => z > borde(s, t) - SALIDA || Boolean(sombra(s, x, z));
+/** En la sombra de cuál refugio está (null = le da la luz). `j` = solo de la luz de ese Kizaru; sin él, de la de todos: casi siempre el mismo refugio, pero también vale uno para cada uno. */
+export function sombra(s, x, z, j = -1) { const ks = (j < 0 ? jefes(s) : [j]).map((i) => foco(s, i)), tapa = (k) => s.refugios.find((h) => sombraDe(h, k, x, z)); return s.refugios.find((h) => ks.every((k) => sombraDe(h, k, x, z))) ?? (ks.length > 1 && ks.every(tapa) ? tapa(ks[0]) : null); }
+/** ¿Está a salvo de la luz (de ese Kizaru o, sin decir cuál, de todos)? En la sombra o adentro de la burbuja de la salida. */
+export const salvo = (s, x, z, t, j = -1) => z > borde(s, t) - SALIDA || Boolean(sombra(s, x, z, j));
+/** Hacia dónde apunta ese Kizaru. */
+export const miraDe = (s, i) => s.players[i]?.mira ?? s.mira;
 /** Lo saca de los refugios y lo deja dentro del campo. */
 function fuera(s, x, z) {
   for (const h of s.refugios) { const dx = x - h.x, dz = z - h.z, l = Math.hypot(dx, dz), m = h.r + CUERPO; if (l < m) { const k = l > 0.001 ? m / l : 0; x = k ? h.x + dx * k : h.x; z = k ? h.z + dz * k : h.z + m; } }
@@ -114,11 +124,11 @@ export function donde(s, p, t) {
 }
 function clava(s, p, t) { if (t <= p.t) return; const o = donde(s, p, t); p.x = o.x; p.z = o.z; p.t = t; }
 
-const nuevo = () => ({ jefe: false, quieto: 0, in: true, out: null, score: 0, x: 0, z: 0, t: 0, d: -1, f: 24, s: null, g: 0, k: null, v: null, vida: 0, paso: 0, lug: 0, muere: 0, ve: false, inm: 0, nt: 0, ult: 0, cerca: 0, veces: 0, emp: 0, mal: 0, q: 0 });
+const nuevo = () => ({ jefe: false, lis: 0, quieto: 0, in: true, out: null, score: 0, x: 0, z: 0, t: 0, d: -1, f: 24, s: null, g: 0, k: null, v: null, vida: 0, paso: 0, lug: 0, muere: 0, ve: false, inm: 0, nt: 0, ult: 0, cerca: 0, veces: 0, emp: 0, mal: 0, q: 0 });
 export function create(count, seed, now, options) {
-  const level = NIVEL[options?.level] ? options.level : 2, col = options?.lugares, n = Math.max(1, count - 1), de = (k, d) => (ESCOGE[k].includes(options?.[k]) ? options[k] : d), vidas = de("vidas", 0), max = de("balas", RAYOS);
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, ...campo(n), jefe: 0, gana: null, ronda: 1, rondas: de("rondas", 3), vidas, max, dura: de("dura", DURA), wait: 0, foto: 0, ya: now, jugado: false, refugios: [], tiros: [], balas: max, rec: 0, lis: 0, sale: now + INTRO, hasta: 0, corte: 0, quieta: 0, movio: false, duelo: false, fallas: 0, mapa: 0, mira: { x: 0, z: 0 }, cola: [], hechos: [], rng: seed >>> 0, players: Array.from({ length: count }, nuevo) };
-  if (Array.isArray(col) && col.length === count) s.jefe = col.reduce((m, c, i) => (c < col[m] ? i : m), 0); if (count) s.players[s.jefe].jefe = true;
+  const level = NIVEL[options?.level] ? options.level : 2, col = options?.lugares, dos = options?.kizarus === 2 && count >= PARA_DOS, n = Math.max(1, count - (dos ? 2 : 1)), de = (k, d) => (ESCOGE[k].includes(options?.[k]) ? options[k] : d), vidas = de("vidas", 0), max = de("balas", RAYOS);
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, ...campo(n), jefe: 0, jefes: [0], gana: null, ronda: 1, rondas: de("rondas", 3), vidas, max, dura: de("dura", DURA), wait: 0, foto: 0, ya: now, jugado: false, refugios: [], tiros: [], balas: max, rec: 0, sale: now + INTRO, hasta: 0, corte: 0, quieta: 0, movio: false, duelo: false, fallas: 0, mapa: 0, mira: { x: 0, z: 0 }, cola: [], hechos: [], rng: seed >>> 0, players: Array.from({ length: count }, nuevo) };
+  const color = Array.isArray(col) && col.length === count ? col : s.players.map((_, i) => i); s.jefes = color.map((_, i) => i).sort((a, b) => color[a] - color[b]).slice(0, dos ? 2 : 1); s.jefe = s.jefes[0] ?? 0; for (const i of s.jefes) Object.assign(s.players[i], { jefe: true, mira: { x: foco(s, i).x, z: 0 } });
   const l = s.players.flatMap((p, i) => (p.jefe ? [] : [i])); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(next(s) * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } l.forEach((i, k) => { const p = s.players[i]; p.x = corta(puesto(s, k, l.length)); p.z = corta(s.b - 0.75); p.t = now; p.cerca = p.z; p.vida = vidas; });
   s.mapa = Math.floor(next(s) * 2 ** 31); siembra(s); return s;
 }
@@ -127,7 +137,7 @@ const puesto = (s, k, n) => (n < 2 ? 0 : -s.a + 0.75 + ((s.a * 2 - 1.5) * k) / (
 const di = (s, h) => s.hechos.push(h);
 /** Los refugios de esta ronda: otros cada vez y menos conforme avanza. Salen de `mapa` (no de `rng`): así cada teléfono los pone igual que la sala. */
 function siembra(s) {
-  const de = { rng: (s.mapa + s.ronda * 7919) >>> 0 }, n = s.players.length - 1, total = Math.max(FILAS.length, Math.round(NIVEL[s.level].refugios * (0.82 + 0.045 * n)) - grado(s) * 2), cuantos = FILAS.map(() => 1), cabe = Math.min(4, Math.floor((s.a * 2 - 1.5) / 2.3)); s.refugios = [];
+  const de = { rng: (s.mapa + s.ronda * 7919) >>> 0 }, n = gente(s), total = Math.max(FILAS.length, Math.round(NIVEL[s.level].refugios * (0.82 + 0.045 * n)) - grado(s) * 2), cuantos = FILAS.map(() => 1), cabe = Math.min(4, Math.floor((s.a * 2 - 1.5) / 2.3)); s.refugios = [];
   for (let k = FILAS.length; k < total; k++) { let f = -1; FILAS.forEach((_, i) => { if (cuantos[i] < cabe && (f < 0 || PESO[i] / (cuantos[i] + 1) > PESO[f] / (cuantos[f] + 1))) f = i; }); if (f < 0) break; cuantos[f] += 1; }
   const usados = [0, 0, 0, 0], w = s.a - REFUGIO - 0.45, junto = 2.25; let id = s.ronda * 100;
   cuantos.forEach((c, f) => { const va = (w * 2 + junto) / c; for (let k = 0; k < c; k++) { // cada quien en su pedazo de la fila: nunca se enciman y siempre se cabe entre dos; de tres intentos, el más lejos de los demás
@@ -138,28 +148,28 @@ function siembra(s) {
 
 // ---------- Lo que hace cada botón ----------
 export const puede = (s, p, t) => s.phase === "play" && !p.jefe && !atado(p, t) && !(p.s && t < p.s.u) && t >= p.g + OTRA;
-/** ¿Kizaru puede disparar ahorita? */
-export const dispone = (s, t) => s.phase === "play" && s.balas > 0 && t >= s.lis && t >= s.sale && !s.corte && !(s.rec && t < s.rec);
+/** ¿Ese Kizaru puede disparar ahorita? Los rayos son de los dos; el tiempo entre uno y otro, de cada quien. */
+export const dispone = (s, t, i = s.jefe) => s.phase === "play" && s.balas > 0 && t >= (s.players[i]?.lis ?? 0) && t >= s.sale && !s.corte && !(s.rec && t < s.rec);
 function barre(s, i, t, q) { const p = s.players[i], h = hacia(p.d >= 0 ? p.d : p.f); clava(s, p, t); p.g = t; const c = sube(t + BARRIDA); p.s = { a: t, c, u: c + PARA, dx: h.x, dz: h.z, n: q }; di(s, { h: "barre", key: `g${i}.${q}`, i, t }); }
-/** Dónde cae de verdad: si hay un refugio en medio, ahí. */
-export function blanco(s, x, z, t) { const h = s.refugios.find((q) => lejos(q, { x, z }) < q.r + 0.22) ?? (z > borde(s, t) - SALIDA ? null : sombra(s, x, z)); if (!h) return { x, z, r: ESTALLA, id: 0 }; const k = foco(s), l = lejos(h, k) || 1; return { x: corta(h.x + ((k.x - h.x) / l) * h.r * 0.75), z: corta(h.z + ((k.z - h.z) / l) * h.r * 0.75), r: SALPICA, id: h.id }; }
+/** Dónde cae de verdad lo que tira ese Kizaru: si hay un refugio en medio, ahí. */
+export function blanco(s, x, z, t, j = s.jefe) { const h = s.refugios.find((q) => lejos(q, { x, z }) < q.r + 0.22) ?? (z > borde(s, t) - SALIDA ? null : sombra(s, x, z, j)); if (!h) return { x, z, r: ESTALLA, id: 0 }; const k = foco(s, j), l = lejos(h, k) || 1; return { x: corta(h.x + ((k.x - h.x) / l) * h.r * 0.75), z: corta(h.z + ((k.z - h.z) / l) * h.r * 0.75), r: SALPICA, id: h.id }; }
 function dispara(s, i, f, t, q) {
-  if (!dispone(s, t)) return; const at = sube(t + carga(s)); s.balas -= 1; s.lis = t + ENTRE; s.tiros.push({ id: `${i}.${q}`, x: f[0], z: f[1], a: t, at }); s.mira = { x: f[0], z: f[1] }; di(s, { h: "apunta", key: `f${i}.${q}`, i, t, x: f[0], z: f[1] });
+  if (!dispone(s, t, i)) return; const at = sube(t + carga(s)); s.balas -= 1; s.players[i].lis = t + ENTRE; s.tiros.push({ i, id: `${i}.${q}`, x: f[0], z: f[1], a: t, at }); s.players[i].mira = { x: f[0], z: f[1] }; di(s, { h: "apunta", key: `f${i}.${q}`, i, t, x: f[0], z: f[1] });
   if (!s.balas) s.rec = sube(t + recarga(s));
 }
 
 // ---------- La cuenta ----------
-/** Se va volando y regresa a la salida en una burbuja; si se juega con vidas pierde una y, sin ellas, queda fuera de la ronda. `como`: "luz" (le cuenta a Kizaru) · "agua" (se lo llevó) · "tiempo" (se acabó la ronda). */
-function vuela(s, i, t, de, como = "luz") {
+/** Se va volando y regresa a la salida en una burbuja; si se juega con vidas pierde una y, sin ellas, queda fuera de la ronda. `como`: "luz" (le cuenta a `j`, el Kizaru que tiró) · "agua" (se lo llevó) · "tiempo" (se acabó la ronda). */
+function vuela(s, i, t, de, como = "luz", j = s.jefe) {
   const p = s.players[i], o = donde(s, p, t), dx = o.x - de.x, l = Math.abs(dx) || 1, culpa = p.k && t < p.k.a + 1500 ? p.k.by : -1, u = sube(t + REGRESA), fin = como === "tiempo"; p.k = null; p.s = null; p.d = -1;
   p.v = { a: t, u, x0: corta(o.x), z0: corta(o.z), dx: corta(l > 0.1 ? dx / l : 0), m: como === "agua" ? "agua" : MODOS[(p.veces + i * 5 + s.ronda * 2) % MODOS.length] }; p.x = corta(puesto(s, (i + p.veces) % 5, 5) * 0.9); p.z = vado(s, u); p.t = u; p.f = 24; p.inm = u + PARPADEA; p.vida = fin ? 0 : Math.max(0, p.vida - 1); if (fin || (s.vidas && !p.vida)) p.muere = t; p.veces += 1; if (como !== "luz") return -1;
-  if (culpa >= 0) s.players[culpa].mal += 1; s.players[s.jefe].score += 1; return culpa;
+  if (culpa >= 0) s.players[culpa].mal += 1; s.players[j].score += 1; return culpa;
 }
 /** Cae un rayo. */
 function cae(s, w, t) {
-  const b = blanco(s, w.x, w.z, t), quien = s.players.flatMap((p, i) => { if (ausente(p, t) || t < p.inm) return []; const o = donde(s, p, t); return lejos(o, b) < b.r + 0.12 && !salvo(s, o.x, o.z, t) ? [i] : []; });
-  const m = quien.map((i) => [i, vuela(s, i, t, b)]);
-  di(s, { h: "cae", key: `b${w.id}`, t, x: b.x, z: b.z, r: b.r, m: m.map(([i]) => i), v: m.map(([i]) => (s.vidas ? s.players[i].vida : -1)), por: m.map(([, c]) => c), ...(b.id ? { id: b.id } : {}) }); s.foto = Math.min(s.foto, t);
+  const b = blanco(s, w.x, w.z, t, w.i), quien = s.players.flatMap((p, i) => { if (ausente(p, t) || t < p.inm) return []; const o = donde(s, p, t); return lejos(o, b) < b.r + 0.12 && !salvo(s, o.x, o.z, t, w.i) ? [i] : []; });
+  const m = quien.map((i) => [i, vuela(s, i, t, b, "luz", w.i)]);
+  di(s, { h: "cae", key: `b${w.id}`, i: w.i, t, x: b.x, z: b.z, r: b.r, m: m.map(([i]) => i), v: m.map(([i]) => (s.vidas ? s.players[i].vida : -1)), por: m.map(([, c]) => c), ...(b.id ? { id: b.id } : {}) }); s.foto = Math.min(s.foto, t);
 }
 /** Detrás de la línea, el lugar libre más cercano a donde iba. */
 function libre(s, x0) { const l = []; for (let x = -s.a + 0.7; x <= s.a - 0.69; x += 0.96) if (!s.players.some((q) => (q.paso || q.ve) && Math.abs(q.x - x) < 0.8)) l.push(corta(x)); return l.reduce((m, q) => (Math.abs(q - x0) < Math.abs(m - x0) ? q : m), l[0] ?? x0); }
@@ -183,7 +193,7 @@ function cierra(s, t, listo = false) {
 }
 /** La siguiente (después de la última, un desempate): los que juegan en la salida, Kizaru con todos sus rayos y otros refugios. */
 function otra(s, t) {
-  const juegan = s.ronda < s.rondas ? s.players.flatMap((p, i) => (p.jefe ? [] : [i])) : empatados(s); if (s.duelo) { s.fallas += 1; if (s.vidas) s.vidas = Math.max(s.vidas, Math.min(MAS, s.vidas + 1)); } s.duelo = s.ronda >= s.rondas; s.corte = s.quieta = 0; s.ronda += 1; s.sale = sube(t + SALEN); s.hasta = s.sale + largo(s); s.balas = s.max; s.rec = s.lis = 0; s.movio = false; siembra(s); const n = juegan.length; let k = 0;
+  const juegan = s.ronda < s.rondas ? s.players.flatMap((p, i) => (p.jefe ? [] : [i])) : empatados(s); if (s.duelo) { s.fallas += 1; if (s.vidas) s.vidas = Math.max(s.vidas, Math.min(MAS, s.vidas + 1)); } s.duelo = s.ronda >= s.rondas; s.corte = s.quieta = 0; s.ronda += 1; s.sale = sube(t + SALEN); s.hasta = s.sale + largo(s); s.balas = s.max; s.rec = 0; for (const i of jefes(s)) s.players[i].lis = 0; s.movio = false; siembra(s); const n = juegan.length; let k = 0;
   for (const p of s.players) Object.assign(p, { paso: 0, lug: 0, muere: 0, ve: false });
   s.players.forEach((p, i) => { if (p.jefe) return; const va = juegan.includes(i), x = va ? puesto(s, (k++ + s.ronda * 2) % n, n) : libre(s, p.x); Object.assign(p, { ve: !va, x: corta(x), z: corta(va ? s.b - 0.75 : -s.b - 0.85), vida: va ? s.vidas : 0, k: null, v: null, s: null, d: -1, f: 24, g: 0, nt: 0, t: s.sale, quieto: s.sale, inm: s.sale + PARPADEA }); }); di(s, { h: "ronda", key: `r${s.ronda}`, t }); s.foto = Math.min(s.foto, t);
 }
@@ -227,13 +237,13 @@ const punto = (s, l) => (Array.isArray(l) && Number.isFinite(l[0]) && Number.isF
 /** Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
 export function move(s, seat, data, now) {
   const p = s.players[seat]; if (!p || s.phase !== "play" || now < s.wait - 400 || now >= s.until + GRACIA || !Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000) return false;
-  if (p.jefe && data.a) { const a = punto(s, data.a); if (!a) return false; p.q = data.q; s.mira = { x: a[0], z: a[1] }; return true; }
+  if (p.jefe && data.a) { const a = punto(s, data.a); if (!a) return false; p.q = data.q; p.mira = { x: a[0], z: a[1] }; return true; }
   const f = p.jefe ? punto(s, data.f) : null; if (p.jefe ? !f : !Number.isInteger(data.d) || data.d < -1 || data.d >= RUMBOS) return false;
   cuenta(s, now - GRACIA); if (s.phase !== "play") return false; const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > s.until || s.cola.length > 300) return false;
   p.q = data.q; forma(s, { i: seat, q: data.q, t, ...(f ? { f } : { d: data.d, ...(data.g === 1 ? { g: 1 } : {}) }) }); s.jugado = true; return true;
 }
-/** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. `l` = hacia dónde apunta Kizaru. */
-export function ligero(s, seat, data) { if (data?.a) return { l: [s.mira.x, s.mira.z] }; const m = s.cola.findLast((q) => q.i === seat && q.q === data.q); return m ? { m } : null; }
+/** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. `l` = hacia dónde apunta el Kizaru `i`. */
+export function ligero(s, seat, data) { if (data?.a) { const { x, z } = miraDe(s, seat); return { l: [x, z], i: seat }; } const m = s.cola.findLast((q) => q.i === seat && q.q === data.q); return m ? { m } : null; }
 
 // ---------- Las fases: intro → play → fin → over ----------
 export function wakeAt(s) { if (s.over) return null; return s.phase === "play" ? Math.min(s.foto, s.until + GRACIA) : s.until; }
@@ -248,8 +258,8 @@ export function advance(s, now) {
 /** Después de una pausa todos siguen donde iban, parados, con 3, 2, 1 (`wait`). */
 export function resume(s, now, pausedAt) {
   if (s.over) return; const d = Math.max(0, now - pausedAt), corre = (k) => {
-    for (const p of s.players) { for (const q of ["t", "g", "inm", "ult", "nt", "quieto", "paso", "muere"]) if (p[q]) p[q] += k; for (const o of [p.k, p.v, p.s]) if (o) for (const q of ["a", "c", "u"]) if (o[q]) o[q] += k; } for (const w of s.tiros) { w.a += k; w.at += k; } 
-    for (const h of s.hechos) h.t += k; for (const q of ["rec", "lis", "sale", "hasta", "corte", "quieta"]) if (s[q]) s[q] += k; s.at += k; s.until += k; s.ya += k; };
+    for (const p of s.players) { for (const q of ["t", "g", "lis", "inm", "ult", "nt", "quieto", "paso", "muere"]) if (p[q]) p[q] += k; for (const o of [p.k, p.v, p.s]) if (o) for (const q of ["a", "c", "u"]) if (o[q]) o[q] += k; } for (const w of s.tiros) { w.a += k; w.at += k; } 
+    for (const h of s.hechos) h.t += k; for (const q of ["rec", "sale", "hasta", "corte", "quieta"]) if (s[q]) s[q] += k; s.at += k; s.until += k; s.ya += k; };
   if (s.phase !== "play") return corre(d); cuenta(s, pausedAt); const k = sube(d + SIGUE); s.cola = []; for (const p of s.players) { if (!atado(p, s.ya)) clava(s, p, Math.min(pausedAt, s.until)); p.d = -1; } corre(k); s.wait = s.ya; s.foto = s.wait + LATIDO;
 }
 
@@ -257,6 +267,6 @@ export function resume(s, now, pausedAt) {
 export const view = ({ rng, ...s }) => s;
 /** Quién va mejor: más puntos; con los mismos (el primer lugar ya se desempató), quien llegó primero a ese número; sin puntos, quien llegó más cerca. */
 export const orden = (a, b) => b.score - a.score || (a.score ? a.ult - b.ult : a.cerca - b.cerca);
-export const mejores = (s) => s.players.map((_, i) => i).filter((i) => i !== s.jefe).sort((a, b) => orden(s.players[a], s.players[b]) || a - b);
-/** Lugares: los que corrieron, por puntos. Kizaru siempre va al final y sin puntos: él no compite (sus aciertos van en `view`). */
-export function places(s) { if (!s.over) return null; return [...mejores(s), s.jefe].map((seat, i) => ({ seat, place: i + 1, score: seat === s.jefe ? 0 : s.players[seat].score })); }
+export const mejores = (s) => s.players.map((_, i) => i).filter((i) => !s.players[i].jefe).sort((a, b) => orden(s.players[a], s.players[b]) || a - b);
+/** Lugares: los que corrieron, por puntos. Kizaru siempre va al final y sin puntos: él no compite (sus aciertos van en `view`; si son dos, primero el que tuvo más). */
+export function places(s) { if (!s.over) return null; const ks = [...jefes(s)].sort((a, b) => s.players[b].score - s.players[a].score || a - b); return [...mejores(s), ...ks].map((seat, i) => ({ seat, place: i + 1, score: ks.includes(seat) ? 0 : s.players[seat].score })); }

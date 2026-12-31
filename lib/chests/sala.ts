@@ -13,11 +13,11 @@ import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
 import { resultsOnAir, syncResults } from "@/lib/chests/results";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
-import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, gameOf, isBossGame, isGameKey, isTableGame, playHref, readBerries, readOptions, readOwn, sizesOf, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
+import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, bossesIn, gameOf, isBossGame, isGameKey, isTableGame, optionsOfMesa, playHref, readBerries, readOwn, sizesOf, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { bossesOf, seatBoss, sideOf, teamsOf, turnTeams } from "@/lib/chests/teams";
-import { arm, cancelTable, dropFree, finishSolo, freePlay, json, newKey, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
+import { arm, cancelTable, chiefsIn, dropFree, finishSolo, freePlay, json, newKey, optionsNow, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { shortLabelName } from "@/lib/live-stream/orderLabel";
@@ -121,13 +121,14 @@ export async function fichaLine(): Promise<Omit<Turn, "rest">[]> {
 }
 
 async function compute() {
-  const [sala, liveId, open, guests, presence] = await Promise.all([
+  const [sala, liveId, open, guests, presence, options] = await Promise.all([
     readSala(),
     liveNow(),
     prisma.gameTable.findMany({ where: { ...STREAM_TABLES, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "asc" } }),
     // Las salas privadas van aparte: no son del live ni mueven la fila.
     openGuests(),
     readPresence(),
+    optionsNow(),
   ]);
   const current = open.find((t) => t.status === "WAITING" && t.mode === "fila") ?? null;
   const [line, before] = await Promise.all([salaLine(liveId, current, presence), prisma.gameTable.count({ where: { ...STREAM_TABLES, liveId, status: { in: ["PLAYING", "DONE"] }, startedAt: { not: null } } })]);
@@ -138,11 +139,12 @@ async function compute() {
     .sort((a, b) => a.round - b.round || a.at - b.at || a.id - b.id)
     .map((t) => t.id);
   const seats = current ? readSeats(current.seats) : [];
-  return { sala, liveId, open, guests, current, seats, presence, line, turns, before };
+  return { sala, liveId, open, guests, current, seats, presence, line, turns, before, options };
 }
 type Now = Awaited<ReturnType<typeof compute>>;
 
 const ownOf = (table: Pick<GameTable, "game" | "own">) => readOwn(gameOf(table.game), table.own);
+const chiefsNow = async (table: GameTable) => chiefsIn(await optionsNow(), table);
 const nowOf = (table: GameTable, seats: Seat[]) => Array.from({ length: table.size }, (_, color) => seats.find((s) => s.color === color)?.customerId ?? null);
 /** Dónde se sienta el dueño: en el lugar 1 (el del jefe); contra el jefe, en el último. */
 const homeOf = (table: GameTable, host?: Seat) => ((host ? host.corre : ownOf(table).corro) ? table.size - 1 : 0);
@@ -196,10 +198,10 @@ async function fill(now: Now, change: { fixed?: number[]; out?: number[] } = {})
   spotsLeft(current, host ? [host] : []).forEach((color, i) => (want[color] = others[i] ?? null));
   if (host) want[host.color] = host.customerId;
   // En los de uno contra todos, si el jefe se va lo releva quien ya estaba, nunca quien apenas llega ni el dueño.
-  if (isBossGame(gameOf(current.game))) {
-    const before = nowOf(current, now.seats);
-    const heir = want[0] === before[0] ? -1 : want.findIndex((id, i) => i > 0 && id !== null && id === before[i] && id !== host?.customerId);
-    if (heir > 0 && !(host && want[0] === host.customerId)) [want[0], want[heir]] = [want[heir], want[0]];
+  const before = nowOf(current, now.seats);
+  for (let chief = 0; chief < chiefsIn(now.options, current); chief += 1) {
+    const heir = want[chief] === before[chief] ? -1 : want.findIndex((id, i) => i > chief && id !== null && id === before[i] && id !== host?.customerId);
+    if (heir > 0 && !(host && want[chief] === host.customerId)) [want[chief], want[heir]] = [want[heir], want[chief]];
   }
   const next = want.flatMap((id, color): Seat[] => {
     if (host && id === host.customerId) return [{ ...host, color }];
@@ -332,7 +334,7 @@ function roomOf(now: Now): RoomOnStream | null {
   const others = line.filter((t) => !busy.has(t.customerId) && !sala.rest.includes(t.customerId));
   const waiting = others.filter((t) => t.here === "here");
   const missing = others.filter((t) => t.here !== "here").sort((a, b) => Number(b.today) - Number(a.today));
-  const [teams, bosses] = [teamsOf(gameOf(table.game), seats), bossesOf(gameOf(table.game), seats)];
+  const [teams, bosses] = [teamsOf(gameOf(table.game), seats), bossesOf(gameOf(table.game), seats, chiefsIn(now.options, table))];
   const people = (list: Line[]): RoomPerson[] => list.slice(0, ROOM_NAMES).map((t) => ({ id: t.customerId, name: t.name, avatarUrl: t.avatarUrl }));
   return {
     number: now.before + 1,
@@ -475,26 +477,35 @@ export async function swapTeams(ref: unknown, back = false) {
   await syncSala();
 }
 
-/** «Que sea Imu» (o Kizaru): quién va contra todos los demás. En la que espera cambia de lugar con el que lo era; en una de las que siguen, va primero. */
-export async function makeBoss(ref: unknown, rawId: unknown) {
+/**
+ * «Que sea Imu» (o Kizaru): quién va contra todos los demás. En la que espera cambia de lugar con el que lo era; en una de las que siguen, va primero. Con dos
+ * Kizarus se va el segundo, y si uno es el dueño, el otro. `instead` = en lugar de quién (al deshacer) y `fixed` = a quiénes tenía puestos en esa mesa.
+ */
+export async function makeBoss(ref: unknown, rawId: unknown, { instead, fixed }: { instead?: unknown; fixed?: unknown } = {}) {
   const id = Math.floor(Number(rawId)) || 0;
   const tableId = tableRef(ref);
-  if (tableId === null)
+  const out = Math.floor(Number(instead)) || 0;
+  if (tableId === null) {
+    const options = await optionsNow();
     await changeSala((sala) => ({
       ...sala,
       mesas: sala.mesas.map((m) => {
         if (m.id !== ref || !isBossGame(m.game)) return m;
         const { corro: _corro, ...own } = m.own;
         if (own.yo === id) return { ...m, own };
-        return { ...m, own: own.yo ? { ...own, corro: true as const } : own, fixed: [id, ...m.fixed.filter((x) => x !== id)] };
+        const two = bossesIn(m.game, optionsOfMesa(m.game, options, m.level, m.own), m.size) > 1;
+        // Con dos, el dueño que es Kizaru se queda y se cambia al otro.
+        const runs = own.yo && (!two || m.own.corro || out === own.yo);
+        const before = Array.isArray(fixed) ? m.fixed.filter((x) => fixed.includes(x)) : m.fixed;
+        return { ...m, own: runs ? { ...own, corro: true as const } : own, fixed: [id, ...before.filter((x) => x !== id && x !== out), ...before.filter((x) => x === out)] };
       }),
     }));
-  else {
+  } else {
     const table = await waiting(tableId);
     const seats = readSeats(table.seats);
     const seat = seats.find((s) => s.customerId === id);
     if (!seat || !isBossGame(gameOf(table.game))) throw new ChestError("Esa persona ya no está en la mesa.");
-    await reseat(table, seatBoss(gameOf(table.game), seats, seat.color));
+    await reseat(table, seatBoss(gameOf(table.game), seats, seat.color, { count: await chiefsNow(table), instead: seats.find((s) => s.customerId === out)?.color }));
   }
   await syncSala();
 }
@@ -609,7 +620,7 @@ export async function restPerson(rawId: unknown, on: boolean) {
  * Una mesa fuera de la lista (dueño 2026-12-27). `people` = tú eliges (a quien no tenga fichas se le da una); sin nadie = «¿Quién juega?», entran los
  * primeros que toquen. `me` = el dueño también juega. `own` = sus reglas, como las de cualquier mesa.
  */
-export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; own?: unknown; free?: unknown; people?: unknown; prizes?: unknown; /** Uno contra todos: quién es el jefe. Sin eso, el dueño si juega o el primero. */ boss?: unknown; /** El dueño juega contra el jefe. */ corro?: unknown }, me: Person | null = null) {
+export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; own?: unknown; free?: unknown; people?: unknown; prizes?: unknown; /** Uno contra todos: quién es el jefe (o quiénes, con dos Kizarus). Sin eso, el dueño si juega o el primero. */ boss?: unknown; /** El dueño juega contra el jefe. */ corro?: unknown }, me: Person | null = null) {
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
   const game: GameKey = input.game;
@@ -629,8 +640,10 @@ export async function quickGame(input: { game?: unknown; size?: unknown; level?:
     for (const id of people) await joinQuick(table.id, (await personOf(id)).customerId, false, "gift", true);
     if (input.boss && isBossGame(game)) {
       const full = await waiting(table.id);
-      const seats = readSeats(full.seats);
-      await reseat(full, seatBoss(game, seats, seats.find((s) => s.customerId === Number(input.boss))?.color));
+      const count = await chiefsNow(full);
+      // El último en entrar queda primero.
+      const seats = list([input.boss].flat()).reverse().reduce((all, id) => seatBoss(game, all, all.find((s) => s.customerId === id)?.color, { count }), readSeats(full.seats));
+      await reseat(full, seats);
     }
     if (seated < size && !picks) await prisma.gameTable.update({ where: { id: table.id }, data: { mode: "rapidos" } });
   } catch (error) {
@@ -656,16 +669,17 @@ async function sitHost(tableId: number, me: Person, corre = false) {
   const color = freeColor(table, seats);
   const playId = await freePlay(me.customerId, me.name, game);
   try {
-    await reseat(table, takeSide(game, [...seats, { ...seatOf({ ...me, playId }, color, true), host: true }], corre));
+    await reseat(table, takeSide(game, [...seats, { ...seatOf({ ...me, playId }, color, true), host: true }], corre, await chiefsNow(table)));
   } catch (error) {
     await dropFree([playId]);
     throw error;
   }
 }
 /** De qué lado juega el dueño en los de uno contra todos: es el jefe, o va contra él y el jefe es `boss` (sin eso, el primero de los demás). */
-function takeSide(game: GameKey, seats: Seat[], corre: boolean, boss?: number) {
+function takeSide(game: GameKey, seats: Seat[], corre: boolean, count: number, boss?: number) {
   const who = seats.find((s) => (corre ? !s.host && s.customerId !== null && s.customerId === boss : s.host));
-  return corre && !who && isBossGame(game) ? seats.map((s) => (s.host ? sideOf(s, true) : s)) : seatBoss(game, seats, who?.color);
+  // Al deshacer con dos, el de antes regresa a donde está el dueño y el otro se queda.
+  return corre && !who && isBossGame(game) ? seats.map((s) => (s.host ? sideOf(s, true) : s)) : seatBoss(game, seats, who?.color, { count, instead: corre ? seats.find((s) => s.host)?.color : undefined });
 }
 const hasMe = (seats: Seat[], me: Person) => seats.some((s) => s.host && s.customerId === me.customerId);
 /**
@@ -677,7 +691,7 @@ export async function hostIn(ref: unknown, me: Person | null, { corre = false, b
   const table = await quickOf(ref);
   if (!table) return inList(ref, me, corre, boss, size);
   const game = gameOf(table.game);
-  if (me && isBossGame(game) && hasMe(readSeats(table.seats), me)) await reseat(table, takeSide(game, readSeats(table.seats), corre, boss));
+  if (me && isBossGame(game) && hasMe(readSeats(table.seats), me)) await reseat(table, takeSide(game, readSeats(table.seats), corre, await chiefsNow(table), boss));
   else if (me) {
     // Si está lleno y el juego acepta a más, se le hace lugar.
     if (readSeats(table.seats).length >= table.size) await prisma.gameTable.updateMany({ where: { id: table.id, status: "WAITING", size: table.size }, data: { size: fitSize(game, table.size + 1) } });
@@ -697,7 +711,7 @@ async function inList(ref: unknown, me: Person | null, corre: boolean, boss?: nu
   if (!mesa) throw new ChestError("Esa mesa ya no está en la lista.");
   const game = gameOf(mesa.game);
   const { yo, corro: _corro, ...own } = readOwn(game, mesa.own);
-  if (me && table && isBossGame(game) && hasMe(readSeats(table.seats), me)) await reseat(table, takeSide(game, readSeats(table.seats), corre, boss));
+  if (me && table && isBossGame(game) && hasMe(readSeats(table.seats), me)) await reseat(table, takeSide(game, readSeats(table.seats), corre, await chiefsNow(table), boss));
   const byHand = table ? pinned(table).length : next!.fixed.length;
   const size = !me ? before : yo || byHand < mesa.size ? undefined : mesa.size + 1;
   if (me && size && !sizesOf(game).includes(size)) throw new ChestError("Esa mesa ya está llena con quien pusiste tú. Quita primero a alguien.");
@@ -856,7 +870,7 @@ export async function salaBoard() {
   const plays = await prisma.chestPlay.findMany({ where: { tableId: { in: shown.map((t) => t.id) } }, select: { tableId: true, customerId: true, status: true, keys: true, berries: true, code: true } });
   const [prizes, settings] = await Promise.all([
     prisma.gamePrize.findMany({ where: { OR: [{ tableId: { in: shown.map((t) => t.id) } }, { id: { in: now.sala.mesas.flatMap((m) => m.prizes) } }] }, orderBy: { id: "asc" } }),
-    prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true, berries: true } }),
+    prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { berries: true } }),
   ]);
   const prizeOf = (p: (typeof prizes)[number]): PrizeCard & { id: number } => ({ id: p.id, ...cardOf(p) });
   const logs = last?.game === "domino" || last?.game === "espadas" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
@@ -868,7 +882,7 @@ export async function salaBoard() {
     const live = room && room !== "down" ? room : null;
     const game = gameOf(table.game);
     const berries = Array.isArray(table.berries) ? (table.berries as number[]) : [];
-    const [teams, bosses] = [teamsOf(game, readSeats(table.seats)), bossesOf(game, readSeats(table.seats))];
+    const [teams, bosses] = [teamsOf(game, readSeats(table.seats)), bossesOf(game, readSeats(table.seats), chiefsIn(now.options, table))];
     return {
       id: table.id,
       ref: `t${table.id}`,
@@ -959,10 +973,10 @@ export async function salaBoard() {
         ...[own.yo ? hosts.get(own.yo) : null].flatMap((me): Omit<NextPerson, "boss">[] => (me ? [{ ...me, fixed: false, inside: true, host: true }] : [])),
       ]
         .sort((a, b) => (own.corro ? 0 : Number(b.host) - Number(a.host)))
-        .map((p, n): NextPerson => ({ ...p, boss: isBossGame(game) ? n === 0 && !(own.corro && p.host) : null })),
+        .map((p, n): NextPerson => ({ ...p, boss: isBossGame(game) ? n < bossesIn(game, optionsOfMesa(game, now.options, level, own), size) && !(own.corro && p.host) : null })),
     })),
     /** Las reglas de siempre (Juegos → Reglas): lo que cada mesa usa si no tiene lo suyo. */
-    rules: { options: readOptions(settings?.options), berries: readBerries(settings?.berries) },
+    rules: { options: now.options, berries: readBerries(settings?.berries) },
     last: last ? see(last, now.before - playing.length) : null,
     test: tests[0] ? see(tests[0], 0) : null,
     line: now.line.map(({ at: _at, free: _free, seated: _seated, busy: _busy, ...turn }): Turn => ({ ...turn, rest: now.sala.rest.includes(turn.customerId) })),

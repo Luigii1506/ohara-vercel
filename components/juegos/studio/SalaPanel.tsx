@@ -312,7 +312,9 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             : teams && ready < 4
               ? "Si empiezas así, la computadora completa las parejas."
               : isBossGame(table.game) && !playing
-                ? `Toca la corona de quien quieras para que sea ${bossName(table.game)}.`
+                ? table.seats.filter((s) => s.boss).length > 1
+                  ? "Son dos Kizarus: toca la corona de quien quieras y entra en lugar del segundo."
+                  : `Toca la corona de quien quieras para que sea ${bossName(table.game)}.`
                 : null;
 
   return (

@@ -5,7 +5,7 @@ import { ChestError } from "@/lib/chests/errors";
 import { configured, propsOf } from "@/lib/chests/notice";
 import { liveNow } from "@/lib/chests/onair";
 import { RESULTS_SCENE_ID, STREAM_TABLES, gameOf, isTableGame, readResults, type ResultsOnAir, type TableResult } from "@/lib/chests/rules";
-import { readSeats } from "@/lib/chests/tables";
+import { chiefsIn, optionsNow, readSeats } from "@/lib/chests/tables";
 import { bossesOf, teamsOf } from "@/lib/chests/teams";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
@@ -30,13 +30,14 @@ export async function dayResults(): Promise<{ title: string; tables: TableResult
   const rows = await prisma.gameTable.findMany({
     where: { ...STREAM_TABLES, liveId: await liveNow(), status: { in: ["PLAYING", "DONE"] }, startedAt: { not: null } },
     orderBy: [{ startedAt: "asc" }, { id: "asc" }],
-    select: { id: true, game: true, status: true, endedAt: true, seats: true },
+    select: { id: true, game: true, status: true, endedAt: true, seats: true, own: true, level: true, size: true },
   });
+  const options = await optionsNow();
   const tables = rows.flatMap((row, i): TableResult[] => {
     if (row.status !== "DONE" || !row.endedAt) return [];
     const game = gameOf(row.game);
     const seats = readSeats(row.seats);
-    const [teams, bosses] = [teamsOf(game, seats), bossesOf(game, seats)];
+    const [teams, bosses] = [teamsOf(game, seats), bossesOf(game, seats, chiefsIn(options, row))];
     const people = seats
       .map((s, n) => ({ id: s.customerId ?? 0, name: s.name, avatarUrl: s.avatarUrl, color: s.color, ...(teams[n] === null ? {} : { team: teams[n]! }), ...(bosses[n] === null ? {} : { boss: bosses[n]! }), place: s.place ?? (isTableGame(game) ? 0 : 1), score: s.score }))
       .filter((p) => p.place > 0) // sin lugar = no estuvo en la partida

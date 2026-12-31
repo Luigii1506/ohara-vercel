@@ -8,7 +8,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, bossesIn, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { trajesOf } from "@/lib/chests/trajes";
@@ -63,10 +63,15 @@ const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> =
   return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
 };
 type Ruled = Pick<GameTable, "game" | "level" | "own">;
-const currentRules = async (table: Ruled) => rulesOf(withOwn(readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options), table), table.game);
+/** Las reglas de siempre (Juegos → Reglas). */
+export const optionsNow = async () => readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options);
+const currentRules = async (table: Ruled) => rulesOf(withOwn(await optionsNow(), table), table.game);
 /** Con lo que se le cambió solo a esta mesa. */
 const withOwn = (options: GameOptions, table: Ruled | null): GameOptions =>
   table && isGameKey(table.game) ? optionsOfMesa(table.game, options, table.level as GameLevel | null, readOwn(table.game, table.own)) : options;
+/** Cuántos van contra los demás en esa mesa: uno o, si así se escogió, dos Kizarus. Mientras espera cuenta para cuántos es; ya jugada, cuántos fueron. */
+export const chiefsIn = (options: GameOptions, table: Ruled & Pick<GameTable, "size" | "status" | "seats">) =>
+  bossesIn(gameOf(table.game), withOwn(options, table), table.status === "WAITING" ? table.size : readSeats(table.seats).length);
 /** Cómo se juega la partida de un juego de una persona: lo de siempre o lo de su mesa. */
 export async function optionsOfPlay(play: { tableId: number | null }) {
   const [settings, table] = await Promise.all([

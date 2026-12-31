@@ -9,7 +9,7 @@ import { Avatar } from "@/components/juegos/NameEntry";
 import type { GuestRoomState } from "@/components/juegos/invita/useGuestRoom";
 import { Button, Chip, ResponsiveModal, SearchField } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { COMPU, GAME_KEYS, GAMES, bossName, isBossGame, isTableGame, levelOf, type GameKey, type GameOptions } from "@/lib/chests/rules";
+import { COMPU, GAME_KEYS, GAMES, bossName, bossesIn, isBossGame, isTableGame, levelOf, optionsOfMesa, type GameKey, type GameOptions } from "@/lib/chests/rules";
 
 /** Alguien elegido. `customerId: null` = solo ha entrado al live: su ficha se crea al invitarlo. */
 type Pick = { key: string; customerId: number | null; name: string; label: string; avatarUrl: string | null };
@@ -19,6 +19,8 @@ const GROUPS = [
   { title: { es: "Para 2 o más", en: "For 2 or more" }, games: GAME_KEYS.filter(isTableGame) },
 ];
 
+/** La segunda computadora, si los dos Kizarus son computadoras. */
+const OTHER = "compu2";
 /** Los que caben en el juego de más gente. */
 const MOST = Math.max(...GAME_KEYS.map((key) => GAMES[key].table?.max ?? 1));
 
@@ -33,8 +35,8 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
   const [picked, setPicked] = useState<Pick[]>([]);
   const [playing, setPlaying] = useState(true);
   const [bots, setBots] = useState(0);
-  /** Uno contra todos: a quién escogió de jefe («yo» = el admin, `COMPU` = una computadora); null = como estaba. */
-  const [chief, setChief] = useState<string | null>(null);
+  /** Uno contra todos: a quién escogió de jefe («yo» = el admin, `COMPU` = una computadora); vacío = como estaba. */
+  const [chosen, setChosen] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -50,7 +52,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     setPicked((room?.seats ?? []).filter((s) => !s.me && s.customerId !== null).map((s) => ({ key: `c:${s.customerId}`, customerId: s.customerId, name: s.name, label: s.name, avatarUrl: s.avatarUrl })));
     setPlaying(room && isTableGame(room.game) ? room.plays : true);
     setBots((room?.seats ?? []).filter((s) => s.customerId === null).length);
-    setChief(null);
+    setChosen([]);
     setQuery("");
     setError(null);
     // Solo al abrirla: lo que ya eligió no se borra cuando la sala se vuelve a preguntar.
@@ -84,20 +86,21 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
           : null;
 
   const crew = [...(joins && me ? [{ key: "yo", label: tx("Yo", "Me") }] : []), ...picked];
-  const was = room?.game === game ? room?.seats.find((s) => s.boss) : undefined;
-  /** Todos los que pueden ser el jefe: la gente y, si cabe, una computadora (dueño 2026-12-29: «jugar contra las computadoras no siendo Kizaru»). */
-  const chiefs = [...crew, ...(spare ? [{ key: COMPU, label: tx("La computadora", "The computer") }] : [])];
-  /** El jefe de ahorita: el que escogió, el que ya lo era, él mismo o el primero. */
-  const can = (key: string | null) => (key === COMPU ? compus > 0 : crew.some((p) => p.key === key));
-  const wasKey = !was ? null : was.me ? "yo" : was.customerId === null ? COMPU : `c:${was.customerId}`;
-  const boss = !game || !isBossGame(game) ? undefined : can(chief) ? chief : can(wasKey) ? wasKey : crew[0]?.key;
+  /** Cuántos van contra los demás: uno o, si así lo escogió y son 4 o más, dos Kizarus. */
+  const count = game ? bossesIn(game, optionsOfMesa(game, options, rules.level, rules.own), total + compus) : 0;
+  /** Todos los que pueden ser el jefe: la gente y, si cabe, una computadora (dueño 2026-12-29: «jugar contra las computadoras no siendo Kizaru»); con dos Kizarus, también las dos. */
+  const chiefs = [...crew, ...[...(spare ? [{ key: COMPU, label: tx("La computadora", "The computer") }] : []), ...(count > 1 && spare > 1 ? [{ key: OTHER, label: tx("Otra computadora", "Another computer") }] : [])]];
+  const can = (key: string) => (key === COMPU ? compus > 0 : key === OTHER ? compus > 1 : crew.some((p) => p.key === key));
+  const were = room?.game === game ? (room?.seats ?? []).filter((s) => s.boss).map((s) => (s.me ? "yo" : s.customerId === null ? COMPU : `c:${s.customerId}`)) : [];
+  /** Los de ahorita: los que escogió, los que ya lo eran, él mismo o los primeros. */
+  const bosses = Array.from(new Set([...chosen, ...were.map((key, i) => (key === COMPU && were.indexOf(COMPU) < i ? OTHER : key)), ...crew.map((p) => p.key), COMPU, OTHER])).filter(can).slice(0, count);
 
   const save = async () => {
     setSaving(true);
     try {
       const ids = await Promise.all(picked.map((p) => p.customerId ?? ensurePerson(p)));
       const editing = room && room.status === "WAITING" ? room.id : null;
-      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids], ...(boss ? { boss: boss === COMPU ? COMPU : boss === "yo" ? me?.customerId : ids[picked.findIndex((p) => p.key === boss)] } : {}) })) onClose();
+      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids], ...(bosses.length ? { boss: bosses.map((key) => (key === COMPU || key === OTHER ? COMPU : key === "yo" ? me?.customerId : ids[picked.findIndex((p) => p.key === key)])) } : {}) })) onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -222,24 +225,26 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
           </Group>
         </div>
         {game && isBossGame(game) && crew.length ? (
-          <Group title={tx(`¿Quién es ${bossName(game)}?`, `Who is ${bossName(game)}?`)}>
+          <Group title={count > 1 ? tx("¿Quiénes son los dos Kizarus?", "Who are the two Kizarus?") : tx(`¿Quién es ${bossName(game)}?`, `Who is ${bossName(game)}?`)}>
             <div className="flex flex-wrap gap-2">
               {chiefs.map((p) => (
                 <Chip
                   key={p.key}
-                  active={boss === p.key}
-                  aria-pressed={boss === p.key}
+                  active={bosses.includes(p.key)}
+                  aria-pressed={bosses.includes(p.key)}
                   onClick={() => {
-                    setChief(p.key);
-                    if (p.key === COMPU && !compus) setBots(1);
+                    // Con dos, el que tocas entra y sale el segundo.
+                    setChosen([p.key, ...bosses.filter((key) => key !== p.key)]);
+                    const need = p.key === OTHER ? 2 : p.key === COMPU ? 1 : 0;
+                    if (compus < need) setBots(need);
                   }}
                 >
-                  {boss === p.key ? <Crown className="h-4 w-4" aria-hidden /> : null}
+                  {bosses.includes(p.key) ? <Crown className="h-4 w-4" aria-hidden /> : null}
                   {p.label}
                 </Chip>
               ))}
             </div>
-            <p className="text-[13px] text-oh-subtle">{tx("Va contra todos los demás, en todas las rondas.", "They play against everyone else, every round.")}</p>
+            <p className="text-[13px] text-oh-subtle">{count > 1 ? tx("Van contra los demás, en todas las rondas.", "They play against everyone else, every round.") : tx("Va contra todos los demás, en todas las rondas.", "They play against everyone else, every round.")}</p>
           </Group>
         ) : null}
         {spare ? (

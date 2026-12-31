@@ -2762,8 +2762,13 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   - **A dónde se manda** (dueño 2026-12-28: «¿cómo sé cuál dirección es la correcta?… muy visual… que ahí mismo pueda hacer lo que tenga que
     hacer… no quiero mandar ningún paquete por error»). UNA pieza, `components/shipping/guide/AddressDesk.tsx`, en el panel de la guía, Envíos J&T, Direcciones
     y «Revisar / Completar / Direcciones» de la tabla: letrero (verde = lista · ámbar = tú decides · rojo = qué falta), la dirección como en la
-    etiqueta y ahí mismo se completa (número, «¿Es Col. X?», teléfono) o se edita. Las otras direcciones: «Otro lugar» con lo distinto marcado, o
-    plegadas si es la misma casa.
+    etiqueta y ahí mismo se completa (número, «¿Es Col. X?», teléfono) o se edita.
+    - **TODAS las direcciones a la vista, también las incompletas** (dueño 2026-12-30: la buena era la de Palmstreet, le faltaba un dato y no salía; nunca
+      volver a plegarlas ni esconderlas). En verde SOLO la que se manda; abajo «Otras direcciones que tenemos» (`AddressDoctor.others`): Palmstreet TAL COMO
+      VIENE en su pedido (sin rellenarla con lo guardado: rellena quedaba igual a otra y desaparecía), la que llenó, la que escribiste, las que escribiste
+      antes, la de antes de un cambio, sus otras cuentas y a donde ya se le mandó una guía. Cada una dice qué le falta y trae «Mandar aquí» / «Corregir» o
+      «Completar y mandar aquí». Lo corregido se guarda como «La que escribiste tú» y no borra las demás: las tuyas de antes quedan en
+      `ownerAddress.antes` (máx. 4, `ownerJson` / `olderOwnerAddresses` en `merge.ts`; todo lo que escriba `ownerAddress` pasa por ahí).
     - **Una sola regla de «¿se puede mandar?»**: `lib/shipping/guideStatus.ts` (`guideStateOf`, `guideBlock`, `guideLabel`), en la tabla, los paneles, el Excel y el
       servidor. Nunca volver a escribir «completa» a mano. Filtros de la tabla: Listas · Por revisar · Les falta algo · Sin dirección (cada cliente en uno).
     - **Direcciones distintas** (`addressConflict` en `merge.ts`, `placeDiff` en `samePlace.ts`: escribirla de otra manera no cuenta): si dos llevan a

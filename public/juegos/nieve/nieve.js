@@ -39,7 +39,7 @@ const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), spin = new THREE
 /** Gira un hueso visto desde su cuerpo (se suma a la animación; va después de `update`). */
 function turn(g, bone, axis, angle) { const b = g.bones[bone]; if (!b || !angle) return; q0.identity(); for (let o = b.parent; o && o !== g.root; o = o.parent) q0.premultiply(q1.copy(o.quaternion)); spin.setFromAxisAngle(axis, angle); b.quaternion.premultiply(q1.copy(q0).invert().multiply(spin).multiply(q0)); }
 const corre = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * k; };
-const muneca = (traje, color, s) => { const g = crew.crear({ color, ropa: TRAJES[traje].ropa }); g.root.scale.setScalar(s); g.root.visible = false; g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); scene.add(g.root); return g; };
+const muneca = (ropa, color, s, traje) => { const g = crew.crear({ color, ropa: TRAJES[ropa].ropa, traje }); g.root.scale.setScalar(s); g.root.visible = false; g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); scene.add(g.root); return g; };
 
 // ---------- Estado ----------
 let room = null, sala = null, real = () => Date.now(), now = () => real(), tags = [], fichas = [], ended = false, seenPhase = "", countdown = 9, vivo = false, quieto = false;
@@ -57,7 +57,7 @@ const volteado = (v) => Boolean(v) && u === null && !ended && propio() >= 0 && v
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key; for (const d of gente) scene.remove(d.guy.root, d.rey.root, d.aro.root, d.bola); for (const id of ["tags", "marca"]) $(id).replaceChildren(); gente = []; tags = []; fichas = []; ensayo = null;
   room.seats.forEach((s, i) => {
-    const own = i === me(), c = color(i); gente.push({ i, guy: muneca("nieve", c, SIZE), rey: muneca("wapol", c, REY), aro: mundo.crearAro(c), bola: mundo.crearBola(), giro: 0, puff: 0, lejos: true, helado: 0, listo: false });
+    const own = i === me(), c = color(i); gente.push({ i, guy: muneca("nieve", c, SIZE, s.traje), rey: muneca("wapol", c, REY, s.traje), aro: mundo.crearAro(c), bola: mundo.crearBola(), giro: 0, puff: 0, lejos: true, helado: 0, listo: false });
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.insertAdjacentHTML("afterbegin", CORONA); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
     const f = el("div", { className: `ficha${own ? " me" : ""}`, innerHTML: CORONA }), n = el("span", { className: "n", innerHTML: COPO }); n.append(el("b", { textContent: "0" })); n.lastChild.style.font = "inherit"; f.append(nombre(own ? T("TÚ", "YOU") : s.name), el("i", { className: "t" }), n); f.style.setProperty("--c", c); $("marca").append(f); fichas.push(f);
   });

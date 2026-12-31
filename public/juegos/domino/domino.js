@@ -43,24 +43,24 @@ const altoAt = (v, t) => v.altos.find((a) => t >= a.at && t < a.end), falling = 
 // ---------- Retratos ----------
 const fotos = new Map();
 /** La foto del cartel: la misma Ohara chan del juego, con su color, tomada una vez. */
-function foto(color) {
-  if (fotos.has(color)) return fotos.get(color);
-  const s = new THREE.Scene(), g = crew.crear({ color }), r = stage.renderer, S = 512; s.add(new THREE.HemisphereLight(0xffffff, 0xcfc4d8, 2.5)); const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(2, 4, 6); s.add(d, g.root);
+function foto(color, traje) {
+  const k = `${color}${traje ?? ""}`; if (fotos.has(k)) return fotos.get(k);
+  const s = new THREE.Scene(), g = crew.crear({ color, traje }), r = stage.renderer, S = 512; s.add(new THREE.HemisphereLight(0xffffff, 0xcfc4d8, 2.5)); const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(2, 4, 6); s.add(d, g.root);
   g.anima("stand"); g.cara("happy", 99); for (let i = 0; i < 20; i++) g.update(0.05); g.root.rotation.y = -0.22; g.root.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(g.root, true), h = b.max.y - b.min.y, half = h * 0.37, cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 40); cam.position.set(0, b.min.y + h * 0.655, 12);
   const ratio = r.getPixelRatio(), shadow = r.shadowMap.enabled; r.setPixelRatio(1); r.setSize(S, S, false); r.shadowMap.enabled = false; r.setClearColor(0, 0); const target = new THREE.WebGLRenderTarget(S, S, { samples: 4 }); target.texture.colorSpace = THREE.SRGBColorSpace; r.setRenderTarget(target); r.clear(); r.render(s, cam);
   const px = new Uint8Array(S * S * 4); r.readRenderTargetPixels(target, 0, 0, S, S, px); r.setRenderTarget(null); target.dispose(); r.shadowMap.enabled = shadow; r.setPixelRatio(ratio);
   const c = Object.assign(document.createElement("canvas"), { width: S, height: S }), x = c.getContext("2d"), img = x.createImageData(S, S); const gam = (q) => { const f = q / 255; return 255 * (f <= 0.0031308 ? f * 12.92 : 1.055 * f ** (1 / 2.4) - 0.055); };
   for (let y = 0; y < S; y++) for (let i = 0; i < S; i++) { const a = ((S - 1 - y) * S + i) * 4, o = (y * S + i) * 4; for (let k = 0; k < 3; k++) img.data[o + k] = gam(px[a + k]); img.data[o + 3] = px[a + 3]; }
-  x.putImageData(img, 0, 0); fotos.set(color, c); return c;
+  x.putImageData(img, 0, 0); fotos.set(k, c); return c;
 }
 
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) { scene.remove(g.root); g.fila.quita(); g.bomba.quita(); } $("tags").replaceChildren(); $("cuenta").replaceChildren(); guys = []; tags = []; cuenta = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], own = i === me(), g = crew.crear({ color }), x = laneX(i); g.root.scale.setScalar(SIZE); g.root.position.set(x, 0, 0); g.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide) o.castShadow = true; }); scene.add(g.root);
-    g.color = color; g.bomba = mundo.bomba(x, color); g.fila = mundo.fila(x, mundo.cartel({ color, name: own && s.name === "@tu" ? T("TÚ", "YOU") : short(s.name), face: foto(color), bounty: `฿ ${PREMIO[s.color % 4]}` }), color);
+    const color = COLORES[s.color] ?? COLORES[0], own = i === me(), g = crew.crear({ color, traje: s.traje }), x = laneX(i); g.root.scale.setScalar(SIZE); g.root.position.set(x, 0, 0); g.root.traverse((o) => { if (o.isSkinnedMesh && o.material.side !== THREE.BackSide) o.castShadow = true; }); scene.add(g.root);
+    g.color = color; g.bomba = mundo.bomba(x, color); g.fila = mundo.fila(x, mundo.cartel({ color, name: own && s.name === "@tu" ? T("TÚ", "YOU") : short(s.name), face: foto(color, s.traje), bounty: `฿ ${PREMIO[s.color % 4]}` }), color);
     Object.assign(g, { n: 0, goal: 0, off: 0, births: [], pump: 0, vol: [], dirty: true, wait: 0, x }); guys.push(g);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
     const c = el("div", {}, nombre(own ? T("TÚ", "YOU") : s.name), el("em", { textContent: "0" })); c.style.setProperty("--c", color); $("cuenta").append(c); cuenta.push(c);

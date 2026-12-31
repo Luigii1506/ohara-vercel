@@ -40,7 +40,7 @@ export function voiceToken(now = Date.now()) {
   return `${body}.${createHmac("sha256", c.secret).update(`vivo:${body}`).digest("hex")}`;
 }
 
-export type RoomSeat = { k: string; name: string; avatar: string | null; color: number };
+export type RoomSeat = { k: string; name: string; avatar: string | null; color: number; /** Su traje propio (lib/chests/trajes.ts); los juegos lo dibujan. */ traje?: string };
 export type RoomPlace = { seat: number; place: number; score: number; /** Había entrado a la sala, pero no estuvo en la partida. */ out?: boolean };
 export type RoomState = {
   status: "waiting" | "starting" | "playing" | "done" | "cancelled";

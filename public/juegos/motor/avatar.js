@@ -7,7 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { drawFace2, straw2 } from "../cofres/chan.js";
 import { loadPiece, copyPiece, wear } from "./pieza.js";
-import { pieza, combina, TRAJES } from "./ropa.js";
+import { pieza, combina, TRAJES, SEÑALES } from "./ropa.js";
 import { CODIGO } from "./ropa-codigo.js";
 
 export const AVATAR = new URL("./ohara-avatar.glb", import.meta.url).href;
@@ -73,7 +73,9 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     g.setAttribute("color", new THREE.BufferAttribute(to, 3)); return g;
   }
 
-  function crear({ color = COLORES[0], line = true, ropa = TRAJES.luffy.ropa } = {}) {
+  function crear({ color = COLORES[0], line = true, ropa = TRAJES.luffy.ropa, traje = null } = {}) {
+    // `traje` = el de una persona (lib/chests/trajes.ts): se queda puesto aunque el juego la vista de otra cosa; encima solo van las señales del juego.
+    const suya = piezas && Object.hasOwn(TRAJES, traje ?? "") ? TRAJES[traje].ropa : null;
     const root = clone(gltf.scene), body = new THREE.Group(), bones = {}, skins = [], tinted = [], face = toon({ map: faces.open }), meshes = new Map(); body.add(root);
     let looks = faces, worn = [], extras = new Map(), suyo = null, miColor = color;
     /** Lo que en `ropa-codigo.js` es de color «jugador» lleva el suyo. */
@@ -89,7 +91,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     }
     /** Pone la ropa: las mallas se prenden/apagan, lo pintado va a la cara y los modelos aparte se pegan a su hueso. */
     async function dress(ids) {
-      const want = combina(ids), on = new Set(want); worn = want;
+      const want = suya ? [...suya, ...ids.filter((id) => SEÑALES.has(id))] : combina(ids), on = new Set(want); worn = want;
       const dye = new Map(); for (const id of want) { const p = pieza(id); if (p.malla) { on.add(p.malla); dye.set(p.malla, [p.tono === "jugador" ? miColor : p.tono, p.lunares, p.rayas, p.aros === "jugador" ? miColor : p.aros]); } }
       for (const [id, list] of meshes) for (const m of list) { m.visible = on.has(id); if (m.material.vertexColors) m.material = dye.has(id) && !m.name.endsWith("_det") ? tono(...dye.get(id)) : paint; }
       looks = facesWith(want.filter((id) => pieza(id).tipo === "dibujo"));

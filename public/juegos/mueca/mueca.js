@@ -39,7 +39,7 @@ function turn(g, bone, axis, angle) { const b = g.bones[bone]; if (!b || !angle)
 function juego(esMuestra) { const c = crearCabeza(crew, ROJO), e = mundo.espejo(esMuestra), d = { e, c, x: 0, y: -9, s: 0, vis: false, brinca: 0, antes: CERO(), ult: Array(N).fill(-9e9), mano: null }; c.root.visible = false; scene.add(c.root); return d; }
 const sprite = (map, orden) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false })); s.renderOrder = orden; s.visible = false; scene.add(s); return s; };
 const guante = () => { const s = sprite(mundo.dibujos.mano, 24); s.center.set(0.23, 0.72); return s; };
-const muneca = (color, ropa) => { const g = crew.crear({ color, ropa }); g.root.visible = false; scene.add(g.root); return g; };
+const muneca = (color, ropa, traje) => { const g = crew.crear({ color, ropa, traje }); g.root.visible = false; scene.add(g.root); return g; };
 
 // ---------- Estado ----------
 let room = null, sala = null, real = () => Date.now(), tags = [], notas = [], guia, ended = false, clave = "", quieto = false, mia = CERO(), rondaMia = "", ultimo = 0, toco = false;
@@ -54,7 +54,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const d of gente) { scene.remove(d.e, d.c.root, d.mano, d.guy.root); if (d.garra) scene.remove(d.garra); } $("tags").replaceChildren(); $("notas").replaceChildren(); tags = []; notas = []; for (const m of metes) m.remove(); metes = [];
   gente = room.seats.map((s, i) => {
-    const c = color(i), own = i === me() && !MIRA, d = Object.assign(juego(false), { i, guy: muneca(c, TRAJES.bailarina.ropa) }); d.e.color(c); d.mano = guante(); d.lista = d.c.ponte(CABEZAS[puesto].ropa);
+    const c = color(i), own = i === me() && !MIRA, d = Object.assign(juego(false), { i, guy: muneca(c, TRAJES.bailarina.ropa, s.traje) }); d.e.color(c); d.mano = guante(); d.lista = d.c.ponte(CABEZAS[puesto].ropa);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name), el("em")); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
     const n = el("div", { className: "nota", hidden: true }, el("b"), el("small")); $("notas").append(n); notas.push(n); return d;
   });

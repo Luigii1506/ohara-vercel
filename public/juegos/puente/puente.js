@@ -57,7 +57,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) { scene.remove(g.root, g.sombra, g.burbuja); } $("tags").replaceChildren(); $("avance").querySelectorAll("i").forEach((e) => e.remove()); guys = []; tags = []; puntos = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.scale.setScalar(SIZE); scene.add(g.root);
+    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, traje: s.traje }), own = i === me(); g.root.scale.setScalar(SIZE); scene.add(g.root);
     Object.assign(g, { i, sombra: sombra(), burbuja: mundo.burbuja(), off: V(), de: null, lad: 1, ronda: 0, f: -1, s: 0, t: 0, toco: true, cae: null, brinco: 0, gira: PI, aire: 0, baja: 0 }); guys.push(g);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, el("em"), nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
     const d = el("i", { className: own ? "me" : "" }); d.style.setProperty("--c", color); $("avance").append(d); puntos.push(d);

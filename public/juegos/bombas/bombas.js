@@ -48,7 +48,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root, g.pato); $("tags").replaceChildren(); $("marca").replaceChildren(); guys = []; tags = []; fichas = []; ensayo = loc = null;
   room.seats.forEach((s, i) => {
-    const color = hex(i), g = crew.crear({ color, ropa: TRAJES.alabasta.ropa }), own = i === me(); g.root.scale.setScalar(SIZE); scene.add(g.root); g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide));
+    const color = hex(i), g = crew.crear({ color, ropa: TRAJES.alabasta.ropa, traje: s.traje }), own = i === me(); g.root.scale.setScalar(SIZE); scene.add(g.root); g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide));
     g.pato = mundo.crearPato(color); g.pato.scale.setScalar(0.92); g.pato.visible = false; scene.add(g.pato); Object.assign(g, { giro: 0, visto: {}, puff: 0, lejos: true }); guys.push(g);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
     const f = el("div", { className: `ficha${own ? " me" : ""}` }, s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name), el("b", { className: "n", textContent: "0" }), el("i")); f.style.setProperty("--c", color); $("marca").append(f); fichas.push(f);

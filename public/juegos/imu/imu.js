@@ -81,7 +81,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key; const J = jefe();
   for (const g of guys) scene.remove(g.root, g.sombra); for (const id of ["tags", "marca"]) $(id).replaceChildren(); guys = []; tags = []; fichas = []; ensayo = null; $("marca").className = `m${room.seats.length - 1}`; $("tags").className = room.seats.length > 6 ? "muchos" : "";
   room.seats.forEach((s, i) => {
-    const own = i === me(), c = color(i), imu = i === J, g = muneco(crew.crear({ color: imu ? COLORES[3] : c, ropa: imu ? TRAJES.imu.ropa : TRAJES.infiltrado.ropa }), i, imu); guys.push(g); g.lista.then(() => listo(g));
+    const own = i === me(), c = color(i), imu = i === J, g = muneco(crew.crear({ color: imu ? COLORES[3] : c, ropa: imu ? TRAJES.imu.ropa : TRAJES.infiltrado.ropa, traje: s.traje }), i, imu); guys.push(g); g.lista.then(() => listo(g));
     const t = el("div", { className: `tag${own ? " me" : ""}${imu ? " imu" : ""}`, innerHTML: imu ? CORONA : "" }); t.append(nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
     const f = el("div", { className: `ficha${own ? " me" : ""}${imu ? " imu" : ""}`, innerHTML: imu ? CORONA : FANTASMA }); f.append(nombre(own ? T("TÚ", "YOU") : s.name), el("span")); f.style.setProperty("--c", c); fichas.push(f);
   }); if (fichas.length) $("marca").append(fichas[J], ...fichas.filter((_, i) => i !== J));

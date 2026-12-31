@@ -6,7 +6,7 @@
 
 export const STUDIO_HOME = "/studio/en-vivo";
 
-export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "juegos" | "berries" | "notificaciones" | "archivos" | "historial" | "muse" | "ajustes";
+export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "juegos" | "giveaway" | "berries" | "notificaciones" | "archivos" | "historial" | "muse" | "ajustes";
 
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
@@ -67,6 +67,8 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { href: "/studio/juegos/sacrificios", label: "Sacrificios" },
     ],
   },
+  // «!ficha» en el chat: fichas al azar entre quien tiene su cuenta vinculada (dueño 2026-12-30).
+  { key: "giveaway", group: "live", href: "/studio/giveaway", label: "Giveaway", hint: "Fichas al azar para quien escriba «!ficha» en el chat y tenga su cuenta vinculada" },
   { key: "muse", group: "live", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },
   {
     key: "pedidos",

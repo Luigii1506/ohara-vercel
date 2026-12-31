@@ -27,6 +27,8 @@ import { parseTransferCommand } from "@/lib/transfers/command";
 import { createChatTransfer } from "@/lib/transfers";
 import { parseDebtCommand } from "@/lib/debts/command";
 import { saveDebtFromChat } from "@/lib/debts";
+import { isGiveawayCommand } from "@/lib/giveaway/rules";
+import { enterGiveaway } from "@/lib/giveaway";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { saveBirthdaysFromChat, type BirthdayMessage } from "@/lib/customers/birthdays";
 import { registerPalmstreetPeople, type SeenPerson } from "@/lib/customers/palmstreetNames";
@@ -97,6 +99,8 @@ export type IngestResult = {
   transfers?: number;
   /** Deudas guardadas con «!debo». */
   debts?: number;
+  /** Entraron al giveaway con «!ficha». */
+  giveaway?: number;
   /** Momentos del ranking (Rey / Yonko compró o entró) que salieron en el overlay. */
   rankMoments?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
@@ -459,6 +463,26 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         } catch (error) {
           console.error("[live-stream] debt command failed:", error);
         }
+      }
+    }
+
+    // ── Procesador: «!ficha» = entra al giveaway de fichas, si hay uno abierto (lib/giveaway) ─
+    if (event.kind === "chat" && event.username && event.userId !== PALMSTREET_SELLER_ID && liveId !== LIVE_SANDBOX_LIVE_ID && isGiveawayCommand(event.text)) {
+      try {
+        const entered = await enterGiveaway(
+          {
+            identityKey: `ps:${viewerKeyOf({ userId: event.userId ?? null, username: event.username })}`,
+            username: event.username,
+            avatarUrl: clip(event.avatarUrl, 1000),
+          },
+          new Date(Math.min(event.at ?? Date.now(), Date.now()))
+        );
+        if (entered) {
+          result.giveaway = (result.giveaway ?? 0) + 1;
+          overlayTrades = true;
+        }
+      } catch (error) {
+        console.error("[live-stream] giveaway command failed:", error);
       }
     }
 

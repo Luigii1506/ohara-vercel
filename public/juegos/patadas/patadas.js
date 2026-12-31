@@ -1,4 +1,4 @@
-// «Duelo de patadas»: dibujo, cámara, los dos botones y el sonido. Las reglas (las mismas de la sala) están en patadas-reglas.js; la conexión, en ../motor/.
+// «Duelo de patadas»: dibujo, cámara, los tres botones y el sonido. Las reglas (las mismas de la sala) están en patadas-reglas.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
 //   index.html#prueba=1[&ver=1][&solo=1][&d=2][&meta=5][&yo=2][&ya=1][&lado=1][&lag=120]   en este aparato, sin guardar nada, contra una que juega sola
@@ -81,7 +81,7 @@ function waiting() {
   const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: T("Entra a oharatcg.com​/juegos", "Go to oharatcg.com​/juegos") })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Practica: BRINCA y, en el aire, PATEA. Mientras más alto, más lejos llegas.", "Practice: JUMP and, in the air, KICK. The higher you are, the farther you go.") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: "" , id: "paso" })] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [], v = room.view;
@@ -109,26 +109,46 @@ function estado(m) {
 }
 function phase(v) {
   if (v.phase === "ronda" || v.phase === "intro") { mios = []; num = 0; vistos.clear(); fuera(); reloj("VS"); mundo.limpia(); } marcador(v, v.phase === "punto" ? v.vs.won : -1);
-  if (v.phase !== "juego") { mios = []; quitaLider(); } if (v.phase !== "intro") letrero(null); $("top").hidden = v.phase === "intro"; $("mandos").hidden = !juego() || !(v.phase === "ronda" || v.phase === "juego"); boton(null);
+  if (v.phase !== "juego") { mios = []; quitaLider(); } if (v.phase !== "intro") letrero(null); $("top").hidden = v.phase === "intro"; $("mandos").hidden = !juego() || !(v.phase === "ronda" || v.phase === "juego"); $("mandos").classList.remove("lec"); document.body.classList.remove("lec"); if (v.phase !== "ronda" && v.phase !== "juego") todos(); boton(null);
   audio.musica(v.phase === "juego" ? "duelo" : v.phase === "punto" ? "nada" : "plaza"); audio.volumen({ intro: 0.42, ronda: 0.26, juego: 0.3, punto: 0.2 }[v.phase] ?? 0.2); audio.apura(0);
   if (v.phase === "over") { ended = true; setTimeout(podium, 200); }
 }
 
-// ---------- Los dos botones ----------
-/** El de la patada dice lo que va a hacer: en el piso, ATRÁS · en el aire, ¡PATEA! */
-let botonK = ""; function boton(p, t) { const key = !p ? "" : p.e === "piso" || p.e === "cae" ? "atras" : R.puede(p, t) ? "ya" : ""; if (key === botonK) return; botonK = key; const g = $("patada"); g.classList.toggle("atras", key === "atras"); g.classList.toggle("ya", key === "ya"); g.lastElementChild.textContent = key === "atras" ? T("ATRÁS", "BACK") : key === "ya" ? T("¡PATEA!", "KICK!") : T("PATADA", "KICK"); }
-function toco(a, e) {
-  const b = $(a === "p" ? "patada" : "brinca"); b.classList.add("dale"); setTimeout(() => b.classList.remove("dale"), 110); const pc = performance.now(), hace = e?.timeStamp > pc - 200 && e.timeStamp <= pc ? pc - e.timeStamp : 0, t = Math.round(now() - hace);
+// ---------- Los tres botones ----------
+// ATRÁS (mantén) · BRINCA (toca) · PATADA (en el aire). Uno para cada cosa: con patada y atrás juntos, huir rápido acababa en patadas hacia el rival (dueño 2026-12-31).
+const BOTON = { r: "atras", b: "brinca", p: "patada" };
+/** Hacia dónde queda "atrás" ahorita: 1 = a la derecha, −1 = a la izquierda (se voltea si se cruzan). */
+let huye = -1; const voltea = (p, o) => { const h = o && o.x !== p.x ? (o.x > p.x ? -1 : 1) : -p.f; if (h === huye && voltea.ya) return; huye = h; voltea.ya = true; $("atras").style.setProperty("--ve", -h); if (document.body.classList.contains("teclas")) { $("atras").dataset.k = h < 0 ? "←" : "→"; $("patada").dataset.k = h < 0 ? "→" : "←"; $("brinca").dataset.k = "↑"; } };
+/** Se prende lo que sirve en este momento: en el piso ATRÁS y BRINCA; en el aire, PATADA. `p` null = todos normales. */
+let botonK = ""; function boton(p, t, o) {
+  if (p) voltea(p, o); const piso = p && (p.e === "piso" || p.e === "cae"), ya = Boolean(p) && !piso && R.puede(p, t), key = !p ? "" : `${piso ? "piso" : "aire"}${ya}`; if (key === botonK) return; botonK = key; if (!piso) $("brinca").classList.remove("primero");
+  $("patada").classList.toggle("ya", ya); $("patada").classList.toggle("no", Boolean(p) && !ya); $("patada").children[1].textContent = ya ? T("¡PATEA!", "KICK!") : T("PATADA", "KICK"); for (const id of ["atras", "brinca"]) $(id).classList.toggle("no", Boolean(p) && !piso);
+}
+/** Tocó PATADA en el piso: en vez de explicarle, BRINCA brilla. (Espera tantito, por si tocó los dos casi a la vez.) */
+function primero() { clearTimeout(primero.t); primero.t = setTimeout(() => { if (!/^piso/.test(botonK) || $("mandos").hidden) return; const b = $("brinca"); b.classList.remove("primero"); void b.offsetWidth; b.classList.add("primero"); setTimeout(() => b.classList.remove("primero"), 980); }, 190); }
+/** Lo que está apretado: dedo o tecla → botón. Mientras ATRÁS siga apretado, cada que caes sale otro brinquito para atrás. */
+const dedos = new Map(), aprieta = (a) => [...dedos.values()].includes(a), pinta = () => $("atras").classList.toggle("dale", aprieta("r"));
+function toco(a, e, solo = false) {
+  if (!solo && a !== "r") { const b = $(BOTON[a]); b.classList.add("dale"); setTimeout(() => b.classList.remove("dale"), 110); } if (a === "p") primero(); const pc = performance.now(), hace = e?.timeStamp > pc - 200 && e.timeStamp <= pc ? pc - e.timeStamp : 0, t = Math.round(now() - hace);
   if (room && !playing() && juego()) { saco?.q.push({ i: me(), a, t: Math.max(t, saco.b.t + 1) }); return; }
   if (!playing() || room.view.phase !== "juego" || !juego() || ended || paused() || est(t)?.fin) return;
-  const x = { n: ++num, a, t }; mios.push(x); sala.jugada({ r: room.view.round, n: x.n, a, t }); navigator.vibrate?.(a === "p" ? 12 : 8);
+  const x = { n: ++num, a, t }; mios.push(x); sala.jugada({ r: room.view.round, n: x.n, a, t }); if (!solo) navigator.vibrate?.(a === "p" ? 12 : 8);
 }
-for (const [id, a] of [["brinca", "b"], ["patada", "p"]]) $(id).addEventListener("pointerdown", (e) => { e.preventDefault(); audio.abrir(); toco(a, e); });
-// Toda la pantalla cuenta: a la izquierda BRINCA, a la derecha PATADA
-$("c").addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button) return; e.preventDefault(); audio.abrir(); if (!$("mandos").hidden) toco(e.clientX > innerWidth * 0.5 ? "p" : "b", e); });
-const TECLAS = { Space: "b", ArrowLeft: "b", ArrowUp: "b", KeyA: "b", KeyW: "b", ArrowRight: "p", ArrowDown: "p", KeyD: "p", KeyS: "p", KeyJ: "p", KeyK: "p", Enter: "p" };
-addEventListener("keydown", (e) => { const a = TECLAS[e.code]; if (!a || e.repeat || $("mandos").hidden) return; e.preventDefault(); audio.abrir(); toco(a, e); });
-if (matchMedia("(hover:hover) and (pointer:fine)").matches) { document.body.classList.add("teclas"); $("brinca").dataset.k = "←"; $("patada").dataset.k = "→"; }
+/** En cada cuadro, con ATRÁS apretado: si ya estás en el piso, otro brinquito. */
+const sigue = (p) => { if (p?.e === "piso" && !p.d && aprieta("r")) toco("r", null, true); };
+const pon = (id, a, e) => { if (dedos.get(id) === a) return; dedos.set(id, a); pinta(); toco(a, e); }, suelta = (id) => { if (dedos.delete(id)) pinta(); }, todos = () => { dedos.clear(); pinta(); };
+/** El botón más cercano a donde tocó: toda la pantalla cuenta. */
+const cual = (x, y) => { let a = "b", d = Infinity; for (const k of ["r", "b", "p"]) { const c = $(BOTON[k]).getBoundingClientRect(), q = Math.hypot(Math.max(c.left - x, 0, x - c.right), Math.max(c.top - y, 0, y - c.bottom)); if (q < d) { d = q; a = k; } } return a; };
+const abajo = (e) => { if ((e.pointerType === "mouse" && e.button) || $("mandos").hidden || $("mandos").classList.contains("lec")) return; e.preventDefault(); audio.abrir(); try { $("c").setPointerCapture(e.pointerId); } catch {} pon(e.pointerId, cual(e.clientX, e.clientY), e); };
+$("c").addEventListener("pointerdown", abajo); $("mandos").addEventListener("pointerdown", abajo);
+// Sin levantar el pulgar se puede pasar de ATRÁS a BRINCA y al revés
+addEventListener("pointermove", (e) => { const a = dedos.get(e.pointerId); if (!a || a === "p" || $("mandos").hidden) return; const c = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("#atras,#brinca"), b = c && (c.id === "atras" ? "r" : "b"); if (b && b !== a) pon(e.pointerId, b, e); });
+for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => suelta(e.pointerId)); addEventListener("blur", todos); document.addEventListener("visibilitychange", () => document.hidden && todos());
+// Con teclado: la flecha hacia tu rival patea y la contraria te aleja; arriba o Espacio brinca
+const TECLAS = { Space: "b", ArrowUp: "b", KeyW: "b", ArrowDown: "p", KeyS: "p", KeyJ: "p", KeyK: "p", Enter: "p", ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
+addEventListener("keydown", (e) => { let a = TECLAS[e.code]; if (!a || $("mandos").hidden || $("mandos").classList.contains("lec")) return; e.preventDefault(); if (e.repeat) return; if (typeof a === "number") a = a === huye ? "r" : "p"; audio.abrir(); pon(e.code, a, e); });
+addEventListener("keyup", (e) => suelta(e.code));
+if (matchMedia("(hover:hover) and (pointer:fine)").matches) document.body.classList.add("teclas");
 /** Si se fue la señal un momento, lo que toqué se vuelve a mandar en orden (la sala no cuenta dos veces el mismo número). */
 setInterval(() => { if (mios.length && !DEMO && playing() && !paused() && now() - mios[0].t > 140) for (const x of mios) sala.jugada({ r: room.view.round, n: x.n, a: x.a, t: x.t }); }, 150);
 
@@ -198,10 +218,18 @@ function raya(b, quedan) {
 // ---------- Practicar mientras llegan los demás ----------
 let saco = null;
 function practica(h, dt) {
-  if (!saco) { saco = { b: R.empieza(h, 1), q: [], bot: crearBot({ level: 1, brinca: 1900, ve: 600, tino: 0.3 }), id: `saco${Math.round(h)}` }; vistos.clear(); for (const d of duelo) d.px = null; } const s = saco, otro = 1 - me(), a = s.bot.piensa(s.b, otro, h); if (a && s.fin === undefined) s.q.push({ i: otro, a, t: h });
+  if (!saco) { saco = { b: R.empieza(h, 1), q: [], bot: leccion < PASOS.length ? { piensa: () => null } : crearBot({ level: 1, brinca: 1900, ve: 600, tino: 0.3 }), id: `saco${Math.round(h)}` }; vistos.clear(); for (const d of duelo) d.px = null; } const s = saco, otro = 1 - me(), a = s.bot.piensa(s.b, otro, h); if (a && s.fin === undefined) s.q.push({ i: otro, a, t: h });
   if (s.fin === undefined) { s.b = R.cuenta(s.b, s.q.sort((x, y) => x.t - y.t), h); s.q = []; s.b.lim = h + 60_000; dibuja(s.b, h, dt, R.NIVEL[1], { clave: s.id }); if (s.b.fin) { s.fin = h; const f = s.b.fin; pum(V(f.x, f.y, 0.3), { cara: f.cara, mio: yo(f.pierde), cisne: f.pierde === 0 }); pop(() => a1.set(f.x, f.y + 1.7, 0), "sena punto", yo(f.pierde) ? T("¡Te dio!", "Got you!") : T("¡Le diste!", "You got it!"), 900); } }
   else { const u = h - s.fin; dibuja(s.b, s.b.fin.t, dt, R.NIVEL[1], { clave: s.id }); if (u > 240) sacaVolando(duelo[s.b.fin.pierde], s.b, u - 240, dt); if (u > 1700) { saco = null; destello(0.5, 240, "#fff3cf"); return; } }
-  pelea(5); boton(s.b.p[me()], h); $("mandos").classList.add("va");
+  pelea(5); if (s.fin === undefined) sigue(s.b.p[me()]); boton(s.b.p[me()], h, s.b.p[otro]); $("mandos").classList.add("va"); clase(s.b);
+}
+
+/** La práctica, un botón a la vez: brilla el que sigue y, al hacerlo, pasa al otro. */
+let leccion = 0, brillo = 0; const PASOS = [["b", "brinca", "Toca BRINCA", "Tap JUMP"], ["p", "patea", "Brinca y, en el aire, toca PATADA", "Jump and, in the air, tap KICK"], ["r", "atras", "Mantén ATRÁS para alejarte", "Hold BACK to get away"]];
+function clase(b) {
+  const p = PASOS[leccion]; if (p && b.ev.some((x) => x.i === me() && x.k === p[1] && x.n > (clase.n?.b === saco?.id ? clase.n.n : 0))) { leccion++; audio.efecto("ficha"); clase.n = { b: saco?.id, n: b.n }; brillo = 0; }
+  const q = PASOS[leccion], e = $("paso"), text = q ? `${leccion + 1} ${T("de", "of")} ${PASOS.length} · ${T(q[2], q[3])}` : T("¡Eso es todo! Mientras más alto patees, más lejos llegas.", "That's it! The higher you kick from, the farther you go."); if (e && e.textContent !== text) e.textContent = text;
+  if (!q || performance.now() < brillo) return; brillo = performance.now() + 1500; const c = $(leccion === 1 && /^piso/.test(botonK) ? "brinca" : BOTON[q[0]]); c.classList.remove("primero"); void c.offsetWidth; c.classList.add("primero"); setTimeout(() => c.classList.remove("primero"), 980);
 }
 
 // ---------- Tomas ----------
@@ -238,22 +266,24 @@ function intro(v, t, ms, dt) {
     const z = suave(h / cara), va = tramo(h, 180, 380); toma("cara", { at: [0, 1.1, 0], yaw: mix(-0.16, 0, z), tilt: 0.04, dist: 12, w: mix(4.4, 7, k) * mix(1.06, 0.94, z), h: mix(3.3, 3, k) }, 30); for (const d of duelo) { d.x = d.lado * mix(1.5, 1.22, va); d.gx = d.f * (PI / 2 - 0.5); d.g.cara("cat", 0.3); d.rx = -0.3 * va; d.q.cab = 0.2; d.y = 0; estira(d, d.lado * 0.17 + Math.sin(ms / 11 + d.i) * 0.012 * va, 1.0, va > 0.1 ? 1 : 0); }
     letrero(h > 350 && h < cara - 200 ? "vs" : null, () => { const f = el("div", { id: "vs" }, ...[0, 1].map((i) => { const q = el("div", { className: "n" }, nombre(room.seats[i].name)); q.style.setProperty("--c", duelo[i].color); return q; })); f.insertBefore(el("div", { className: "v", textContent: "VS" }), f.lastChild); return f; }); if (pasa("vs", h, 350)) { audio.efecto("vs"); audio.efecto("choque"); destello(0.6, 260); shake = 0.9; mundo.grita(1); mundo.dibujo("choque", V(0, 1, 0.4), { de: 0.8, a: 2.8, vida: 0.3, detras: false }); } if (h > 380 && ms > (intro.r ?? 0)) { intro.r = ms + 100; mundo.dibujo("brillo", V((Math.random() - 0.5) * 0.3, 1 + (Math.random() - 0.5) * 0.4, 0.4), { de: 0.2, a: 0.9 + Math.random() * 0.8, vida: 0.16, color: Math.random() < 0.5 ? "#ffd23a" : "#ffffff", detras: false }); } return;
   }
-  h -= cara; letrero(null); // Una jugada de muestra, hecha con las reglas de verdad: brinca y patea; atrás, y el que falló queda vendido
-  const dos = h >= DOS, u = h - (dos ? DOS : 0), n = dos ? 1 : 0; if (!saca) saca = [R.LADO, 1.6].map((l) => R.empieza(0, 1, l)); const b = R.cuenta(saca[n], MUESTRA[n], u); if (pasa(`mm${n}`, u, 0)) { vistos.clear(); if (dos) destello(0.8, 300, "#fff3cf"); }
-  const f = b.fin; dibuja(b, f ? f.t : u, dt, R.NIVEL[1], { clave: `m${n}`, muda: true }); if (f && u > f.t) { if (pasa(`mp${n}`, u, f.t)) pum(V(f.x, f.y, 0.3), { cara: f.cara }); if (u > f.t + 200) { sacaVolando(duelo[f.pierde], b, u - f.t - 200, dt, ms); const w = duelo[1 - f.pierde]; base(w, b.p[w.i].f); w.x = b.p[w.i].x; festeja(w, ms); } } pelea(u < 60 ? 40 : 5);
-  if (pasa("m1", h, 60)) big(T("BRINCA…", "JUMP…"), 0.95, "abajo"); if (pasa("m2", h, 1000)) big(T("…y en el aire, ¡PATEA!", "…and in the air, KICK!"), 1.7, "abajo largo"); if (pasa("m3", h, DOS + 120)) big(T("En el piso, PATADA te hace para atrás", "On the ground, KICK hops you back"), 1.75, "abajo largo"); if (pasa("m4", h, DOS + 2000)) big(T("¡Quien falla queda vendido!", "Miss and you're wide open!"), 2, "abajo largo");
+  h -= cara; letrero(null); // Una jugada de muestra, hecha con las reglas de verdad y con TUS botones apretándose solos: brinca y patea; ATRÁS apretado, y el que falló queda vendido
+  const dos = h >= DOS, u = h - (dos ? DOS : 0), n = dos ? 1 : 0; const jug = juego(), tu = jug && me() === 1 ? 1 : 0; if (!saca) saca = [R.LADO, 1.9].map((l) => R.empieza(0, 1, l)); const b = R.cuenta(saca[n], tu ? MUESTRA[n].map((x) => ({ ...x, i: 1 - x.i })) : MUESTRA[n], u); if (pasa(`mm${n}`, u, 0)) { vistos.clear(); if (dos) destello(0.8, 300, "#fff3cf"); }
+  const f = b.fin; dibuja(b, f ? f.t : u, dt, R.NIVEL[1], { clave: `m${n}`, muda: true }); if (f && u > f.t) { if (pasa(`mp${n}`, u, f.t)) pum(V(f.x, f.y, 0.3), { cara: f.cara }); if (u > f.t + 200) { sacaVolando(duelo[f.pierde], b, u - f.t - 200, dt, ms); const w = duelo[1 - f.pierde]; base(w, b.p[w.i].f); w.x = b.p[w.i].x; festeja(w, ms); } } if (jug) { $("cine").classList.remove("on"); document.body.classList.add("lec"); $("mandos").hidden = false; $("mandos").classList.add("lec"); boton(f ? null : b.p[tu], u, b.p[1 - tu]); for (const [a, de, hasta] of [["r"], ["b"], ["p"]].map(([a]) => [a, ...(DEDO[n].find((x) => x[0] === a && u >= x[1] && u < x[2]) ?? []).slice(1)])) $(BOTON[a]).classList.toggle("dale", de !== undefined && u < hasta); } pelea(u < 60 ? 40 : 5);
+  if (pasa("m1", h, 60)) big(T("Toca BRINCA…", "Tap JUMP…"), 0.95, "abajo"); if (pasa("m2", h, 1000)) big(T("…y en el aire, PATADA", "…and in the air, KICK"), 1.7, "abajo largo"); if (pasa("m3", h, DOS + 120)) big(T("Mantén ATRÁS y te alejas", "Hold BACK to get away"), 2.2, "abajo largo"); if (pasa("m4", h, DOS + 2420)) big(T("¡Falló! Ahora tú", "They missed! Your turn"), 1.9, "abajo largo");
 }
-let saca = null; const DOS = 4000, MUESTRA = [[[0, "b", 450], [0, "p", 1010], [0, "b", 1800], [0, "p", 2300]], [[1, "b", 900], [1, "p", 1250], [0, "p", 1100], [0, "b", 1950], [0, "p", 2250]]].map((q) => q.map(([i, a, t]) => ({ i, a, t })).sort((x, y) => x.t - y.t));
+/** Qué botón se ve apretado en cada jugada: [botón, desde, hasta]. */
+const DEDO = [[["b", 400, 640], ["p", 960, 1240], ["b", 1750, 1990], ["p", 2250, 2530]], [["r", 720, 2050], ["b", 2650, 2890], ["p", 2990, 3300]]];
+let saca = null; const DOS = 4000, MUESTRA = [[[0, "b", 450], [0, "p", 1010], [0, "b", 1800], [0, "p", 2300]], [[1, "b", 600], [1, "p", 950], [1, "b", 1650], [1, "p", 2050], [0, "r", 780], [0, "r", 1370], [0, "b", 2700], [0, "p", 3040]]].map((q) => q.map(([i, a, t]) => ({ i, a, t })).sort((x, y) => x.t - y.t));
 
 function ronda(v, t, ms, dt) {
   $("cine").classList.remove("on"); say(""); if (pasa("limpia", t, 0)) { destello(v.round === 1 ? 1 : 0.6, 360, "#fff3cf"); mundo.limpia(); for (const d of duelo) { d.g.cara("open"); d.primera = true; } } vivi.anima("idle"); for (const d of duelo) { base(d); d.x = d.lado * (v.juntos ? R.JUNTOS : R.LADO); d.px = null; d.ex = d.ey = 0; guardia(d, ms); } pelea(t < 60 ? 40 : 6);
-  const punto = v.players.some((p) => p.w === v.meta - 1), todos = v.players.every((p) => p.w === v.meta - 1); $("mandos").classList.add("va"); reloj(String(R.LIMITE / 1000)); boton({ e: "piso" }, 0);
+  const punto = v.players.some((p) => p.w === v.meta - 1), todos = v.players.every((p) => p.w === v.meta - 1); $("mandos").classList.add("va"); reloj(String(R.LIMITE / 1000)); if (juego()) boton({ e: "piso", x: duelo[me()].x, f: duelo[me()].f }, 0, duelo[1 - me()]);
   if (pasa("r", t, 140)) { audio.efecto("ronda"); mundo.grita(0.7); big(todos ? T("¡Punto final!", "Final point!") : v.juntos ? T("¡Más cerca!", "Closer!") : punto ? T("¡Punto para ganar!", "Match point!") : T(`Ronda ${v.round}`, `Round ${v.round}`), v.round === 1 ? 2.2 : 1.45, "arriba", v.round === 1 ? T(`A ${v.meta} puntos. Si se acaba el tiempo, gana quien esté más cerca de la raya`, `First to ${v.meta}. If time runs out, whoever is closer to the line wins`) : ""); }
 }
 function partida(v, t, ms, dt) {
   $("cine").classList.remove("on"); $("mandos").classList.add("va"); const h = now(), N = R.NIVEL[v.level], b = est(h), f = b.fin; if (pasa("ya", t, 0)) { audio.efecto("ya"); big(T("¡YA!", "GO!"), 0.6, "arriba"); }
   const quedan = Math.max(0, Math.ceil((b.lim - h) / 1000)); reloj(String(quedan), "", quedan <= 5 ? "prisa" : ""); if (quedan <= 5 && quedan > 0 && !f && pasa(`tic${quedan}`, t, 0)) audio.efecto("tic", quedan <= 3 ? 1 : 0); if (quedan === 5 && !f && pasa("cerca", t, 0)) { audio.efecto("raya"); big(T("¡Acércate a la raya!", "Get close to the line!"), 1.2, "arriba largo"); } audio.apura(clamp((9 - quedan) / 7)); vivi.anima(quedan <= 5 ? "cheer" : "idle");
-  if (juego()) boton(f ? null : b.p[me()], h); raya(b, quedan);
+  if (juego()) { if (!f) sigue(b.p[me()]); boton(f ? null : b.p[me()], h, b.p[1 - me()]); } raya(b, quedan);
   if (f && f.como === "patada" && h > f.t + tarda(f.pierde)) return remate(b, h - f.t - tarda(f.pierde), ms, dt, N); dibuja(b, h, dt, N); pelea(6);
 }
 /** La patada que da el punto: todo se detiene un momento con el pie en la cara. */

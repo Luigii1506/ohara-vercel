@@ -1195,15 +1195,18 @@ Usopp** presenta. Entrada de 21.7 s: el barco, Usopp, cada quien cae al ring, fr
 reino gritando, **Ohara chan de Sanji** (lugar 1) contra **Ohara chan de Mr. 2** (lugar 2); **Ohara chan de Vivi** presenta desde su balcón, con Karoo. Entrada de ~22 s: la ciudad, Vivi, cada quien llega de una patada,
 frente a frente y dos jugadas de muestra.
 
-- **Dos botones: Brinca** (azul; ← o Espacio) y **Patada** (roja; →); también tocar media pantalla. En el aire, la patada sale en picada hacia el otro; en el piso, te hace para atrás (el botón lo dice: «ATRÁS» / «¡PATEA!»).
-  Mientras más alto, más lejos llegas.
+- **Tres botones, uno para cada cosa** (dueño 2026-12-31: con dos, como en *Divekick*, patada y atrás eran el mismo y quien quería huir rápido acababa pateando hacia el rival; no volver a juntarlos): **ATRÁS** (mantener = un brinquito tras otro
+  para alejarte), **BRINCA** (tocar) y **PATADA** (solo en el aire; en picada hacia el otro, mientras más alto más lejos; en el piso no hace nada). ATRÁS y BRINCA van en el mismo pulgar, a la izquierda, y se puede pasar de uno a otro sin levantarlo;
+  PATADA a la derecha. Desde el brinquito para atrás también se puede patear. Teclado: arriba o Espacio brinca, la flecha hacia el rival patea y la contraria aleja.
+- **Se entiende sin explicar** («que quede muy claro»): cada botón trae su dibujo y una palabra (mantén · toca · en el aire), se prende solo cuando sirve y la flecha de ATRÁS siempre apunta a donde te vas a mover. Tocar PATADA en el piso hace brillar
+  BRINCA. En la entrada se ven TUS botones apretándose mientras tu personaje hace la jugada (`DEDO`, `lec`), y en la espera la práctica va de uno en uno (`PASOS`).
 - **Un solo golpe es un punto.** Quien falla cae agachado un momento (`NIVEL.cae`) y ahí está vendido. Si los pies chocan (`CHOCAN`), rebotan los dos; si se pegan a la vez, gana el punto quien iba más arriba.
 - **15 segundos por ronda** (`LIMITE`); si se acaban, el punto es de quien esté más cerca de **la raya** de en medio (se dice en metros). Los últimos 5 s la raya se prende del color de quien va ganando. Iguales = se repite más juntos; si
   tampoco, o nadie tocó nada, lo decide la moneda de Vivi, una vez cada quien. Así esperar no sirve (simulado: quien solo espera gana 0 %, a lo loco máx. 8 %).
 - **Sencillo, a propósito**: sin poderes, sin cargar la patada y sin nada al azar.
 - Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido va todo), **con cuántos puntos se gana** (`options.patadas.meta` 3 · 5 · 7, por defecto 5; `MesaOwn.meta`, el mismo campo que La bandera) y «¿Cómo se ve?» (`lado`: acostado en el teléfono,
   prendido). Berries 50 / 25. Sin Kamikaze. A 5, sin la entrada: como minuto y medio.
-- El teléfono manda `{ r, n, a: "b" | "p", t }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, en pasitos de 10 ms; la sala cierra `GRACIA` 320 ms atrás. Lo tuyo se ve al instante; la patada que le das al otro se enseña 120 ms
+- El teléfono manda `{ r, n, a: "b" | "p" | "r", t }` (con ATRÁS apretado, otro `r` cada que caes: `sigue`) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, en pasitos de 10 ms; la sala cierra `GRACIA` 320 ms atrás. Lo tuyo se ve al instante; la patada que le das al otro se enseña 120 ms
   después (`DUDA`), por si se quitó y viene en camino.
 - La última patada: quien pierde vuela hasta la casa de enfrente y deja su hoyo en la pared; por fin llueve en Alabasta y sale el arcoíris.
 - `patadas-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-patadas.mjs [--sim]`) · `patadas.js` = director, poses, cámara, podio · `mundo.js` = plaza, público, la pata que se estira, golpes, lluvia, todo en código · `patadas-bot.js` ·

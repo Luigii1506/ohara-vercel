@@ -330,7 +330,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   patadas: {
     name: { es: "Duelo de patadas", en: "Kick Duel" },
-    hint: { es: "Sanji contra Mr. 2 en Alabasta. Brinca y, en el aire, patea: sales disparado en picada. Un solo golpe ya es un punto, así que fíjate bien cuándo.", en: "Sanji vs. Mr. 2 in Alabasta. Jump and, in the air, kick: you dive straight at your rival. One hit is already a point, so pick your moment." },
+    hint: { es: "Sanji contra Mr. 2 en Alabasta. Brinca y, en el aire, patea: sales disparado en picada. Mantén ATRÁS para alejarte. Un solo golpe ya es un punto, así que fíjate bien cuándo.", en: "Sanji vs. Mr. 2 in Alabasta. Jump and, in the air, kick: you dive straight at your rival. Hold BACK to get away. One hit is already a point, so pick your moment." },
     goal: { es: "Es un 1 contra 1. Cada patada que conecta es un punto. Si se acaba el tiempo, se lo lleva quien esté más cerca de la raya de en medio.", en: "It's one on one. Every kick that lands is a point. If time runs out, it goes to whoever is closer to the center line." },
     cover: "/juegos/patadas/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "punto" : "puntos"}`, en: `${n} ${n === 1 ? "point" : "points"}` }),

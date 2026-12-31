@@ -58,7 +58,7 @@ export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBo
 }
 export const gameName = (game: GameKey) => GAMES[game].name.es;
 
-/** Con 3 o 4 personas hay varias formas de armar las parejas; con 2, cada quien es un equipo. */
+/** Con 3 personas o más hay varias formas de armar los equipos; con 2, cada quien es un equipo. */
 export const canSwap = (s: Spot) => isTeamGame(s.game) && s.kind !== "next" && s.people.length > 2;
 
 /**

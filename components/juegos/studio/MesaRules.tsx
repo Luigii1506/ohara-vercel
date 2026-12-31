@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { MALDADES, MAX_BERRIES, QUIETOS, TREN_MODES, berryLabels, countsOf, hasKamikaze, hasLado, hasMaldad, hasQuietos, isTableGame, isTeamGame, kamikazeSeconds, ladoText, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { GAMES, MALDADES, MAX_BERRIES, QUIETOS, TREN_MODES, berryLabels, countsOf, hasKamikaze, hasLado, hasMaldad, hasQuietos, isTableGame, isTeamGame, kamikazeSeconds, ladoText, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -120,7 +120,7 @@ export function PrizeField({ game, prizes, busy, onAdd, onDrop }: { game: GameKe
   const teams = isTeamGame(game);
   return (
     <Group label={teams ? "Premio al equipo ganador" : isTableGame(game) ? "Premio al 1.er lugar" : "Premio"}>
-      {teams ? <p className="text-xs text-st-subtle">Ganan 2: pon 2 premios, uno para cada quien.</p> : null}
+      {teams ? <p className="text-xs text-st-subtle">{(GAMES[game].table?.max ?? 0) > 4 ? "Ganan todos los del equipo: pon un premio para cada quien." : "Ganan 2: pon 2 premios, uno para cada quien."}</p> : null}
       {prizes.map((p) => (
         <div key={p.id} className="flex items-center gap-3">
           <PrizeThumb src={p.image} />

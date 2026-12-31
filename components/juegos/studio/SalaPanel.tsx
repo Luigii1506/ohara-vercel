@@ -22,7 +22,7 @@ import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioAlerts, StudioBadge, StudioBanner, StudioButton, StudioCard, StudioIconButton } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { GAMES, SALA_URL, TEAMS, bossName, isBossGame, isTableGame, isTeamGame, seatColor } from "@/lib/chests/rules";
+import { GAMES, SALA_URL, TEAMS, bossName, isBossGame, isTableGame, isTeamGame, mixText, seatColor } from "@/lib/chests/rules";
 import type { MesaView, SalaBoard, Turn } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -290,6 +290,8 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
   const mesa = isTableGame(table.game);
   const min = game.table?.min ?? 1;
   const teams = isTeamGame(table.game);
+  /** Cada equipo junto. */
+  const seats = teams ? [...table.seats].sort((a, b) => (a.team ?? 0) - (b.team ?? 0)) : table.seats;
   const me = hostSeat(table);
   /** Tiene su juego abierto aquí. */
   const inside = mine.game?.id === table.id;
@@ -309,8 +311,10 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             : `${names(late)} se salió: puedes empezar o quitarlo.`
           : late.length
             ? `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
-            : teams && ready < 4
-              ? "Si empiezas así, la computadora completa las parejas."
+            : teams && (ready % 2 || (ready < 4 && game.table?.max === 4))
+              ? game.table?.max === 4
+                ? "Si empiezas así, la computadora completa las parejas."
+                : "Son número impar: la computadora completa el equipo que tiene uno menos."
               : isBossGame(table.game) && !playing
                 ? table.seats.filter((s) => s.boss).length > 1
                   ? "Son dos Kizarus: toca la corona de quien quieras y entra en lugar del segundo."
@@ -337,9 +341,9 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
       <div className="flex flex-col gap-3 p-4">
         {table.error ? <StudioBanner tone="danger">{table.error}</StudioBanner> : null}
         <ul className="flex flex-col gap-1">
-          {table.seats.map((seat, i) => (
+          {seats.map((seat, i) => (
             <Fragment key={seat.customerId ?? seat.color}>
-            {seat.team !== null && seat.team !== table.seats[i - 1]?.team ? <li className={cn("px-1 text-xs font-medium text-st-subtle", i > 0 && "pt-1.5")}>{TEAMS[seat.team].name.es}</li> : null}
+            {seat.team !== null && seat.team !== seats[i - 1]?.team ? <li className={cn("px-1 text-xs font-medium text-st-subtle", i > 0 && "pt-1.5")}>{TEAMS[seat.team].name.es}</li> : null}
             <SeatRow game={table.game} seat={seat} spot={spot} color={mesa ? seatColor(seat) : null} busy={busy} onPerson={onPerson} onKick={() => spot && seat.customerId !== null && void moves(sala).kick({ customerId: seat.customerId, name: seat.name, fixed: seat.fixed }, spot)} onBoss={() => spot && seat.customerId !== null && void moves(sala).boss({ customerId: seat.customerId, name: seat.name }, spot)}>
               {playing ? (
                 <span className={cn("shrink-0 text-xs", seat.ready || (seat.host && !mesa) ? "text-st-subtle" : "text-st-warn-ink")}>{seat.ready || (seat.host && !mesa) ? (mesa ? "En juego" : score(table.game, seat.score)) : seat.host ? "Te saliste" : "Se salió"}</span>
@@ -419,7 +423,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             : null}
           {spot && canSwap(spot) ? (
             <StudioButton size="sm" disabled={busy} onClick={() => void moves(sala).swap(spot)}>
-              <Shuffle className="h-3.5 w-3.5" /> Cambiar parejas
+              <Shuffle className="h-3.5 w-3.5" /> {mixText(spot.game).es}
             </StudioButton>
           ) : null}
           {table.watch ? (

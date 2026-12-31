@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -782,6 +782,28 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Cada corte lo gana</b> la pareja que quedó más cerca de 50 y 50. <b className="font-semibold text-st-text">Si van iguales después de los 3:</b> una carne más. <b className="font-semibold text-st-text">Las parejas:</b> los lugares 1 y 2 son el equipo rojo y el 3 y 4 el azul; en la Sala, «Cambiar parejas» las arma de otra forma. <b className="font-semibold text-st-text">Si son menos de 4,</b> la computadora completa; también ayuda a quien se salga. <b className="font-semibold text-st-text">Ganan los dos:</b> Berries para cada quien y, si pones 2 premios, uno para cada uno. No tiene kamikaze.
                   </p>
                 </>
+              ) : game === "futbol" ? (
+                <>
+                  <Choice label="¿Cuánto dura el partido?" columns="grid-cols-1 sm:grid-cols-3">
+                    {MATCH_SECONDS.map((dura) => (
+                      <Option
+                        key={dura}
+                        active={settings.options.futbol.dura === dura}
+                        title={dura === 60 ? "1 minuto" : `${dura / 60} minutos`}
+                        hint={dura === 60 ? "Rápido: a veces lo decide un solo gol." : dura === 120 ? "El normal." : "Largo: da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, futbol: { ...settings.options.futbol, dura } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {lado}
+                  {start}
+                  <p className="text-sm text-st-text">
+                    La final de la Copa Grand Line: los Piratas de Luffy contra los Piratas de Buggy, de 1 contra 1 hasta 4 contra 4. Ohara chan de Koby cuida las dos porterías y Ohara chan de Helmeppo pita. Palanca y un solo botón: con el balón, un toque es pase y mantener y soltar es tirazo; sin el balón, te barres para quitarlo.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si acaba empatado,</b> sigue con gol de oro: el primero que meta gol gana. <b className="font-semibold text-st-text">El balón nunca sale:</b> rebota en las paredes. <b className="font-semibold text-st-text">Los equipos</b> se arman turnándose, para que siempre queden parejos; en la Sala, «Cambiar equipos» los arma de otra forma. <b className="font-semibold text-st-text">Con número impar,</b> la computadora completa; también juega por quien se salga. <b className="font-semibold text-st-text">Ganan todos los del equipo:</b> Berries para cada quien y, si pones premios, uno para cada uno. No tiene kamikaze.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (
@@ -823,7 +845,7 @@ export function RulesView({ game }: { game: GameKey }) {
             <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{isTableGame(game) ? `${isTeamGame(game) ? "Tu pareja y los otros dos juegan solos" : isBossGame(game) ? bossesIn(game, settings.options, 6) > 1 ? "Tú y una computadora son los Kizarus, contra cuatro que juegan solos" : `Tú eres ${bossName(game)} contra cinco que juegan solos` : `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}`}. No guarda nada.` : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? `${isTeamGame(game) ? "Es 2 contra 2: tu pareja y los otros dos juegan solos" : isBossGame(game) ? bossesIn(game, settings.options, 6) > 1 ? "Tú y una computadora son los Kizarus, contra cuatro que juegan solos" : `Tú eres ${bossName(game)} contra cinco que juegan solos` : `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}`}. No guarda nada.` : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>
@@ -912,7 +934,7 @@ function Berries({ game, settings, save }: { game: GameKey; settings: ChestSetti
   const [draft, setDraft] = useState(settings.berries[game]);
   const table = isTableGame(game);
   const labels = table ? berryLabels(game, draft.length) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
-  const how = isTeamGame(game) ? "Ganan los dos de la pareja." : table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
+  const how = isTeamGame(game) ? (game === "corte" ? "Ganan los dos de la pareja." : "Ganan todos los del equipo.") : table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
   useLater(draft.join(), settings.berries[game].join(), () => void save({ berries: { ...settings.berries, [game]: draft } }));
   return (
     <StudioCard>

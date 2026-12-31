@@ -13,7 +13,7 @@ import { canSwap, findSpot, gameName, keyOf, moves, roomIn, seatName, spotName, 
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
-import { GAMES, TEAMS, isTableGame, optionsOfMesa, type GameKey } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isTableGame, mixText, optionsOfMesa, type GameKey } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -143,7 +143,7 @@ function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; o
       ) : null}
       {canSwap(spot) ? (
         <StudioButton size="lg" className="h-11 w-full" disabled={busy} onClick={() => void swap(spot)}>
-          <Shuffle className="h-4 w-4" /> Cambiar parejas
+          <Shuffle className="h-4 w-4" /> {mixText(spot.game).es}
         </StudioButton>
       ) : null}
       {left ? (

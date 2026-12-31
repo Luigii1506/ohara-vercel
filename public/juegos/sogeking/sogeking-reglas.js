@@ -18,9 +18,9 @@
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 import { FONDO, PLANOS, choca, cabe, leDa, ojo, rumbo, salida } from "./escondites.js";
 export const KEY = "sogeking", MIN = 2, MAX = 2;
-/** La entrada (ms): la isla · Chopper presenta · llega cada quien · una jugada de muestra. */
-export const TOMAS = { isla: 3800, chopper: 3000, entra: 2700, muestra: 7400 }, INTRO = TOMAS.isla + TOMAS.chopper + TOMAS.entra * 2 + TOMAS.muestra;
-export const RONDA = 3000, VIVO = 950, CAE = 4900 + VIVO, DOBLE = 4300, NADIE = 3000, FINAL = 8400 + VIVO, REMATE = 15000; // VIVO = el golpe, tal como pasó; luego, la repetición
+/** La entrada (ms): por el mar · Van Augur · Sogeking · cara a cara · dos jugadas de muestra. */
+export const TOMAS = { mar: 3200, augur: 5000, soge: 5000, cara: 3500, muestra: 5200 }, INTRO = TOMAS.mar + TOMAS.augur + TOMAS.soge + TOMAS.cara + TOMAS.muestra;
+export const RONDA = 3000, VIVO = 950, CAE = 4900 + VIVO, DOBLE = 4300, NADIE = 3000, FINAL = 8400 + VIVO, REMATE = 15000; // VIVO: el golpe, tal como pasó; luego, la repetición
 /** Metros por segundo: caminando y con la mira puesta. */
 export const VEL = 4.4, VEL_MIRA = 1.7;
 /** Cuánto tarda en acomodarse la mira. */

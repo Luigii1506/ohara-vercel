@@ -685,7 +685,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · pajaros = Cricket · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · sumo = Urashima · hielo = Aokiji · impel = Magellan · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · banaro = Barbanegra · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · patadas = Vivi · sogeking = Chopper · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · pajaros = Cricket · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · sumo = Urashima · hielo = Aokiji · impel = Magellan · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · banaro = Barbanegra · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · patadas = Vivi · sogeking = nadie (se presentan solos) · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -1214,8 +1214,10 @@ frente a frente y dos jugadas de muestra.
 ### 🎯 Sogeking contra Van Augur (`sogeking`)
 
 1 contra 1 de francotiradores, en primera persona (dueño 2026-12-31: Kizaru y espadas «fueron un éxito», pidió más así y escogió este primero: «hermoso, profesional, pensado para mobile, con todas las opciones razonables
-configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** (lugar 1, resortera) contra **Ohara chan de Van Augur** (lugar 2, rifle), cada quien en su azotea; **Ohara chan de Chopper** presenta. Entrada de
-19.6 s con una jugada de muestra (el tiro; asomarse y meterse; y un escondite que truena).
+configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** (lugar 1, resortera) contra **Ohara chan de Van Augur** (lugar 2, rifle), cada quien en su azotea. Sin anfitrión: se presentan solos (quitó a Chopper: «no entiendo qué hace»).
+Entrada de 21.9 s (dueño 2026-12-31: «es un 1 vs 1, quisiera que el intro fuera muchísimo mejor… premium»): la cámara llega a ras del mar · Van Augur le da a tres blancos en tres islas · Sogeking cae del cielo y le quema la vela a
+Barbanegra (el hoyo se queda toda la partida, `agujerea`) · cara a cara con la pantalla partida y VS, y los dos tiros chocan en medio · dos jugadas de muestra. Van parados ARRIBA del murito y sin escondites (`mundo.limpia`): detrás se
+veían «dentro de una pared gris».
 
 - **Un pulgar camina y el otro apunta** (`motor/mira.js`, el de Dressrosa); en el teléfono SIEMPRE acostado. Un solo botón: **MANTENER = se abre la mira, SOLTAR = sale el tiro**. Si enfrente está tu propio escondite, soltar solo
   baja el arma. En computadora: ratón, WASD y clic. Al soltar en el teléfono vale a donde apuntabas un instante antes (`TEMBLOR` 75 ms), para que levantar el dedo no mueva el tiro.
@@ -1239,7 +1241,7 @@ configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** 
   teléfono no hay letrero sobre el rival (diría dónde se esconde): los nombres van arriba. Quien vea el stream sí ve al otro, pero con el retraso de la transmisión.
 - Berries 50 / 25. Sin Kamikaze. A 5 rondas en Normal, ~2:15 más la entrada (simulado).
 - `sogeking-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-sogeking.mjs`) · `escondites.js` = azoteas, qué tapa y a qué le pega un tiro · `sogeking.js` = control, cámaras, entrada, bala, podio · `mundo.js` = isla, torres, escondites, la
-  balsa de Barbanegra · `armas.js` = resortera y rifle, todo en código · `sogeking-bot.js` · `sogeking-audio.js`. Trajes `sogeking`, `augur` y `chopper` en `motor/ropa.js`. Mientras llega el rival se practica con dianas.
+  balsa de Barbanegra · `armas.js` = resortera y rifle, todo en código · `sogeking-bot.js` · `sogeking-audio.js`. Trajes `sogeking` y `augur` en `motor/ropa.js`. Mientras llega el rival se practica con dianas.
 - Probar: `/juegos/sogeking/index.html#prueba=1&d=2` (`&rondas=5&vidas=1&aguante=2&dura=45&lejos=2` = las opciones, `&yo=2` = tú eres Van Augur, `&ver=1` = los dos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada,
   `&espera=1` = la espera, `&lag=160`, `&parado=1` = sin acostar el teléfono, `&a=@uno,@dos` = nombres).
 

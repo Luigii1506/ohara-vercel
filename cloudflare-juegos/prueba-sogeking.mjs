@@ -1,4 +1,5 @@
 // Reglas de «Sogeking contra Van Augur», sin sala: node prueba-sogeking.mjs [partidas]
+import { readFileSync, readdirSync } from "node:fs";
 import * as R from "../public/juegos/sogeking/sogeking-reglas.js";
 import * as E from "../public/juegos/sogeking/escondites.js";
 import { crearBots } from "../public/juegos/sogeking/sogeking-bot.js";
@@ -43,6 +44,9 @@ const asoma = (k = 0) => { let s; for (let seed = 1; !s || s.plano !== k; seed++
 { const s = libre(nuevo()), t = s.at + 500; tira(s, 0, t); const r = s.round; R.resume(s, t + 9000, t + 100); ok("pausa a media ronda: empieza de nuevo sin contar", s.phase === "ronda" && s.round === r && !s.imp.length && !s.hechos.length); }
 { const s = nuevo(); ok("se puede guardar y leer", JSON.stringify(JSON.parse(JSON.stringify(s))) === JSON.stringify(s)); const v = JSON.stringify(R.view(s)); ok(`la vista es chiquita (${v.length}) y sin lo secreto`, v.length < 1800 && !/rng|bolsa|hist/.test(v)); ok("caminar manda un pedacito", JSON.stringify(R.ligero(s, 0, {})).length < 100 && R.ligero(s, 0, { f: 1 }) === null); }
 { const s = R.create(2, 5, 0, { rondas: 4, vidas: 9, aguante: 3, dura: 1, lejos: 8, level: 7 }); ok("una opción que no existe usa la de siempre", s.rondas === 5 && s.vidas === 1 && s.aguante === 2 && s.dura === 45 && s.lejos === 25 && s.level === 2); }
+
+{ // los renglones son larguísimos: una nota `//` a la mitad apaga todo lo que sigue (pasó dos veces: la bala no se veía)
+  const dir = new URL("../public/juegos/sogeking/", import.meta.url), mal = []; for (const f of readdirSync(dir)) if (f.endsWith(".js")) readFileSync(new URL(f, dir), "utf8").split("\n").forEach((l, n) => { const k = l.match(/[;{}] \/\/ (.*)/)?.[1]; if (k && /(\w\([^)]*\);|\w = [^;]+;|\) \{)/.test(k)) mal.push(`${f}:${n + 1}`); }); ok(`ninguna nota esconde código ${mal.join(" ")}`, !mal.length); }
 
 const N = Number(process.argv[2]) || 12;
 for (const [que, o] of [["Fácil", { level: 1 }], ["Normal", { level: 2 }], ["Difícil", { level: 3 }], ["Extremo", { level: 4 }], ["a 7, lejos", { rondas: 7, lejos: 3 }], ["sin romperse, 2 vidas", { aguante: 0, vidas: 2 }], ["a 3, cerca, 1 tiro", { rondas: 3, lejos: 1, aguante: 1 }]]) {

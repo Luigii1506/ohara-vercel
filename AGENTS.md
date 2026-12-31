@@ -1821,20 +1821,23 @@ jugada de muestra.
 - **Controles de juego de disparos** (`motor/mira.js`, dueño: «como cod mobile»): el teléfono SIEMPRE acostado (`acuesta`), el pulgar izquierdo camina y el derecho mueve la vista en cualquier parte; con sensibilidad. En computadora: ratón, WASD, clic y
   Espacio.
 - **A todos les toca buscar** (`reparte`): con 2 a 4 personas, una ronda cada quien (con 2, dos); de 5 a 8 siempre son 4 rondas con uno o dos Sugar. A quien encuentran se vuelve **juguete de Sugar** y le ayuda a buscar: nadie se queda sin jugar.
-- **Puntos** (`POR`): encontrar 2 · seguir escondido cuando encuentran a otro 1 · que no te encuentren 3. Tocar lo que no era te deja tieso y le quita 5 s al reloj. **El marcador ES el resultado**; con los mismos puntos, quien aguantó más escondido.
-- **El silbido nunca enseña cuál objeto es** (dueño: «solo es dar una pista»): sonido de ese lado y un arco borroso. Nunca ponerle brillo ni marca al objeto.
+- **Puntos** (`POR`): encontrar 2 · seguir escondido cuando encuentran a otro 1 · que no te encuentren 3. Tocar lo que no era te deja tieso un momento, pero NO baja el reloj (dueño 2026-12-30). **El marcador ES el resultado**; con los mismos puntos, quien aguantó más escondido.
+- **El silbido dice una ZONA, nunca dónde está la persona ni cuál objeto es** (dueño 2026-12-30: el arco amarillo «casi no se entiende» y «los círculos tienen que decir la zona, no exactamente dónde está»): un círculo de 6 m
+  (`ZONA`) y «unos 20 m», o una flecha si queda fuera de la pantalla (`onda`, `pintaOndas`). La persona está en cualquier parte de adentro, nunca en medio (`CHUECO`), y si no se mueve la zona sale siempre igual (`s.chueco`,
+  nunca sale en `view`), para que no la ubiquen juntando silbidos. Arriba dice en cuánto silban; en los últimos 20 s, cada 5 (`FINAL`, `CADA`).
+- **El corazón de quien busca** late en tres niveles si tiene a alguien cerca (`R.cerca`, `NIVEL.late`); de cerquita (4.5 m) ya no sube, para que no señale el objeto. Lo del silbido y el corazón también se ve en OBS cuando va detrás de quien busca.
 - Sugar corre más (5.8) que las personas (5) y los objetos (4.2). Ya que buscan se pueden cambiar 2 veces de objeto y hacen ruido.
 - **Nadie sabe quién es cada objeto**: los disfrazados viajan anónimos (`cosas`), y mientras se esconden, a quien busca, a OBS y a quien solo mira no les llega nada. **OBS va detrás de quien busca** (salvo que el dueño escoja a otra persona, ver «A quién sigue la cámara en OBS») y ve lo mismo que él: ver el live no sirve para hacer
   trampa. Los nombres nunca se ven a través de una pared.
 - Al final de cada ronda la cámara va con cada quien que no encontraron, enseña el objeto y luego quién era.
 - **Cada teléfono manda dónde está** (`{ q, t, p, g, a, m, c }`) y la sala revisa que se pueda (velocidad, paredes); los demás se ven `DEMORA` 150 ms atrás. Es la excepción a «nadie manda su posición»: en primera persona, corregirla marea.
-- **El mapa** (`mapa.js`): con 2 o 3 personas solo el centro (portones cerrados, `CHICO`); con 4 o más, también el puerto (almacén, cantina, jardín de setos, muelle y barco, `GRANDE`). Los objetos salen de 24 acomodos ya revisados
+- **El mapa** (`mapa.js`): solo el centro (portones cerrados, `CHICO`) o completo, con el puerto (almacén, cantina, jardín de setos, muelle y barco, `GRANDE`). **Se escoge** (`options.dressrosa.mapa`, `MesaOwn.mapa`, `topeDe`): 0 = automático (el centro hasta con 4 personas, completo desde 5) · 1 = solo el centro · 2 = completo. Los objetos salen de 24 acomodos ya revisados
   (`acomodos.js`): **si cambian el mapa o los objetos, volver a correr `cloudflare-juegos/acomodos-dressrosa.mjs`**, que quita lo que tape el paso.
-- Reglas en Studio: Dificultad (`NIVEL`: segundos para esconderse y cada cuánto silban), **segundos para buscar** (`options.dressrosa.dura` 45 · 60 · 90 · 120, por defecto 60; `MesaOwn.dura`) y **«Escondidos quietos»** (`quietos`, apagado;
+- Reglas en Studio: Dificultad (`NIVEL`: segundos para esconderse y cada cuánto silban), **segundos para buscar** (`options.dressrosa.dura` 45 · 60 · 90 · 120, por defecto 60; `MesaOwn.dura`), **tamaño del pueblo** y **«Escondidos quietos»** (`quietos`, apagado;
   `hasQuietos` / `QUIETOS`). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. **Sin Kamikaze** (diría dónde anda cada quien). ~6 minutos a 60 s (simulado).
 - `dressrosa-reglas.js` (mismo contrato + `para`, `toca`; `cloudflare-juegos/prueba-dressrosa.mjs [partidas]`) · `dressrosa.js` = control, cámaras, gente, entrada, podio · `mapa.js` = paredes, pisos y por dónde se pasa · `mundo.js` = pueblo y puerto ·
   `objetos.js` = dibujo de cada objeto (`tipos.js` = su tamaño y nombre; no cambiar el orden) · `dressrosa-bot.js` · `sonidos.js`. Trajes `sugar`, `gladiador` y `juguete`. Se practica solo mientras llegan los demás.
-- Probar: `/juegos/dressrosa/index.html#prueba=1&d=2&dura=60` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&quietos=1`, `&espera=1` = la sala de espera, `&lag=160`,
+- Probar: `/juegos/dressrosa/index.html#prueba=1&d=2&dura=60` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&quietos=1`, `&mapa=1` = solo el centro (2 = completo), `&espera=1` = la sala de espera, `&lag=160`,
   `&parado=1` = sin acostar el teléfono, `&fps=1`).
 
 ### 🌑 La luz de Imu (`imu`)

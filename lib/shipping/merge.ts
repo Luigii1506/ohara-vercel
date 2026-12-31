@@ -53,6 +53,22 @@ export function ownerAddressOf(json: unknown): AddressInput | null {
   return address.street && /^\d{5}$/.test(address.postalCode) ? address : null;
 }
 
+/** Las que escribió el dueño antes de la de ahora (`ownerAddress.antes`): corregir otra no las borra. */
+const OLDER_MAX = 4;
+export const olderOwnerAddresses = (json: unknown): AddressInput[] => {
+  const list = json && typeof json === "object" ? (json as { antes?: unknown }).antes : null;
+  return (Array.isArray(list) ? list : []).map(ownerAddressOf).filter((a): a is AddressInput => Boolean(a)).slice(0, OLDER_MAX);
+};
+
+/** Lo que se guarda en `ownerAddress`: la nueva + las de antes. Si la de ahora iba al mismo lugar, solo se corrige (no se repite). */
+export function ownerJson(next: AddressInput, current: unknown, colonias: string[] = []) {
+  const now = ownerAddressOf(current);
+  const older = [...(now && placeDiff(now, next, colonias).length ? [now] : []), ...olderOwnerAddresses(current)];
+  const prints = new Set([addressPrint(next)]);
+  const antes = older.filter((a) => !prints.has(addressPrint(a)) && prints.add(addressPrint(a))).slice(0, OLDER_MAX);
+  return { ...next, ...(antes.length ? { antes } : {}) };
+}
+
 /** La dirección que eligió el dueño, completa; null = automático (o la elegida ya no existe). */
 export function chosenAddress(saved: AddressInput | null, snapshot?: AddressInput | null): AddressInput | null {
   const use = choiceOf(saved);

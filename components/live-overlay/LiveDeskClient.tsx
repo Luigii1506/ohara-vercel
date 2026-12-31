@@ -153,6 +153,7 @@ const EMPTY_STATE: LiveOverlayState = {
   duel: null,
   wordGame: null,
   mystery: null,
+  giveaway: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -2679,6 +2680,8 @@ export default function LiveDeskClient({
       onToggleGameRoom={() => void runAction({ action: "game_room", show: !gameRoom }, "game-room")}
       gameResults={gameResults}
       onToggleGameResults={() => void runAction({ action: "game_results", show: !gameResults }, "game-results")}
+      giveaway={state.giveaway?.status === "ACTIVE" ? state.giveaway : null}
+      onToggleGiveaway={() => void runAction({ action: "giveaway_show", show: !state.giveaway?.shown }, "giveaway")}
       queue={streamQueue}
       streamAct={streamAct}
       streamBusy={streamBusy}

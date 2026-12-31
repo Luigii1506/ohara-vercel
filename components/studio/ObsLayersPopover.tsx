@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Hash,
   Gamepad2,
+  Gift,
   Megaphone,
   Layers,
   ListOrdered,
@@ -35,6 +36,7 @@ import type { Poll } from "@/components/live-stream/PollsPanel";
  *   - Carta en pantalla + qué precio sale (Market / Median)
  *   - Fila de compras y fila de fichas (Oculta / Mini / Lista / Avatares / Carrusel + lado + Tablero completo), cada una con lo suyo
  *   - Contadores (ON / OFF)
+ *   - Giveaway de fichas, mientras está abierto
  *   - Encuesta activa (ON / OFF + Arriba / Abajo)
  *   - Juegos (Duelo 1vs1, Break de colores y Adivina la palabra ON / OFF)
  *
@@ -198,6 +200,8 @@ export default function ObsLayersPopover({
   onToggleGameRoom,
   gameResults = false,
   onToggleGameResults,
+  giveaway = null,
+  onToggleGiveaway,
   queue,
   streamAct,
   streamBusy,
@@ -233,6 +237,9 @@ export default function ObsLayersPopover({
   /** Los resultados de las mesas de hoy (o de una) en el stream. */
   gameResults?: boolean;
   onToggleGameResults?: () => void;
+  /** Giveaway de fichas abierto (Studio → Giveaway); null = no hay. */
+  giveaway?: { shown: boolean; total: number } | null;
+  onToggleGiveaway?: () => void;
   queue: QueueInfo | null;
   streamAct?: Act;
   streamBusy?: string | null;
@@ -260,7 +267,8 @@ export default function ObsLayersPopover({
     (chests?.on ? 1 : 0) +
     (gameNotice ? 1 : 0) +
     (gameRoom ? 1 : 0) +
-    (gameResults ? 1 : 0);
+    (gameResults ? 1 : 0) +
+    (giveaway?.shown ? 1 : 0);
 
   const side = queue?.side ?? "right";
   const strip = queue?.strip ?? "top";
@@ -402,6 +410,18 @@ export default function ObsLayersPopover({
               checked={chatOnScreen}
               disabled={actionLoading === "chat-visible"}
               onToggle={onToggleChat}
+            />
+          ) : null}
+
+          {/* Giveaway de fichas, solo mientras está abierto */}
+          {giveaway && onToggleGiveaway ? (
+            <SwitchRow
+              icon={Gift}
+              label="Giveaway de fichas"
+              sub={`Abierto · ${giveaway.total === 1 ? "1 participa" : `${giveaway.total} participan`}`}
+              checked={giveaway.shown}
+              disabled={actionLoading === "giveaway"}
+              onToggle={onToggleGiveaway}
             />
           ) : null}
 

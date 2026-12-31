@@ -596,6 +596,18 @@ export const CODIGO = {
   },
   bailarina_tutu(pon) { CODIGO.mr2_tutu((g, c, l) => pon(g, c === "#ffffff" ? c : "jugador", l)); }, // el de quien juega, de su color
   mr2_zapatillaL(pon) { zapatilla(pon, 1); }, mr2_zapatillaR(pon) { zapatilla(pon, -1); },
+  mr2_holanes(pon) { CODIGO.mr2_cisnes((g, c, l) => (c === "#8fd8f2" || c === "#c6eefc") && pon(g, c, l)); }, // el puro cuello, sin los cisnes
+  mr2_tutu_crema(pon) { CODIGO.mr2_tutu((g, c, l) => pon(g, c === "#ffd3e6" ? "#ffe0b0" : c === "#ff5d9a" ? "#ff6a3c" : c, l)); },
+  mr2_zapatilla_coralL(pon) { zapatilla((g, c, l) => pon(g, c === "#ff9fc8" ? "#ff8f5e" : "#e8502a", l), 1); }, mr2_zapatilla_coralR(pon) { zapatilla((g, c, l) => pon(g, c === "#ff9fc8" ? "#ff8f5e" : "#e8502a", l), -1); },
+  // ---------- Vivi (Alabasta): pelo celeste con su cola larga, y vestido blanco con azul y oro ----------
+  pelo_vivi(pon) {
+    const list = [casco(1.055), liso(1.04, 0.075, 0.035)]; for (const s of [-1, 1]) { for (const [az, m, to, el, r] of [[5, 26, 50, 16, 0.15], [4, 40, 66, 0, 0.14], [2, 12, 30, 30, 0.12]]) list.push(mechon(enCabeza(s * az, 70, 0.99), enCabeza(s * m, 44, 1.15), enCabeza(s * to, el, 1.09), r)); list.push(mechon(enCabeza(s * 66, 26, 0.99), enCabeza(s * 82, -14, 1.17), enCabeza(s * 70, -56, 1.12), 0.12)); }
+    for (const [x, z, r] of [[0, 0, 0.27], [-0.17, 0.05, 0.2], [0.17, 0.05, 0.2]]) list.push(mechon([x * 0.4, 1.42, -0.52], [x * 1.9, 1.35, -1.12 + z], [x * 2.3, 0.02 + z * 2, -0.86], r, 0.8)); // la cola
+    pon(junta(list), "#6cc9ee", 0.028); pon(junta([new THREE.TorusGeometry(0.15, 0.05, 10, 26).rotateX(0.95).translate(0, 1.44, -0.62)]), "#ffc93c", 0.014);
+  },
+  vivi_aretes(pon) { for (const s of [-1, 1]) { const [x, , z] = enCabeza(s * 86, -10, 1.06); pon(new THREE.TorusGeometry(0.075, 0.024, 8, 22).rotateY(1.2).translate(x, 0.9, z + 0.04), "#ffc93c", 0.01); } },
+  vivi_vestido(pon) { CODIGO.conis_vestido((g, c, l) => pon(g, c === "#ff7f7a" ? "#fffaf0" : c === "#ffd3dc" ? "#3a92d8" : "#ffc93c", l)); },
+  vivi_falda(pon) { CODIGO.conis_falda((g, c, l) => pon(g, c === "#ff7f7a" ? "#fffaf0" : "#ffc93c", l)); pon(new THREE.CylinderGeometry(0.452, 0.46, 0.09, 44, 1, true).scale(1, 1, 0.9).translate(0, 0.13, 0), "#3a92d8", 0.012); },
   mr2_tutu(pon) { // tres capas de tul, paradas como plato
     const capa = (r, y, cae, n, f) => { const N = 96, M = 6, pos = [], idx = []; for (let i = 0; i <= M; i++) for (let j = 0; j <= N; j++) { const k = i / M, a = (j / N) * 6.28319, q = 0.33 + (r - 0.33) * k; pos.push(Math.sin(a) * q, y - cae * k * k + Math.sin(a * n + f) * 0.035 * k, Math.cos(a) * q * 0.94); } for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = i * (N + 1) + j; idx.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
     pon(capa(0.7, 0.06, 0.13, 13, 0), "#8fd8f2", 0.016); pon(capa(0.76, 0.12, 0.08, 15, 1), "#ffd3e6", 0.016); pon(capa(0.68, 0.17, 0.03, 14, 2), "#ffffff", 0.016); pon(new THREE.TorusGeometry(0.4, 0.045, 9, 50).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, 0.17, 0), "#ff5d9a", 0.014);

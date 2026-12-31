@@ -37,6 +37,7 @@ import * as espadas from "../../public/juegos/espadas/espadas-bot.js";
 import * as devuelvela from "../../public/juegos/devuelvela/devuelvela-bot.js";
 import * as manotas from "../../public/juegos/manotas/manotas-bot.js";
 import * as boxeo from "../../public/juegos/boxeo/boxeo-bot.js";
+import * as patadas from "../../public/juegos/patadas/patadas-bot.js";
 import * as corte from "../../public/juegos/corte/corte-bot.js";
 import * as imu from "../../public/juegos/imu/imu-bot.js";
 import * as dressrosa from "../../public/juegos/dressrosa/dressrosa-bot.js";
@@ -46,5 +47,5 @@ import * as banaro from "../../public/juegos/banaro/banaro-bot.js";
 /** Juega un ratito por todas: `juega(lugar, jugada)` regresa si valió. */
 export type Paso = (state: any, now: number, juega: (seat: number, data: any) => boolean) => void;
 export const COMPUTADORAS: Record<string, (lugares: number[]) => Paso> = Object.fromEntries(
-  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, hielo, impel, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, corte, imu, kizaru, banaro, dressrosa }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
+  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, hielo, impel, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, patadas, corte, imu, kizaru, banaro, dressrosa }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
 );

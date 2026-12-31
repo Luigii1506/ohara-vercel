@@ -267,7 +267,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
 
 const sizeText = (game: GameKey, tx: (es: string, en: string) => string) => {
   const { table } = GAMES[game];
-  return !table ? tx("Juega solo tu invitado", "Only your guest plays") : table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? tx("2 contra 2", "2 vs 2") : table.boss ? tx(`1 contra ${table.min - 1} a ${table.max - 1}`, `1 vs ${table.min - 1} to ${table.max - 1}`) : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`);
+  return !table ? tx("Juega solo tu invitado", "Only your guest plays") : table.max === 2 ? tx("1 contra 1", "1 vs 1") : table.teams ? (table.max > 4 ? tx("Equipos · de 2 a 8", "Teams · 2 to 8") : tx("2 contra 2", "2 vs 2")) : table.boss ? tx(`1 contra ${table.min - 1} a ${table.max - 1}`, `1 vs ${table.min - 1} to ${table.max - 1}`) : tx(`${table.min} a ${table.max} personas`, `${table.min} to ${table.max} people`);
 };
 
 function GameOption({ game, onPick }: { game: GameKey; onPick: () => void }) {

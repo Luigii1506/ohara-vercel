@@ -19,8 +19,8 @@ export function crearCorredor(seat, listo = 0.6) {
     const p = s.players[seat]; if (R.atado(p, t)) { meta = null; sale = 0; corre = false; deja = 0; return p.d >= 0 ? { d: -1 } : null; } if (t < sig) return null; sig = t + azar(70, 130); const me = R.donde(s, p, t);
     // ¿viene un rayo hacia mí?
     for (const w of s.tiros) {
-      if (!vista.has(w.id)) vista.set(w.id, t + azar(170, 330) + (1 - listo) * 210); if (t < vista.get(w.id) || t >= w.at || R.salvo(s, me.x, me.z, t, w.i)) continue; const falta = (w.at - t) / 1000, h = p.d >= 0 ? R.hacia(p.d) : { x: 0, z: 0 }, va = { x: me.x + h.x * R.VEL * falta, z: me.z + h.z * R.VEL * falta }; if (lejos(va, w) > R.ESTALLA + 0.35) continue;
-      const dx = me.x - w.x, dz = me.z - w.z, l = Math.hypot(dx, dz) || 1, d = l < 0.15 ? R.rumbo(Math.random() < 0.5 ? 1 : -1, 0) : R.rumbo(dx / l + (dx > 0 ? 0.3 : -0.3), dz / l - 0.25); if (R.puede(s, p, t) && R.ESTALLA - l > falta * R.VEL * 0.75 - 0.3) return { d, g: 1 }; return d === p.d ? null : { d };
+      if (!vista.has(w.id)) vista.set(w.id, t + azar(170, 330) + (1 - listo) * 210); if (t < vista.get(w.id) || t >= w.at || R.salvo(s, me.x, me.z, t, w.i)) continue; const falta = (w.at - t) / 1000, h = p.d >= 0 ? R.hacia(p.d) : { x: 0, z: 0 }, va = { x: me.x + h.x * R.VEL * falta, z: me.z + h.z * R.VEL * falta }; const r = R.alcance(w.k); if (lejos(va, w) > r + 0.35) continue;
+      const dx = me.x - w.x, dz = me.z - w.z, l = Math.hypot(dx, dz) || 1, d = l < 0.15 ? R.rumbo(Math.random() < 0.5 ? 1 : -1, 0) : R.rumbo(dx / l + (dx > 0 ? 0.3 : -0.3), dz / l - 0.25); if (R.puede(s, p, t) && r - l > falta * R.VEL * 0.75 - 0.3) return { d, g: 1 }; return d === p.d ? null : { d };
     }
     const orilla = R.borde(s, t), moja = orilla < s.b && orilla - me.z < 0.85, aqui = R.sombra(s, me.x, me.z), enSalida = me.z > orilla - R.SALIDA + 0.1, sinLuz = s.balas === 0 || R.jefes(s).every((j) => lejos(R.miraDe(s, j), me) > 4.5), cerca = me.z < -s.b * 0.5, donde = enSalida ? -1 : (aqui?.id ?? 0), apurado = s.hasta && s.hasta - t < 20_000 ? 0.5 : 1;
     if (!corre && donde && donde !== deja) { // espera en la sombra hasta que se vea bien… o saca a alguien
@@ -43,17 +43,17 @@ export function crearCorredor(seat, listo = 0.6) {
 }
 /** Kizaru: sigue a alguien con la luz, le calcula por dónde va y dispara. `listo` 0–1: qué tan bien apunta. */
 export function crearKizaru(seat, listo = 0.6) {
-  let tras = -1, sig = 0, tira = 0, antes = 0, luz = null, err = { x: 0, z: 0 }, manda = 0;
+  let tras = -1, sig = 0, tira = 0, antes = 0, luz = null, err = { x: 0, z: 0 }, manda = 0, k3 = 1;
   const erra = (d) => { const m = (0.35 + (1 - listo) * 1.5) * (0.55 + d / 22), a = Math.random() * Math.PI * 2, r = Math.sqrt(-2 * Math.log(1 - Math.random() * 0.98)) * 0.55 * m; err = { x: Math.cos(a) * r, z: Math.sin(a) * r }; };
   return function piensa(s, t) {
     luz ??= { ...R.miraDe(s, seat) }; const k = R.foco(s, seat), otros = R.jefes(s).filter((j) => j !== seat), orilla = R.borde(s, t), dt = Math.min(0.1, (t - antes) / 1000), listoTiro = R.dispone(s, t, seat); antes = t; const at = (i) => R.donde(s, s.players[i], t), salvo = (i) => { const o = at(i); return R.salvo(s, o.x, o.z, t, seat); };
     if (t > sig || tras < 0 || R.ausente(s.players[tras], t)) { // ¿a quién? el que va más adelante y está en la luz; si son dos Kizarus, no los dos al mismo
-      sig = t + azar(350, 900); const l = s.players.flatMap((p, i) => (p.jefe || R.ausente(p, t) ? [] : [i])).map((i) => { const o = at(i); return { i, k: (s.b - o.z) * 0.16 + (salvo(i) ? -2.6 : 0) + (o.z > orilla - R.SALIDA ? -4 : 0) - (otros.some((j) => lejos(R.miraDe(s, j), o) < 1.6) ? 1.2 : 0) + azar(0, 1.4) }; }).sort((a, b) => b.k - a.k); const cual = l[0]?.i ?? -1; if (cual !== tras) { tras = cual; erra(12); tira = t + azar(260, 520) + (1 - listo) * 320; }
+      sig = t + azar(350, 900); const l = s.players.flatMap((p, i) => (p.jefe || R.ausente(p, t) ? [] : [i])).map((i) => { const o = at(i); return { i, k: (s.b - o.z) * 0.16 + (salvo(i) ? -2.6 : 0) + (o.z > orilla - R.SALIDA ? -4 : 0) - (otros.some((j) => lejos(R.miraDe(s, j), o) < 1.6) ? 1.2 : 0) + azar(0, 1.4) }; }).sort((a, b) => b.k - a.k); const cual = l[0]?.i ?? -1; if (cual !== tras) { tras = cual; erra(12); if (s.disparo === 3 && cual >= 0) { const o = at(cual), juntos = l.filter(({ i }) => !salvo(i) && lejos(at(i), o) < 2.6).length; k3 = juntos > 1 && s.balas >= R.GASTA ? 3 : Math.random() < 0.5 ? 2 : 1; } tira = t + azar(260, 520) + (1 - listo) * 320; }
     }
-    if (tras < 0) return null; const p = s.players[tras], o = at(tras), h = !R.atado(p, t) && p.d >= 0 ? R.hacia(p.d) : { x: 0, z: 0 }, falta = (R.carga(s) / 1000) * (0.55 + 0.45 * listo), en = salvo(tras);
+    if (tras < 0) return null; const p = s.players[tras], o = at(tras), h = !R.atado(p, t) && p.d >= 0 ? R.hacia(p.d) : { x: 0, z: 0 }, cual = s.disparo === 3 ? R.bala(s, seat, k3) : R.tipo(s, seat), falta = (R.carga(s, cual) / 1000) * (0.55 + 0.45 * listo), en = salvo(tras);
     const va = { x: Math.max(-s.a, Math.min(s.a, o.x + h.x * R.VEL * falta + err.x)), z: Math.min(s.b, o.z + h.z * R.VEL * falta + err.z) }, l = lejos(va, luz) || 1, m = Math.min(l, (9 + l * 5) * dt); luz.x += ((va.x - luz.x) / l) * m; luz.z += ((va.z - luz.z) / l) * m;
-    if (listoTiro && t > tira && lejos(va, luz) < 0.7 && o.z < orilla - R.SALIDA - 0.2 && !en) { tira = t + azar(230, 460) + (1 - listo) * 250; erra(lejos(o, k)); return { f: [luz.x, luz.z], t }; }
-    if (t - manda < 90) return null; manda = t; return { a: [Math.round(luz.x * 100) / 100, Math.round(luz.z * 100) / 100] };
+    if (listoTiro && t > tira && lejos(va, luz) < 0.7 && o.z < orilla - R.SALIDA - 0.2 && !en) { tira = t + azar(230, 460) + (1 - listo) * 250; erra(lejos(o, k)); return { f: [luz.x, luz.z], t, ...(s.disparo === 3 ? { k: cual } : {}) }; }
+    if (t - manda < 90) return null; manda = t; return { a: [Math.round(luz.x * 100) / 100, Math.round(luz.z * 100) / 100], ...(s.disparo === 3 ? { k: k3 } : {}) };
   };
 }
 /** Los que juegan solos en una mesa (motor/computadora.js). */

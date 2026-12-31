@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -346,10 +346,10 @@ export function RulesView({ game }: { game: GameKey }) {
                   {lado}
                   {start}
                   <p className="text-sm text-st-text">
-                    Uno es Kizaru y los demás, de 1 a 8, corren hacia él. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde. Los demás avanzan poco a poco, de refugio en refugio: detrás de uno la luz no les hace nada, y nunca se rompen. Al principio hay muchos y cerca de Kizaru muy pocos. Mientras recarga es cuando conviene cruzar. Con la barrida se adelantan, o sacan a alguien de su escondite.
+                    Uno es Kizaru y los demás, de 1 a 8, corren hacia él. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde (o cae al instante, si así lo escoges arriba). Los demás avanzan poco a poco, de refugio en refugio: detrás de uno la luz no les hace nada, y nunca se rompen. Al principio hay muchos y cerca de Kizaru muy pocos. Mientras recarga es cuando conviene cruzar. Con la barrida se adelantan, o sacan a alguien de su escondite.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Con dos Kizarus,</b> uno queda de cada lado: comparten los rayos, recargan juntos y a salvo de los dos solo se está pegado al refugio. Se juega así desde 4 personas. <b className="font-semibold text-st-text">El primero que cruza gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da la luz, esperas 3 segundos y vuelves a empezar. A media ronda sube el agua por atrás, así nadie se queda escondido. Cada ronda trae menos refugios y la luz cae más rápido. <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que pase gana. <b className="font-semibold text-st-text">Kizaru no compite:</b> no se le puede golpear ni gana, siempre va al final de la tabla.
+                    <b className="font-semibold text-st-text">Con dos Kizarus,</b> uno queda de cada lado: comparten los rayos, recargan juntos y a salvo de los dos solo se está pegado al refugio. Se juega así desde 4 personas. <b className="font-semibold text-st-text">El primero que cruza gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da la luz, esperas 3 segundos y vuelves a empezar. A media ronda sube el agua por atrás, así nadie se queda escondido. Cada ronda trae menos refugios y la luz cae más rápido (al instante: dispara más seguido). <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que pase gana. <b className="font-semibold text-st-text">Kizaru no compite:</b> no se le puede golpear ni gana, siempre va al final de la tabla.
                   </p>
                 </>
               ) : game === "banaro" ? (
@@ -364,10 +364,10 @@ export function RulesView({ game }: { game: GameKey }) {
                   {lado}
                   {start}
                   <p className="text-sm text-st-text">
-                    Uno es Barbanegra y los demás, de 1 a 8, suben corriendo hacia él. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Barbanegra se tragó el pueblo de Banaro y lo avienta cuesta abajo: arrastra el dedo para apuntar y al soltar lo tira. Escoge entre barril (gasta 1, va rápido y se brinca) y casa (gasta 3, es ancha y no se brinca). Los demás corren y brincan; de una casa se salvan rodeándola o metidos en un hoyo. En el piso se ve por dónde va a pasar cada cosa. Cuando se le acaba el pueblo tiene que volver a tragar, y ahí es cuando conviene subir.
+                    Uno es Akainu y los demás, de 1 a 8, suben corriendo a rescatar a Ace. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Akainu avienta puños de magma cuesta abajo: arrastra el dedo para apuntar y al soltar lo tira. Escoge entre puño chico (gasta 1, va rápido y se brinca) y puño gigante (gasta 3, es ancho y no se brinca). Los demás corren y brincan; del gigante se salvan rodeándolo, detrás de un muro o metidos en un cráter. Un muro aguanta un puño y se rompe. En el piso se ve por dónde va a pasar cada puño. Cuando se le acaba el magma se le enfría el brazo, y ahí es cuando conviene subir.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">El primero que llega arriba gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da algo, ruedas un tramo cuesta abajo y sigues: nadie queda eliminado. A media ronda sube la oscuridad por atrás, así nadie se queda escondido. Cada ronda trae menos hoyos y todo baja más rápido. <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que llegue gana. <b className="font-semibold text-st-text">Barbanegra no compite:</b> siempre va al final de la tabla, con a cuántos tumbó.
+                    <b className="font-semibold text-st-text">El primero que llega arriba gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da un puño, ruedas un tramo cuesta abajo y sigues; si te caes al agua, sales ahí mismo: nadie queda eliminado. A la mitad del camino hay una grieta: por el puente es seguro y brincándola es más corto. A media ronda se hunde el hielo por atrás, así nadie se queda escondido. Cada ronda trae menos cráteres y menos muros, y los puños bajan más rápido. <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que llegue gana. <b className="font-semibold text-st-text">Akainu no compite:</b> siempre va al final de la tabla, con a cuántos tumbó.
                   </p>
                 </>
               ) : game === "libro" ? (
@@ -549,6 +549,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
                   </p>
                 </>
+              ) : game === "pica" ? (
+                <>
+                  <Choice label="¿Con cuántos puntos se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {PICA_POINTS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.pica.meta === meta}
+                        title={`${meta} puntos`}
+                        hint={meta === 5 ? "Rápida: de 1 minuto y medio a 2 y medio." : meta === 7 ? "La normal: de 2 minutos a 3 y medio." : "Larga: de 3 a 6 minutos. Da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, pica: { meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en una plaza de Dressrosa, todos contra todos. <b className="font-semibold">Pica avienta muros de piedra de tres lados</b>: hay que meterse por los huecos o brincar lo bajo, y si un muro te agarra, brincarlo (si es bajo) o correrte a un hueco antes de que te tire. Quien brinca antes de tiempo se tropieza y el muro lo arrastra. También se puede empujar a los demás. Quien se cae queda fuera de esa ronda y regresa en la siguiente.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">3 puntos a quien quede al último, 2 al que sigue y 1 al otro</b>; el último lugar no gana nada. Los muros son los mismos para todos y cada vez van más rápido; a los 36 segundos Pica se enoja y al minuto ya no deja huecos, así que ninguna ronda se hace eterna. <b className="font-semibold text-st-text">Para comentar:</b> cada muro se asoma con su forma antes de salir (verde en el piso = hueco, naranja = se brinca); y al final se dice quién tiró a más gente.
+                  </p>
+                </>
               ) : game === "impel" ? (
                 <>
                   <Choice label="¿Cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
@@ -724,10 +745,10 @@ export function RulesView({ game }: { game: GameKey }) {
                   </div>
                   {start}
                   <p className="text-sm text-st-text">
-                    En la isla de los francotiradores, Ohara chan de Sogeking contra Ohara chan de Van Augur, cada quien en su azotea y en primera persona; Ohara chan de Chopper presenta. Con un pulgar caminan y con el otro apuntan: mantener el botón abre la mira y al soltarlo sale el tiro. Después de cada tiro hay que recargar, y ahí es cuando conviene taparse. En el celular siempre se juega acostado.
+                    En la isla de los francotiradores, Ohara chan de Sogeking contra Ohara chan de Van Augur, cada quien en su azotea y en primera persona; Ohara chan de Chopper presenta. Con un pulgar caminan y con el otro apuntan: mantener el botón abre la mira y al soltarlo sale el tiro. Después de cada tiro hay que recargar: por eso sirve asomarse y meterse rápido, para que el otro gaste su tiro. En el celular siempre se juega acostado.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae la cámara se va con la bala.
+                    <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si ya estás tapado cuando llega la bala,</b> no te da. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae se ve el golpe y luego la repetición con la bala.
                   </p>
                 </>
               ) : game === "boxeo" ? (
@@ -782,6 +803,34 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Cada corte lo gana</b> la pareja que quedó más cerca de 50 y 50. <b className="font-semibold text-st-text">Si van iguales después de los 3:</b> una carne más. <b className="font-semibold text-st-text">Las parejas:</b> los lugares 1 y 2 son el equipo rojo y el 3 y 4 el azul; en la Sala, «Cambiar parejas» las arma de otra forma. <b className="font-semibold text-st-text">Si son menos de 4,</b> la computadora completa; también ayuda a quien se salga. <b className="font-semibold text-st-text">Ganan los dos:</b> Berries para cada quien y, si pones 2 premios, uno para cada uno. No tiene kamikaze.
                   </p>
                 </>
+              ) : game === "futbol" ? (
+                <>
+                  <Choice label="¿Cuánto dura el partido?" columns="grid-cols-1 sm:grid-cols-3">
+                    {MATCH_SECONDS.map((dura) => (
+                      <Option
+                        key={dura}
+                        active={settings.options.futbol.dura === dura}
+                        title={dura === 60 ? "1 minuto" : `${dura / 60} minutos`}
+                        hint={dura === 60 ? "Rápido: a veces lo decide un solo gol." : dura === 120 ? "El normal." : "Largo: da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, futbol: { ...settings.options.futbol, dura } } })}
+                      />
+                    ))}
+                  </Choice>
+                  <Choice label="¿El público avienta cosas?" columns="grid-cols-1 sm:grid-cols-2">
+                    {[true, false].map((on) => (
+                      <Option key={String(on)} active={publicoOn(settings.options) === on} title={on ? "Sí, avienta" : "No, futbol limpio"} hint={on ? PUBLICO.hint : PUBLICO.off} onClick={() => void save({ options: { ...settings.options, futbol: { ...settings.options.futbol, publico: publicoTo(settings.options, on) } } })} />
+                    ))}
+                  </Choice>
+                  <p className="text-xs text-st-subtle">Si no lo mueves, va con la dificultad: en Difícil y Extremo avientan; en Fácil y Normal, no.</p>
+                  {lado}
+                  {start}
+                  <p className="text-sm text-st-text">
+                    La final de la Copa Grand Line: los Piratas de Luffy contra los Piratas de Buggy, de 1 contra 1 hasta 4 contra 4. Ohara chan de Koby cuida las dos porterías y Ohara chan de Helmeppo pita. Palanca y tres botones de un toque: con el balón, Pase, Tiro y Burlar; sin el balón, Pídela, Quitar y Pique.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Si acaba empatado,</b> sigue con gol de oro: el primero que meta gol gana. <b className="font-semibold text-st-text">El balón nunca sale:</b> rebota en las paredes. <b className="font-semibold text-st-text">Los equipos</b> se arman turnándose, para que siempre queden parejos; en la Sala, «Cambiar equipos» los arma de otra forma. <b className="font-semibold text-st-text">Con número impar,</b> la computadora completa; también juega por quien se salga. <b className="font-semibold text-st-text">Ganan todos los del equipo:</b> Berries para cada quien y, si pones premios, uno para cada uno. No tiene kamikaze.
+                  </p>
+                </>
               ) : game === "cofres" ? (
                 <Choice label="¿Quién atiende?" columns="grid-cols-2 sm:max-w-md">
                   {CHEST_MODELS.map((model) => (
@@ -823,7 +872,7 @@ export function RulesView({ game }: { game: GameKey }) {
             <StudioButton size="lg" onClick={() => setDemo(`${isTableGame(game) ? tableDemoHref(game, settings.options) : demoHref(game, settings.model, settings.prizeLevel, settings.options)}&t=${Date.now()}`)}>
               <Play className="h-4 w-4" /> {demo ? "Otra vez" : "Probar con estas reglas"}
             </StudioButton>
-            <p className="text-xs text-st-subtle">{isTableGame(game) ? `${isTeamGame(game) ? "Tu pareja y los otros dos juegan solos" : isBossGame(game) ? bossesIn(game, settings.options, 6) > 1 ? "Tú y una computadora son los Kizarus, contra cuatro que juegan solos" : `Tú eres ${bossName(game)} contra cinco que juegan solos` : `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}`}. No guarda nada.` : "No guarda nada."}</p>
+            <p className="text-xs text-st-subtle">{isTableGame(game) ? `${isTeamGame(game) ? "Es 2 contra 2: tu pareja y los otros dos juegan solos" : isBossGame(game) ? bossesIn(game, settings.options, 6) > 1 ? "Tú y una computadora son los Kizarus, contra cuatro que juegan solos" : `Tú eres ${bossName(game)} contra cinco que juegan solos` : `Juegas tú contra ${GAMES[game].table?.max === 2 ? "uno que juega solo" : GAMES[game].table?.max === 8 ? "cinco que juegan solos" : "tres que juegan solos"}`}. No guarda nada.` : "No guarda nada."}</p>
           </div>
         </StudioCard>
       </div>
@@ -912,7 +961,7 @@ function Berries({ game, settings, save }: { game: GameKey; settings: ChestSetti
   const [draft, setDraft] = useState(settings.berries[game]);
   const table = isTableGame(game);
   const labels = table ? berryLabels(game, draft.length) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
-  const how = isTeamGame(game) ? "Ganan los dos de la pareja." : table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
+  const how = isTeamGame(game) ? (game === "corte" ? "Ganan los dos de la pareja." : "Ganan todos los del equipo.") : table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
   useLater(draft.join(), settings.berries[game].join(), () => void save({ berries: { ...settings.berries, [game]: draft } }));
   return (
     <StudioCard>

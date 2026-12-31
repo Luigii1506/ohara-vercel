@@ -69,7 +69,7 @@ parámetro elegido, así que no usamos parámetros).
 |---|---|---|
 | Ohara · Contadores | `Contador 1 +1`, `Contador 1 −1` … hasta `Contador 8` | nombre (sin emoji), valor en vivo y + verde / − rojo |
 | Ohara · Efectos | 🎊 Confeti, 💰 Vendido, 🔥 Hype, 🏆 GG, 🃏 Pull, 👁 Contadores on/off, 🔄 Contadores a 0, ❌ Quitar carta, 🧹 Limpiar escenas | ícono dibujado + nombre sobre su color (on/off en vivo) |
-| Ohara · Sonidos | `Zelda` (+ 3 ráfagas de confeti), `Risser`, `Faaa` — clips de la biblioteca del Live Desk, buscados por nombre | ícono + nombre |
+| Ohara · Sonidos | `Zelda` (+ 3 ráfagas de confeti), `Risser`, `Faaa`, `Corneta` — clips de la biblioteca del Live Desk, buscados por nombre | ícono + nombre |
 | Ohara · Perillas | `Contador 1 (perilla)` … `Contador 8` (solo con Dialpad) | valor |
 | Ohara · Fila | los 9 botones de la fila de órdenes (abajo) | quién va, cuántos sobres, quién sigue |
 | Ohara · Break | `Break · Rojo +1` … `Break · Amarillo +1`, `Break · Deshacer`, `Break · On/off` (abajo) | sobres de ese color, de quién es, `· 1°` si va ganando, racha |
@@ -118,6 +118,10 @@ Requiere el plugin **v1.5** o más nuevo. API: `break_add { color }`, `break_und
 - **Rectángulos en vez de emojis**: la pantalla del Keypad no tiene fuente de emojis. El plugin
   dibuja sus propios íconos (SVG en `KeyArt.cs`) y quita los emojis de los nombres de contadores.
   Para ver las teclas como PNG crea la carpeta `~/.ohara/debug-keys/` (bórrala al terminar).
+- **Tras actualizar no aparecen los botones** (visto con Logi Plugin Service 6.5): Logi deja apagado un plugin
+  cuyo contenido cambió (`enabled 'False'` en `Disabled.log`, junto a `Ohara.log`) hasta que lo apruebas en Logi
+  Options+. Pasa también al recompilar con `dotnet build`. El aviso `Plugin package verification failed` sale
+  siempre y no es la causa. `logiplugintool install` 6.4.2 no funciona con ese servicio: instala con doble clic.
 - **Diagnóstico**: el log del plugin está en
   `~/Library/Application Support/Logi/LogiPluginService/Logs/plugin_logs/Ohara.log`
   (Windows: `%LOCALAPPDATA%\Logi\LogiPluginService\Logs\plugin_logs\Ohara.log`). Cada toque

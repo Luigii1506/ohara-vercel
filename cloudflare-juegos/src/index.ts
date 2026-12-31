@@ -47,6 +47,7 @@ import * as boxeo from "../../public/juegos/boxeo/boxeo-reglas.js";
 import * as patadas from "../../public/juegos/patadas/patadas-reglas.js";
 import * as sogeking from "../../public/juegos/sogeking/sogeking-reglas.js";
 import * as corte from "../../public/juegos/corte/corte-reglas.js";
+import * as futbol from "../../public/juegos/futbol/futbol-reglas.js";
 import * as carta from "../../public/juegos/carta/carta-reglas.js";
 import * as mantra from "../../public/juegos/mantra/mantra-reglas.js";
 import * as bombas from "../../public/juegos/bombas/bombas-reglas.js";
@@ -69,6 +70,8 @@ import * as bandera from "../../public/juegos/bandera/bandera-reglas.js";
 import * as buggy from "../../public/juegos/buggy/buggy-reglas.js";
 import * as jaula from "../../public/juegos/jaula/jaula-reglas.js";
 import * as sumo from "../../public/juegos/sumo/sumo-reglas.js";
+// @ts-ignore
+import * as pica from "../../public/juegos/pica/pica-reglas.js";
 import * as hielo from "../../public/juegos/hielo/hielo-reglas.js";
 import * as impel from "../../public/juegos/impel/impel-reglas.js";
 import * as dressrosa from "../../public/juegos/dressrosa/dressrosa-reglas.js";
@@ -114,7 +117,7 @@ interface Rules {
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), pajaros: mesa(pajaros), bandera: mesa(bandera), buggy: mesa(buggy), jaula: mesa(jaula), sumo: mesa(sumo), hielo: mesa(hielo), impel: mesa(impel), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, boxeo: boxeo as unknown as Rules, patadas: patadas as unknown as Rules, sogeking: sogeking as unknown as Rules, corte: corte as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, imu: imu as unknown as Rules, kizaru: kizaru as unknown as Rules, banaro: banaro as unknown as Rules, dressrosa: dressrosa as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2», «La luz de Imu», «Kizaru dispara» y «Escondidos en Dressrosa» van sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), pajaros: mesa(pajaros), bandera: mesa(bandera), buggy: mesa(buggy), jaula: mesa(jaula), sumo: mesa(sumo), pica: mesa(pica), hielo: mesa(hielo), impel: mesa(impel), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, boxeo: boxeo as unknown as Rules, patadas: patadas as unknown as Rules, sogeking: sogeking as unknown as Rules, corte: corte as unknown as Rules, futbol: futbol as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, imu: imu as unknown as Rules, kizaru: kizaru as unknown as Rules, banaro: banaro as unknown as Rules, dressrosa: dressrosa as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2», «La luz de Imu», «Kizaru dispara» y «Escondidos en Dressrosa» van sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number; /** Juega una computadora. */ bot?: true };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
@@ -402,6 +405,7 @@ export class Mesa {
       mapa: (room.options as { mapa?: number } | undefined)?.mapa, // Dressrosa: de qué tamaño es el pueblo, para practicar en el mismo
       lado: (room.options as { lado?: boolean } | undefined)?.lado === true, // «Siempre de lado»: cómo se ve, también mientras esperan (las reglas no lo usan)
       kizarus: (room.options as { kizarus?: number } | undefined)?.kizarus, // Kizaru dispara: cuántos son, para que cada quien practique de su lado
+      disparo: (room.options as { disparo?: number } | undefined)?.disparo, // Kizaru dispara: con aviso o al instante, para practicar igual
       error: room.error,
       seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k] || room.came?.[k]) })),
       view: this.state ? this.rules.view(this.state) : null,

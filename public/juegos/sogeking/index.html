@@ -21,6 +21,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #dice{left:50%;top:60px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:var(--glass);font:400 19px/1.15 var(--fat);text-align:center;transition:opacity .25s;white-space:nowrap}
 #dice small{display:block;font:700 13px/1.3 "Plus Jakarta Sans",sans-serif;color:var(--gold)}
 #dice.no{opacity:0}
+#rep{left:12px;bottom:12px;padding:7px 14px 7px 12px;border-radius:10px;background:var(--glass);font:400 18px/1 var(--fat);display:flex;align-items:center;gap:8px}#rep[hidden]{display:none}#rep::before{content:"";width:11px;height:11px;border-radius:50%;background:#e2473c}.obs #rep{font-size:24px;left:10px;bottom:10px}
 /* Palanca y botones: grandes y separados */
 #palanca{left:0;top:0;width:124px;height:124px;margin:-62px;border-radius:50%;background:#10264240;box-shadow:inset 0 0 0 3px #ffffff73;transform:translate(var(--x),var(--y));opacity:.55}#palanca.on{opacity:1}
 #palanca i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0005;transform:translate(var(--dx),var(--dy))}#palanca.corre{box-shadow:inset 0 0 0 4px var(--gold)}
@@ -57,19 +58,26 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #reloj{align-self:center;min-width:56px;padding:6px 9px 7px;border-radius:12px;background:var(--glass);font:400 27px/1 var(--fat);text-align:center;font-variant-numeric:tabular-nums}#reloj.poco{background:var(--red)}
 .lejos{visibility:hidden}
 #dice{top:66px;z-index:2;text-shadow:0 1px 0 var(--ink)}
-/* El punto de la mira (sin apuntar): el aro se llena mientras recargas; tachado = enfrente está tu propio escondite */
+/* El punto de la mira (sin apuntar): el aro se llena mientras recargas; apagado = enfrente está tu propio escondite; ya apuntando, #sal dice hacia dónde asomarte */
 #punto{z-index:1;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%}#punto.no{display:none}
 #punto:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--r,1)*360deg),#ffffff40 0);-webkit-mask:radial-gradient(circle,#0000 18px,#000 18.500px);mask:radial-gradient(circle,#0000 18px,#000 18.500px);opacity:0;transition:opacity .2s}#punto.carga:before{opacity:1}
-#punto:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}#punto.tapa:after{width:20px;height:5px;margin:-2.500px -10px;border-radius:3px;background:#ff8a7a;transform:rotate(-45deg)}
+#punto:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}#punto.tapa:after{background:#ffffff80;box-shadow:0 0 0 2px #14202f59}
+#sal{z-index:3;left:50%;top:calc(50% + 34px);transform:translateX(-50%);padding:7px 14px;border-radius:9px;background:#fff;color:#14202f;font:800 15px/1.2 var(--f,inherit);white-space:nowrap;box-shadow:0 3px 0 #14202f59}html.cine #sal{visibility:hidden}
 #punto i{position:absolute;background:#fff;box-shadow:0 0 0 1.5px #14202f99;border-radius:2px}#punto i:nth-child(1),#punto i:nth-child(2){width:2.500px;height:8px;left:21.7px}#punto i:nth-child(1){top:4px}#punto i:nth-child(2){bottom:4px}#punto i:nth-child(3),#punto i:nth-child(4){height:2.500px;width:8px;top:21.7px}#punto i:nth-child(3){left:4px}#punto i:nth-child(4){right:4px}#punto:is(.carga,.tapa) i{opacity:0}#punto.dio i{background:var(--red);transform:scale(1.5)}
 /* La mira telescópica: el círculo es igual para los dos; solo cambia el color del aro */
 .mirilla{position:absolute;z-index:1;pointer-events:none;overflow:hidden;background:radial-gradient(circle at 50% 50%,#0000 calc(var(--r) - 8px),var(--l) calc(var(--r) - 7px),var(--l) calc(var(--r) - 3px),#0a1220 calc(var(--r) - 2px),#0a1220 calc(var(--r) + 5px),#0b1526f5 calc(var(--r) + 7px))}
 .mirilla:before,.mirilla:after{content:"";position:absolute;left:50%;top:50%}.mirilla:before{width:calc(var(--r)*2 - 16px);height:2px;margin:-1px calc(8px - var(--r));background:linear-gradient(90deg,#14202f 0 43%,#0000 43% 57%,#14202f 57%)}.mirilla:after{height:calc(var(--r)*2 - 16px);width:2px;margin:calc(8px - var(--r)) -1px;background:linear-gradient(#14202f 0 43%,#0000 43% 57%,#14202f 57%)}
 .mirilla b{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.500px;border-radius:50%;background:var(--red);box-shadow:0 0 0 1.5px #fff}.mirilla i{position:absolute;left:50%;top:50%;width:calc(var(--r)*.62);height:calc(var(--r)*.62);margin:calc(var(--r)*-.31);border-radius:50%;box-shadow:inset 0 0 0 1.5px #14202f8c}
-.mirilla.tapa b{width:34px;height:7px;margin:-3.500px -17px;border-radius:4px;transform:rotate(-45deg)}.mirilla.dio b{animation:dio .42s}@keyframes dio{0%{transform:scale(4);background:#fff}}
+.mirilla.tapa b{background:#14202f59}.mirilla.dio b{animation:dio .42s}@keyframes dio{0%{transform:scale(4);background:#fff}}
 /* El botón: mantener = la mira, soltar = el tiro. Se llena mientras recarga */
 #uno{z-index:2;right:calc(var(--sx) + 30px);bottom:34px;width:118px;height:118px;font-size:19px;background:conic-gradient(#e4483af2 calc(var(--r,1)*360deg),#4a2430e6 0)}#uno:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#e4483a}#uno.carga:before{background:#5a3140}#uno.ap:before{background:var(--gold)}#uno.ap{color:var(--ink)}#uno>*{position:relative}#uno svg{width:46px;height:46px}#palanca{z-index:2}
 #nota{z-index:2;left:50%;top:34%;transform:translate(-50%,-50%);font:400 clamp(34px,11vmin,58px)/1.02 var(--fat);-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;text-align:center;width:max-content;max-width:94%;text-wrap:balance}#nota small{-webkit-text-stroke:3.5px var(--ink);paint-order:stroke fill}#nota.abajo{top:auto;bottom:5%;transform:translate(-50%,0)}@keyframes nota{0%{scale:.6;opacity:0}}
+/* La entrada: orillas oscuras, rayas de velocidad y el VS */
+#tinte{inset:0;z-index:0;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at 50% 48%,#0000 46%,#0b1526a8 100%),linear-gradient(#ff8a1e24,#0000 45%)}.epico #tinte{opacity:1}
+#rayas{inset:-12%;z-index:1;opacity:0;background:repeating-conic-gradient(from 2deg,#fff0 0 4.5deg,#ffffffb8 4.8deg 5.3deg,#fff0 5.6deg 11deg,#ffffff8c 11.2deg 11.500deg,#fff0 11.800deg 17deg);-webkit-mask:radial-gradient(ellipse,#0000 38%,#000 74%);mask:radial-gradient(ellipse,#0000 38%,#000 74%)}#rayas.ya{opacity:1;animation:rayas .24s steps(4) infinite}@keyframes rayas{to{transform:rotate(17deg)}}
+#vs{z-index:3;left:50%;top:50%;width:clamp(120px,36vmin,230px);aspect-ratio:1;margin:0;transform:translate(-50%,-50%);display:grid;place-items:center;font:400 clamp(56px,18vmin,116px)/1 var(--fat);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill}#vs[hidden]{display:none}#vs:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffc53a 50%,#3fd0c6 50%);clip-path:polygon(50% 0,59% 24%,79% 9%,75% 34%,100% 36%,80% 53%,95% 76%,69% 73%,64% 100%,48% 78%,27% 95%,29% 69%,2% 69%,21% 50%,3% 28%,30% 30%,33% 6%)}#vs b{position:relative;font-weight:400;padding-right:.08em}#vs:not([hidden]){animation:vs .42s cubic-bezier(.2,1.4,.4,1) both}@keyframes vs{0%{transform:translate(-50%,-50%) scale(4) rotate(-24deg);opacity:0}}
+body[data-modo=intro] .placa{max-width:none;padding:7px 20px 9px;font:400 clamp(17px,min(8.500vmin,calc(74vw/var(--n,12))),44px)/1.05 var(--fat);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}body[data-modo=intro] .placa small{font:800 clamp(14px,4vmin,19px)/1.2 "Plus Jakarta Sans",sans-serif;-webkit-text-stroke:0}
+body[data-modo=intro] .placa b{white-space:nowrap}body[data-modo=intro] .quien b{white-space:nowrap;font-size:clamp(20px,min(10.500vw,8vh,calc(138vw/var(--n,12))),70px)}@media(max-aspect-ratio:12/11){#vs{left:81%}body[data-modo=intro] .placa{font-size:clamp(20px,min(8.500vmin,calc(106vw/var(--n,12))),44px)}}
 /* Quien mira: el nombre de cada quien en su mitad */
 .placa{position:absolute;z-index:2;pointer-events:none;display:grid;gap:1px;padding:5px 14px 6px;border-radius:9px;background:var(--c);color:#fff;font:800 17px/1.1 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2.5px var(--ink);max-width:46%}.placa small{font:800 12.5px/1.2 "Plus Jakarta Sans",sans-serif}
 .doble #hud:after{content:"";position:absolute;background:var(--ink);left:0;right:0;top:calc(50% - 2px);height:4px}@media(min-aspect-ratio:12/11){.doble #hud:after{top:0;bottom:0;height:auto;right:auto;left:calc(50% - 2px);width:4px}}
@@ -80,7 +88,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 @media(min-width:1100px) and (min-height:600px){body:not(.obs) #top{transform:scale(1.4);transform-origin:50% 0}body:not(.obs) #dice{top:104px;font-size:25px}body:not(.obs) #dice small{font-size:17px}}
 body[data-modo=intro] #dice{top:auto;bottom:calc(9vh + 4px)}
 html.cine :is(#top,#espera,#clic,#punto){visibility:hidden}html.cine .mirilla{z-index:0}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya,.pts i.on{animation:none}.pop{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya,.pts i.on,#vs:not([hidden]),#rayas.ya{animation:none}.pop{opacity:0}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -90,10 +98,12 @@ html.cine :is(#top,#espera,#clic,#punto){visibility:hidden}html.cine .mirilla{z-
 <div id="golpe" class="hud"></div><div id="corte"></div>
 <div id="hud" hidden>
   <div id="mirilla0" class="mirilla" hidden><i></i><b></b></div><div id="mirilla1" class="mirilla" hidden><i></i><b></b></div>
+  <div id="sal" class="hud" hidden></div>
   <div id="punto" class="hud" hidden><i></i><i></i><i></i><i></i></div>
+  <div id="tinte" class="hud"></div><div id="rayas" class="hud"></div><div id="vs" class="hud" hidden><b>VS</b></div>
   <div id="placa0" class="placa" hidden></div><div id="placa1" class="placa" hidden></div><div id="tags"></div>
   <div id="top" class="hud" hidden><div class="lado i"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div><div id="reloj">45</div><div class="lado d"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div></div>
-  <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div><div id="nota" class="hud" hidden></div><div id="pops" class="hud" style="inset:0"></div>
+  <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div><div id="nota" class="hud" hidden></div><div id="rep" class="hud" hidden data-en="Replay">Repetición</div><div id="pops" class="hud" style="inset:0"></div>
   <div id="palanca" class="hud" hidden><i></i></div>
   <button id="uno" class="boton" data-b="uno" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1.200" fill="currentColor"/></svg><span data-en="Hold">Mantén</span></button>
   <div id="clic" class="hud" data-en="Click to look around · WASD to walk · Hold the click to aim, release to shoot" hidden>Haz clic para mirar · WASD camina · mantén el clic para apuntar y suéltalo para disparar</div>

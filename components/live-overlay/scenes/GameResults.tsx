@@ -115,7 +115,7 @@ function Day({ air }: { air: ResultsOnAir }) {
                 ))}
               </span>
               <div style={{ minWidth: 0 }}>
-                <Name text={table.people.map((p) => `@${p.name}`).join(" y ")} size={27} width={pair ? 345 : 375} />
+                <Name text={new Intl.ListFormat("es").format(table.people.map((p) => `@${p.name}`))} size={27} width={pair ? 345 : 375} />
                 <Name text={isTableGame(table.game) ? GAMES[table.game].name.es : `${GAMES[table.game].name.es} · ${points(table, table.people[0])}`} size={17} width={pair ? 345 : 375} color={GRAY} />
               </div>
             </li>

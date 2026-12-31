@@ -10,7 +10,7 @@ import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
 import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
-import { GAMES, TEAMS, bossName, isTableGame, isTeamGame, seatColor, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, TEAMS, bossName, isTableGame, isTeamGame, mixText, seatColor, type GameOptions } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -150,7 +150,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
       {room.status === "WAITING" && isTeamGame(room.game) && room.seats.length > 2 ? (
         <Button variant="secondary" disabled={busy || starting} onClick={() => void act({ op: "teams", id: room.id })}>
           <Shuffle className="h-4 w-4" aria-hidden />
-          {tx("Cambiar parejas", "Change teams")}
+          {mixText(room.game)[lang]}
         </Button>
       ) : null}
       {room.obs ? <ObsToggle key={room.id} room={room} obs={room.obs} onChange={(on) => act({ op: "obs", id: room.id, on })} /> : null}

@@ -665,7 +665,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `pajaros` | `bandera` | `buggy` | `jaula` | `sumo` | `hielo` | `impel` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` | `banaro` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` | `patadas` | `sogeking` (1 contra 1), `corte` (2 contra 2) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `pajaros` | `bandera` | `buggy` | `jaula` | `sumo` | `pica` | `hielo` | `impel` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` | `banaro` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` | `patadas` | `sogeking` (1 contra 1), `corte` (2 contra 2), `futbol` (equipos, de 1 contra 1 a 4 contra 4) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -685,7 +685,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · pajaros = Cricket · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · sumo = Urashima · hielo = Aokiji · impel = Magellan · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · banaro = Barbanegra · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · patadas = Vivi · sogeking = Chopper · corte = Sanji.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · banquete = Sanji · pajaros = Cricket · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · sumo = Urashima · pica = Pica · hielo = Aokiji · impel = Magellan · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · banaro = Akainu (y Ace) · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · patadas = Vivi · sogeking = nadie (se presentan solos) · futbol = Helmeppo y Koby · corte = Sanji.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -773,7 +773,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     una mesa: una sola pieza, `components/juegos/studio/MesaRules.tsx`. Una opción nueva se agrega ahí.
   - **«Yo también juego»** (dueño 2026-12-29: «quiero jugar, inclusive los 1 vs 1»; en el tren y los cofres dice «Lo juego yo»; igual en las mesas de la lista, arriba): al armarlo o después, en «Cambiar mesa» (`quick_me`; si está lleno y el juego acepta a uno más, se le hace lugar). Su
     lugar lleva `host`: sin ficha, sin Berries y sin premio (si gana, el premio regresa a Premios; en parejas es de su compañero). «Empezar y jugar» abre su juego ahí mismo en Studio y la partida arranca cuando ya
-    cargó (`useHostGame`); si lo cierra, «Volver a mi juego». También puede jugar desde su teléfono en /juegos, con su cuenta. El podio no le pone nada (`sinHost` en `public/juegos/motor/sala.js`; en Sanji, `corte.js`).
+    cargó (`useHostGame`); si lo cierra, «Volver a mi juego». También puede jugar desde su teléfono en /juegos, con su cuenta. El podio no le pone nada (`sinHost` en `public/juegos/motor/sala.js`; en los de equipos, `corte.js` y `futbol.js`).
   - «Empieza sola» en un juego rápido espera a que se llene; en las demás mesas, desde el mínimo (`whenFull`).
 - **Sala privada: «Invitar a jugar»** (dueño 2026-12-27: «invitar a uno de mis seguidores… aunque no exista el live… que no tenga que ver con las monedas»; en /juegos,
   solo ADMIN: `components/juegos/invita/`, `lib/chests/invita.ts`, `POST /api/admin/juegos/invita` `op: set | start | pause | close`). Busca a cualquiera (`useFindPeople`),
@@ -898,7 +898,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela!, Las manotas de Robin, Boxeo pirata, Duelo de patadas y Sogeking contra Van Augur, que son de dos, El corte de Sanji, que es por equipos, La luz de Imu, Kizaru dispara y Barbanegra en Banaro, que son uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, La cara de Mr. 2, donde cada quien está en su espejo, y Escondidos en Dressrosa, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela!, Las manotas de Robin, Boxeo pirata, Duelo de patadas y Sogeking contra Van Augur, que son de dos, El corte de Sanji y Futbol pirata, que son por equipos, La luz de Imu, Kizaru dispara y Akainu en Marineford, que son uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, La cara de Mr. 2, donde cada quien está en su espejo, y Escondidos en Dressrosa, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -907,7 +907,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   pateando el aire) y explotan: los dos quedan fuera y solo regresan sus sombreros. El rival y la animación los escoge la sala.
   - El juego se queda quieto lo que dura (`DURA` 5.6 s) y sigue con 3, 2, 1. Con 3 en pie gana al instante quien queda. Lugares: los que se
     quedaron → a quien se llevaron → quien se sacrificó → los que ya estaban fuera. Con 4 solo puede pasar una vez por partida.
-  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark, Davy Back, La foto de SE BUSCA, La trampa de colores, La plaga de Queen, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, La mesa de Luffy, La bandera de Barbablanca, Las manos de Buggy, La jaula de Doflamingo, El sumo de Wano, El hielo de Aokiji y La fuga de Impel Down): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
+  - **Juegos por rondas** (La carta enterrada, Kaido dormido, Cacería en Thriller Bark, Davy Back, La foto de SE BUSCA, La trampa de colores, La plaga de Queen, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, La mesa de Luffy, La bandera de Barbablanca, Las manos de Buggy, La jaula de Doflamingo, El sumo de Wano, Los muros de Pica, El hielo de Aokiji y La fuga de Impel Down): sus reglas exportan `REGRESAN = true` (los que vuelan traen `vuelve`; el juego los regresa en la ronda
     siguiente y pone `sac` y `libre` en null) y `queda(s, i, …)` = qué pasa si solo queda uno. En la pantalla, `regreso` cambia los textos y `tramo` dice de qué quedaron fuera
     («de esta carta», «de este robo»).
   - **Se avisa completo** (dueño 2026-12-30: «la animación sigue sin funcionar» en La carta): la sala manda solo un pedacito cuando alguien camina (`ligero`) y en La
@@ -932,11 +932,11 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
 - **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
   donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
   se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
-- **Acostado en el teléfono** (dueño 2026-12-30: acostados «se ven más premium», «solo con los primeros 3», «esto yo lo puedo configurar en las reglas»): Kizaru dispara, Barbanegra en Banaro, La carta enterrada, Davy Back y Duelo de patadas se juegan siempre acostados en
-  el teléfono, prendido por defecto. Se apaga por juego en Studio → Juegos → Reglas → «¿Cómo se ve?», o solo en una mesa («Cambiar», Juego rápido, Invitar a jugar). Es el mismo dato que «Siempre de lado» de La estampida
+- **Acostado en el teléfono** (dueño 2026-12-30: acostados «se ven más premium», «solo con los primeros 3», «esto yo lo puedo configurar en las reglas»): La carta enterrada, Davy Back, Duelo de patadas y Futbol pirata se juegan siempre acostados en
+  el teléfono, prendido por defecto (Kizaru dispara y Akainu en Marineford también lo traen, pero APAGADO: se juegan mejor parados, dueño 2026-12-31). Se apaga por juego en Studio → Juegos → Reglas → «¿Cómo se ve?», o solo en una mesa («Cambiar», Juego rápido, Invitar a jugar). Es el mismo dato que «Siempre de lado» de La estampida
   (`options[juego].lado`, `hasLado`, `ladoText`; la sala lo manda en cada estado como `lado`), pero aquí OBS y la computadora no cambian. Los pájaros, Dressrosa y Sogeking contra Van Augur siempre van acostados, sin interruptor.
   - Para darle esto a otro juego: `lado` en sus opciones + `hasLado` + `acuesta(Boolean(m.lado), T)` al recibir el estado, y revisarlo a 844×390 y 667×325 (espera, entrada, juego y final). Redondos o altos no ganan nada (Buggy, jaula, colores, castillos, Impel Down).
-- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, Kizaru dispara, La bandera de Barbablanca, Las manos de Buggy y El hielo de Aokiji; un juego nuevo donde se camina usa esa). El golpe se
+- **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, Kizaru dispara, La bandera de Barbablanca, Las manos de Buggy, El hielo de Aokiji y Los muros de Pica; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
 - **Que nada se trabe a media partida** (dueño 2026-12-28: «la mejor experiencia en los juegos para todos»): antes de quitar la pantalla de carga, `stage.calienta(crew, gente,
   mundo.dibujos)` (`motor/escena.js`) sube todo a la tarjeta de video, también lo escondido. Un juego nuevo la llama y su `mundo` regresa `dibujos` (Cacería, Davy Back, La trampa de colores, ¡Devuélvela! y espadas traen la suya).
@@ -1195,15 +1195,18 @@ Usopp** presenta. Entrada de 21.7 s: el barco, Usopp, cada quien cae al ring, fr
 reino gritando, **Ohara chan de Sanji** (lugar 1) contra **Ohara chan de Mr. 2** (lugar 2); **Ohara chan de Vivi** presenta desde su balcón, con Karoo. Entrada de ~22 s: la ciudad, Vivi, cada quien llega de una patada,
 frente a frente y dos jugadas de muestra.
 
-- **Dos botones: Brinca** (azul; ← o Espacio) y **Patada** (roja; →); también tocar media pantalla. En el aire, la patada sale en picada hacia el otro; en el piso, te hace para atrás (el botón lo dice: «ATRÁS» / «¡PATEA!»).
-  Mientras más alto, más lejos llegas.
+- **Tres botones, uno para cada cosa** (dueño 2026-12-31: con dos, como en *Divekick*, patada y atrás eran el mismo y quien quería huir rápido acababa pateando hacia el rival; no volver a juntarlos): **ATRÁS** (mantener = un brinquito tras otro
+  para alejarte), **BRINCA** (tocar) y **PATADA** (solo en el aire; en picada hacia el otro, mientras más alto más lejos; en el piso no hace nada). ATRÁS y BRINCA van en el mismo pulgar, a la izquierda, y se puede pasar de uno a otro sin levantarlo;
+  PATADA a la derecha. Desde el brinquito para atrás también se puede patear. Teclado: arriba o Espacio brinca, la flecha hacia el rival patea y la contraria aleja.
+- **Se entiende sin explicar** («que quede muy claro»): cada botón trae su dibujo y una palabra (mantén · toca · en el aire), se prende solo cuando sirve y la flecha de ATRÁS siempre apunta a donde te vas a mover. Tocar PATADA en el piso hace brillar
+  BRINCA. En la entrada se ven TUS botones apretándose mientras tu personaje hace la jugada (`DEDO`, `lec`), y en la espera la práctica va de uno en uno (`PASOS`).
 - **Un solo golpe es un punto.** Quien falla cae agachado un momento (`NIVEL.cae`) y ahí está vendido. Si los pies chocan (`CHOCAN`), rebotan los dos; si se pegan a la vez, gana el punto quien iba más arriba.
 - **15 segundos por ronda** (`LIMITE`); si se acaban, el punto es de quien esté más cerca de **la raya** de en medio (se dice en metros). Los últimos 5 s la raya se prende del color de quien va ganando. Iguales = se repite más juntos; si
   tampoco, o nadie tocó nada, lo decide la moneda de Vivi, una vez cada quien. Así esperar no sirve (simulado: quien solo espera gana 0 %, a lo loco máx. 8 %).
 - **Sencillo, a propósito**: sin poderes, sin cargar la patada y sin nada al azar.
 - Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido va todo), **con cuántos puntos se gana** (`options.patadas.meta` 3 · 5 · 7, por defecto 5; `MesaOwn.meta`, el mismo campo que La bandera) y «¿Cómo se ve?» (`lado`: acostado en el teléfono,
   prendido). Berries 50 / 25. Sin Kamikaze. A 5, sin la entrada: como minuto y medio.
-- El teléfono manda `{ r, n, a: "b" | "p", t }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, en pasitos de 10 ms; la sala cierra `GRACIA` 320 ms atrás. Lo tuyo se ve al instante; la patada que le das al otro se enseña 120 ms
+- El teléfono manda `{ r, n, a: "b" | "p" | "r", t }` (con ATRÁS apretado, otro `r` cada que caes: `sigue`) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, en pasitos de 10 ms; la sala cierra `GRACIA` 320 ms atrás. Lo tuyo se ve al instante; la patada que le das al otro se enseña 120 ms
   después (`DUDA`), por si se quitó y viene en camino.
 - La última patada: quien pierde vuela hasta la casa de enfrente y deja su hoyo en la pared; por fin llueve en Alabasta y sale el arcoíris.
 - `patadas-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-patadas.mjs [--sim]`) · `patadas.js` = director, poses, cámara, podio · `mundo.js` = plaza, público, la pata que se estira, golpes, lluvia, todo en código · `patadas-bot.js` ·
@@ -1214,24 +1217,34 @@ frente a frente y dos jugadas de muestra.
 ### 🎯 Sogeking contra Van Augur (`sogeking`)
 
 1 contra 1 de francotiradores, en primera persona (dueño 2026-12-31: Kizaru y espadas «fueron un éxito», pidió más así y escogió este primero: «hermoso, profesional, pensado para mobile, con todas las opciones razonables
-configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** (lugar 1, resortera) contra **Ohara chan de Van Augur** (lugar 2, rifle), cada quien en su azotea; **Ohara chan de Chopper** presenta. Entrada de
-17.4 s con una jugada de muestra (se asoma, la mira, el tiro; y un escondite que truena).
+configurables»). En la Isla de los Francotiradores, **Ohara chan de Sogeking** (lugar 1, resortera) contra **Ohara chan de Van Augur** (lugar 2, rifle), cada quien en su azotea. Sin anfitrión: se presentan solos (quitó a Chopper: «no entiendo qué hace»).
+Entrada de 21.9 s (dueño 2026-12-31: «es un 1 vs 1, quisiera que el intro fuera muchísimo mejor… premium»): la cámara llega a ras del mar · Van Augur le da a tres blancos en tres islas · Sogeking cae del cielo y le quema la vela a
+Barbanegra (el hoyo se queda toda la partida, `agujerea`) · cara a cara con la pantalla partida y VS, y los dos tiros chocan en medio · dos jugadas de muestra. Van parados ARRIBA del murito y sin escondites (`mundo.limpia`): detrás se
+veían «dentro de una pared gris».
 
 - **Un pulgar camina y el otro apunta** (`motor/mira.js`, el de Dressrosa); en el teléfono SIEMPRE acostado. Un solo botón: **MANTENER = se abre la mira, SOLTAR = sale el tiro**. Si enfrente está tu propio escondite, soltar solo
   baja el arma. En computadora: ratón, WASD y clic. Al soltar en el teléfono vale a donde apuntabas un instante antes (`TEMBLOR` 75 ms), para que levantar el dedo no mueva el tiro.
-- **Pura puntería, nada al azar**: el tiro va derecho a donde está la mira. Después de cada tiro se recarga (`recarga`): ahí es cuando conviene taparse. Nada de poderes ni botones de más.
+- **Pura puntería, nada al azar**: el tiro va derecho a donde está la mira. Desde Normal no perdona nada (`mas` 0). Después de cada tiro se recarga (`recarga`): ahí es cuando conviene taparse. Nada de poderes ni botones de más.
+- **Como en Valorant o CS** (dueño 2026-12-31: «salgo de la caja para engañarlo y aun así alcanza a matarme aunque sé que no me debió haber dado»): le das a lo que ves en tu mira, la bala llega en 0.14 s (`VUELO`) y, **si a esa hora el
+  otro ya estaba tapado EN SU PANTALLA, no le da** (`tapado`): así, asomarse y meterse gasta el tiro del otro («¡Lo hiciste fallar!», `esq`, y en el podio cuántas esquivó). Al descubierto, correr no salva. Antes contaba dónde lo
+  veía quien disparaba hasta 0.75 s atrás. Probó en idea una bala lenta y NO: la quiere casi instantánea.
+- **Primero el golpe, luego la película**: 0.95 s (`VIVO`) tal como pasó, desde donde estaba cada quien, y después la bala con el letrero «Repetición» (`golpeVivo`, `caida`).
+- **Solo cuenta la cabeza** (dueño 2026-12-31: «solo mueres si te disparan en la cabeza»; antes también el cuerpo): al cuerpo sale «¡Al cuerpo no cuenta!» (`h.cuerpo`). Sombreros, picos y alas nunca cuentan, así que un traje propio no da
+  desventaja: medidos desde el centro, las alas de la Cabra demonio llegan a 1.37 m, el sombrero de Van Augur a 1.33 y los picos de Sogeking a 1.34.
 - **Un tiro gana la ronda.** Los escondites aguantan `aguante` tiros y se rompen; al acabarse el tiempo se caen todos y quedan 15 s (`REMATE`). Si se dan casi a la vez (`CASI` 70 ms), nadie suma y se repite.
 - **Las dos azoteas son iguales** y cambian en cada ronda (`PLANOS`, 6 acomodos). La aspillera tiene ventana: por ahí tiras y por ahí te dan. `escondites.js` lo usan las reglas y el dibujo: lo que se ve es lo que tapa.
+  - **Un tiro pasa por donde se ve libre** (dueño 2026-12-31: «puedo apuntar pero me sale la línea»): lo que tapa (`FORMA`) sigue el dibujo (`ARMA` en `mundo.js`), entero y ya golpeado (`golpeado`); cambiar uno = cambiar el otro. Antes era un bloque completo y había
+    pared invisible. Para caminar sí es el bloque (`TIPOS`). Al tuyo se le perdona la orilla (`ORILLA`). Si de verdad te tapa, al apuntar sale «Tu escondite tapa · asómate ▶» con el lado más cercano (`asomate`); ya no hay rayita.
 - **Todo se escoge** (`options.sogeking` = `SOGEKING_OPTIONS`, los mismos valores que `ESCOGE` en las reglas; con `countsOf`, igual que Kizaru): rondas para ganar 3 · **5** · 7, tiros para ganar la ronda **1** · 2 · 3, tiros que aguanta un
   escondite 1 · **2** · 4 · no se rompen (0), segundos por ronda 30 · **45** · 60 · 90 y distancia cerca · **normal** · lejos (17 / 25 / 36 m), además de la dificultad (`NIVEL`: recarga, cuánto perdona, cuánto ayuda la mira, cuánto
   se mueve sola y si se ve el destello de quien te apunta).
-- **Lo que viste es lo que cuenta**: como en Dressrosa, cada teléfono manda dónde está (`{ q, t, c, p, g, a, m }`) y la sala revisa que se pueda; el tiro manda además `f: 1` y `e` = dónde VEÍA al rival, y la sala solo revisa que
-  sí haya estado ahí hace un momento (`ATRAS`). Espera `GRACIA` 320 ms por si el tiro del otro salió antes.
-- **En el stream** se ve a los dos a la vez, cada quien en su mitad (arriba y abajo; en pantallas anchas, lado a lado), con lo que ven por la mira. Al caer alguien, la cámara se va con la bala y sale volando de 3 formas. En tu
+- **Lo que viste es lo que cuenta**: como en Dressrosa, cada teléfono manda dónde está (`{ q, t, c, p, g, a, m }`) y la sala revisa que se pueda; el tiro manda además `f: 1` y `e` = dónde VEÍA al rival, y la sala revisa que
+  sí haya estado ahí hace un momento (`ATRAS`). Al llegarle una bala, el teléfono avisa luego luego dónde está y con eso se decide (`decide`); si no contesta, espera `GRACIA` 320 ms. Gana quien disparó primero, no quien tiene mejor internet.
+- **En el stream** se ve a los dos a la vez, cada quien en su mitad (arriba y abajo; en pantallas anchas, lado a lado), con lo que ven por la mira. Al caer alguien se ve en su mitad y luego la repetición con la bala; sale volando de 3 formas. En tu
   teléfono no hay letrero sobre el rival (diría dónde se esconde): los nombres van arriba. Quien vea el stream sí ve al otro, pero con el retraso de la transmisión.
 - Berries 50 / 25. Sin Kamikaze. A 5 rondas en Normal, ~2:15 más la entrada (simulado).
 - `sogeking-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-sogeking.mjs`) · `escondites.js` = azoteas, qué tapa y a qué le pega un tiro · `sogeking.js` = control, cámaras, entrada, bala, podio · `mundo.js` = isla, torres, escondites, la
-  balsa de Barbanegra · `armas.js` = resortera y rifle, todo en código · `sogeking-bot.js` · `sogeking-audio.js`. Trajes `sogeking`, `augur` y `chopper` en `motor/ropa.js`. Mientras llega el rival se practica con dianas.
+  balsa de Barbanegra · `armas.js` = resortera y rifle, todo en código · `sogeking-bot.js` · `sogeking-audio.js`. Trajes `sogeking` y `augur` en `motor/ropa.js`. Mientras llega el rival se practica con dianas.
 - Probar: `/juegos/sogeking/index.html#prueba=1&d=2` (`&rondas=5&vidas=1&aguante=2&dura=45&lejos=2` = las opciones, `&yo=2` = tú eres Van Augur, `&ver=1` = los dos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada,
   `&espera=1` = la espera, `&lag=160`, `&parado=1` = sin acostar el teléfono, `&a=@uno,@dos` = nombres).
 
@@ -1254,8 +1267,40 @@ Baratie, los cuatro van de cocineros y **Ohara chan de Sanji** es el anfitrión.
   OBS = una arriba y otra abajo.
 - `corte-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-corte.mjs`) · `corte.js` = control, director, cámaras, podio · `carne.js` = la carne como figura que de verdad se parte por la línea · `mundo.js` = Baratie, tablas, cuchillo, rey marino,
   platos, todo en código · `corte-bot.js` · `corte-audio.js`. Trajes `sanji` y `cocinero` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
-- **Otro juego de equipos**: `table.teams: true` en `GAMES`; con eso Studio, la Sala, OBS, los premios y las Berries ya lo tratan por equipos (`isTeamGame`, `placeText`, `berryLabels`).
+- **Otro juego de equipos**: `table.teams: true` en `GAMES` y su forma de repartir en `teamsOf`; con eso Studio, la Sala, OBS, los premios y las Berries ya lo tratan por equipos (`isTeamGame`, `placeText`, `berryLabels`).
 - Probar: `/juegos/corte/index.html#prueba=1&d=2` (`&yo=2` = del lado de lejos, `&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos,@tres,@cuatro` = nombres).
+
+### ⚽ Futbol pirata (`futbol`)
+
+**De 1 contra 1 a 4 contra 4**, mesa de 2 a 8 en vivo (dueño 2026-12-31, de `docs/juegos-ideas-6.md`: juegos «competitivos, que el ser bueno se recompense ganando»; la base es *HaxBall* y el corto de One Piece *Dream Soccer King*). La final de la Copa
+Grand Line, en una playa: los **Piratas de Luffy** (rojo) contra los **Piratas de Buggy** (azul). **Ohara chan de Koby** cuida las dos porterías y **Ohara chan de Helmeppo** pita desde su torre. Entrada de 15.8 s con una jugada de muestra (uno se
+barre y lo burlan, pase al compañero y gol de primera).
+
+- **Palanca y tres botones, todo de UN toque, que cambian según tengas el balón** (como EA FC Mobile, Mini Football y Mario Strikers). Dueño 2026-12-31, al probar la primera versión (un solo botón: tocar = pase, mantener = tirazo): «no me sentí jugando con la
+  movilidad… se me queda cargando… no sé cómo hacer pases… no hay forma de burlar». **Nunca volver a un tiro que se carga.** También WASD + J K L, o flechas + Z X C; Espacio y Enter = el rojo.
+  - **Con el balón**: **Pase** = se va solo con el compañero marcado (aro azul y puntitos; la palanca escoge a cuál, `receptor`; el pase lo va siguiendo un poco, `SIGUE_A`) · **Tiro** = sale al instante y siempre va al marco; la palanca escoge el lado (`blanco`, la dianita
+    amarilla) · **Burlar** = giro y jalón de `BURLA` 270 ms: nadie te lo quita, pasas a través, y si alguien se barrió se va de largo (`BURLADO`) y tú corres más (`LIBRE`). Uno cada `DESCANSA` 1.7 s: quien se espera a que lo gastes, te lo quita.
+  - **Sin el balón**: **Pídela** (la computadora de tu equipo te la pasa; a una persona le sale «¡Aquí!») · **Quitar** = barrida que se acomoda sola hacia el balón; si fallas te quedas tirado `FALLA` 420 ms · **Pique** = el mismo jalón. En 1 contra 1 no sale el azul.
+  - **De primera**: si aprietas Tiro o Pase mientras el pase viene en camino, sale en cuanto te llega (el tiro va más fuerte). Y apretar Quitar justo cuando ya lo ganaste no lo tira sin querer.
+  - Se arranca y se frena en ~0.1 s (`JALA`): se siente el peso. Sin poderes, a propósito.
+- **El público avienta cosas** (dueño 2026-12-31: «sería divertido que en ciertas dificultades tengamos espectadores que tiren cosas»; `s.pub`, `avienta`, `basura`): en **Difícil**, cáscaras de plátano (si la pisas corriendo te resbalas y se te sale el balón; duran
+  `CASCARA` 8 s o hasta que alguien la pisa); en **Extremo**, también **tomatazos** a donde están parados uno de cada equipo (tumba a quien siga en el círculo). En Fácil y Normal, nada.
+  - Todo se ve venir `VISTA` 1.1 s antes (círculo amarillo = cáscara, rojo = tomate) y cae parejo: cada cáscara trae su espejo del otro lado. Nunca junto a las porterías (`LEJOS_P`) ni en el saque, máximo `TOPE` 4 a la vez, y cada gol limpia la cancha. **Al balón no le
+    hace nada, y burlar o el pique te salvan.** Los que juegan solos le sacan la vuelta (`esquiva`), no siempre.
+  - Interruptor **«El público avienta cosas»** (`options.futbol.publico`, `MesaOwn.publico`, `publicoOn` / `publicoTo`): null = según la dificultad; prendido en Fácil o Normal, solo cáscaras. Apagado, el juego no trae ni un dato de más. Qué cae y dónde lo escoge la sala (`rng`, `prox`: NUNCA salen en `view`).
+- **El balón nunca sale**: rebota en las paredes. Un tiro que le pega a alguien rebota (`DURO`); lo demás es de quien lo toque.
+- **Koby no es de nadie: es pura cuenta**, igual en las dos porterías. Ataja casi todo lo de lejos; de cerca se va hacia donde ve quien trae el balón: ver para un lado y tirar al otro lo engaña. En un gol de oro muy largo (`CANSA` 25 s) se cansa y se va.
+- Gana quien tenga más goles al acabarse el tiempo; empatados, **gol de oro**: el siguiente gana. **El marcador ES el resultado.** En el podio sale ⚽ el goleador y quién burló más o quitó más balones (no dan nada).
+- **Equipos** (`reparte`; `teamsOf` en `lib/chests/teams.ts`): los lugares se van turnando, rojo y azul, para que siempre queden parejos; si alguien no llegó, se pasa el último. **«Cambiar equipos»** (`mixText`) los arma de otra forma. Con número impar completa una
+  «Computadora» (va al final de `players`, `compu`; no sale en `places`), que también juega por quien no toca nada en `AUSENTE` 8 s. La cancha crece con cuántos van por equipo (`CANCHA`).
+- **Tu equipo siempre ataca hacia la derecha** (pantalla ancha) o hacia arriba (parada): la cámara y la palanca se voltean juntas (`giroDe`). OBS y quien mira ven la cancha completa, a lo alto.
+- **Lo difícil: el balón es de todos.** Nadie manda su posición ni si lo tocó: el teléfono manda `{ q, t, d, g, j }` (número, hora, rumbo, 1 = tiro o quitar / 2 = pase o pídela / 3 = burlar o pique, a quién se la pasa) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono
+  (pasitos de `PASO` 25 ms, `GRACIA` 160 ms). Lo tuyo se ve al instante; un robo, una burla o una atajada se anuncian cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms, y un gol, 400. Medido con internet lento: el balón va a ~15 cm del de la sala y casi nada de lo anunciado se deshace (< 1 %). El azar (`rng`) NUNCA sale en `view`.
+- Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido corren, qué tan bueno es Koby y el ancho de la portería), **cuánto dura** (`options.futbol.dura` 60 · 120 · 180 s, por defecto 120; `MesaOwn.dura`) y «¿Cómo se ve?» (`lado`: acostado en el teléfono, prendido) y si el público avienta cosas.
+  Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze** (es de equipos). ~3 minutos en total a 2 minutos; en Normal, de 8 a 11 goles con computadoras (medido: no mover a Koby ni las porterías sin volver a simular).
+- `futbol-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-futbol.mjs [partidas] [--sim]`) · `futbol.js` = control, balón, gente, Koby, cámaras, podio · `mundo.js` = playa, gradas, cancha, porterías con red, balón, todo en código · `futbol-bot.js` (piensa con `piensa` de las reglas) ·
+  `futbol-audio.js`. Trajes `koby`, `helmeppo`, `crack` y `crack_payaso` en `motor/ropa.js`. Se practica solo mientras llegan los demás, aunque haya una sola persona en la mesa.
+- Probar: `/juegos/futbol/index.html#prueba=1&d=2&dura=120` (`&publico=1` o `0` = que el público aviente o no, `&a=@uno,@dos,…` = de 1 a 8 nombres, `&yo=2` = vas con Buggy, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).
 
 ### 🃏 La carta enterrada (`carta`)
 
@@ -1829,6 +1874,30 @@ verde se cae con la orilla).
   `sumo-audio.js`. Trajes `urashima` y `sumo` en `motor/ropa.js`. Se practica solo mientras llegan los demás; si faltan, los darumas hacen de rivales.
 - Probar: `/juegos/sumo/index.html#prueba=1&d=2&meta=7` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lag=160`).
 
+### 🧱 Los muros de Pica (`pica`)
+
+Mesa de **2 a 8** en vivo (dueño 2026-12-31: pidió juegos «competitivos, que el ser bueno se recompense ganando» y escogió este; es la mecánica de *Block Party* de Fall Guys y *Block Dash* de Stumble Guys). En una plaza de Dressrosa, entre
+girasoles, **Ohara chan de Pica** se enoja porque se ríen de su voz, se vuelve una roca gigante y avienta muros. Los demás van de enanitos Tontatta con su color. Entrada de 15.8 s con una jugada de muestra (el hueco, el brinco y un empujón).
+
+- **Palanca y dos botones: Brincar** (Espacio) y **Empujar** (J o K). Los muros barren la plaza completa y vienen de TRES lados (atrás, izquierda, derecha). Cada uno se asoma con su forma antes de salir: alfombra **verde** = hueco, **naranja** = bajo, se brinca;
+  sin alfombra = alto, no se pasa.
+- **Brincar sirve SIEMPRE, también cuando un muro ya te viene empujando** (dueño 2026-12-31: con lo bajo «yo pensaría que sí pudieras brincar»; antes el botón se apagaba y parecía que el juego se había atorado). Lo bajo lo libras; con lo alto brincas igual, pero te sigue llevando: hay que correrse a un hueco. Sin letreros que digan qué hacer (dueño: «creo que se entiende»).
+- **Hay que brincar A TIEMPO** (dueño 2026-12-31: «si no brincaste bien te tropieza»): si le caes encima a lo bajo —brincaste muy pronto, o huyendo de él— te tropiezas: `TIRADO` 750 ms en el piso, sin correr, brincar ni empujar, mientras te arrastra. Luego te paras y puedes volver a brincar. Lo alto nunca tropieza, solo empuja. Empujar a alguien enfrente de un muro es la maldad del juego. No se siente como El libro de Mont-d'Or: aquí no hay página que esperar, siempre viene algo y se
+  puede pelear hasta la orilla.
+- **Cada vez salen más rápido, más seguido y con menos por dónde pasar** (`NIVEL`). A los `FINAL` 36 s Pica se enoja; a los `CIERRA` 64 s ya no dejan hueco: ninguna ronda es eterna. Nunca vienen dos encontrados.
+- **Puntos por aguantar**: 3 a quien quede al último, 2 al que sigue y 1 al otro; el último lugar no gana nada. Si el mismo muro tira a varios, va primero a quien agarró después. Gana el primero que junte los de Reglas al acabar una ronda.
+  **El marcador ES el resultado**; empate en primer lugar = una ronda más solo entre ellos: nunca hay empate. En el podio sale 💪 quién tiró a más gente (no da puntos).
+- **Sin poderes, a propósito.** El azar solo escoge qué muro sigue, y es el mismo para todos.
+- **Nadie manda su posición**: el teléfono manda `{ q, t, d, b, g, v }` (número, hora, rumbo, 1 = brinca, 1 = empuja, a quién le dio en su pantalla) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 160 ms). Un muro es cuándo sale, de qué lado, a qué velocidad y su
+  forma: dónde va es pura cuenta (`muros`). Los que siguen (`rng`, `prox`…) NUNCA salen en `view`: se avisan `VISTA` 850 ms antes de asomarse.
+- **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; uno por ronda, en escena aparte (`reune`).
+- Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido van, cada cuánto salen y cuánto se asoman) y **con cuántos puntos se gana** (`options.pica.meta` 5 · 7 · 10, por defecto 7; `MesaOwn.meta`, el mismo campo que La bandera, Buggy, La jaula y El sumo). Berries 50 / 25 / 15 / 10 y 5
+  del 5.º al 8.º. En Normal y con la entrada: a 7 puntos, de ~2 min con 2 personas a ~3:30 con 8; a 5, de ~1:20 a ~2:40 (con computadoras).
+- La plaza se ve completa siempre, sin mover la cámara. En OBS el marcador va abajo y durante la ronda arriba solo dice cuántos quedan, para no taparle la cara a Pica. Pica va en gris azulado (en la serie es lila y OBS lo borraría).
+- `pica-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-pica.mjs [partidas] [--sim]`) · `pica.js` = control, gente, Pica, cámara, podio · `mundo.js` = plaza, girasoles, pueblo, palacio, muros (InstancedMesh), alfombras, todo en código · `pica-bot.js` (piensa unos pasos adelante con los muros
+  que ya se asomaron) · `pica-audio.js`. Trajes `pica` y `tontatta` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
+- Probar: `/juegos/pica/index.html#prueba=1&d=2&meta=7` (6 personas; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lag=160`).
+
 ### 🐧 El hielo de Aokiji (`hielo`)
 
 Mesa de **2 a 8** en vivo (dueño 2026-12-30: «ok, haz el de Aokiji»; es la mecánica de *Hex-A-Gone* de Fall Guys). Aokiji congela el mar al pasar en su bici, y al Rey Marino que se le echa encima; en medio quedan **3, 4 o 5 pisos de hielo**, uno
@@ -1960,6 +2029,15 @@ Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, reca
   fácil y con el agua más cerca de la línea (y con una vida más, si hay vidas), para que no se haga eterno. Los demás ven desde la línea (`ve`). Del 2.º lugar para abajo, con los mismos puntos va primero quien llegó antes a ese número. Solo si nadie toca nada en toda una ronda se acaba ahí.
 - **Todo se escoge** (`options.kizaru` = `KIZARU_OPTIONS` en `lib/chests/rules.ts`, los mismos valores que `ESCOGE` en las reglas): **1** o 2 Kizarus, rondas 1 · 2 · **3** · 5, vidas por ronda **sin límite** · 1 · 2 · 3 · 5, rayos antes de recargar 8 · **15** · 25 y segundos por ronda 40 · **60** · 90,
   además de la dificultad (`NIVEL`). En Studio → Reglas, en «Cambiar» de una mesa, Juego rápido, «Invitar a jugar» y /juegos: `countsOf` da TODO lo que se le puede escoger a un juego (antes `countOf`, solo una cosa; `none` = cómo se dice el 0).
+- **¿Cómo dispara?** (dueño 2026-12-31: «Kizaru debe de disparar a la velocidad de la luz… pero quiero poder tener la opción de volver a tener el disparo lento»; `options.kizaru.disparo`, sale en los mismos lugares que las
+  demás opciones): **1 = Con aviso** (por defecto; la luz tarda `carga` y se ve dónde cae) · **2 = Al instante**: cae en el momento en que tira. Como nadie puede quitarse, el círculo mide la mitad (`FINO` 0.8 contra `ESTALLA` 1.55;
+  usar `alcance(k)`) y hay más tiempo entre tiros (`entre(s, k)`: 700 / 600 / 520 / 450 ms según la dificultad, 25 menos cada ronda). La sombra, la burbuja y la recarga, igual. En los desempates, cada vez que nadie pasa tarda más entre
+  tiros (`CALMA`): sin eso, con dos Kizarus no se acababan nunca. El tiro lleva en el mismo mensaje a quién vio (`f` + `v`), en su pantalla se ve en el mismo cuadro y la sala mira 340 ms atrás (`duda`).
+- **Los tres rayos** (`disparo` 3; dueño 2026-12-31: «que pueda cambiar entre qué balas usar… daño rápido en área chica, daño más lento en área más grande, o un rayo mucho más grande pero que gasta más rayos»): Kizaru cambia cuando quiera, también
+  recargando. **Rápido** (`k` 2: al instante, `FINO`) · **Normal** (1: el de siempre) · **Grande** (3: `AMPLIO` 2.7, avisa 30 % más tiempo, gasta `GASTA` 3 y tarda `PESADO` en poder tirar otro). Todos salen del mismo montón y la sombra salva de los tres.
+  - Si ya no alcanzan para el grande sale el normal, y el círculo lo enseña ANTES de tirar (`bala`; `tipo` = el escogido). Cambiar no se brinca la espera del tiro anterior.
+  - Tres botones abajo (1, 2, 3 o clic derecho en computadora). Ahí no sale la cajita de los rayos: quitaba camino y costaba más apuntar. A los demás se los dice la luz de su dedo (chispa · normal · bola enorme).
+  - Viaja como `k` en el tiro (`f`) y en la mira (`a`); cada rayo, aviso y golpe lleva su `k`: nunca usar `ESTALLA` a secas, sino `alcance(k)`.
 - **Dos Kizarus** (dueño 2026-12-31: «quiero tener la opción de tener 2»; `options.kizaru.kizarus` 1 | 2, por defecto 1; sale en los mismos lugares que las demás opciones): uno de cada lado (`SEPARA`), comparten los
   rayos y recargan juntos; cada refugio tiene dos sombras y a salvo de los dos solo se está donde se juntan, pegado a él (cada Kizaru ve solo la suya). Desde 4 personas (`PARA_DOS` / `FOR_TWO`); con menos hay uno. Son los DOS primeros lugares:
   cuántos son lo dice `bossesIn` (`rules.ts`; `chiefsIn` con una mesa) y llega como `count` a `bossesOf` / `seatBoss`. Dar la corona = esa persona entra y sale el segundo; si uno es el dueño, se queda y sale el otro (`instead` = «Deshacer»). En «Invitar a
@@ -1974,40 +2052,53 @@ Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, reca
     alguien lo pone de este lado; la suya (o «Yo soy…») lo regresa a jefe.
 - **Kizaru: arrastra para apuntar y suelta para disparar** (ve el camino desde arriba, con su mano). La luz tarda `carga` en caer y se ve dónde. Trae 15 rayos y al acabarse **recarga** ~1.5 s, siempre
   en su lugar: ahí es cuando se cruza.
+- **Kizaru se juega PARADO** (dueño 2026-12-31: «ves más de arriba abajo y así es como se camina… es donde quiero que todo esté perfecto»): `lado` apagado por defecto (lo guardado sin `v: 2` es de cuando venía prendido y no cuenta).
+  Mientras más larga la pantalla, más desde arriba ve (`toma`), para que lo de lejos no se aplaste y se pueda apuntar fino. Mientras juega, nada mueve su cámara.
+- **Lo que Kizaru ve es lo que cuenta** (dueño 2026-12-31: «que no sienta que están fallando sus tiros cuando siente que sí le dio»; medido: antes 1 de cada 4 personas que se veían adentro del aro y en la luz no contaba; ahora 1 o 2 de cada 100 con internet normal).
+  - El rayo cae SIEMPRE donde se apuntó y del tamaño del aro; antes, si el centro tocaba una sombra, se iba al refugio y se encogía. Cada quien se salva por SU propia sombra (`dentro` → `da` / `tapa`) y cuenta si el aro le toca el cuerpo (`ROCE`).
+  - La gente se dibuja justo donde está (`pegado` de `motor/golpe.js`; `acercar` va ~30 cm atrás y en un juego de puntería se nota).
+  - Al caer cada rayo, su teléfono dice a quiénes vio adentro (`{ q, t, w, v }`, desde `ANTES`) y la sala lo acepta solo si esa persona de verdad iba por ahí hace menos de `DUDA` ms (`visto`, `rastro`, que nunca sale en `view`). Los teléfonos no lo dan por hecho.
+  - Un toque cae donde tocaste, aunque sea lento; la mira solo se levanta si arrastras. Cada dedo tira al soltarse. Un tiro que llegó un poco antes de tiempo se guarda (`GUARDA`), no se pierde.
+  - Mira roja = le da a alguien (o ahí hay luz) · azul = a quien está ahí lo tapa su refugio. Si no le dio dice por qué sobre esa persona («¡Lo tapó!», «En su burbuja»); quien acaba de regresar trae su burbuja a la vista (`PARPADEA`).
 - **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca y **los refugios nunca se
   rompen**: son muchos, en 7 filas, para ir avanzando poco a poco de uno en uno (dueño 2026-12-30: «muchas más balas… que no se rompan las barreras… el área más grande, con más lugares para cubrirse»). A quien le da la luz sale volando de una de 6 formas (`MODOS`).
 - **Quién gana no se mide con simulaciones** (dueño 2026-12-30: «no pruebes si gana o no… son 8 personas, siempre pasa gente»): los números de antes ya no valen. Si se siente disparejo: `recarga`, `refugios` y las opciones de arriba.
-- **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Kizaru, `{ q, a: [x, z] }` (hacia dónde apunta) y `{ q, t, f: [x, z] }` (un rayo). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; el azar (`rng`) NUNCA sale en
+- **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Kizaru, `{ q, a: [x, z] }` (hacia dónde apunta) `{ q, t, f: [x, z] }` (un rayo) y a quién vio adentro (arriba). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; el azar (`rng`) NUNCA sale en
   `view`. Que la luz le dio a alguien se enseña cuando la sala lo confirmó o ya pasó `SEGURO`.
 - `kizaru-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-kizaru.mjs [partidas]`) · `kizaru.js` = control, gente, cómo vuelan, cámara, podio · `mundo.js` = Sabaody, manglares, refugios y su sombra, rayos, la mano de Kizaru, burbujas, todo en
   código · `kizaru-bot.js` · `kizaru-audio.js`. Trajes `kizaru` y `visitante` en `motor/ropa.js`. En la pantalla de Kizaru se quitan los árboles a su espalda (`mundo.atras`): su cámara queda en medio. Nada en morado ni rosa (OBS los recorta): por eso su corbata es naranja. Se practica solo mientras llegan los demás.
 - **Otro juego de uno contra todos**: `table.boss: "Nombre"` en `GAMES`; con eso Studio, la Sala, «Invitar a jugar» y OBS ya traen la corona (`isBossGame`, `BossMark`).
-- Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&kizarus=2` = dos (los dos primeros nombres), `&rondas=1&vidas=0&balas=15&dura=60` = las opciones, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
+- Probar: `/juegos/kizaru/index.html#prueba=1&d=2` (tú eres Kizaru; `&yo=2` = tú corres, `&kizarus=2` = dos (los dos primeros nombres), `&rondas=1&vidas=0&balas=15&dura=60&disparo=2` = las opciones (`disparo=3` = los tres rayos), `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Kizaru, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`,
   `&espera=1` = la sala de espera).
 
-### 🕳️ Barbanegra en Banaro (`banaro`)
+### 🌋 Akainu en Marineford (`banaro`)
 
-**Uno contra todos**, mesa de 2 a 9 en vivo: el dueño contra 1 a 8 seguidores (dueño 2026-12-31: «quiero que empieces a hacer el juego de Barbanegra en Banaro»; de la lista de `docs/juegos-ideas-6.md`, con la base de *Boulder Ball* de Mario Party
-y *Slime Climb* de Fall Guys). En la isla Banaro, un pueblo del oeste, **Ohara chan de Barbanegra** se tragó el pueblo y lo avienta cuesta abajo; los demás, de vaqueros con su color, suben corriendo hacia él. Entrada de 15 s con una jugada de
-muestra (uno brinca el barril y se lo lleva una casa; el otro se mete a un hoyo, Barbanegra traga y ahí sube).
+**Uno contra todos**, mesa de 2 a 9 en vivo: el dueño contra 1 a 8 seguidores (dueño 2026-12-31: el de Barbanegra en Banaro «no me convence»; suya la idea del almirante que avienta bolas de fuego; `docs/juegos-ideas-7.md`). Es ese
+juego convertido: **por dentro se sigue llamando `banaro`** (carpeta, `GameKey`, opciones), para no perder sus partidas ni su ranking. En Marineford, **Ohara chan de Akainu** cuida el patíbulo de **Ohara chan de Ace** y avienta puños de
+magma cuesta abajo; los demás, piratas de Barbablanca con su color, suben a rescatarlo. Entrada de 15.8 s con una jugada de muestra (un muro tapa un puño, uno se brinca, al del cráter el gigante le pasa por encima, se le enfría el brazo y ahí sube).
 
-- **Es una carrera y gana uno de los que corren, nunca Barbanegra** (mismas reglas que Kizaru dispara): en cada ronda solo cuentan los primeros en llegar, **3, 2 y 1 puntos** (`PREMIO`, `cupo`: siempre alguien se queda fuera). Nunca hay empate en primer lugar:
+- **Es una carrera y gana uno de los que corren, nunca Akainu** (mismas reglas que Kizaru dispara): en cada ronda solo cuentan los primeros en llegar, **3, 2 y 1 puntos** (`PREMIO`, `cupo`: siempre alguien se queda fuera). Nunca hay empate en primer lugar:
   siguen solo esas personas (`duelo`), y cada vez es más fácil. El marcador ES el resultado.
-- **Barbanegra: arrastra para apuntar y suelta** (con ratón, clic; clic derecho o 1 y 2 cambian). **Barril** (gasta 1): rápido, angosto, se brinca. **Casa** (gasta 3): lenta, ancha, **no se brinca**: se rodea o te metes a un hoyo y te pasa por
-  encima. Rebotan en las cercas. Un barril que alcanza una casa se rompe. En el piso se ven flechas de por dónde va a pasar cada cosa; hacia dónde APUNTA solo lo ven él y OBS (azul).
-- **Se le acaba el pueblo (15) y vuelve a tragar** (`traga`, ~3 s): no puede tirar y su viento ayuda a subir (`JALA`). Ahí es cuando se sube.
-- **Los demás: palanca y un solo botón, Brincar** (Espacio). El hoyo es solo pararse ahí; del barril no salva. Si te da algo ruedas un tramo (`TRAMO`) y sigues: **nadie queda eliminado**. Desde como un tercio de la ronda sube la oscuridad por
-  atrás (`borde`): a quien alcanza se lo traga y lo escupe en la orilla.
-- Cada ronda trae menos hoyos, en otros lugares, y todo baja más rápido (`grado`, `siembra`).
-- Reglas en Studio (`BANARO_OPTIONS`, los mismos valores que `ESCOGE`): Dificultad (`NIVEL`), rondas 1 · 2 · **3** · 5, pueblo antes de volver a tragar 10 · **15** · 20, segundos por ronda 40 · **60** · 90 y acostado en el teléfono (prendido).
-  Berries 50 / 25 / 15 / 10 y 5 del 5.º al 9.º. **Sin Kamikaze.** ~1:45 con computadoras a 3 rondas, con la entrada. Quién gana NO se mide con simulaciones (dueño, en Kizaru).
-- **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Barbanegra, `{ q, a: [x, z], k }` (apunta) y `{ q, t, f: [x, z], k }` (tira). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; dónde va cada cosa es
+- **Akainu: arrastra para apuntar y suelta** (con ratón, clic; clic derecho o 1 y 2 cambian). **Puño** (gasta 1): rápido, angosto, se brinca. **Gigante** (gasta 3): lento, ancho, **no se brinca**: se rodea, te tapa un muro o te metes a un
+  cráter y te pasa por encima. Rebotan en las orillas. En el piso se ven flechas de por dónde va a pasar cada puño; hacia dónde APUNTA solo lo ven Akainu y OBS (azul).
+- **Se le acaba el magma (15) y se le enfría el brazo** (`enfria`, ~3 s): no puede tirar. Ahí es cuando se sube.
+- **El camino tiene tres tramos** (lo que le faltaba al de Barbanegra, que era recto y vacío): la **bahía** congelada (ancha; bloques de hielo que tapan y placas rajadas que se rompen si te quedas encima, `AGUANTA`) → la **plaza** (muros, y la
+  **grieta**: por el puente es seguro, brincándola es más corto) → la **rampa** (angosta, `ancho`, con magma a los lados y sin muros).
+- **Un muro aguanta UN puño y se rompe** (`tapa`), a propósito: si aguantaran más sería Kizaru.
+- **Los demás: palanca y un solo botón, Brincar** (Espacio). El cráter es solo pararse ahí; del puño chico no salva. Si te da uno ruedas un tramo (`TRAMO`); si te caes al agua sales ahí mismo (`SALE`): **nadie queda eliminado**. Desde como un
+  tercio de la ronda se hunde el hielo por atrás (`borde`), hasta la grieta: a quien alcanza el mar lo saca en la orilla.
+- Cada ronda trae menos cráteres y menos muros, en otros lugares, y todo baja más rápido (`grado`, `siembra`).
+- Reglas en Studio (`BANARO_OPTIONS`, los mismos valores que `ESCOGE`): Dificultad (`NIVEL`), rondas 1 · 2 · **3** · 5, magma antes de que se le enfríe 10 · **15** · 20, segundos por ronda 40 · **60** · 90 y acostado en el teléfono (**apagado**:
+  parado se ve mejor el camino; `v: 2` = lo guardado cuando venía prendido no cuenta). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 9.º. **Sin Kamikaze.** ~2:20 con computadoras a 3 rondas, con la entrada. Quién gana NO se mide con simulaciones
+  (dueño, en Kizaru).
+- **Nadie manda su posición ni a quién le dio**: los demás mandan `{ q, t, d, g }`; Akainu, `{ q, a: [x, z], k }` (apunta) y `{ q, t, f: [x, z], k }` (tira). `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono; dónde va cada puño es
   pura cuenta (`va`). El azar (`rng`) NUNCA sale en `view`.
-- **Las reglas son planas; la cuesta es solo dibujo** (`SUBE`): todo lo de la partida va adentro de `mundo.cuesta`, y la cámara y los letreros suben con `deAlto(z)`. La foto final y el podio son en lo parejo (`plaza`, `llano`).
-- Las casas que ruedan traen cara enojada y las que siguen de pie, ventanas normales: así nunca se confunden.
-- `banaro-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-banaro.mjs [partidas]`) · `banaro.js` = control, gente, cómo ruedan, cámara, podio · `mundo.js` = pueblo, cuesta, boca, barriles, casas, oscuridad, todo en código · `banaro-bot.js` ·
-  `banaro-audio.js`. Trajes `barbanegra` y `vaquero` en `motor/ropa.js`. Nada en morado ni rosa. Se practica solo mientras llegan los demás.
-- Probar: `/juegos/banaro/index.html#prueba=1&d=2` (tú eres Barbanegra; `&yo=2` = tú corres, `&rondas=1&balas=15&dura=60` = las opciones, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Barbanegra, `&ver=1` = todos solos, `&solo=1` = tu lugar también
+- **Las reglas son planas; la cuesta es solo dibujo** (`SUBE`): todo lo de la partida va adentro de `mundo.cuesta`, y la cámara y los letreros suben con `deAlto(z)`. La foto final y el podio son en lo parejo (`plaza`, `llano`), con Ace ya libre.
+- El patíbulo va a la derecha de Akainu (`PATIBULO`) para que siempre se vea a Ace, también en OBS; en la pantalla de Akainu se quita, porque le tapaba el camino. El magma va en naranja y rojo con la orilla oscura: rojo sobre azul da rosa y OBS lo
+  borra.
+- `banaro-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-banaro.mjs [partidas]`) · `banaro.js` = control, gente, cómo ruedan, cámara, podio · `mundo.js` = Marineford, bahía, rampa, patíbulo, puños, muros, cráteres, mar, todo en código ·
+  `banaro-bot.js` · `banaro-audio.js`. Trajes `akainu` y `aliado` en `motor/ropa.js` (`barbanegra` y `vaquero` siguen ahí, sin juego). Nada en morado ni rosa. Se practica solo mientras llegan los demás.
+- Probar: `/juegos/banaro/index.html#prueba=1&d=2` (tú eres Akainu; `&yo=2` = tú corres, `&rondas=1&balas=15&dura=60` = las opciones, `&a=@uno,@dos,…` = de 2 a 9 nombres, el primero es Akainu, `&ver=1` = todos solos, `&solo=1` = tu lugar también
   juega solo, `&ya=1` = sin entrada, `&lag=160`, `&espera=1` = la sala de espera).
 
 ### 👗 Ohara chan por piezas (`public/juegos/vestidor/`)
@@ -2024,7 +2115,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Barbanegra (`barbanegra`), vaquero de Banaro (`vaquero`), Barbablanca, comandante de su flota, cazador de pájaros, Cricket, payaso de Buggy, Luffy boxeador, Foxy boxeador, Vivi, Mr. 2 coral, Doflamingo coral, soldado de juguete, Aokiji, gorro de Camel, Magellan, preso, Sugar, Urashima, luchador de sumo, Sogeking, Van Augur, Chopper). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Akainu, pirata de Barbablanca (`aliado`), Barbanegra (`barbanegra`), vaquero de Banaro (`vaquero`), Barbablanca, comandante de su flota, cazador de pájaros, Cricket, payaso de Buggy, Luffy boxeador, Foxy boxeador, Vivi, Mr. 2 coral, Doflamingo coral, soldado de juguete, Aokiji, gorro de Camel, Magellan, preso, Sugar, Urashima, luchador de sumo, Pica, enanito Tontatta (`tontatta`), Sogeking, Van Augur, Chopper, Koby, Helmeppo, jugador de Luffy (`crack`), jugador de Buggy (`crack_payaso`)). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).

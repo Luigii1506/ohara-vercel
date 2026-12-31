@@ -59,6 +59,11 @@ namespace Loupedeck.OharaPlugin
         public const String IconSpeaker =
             "<path d='M3 9 h4 l5 -4 v14 l-5 -4 H3 Z' fill='#fff'/><path d='M16 8.5 a5 5 0 0 1 0 7'/><path d='M19 5.5 a9 9 0 0 1 0 13'/>";
 
+        // Corneta: boquilla, tubo con vuelta y campana.
+        public const String IconHorn =
+            "<path d='M2 8.5 v4'/><path d='M2 10.5 h11'/><path d='M13 10.5 c4 0 6.5 -2.5 8.5 -6 v12 c-2 -3.5 -4.5 -6 -8.5 -6 Z' fill='#fff'/>" +
+            "<path d='M6 10.5 v5 a3 3 0 0 0 3 3 h2 a3 3 0 0 0 3 -3 v-4'/>";
+
         public const String IconBox =
             "<path d='M3 7.5 L12 3 L21 7.5 L12 12 Z' fill='#fff' stroke='none'/>" +
             "<path d='M3 7.5 v9 L12 21 V12'/><path d='M21 7.5 v9 L12 21'/>";

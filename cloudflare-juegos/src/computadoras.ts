@@ -26,6 +26,7 @@ import * as bandera from "../../public/juegos/bandera/bandera-bot.js";
 import * as buggy from "../../public/juegos/buggy/buggy-bot.js";
 import * as jaula from "../../public/juegos/jaula/jaula-bot.js";
 import * as sumo from "../../public/juegos/sumo/sumo-bot.js";
+import * as pica from "../../public/juegos/pica/pica-bot.js";
 import * as hielo from "../../public/juegos/hielo/hielo-bot.js";
 import * as impel from "../../public/juegos/impel/impel-bot.js";
 import * as plaga from "../../public/juegos/plaga/plaga-bot.js";
@@ -40,6 +41,7 @@ import * as boxeo from "../../public/juegos/boxeo/boxeo-bot.js";
 import * as patadas from "../../public/juegos/patadas/patadas-bot.js";
 import * as sogeking from "../../public/juegos/sogeking/sogeking-bot.js";
 import * as corte from "../../public/juegos/corte/corte-bot.js";
+import * as futbol from "../../public/juegos/futbol/futbol-bot.js";
 import * as imu from "../../public/juegos/imu/imu-bot.js";
 import * as dressrosa from "../../public/juegos/dressrosa/dressrosa-bot.js";
 import * as kizaru from "../../public/juegos/kizaru/kizaru-bot.js";
@@ -48,5 +50,5 @@ import * as banaro from "../../public/juegos/banaro/banaro-bot.js";
 /** Juega un ratito por todas: `juega(lugar, jugada)` regresa si valió. */
 export type Paso = (state: any, now: number, juega: (seat: number, data: any) => boolean) => void;
 export const COMPUTADORAS: Record<string, (lugares: number[]) => Paso> = Object.fromEntries(
-  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, hielo, impel, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, patadas, sogeking, corte, imu, kizaru, banaro, dressrosa }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
+  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, pica, hielo, impel, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, patadas, sogeking, corte, futbol, imu, kizaru, banaro, dressrosa }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
 );

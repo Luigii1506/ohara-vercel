@@ -5,6 +5,8 @@ import { applyWordGuesses } from "@/lib/live-stream/wordGame";
 import { parsePrivacyCommand, setViewerOptOut } from "@/lib/live-assistant/viewers";
 import { parseDebtCommand } from "@/lib/debts/command";
 import { saveDebtFromChat } from "@/lib/debts";
+import { isGiveawayCommand } from "@/lib/giveaway/rules";
+import { enterGiveaway } from "@/lib/giveaway";
 import { DEFAULT_TIKTOK_USERNAME } from "./defaultAccount";
 
 /**
@@ -16,6 +18,8 @@ import { DEFAULT_TIKTOK_USERNAME } from "./defaultAccount";
  * peleadores son compradores de la fila, así que llega con las compras de TikTok.
  *
  * «!debo una caja» queda como deuda de su cuenta de TikTok (lib/debts), igual que en Palmstreet.
+ *
+ * «!ficha» entra al giveaway de fichas (lib/giveaway) si esa persona ya tiene unidas su cuenta de TikTok, la de Palmstreet y la de Ohara.
  *
  * También «!olvidame» / «!recuerdame» (Muse lee el chat de TikTok): se guarda en LiveViewer con plataforma "tiktok".
  */
@@ -70,6 +74,14 @@ export async function applyTikTokChat(token: string, input: TikTokChatInput): Pr
       console.error("[tiktok-chat] !debo falló", String(error));
     }
     return false;
+  }
+
+  if (isGiveawayCommand(text)) {
+    if (!userId) return false;
+    return enterGiveaway({ identityKey: `${TIKTOK_KEY_PREFIX}${userId}`, username: user, avatarUrl }, new Date()).catch((error) => {
+      console.error("[tiktok-chat] !ficha falló", String(error));
+      return false;
+    });
   }
 
   // Encuestas (las de Palmstreet: una sola encuesta para las dos audiencias).

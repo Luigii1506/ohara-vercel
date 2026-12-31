@@ -659,6 +659,18 @@ export const PIEZAS = [
   P("aokiji_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#eef4fb" }),
   { id: "camel_gorro", ranura: "cabeza", es: "Gorro de pingüino", en: "Penguin hat", tipo: "codigo", hueso: "head" },
   { id: "camel_patas", ranura: "pies", es: "Patas de pingüino", en: "Penguin feet", tipo: "codigo", partes: [{ id: "camel_pataL", hueso: "footL" }, { id: "camel_pataR", hueso: "footR" }] },
+  // Los muros de Pica: Pica y los enanitos Tontatta
+  { id: "pica_pelo", ranura: "pelo", es: "Pelo largo de Pica", en: "Pica's long hair", tipo: "codigo", hueso: "head" },
+  { id: "pica_casco", ranura: "cabeza", es: "Yelmo dorado de Pica", en: "Pica's golden helmet", tipo: "codigo", hueso: "head" },
+  { id: "pica_pecho", ranura: "torso", es: "Costillas doradas de Pica", en: "Pica's golden ribs", tipo: "codigo", hueso: "chest" },
+  { id: "pica_brazos", ranura: "abrigo", es: "Hombros y guantes de Pica", en: "Pica's shoulders and gloves", tipo: "codigo", partes: [{ id: "pica_hombro", hueso: "upperL" }, { id: "pica_hombro_d", hueso: "upperR" }, { id: "pica_guante", hueso: "foreL" }, { id: "pica_guante_d", hueso: "foreR" }] },
+  P("pica_short", "piernas", "Short azul noche", "Midnight blue shorts", { malla: "luffy_short", tono: "#2b3a6b" }),
+  { id: "pica_botas", ranura: "pies", es: "Grebas doradas", en: "Golden greaves", tipo: "codigo", partes: [{ id: "pica_bota", hueso: "footL" }, { id: "pica_bota_d", hueso: "footR" }] },
+  { id: "pica_cara", ranura: "cara", es: "Ceño de Pica", en: "Pica's scowl", tipo: "codigo", partes: [{ id: "pica_cejas", hueso: "head" }] },
+  { id: "tonta_gorro", ranura: "cabeza", es: "Gorro Tontatta", en: "Tontatta hat", tipo: "codigo", hueso: "head" },
+  { id: "tonta_pelo", ranura: "pelo", es: "Pelo de Tontatta", en: "Tontatta hair", tipo: "codigo", hueso: "head" },
+  { id: "tonta_nariz", ranura: "nariz", es: "Nariz picuda", en: "Pointy nose", tipo: "codigo", hueso: "head" },
+  { id: "tonta_cola", ranura: "cadera", es: "Cola esponjada", en: "Fluffy tail", tipo: "codigo", hueso: "spine" },
   // El sumo de Wano: los luchadores, cada quien de su color, y Urashima
   { id: "sumo_chongo", ranura: "pelo", es: "Chongo de sumo con cinta", en: "Sumo topknot with headband", tipo: "codigo", hueso: "head" },
   { id: "sumo_panza", ranura: "torso", es: "Panza de sumo", en: "Sumo belly", tipo: "codigo", hueso: "spine" },
@@ -785,6 +797,8 @@ export const TRAJES = {
   pajarero: { es: "Cazador de pájaros", en: "Bird catcher", ropa: ["nido_gorro", "luffy_chaleco", "usopp_tirantes", "faja_amarilla", "luffy_short", "botas_negras"] },
   sumo: { es: "Luchador de sumo", en: "Sumo wrestler", ropa: ["sumo_chongo", "sumo_panza", "sumo_mawashi"] },
   urashima: { es: "Urashima", en: "Urashima", ropa: ["urashima_pelo", "urashima_cara", "urashima_panza", "urashima_mawashi", "urashima_cuerda"] },
+  pica: { es: "Pica", en: "Pica", ropa: ["pica_pelo", "pica_casco", "pica_cara", "pica_pecho", "pica_brazos", "faja_amarilla", "pica_short", "pica_botas"] },
+  tontatta: { es: "Enanito Tontatta", en: "Tontatta dwarf", ropa: ["tonta_pelo", "tonta_gorro", "tonta_nariz", "buggy_camisa", "luffy_chaleco", "tonta_cola", "garp_cinturon", "luffy_short", "zapatos_cafes"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
   cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },

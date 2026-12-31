@@ -917,6 +917,75 @@ export const CODIGO = {
     pon(gira(junta([-1, 0, 1].map((i) => mechon([i * 0.05, 1.7, -0.06], [i * 0.12, 1.92, -0.1], [i * 0.24, 1.98 - Math.abs(i) * 0.05, -0.24], 0.06)))), "jugador", 0.02); // su copetito
   },
   camel_pataL(pon) { pata(pon, 1); }, camel_pataR(pon) { pata(pon, -1); },
+  // ---------- Trajes de una sola persona (TRAJES con `de`): diseños propios de Ohara, siempre los llevan puestos ----------
+  verdu_casco(pon) { // Verdusaurio: casco de barro con pico, holán de lechuga y tres zanahorias de cuernos
+    const t = -0.24, k = 1.1, a = 1.36, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), y = HEAD[1] + Math.cos(a) * 0.56 * k, r = Math.sin(a) * k;
+    // El holán: un abanico ondulado atrás de la cabeza, en dos capas
+    const holan = (R, z, onda, alto) => { const N = 96, M = 8, pos = [], idx = []; for (let i = 0; i <= M; i++) for (let j = 0; j <= N; j++) { const q = -2.05 + (j / N) * 4.1, u = i / M, rr = 0.42 + (R - 0.42) * u + Math.sin(q * 9) * 0.045 * u * u; pos.push(Math.sin(q) * rr, HEAD[1] + 0.12 + Math.cos(q) * rr * alto, z - u * u * 0.16 + Math.sin(q * 18 + 1) * onda * u * u); } for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const q = i * (N + 1) + j, w = q + N + 1; idx.push(q, w, q + 1, q + 1, w, w + 1); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+    pon(holan(1.04, -0.3, 0.06, 0.84), "#5fae3a", 0.03); pon(holan(0.89, -0.2, 0.05, 0.82), "#a5d95a", 0.024);
+    pon(junta(Array.from({ length: 9 }, (_, i) => { const q = -1.6 + i * 0.4; return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.6, -0.22], [0.72, -0.235], [0.85, -0.28]].map(([d, z]) => V(Math.sin(q) * d, HEAD[1] + 0.12 + Math.cos(q) * d * 0.82, z + 0.03))), 10, 0.016, 6); })), "#e6f7b8", 0);
+    pon(gira(new THREE.SphereGeometry(1, 44, 24, 0, 6.2832, 0, a).scale(0.69 * k, 0.56 * k, 0.6 * k).translate(0, HEAD[1], 0)), "#d98a4e", 0.034); pon(gira(new THREE.TorusGeometry(1, 0.066, 10, 52).rotateX(Math.PI / 2).scale(0.69 * r, 1, 0.6 * r).translate(0, y, 0)), "#b5652f", 0.022);
+    pon(gira(junta([-28, -10, 10, 28].map((az, i) => new THREE.SphereGeometry(0.045, 10, 8).scale(1, 1, 0.5).rotateY((az * Math.PI) / 180).translate(...enCabeza(az, 62 - Math.abs(i - 1.5) * 4, k * 1.01))))), "#b5652f", 0);
+    // Las zanahorias: dos en la frente y una chiquita al centro, cada una con sus hojas en la base
+    const z = [], l = [], h = []; for (const [az, el, L, w, sx] of [[-36, 40, 0.46, 0.15, -1], [36, 40, 0.46, 0.15, 1], [0, 30, 0.3, 0.115, 0]]) {
+      const p0 = V(...enCabeza(az, el, k * 0.98)), d = V(sx * 0.62, sx ? 0.9 : 0.55, sx ? 0.5 : 0.9).normalize(), qn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d), en = (g) => gira(g.applyQuaternion(qn).translate(p0.x, p0.y, p0.z));
+      z.push(en(new THREE.LatheGeometry([[0, -0.04], [0.8, -0.02], [1, 0.1], [0.86, 0.38], [0.6, 0.68], [0.3, 0.92], [0.1, 1], [0, 1.01]].map(([x, u]) => new THREE.Vector2(x * w, u * L)), 22))); for (const u of [0.24, 0.46, 0.66]) l.push(en(new THREE.TorusGeometry(w * (1.03 - u * 0.62), 0.009, 6, 20, 2.2).rotateX(Math.PI / 2).rotateY(u * 7).translate(0, u * L, 0)));
+      for (let i = 0; i < 6; i++) { const q = (i / 6) * 6.283; h.push(en(mechon([Math.sin(q) * w * 0.5, 0.0, Math.cos(q) * w * 0.5], [Math.sin(q) * w * 1.5, 0.12, Math.cos(q) * w * 1.5], [Math.sin(q) * w * 2.1, 0.02, Math.cos(q) * w * 2.1], 0.06, 0.4))); }
+    } pon(junta(z), "#ff8a1f", 0.024); pon(junta(l), "#d9640c", 0); pon(junta(h), "#3f9a35", 0.014);
+  },
+  verdu_panza(pon) { // la pancita clara de su traje, con sus renglones
+    pon(new THREE.SphereGeometry(1, 28, 20).scale(0.29, 0.31, 0.2).translate(0, 0.2, 0.225), "#f4f0c4", 0.018); pon(junta([0.32, 0.2, 0.08].map((y, i) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(-0.2 - (i === 1 ? 0.03 : 0), y, 0.375 - (i === 1 ? 0.01 : 0)), V(0, y - 0.05, 0.5), V(0.2 + (i === 1 ? 0.03 : 0), y, 0.375 - (i === 1 ? 0.01 : 0))), 14, 0.011, 6))), "#b9c777", 0);
+  },
+  verdu_bufanda(pon) { // el paliacate de hortelano, del color de quien juega, con su rabanito
+    pon(junta([new THREE.TorusGeometry(1, 0.1, 10, 44).rotateX(Math.PI / 2).scale(0.41, 1, 0.37).translate(0, 0.54, 0.01), mechon([0.02, 0.56, -0.36], [0.24, 0.5, -0.56], [0.4, 0.2, -0.58], 0.13, 0.35), mechon([-0.02, 0.56, -0.36], [-0.18, 0.46, -0.6], [-0.3, 0.08, -0.62], 0.13, 0.35)]), "jugador", 0.024);
+    pon(new THREE.SphereGeometry(0.1, 18, 14).scale(1, 1.05, 0.9).translate(0, 0.46, 0.43), "#e8413a", 0.018); pon(new THREE.ConeGeometry(0.03, 0.1, 10).rotateX(Math.PI).translate(0, 0.33, 0.43), "#fff6e6", 0.01); pon(junta([-1, 0, 1].map((i) => mechon([0, 0.54, 0.43], [i * 0.06, 0.62, 0.47], [i * 0.13, 0.65 - Math.abs(i) * 0.03, 0.49], 0.04, 0.5))), "#3f9a35", 0.01);
+  },
+  verdu_cola(pon) { // la cola gorda, con hojitas paradas a lo largo
+    const q = new THREE.CatmullRomCurve3([V(0, 0.06, -0.22), V(0.03, -0.12, -0.52), V(0.12, -0.2, -0.84), V(0.26, -0.08, -1.1), V(0.34, 0.12, -1.2)]), N = 26, M = 18, pos = [], idx = [], fr = q.computeFrenetFrames(N), p = V(0, 0, 0); for (let i = 0; i <= N; i++) { q.getPointAt(i / N, p); const w = 0.25 * (1 - (i / N) ** 1.35) + 0.012, n = fr.normals[i], b = fr.binormals[i]; for (let j = 0; j < M; j++) { const g = (j / M) * 6.28319, c = Math.cos(g) * w, s = Math.sin(g) * w; pos.push(p.x + n.x * c + b.x * s, p.y + n.y * c + b.y * s, p.z + n.z * c + b.z * s); } } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const g = i * M + j, w = i * M + ((j + 1) % M); idx.push(g, w, g + M, w, w + M, g + M); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); pon(g, "#6bbf48", 0.028); pon(junta([0.16, 0.36, 0.56, 0.76, 0.94].map((k) => { const o = q.getPointAt(k), r = 0.25 * (1 - k ** 1.35), L = 0.24 - k * 0.07; return mechon([o.x, o.y + r * 0.7, o.z], [o.x, o.y + r + L * 0.7, o.z + 0.02], [o.x + 0.02, o.y + r + L, o.z - 0.14], 0.085, 0.4); })), "jugador", 0.016);
+  },
+  verdu_mazo(pon) { // el mazo cruzado en la espalda: una zanahoria gigante con todo y hojas
+    const en = (g) => g.rotateZ(-0.72).translate(0.02, 0.42, -0.46); pon(en(new THREE.LatheGeometry([[0, -0.78], [0.05, -0.74], [0.1, -0.5], [0.15, -0.2], [0.19, 0.12], [0.215, 0.36], [0.17, 0.48], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 26)), "#ff8a1f", 0.028); pon(en(junta([-0.42, -0.16, 0.08, 0.28].map((y, i) => new THREE.TorusGeometry(0.125 + (y + 0.42) * 0.125, 0.012, 6, 22, 2.4).rotateX(Math.PI / 2).rotateY(i * 2.1).translate(0, y, 0)))), "#d9640c", 0);
+    pon(en(junta(Array.from({ length: 7 }, (_, i) => { const q = (i / 7) * 6.283, r = i ? 0.26 : 0.04; return mechon([Math.sin(q) * 0.05, 0.46, Math.cos(q) * 0.05], [Math.sin(q) * r * 0.5, 0.74, Math.cos(q) * r * 0.5], [Math.sin(q) * r * 1.2, 0.92 + (i % 2) * 0.08, Math.cos(q) * r * 1.0], 0.085, 0.5); }))), "#3f9a35", 0.018);
+  },
+  verdu_pataL(pon) { garra(pon, 1, "#6bbf48", "#fff6e6"); }, verdu_pataR(pon) { garra(pon, -1, "#6bbf48", "#fff6e6"); },
+  cabra_pelo(pon) { // la cabra demonio: pelo negro y lanudo, con el fleco partido; las mejillas quedan libres
+    const l = [liso(1.055, 0.085, 0.05)]; for (let f = 0; f < 3; f++) for (let i = 0; i < 11; i++) { const az = 92 + (176 * (i + (f % 2) * 0.5)) / 10.5, el = 26 - f * 26; l.push(mechon(enCabeza(az, el + 8, 0.98), enCabeza(az, el - 10, 1.2), enCabeza(az + (i % 2 ? 7 : -7), el - 30, 1.15), 0.14, 0.62, 0.75)); }
+    for (const [a0, m, to, el] of [[-8, -18, -34, 30], [8, 18, 34, 30], [-26, -40, -54, 20], [26, 40, 54, 20], [0, 3, 5, 25]]) l.push(mechon(enCabeza(a0, 62, 1), enCabeza(m, 46, 1.14), enCabeza(to, el, 1.09), 0.125)); pon(junta(l), "#2a2830", 0.028);
+  },
+  cabra_cuernos(pon) { // enormes, de carnero: suben, se van para atrás y se enroscan a los lados; con sus anillos y sus orejas caídas
+    const c = [], an = [], o = [], d = []; for (const s of [-1, 1]) {
+      const P = [V(s * 0.2, 1.3, 0.12), V(s * 0.34, 1.52, 0.13)]; for (let i = 3; i <= 30; i++) { const u = i / 30, q = 1.95 - u * 6.6, R = 0.38 * (1 - u * 0.6); P.push(V(s * (0.46 + u * 0.56 + Math.sin(u * 3.1) * 0.14), 1.36 + Math.sin(q) * R - 0.02 + (1 - u) * 0.02, -0.1 - Math.cos(q) * R * 0.95)); }
+      const q = new THREE.CatmullRomCurve3(P), N = 60, M = 16, pos = [], idx = [], fr = q.computeFrenetFrames(N), p = V(0, 0, 0), r = (k) => 0.165 * (1 - k ** 1.6) + 0.012 + (k < 0.86 ? Math.abs(Math.sin(k * 40)) * 0.012 : 0);
+      for (let i = 0; i <= N; i++) { q.getPointAt(i / N, p); const w = r(i / N), n = fr.normals[i], b = fr.binormals[i]; for (let j = 0; j < M; j++) { const g = (j / M) * 6.28319, x = Math.cos(g) * w, y = Math.sin(g) * w; pos.push(p.x + n.x * x + b.x * y, p.y + n.y * x + b.y * y, p.z + n.z * x + b.z * y); } } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const g = i * M + j, w = i * M + ((j + 1) % M); idx.push(g, w, g + M, w, w + M, g + M); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); c.push(g);
+      for (const k of [0.2, 0.32]) an.push(new THREE.CylinderGeometry(r(k + 0.02) + 0.02, r(k - 0.02) + 0.02, 0.075, 24).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), q.getTangentAt(k))).translate(...q.getPointAt(k).toArray()));
+      o.push(mechon([s * 0.62, 1.12, 0.04], [s * 0.96, 1.16, 0.08], [s * 1.2, 0.86, 0.1], 0.17, 0.42)); d.push(mechon([s * 0.72, 1.1, 0.1], [s * 0.96, 1.12, 0.145], [s * 1.12, 0.92, 0.15], 0.09, 0.3));
+    } pon(junta(c), "#d9c49a", 0.028); pon(junta(an), "#ffc93c", 0.014); pon(junta(o), "#2a2830", 0.024); pon(junta(d), "#d9785a", 0);
+  },
+  cabra_llama(pon) { // la llama que flota entre los cuernos
+    const f = (k, y, z) => new THREE.LatheGeometry([[0, 0], [0.13, 0.03], [0.19, 0.14], [0.155, 0.28], [0.075, 0.42], [0.02, 0.54], [0, 0.56]].map(([x, u]) => new THREE.Vector2(x * k, u * k)), 22).translate(0, y, z); pon(junta([f(0.8, 1.69, 0), f(0.34, 1.82, 0).translate(0.14, 0, 0), f(0.3, 1.79, 0).translate(-0.14, 0, 0)]), "#ff5a1f", 0.022); pon(f(0.54, 1.71, 0.09), "#ffb52a", 0); pon(f(0.3, 1.735, 0.145), "#fff1b0", 0);
+  },
+  cabra_barba(pon) { // la barbita de chivo
+    pon(junta([[-0.1, -0.13, 0.62], [0, 0, 0.5], [0.1, 0.13, 0.62], [-0.05, -0.05, 0.55], [0.05, 0.05, 0.55]].map(([x, to, y]) => mechon([x, 0.67, 0.42], [x * 1.2, 0.58, 0.6], [to * 0.7, y - 0.17, 0.57], 0.075, 0.7))), "#2a2830", 0.02);
+  },
+  cabra_cuello(pon) { // el cuello de lana negra con su cencerro de oro
+    pon(junta([...peluche(18, 0.44, 0.4, 0.52, 0.13), ...peluche(16, 0.36, 0.33, 0.61, 0.1)]), "#3a3742", 0.022); pon(new THREE.LatheGeometry([[0, 0.16], [0.06, 0.155], [0.085, 0.1], [0.1, 0], [0.13, -0.05], [0.12, -0.06], [0, -0.05]].map(([x, y]) => new THREE.Vector2(x, y)), 24).translate(0, 0.36, 0.53), "#ffc93c", 0.02); pon(new THREE.SphereGeometry(0.042, 12, 10).translate(0, 0.3, 0.53), "#8a5a16", 0.01);
+  },
+  cabra_ala(pon) { // alas rotas de demonio, chicas para no tapar a nadie
+    CODIGO.magellan_ala((g, c, l) => pon(g.translate(0, -0.36, 0.3).scale(0.68, 0.68, 0.68).translate(0, 0.36, -0.34), c === "#4a3440" ? "#c4342a" : "#2a2830", l));
+  },
+  cabra_cola(pon) { // colita de chivo, parada
+    pon(junta([-0.09, 0, 0.09].map((x) => mechon([x * 0.5, 0.0, -0.36], [x, 0.04, -0.62], [x * 1.8, 0.3, -0.72], 0.12, 0.7))), "#2a2830", 0.022);
+  },
+  cabra_lanaL(pon) { lana(pon, 1); }, cabra_lanaR(pon) { lana(pon, -1); },
+  cabra_pezunaL(pon) { pezuna(pon, 1); }, cabra_pezunaR(pon) { pezuna(pon, -1); },
 };
+/** Garra de dinosaurio: el pie redondo con tres uñas. */
+function garra(pon, s, piel, una) { pon(new THREE.SphereGeometry(1, 24, 16).scale(0.215, 0.14, 0.27).rotateY(s * 0.1).translate(s * 0.3, -0.39, 0.07), piel, 0.026); pon(junta([-1, 0, 1].map((i) => new THREE.SphereGeometry(0.055, 12, 10).scale(1, 0.95, 1.4).translate(s * 0.3 + i * 0.115 + s * 0.02, -0.43, 0.3 - Math.abs(i) * 0.045))), una, 0.014); }
+/** El tobillo lanudo de la cabra. */
+function lana(pon, s) { pon(junta(peluche(12, 0.17, 0.18, -0.2, 0.09).map((g) => g.translate(s * 0.29, 0, 0))), "#3a3742", 0.02); }
+/** La pezuña partida en dos, con su aro de oro. */
+function pezuna(pon, s) { pon(new THREE.SphereGeometry(1, 20, 14).scale(0.2, 0.125, 0.262).rotateY(s * 0.1).translate(s * 0.3, -0.39, 0.07), "#1f1b1c", 0); pon(junta([-1, 1].map((i) => new THREE.SphereGeometry(1, 18, 14).scale(0.135, 0.15, 0.275).rotateY(i * 0.08).translate(s * 0.3 + i * 0.085, -0.385, 0.075))), "#4a4038", 0.024); pon(new THREE.TorusGeometry(0.185, 0.026, 8, 26).rotateX(Math.PI / 2).translate(s * 0.295, -0.275, 0.03), "#ffc93c", 0.012); }
 /** Pata de pingüino, con sus tres dedos. */
 function pata(pon, s) { pon(junta([new THREE.SphereGeometry(0.19, 18, 12).scale(1, 0.55, 1).translate(s * 0.3, -0.41, 0.03), ...[-1, 0, 1].map((i) => new THREE.SphereGeometry(0.1, 14, 10).scale(0.85, 0.62, 1.5).rotateY(i * 0.42).translate(s * 0.3 + i * 0.12, -0.44, 0.2 - Math.abs(i) * 0.03))]), "#ffa31f", 0.024); }

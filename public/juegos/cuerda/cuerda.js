@@ -50,7 +50,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root); for (const m of shadows) scene.remove(m); $("tags").replaceChildren(); guys = []; tags = []; shadows = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.scale.setScalar(SIZE); g.root.position.set(laneX(i), 0, 0); scene.add(g.root);
+    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, traje: s.traje }), own = i === me(); g.root.scale.setScalar(SIZE); g.root.position.set(laneX(i), 0, 0); scene.add(g.root);
     // Su propia pintura, para poder tiznarla
     g.piel = []; const own2 = new Map(); g.root.traverse((o) => { if (!o.isSkinnedMesh) return; if (o.material.side === THREE.BackSide) return; o.castShadow = true; if (!own2.has(o.material)) { const m = o.name === "face" ? o.material : o.material.clone(); own2.set(o.material, m); g.piel.push(m); } o.material = own2.get(o.material); });
     Object.assign(g, { y: 0, hollin: 0, vuelo: null, agua: false, puff: 0, lado: Math.random() < 0.5 ? 1 : -1, sube: 0 }); guys.push(g);

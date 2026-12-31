@@ -49,7 +49,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const d of duelo) scene.remove(d.g.root, d.mano.root, d.brazo.root); $("tags").replaceChildren(); duelo = []; tags = [];
   room.seats.forEach((s, i) => {
-    const lado = i ? 1 : -1, color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, ropa: TRAJES[i ? "garp_vice" : "luffy"].ropa }), own = i === me(); g.root.rotation.order = "YXZ"; scene.add(g.root);
+    const lado = i ? 1 : -1, color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, ropa: TRAJES[i ? "garp_vice" : "luffy"].ropa, traje: s.traje }), own = i === me(); g.root.rotation.order = "YXZ"; scene.add(g.root);
     const mano = crearMano({ grad: stage.grad, color: "#23406f", lado: i ? -1 : 1, pulsera: Boolean(i) }), brazo = crearBrazo({ grad: stage.grad, scene }); mano.color.set(i ? "#7d1230" : "#8f3414"); scene.add(mano.root);
     const d = { i, lado, color, g, mano, brazo, cerca: i ? "L" : "R", x: lado * 9, y: 0, z: 0, gx: 0, giro: -lado * PI / 2, rx: 0, primera: true, anim: "idle", visible: true, p: { lean: 0, twist: 0, legs: 0, down: 0 }, q: { lean: 0, twist: 0, legs: 0, down: 0 }, sig: 12, f: { at: V(), dir: V(-lado), palma: V(0, -1), s: 0.55 }, fq: { at: V(), dir: V(-lado), palma: V(0, 0, -1), s: 0.55, sig: 14 }, haki: 0, rest: Object.fromEntries(SOLOS.map((n) => [n, g.bones[n].quaternion.clone()])) }; duelo.push(d);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);

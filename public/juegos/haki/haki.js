@@ -64,7 +64,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root); for (const m of shadows) scene.remove(m); $("tags").replaceChildren(); guys = []; tags = []; shadows = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
+    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, traje: s.traje }), own = i === me(); g.root.position.set(laneX(i), TOP, 0); g.root.scale.setScalar(SIZE); scene.add(g.root);
     g.update(0.001); g.root.updateMatrixWorld(true); g.h = new THREE.Box3().setFromObject(g.root, true).max.y - TOP; g.metal = templar(g, g.h); Object.assign(g, { duro: false, k: 0, fuerza: 0, hunde: 0, cae: 9, luz: 0, rayo: 0, mira: 0 }); guys.push(g);
     const sh = new THREE.Mesh(shadowGeo, shadowMat.clone()); sh.position.set(laneX(i), TOP + 0.02, 0.05); sh.visible = false; scene.add(sh); shadows.push(sh);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name), el("div", { className: "vida" }, el("i"))); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push({ t, bar: t.lastChild });

@@ -65,7 +65,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const d of duelo) scene.remove(d.g.root, d.arma.root, d.estela.root, d.saya, ...d.banda.todo); $("tags").replaceChildren(); duelo = []; tags = [];
   room.seats.forEach((s, i) => {
-    const lado = i ? 1 : -1, color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, ropa: TRAJES[i ? "mihawk" : "zoro"].ropa }), own = i === me(); g.root.rotation.order = "YXZ"; scene.add(g.root); viste(g); g.lista.then(() => viste(g));
+    const lado = i ? 1 : -1, color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, ropa: TRAJES[i ? "mihawk" : "zoro"].ropa, traje: s.traje }), own = i === me(); g.root.rotation.order = "YXZ"; scene.add(g.root); viste(g); g.lista.then(() => viste(g));
     const arma = crearEspada({ tipo: i ? "yoru" : "enma", color, ...mundo.negro, tinta: mundo.tinta }), estela = crearEstela({ scene, color: i ? "#b58cff" : "#8fe6ff" }), banda = crearBanda({ scene, color, toon: mundo.negro.toon }); scene.add(arma.root); const saya = new THREE.Group(); scene.add(saya);
     const d = { i, lado, color, g, arma, estela, banda, saya, cerca: i ? "L" : "R", lejos: i ? "R" : "L", x: lado * 9, y: 0, z: 0, gx: 0, giro: -lado * PI / 2, rx: 0, rz: 0, primera: true, anim: "idle", p: { ...POSES.quieta }, q: { ...POSES.quieta }, sig: 9, guarda: true, filo: false, x0: 0, z0: 0, rest: Object.fromEntries(SOLOS.map((n) => [n, g.bones[n].quaternion.clone()])) }; duelo.push(d);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);

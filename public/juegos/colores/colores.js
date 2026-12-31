@@ -63,7 +63,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me() + armada; if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root, g.base); for (const c of columnas) scene.remove(c); for (const id of ["tags", "cuentas", "marca"]) $(id).replaceChildren(); guys = []; tags = []; letras = []; fichas = []; columnas = []; ensayo = null;
   room.seats.forEach((s, i) => {
-    const own = i === me(), c = color(i); guys.push(muneco(crew.crear({ color: c, ropa: TRAJES.pintor.ropa }), i));
+    const own = i === me(), c = color(i); guys.push(muneco(crew.crear({ color: c, ropa: TRAJES.pintor.ropa, traje: s.traje }), i));
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
     const b = el("div", { className: "cuenta", hidden: true, textContent: "0%" }); b.style.setProperty("--c", c); $("cuentas").append(b); letras.push(b);
     const f = el("div", { className: `ficha${own ? " me" : ""}`, innerHTML: CORONA }); f.append(nombre(own ? T("TÚ", "YOU") : s.name), el("span", { textContent: "0%" })); f.style.setProperty("--c", c); $("marca").append(f); fichas.push(f);

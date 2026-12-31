@@ -48,7 +48,7 @@ const quien = (i) => (i === me() ? T("tú", "you") : room.seats[i].name), color 
 function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key; gente.forEach(quita); $("tags").replaceChildren(); $("cuenta").replaceChildren(); tags = []; chips = [];
   gente = room.seats.map((s, i) => {
-    const c = color(i), own = i === me(), d = Object.assign(cosas(c), { i, guy: actriz(crew.crear({ color: c, ropa: TRAJES.kuja.ropa }), CHICA), boa: actriz(crew.crear({ color: c, ropa: TRAJES.hancock.ropa }), BOA), base: mundo.pedestal() }); d.base.color(c);
+    const c = color(i), own = i === me(), d = Object.assign(cosas(c), { i, guy: actriz(crew.crear({ color: c, ropa: TRAJES.kuja.ropa, traje: s.traje }), CHICA), boa: actriz(crew.crear({ color: c, ropa: TRAJES.hancock.ropa, traje: s.traje }), BOA), base: mundo.pedestal() }); d.base.color(c);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
     const q = el("div", {}, foto(s), el("b", { textContent: "0" })); q.style.setProperty("--c", c); $("cuenta").append(q); chips.push(q); return d;
   });

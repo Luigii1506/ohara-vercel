@@ -1881,6 +1881,10 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).
+- **Trajes de una sola persona** (dueño 2026-12-30: «cuando ellos jueguen cualquier juego, siempre tendrán esa vestimenta»; `lib/chests/trajes.ts`): RoyVerduras =
+  Verdusaurio, belze_deuz = Cabra demonio. Por el id de su cuenta de Palmstreet (vale para todas sus cuentas unidas). Viaja como `traje` en su lugar de la mesa y en
+  el tren; `crear({ …, traje })` lo deja puesto aunque el juego la vista de otra cosa y encima solo van las `SEÑALES` de `ropa.js` (infectado, cinturón de campeón…). Un juego
+  nuevo pasa `traje: s.traje` al crear a cada quien. No sale en Los dos cofres (usa otro modelo) ni en la cabeza de hule de La cara de Mr. 2.
 - Pendiente: guardar el avatar en el perfil y vender piezas en el canje de Berries.
 
 ### 🚂 El expreso del tesoro (`tren`)

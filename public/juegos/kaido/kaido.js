@@ -54,14 +54,14 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root, g.sombra, g.suyo, g.rayo); $("tags").replaceChildren(); $("avance").querySelectorAll("i").forEach((e) => e.remove()); guys = []; tags = []; puntos = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], own = i === me(), g = ladron(color, i); g.suyo = mundo.bulto(); g.suyo.scale.setScalar(SIZE); g.rayo = mundo.rayo(); guys.push(g);
+    const color = COLORES[s.color] ?? COLORES[0], own = i === me(), g = ladron(color, i, s.traje); g.suyo = mundo.bulto(); g.suyo.scale.setScalar(SIZE); g.rayo = mundo.rayo(); guys.push(g);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, el("em"), nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
     const d = el("i", { className: own ? "me" : "" }); d.style.setProperty("--c", color); $("avance").append(d); puntos.push(d);
   });
   mundo.carriles(lanes(), room.seats.map((s) => COLORES[s.color] ?? COLORES[0]));
 }
-function ladron(color, i) {
-  const g = crew.crear({ color, ropa: TRAJES.ladron.ropa }); g.root.scale.setScalar(SIZE); scene.add(g.root); Object.assign(g, { i, sombra: sombra(), carga: false, gira: PI, w: 0, x: 0, v: 0, cae: null, ronda: 0, pisa: 0, salta: 0 });
+function ladron(color, i, traje) {
+  const g = crew.crear({ color, ropa: TRAJES.ladron.ropa, traje }); g.root.scale.setScalar(SIZE); scene.add(g.root); Object.assign(g, { i, sombra: sombra(), carga: false, gira: PI, w: 0, x: 0, v: 0, cae: null, ronda: 0, pisa: 0, salta: 0 });
   g.lista.then(() => { g.bulto = g.root.getObjectByName("ladron_bulto"); if (!g.bulto) return; g.bulto.visible = g.carga; for (const m of g.bulto.children) { m.scale.setScalar(1.35); m.position.set(0.5, 0.3, 0.32); } }); return g; // al hombro, para que se vea de frente
 }
 const cargando = (g, on) => { g.carga = on; if (g.bulto) g.bulto.visible = on; };

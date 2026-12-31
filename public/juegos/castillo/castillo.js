@@ -65,7 +65,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root, g.fondo, g.aro, g.dial); for (const id of ["tags", "botes", "marca"]) $(id).replaceChildren(); guys = []; tags = []; botes = []; fichas = []; ensayo = null; mundo.ponCastillos(room.seats.map((_, i) => color(i)));
   room.seats.forEach((s, i) => {
-    const own = i === me(), c = color(i); guys.push(muneco(crew.crear({ color: c, ropa: TRAJES.cielo.ropa }), i));
+    const own = i === me(), c = color(i); guys.push(muneco(crew.crear({ color: c, ropa: TRAJES.cielo.ropa, traje: s.traje }), i));
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
     const b = el("div", { className: `bote${own ? " me" : ""}` }, el("em", { textContent: "0 m" }), nombre(own ? T("Tu castillo", "Your castle") : s.name)); b.style.setProperty("--c", c); $("botes").append(b); botes.push(b);
     const f = el("div", { className: `ficha${own ? " me" : ""}`, innerHTML: CORONA + DIABLO }); f.append(nombre(own ? T("TÚ", "YOU") : s.name), el("span", { textContent: "0" })); f.style.setProperty("--c", c); $("marca").append(f); fichas.push(f);

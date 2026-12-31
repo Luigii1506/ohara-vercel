@@ -25,6 +25,17 @@ export const RANURAS = [
 
 const P = (id, ranura, es, en, extra = {}) => ({ id, ranura, es, en, tipo: "malla", ...extra });
 const ink = "#0a0909";
+/** El maquillaje de Mr. 2. `labio` y `fino` = los colores de la boca (sin rosa para lo que sale en OBS). */
+function caraMr2(g, on, cara, labio = "#ff3f7f", fino = "#e8326e") {
+  const path = (pts, cierra) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); if (cierra) g.closePath(); }, arco = (x, y, w, h, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [x + (t - 0.5) * 2 * w, y + h * (1 - (2 * t - 1) ** 2)]; }); g.lineCap = g.lineJoin = "round";
+  for (const s of [-1, 1]) {
+    if (cara !== "stars" && cara !== "ouch") { path([...arco(s * 0.455, 0.27, 0.21, 0.2), ...arco(s * 0.455, 0.27, 0.15, 0.05).reverse()], true); g.fillStyle = "#38b6e0"; g.fill(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); for (const [a, b] of [[0.18, 0.33], [0.22, 0.24], [0.2, 0.14]]) { path([[s * (0.455 + a - 0.06), b - 0.03], [s * (0.455 + a + 0.09), b + 0.07]]); g.lineWidth = 7; g.stroke(); } }
+    path([[s * 0.26, 0.55], [s * 0.46, 0.66], [s * 0.68, 0.58]]); g.strokeStyle = ink; g.lineWidth = 8; g.stroke();
+  }
+  if (cara === "cat") { path(arco(0, -0.36, 0.17, -0.13)); g.strokeStyle = fino; g.lineWidth = 15; g.stroke(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); }
+  else if (cara !== "ouch" && cara !== "cry") { const w = cara === "happy" || cara === "stars" ? 0.33 : 0.31; for (const dy of [0]) { path([[-w, -0.31 + dy], [-w * 0.55, -0.225], [-0.05, -0.25], [0, -0.262], [0.05, -0.25], [w * 0.55, -0.225], [w, -0.31], [w * 0.5, -0.335], [0, -0.34], [-w * 0.5, -0.335]], true); g.fillStyle = labio; g.fill(); g.strokeStyle = ink; g.lineWidth = 3.5; g.stroke(); } }
+  g.fillStyle = "#7b8198"; for (let i = 0; i < 13; i++) { const x = (i - 6) * 0.085, y = -0.885 + 0.012 * Math.abs(i - 6) + (i % 2) * 0.035; const [a, b] = on(x, y); g.beginPath(); g.arc(a, b, 2.1, 0, 7); g.fill(); } // la barba rasurada
+}
 export const PIEZAS = [
   // Luffy
   P("luffy_sombrero", "cabeza", "Sombrero de paja", "Straw hat"),
@@ -417,24 +428,23 @@ export const PIEZAS = [
   P("spandam_pantalon", "piernas", "Pantalón gris", "Grey pants", { malla: "garp_pantalon", tono: "#9a94ad" }),
   // Mr. 2 Bon Clay (La cara de Mr. 2)
   { id: "pelo_mr2", ranura: "pelo", es: "Pelo negro de bailarín", en: "Dancer's black hair", tipo: "codigo", hueso: "head" },
-  {
-    id: "mr2_cara", ranura: "cara", es: "Maquillaje de Mr. 2", en: "Mr. 2's makeup", tipo: "dibujo",
-    dibuja(g, on, cara) {
-      const path = (pts, cierra) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); if (cierra) g.closePath(); }, arco = (x, y, w, h, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [x + (t - 0.5) * 2 * w, y + h * (1 - (2 * t - 1) ** 2)]; }); g.lineCap = g.lineJoin = "round";
-      for (const s of [-1, 1]) {
-        if (cara !== "stars" && cara !== "ouch") { path([...arco(s * 0.455, 0.27, 0.21, 0.2), ...arco(s * 0.455, 0.27, 0.15, 0.05).reverse()], true); g.fillStyle = "#38b6e0"; g.fill(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); for (const [a, b] of [[0.18, 0.33], [0.22, 0.24], [0.2, 0.14]]) { path([[s * (0.455 + a - 0.06), b - 0.03], [s * (0.455 + a + 0.09), b + 0.07]]); g.lineWidth = 7; g.stroke(); } }
-        path([[s * 0.26, 0.55], [s * 0.46, 0.66], [s * 0.68, 0.58]]); g.strokeStyle = ink; g.lineWidth = 8; g.stroke();
-      }
-      if (cara === "cat") { path(arco(0, -0.36, 0.17, -0.13)); g.strokeStyle = "#e8326e"; g.lineWidth = 15; g.stroke(); g.strokeStyle = ink; g.lineWidth = 4; g.stroke(); }
-      else if (cara !== "ouch" && cara !== "cry") { const w = cara === "happy" || cara === "stars" ? 0.33 : 0.31; for (const dy of [0]) { path([[-w, -0.31 + dy], [-w * 0.55, -0.225], [-0.05, -0.25], [0, -0.262], [0.05, -0.25], [w * 0.55, -0.225], [w, -0.31], [w * 0.5, -0.335], [0, -0.34], [-w * 0.5, -0.335]], true); g.fillStyle = "#ff3f7f"; g.fill(); g.strokeStyle = ink; g.lineWidth = 3.5; g.stroke(); } }
-      g.fillStyle = "#7b8198"; for (let i = 0; i < 13; i++) { const x = (i - 6) * 0.085, y = -0.885 + 0.012 * Math.abs(i - 6) + (i % 2) * 0.035; const [a, b] = on(x, y); g.beginPath(); g.arc(a, b, 2.1, 0, 7); g.fill(); } // la barba rasurada
-    },
-  },
+  { id: "mr2_cara", ranura: "cara", es: "Maquillaje de Mr. 2", en: "Mr. 2's makeup", tipo: "dibujo", dibuja: (g, on, cara) => caraMr2(g, on, cara) },
+  { id: "mr2_cara_roja", ranura: "cara", es: "Maquillaje de Mr. 2 (rojo)", en: "Mr. 2's makeup (red)", tipo: "dibujo", dibuja: (g, on, cara) => caraMr2(g, on, cara, "#ee3a2c", "#d9301f") },
   P("mr2_abrigo", "abrigo", "Abrigo rosa de Mr. 2", "Mr. 2's pink coat", { malla: "garp_capa", tono: "#ff8fc0" }),
   { id: "mr2_cisnes", ranura: "cuello", es: "Los dos cisnes", en: "The two swans", tipo: "codigo", hueso: "chest" },
   { id: "mr2_tutu", ranura: "piernas", es: "Tutú de ballet", en: "Ballet tutu", tipo: "codigo", hueso: "spine" },
   { id: "bailarina_tutu", ranura: "piernas", es: "Tutú de tu color", en: "Tutu in your color", tipo: "codigo", hueso: "spine" },
   { id: "mr2_zapatillas", ranura: "pies", es: "Zapatillas de ballet", en: "Ballet slippers", tipo: "codigo", partes: [{ id: "mr2_zapatillaL", hueso: "footL" }, { id: "mr2_zapatillaR", hueso: "footR" }] },
+  // Mr. 2 sin nada rosa (Duelo de patadas): el recorte de OBS se lo llevaría
+  P("mr2_abrigo_coral", "abrigo", "Abrigo coral de Mr. 2", "Mr. 2's coral coat", { malla: "garp_capa", tono: "#ff8450" }),
+  { id: "mr2_holanes", ranura: "cuello", es: "Cuello de holanes", en: "Ruffled collar", tipo: "codigo", hueso: "chest" },
+  { id: "mr2_tutu_crema", ranura: "piernas", es: "Tutú crema", en: "Cream tutu", tipo: "codigo", hueso: "spine" },
+  { id: "mr2_zapatillas_coral", ranura: "pies", es: "Zapatillas coral", en: "Coral slippers", tipo: "codigo", partes: [{ id: "mr2_zapatilla_coralL", hueso: "footL" }, { id: "mr2_zapatilla_coralR", hueso: "footR" }] },
+  // Nefertari Vivi
+  { id: "pelo_vivi", ranura: "pelo", es: "Pelo celeste con cola", en: "Sky-blue ponytail", tipo: "codigo", hueso: "head" },
+  { id: "vivi_aretes", ranura: "orejas", es: "Aretes dorados", en: "Golden earrings", tipo: "codigo", hueso: "head" },
+  { id: "vivi_vestido", ranura: "abrigo", es: "Vestido de princesa", en: "Princess dress", tipo: "codigo", hueso: "chest" },
+  { id: "vivi_falda", ranura: "piernas", es: "Falda larga", en: "Long skirt", tipo: "codigo", hueso: "spine" },
   // Sanji
   { id: "pelo_sanji", ranura: "pelo", es: "Pelo rubio de lado", en: "Side-swept blond hair", tipo: "codigo", hueso: "head" },
   { id: "sanji_cigarro", ranura: "nariz", es: "Cigarro", en: "Cigarette", tipo: "codigo", hueso: "head" },
@@ -527,6 +537,22 @@ export const PIEZAS = [
   { id: "revo_broche", ranura: "cuello", es: "Broche del dragón", en: "Dragon brooch", tipo: "codigo", hueso: "chest" },
   P("revo_capa", "abrigo", "Capa revolucionaria", "Revolutionary cape", { malla: "garp_capa", tono: "jugador" }),
   // Kizaru dispara: el almirante y los visitantes de Sabaody Park
+  // Sogeking contra Van Augur
+  { id: "soge_mascara", ranura: "cabeza", es: "Máscara de Sogeking", en: "Sogeking's mask", tipo: "codigo", hueso: "head" },
+  { id: "soge_rizos", ranura: "pelo", es: "Pelo chino en la nuca", en: "Curls at the nape", tipo: "codigo", hueso: "head" },
+  { id: "soge_nariz", ranura: "nariz", es: "Nariz con anillos", en: "Ringed long nose", tipo: "codigo", hueso: "head" },
+  P("soge_camisa", "torso", "Camisa de vendas", "Bandage shirt", { malla: "buggy_camisa", tono: "#fbf5e8", aros: "#e0d4bb" }),
+  { id: "soge_capa", ranura: "cadera", es: "Capa vino", en: "Crimson cape", tipo: "codigo", hueso: "chest" },
+  { id: "pelo_augur", ranura: "pelo", es: "Melena cobriza", en: "Copper curls", tipo: "codigo", hueso: "head" },
+  { id: "augur_sombrero", ranura: "cabeza", es: "Sombrero de media luna", en: "Crescent hat", tipo: "codigo", hueso: "head" },
+  { id: "augur_lente", ranura: "nariz", es: "Monóculo de francotirador", en: "Sniper's monocle", tipo: "codigo", hueso: "head" },
+  { id: "chopper_nariz", ranura: "nariz", es: "Nariz azul de Chopper", en: "Chopper's blue nose", tipo: "codigo", hueso: "head" },
+  P("chopper_camisa", "torso", "Camisa de rayas amarillas", "Yellow striped shirt", { malla: "buggy_camisa", tono: "#f7c63e", aros: "#fff4d2" }),
+  P("chopper_short", "piernas", "Short café", "Brown shorts", { malla: "garp_pantalon", tono: "#7a4a2c" }),
+  P("augur_camisa", "torso", "Camisa clara", "Pale shirt", { malla: "buggy_camisa", tono: "#eef1f4", aros: "#eef1f4" }),
+  { id: "augur_capa", ranura: "cadera", es: "Capa negra con balas", en: "Black cape with bullets", tipo: "codigo", hueso: "chest" },
+  P("augur_faja", "cintura", "Fajín verde", "Green sash", { malla: "faja_amarilla", tono: "#4a9a62" }),
+  P("augur_pantalon", "piernas", "Pantalón gris", "Gray pants", { malla: "garp_pantalon", tono: "#6b7280" }),
   { id: "pelo_kizaru", ranura: "pelo", es: "Pelo chino corto", en: "Short curly hair", tipo: "codigo", hueso: "head" },
   { id: "kizaru_lentes", ranura: "nariz", es: "Lentes ámbar", en: "Amber sunglasses", tipo: "codigo", hueso: "head" },
   { id: "kizaru_corbata", ranura: "cuello", es: "Camisa verde y corbata naranja", en: "Green shirt and orange tie", tipo: "codigo", hueso: "chest" },
@@ -542,6 +568,22 @@ export const PIEZAS = [
     },
   },
   { id: "sabaody_gorra", ranura: "cabeza", es: "Gorra de Sabaody Park", en: "Sabaody Park cap", tipo: "codigo", hueso: "head" },
+  // Barbanegra en Banaro: Teach y los vaqueros del pueblo
+  { id: "pelo_teach", ranura: "pelo", es: "Melena china negra", en: "Long black curls", tipo: "codigo", hueso: "head" },
+  { id: "teach_sombrero", ranura: "cabeza", es: "Sombrero de Barbanegra", en: "Blackbeard's hat", tipo: "codigo", hueso: "head" },
+  { id: "teach_barba", ranura: "nariz", es: "Barba negra", en: "Black beard", tipo: "codigo", hueso: "head" },
+  { id: "teach_cuello", ranura: "cuello", es: "Cuello del abrigo y perlas", en: "Coat collar and pearls", tipo: "codigo", hueso: "chest" },
+  P("teach_camisa", "torso", "Camisa blanca abierta", "Open white shirt", { malla: "buggy_camisa", tono: "#fff6e6", aros: "#fff6e6" }),
+  P("teach_abrigo", "abrigo", "Abrigo negro de capitán", "Black captain's coat", { malla: "garp_capa", tono: "#3a3946" }),
+  P("teach_pantalon", "piernas", "Pantalón verde olivo", "Olive pants", { malla: "buggy_pantalon", tono: "#7c8a45", aros: "#7c8a45" }),
+  {
+    id: "teach_cara", ranura: "cara", es: "Cejas de Barbanegra", en: "Blackbeard's brows", tipo: "dibujo",
+    dibuja(g, on) { const path = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; g.lineCap = g.lineJoin = "round"; for (const s of [-1, 1]) { path([[s * 0.14, 0.42], [s * 0.4, 0.58], [s * 0.68, 0.56]], "#26232d", 15); path([[s * 0.7, 0.04], [s * 0.8, 0.0]], "#a07a68", 3.6); path([[s * 0.7, -0.03], [s * 0.79, -0.09]], "#a07a68", 3.6); } },
+  },
+  { id: "vaquero_sombrero", ranura: "cabeza", es: "Sombrero vaquero", en: "Cowboy hat", tipo: "codigo", hueso: "head" },
+  { id: "vaquero_paliacate", ranura: "cuello", es: "Paliacate vaquero", en: "Cowboy bandana", tipo: "codigo", hueso: "chest" },
+  P("vaquero_camisa", "torso", "Camisa vaquera", "Cowboy shirt", { malla: "buggy_camisa", tono: "#fff6e6", aros: "#fff6e6" }),
+  P("vaquero_pantalon", "piernas", "Pantalón de mezclilla", "Jeans", { malla: "buggy_pantalon", tono: "#5a7ca6", aros: "#5a7ca6" }),
   // Barbablanca y los comandantes de su flota (La bandera de Barbablanca)
   { id: "barba_bigote", ranura: "nariz", es: "Bigote de media luna", en: "Crescent mustache", tipo: "codigo", hueso: "head" },
   { id: "barba_panuelo", ranura: "cabeza", es: "Pañoleta negra de capitán", en: "Captain's black bandana", tipo: "codigo", hueso: "head" },
@@ -617,6 +659,21 @@ export const PIEZAS = [
   P("aokiji_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#eef4fb" }),
   { id: "camel_gorro", ranura: "cabeza", es: "Gorro de pingüino", en: "Penguin hat", tipo: "codigo", hueso: "head" },
   { id: "camel_patas", ranura: "pies", es: "Patas de pingüino", en: "Penguin feet", tipo: "codigo", partes: [{ id: "camel_pataL", hueso: "footL" }, { id: "camel_pataR", hueso: "footR" }] },
+  // El sumo de Wano: los luchadores, cada quien de su color, y Urashima
+  { id: "sumo_chongo", ranura: "pelo", es: "Chongo de sumo con cinta", en: "Sumo topknot with headband", tipo: "codigo", hueso: "head" },
+  { id: "sumo_panza", ranura: "torso", es: "Panza de sumo", en: "Sumo belly", tipo: "codigo", hueso: "spine" },
+  { id: "sumo_mawashi", ranura: "cintura", es: "Mawashi", en: "Mawashi", tipo: "codigo", hueso: "spine" },
+  { id: "urashima_pelo", ranura: "pelo", es: "Pelo y chongo de Urashima", en: "Urashima's hair and topknot", tipo: "codigo", hueso: "head" },
+  { id: "urashima_panza", ranura: "torso", es: "Panzota de Urashima", en: "Urashima's big belly", tipo: "codigo", hueso: "spine" },
+  { id: "urashima_mawashi", ranura: "cintura", es: "Mawashi de Urashima", en: "Urashima's mawashi", tipo: "codigo", hueso: "spine" },
+  { id: "urashima_cuerda", ranura: "cadera", es: "Cuerda de yokozuna", en: "Yokozuna rope", tipo: "codigo", hueso: "spine" },
+  {
+    id: "urashima_cara", ranura: "cara", es: "Cejotas de Urashima", en: "Urashima's big brows", tipo: "dibujo",
+    dibuja(g, on) {
+      const linea = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      for (const s of [-1, 1]) { linea([[s * 0.17, 0.27], [s * 0.36, 0.4], [s * 0.64, 0.38]], ink, 21); linea([[s * 0.12, -0.62], [s * 0.2, -0.68]], ink, 4); }
+    },
+  },
   // Verdusaurio y la cabra demonio: los trajes de una sola persona (lib/chests/trajes.ts dice de quién)
   { id: "verdu_casco", ranura: "cabeza", es: "Casco de Verdusaurio", en: "Veggiesaur helmet", tipo: "codigo", hueso: "head" },
   P("verdu_mono", "torso", "Mono verde", "Green bodysuit", { malla: "buggy_camisa", tono: "#6bbf48", aros: "#6bbf48" }),
@@ -691,6 +748,8 @@ export const TRAJES = {
   novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
   mr2: { es: "Mr. 2 Bon Clay", en: "Mr. 2 Bon Clay", ropa: ["pelo_mr2", "mr2_cara", "buggy_camisa", "mr2_abrigo", "mr2_cisnes", "mr2_tutu", "mr2_zapatillas"] }, // con la camisa en celeste (color #59bdea)
+  mr2_coral: { es: "Mr. 2 (coral)", en: "Mr. 2 (coral)", ropa: ["pelo_mr2", "mr2_cara_roja", "buggy_camisa", "mr2_abrigo_coral", "mr2_holanes", "mr2_tutu_crema", "mr2_zapatillas_coral"] },
+  vivi: { es: "Vivi", en: "Vivi", ropa: ["pelo_vivi", "vivi_aretes", "vivi_vestido", "vivi_falda", "luffy_sandalias"] },
   bailarina: { es: "Bailarina de Mr. 2", en: "Mr. 2's dancer", ropa: ["luffy_sombrero", "luffy_chaleco", "luffy_cicatriz", "bailarina_tutu", "mr2_zapatillas"] },
   comelon: { es: "Luffy con hambre", en: "Hungry Luffy", ropa: ["pelo_luffy", "comelon_sombrero", "luffy_chaleco", "luffy_cicatriz", "comelon_babero", "faja_amarilla", "luffy_short", "luffy_sandalias"] }, // La mesa de Luffy: la servilleta y el chaleco en su color
   sanji: { es: "Sanji", en: "Sanji", ropa: ["pelo_sanji", "sanji_ceja", "sanji_cigarro", "buggy_camisa", "sanji_saco", "sanji_corbata", "lucci_pantalon", "botas_negras"] }, // la camisa de rayas en azul (color #2f7fe0)
@@ -703,8 +762,13 @@ export const TRAJES = {
   nieve: { es: "Abrigo y gorro de Chopper", en: "Snow coat and Chopper hat", ropa: ["chopper_sombrero", "buggy_camisa", "nieve_abrigo", "nieve_bufanda", "nieve_guantes", "garp_pantalon", "botas_negras"] },
   imu: { es: "Imu", en: "Imu", ropa: ["pelo_imu", "imu_corona", "imu_ojos", "imu_camisa", "imu_manto", "imu_cuello", "imu_tunica", "botas_negras"] },
   infiltrado: { es: "Revolucionario infiltrado", en: "Undercover revolutionary", ropa: ["revo_capucha", "buggy_camisa", "revo_capa", "revo_broche", "garp_cinturon", "zoro_pantalon", "botas_negras"] },
+  sogeking: { es: "Sogeking", en: "Sogeking", ropa: ["soge_mascara", "soge_rizos", "soge_nariz", "soge_camisa", "soge_capa", "garp_cinturon", "usopp_pantalon", "botas_negras"] },
+  chopper: { es: "Chopper", en: "Chopper", ropa: ["chopper_sombrero", "chopper_nariz", "chopper_camisa", "chopper_short", "botas_negras"] },
+  augur: { es: "Van Augur", en: "Van Augur", ropa: ["augur_sombrero", "pelo_augur", "augur_lente", "augur_camisa", "augur_capa", "augur_faja", "augur_pantalon", "botas_negras"] },
   kizaru: { es: "Kizaru", en: "Kizaru", ropa: ["pelo_kizaru", "kizaru_cara", "kizaru_lentes", "kizaru_camisa", "kizaru_saco", "kizaru_corbata", "kizaru_capa", "kizaru_pantalon", "botas_negras"] },
   visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
+  barbanegra: { es: "Barbanegra", en: "Blackbeard", ropa: ["pelo_teach", "teach_sombrero", "teach_cara", "teach_barba", "teach_camisa", "teach_abrigo", "teach_cuello", "faja_amarilla", "teach_pantalon", "botas_negras"] },
+  vaquero: { es: "Vaquero de Banaro", en: "Banaro cowboy", ropa: ["pelo_pintor", "vaquero_sombrero", "vaquero_camisa", "luffy_chaleco", "vaquero_paliacate", "garp_cinturon", "vaquero_pantalon", "botas_negras"] },
   barbablanca: { es: "Barbablanca", en: "Whitebeard", ropa: ["barba_panuelo", "barba_cara", "barba_bigote", "zoro_cicatriz", "barba_abrigo", "barba_cuello", "discipulo_faja", "barba_pantalon", "botas_negras"] },
   comandante: { es: "Comandante de Barbablanca", en: "Whitebeard commander", ropa: ["flota_panuelo", "buggy_camisa", "flota_capa", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   juguete: { es: "Soldado de juguete", en: "Toy soldier", ropa: ["pelo_pintor", "juguete_chaco", "garp_traje", "juguete_casaca", "juguete_bandas", "garp_cinturon", "garp_pantalon", "botas_negras", "juguete_llave"] },
@@ -719,6 +783,8 @@ export const TRAJES = {
   camel: { es: "Pingüino de Aokiji", en: "Aokiji's penguin", ropa: ["camel_gorro", "buggy_camisa", "nieve_abrigo", "nieve_guantes", "garp_pantalon", "camel_patas"] },
   cricket: { es: "Montblanc Cricket", en: "Montblanc Cricket", ropa: ["pelo_cricket", "cricket_castana", "cricket_cara", "zoro_cicatriz", "cricket_soga", "cricket_pantalon", "luffy_sandalias"] },
   pajarero: { es: "Cazador de pájaros", en: "Bird catcher", ropa: ["nido_gorro", "luffy_chaleco", "usopp_tirantes", "faja_amarilla", "luffy_short", "botas_negras"] },
+  sumo: { es: "Luchador de sumo", en: "Sumo wrestler", ropa: ["sumo_chongo", "sumo_panza", "sumo_mawashi"] },
+  urashima: { es: "Urashima", en: "Urashima", ropa: ["urashima_pelo", "urashima_cara", "urashima_panza", "urashima_mawashi", "urashima_cuerda"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
   cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },

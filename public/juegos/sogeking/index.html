@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sogeking contra Van Augur · Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#102642">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<style>:root{--ink:#14202f;--glass:#10264299;--gold:#ffc53a;--cream:#fff6e2;--red:#e4483a;--fat:"Lilita One","Arial Black",sans-serif;--sx:max(16px,env(safe-area-inset-left),env(safe-area-inset-right),env(safe-area-inset-top))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#102642;overscroll-behavior:none}
+body{font:700 16px/1.3 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;position:fixed;inset:0}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:none}
+#caja{position:fixed;left:0;top:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;pointer-events:none}
+#dice{left:50%;top:60px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:var(--glass);font:400 19px/1.15 var(--fat);text-align:center;transition:opacity .25s;white-space:nowrap}
+#dice small{display:block;font:700 13px/1.3 "Plus Jakarta Sans",sans-serif;color:var(--gold)}
+#dice.no{opacity:0}
+/* Palanca y botones: grandes y separados */
+#palanca{left:0;top:0;width:124px;height:124px;margin:-62px;border-radius:50%;background:#10264240;box-shadow:inset 0 0 0 3px #ffffff73;transform:translate(var(--x),var(--y));opacity:.55}#palanca.on{opacity:1}
+#palanca i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0005;transform:translate(var(--dx),var(--dy))}#palanca.corre{box-shadow:inset 0 0 0 4px var(--gold)}
+.boton{position:absolute;pointer-events:auto;border-radius:50%;display:grid;place-items:center;align-content:center;gap:2px;font:400 15px/1 var(--fat);text-align:center;background:var(--glass);box-shadow:inset 0 0 0 3px #ffffffa6}
+.boton svg{width:32px;height:32px}.boton:active,.boton.ap{transform:scale(.93);background:#102642d9}
+#golpe{inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 45%,#e4483acc)}
+.tag{position:absolute;z-index:1;left:0;top:0;max-width:140px;pointer-events:none;transform:var(--at);display:flex;align-items:center;padding:1px 9px;border-radius:7px;background:var(--c);color:#fff;font:800 14px/1.4 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2px var(--ink)}.tag b{overflow:hidden}.tag.me{box-shadow:0 0 0 2px #fff}
+.pop{position:absolute;left:50%;top:44%;font:400 34px/1 var(--fat);color:#fff;-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;animation:pop 1.25s ease-out both}.pop.oro{font-size:48px;color:var(--gold)}@keyframes pop{0%{transform:translate(-50%,20px) scale(.4);opacity:0}18%{transform:translate(-50%,-6px) scale(1.15);opacity:1}65%{opacity:1}100%{transform:translate(-50%,-70px);opacity:0}}
+#corte{position:absolute;inset:0;pointer-events:none;background:#102642;opacity:0}#corte.ya{animation:corte .45s ease-out}@keyframes corte{0%,20%{opacity:1}}
+#nota small{display:block;margin-top:7px;font:800 17px/1.25 "Plus Jakarta Sans",sans-serif;color:#fff;text-shadow:0 2px 0 #14202f,0 0 12px #14202f}#nota.ya{animation:nota .3s cubic-bezier(.2,1.6,.4,1)}@keyframes nota{0%{transform:translate(-50%,-50%) scale(.6);opacity:0}}
+#clic{left:50%;bottom:14px;transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--glass);font-size:15px;white-space:nowrap}
+/* Sonido y sensibilidad */
+.chico{position:absolute;z-index:3;top:10px;right:var(--sx);width:42px;height:42px;border-radius:12px;background:var(--glass);display:grid;place-items:center}.chico svg{width:21px;height:21px}#mute.off .on,#mute:not(.off) .no{display:none}#engrane{right:calc(var(--sx) + 50px)}
+#ajuste{position:absolute;z-index:4;right:var(--sx);top:60px;width:300px;display:grid;gap:10px;padding:14px;border-radius:14px;background:#0d2340;box-shadow:0 0 0 2px #ffffff40,0 12px 30px #0007}label{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;font-size:15px}label input{grid-column:1/3;width:100%;height:34px;accent-color:var(--gold);touch-action:pan-x}#ajuste button{min-height:44px;border-radius:10px;background:var(--gold);color:var(--ink);font:400 18px/1 var(--fat)}
+/* Mientras llegan */
+#espera{left:50%;top:10px;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;width:min(560px,calc(100% - 240px))}.falta{padding:7px 16px 8px;border-radius:12px;background:var(--glass);font:400 21px/1.1 var(--fat);text-align:center}.premio{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 13px;border-radius:11px;background:var(--glass);font-size:13.5px;line-height:1.3;text-align:center;text-wrap:balance}.premio img{height:40px;border-radius:4px}.obs #espera{width:94%;top:16px}.obs .falta{font-size:30px}.obs .premio{font-size:18px}
+/* Resultado */
+#panel{position:absolute;z-index:3;right:0;top:0;bottom:0;width:min(390px,46%);display:grid;align-content:center;gap:9px;padding:14px max(16px,env(safe-area-inset-right)) 14px 16px;background:#0e2240f5;overflow:auto}#panel h2{margin:0;font:400 clamp(21px,6vmin,29px)/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance}#panel p{margin:0;text-align:center;font-size:13.5px;text-wrap:balance}
+#lista{display:grid;gap:5px}.row{display:grid;grid-template-columns:24px 30px 1fr auto;align-items:center;gap:8px;padding:4px 11px 4px 6px;border-radius:10px;background:#ffffff14}.row.me{background:#ffc53a30}.row em{font:400 20px/1 var(--fat);text-align:center;color:var(--gold);font-style:normal}.row img,.row span.a{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--c);background:var(--c);object-fit:cover;display:grid;place-items:center;font:400 14px/1 var(--fat)}.row b{font-size:14.5px;overflow:hidden}.row small{font-size:13px;font-weight:800;color:var(--gold)}#lista.muchos{gap:3px}#lista.muchos .row{padding-block:1px}#lista.muchos :is(img,span.a){width:25px;height:25px}
+.main{display:block;width:100%;min-height:50px;padding:12px 16px;border-radius:13px;background:linear-gradient(#ffdc7a,#ffb52a);color:#3a1c03;font:400 21px/1.2 var(--fat);box-shadow:inset 0 2px 0 #fff3c4,0 4px 0 #a8650c;text-align:center;text-decoration:none}
+@media(max-height:400px){.fila{min-height:19px}.m7 .fila,.m8 .fila{min-height:17px}#gente{gap:2px;top:7px}.main{min-height:44px;padding:8px}#lista.muchos .row{grid-template-columns:20px 22px 1fr auto}#lista.muchos :is(img,span.a){width:21px;height:21px;font-size:11px}#lista.muchos .row b{font-size:12.5px;line-height:1.05}}
+@media(max-aspect-ratio:1/1){#panel{left:0;right:0;top:auto;width:auto;border-radius:20px 20px 0 0;padding:14px 16px}#panel h2{font-size:28px}.row b{font-size:17px}.row small{font-size:16px}#lista.muchos .row b{font-size:15px}}
+#net{position:absolute;z-index:5;left:50%;top:64px;transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--red);white-space:nowrap}
+#pausa{position:absolute;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0c1c33c9;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
+#load{position:absolute;inset:0;z-index:6;display:grid;place-items:center;align-content:center;gap:15px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 38%,#3d7ab8,#102642 74%);transition:opacity .4s}#load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(38px,13vmin,78px)/.92 var(--fat);color:var(--gold);-webkit-text-stroke:.09em var(--ink);paint-order:stroke fill;text-wrap:balance}#load p{margin:0;font-size:17px;max-width:34ch;text-wrap:balance}#bar{width:220px;height:11px;border-radius:7px;background:#ffffff2e;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
+
+/* Arriba: quién va ganando y el reloj */
+#top{z-index:2;left:var(--sx);right:var(--sx);top:9px;display:grid;grid-template-columns:1fr auto 1fr;justify-content:center;gap:9px;max-width:560px;margin-inline:auto}
+.lado{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0}.lado.d{flex-direction:row-reverse}.lado .foto{order:2;flex:none;width:40px;height:40px;border-radius:11px;border:3px solid var(--c);background:var(--c);box-shadow:0 0 0 2px var(--ink);overflow:hidden;display:grid;place-items:center;font:400 19px/1 var(--fat)}.foto img{width:100%;height:100%;object-fit:cover}
+.lado .info{display:grid;gap:3px;justify-items:end;min-width:0;text-align:right}.lado.d .info{justify-items:start;text-align:left}.quien2{display:grid;font:800 13px/1.05 "Plus Jakarta Sans",sans-serif;text-shadow:0 1px 0 var(--ink),0 0 5px var(--ink),0 0 5px var(--ink);max-width:150px}.quien2 small{font:800 10.5px/1.2 "Plus Jakarta Sans",sans-serif;color:var(--gold)}
+.pts{display:flex;gap:4px}.lado.i .pts{flex-direction:row-reverse}.pts i{width:14px;height:14px;border-radius:50%;background:#0b1830b3;box-shadow:inset 0 0 0 2px #ffffff80,0 0 0 1.5px var(--ink)}.pts i.on{background:radial-gradient(circle at 36% 30%,#fff4c2,#ffc53a 48%,#d98613);box-shadow:inset 0 0 0 1.5px #fff3b8,0 0 0 1.5px var(--ink);animation:pip .5s cubic-bezier(.2,1.9,.4,1)}@keyframes pip{0%{transform:scale(3);opacity:0}}
+.vidas{display:flex;gap:3px}.vidas:empty{display:none}.vidas i{width:13px;height:12px;background:#ff5a4a;clip-path:path("M6.5 12C2 8.500 0 6.300 0 3.700 0 1.500 1.600 0 3.600 0 4.800 0 5.900.6 6.500 1.500 7.100.6 8.200 0 9.400 0 11.400 0 13 1.500 13 3.700 13 6.300 11 8.500 6.500 12z")}.vidas i.no{background:#0b183099}
+.lado.gana .foto{animation:late .5s 3 ease-in-out}@keyframes late{50%{transform:scale(1.2);box-shadow:0 0 0 2px var(--ink),0 0 22px 6px var(--gold)}}
+#reloj{align-self:center;min-width:56px;padding:6px 9px 7px;border-radius:12px;background:var(--glass);font:400 27px/1 var(--fat);text-align:center;font-variant-numeric:tabular-nums}#reloj.poco{background:var(--red)}
+.lejos{visibility:hidden}
+#dice{top:66px;z-index:2;text-shadow:0 1px 0 var(--ink)}
+/* El punto de la mira (sin apuntar): el aro se llena mientras recargas; tachado = enfrente está tu propio escondite */
+#punto{z-index:1;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%}#punto.no{display:none}
+#punto:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--r,1)*360deg),#ffffff40 0);-webkit-mask:radial-gradient(circle,#0000 18px,#000 18.500px);mask:radial-gradient(circle,#0000 18px,#000 18.500px);opacity:0;transition:opacity .2s}#punto.carga:before{opacity:1}
+#punto:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}#punto.tapa:after{width:20px;height:5px;margin:-2.500px -10px;border-radius:3px;background:#ff8a7a;transform:rotate(-45deg)}
+#punto i{position:absolute;background:#fff;box-shadow:0 0 0 1.5px #14202f99;border-radius:2px}#punto i:nth-child(1),#punto i:nth-child(2){width:2.500px;height:8px;left:21.7px}#punto i:nth-child(1){top:4px}#punto i:nth-child(2){bottom:4px}#punto i:nth-child(3),#punto i:nth-child(4){height:2.500px;width:8px;top:21.7px}#punto i:nth-child(3){left:4px}#punto i:nth-child(4){right:4px}#punto:is(.carga,.tapa) i{opacity:0}#punto.dio i{background:var(--red);transform:scale(1.5)}
+/* La mira telescópica: el círculo es igual para los dos; solo cambia el color del aro */
+.mirilla{position:absolute;z-index:1;pointer-events:none;overflow:hidden;background:radial-gradient(circle at 50% 50%,#0000 calc(var(--r) - 8px),var(--l) calc(var(--r) - 7px),var(--l) calc(var(--r) - 3px),#0a1220 calc(var(--r) - 2px),#0a1220 calc(var(--r) + 5px),#0b1526f5 calc(var(--r) + 7px))}
+.mirilla:before,.mirilla:after{content:"";position:absolute;left:50%;top:50%}.mirilla:before{width:calc(var(--r)*2 - 16px);height:2px;margin:-1px calc(8px - var(--r));background:linear-gradient(90deg,#14202f 0 43%,#0000 43% 57%,#14202f 57%)}.mirilla:after{height:calc(var(--r)*2 - 16px);width:2px;margin:calc(8px - var(--r)) -1px;background:linear-gradient(#14202f 0 43%,#0000 43% 57%,#14202f 57%)}
+.mirilla b{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.500px;border-radius:50%;background:var(--red);box-shadow:0 0 0 1.5px #fff}.mirilla i{position:absolute;left:50%;top:50%;width:calc(var(--r)*.62);height:calc(var(--r)*.62);margin:calc(var(--r)*-.31);border-radius:50%;box-shadow:inset 0 0 0 1.5px #14202f8c}
+.mirilla.tapa b{width:34px;height:7px;margin:-3.500px -17px;border-radius:4px;transform:rotate(-45deg)}.mirilla.dio b{animation:dio .42s}@keyframes dio{0%{transform:scale(4);background:#fff}}
+/* El botón: mantener = la mira, soltar = el tiro. Se llena mientras recarga */
+#uno{z-index:2;right:calc(var(--sx) + 30px);bottom:34px;width:118px;height:118px;font-size:19px;background:conic-gradient(#e4483af2 calc(var(--r,1)*360deg),#4a2430e6 0)}#uno:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#e4483a}#uno.carga:before{background:#5a3140}#uno.ap:before{background:var(--gold)}#uno.ap{color:var(--ink)}#uno>*{position:relative}#uno svg{width:46px;height:46px}#palanca{z-index:2}
+#nota{z-index:2;left:50%;top:34%;transform:translate(-50%,-50%);font:400 clamp(34px,11vmin,58px)/1.02 var(--fat);-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;text-align:center;width:max-content;max-width:94%;text-wrap:balance}#nota small{-webkit-text-stroke:3.5px var(--ink);paint-order:stroke fill}#nota.abajo{top:auto;bottom:5%;transform:translate(-50%,0)}@keyframes nota{0%{scale:.6;opacity:0}}
+/* Quien mira: el nombre de cada quien en su mitad */
+.placa{position:absolute;z-index:2;pointer-events:none;display:grid;gap:1px;padding:5px 14px 6px;border-radius:9px;background:var(--c);color:#fff;font:800 17px/1.1 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2.5px var(--ink);max-width:46%}.placa small{font:800 12.5px/1.2 "Plus Jakarta Sans",sans-serif}
+.doble #hud:after{content:"";position:absolute;background:var(--ink);left:0;right:0;top:calc(50% - 2px);height:4px}@media(min-aspect-ratio:12/11){.doble #hud:after{top:0;bottom:0;height:auto;right:auto;left:calc(50% - 2px);width:4px}}
+.tag{position:absolute;z-index:1;left:0;top:0;max-width:150px;pointer-events:none;transform:var(--at);display:flex;align-items:center;padding:1px 9px;border-radius:7px;background:var(--c);color:#fff;font:800 14px/1.4 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2px var(--ink)}.tag b{overflow:hidden}.tag.me{box-shadow:0 0 0 2px #fff}
+.row p{grid-column:3/5;margin:-3px 0 2px!important;text-align:left!important;font-size:12.5px!important;opacity:.85}
+.obs #top{max-width:none;left:8px;right:8px;top:8px}.obs .lado .foto{width:50px;height:50px}.obs .quien2{font-size:17px}.obs .quien2 small{font-size:13px}.obs .pts i{width:18px;height:18px}.obs #reloj{font-size:32px}.obs .tag{font-size:18px}.obs #dice{top:auto;bottom:22px;font-size:24px;white-space:normal;width:max-content;max-width:94%}.obs #dice small{font-size:17px}.obs #nota small{font-size:21px}.obs .row p{font-size:15px!important}.obs #nota{top:50%}.obs #nota.abajo{top:auto}.obs.doble #nota{top:50%}
+@media(max-height:360px){#uno{width:104px;height:104px;bottom:22px}#dice{top:76px;font-size:16px;padding:6px 14px}}
+@media(min-width:1100px) and (min-height:600px){body:not(.obs) #top{transform:scale(1.4);transform-origin:50% 0}body:not(.obs) #dice{top:104px;font-size:25px}body:not(.obs) #dice small{font-size:17px}}
+body[data-modo=intro] #dice{top:auto;bottom:calc(9vh + 4px)}
+html.cine :is(#top,#espera,#clic,#punto){visibility:hidden}html.cine .mirilla{z-index:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya,.pts i.on{animation:none}.pop{opacity:0}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="caja">
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="golpe" class="hud"></div><div id="corte"></div>
+<div id="hud" hidden>
+  <div id="mirilla0" class="mirilla" hidden><i></i><b></b></div><div id="mirilla1" class="mirilla" hidden><i></i><b></b></div>
+  <div id="punto" class="hud" hidden><i></i><i></i><i></i><i></i></div>
+  <div id="placa0" class="placa" hidden></div><div id="placa1" class="placa" hidden></div><div id="tags"></div>
+  <div id="top" class="hud" hidden><div class="lado i"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div><div id="reloj">45</div><div class="lado d"><div class="foto"></div><div class="info"><div class="quien2"></div><div class="pts"></div><div class="vidas"></div></div></div></div>
+  <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div><div id="nota" class="hud" hidden></div><div id="pops" class="hud" style="inset:0"></div>
+  <div id="palanca" class="hud" hidden><i></i></div>
+  <button id="uno" class="boton" data-b="uno" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1.200" fill="currentColor"/></svg><span data-en="Hold">Mantén</span></button>
+  <div id="clic" class="hud" data-en="Click to look around · WASD to walk · Hold the click to aim, release to shoot" hidden>Haz clic para mirar · WASD camina · mantén el clic para apuntar y suéltalo para disparar</div>
+</div>
+<button id="mute" class="chico" data-ui aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button>
+<button id="engrane" class="chico" data-ui aria-label="Sensibilidad" data-en-label="Sensitivity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></svg></button>
+<div id="ajuste" data-ui hidden><label><span data-en="Aim sensitivity">Sensibilidad de la mira</span><b id="sensn"></b><input id="sens" type="range" min="0.4" max="2.2" step="0.1"></label><button id="listo" type="button" data-en="Done">Listo</button></div>
+<section id="panel" data-ui hidden></section>
+<div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
+<div id="net" hidden></div>
+<div id="load" data-ui><h1 data-en="Sogeking vs Van Augur">Sogeking contra Van Augur</h1><div id="bar"><i></i></div><p id="lt" data-en="Climbing up to the rooftops…">Subiendo a las azoteas…</p><a class="main" id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>
+</div>
+<script type="module" src="./sogeking.js"></script>
+</body>
+</html>

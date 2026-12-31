@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -352,6 +352,24 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Con dos Kizarus,</b> uno queda de cada lado: comparten los rayos, recargan juntos y a salvo de los dos solo se está pegado al refugio. Se juega así desde 4 personas. <b className="font-semibold text-st-text">El primero que cruza gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da la luz, esperas 3 segundos y vuelves a empezar. A media ronda sube el agua por atrás, así nadie se queda escondido. Cada ronda trae menos refugios y la luz cae más rápido. <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que pase gana. <b className="font-semibold text-st-text">Kizaru no compite:</b> no se le puede golpear ni gana, siempre va al final de la tabla.
                   </p>
                 </>
+              ) : game === "banaro" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("banaro", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, banaro: { ...settings.options.banaro, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {lado}
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Uno es Barbanegra y los demás, de 1 a 8, suben corriendo hacia él. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Barbanegra se tragó el pueblo de Banaro y lo avienta cuesta abajo: arrastra el dedo para apuntar y al soltar lo tira. Escoge entre barril (gasta 1, va rápido y se brinca) y casa (gasta 3, es ancha y no se brinca). Los demás corren y brincan; de una casa se salvan rodeándola o metidos en un hoyo. En el piso se ve por dónde va a pasar cada cosa. Cuando se le acaba el pueblo tiene que volver a tragar, y ahí es cuando conviene subir.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">El primero que llega arriba gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da algo, ruedas un tramo cuesta abajo y sigues: nadie queda eliminado. A media ronda sube la oscuridad por atrás, así nadie se queda escondido. Cada ronda trae menos hoyos y todo baja más rápido. <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que llegue gana. <b className="font-semibold text-st-text">Barbanegra no compite:</b> siempre va al final de la tabla, con a cuántos tumbó.
+                  </p>
+                </>
               ) : game === "libro" ? (
                 <>
                   {start}
@@ -510,6 +528,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">3 puntos al último de pie, 2 al segundo y 1 al tercero</b>; el último lugar no gana nada. No hay nada al azar: gana quien maneja mejor y sabe cerrarles el paso a los demás. <b className="font-semibold text-st-text">Para comentar:</b> el letrero dice en el hilo de quién cayó cada uno; por los huecos entre dos agujas doradas sí se puede pasar; y cuando la jaula se empieza a cerrar, ya no hay dónde esconderse.
                   </p>
                 </>
+              ) : game === "sumo" ? (
+                <>
+                  <Choice label="¿Con cuántos puntos se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {SUMO_POINTS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.sumo.meta === meta}
+                        title={`${meta} puntos`}
+                        hint={meta === 5 ? "Rápida: como minuto y medio." : meta === 7 ? "La normal: de 1 minuto y medio a 3." : "Larga: de 2 a 4 minutos. Da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, sumo: { meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en el ring de Urashima, todos contra todos. <b className="font-semibold">Cada quien apunta en secreto</b> a dónde salir y qué tan fuerte; al acabarse el tiempo salen todos a la vez y chocan. Quien se salga del ring queda fuera de esa ronda, y después de cada choque se cae la orilla roja.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
+                  </p>
+                </>
               ) : game === "impel" ? (
                 <>
                   <Choice label="¿Cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
@@ -650,6 +689,45 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
+                  </p>
+                </>
+              ) : game === "patadas" ? (
+                <>
+                  <Choice label="¿Con cuántos puntos se gana?" columns="grid-cols-1 sm:grid-cols-3">
+                    {KICK_POINTS.map((meta) => (
+                      <Option
+                        key={meta}
+                        active={settings.options.patadas.meta === meta}
+                        title={`${meta} puntos`}
+                        hint={meta === 3 ? "Rápida. Como 1 minuto." : meta === 5 ? "La normal. Como minuto y medio." : "Larga. Como 2 minutos: da tiempo de voltear el marcador."}
+                        onClick={() => void save({ options: { ...settings.options, patadas: { ...settings.options.patadas, meta } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {lado}
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En la plaza de Alubarna, Ohara chan de Sanji contra Ohara chan de Mr. 2; Ohara chan de Vivi presenta el duelo desde su balcón. Dos botones: Brinca y Patada. En el aire, la patada sale en picada; en el piso, te hace para atrás. <b className="font-semibold">Un solo golpe ya es un punto.</b>
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Quien falla queda vendido</b> un momento: ahí es cuando se le pega. <b className="font-semibold text-st-text">Si se acaban los 15 segundos,</b> el punto es de quien esté más cerca de la raya de en medio; así, esconderse no sirve. <b className="font-semibold text-st-text">Es parejo:</b> no hay nada al azar y cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
+                  </p>
+                </>
+              ) : game === "sogeking" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("sogeking", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, sogeking: { ...settings.options.sogeking, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En la isla de los francotiradores, Ohara chan de Sogeking contra Ohara chan de Van Augur, cada quien en su azotea y en primera persona; Ohara chan de Chopper presenta. Con un pulgar caminan y con el otro apuntan: mantener el botón abre la mira y al soltarlo sale el tiro. Después de cada tiro hay que recargar, y ahí es cuando conviene taparse. En el celular siempre se juega acostado.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae la cámara se va con la bala.
                   </p>
                 </>
               ) : game === "boxeo" ? (

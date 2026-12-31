@@ -281,12 +281,12 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     table: { min: 2, max: 9, boss: "Kizaru" },
   },
   banaro: {
-    name: { es: "Barbanegra en Banaro", en: "Blackbeard at Banaro" },
-    hint: { es: "Uno es Barbanegra: se tragó el pueblo de Banaro y se lo avienta cuesta abajo a los demás, que suben corriendo hacia él. El barril va rápido, pero se brinca. La casa es ancha y no se brinca: hay que rodearla o meterse a un hoyo. Cuando se le acaba el pueblo tiene que volver a tragar, y ahí es cuando se sube. Si te da, ruedas un tramo y sigues. En cada ronda solo cuentan los tres primeros en llegar: 3, 2 y 1 puntos.", en: "One player is Blackbeard: he swallowed the town of Banaro and hurls it downhill at everyone running up toward him. Barrels are fast, but you can jump them. Houses are wide and you can't: go around them or drop into a pit. When he runs out of town he has to swallow more, and that's when you climb. If you get hit you roll back a bit and keep going. Each round only the first three to the top count: 3, 2 and 1 points." },
-    goal: { es: "Se juega entre 2 y 9 personas del live. Gana quien junte más puntos; si hay empate, siguen solo esas personas hasta que una llegue primero. Barbanegra no compite: solo trata de que nadie suba.", en: "2 to 9 people from the live play. Most points wins; if there's a tie, those players keep going until one gets there first. Blackbeard doesn't compete: he just tries to keep everyone down." },
+    name: { es: "Akainu en Marineford", en: "Akainu at Marineford" },
+    hint: { es: "Uno es Akainu y avienta puños de magma cuesta abajo; los demás suben corriendo a rescatar a Ace. El puño chico va rápido, pero se brinca. El gigante no se brinca: hay que rodearlo, taparse con un muro o meterse a un cráter. Cuando se le acaba el magma se le enfría el brazo, y ahí es cuando se sube. Si te da, ruedas un tramo y sigues. En cada ronda solo cuentan los tres primeros en llegar: 3, 2 y 1 puntos.", en: "One player is Akainu, hurling magma fists downhill; everyone else runs up to rescue Ace. Small fists are fast, but you can jump them. You can't jump the giant ones: go around, hide behind a wall or drop into a crater. When he runs out of magma his arm goes cold, and that's when you climb. If you get hit you roll back a bit and keep going. Each round only the first three to the top count: 3, 2 and 1 points." },
+    goal: { es: "Se juega entre 2 y 9 personas del live. Gana quien junte más puntos; si hay empate, siguen solo esas personas hasta que una llegue primero. Akainu no compite: solo trata de que nadie llegue con Ace.", en: "2 to 9 people from the live play. Most points wins; if there's a tie, those players keep going until one gets there first. Akainu doesn't compete: he just tries to keep everyone away from Ace." },
     cover: "/juegos/banaro/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "punto" : "puntos"}`, en: `${n} ${n === 1 ? "point" : "points"}` }),
-    table: { min: 2, max: 9, boss: "Barbanegra" },
+    table: { min: 2, max: 9, boss: "Akainu" },
   },
   coliseo: {
     name: { es: "Duelo en el Coliseo", en: "Colosseum Duel" },
@@ -643,10 +643,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Poquísimos refugios y dispara rapidísimo. Aquí cuesta mucho pasar." },
   ],
   banaro: [
-    { value: 1, label: "Fácil", hint: "Todo baja despacio, hay muchos hoyos y Barbanegra tarda en volver a tragar." },
-    { value: 2, label: "Normal", hint: "Baja más rápido y hay menos hoyos donde meterse." },
-    { value: 3, label: "Difícil", hint: "Baja rápido y tarda menos en volver a tragar: hay que leer bien por dónde viene." },
-    { value: 4, label: "Extremo", hint: "Rapidísimo, con menos hoyos y vuelve a tragar enseguida. Aquí cuesta mucho subir." },
+    { value: 1, label: "Fácil", hint: "Los puños bajan despacio, hay muchos cráteres y a Akainu le tarda en volver a prender el brazo." },
+    { value: 2, label: "Normal", hint: "Bajan más rápido y hay menos cráteres donde meterse." },
+    { value: 3, label: "Difícil", hint: "Bajan rápido, hay menos muros y el brazo se le prende más pronto: hay que leer bien por dónde vienen." },
+    { value: 4, label: "Extremo", hint: "Rapidísimos, casi sin dónde taparse y el brazo se le prende enseguida. Aquí cuesta mucho subir." },
   ],
   coliseo: [
     { value: 1, label: "Fácil", hint: "7 segundos para elegir a la vista y 4 tapados. Con calma." },
@@ -897,7 +897,7 @@ export const LADO = {
 };
 /**
  * «Acostado en el teléfono» (dueño 2026-12-30: acostados «se ven más premium… solo con los primeros 3» y «esto yo lo puedo configurar en las reglas»). Prendido por
- * defecto, menos en Kizaru. Es el mismo dato (`lado`), pero aquí solo cambia el teléfono de quien juega: OBS y la computadora se ven igual que siempre.
+ * defecto, menos en Kizaru y Akainu. Es el mismo dato (`lado`), pero aquí solo cambia el teléfono de quien juega: OBS y la computadora se ven igual que siempre.
  */
 export const ACOSTADO: typeof LADO = {
   name: "Acostado en el teléfono",
@@ -906,14 +906,14 @@ export const ACOSTADO: typeof LADO = {
   en: { name: "Sideways on phones", hint: "Everything looks bigger. Phones have to be turned sideways to play.", off: "Everyone plays however they hold their phone, upright or sideways." },
 };
 export const hasLado = (game: GameKey): game is "estampida" | "carta" | "saqueo" | "kizaru" | "banaro" | "patadas" => game === "estampida" || game === "carta" || game === "saqueo" || game === "kizaru" || game === "banaro" || game === "patadas";
-/** Kizaru se juega mejor parado (dueño 2026-12-31: «ves más de arriba abajo y así es como se camina»): por defecto apagado. */
-const KIZARU_ACOSTADO: typeof LADO = {
+/** Kizaru y Akainu se juegan mejor parados (dueño 2026-12-31: «ves más de arriba abajo y así es como se camina»): por defecto apagado. */
+const MEJOR_PARADO: typeof LADO = {
   ...ACOSTADO,
   hint: "Tienen que girar el celular para jugar. El camino se ve más corto y cuesta más apuntar. En OBS y en computadora se ve igual que siempre.",
   off: "Cada quien lo juega como traiga su celular. Parado es como mejor se ve el camino y como mejor se apunta.",
   en: { name: "Sideways on phones", hint: "Phones have to be turned sideways to play. The path looks shorter, so aiming is harder.", off: "Everyone plays however they hold their phone. Upright shows the path best and makes aiming easier." },
 };
-export const ladoText = (game: GameKey) => (game === "estampida" ? LADO : game === "kizaru" ? KIZARU_ACOSTADO : ACOSTADO);
+export const ladoText = (game: GameKey) => (game === "estampida" ? LADO : game === "kizaru" || game === "banaro" ? MEJOR_PARADO : ACOSTADO);
 /**
  * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): cuántos Kizarus (2026-12-31), rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar, segundos por
  * ronda y cómo dispara (1 = la luz tarda en caer y se ve dónde · 2 = al instante · 3 = trae los tres rayos y cambia cuando quiera). Los mismos valores que `ESCOGE` en kizaru-reglas.js.
@@ -929,11 +929,12 @@ export const FOR_TWO = 4;
 export const bossesIn = (game: GameKey, options: GameOptions, people: number) => (!isBossGame(game) ? 0 : game === "kizaru" && options.kizaru.kizarus === 2 && people >= FOR_TWO ? 2 : 1);
 /** Solo los valores que existen. */
 const readKizaru = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(KIZARU_OPTIONS) as KizaruKey[]).filter((k) => (KIZARU_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<KizaruOptions>;
-/** «Barbanegra en Banaro»: rondas, cuánto pueblo trae antes de volver a tragar y segundos por ronda. Los mismos valores que `ESCOGE` en banaro-reglas.js. */
+/** «Akainu en Marineford» (por dentro `banaro`: era el de Barbanegra): rondas, cuánto magma trae antes de que se le enfríe el brazo y segundos por ronda. Los mismos valores que `ESCOGE` en banaro-reglas.js. */
 export const BANARO_OPTIONS = { rondas: [1, 2, 3, 5], balas: [10, 15, 20], dura: [40, 60, 90] } as const;
 export type BanaroKey = keyof typeof BANARO_OPTIONS;
-export type BanaroOptions = { [K in BanaroKey]: (typeof BANARO_OPTIONS)[K][number] } & { lado: boolean };
-const BANARO_DEFAULT: BanaroOptions = { rondas: 3, balas: 15, dura: 60, lado: true };
+/** `v: 2` = guardado desde que es el de Akainu, que se juega parado por defecto. */
+export type BanaroOptions = { [K in BanaroKey]: (typeof BANARO_OPTIONS)[K][number] } & { lado: boolean; v: 2 };
+const BANARO_DEFAULT: BanaroOptions = { rondas: 3, balas: 15, dura: 60, lado: false, v: 2 };
 const readBanaro = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(BANARO_OPTIONS) as BanaroKey[]).filter((k) => (BANARO_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<BanaroOptions>;
 /**
  * «Sogeking contra Van Augur» (dueño 2026-12-31: «con todas las opciones razonables configurables»): rondas para ganar, vidas en cada ronda, tiros que aguanta un escondite (0 = no se
@@ -1127,7 +1128,7 @@ export function readOptions(raw: unknown): GameOptions {
     impel: { rondas: impelRounds(impel.rondas) ?? 5 },
     dressrosa: { dura: dressrosaSeconds(dressrosa.dura) ?? 60, quietos: dressrosa.quietos === true, mapa: dressrosaMap(dressrosa.mapa) ?? 0 },
     kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru), lado: kizaru.v === 2 && kizaru.lado === true, v: 2 }, // sin `v: 2` = de cuando «acostado» venía prendido: no lo escogió nadie
-    banaro: { ...BANARO_DEFAULT, ...readBanaro(banaro), lado: banaro.lado !== false },
+    banaro: { ...BANARO_DEFAULT, ...readBanaro(banaro), lado: banaro.v === 2 && banaro.lado === true, v: 2 }, // sin `v: 2` = de cuando «acostado» venía prendido: no lo escogió nadie
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },
     devuelvela: { gana: devuelvela.gana === 1 || devuelvela.gana === 2 ? devuelvela.gana : 3 },
@@ -1264,7 +1265,7 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
   ],
   banaro: [
     { own: "rondas", values: BANARO_OPTIONS.rondas, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
-    { own: "balas", values: BANARO_OPTIONS.balas, label: { es: "Pueblo antes de volver a tragar", en: "Town before swallowing again" }, one: { es: "de pueblo", en: "of town" }, many: { es: "de pueblo", en: "of town" }, hint: { es: "Un barril gasta 1 y una casa 3. Entre menos pueblo, más seguido tienen chance de subir.", en: "A barrel uses 1 and a house 3. The less town he has, the more often they get to climb." }, quiet: true },
+    { own: "balas", values: BANARO_OPTIONS.balas, label: { es: "Magma antes de que se le enfríe el brazo", en: "Magma before his arm goes cold" }, one: { es: "de magma", en: "of magma" }, many: { es: "de magma", en: "of magma" }, hint: { es: "Un puño chico gasta 1 y uno gigante 3. Entre menos magma, más seguido tienen chance de subir.", en: "A small fist uses 1 and a giant one 3. The less magma he has, the more often they get to climb." }, quiet: true },
     { own: "dura", values: BANARO_OPTIONS.dura, label: { es: "Segundos por ronda", en: "Seconds per round" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Lo más que dura. Si se llenan los lugares, se acaba antes.", en: "The longest it can last. It ends sooner if all the spots are taken." }, quiet: true },
   ],
 };

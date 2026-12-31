@@ -7,9 +7,9 @@ import { hostKey } from "@/lib/chests/guests";
 import { guestOnObs, obsOf, setObsCam } from "@/lib/chests/obs";
 import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
-import { COMPU, GAMES, GUEST_MODE, GUEST_MS, gameOf, isBossGame, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { COMPU, GAMES, GUEST_MODE, GUEST_MS, bossesIn, gameOf, isBossGame, isGameKey, isTableGame, optionsOfMesa, readOwn, tableHref, watchHref, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import { createTable, guestOf, syncSala } from "@/lib/chests/sala";
-import { cancelTable, dropFree, freePlay, json, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
+import { cancelTable, chiefsIn, dropFree, freePlay, json, optionsNow, pauseTable, readSeats, reseat, seatOf, startTable, tidy, waiting, type Seat } from "@/lib/chests/tables";
 import { bossesOf, seatBoss, teamsOf, turnTeams } from "@/lib/chests/teams";
 import { ensureCustomers } from "@/lib/customers";
 
@@ -58,7 +58,7 @@ const rulesIn = (game: GameKey, raw: unknown): MesaOwn => ({ ...readOwn(game, ra
 const botsOf = (table: Pick<GameTable, "seats"> | null) => (table ? readSeats(table.seats).filter((s) => s.bot) : []);
 
 /** Invitar, sacar gente, cambiar las reglas o el juego, y «Otra vez»: cómo queda la sala. Sin `own` o sin `bots`, se queda con lo que tenía. */
-export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; own?: unknown; people?: unknown; /** Cuántas computadoras. */ bots?: unknown; /** Uno contra todos: quién es el jefe (su cliente, o `COMPU` = una computadora). */ boss?: unknown }) {
+export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unknown; level?: unknown; own?: unknown; people?: unknown; /** Cuántas computadoras. */ bots?: unknown; /** Uno contra todos: quién es el jefe (su cliente, o `COMPU` = una computadora); con dos Kizarus, la lista. */ boss?: unknown }) {
   if (!roomsReady()) throw new ChestError("Falta conectar las mesas (JUEGOS_URL).");
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
   const game = input.game;
@@ -83,9 +83,11 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
   const compus = isTableGame(game) ? Math.min(size - people.size, Math.max(0, Math.floor(Number(input.bots ?? (last?.game === game ? botsOf(last).length : 0))) || 0)) : 0;
   const before = readSeats(table.seats);
   // Uno contra todos: a quien escogió; si no, el que ya lo era (también una computadora) y, en una nueva, él mismo si juega.
-  const lastBoss = last?.game === game ? readSeats(last.seats).find((s) => s.color === 0) : undefined;
-  const compuBoss = isBossGame(game) && compus > 0 && (input.boss === COMPU || (!input.boss && Boolean(lastBoss?.bot)));
-  const bossId = Number(input.boss) || (same ? null : isBossGame(game) ? (lastBoss?.customerId ?? (await meOf(host)).id) : null);
+  const options = await optionsNow();
+  const count = bossesIn(game, optionsOfMesa(game, options, level, own), people.size + compus);
+  const lastSeats = last?.game === game ? readSeats(last.seats) : [];
+  const lastBoss = bossesOf(game, lastSeats, guestChiefs(options, last ?? table)).flatMap((boss, i) => (boss ? [lastSeats[i].customerId ?? COMPU] : []));
+  const chosen: unknown[] = !isBossGame(game) ? [] : input.boss ? [input.boss].flat().slice(0, 2) : lastBoss.length ? lastBoss : [(await meOf(host)).id];
   const made: number[] = [];
   try {
     // Quien ya estaba conserva su lugar y su color; los demás toman los libres.
@@ -103,8 +105,10 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
       const color = old && !seats.some((s) => s.color === old.color) ? old.color : free();
       seats.push({ ...(old ?? seatOf({ playId: null, customerId: null, name: "", avatarUrl: null }, color)), color, name: `Compu ${n + 1}`, bot: true });
     }
-    const boss = compuBoss ? (seats.find((s) => s.bot && s.color === 0) ?? seats.find((s) => s.bot)) : seats.find((s) => s.customerId !== null && s.customerId === bossId);
-    await reseat(table, seatBoss(game, seats, isBossGame(game) ? boss?.color : undefined));
+    const compu = seats.filter((s) => s.bot).sort((a, b) => a.color - b.color);
+    const chiefs = chosen.flatMap((who) => (who === COMPU ? compu.shift() : seats.find((s) => s.customerId !== null && s.customerId === Number(who))) ?? []);
+    // El último en entrar queda primero.
+    await reseat(table, chiefs.reverse().reduce((all, chief) => seatBoss(game, all, all.find((s) => s.k === chief.k)?.color, { count }), seatBoss(game, seats)));
   } catch (error) {
     if (same) await dropFree(made);
     else {
@@ -126,15 +130,18 @@ export async function startGuestRoom(host: Host, id: unknown) {
   await startTable((await own(host, id)).id);
   await syncSala();
 }
+/** Aquí la gente ya está decidida: cuenta cuántos son, no cuántos caben. */
+const guestChiefs = (options: GameOptions, table: GameTable) => chiefsIn(options, { ...table, size: readSeats(table.seats).length });
 /** «Cambiar parejas»: otra forma de armarlas (solo en los juegos de 2 contra 2). */
 export async function swapGuests(host: Host, id: unknown) {
   const table = await waiting((await own(host, id)).id);
   await reseat(table, turnTeams(readSeats(table.seats), table.size));
 }
-/** «Que sea Imu» (o Kizaru): el lugar `place` va contra todos los demás. Puede ser una computadora. */
+/** «Que sea Imu» (o Kizaru): el lugar `place` va contra todos los demás. Puede ser una computadora. Con dos Kizarus, si uno es él, se queda. */
 export async function bossOfGuests(host: Host, id: unknown, place: unknown) {
   const table = await waiting((await own(host, id)).id);
-  await reseat(table, seatBoss(gameOf(table.game), readSeats(table.seats), Number(place)));
+  const [seats, me, options] = [readSeats(table.seats), await meOf(host), await optionsNow()];
+  await reseat(table, seatBoss(gameOf(table.game), seats, Number(place), { count: guestChiefs(options, table), keep: seats.find((s) => s.customerId === me.id)?.color }));
 }
 export const pauseGuestRoom = async (host: Host, id: unknown, stop: boolean) => pauseTable((await own(host, id)).id, stop);
 /** Cancelarla, terminarla a media partida o, si ya se jugó, quitarla de la vista. */
@@ -175,7 +182,7 @@ export async function guestRoom(host: Host) {
   const own = readSeats(table.seats).find((s) => s.customerId === me.id);
   const playId = solo ? readSeats(table.seats)[0]?.playId : null;
   const obs = running ? await obsOf(table) : null;
-  const [teams, bosses] = [teamsOf(game, readSeats(table.seats)), bossesOf(game, readSeats(table.seats))];
+  const [teams, bosses] = [teamsOf(game, readSeats(table.seats)), bossesOf(game, readSeats(table.seats), guestChiefs(await optionsNow(), table))];
   return {
     ...base,
     room: {

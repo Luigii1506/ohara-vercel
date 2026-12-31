@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Crown, Gamepad2, Users } from "lucide-react";
-import { GAMES, GAME_KEYS, bossName, isBossGame, isTeamGame, sizeLabel, sizesOf, type GameKey } from "@/lib/chests/rules";
+import { GAMES, GAME_KEYS, bossName, bossesIn, isBossGame, isTeamGame, sizeLabel, sizesOf, type GameKey, type GameOptions } from "@/lib/chests/rules";
 import { STUDIO_FOCUS, StudioChips, StudioIconButton } from "@/components/studio/ui";
 import { cn } from "@/lib/utils";
 
@@ -67,12 +67,12 @@ export function GamePick({ value, disabled, onChange }: { value: GameKey | null;
 }
 
 /** Para cuántas personas: solo si el juego deja elegir. */
-export function SizePick({ game, value, onChange }: { game: GameKey; value: number; onChange: (size: number) => void }) {
+export function SizePick({ game, options, value, onChange }: { game: GameKey; /** Cómo se juega: con dos Kizarus dice «2 vs 7». */ options: GameOptions; value: number; onChange: (size: number) => void }) {
   const sizes = sizesOf(game);
   if (sizes.length < 2) return null;
   return (
     <Group label="Para cuántos">
-      <StudioChips label="Para cuántos" value={value} onChange={onChange} options={sizes.map((size) => ({ value: size, label: sizeLabel(game, size) }))} />
+      <StudioChips label="Para cuántos" value={value} onChange={onChange} options={sizes.map((size) => ({ value: size, label: sizeLabel(game, size, bossesIn(game, options, size)) }))} />
       {isTeamGame(game) && value < 4 ? <p className="text-xs text-st-subtle">Son parejas: a quien le falte, la computadora le ayuda.</p> : null}
     </Group>
   );

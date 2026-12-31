@@ -78,6 +78,9 @@ export function waysIn(s: Spot): Way[] {
 }
 export const seatName = (p: { name: string; host?: boolean }) => (p.host ? "Tú" : `@${p.name}`);
 
+/** Ya hay dos Kizarus sentados. */
+const two = (s: Pick<Spot, "people">) => s.people.filter((p) => p.boss).length > 1;
+const sayWho = (host: boolean, who: Who) => (host ? "Tú" : `@${who.name}`);
 type Who = Pick<SpotPerson, "customerId" | "name">;
 type Seated = Who & { fixed?: boolean };
 const waits = (who: Who) => `@${who.name} quedó en espera: no sale en el stream ni en las mesas. Conserva sus fichas.`;
@@ -104,8 +107,8 @@ export function moves({ act, board }: Pick<SalaState, "act" | "board">) {
     join: (spot: Spot, corre: boolean) => {
       const name = bossName(spot.game);
       const seated = spot.people.some((p) => p.host);
-      const text = !isBossGame(spot.game) ? (spot.kind === "quick" ? "Ya estás en el juego." : `Juegas en la ${spotName(spot)}.`) : corre ? `Juegas contra ${name}, con los demás.` : `Tú eres ${name}, contra todos.`;
-      return act({ op: "quick_me", ref: spot.ref, on: true, corro: corre, key: phoneKey() }, { text: `${text} Entras al tocar «Empezar».`, undo: { op: "quick_me", ref: spot.ref, on: seated, corro: !corre, boss: spot.people.find((p) => p.boss && !p.host)?.customerId, size: spot.size, key: phoneKey() } });
+      const text = !isBossGame(spot.game) ? (spot.kind === "quick" ? "Ya estás en el juego." : `Juegas en la ${spotName(spot)}.`) : corre ? `Juegas contra ${name}, con los demás.` : `Tú eres ${name}, ${two(spot) ? "con otra persona" : "contra todos"}.`;
+      return act({ op: "quick_me", ref: spot.ref, on: true, corro: corre, key: phoneKey() }, { text: `${text} Entras al tocar «Empezar».`, undo: { op: "quick_me", ref: spot.ref, on: seated, corro: !corre, boss: spot.people.filter((p) => p.boss && !p.host).at(-1)?.customerId, size: spot.size, key: phoneKey() } });
     },
     /** Quitarla de ESA mesa. */
     kick: (who: Seated, from: Spot) => {
@@ -122,12 +125,15 @@ export function moves({ act, board }: Pick<SalaState, "act" | "board">) {
     },
     /** Otra forma de armar las parejas. */
     swap: (spot: Spot) => act({ op: "mesa_teams", ref: spot.ref }, { text: "Parejas nuevas. Toca otra vez para ver otra forma.", undo: { op: "mesa_teams", ref: spot.ref, back: true } }),
-    /** Uno contra todos: que esa persona sea el jefe. */
+    /** Uno contra todos: que esa persona sea el jefe. Con dos Kizarus se va el segundo, o el otro si uno eres tú (la misma regla que `seatBoss`). */
     boss: (who: Who, spot: Spot) => {
-      const before = spot.people.find((p) => p.boss);
+      const before = two(spot) ? spot.people.filter((p) => p.boss && !p.host).at(-1) : spot.people.find((p) => p.boss);
       const name = bossName(spot.game);
       const host = spot.people.some((p) => p.host && p.customerId === who.customerId);
-      return act({ op: "mesa_boss", ref: spot.ref, customerId: who.customerId }, { text: host ? `Tú eres ${name}, contra todos.` : `@${who.name} es ${name}, contra todos.`, undo: before ? { op: "mesa_boss", ref: spot.ref, customerId: before.customerId } : undefined });
+      const stays = two(spot) ? spot.people.find((p) => p.boss && p.customerId !== before?.customerId) : undefined;
+      const text = stays ? `${sayWho(host, who)} y ${stays.host ? "tú" : `@${stays.name}`} son los dos Kizarus.` : host ? `Tú eres ${name}, contra todos.` : `@${who.name} es ${name}, contra todos.`;
+      const undo = before && { op: "mesa_boss", ref: spot.ref, customerId: before.customerId, ...(two(spot) ? { instead: who.customerId, fixed: spot.people.filter((p) => p.fixed && !p.host).map((p) => p.customerId) } : {}) };
+      return act({ op: "mesa_boss", ref: spot.ref, customerId: who.customerId }, { text, undo });
     },
     /** Quitar la mesa: si estaba en la lista, también de ahí. Su gente pasa a la que sigue. */
     drop: (spot: Spot) => {

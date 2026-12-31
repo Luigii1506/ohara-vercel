@@ -23,7 +23,8 @@ export function turnTeams<T extends { color: number }>(seats: T[], size: number,
 
 /**
  * Los de uno contra todos («La luz de Imu» y «Kizaru dispara», dueño 2026-12-29: «donde yo pueda seleccionar quién será»). El jefe es SIEMPRE quien está en el lugar 1; así lo
- * entienden también las reglas del juego. Cambiar de jefe = cambiar de lugar con él.
+ * entienden también las reglas del juego. Cambiar de jefe = cambiar de lugar con él. Con dos Kizarus (dueño 2026-12-31) son los dos primeros lugares; cuántos son lo
+ * dice `bossesIn` (rules.ts) y aquí llega como `count`.
  */
 
 /** Un lugar. `host` = es el dueño; `corre` = juega contra el jefe y nunca le toca serlo. */
@@ -32,23 +33,40 @@ const byColor = (a: Spot, b: Spot) => a.color - b.color;
 /** El primero que puede ser el jefe; Infinity = todavía nadie. */
 const firstOf = (seats: Spot[]) => Math.min(...seats.filter((s) => !s.corre).map((s) => s.color));
 
-/** Si es el jefe cada lugar, en el mismo orden; null = el juego no es de esos. */
-export function bossesOf(game: GameKey, seats: Spot[]): (boolean | null)[] {
+/** Los lugares de los jefes, en orden. */
+const chiefsOf = (seats: Spot[], count: number) => seats.filter((s) => !s.corre).map((s) => s.color).sort((a, b) => a - b).slice(0, count);
+
+/** Si es el jefe (o uno de los `count`) cada lugar, en el mismo orden; null = el juego no es de esos. */
+export function bossesOf(game: GameKey, seats: Spot[], count = 1): (boolean | null)[] {
   if (!isBossGame(game)) return seats.map(() => null);
-  const first = firstOf(seats);
-  return seats.map((s) => s.color === first);
+  const chiefs = chiefsOf(seats, count);
+  return seats.map((s) => chiefs.includes(s.color));
 }
 
 /**
  * El lugar 1 nunca se queda vacío. `who` = el lugar de quien va a ser el jefe: si no es el dueño, él corre con los demás. Sin `who`, el que ya lo era o el
  * que sigue, nunca el dueño que quiso jugar contra el jefe (dueño 2026-12-29: «ser el jugador y no Imu»).
+ * Con dos jefes, el nuevo entra primero y se va el segundo (o el otro, si el segundo es `keep`: el dueño se queda). `instead` = en lugar de quién exactamente.
  */
-export function seatBoss<T extends Spot>(game: GameKey, seats: T[], who?: number): T[] {
+export function seatBoss<T extends Spot>(game: GameKey, seats: T[], who?: number, { count = 1, keep = seats.find((s) => s.host)?.color, instead }: { count?: number; keep?: number; instead?: number } = {}): T[] {
   if (!isBossGame(game)) return seats;
   const first = who ?? firstOf(seats);
   if (!seats.some((s) => s.color === first)) return seats;
-  const next = first ? seats.map((s) => (s.color === first ? { ...s, color: 0 } : s.color === 0 ? { ...s, color: first } : s)).sort(byColor) : seats;
-  return who === undefined ? next : next.map((s) => (s.host ? sideOf(s, s.color > 0) : s));
+  // A dónde va cada quien; los que no están aquí no se mueven.
+  const to = new Map<number, number>([[first, 0], [0, first]]);
+  const chiefs = who === undefined ? [] : chiefsOf(seats, count);
+  if (count > 1 && chiefs.length > 1) {
+    if (chiefs.includes(first)) return seats;
+    const out = instead !== undefined && chiefs.includes(instead) ? instead : chiefs.filter((c) => c !== keep).at(-1)!;
+    const stay = chiefs.find((c) => c !== out)!;
+    to.clear();
+    to.set(first, 0).set(stay, 1);
+    // El que sale, y quien estuviera en los dos primeros lugares sin ser jefe, toman los que se desocuparon.
+    const free = [first, stay, out].filter((c) => c > 1);
+    [out, ...[0, 1].filter((c) => ![first, stay, out].includes(c))].forEach((c, i) => to.set(c, free[i]));
+  }
+  const next = seats.map((s) => (to.has(s.color) && to.get(s.color) !== s.color ? { ...s, color: to.get(s.color)! } : s)).sort(byColor);
+  return who === undefined ? next : next.map((s) => (s.host ? sideOf(s, s.color >= count) : s));
 }
 /** El lugar del dueño, del lado que escogió. */
 export function sideOf<T extends Spot>({ corre: _corre, ...seat }: T, corre: boolean) {

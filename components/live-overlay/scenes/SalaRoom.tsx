@@ -104,7 +104,7 @@ function Room({ room }: { room: RoomOnStream }) {
         {Array.from({ length: room.size }, (_, color) => {
           const seat = room.seats.find((s) => s.color === color);
           return (
-            <li key={color} style={{ display: "flex", alignItems: "center", gap: wide ? 8 : 10, height: wide ? 50 : SEAT_H, gridColumn: wide && color === 0 && isBossGame(room.game) ? "1 / -1" : undefined }}>
+            <li key={color} style={{ display: "flex", alignItems: "center", gap: wide ? 8 : 10, height: wide ? 50 : SEAT_H, gridColumn: wide && color === 0 && isBossGame(room.game) && room.seats.filter((s) => s.boss).length < 2 ? "1 / -1" : undefined }}>
               {seat ? <Photo who={seat} size={32} ring={mesa ? seatColor(seat) : PALM.ink} dim={seat.here !== "here"} /> : <span style={{ width: 32, height: 32, borderRadius: 999, border: `3px dashed ${GRAY}`, flexShrink: 0 }} />}
               <div style={wide ? { minWidth: 0 } : { display: "contents" }}>
                 <Name text={seat ? `@${seat.name}` : room.open ? "Lugar libre" : "Por elegir"} size={wide ? 21 : 25} width={wide ? 191 : 326} color={seat ? PALM.ink : GRAY} />

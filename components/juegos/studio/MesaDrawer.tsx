@@ -13,7 +13,7 @@ import { canSwap, findSpot, gameName, keyOf, moves, roomIn, seatName, spotName, 
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioIconButton, StudioSearchInput, StudioSegmented } from "@/components/studio/ui";
-import { GAMES, TEAMS, isTableGame, type GameKey } from "@/lib/chests/rules";
+import { GAMES, TEAMS, isTableGame, optionsOfMesa, type GameKey } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -257,7 +257,7 @@ function HowItPlays({ spot, rules, busy, onGame, onPrize, onDropPrize, change }:
           )}
         </div>
       </Group>
-      <SizePick game={game} value={size} onChange={(next) => put({ size: next })} />
+      <SizePick game={game} options={optionsOfMesa(game, rules.options, level, own)} value={size} onChange={(next) => put({ size: next })} />
       <MesaRules game={game} size={size} level={level} own={own} rules={rules} free={spot.free} disabled={busy} onChange={put}>
         {/* Si es de una persona y la juega el dueño, no hay a quién darle premio. */}
         {!spot.prizes.length && !isTableGame(game) && spot.people.some((p) => p.host) ? null : <PrizeField game={game} prizes={spot.prizes} busy={busy} onAdd={onPrize} onDrop={onDropPrize} />}

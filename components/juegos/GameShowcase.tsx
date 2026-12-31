@@ -9,8 +9,11 @@ import { btnInk } from "@/components/shop/kit";
 import {
   GAME_KEYS,
   GAMES,
+  againstNow,
   againstOf,
+  FOR_TWO,
   bossName,
+  bossesIn,
   demoHref,
   isBossGame,
   isTableGame,
@@ -109,6 +112,7 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
   const boss = isBossGame(game) ? bossName(game) : null;
   const play = useRef<HTMLAnchorElement>(null);
   const options = optionsOfMesa(game, admin.options, rules.level, rules.own);
+  const two = bossesIn(game, options, FOR_TWO) > 1;
   const level = levelOf(game, options);
   const table = isTableGame(game);
   const href = table ? tableDemoHref(game, options, false, role) : demoHref(game, admin.model, admin.prizeLevel, options);
@@ -194,9 +198,9 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
           {boss ? (
             <Pick
               title={tx(`¿Cuántos contra ${boss}?`, `How many against ${boss}?`)}
-              value={role.against}
-              options={againstOf(game).map((n) => ({ value: n, label: String(n) }))}
-              hint={role.boss ? tx(`Tú eres ${boss} y ellos juegan solos.`, `You’re ${boss} and they play on their own.`) : tx(`Contándote a ti. ${boss} y los demás juegan solos.`, `Including you. ${boss} and the rest play on their own.`)}
+              value={againstNow(game, options, role)}
+              options={againstOf(game, options).map((n) => ({ value: n, label: String(n) }))}
+              hint={two ? (role.boss ? tx("Tú eres uno de los Kizarus; el otro y los demás juegan solos.", "You’re one of the Kizarus; the other one and the rest play on their own.") : tx("Contándote a ti. Los dos Kizarus y los demás juegan solos.", "Including you. Both Kizarus and the rest play on their own.")) : role.boss ? tx(`Tú eres ${boss} y ellos juegan solos.`, `You’re ${boss} and they play on their own.`) : tx(`Contándote a ti. ${boss} y los demás juegan solos.`, `Including you. ${boss} and the rest play on their own.`)}
               onChange={(against) => setRole({ ...role, against })}
             />
           ) : null}

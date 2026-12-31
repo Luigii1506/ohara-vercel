@@ -97,6 +97,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
       impel: { ...current.options.impel, ...((input.options as { impel?: object } | undefined)?.impel ?? {}) },
       dressrosa: { ...current.options.dressrosa, ...((input.options as { dressrosa?: object } | undefined)?.dressrosa ?? {}) },
       kizaru: { ...current.options.kizaru, ...((input.options as { kizaru?: object } | undefined)?.kizaru ?? {}) },
+      banaro: { ...current.options.banaro, ...((input.options as { banaro?: object } | undefined)?.banaro ?? {}) },
       coliseo: { ...current.options.coliseo, ...((input.options as { coliseo?: object } | undefined)?.coliseo ?? {}) },
       espadas: { ...current.options.espadas, ...((input.options as { espadas?: object } | undefined)?.espadas ?? {}) },
       devuelvela: { ...current.options.devuelvela, ...((input.options as { devuelvela?: object } | undefined)?.devuelvela ?? {}) },

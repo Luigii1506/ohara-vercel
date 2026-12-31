@@ -840,6 +840,30 @@ export const CODIGO = {
     const { gira, k } = panoleta(pon, "jugador", "#00000000"), [x, y, z] = enCabeza(0, 33, k * 1.02), at = (g) => gira(g.rotateX(-0.52).translate(x, y, z)), tubo = (r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.2, 0.075], [-0.12, -0.035], [0, -0.07], [0.12, -0.035], [0.2, 0.075]].map(([a, b]) => V(a, b, 0.045))), 26, r, 8);
     pon(at(junta([new THREE.SphereGeometry(0.135, 20, 14).scale(1, 0.95, 0.32).translate(0, 0.045, 0), new THREE.SphereGeometry(0.08, 14, 10).scale(1, 0.75, 0.4).translate(0, -0.09, 0)])), "#ffffff", 0.016); pon(at(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.037, 12, 10).scale(1, 1.1, 0.5).translate(s * 0.05, 0.06, 0.036)))), "#1a1720", 0); pon(at(tubo(0.034)), "#ffd45a", 0.012);
   },
+  // ---------- La subida de Katakuri: el comandante de los dulces y los conejos mink ----------
+  pelo_katakuri(pon) { // corto, de picos hacia arriba; sin patillas
+    const l = [liso(1.045, 0.07, 0.05)]; for (const [az, el, L, r] of [[0, 62, 0.34, 0.15], [-34, 58, 0.33, 0.15], [34, 58, 0.33, 0.15], [-68, 50, 0.3, 0.15], [68, 50, 0.3, 0.15], [0, 84, 0.38, 0.17], [-100, 60, 0.32, 0.16], [100, 60, 0.32, 0.16], [180, 66, 0.36, 0.17], [-140, 44, 0.3, 0.16], [140, 44, 0.3, 0.16], [180, 30, 0.28, 0.16], [-18, 46, 0.24, 0.12], [18, 46, 0.24, 0.12]]) { const a = enCabeza(az, el, 0.98), b = enCabeza(az * 1.04, el + 4, 1.22), c = enCabeza(az * 1.06, Math.min(88, el + 10), 1.04 + L); l.push(mechon(a, b, c, r, 0.8, 0.8)); } pon(junta(l), "#8c2231", 0.028);
+  },
+  kata_bufanda(pon) { // enorme, esponjada: le tapa la boca y le cae por la espalda
+    pon(junta([...peluche(20, 0.5, 0.46, 0.6, 0.17), ...peluche(18, 0.53, 0.5, 0.75, 0.165), ...peluche(16, 0.5, 0.5, 0.88, 0.12, -1.15, 1.15), ...[0, 1, 2, 3, 4].flatMap((i) => [-1, 1].map((s) => new THREE.SphereGeometry(0.17 - i * 0.012, 10, 8).translate(s * (0.2 + i * 0.045), 0.5 - i * 0.2, -0.5 - i * 0.035)))]), "#f6f1e8", 0.024);
+  },
+  kata_tatuajes(pon) { // los trazos rojos del pecho
+    const on = (x, y) => V(x, y, 0.36 * Math.sqrt(Math.max(0.05, 1 - (x / 0.42) ** 2)) + 0.03), tr = (l, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map(([x, y]) => on(x, y))), 20, r, 6); pon(junta([-1, 1].flatMap((s) => [tr([[s * 0.04, 0.42], [s * 0.14, 0.34], [s * 0.12, 0.22], [s * 0.03, 0.2]], 0.02), tr([[s * 0.05, 0.12], [s * 0.15, 0.08], [s * 0.1, -0.03]], 0.018)])), "#b3202a", 0);
+  },
+  kata_tridente(pon) { // Mogura, cruzado en la espalda
+    const g = (x) => x.rotateZ(-0.62).translate(0.05, 0.42, -0.62), palo = (a, b, c, d, r) => new THREE.TubeGeometry(new THREE.LineCurve3(V(a, b, 0), V(c, d, 0)), 1, r, 10); pon(g(palo(0, -1.05, 0, 1.0, 0.045)), "#b3202a", 0.02); pon(g(junta([new THREE.TorusGeometry(0.2, 0.05, 10, 22, Math.PI).rotateZ(Math.PI).translate(0, 1.22, 0), new THREE.CylinderGeometry(0.075, 0.075, 0.14, 14).translate(0, 0.98, 0)])), "#ffc93c", 0.018); pon(g(junta([-0.2, 0, 0.2].map((x) => new THREE.ConeGeometry(0.075, x ? 0.42 : 0.62, 10).translate(x, x ? 1.42 : 1.4, 0)))), "#e8ecf4", 0.02);
+  },
+  conejo_orejas(pon) { // largas y paraditas, una un poco doblada
+    const o = [], d = []; for (const s of [-1, 1]) { const a = [s * 0.24, 1.5, -0.04], b = [s * 0.34, 1.98, -0.1], c = s > 0 ? [0.62, 2.22, -0.02] : [-0.36, 2.42, -0.2], q = new THREE.QuadraticBezierCurve3(V(...a), V(...b), V(...c)), n = 12; for (let i = 0; i <= n; i++) { const p = q.getPoint(i / n), r = 0.15 * Math.sin(Math.PI * Math.min(1, 0.26 + (i / n) * 0.66)) + 0.012; o.push(new THREE.SphereGeometry(r, 12, 9).scale(1, 1.15, 0.62).translate(p.x, p.y, p.z)); if (i > 1 && i < n - 1) d.push(new THREE.SphereGeometry(r * 0.56, 9, 7).scale(1, 1.3, 0.5).translate(p.x, p.y, p.z + r * 0.42)); } } pon(junta(o), "#ffffff", 0.028); pon(junta(d), "#ffc48a", 0);
+  },
+  conejo_pelo(pon) { // esponjado y claro, con su copete; las mejillas libres
+    pon(junta([liso(1.045, 0.07, 0.05), mechon([-0.1, 1.55, 0.3], [-0.26, 1.6, 0.62], [-0.4, 1.36, 0.66], 0.17, 0.6), mechon([0.06, 1.56, 0.3], [0.2, 1.6, 0.64], [0.36, 1.38, 0.66], 0.17, 0.6), mechon([0, 1.58, 0.28], [-0.03, 1.62, 0.66], [-0.05, 1.4, 0.72], 0.14, 0.6), ...[-1, 1].map((s) => new THREE.SphereGeometry(0.2, 12, 9).translate(s * 0.44, 0.78, -0.4)), new THREE.SphereGeometry(0.24, 12, 9).translate(0, 0.74, -0.52)]), "#ffe3a0", 0.026);
+  },
+  conejo_mono(pon) { // un moño grande atrás, del color de quien juega: así se distingue corriendo
+    pon(junta([...[-1, 1].flatMap((s) => [new THREE.SphereGeometry(0.2, 16, 12).scale(1.35, 0.95, 0.5).rotateZ(s * 0.35).translate(s * 0.25, 1.26, -0.64), mechon([s * 0.05, 1.18, -0.64], [s * 0.2, 0.98, -0.78], [s * 0.3, 0.72, -0.72], 0.12, 0.35)]), new THREE.SphereGeometry(0.105, 14, 10).translate(0, 1.23, -0.68)]), "jugador", 0.024);
+  },
+  conejo_cuello(pon) { pon(junta(peluche(16, 0.38, 0.34, 0.55, 0.125)), "#ffffff", 0.022); },
+  conejo_cola(pon) { pon(junta([[0, 0, 0, 0.2], [0.09, 0.08, -0.03, 0.13], [-0.09, 0.07, -0.03, 0.13], [0, -0.09, -0.04, 0.13], [0, 0.06, -0.12, 0.13]].map(([x, y, z, r]) => new THREE.SphereGeometry(r, 12, 9).translate(x, 0.02 + y, -0.48 + z))), "#ffffff", 0.024); },
   // ---------- Barbanegra en Banaro: Teach y los vaqueros que suben por él ----------
   pelo_teach(pon) { // negro, largo y chino: rizos gordos que caen por los lados y la espalda
     const list = [casco(1.045)]; for (let r = 0; r < 5; r++) { const el = [14, -8, -28, -46, -58][r], n = [11, 12, 12, 11, 9][r]; for (let i = 0; i < n; i++) { const az = 74 - r * 1.5 + (i / (n - 1)) * (212 + r * 3) + (r % 2) * 5, [x, y, z] = enCabeza(az, el, [1.05, 1.16, 1.23, 1.24, 1.26][r]); list.push(new THREE.SphereGeometry([0.15, 0.18, 0.19, 0.18, 0.15][r] + (i % 2) * 0.018, 12, 9).translate(x, y - r * 0.02, z)); } } pon(junta(list), "#26232d", 0.028);

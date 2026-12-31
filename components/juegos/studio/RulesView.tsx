@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -547,6 +547,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
+                  </p>
+                </>
+              ) : game === "katakuri" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-2 sm:grid-cols-4">
+                    {CLIMB_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.katakuri.rondas === rondas}
+                        title={rondas === 1 ? "1 ronda" : `${rondas} rondas`}
+                        hint={rondas === 1 ? "Rápida: como minuto y medio." : rondas === 2 ? "La normal: como 2 minutos y medio." : rondas === 3 ? "Como 4 minutos." : "Larga: como 6 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, katakuri: { rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Corren de 2 a 8 personas por una torre de pasteles de ocho pisos, mientras <b className="font-semibold">la masa de Katakuri sube desde abajo</b>. Hay puños de Haki que salen de la pared, donas que bajan rodando, torres de donas, rollos que giran y pisos de caramelo que resbalan. Lo que pega no saca a nadie: lo avienta, y quien se cae a un piso de abajo sigue desde ahí. A quien se traga la masa le toca mirar hasta la siguiente ronda; en el último piso no hay orilla y sí se pueden caer.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Puntos:</b> los primeros en llegar a la merienda ganan 3, 2 y 1, y siempre alguien se queda sin nada. Si no llegan suficientes, los lugares son de quienes subieron más. Cada ronda va un poco más rápida. <b className="font-semibold text-st-text">Si empatan en primer lugar</b>, corren otra vez solo ellos, desde la mitad. Las trampas van siempre al mismo ritmo para todos: gana quien mejor las cruza, no la suerte. <b className="font-semibold text-st-text">Para comentar:</b> tu stream sigue a quien va adelante, y arriba se ve por dónde va cada quien y hasta dónde llegó la masa.
                   </p>
                 </>
               ) : game === "impel" ? (

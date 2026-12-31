@@ -1,7 +1,7 @@
 // Reglas de «Los muros de Pica» (dueño 2026-12-31), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
 // Es la mecánica de Block Party (Fall Guys) y Block Dash (Stumble Guys): de 2 a 8 personas en una plaza cuadrada y muros de piedra que la barren completa. Vienen de TRES lados (atrás, izquierda, derecha).
 //   · Cada muro se asoma `avisa` ms en la orilla, ya con su forma, y sale. Tiene pedazos ALTOS (no se pasan), BAJOS (se brincan) y HUECOS (te metes). Si te agarra, te lleva hasta tirarte.
-//   · Dos botones: Brincar y Empujar. Ya que un muro te trae no puedes brincar (solo en los primeros `REFLEJO` ms): hay que correrse hacia un hueco. Caer encima de un pedazo bajo te rebota.
+//   · Dos botones: Brincar y Empujar. Brincar sirve SIEMPRE, también cuando un muro ya te trae: el bajo lo libras; con el alto solo das el brinco y te sigue llevando, hay que correrse a un hueco. Pero hay que brincar A TIEMPO: si le caes encima a uno bajo (brincaste antes de tiempo, o huyendo de él) te TROPIEZAS: `TIRADO` ms en el piso, sin correr ni brincar, y te arrastra.
 //   · Cada vez salen más rápido, más seguido, con menos por dónde pasar y de dos lados a la vez. A los `FINAL` s Pica se enoja; a los `CIERRA` s ya no dejan hueco: ninguna ronda es eterna.
 //   · Quien se cae queda fuera de esa ronda. Puntos por aguantar: 3, 2 y 1; el último lugar no gana nada. Gana el primero que junte `meta` al acabar una ronda: el marcador ES el resultado.
 //     Si dos van empatados arriba, una ronda más solo entre ellos: nunca hay empate. Si dos se caen en el mismo pasito, va primero a quien agarraron después.
@@ -18,10 +18,8 @@ export const RUMBOS = 32, VEL = 4.8;
 export const COL = 1.5, columnas = (n) => (n > 4 ? 8 : 7), mitad = (n) => (columnas(n) * COL) / 2;
 /** Un muro: qué tan grueso y qué tan altos sus pedazos · una persona, del centro a la orilla. */
 export const GRUESO = 1, ALTO = 2.3, BAJO = 0.74, CUERPO = 0.34;
-/** El brinco (0.7 s, 1.6 de alto) · el rebote al caer encima de un pedazo bajo · desde qué altura ya libra. */
-export const BRINCO = 9.3, GRAVE = 27, REBOTE = 6.2, LIBRA = 0.2;
-/** Cuánto después de que te agarró todavía se puede brincar. */
-export const REFLEJO = 120;
+/** El brinco (0.7 s, 1.6 de alto) · desde qué altura ya libra · cuánto se queda en el piso quien se tropieza. */
+export const BRINCO = 9.3, GRAVE = 27, LIBRA = 0.2, TIRADO = 750;
 /** El empujón: hasta dónde llega enfrente y a los lados, qué tan lejos manda, cuánto vuela, cuánto después no lo pueden volver a empujar, cada cuánto se puede y cuánto te detiene. `CHOQUE`: si se empujan entre sí (o dos al mismo) casi a la vez, cuentan los dos: por el internet nadie alcanzó a ver el del otro. */
 export const ALCANCE = 1.7, PEGADO = 1.15, FRENTE = 0.2, EMPUJE = 1.9, VUELO = 260, INMUNE = 800, ENFRIA = 1100, AMAGO = 130, TOLERA = 0.6, CHOQUE = 160, CULPA = 1900;
 /** Qué tanto mueves a quien está parado al caminar contra él (0–1). */
@@ -67,10 +65,10 @@ const cruza = (s, v) => ((2 * s.m + GRUESO + 1) / v) * 1000;
 /** A qué altura van sus pies. */
 export function alto(p, t) { const j = p.j; if (!j) return 0; const e = Math.max(0, t - j.a) / 1000; return Math.max(0, j.y + j.v * e - (GRAVE * e * e) / 2); }
 const baja = (p, t) => Boolean(p.j) && (t - p.j.a) / 1000 >= p.j.v / GRAVE;
-/** ¿Se encima con ese muro? Lo saca. Regresa 1 = lo trae de frente · 2 = topó de lado · 3 = cayó encima de un pedazo bajo · 0 = nada. */
+/** ¿Se encima con ese muro? Lo saca. Regresa 1 = lo trae de frente · 2 = topó de lado · 3 = le cayó encima a un pedazo bajo (si su centro ya pasó del otro lado se le perdona) · 0 = nada. */
 export function topa(s, p, y, m, cae) {
   if (m.e < 0) return 0; const q = suyo(m.d, p.x, p.z), u1 = m.u, u0 = u1 - GRUESO; if (q.u >= u1 + CUERPO || q.u <= u0 - CUERPO || u0 > s.m + 0.4) return 0;
-  const n = m.f.length, h = (i) => (m.f[i] === "2" ? ALTO : m.f[i] === "1" ? BAJO : 0), c = Math.min(n - 1, Math.max(0, Math.floor((q.w + s.m) / COL))); if (cae && m.f[c] === "1" && y <= BAJO && y >= BAJO - 0.4) return 3;
+  const n = m.f.length, h = (i) => (m.f[i] === "2" ? ALTO : m.f[i] === "1" ? BAJO : 0), c = Math.min(n - 1, Math.max(0, Math.floor((q.w + s.m) / COL))); if (cae && m.f[c] === "1" && y <= BAJO && y >= 0.12 && q.u > u0 + 0.06) { const o = aqui(m.d, u1 + CUERPO, q.w); p.x = o.x; p.z = o.z; return 3; }
   for (let i = 0; i < n; i++) {
     if (y >= h(i) - LIBRA) continue; let j = i; while (j + 1 < n && y < h(j + 1) - LIBRA) j++; const w0 = i ? i * COL - s.m : -99, w1 = j < n - 1 ? (j + 1) * COL - s.m : 99; i = j; // los pedazos juntos son uno solo: nadie se atora en las uniones
     if (q.w <= w0 - CUERPO || q.w >= w1 + CUERPO) continue; const cu = Math.min(u1, Math.max(u0, q.u)), cw = Math.min(w1, Math.max(w0, q.w)), du = q.u - cu, dw = q.w - cw; let de = 2;
@@ -101,7 +99,7 @@ function siembra(s, hasta) {
 }
 
 // ---------- La gente ----------
-const nuevo = () => ({ in: true, out: null, vuelve: false, score: 0, pts: 0, lugar: 0, sup: 0, saco: 0, cae: 0, x: 0, z: 0, vx: 0, vz: 0, d: -1, f: 24, g: 0, w: null, k: null, j: null, inm: 0, quieto: 0, c: 0, ci: 0, por: null, q: 0 });
+const nuevo = () => ({ in: true, out: null, vuelve: false, score: 0, pts: 0, lugar: 0, sup: 0, saco: 0, cae: 0, x: 0, z: 0, vx: 0, vz: 0, d: -1, f: 24, g: 0, w: null, k: null, j: null, inm: 0, quieto: 0, tr: 0, c: 0, ci: 0, por: null, q: 0 });
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, meta = METAS.includes(options?.meta) ? options.meta : META;
   const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, meta, n: columnas(count), m: mitad(count), ronda: 0, wait: 0, latido: 0, ya: now, gano: -1, gana: -1, duelo: null, extra: 0, sin: 0, tocado: false, muros: [], cola: [], hechos: [], orden: [], rng: seed >>> 0, prox: 0, num: 0, ult: -9, lado: -1, par: false, sale: [0, 0, 0], ido: [-9e3, -9e3, -9e3], players: Array.from({ length: count }, nuevo) };
@@ -110,7 +108,7 @@ export function create(count, seed, now, options) {
 /** Todos en fila a la mitad de la plaza; en cada ronda, otro orden. */
 function coloca(s) {
   const l = s.players.flatMap((p, i) => (p.in ? [i] : [])); for (let i = l.length - 1; i > 0; i--) { const j = dado(s, i + 1); [l[i], l[j]] = [l[j], l[i]]; } const paso = Math.min(2.2, (s.m * 2 - 1.6) / Math.max(1, l.length - 1));
-  s.players.forEach((p) => Object.assign(p, { vx: 0, vz: 0, d: -1, f: 24, g: 0, w: null, k: null, j: null, inm: 0, quieto: 0, c: 0, ci: 0, cae: 0, out: null, por: null, lugar: 0, pts: 0 })); l.forEach((i, k) => Object.assign(s.players[i], { x: corta((k - (l.length - 1) / 2) * paso), z: 0.8 }));
+  s.players.forEach((p) => Object.assign(p, { vx: 0, vz: 0, d: -1, f: 24, g: 0, w: null, k: null, j: null, inm: 0, quieto: 0, tr: 0, c: 0, ci: 0, cae: 0, out: null, por: null, lugar: 0, pts: 0 })); l.forEach((i, k) => Object.assign(s.players[i], { x: corta((k - (l.length - 1) / 2) * paso), z: 0.8 }));
   s.muros = []; s.cola = []; s.hechos = []; s.orden = []; s.gano = -1; s.prox = 1500; s.num = 0; s.ult = -9; s.lado = -1; s.par = false; s.sale = [0, 0, 0]; s.ido = [-9e3, -9e3, -9e3];
 }
 const di = (s, h) => s.hechos.push(h);
@@ -119,8 +117,8 @@ export function donde(s, p, t) { if (s.phase !== "play" || p.cae || t <= s.ya) r
 const apenas = (p, t) => Boolean(p.k && t - p.k.a <= CHOQUE);
 /** Lo trae un muro. */
 export const lleva = (p, t) => Boolean(p.c && t - p.c < 90);
-export const puedeBrincar = (p, t) => dePie(p) && !p.j && !volando(p, t) && (!lleva(p, t) || t - p.ci <= REFLEJO);
-export const puede = (p, t) => dePie(p) && (!volando(p, t) || apenas(p, t)) && t >= p.g + ENFRIA;
+export const puedeBrincar = (p, t) => dePie(p) && !p.j && !volando(p, t) && t >= p.tr;
+export const puede = (p, t) => dePie(p) && (!volando(p, t) || apenas(p, t)) && t >= p.g + ENFRIA && t >= p.tr;
 /** A quién le daría: enfrente hasta donde llega; a los lados y atrás, solo si está pegado. `v` = a quién le dio en la pantalla de quien empujó: ese manda. −1 = a nadie. */
 export function alcance(s, seat, t, v = -1, f = s.players[seat].f) {
   const p = s.players[seat], o = donde(s, p, t), h = hacia(f), y = alto(p, t); let who = -1, best = Infinity;
@@ -142,14 +140,14 @@ function pasa(s, t) {
   siembra(s, t); const dt = PASO / 1000, l = muros(s, t), live = s.players.filter(dePie), y = new Map();
   for (const p of live) {
     p.x0 = p.x; p.z0 = p.z; if (p.k && t >= p.k.u) p.k = null; if (p.j && alto(p, t) <= 0 && baja(p, t)) p.j = null; y.set(p, alto(p, t));
-    if (p.k) { const v = (EMPUJE * 1000) / VUELO; p.x += p.k.x * v * dt; p.z += p.k.z * v * dt; } else if (p.d >= 0 && t >= p.quieto) { const h = hacia(p.d); p.x += h.x * VEL * dt; p.z += h.z * VEL * dt; }
+    if (p.k) { const v = (EMPUJE * 1000) / VUELO; p.x += p.k.x * v * dt; p.z += p.k.z * v * dt; } else if (p.d >= 0 && t >= p.quieto && t >= p.tr) { const h = hacia(p.d); p.x += h.x * VEL * dt; p.z += h.z * VEL * dt; }
   }
   for (let k = 0; k < 3; k++) {
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j]; if (Math.abs(y.get(a) - y.get(b)) > 0.9) continue; let dx = b.x - a.x, dz = b.z - a.z; const m = Math.hypot(dx, dz); if (m >= CUERPO * 2) continue; if (m < 0.001) { dx = 1; dz = 0; } else { dx /= m; dz /= m; }
       const wa = a.d >= 0 || a.k ? 1 : CEDE, wb = b.d >= 0 || b.k ? 1 : CEDE, sep = Math.min(CUERPO * 2 - m, 0.3), ka = (sep * wa) / (wa + wb); a.x -= dx * ka; a.z -= dz * ka; b.x += dx * (sep - ka); b.z += dz * (sep - ka);
     }
-    for (const p of live) for (const m of l) { const r = topa(s, p, y.get(p), m, baja(p, t)); if (r === 1) { if (t - p.c > 150) p.ci = t; p.c = t; } else if (r === 3) { p.j = { a: t, y: BAJO, v: REBOTE, r: (p.j?.r ?? 0) + 1 }; y.set(p, BAJO); } }
+    for (const p of live) for (const m of l) { const r = topa(s, p, y.get(p), m, baja(p, t)); if (r === 1) { if (t - p.c > 150) p.ci = t; p.c = t; } else if (r === 3) { p.j = null; y.set(p, 0); if (t - p.c > 150) p.ci = t; p.c = t; p.tr = t + TIRADO; di(s, { h: "tropieza", key: `t${s.players.indexOf(p)}.${t - s.at}`, i: s.players.indexOf(p), d: m.d, t, x: corta(p.x), z: corta(p.z) }); } }
   }
   const caen = [];
   for (const p of live) {
@@ -208,7 +206,7 @@ export const parados = (s) => (s.phase === "fin" ? muros({ ...s, at: 0 }, s.para
 /** Después de una pausa (o de un sacrificio) todos siguen donde iban, parados, con 3, 2, 1 (`wait`). */
 export function resume(s, now, pausedAt) {
   if (s.over) return; const d = Math.max(0, now - pausedAt); if (s.phase !== "play") { s.at += d; s.until += d; return; }
-  cuenta(s, pausedAt); const k = Math.ceil((d + SIGUE) / PASO) * PASO; s.cola = []; for (const p of s.players) { p.d = -1; p.vx = p.vz = 0; for (const q of ["g", "inm", "quieto", "c", "ci", "cae", "out"]) if (p[q]) p[q] += k; for (const q of [p.j, p.w]) if (q) q.a += k; if (p.k) { p.k.a += k; p.k.u += k; } if (p.por) p.por.t += k; } for (const h of s.hechos) h.t += k;
+  cuenta(s, pausedAt); const k = Math.ceil((d + SIGUE) / PASO) * PASO; s.cola = []; for (const p of s.players) { p.d = -1; p.vx = p.vz = 0; for (const q of ["g", "inm", "quieto", "tr", "c", "ci", "cae", "out"]) if (p[q]) p[q] += k; for (const q of [p.j, p.w]) if (q) q.a += k; if (p.k) { p.k.a += k; p.k.u += k; } if (p.por) p.por.t += k; } for (const h of s.hechos) h.t += k;
   s.at += k; s.until += k; s.ya += k; s.wait = s.ya; s.latido = s.wait + LATIDO; if (quedan(s) < 2) s.until = s.wait;
 }
 /** Si después de un sacrificio queda uno solo, esa ronda es suya; los que volaron regresan en la que sigue. */

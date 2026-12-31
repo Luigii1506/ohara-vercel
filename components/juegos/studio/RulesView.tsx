@@ -564,7 +564,7 @@ export function RulesView({ game }: { game: GameKey }) {
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Juegan de 2 a 8 personas en una plaza de Dressrosa, todos contra todos. <b className="font-semibold">Pica avienta muros de piedra de tres lados</b>: hay que meterse por los huecos o brincar lo bajo, y si un muro te agarra, correrte a un hueco antes de que te tire. También se puede empujar a los demás. Quien se cae queda fuera de esa ronda y regresa en la siguiente.
+                    Juegan de 2 a 8 personas en una plaza de Dressrosa, todos contra todos. <b className="font-semibold">Pica avienta muros de piedra de tres lados</b>: hay que meterse por los huecos o brincar lo bajo, y si un muro te agarra, brincarlo (si es bajo) o correrte a un hueco antes de que te tire. Quien brinca antes de tiempo se tropieza y el muro lo arrastra. También se puede empujar a los demás. Quien se cae queda fuera de esa ronda y regresa en la siguiente.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos a quien quede al último, 2 al que sigue y 1 al otro</b>; el último lugar no gana nada. Los muros son los mismos para todos y cada vez van más rápido; a los 36 segundos Pica se enoja y al minuto ya no deja huecos, así que ninguna ronda se hace eterna. <b className="font-semibold text-st-text">Para comentar:</b> cada muro se asoma con su forma antes de salir (verde en el piso = hueco, naranja = se brinca); y al final se dice quién tiró a más gente.

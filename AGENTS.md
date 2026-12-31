@@ -1835,8 +1835,9 @@ Mesa de **2 a 8** en vivo (dueño 2026-12-31: pidió juegos «competitivos, que 
 girasoles, **Ohara chan de Pica** se enoja porque se ríen de su voz, se vuelve una roca gigante y avienta muros. Los demás van de enanitos Tontatta con su color. Entrada de 15.8 s con una jugada de muestra (el hueco, el brinco y un empujón).
 
 - **Palanca y dos botones: Brincar** (Espacio) y **Empujar** (J o K). Los muros barren la plaza completa y vienen de TRES lados (atrás, izquierda, derecha). Cada uno se asoma con su forma antes de salir: alfombra **verde** = hueco, **naranja** = bajo, se brinca;
-  sin alfombra = alto, no se pasa. Caer encima de lo bajo te rebota.
-- **Si un muro te agarra ya no puedes brincar** (solo los primeros `REFLEJO` 120 ms): te lleva a la orilla y hay que correrse a un hueco. Empujar a alguien enfrente de un muro es la maldad del juego. No se siente como El libro de Mont-d'Or: aquí no hay página que esperar, siempre viene algo y se
+  sin alfombra = alto, no se pasa.
+- **Brincar sirve SIEMPRE, también cuando un muro ya te viene empujando** (dueño 2026-12-31: con lo bajo «yo pensaría que sí pudieras brincar»; antes el botón se apagaba y parecía que el juego se había atorado). Lo bajo lo libras; con lo alto brincas igual, pero te sigue llevando: hay que correrse a un hueco. Sin letreros que digan qué hacer (dueño: «creo que se entiende»).
+- **Hay que brincar A TIEMPO** (dueño 2026-12-31: «si no brincaste bien te tropieza»): si le caes encima a lo bajo —brincaste muy pronto, o huyendo de él— te tropiezas: `TIRADO` 750 ms en el piso, sin correr, brincar ni empujar, mientras te arrastra. Luego te paras y puedes volver a brincar. Lo alto nunca tropieza, solo empuja. Empujar a alguien enfrente de un muro es la maldad del juego. No se siente como El libro de Mont-d'Or: aquí no hay página que esperar, siempre viene algo y se
   puede pelear hasta la orilla.
 - **Cada vez salen más rápido, más seguido y con menos por dónde pasar** (`NIVEL`). A los `FINAL` 36 s Pica se enoja; a los `CIERRA` 64 s ya no dejan hueco: ninguna ronda es eterna. Nunca vienen dos encontrados.
 - **Puntos por aguantar**: 3 a quien quede al último, 2 al que sigue y 1 al otro; el último lugar no gana nada. Si el mismo muro tira a varios, va primero a quien agarró después. Gana el primero que junte los de Reglas al acabar una ronda.

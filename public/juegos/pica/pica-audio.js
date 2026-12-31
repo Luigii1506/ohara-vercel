@@ -28,7 +28,7 @@ export function efecto(name, v = 1) {
   if (name === "empuja") { soplo(t, 0.07, 0.5 * v, 3200, 500); nota(180, t, 0.17, 0.5 * v, "sine", undefined, 54); nota(640, t, 0.06, 0.12 * v, "square", undefined, 190); }
   if (name === "agarra") { nota(130, t, 0.16, 0.44 * v, "sine", undefined, 52); soplo(t, 0.09, 0.3 * v, 1100, 260); }
   if (name === "brinca") { nota(300, t, 0.16, 0.12 * v, "triangle", undefined, 720); soplo(t, 0.09, 0.07 * v, 900, 2200); }
-  if (name === "rebota") { nota(420, t, 0.12, 0.2 * v, "sine", undefined, 980); nota(620, t + 0.05, 0.1, 0.08 * v, "square", undefined, 1240); }
+  if (name === "tropieza") { nota(210, t, 0.16, 0.34 * v, "sine", undefined, 62); nota(760, t, 0.09, 0.1 * v, "square", undefined, 250); nota(520, t + 0.1, 0.22, 0.1 * v, "triangle", undefined, 190); }
   if (name === "asoma") { nota(62, t, 0.5, 0.3 * v, "sawtooth", undefined, 40); soplo(t, 0.55, 0.22 * v, 160, 620); for (let i = 0; i < 4; i++) nota(90 + (i % 3) * 14, t + i * 0.09, 0.08, 0.16 * v, "sine", undefined, 50); }
   if (name === "arranca") { if (t - ultimo < 0.12) return; ultimo = t; nota(84, t, 0.24, 0.4 * v, "sine", undefined, 36); soplo(t, 0.7, 0.16 * v, 420, 140); }
   if (name === "derrumbe") { soplo(t, 0.5, 0.26 * v, 900, 120); for (let i = 0; i < 5; i++) nota(150 - i * 14, t + i * 0.05 + Math.random() * 0.02, 0.07, 0.15 * v, "triangle", undefined, 60); }

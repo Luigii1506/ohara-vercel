@@ -7,6 +7,7 @@ import { getOverlayColorBreak } from "@/lib/live-stream/colorBreak";
 import { getOverlayMystery } from "@/lib/live-stream/mystery";
 import { getOverlayDuel } from "@/lib/live-stream/duel";
 import { getOverlayWordGame } from "@/lib/live-stream/wordGame";
+import { getOverlayGiveaway } from "@/lib/giveaway";
 import type {
   LiveOverlayBattleConfig,
   LiveOverlayBattleEvent,
@@ -86,6 +87,7 @@ const createDefaultState = (): LiveOverlayState => ({
   duel: null,
   wordGame: null,
   mystery: null,
+  giveaway: null,
   updatedAt: new Date(0).toISOString(),
 });
 
@@ -402,6 +404,7 @@ const normalizeScenes = (raw: unknown): LiveOverlayScene[] => {
  *   · la fila de órdenes del stream (quién sigue para abrir su sobre)
  *   · el break de colores (su propia columna JSON)
  *   · el duelo 1vs1 (su propia columna JSON)
+ *   · el giveaway de fichas (lib/giveaway)
  * Todas entran en la firma del estado (`updatedAt`): un voto nuevo o una orden
  * nueva la cambian y el polling condicional del overlay lo recoge. Si algo
  * falla, el overlay sigue sin esa pieza.
@@ -418,7 +421,7 @@ const withExtras = async (
   state: LiveOverlayState,
   preloaded?: PreloadedOverlayExtras
 ): Promise<LiveOverlayState> => {
-  const [poll, queue, colorBreak, duel, mystery, wordGame] = await Promise.all([
+  const [poll, queue, colorBreak, duel, mystery, wordGame, giveaway] = await Promise.all([
     getOverlayPoll().catch((error) => {
       console.error("[live-overlay] poll snapshot failed:", error);
       return null;
@@ -443,6 +446,10 @@ const withExtras = async (
       console.error("[live-overlay] word game snapshot failed:", error);
       return null;
     }),
+    getOverlayGiveaway().catch((error) => {
+      console.error("[live-overlay] giveaway snapshot failed:", error);
+      return null;
+    }),
   ]);
   let updatedAt =
     poll && poll.updatedAt > state.updatedAt ? poll.updatedAt : state.updatedAt;
@@ -453,6 +460,7 @@ const withExtras = async (
   if (duel) updatedAt = `${updatedAt}#d${duel.signature}`;
   if (mystery) updatedAt = `${updatedAt}#m${mystery.signature}`;
   if (wordGame) updatedAt = `${updatedAt}#w${wordGame.signature}`;
+  if (giveaway) updatedAt = `${updatedAt}#g${giveaway.signature}`;
   return {
     ...state,
     poll,
@@ -461,6 +469,7 @@ const withExtras = async (
     duel: duel?.duel ?? null,
     wordGame: wordGame?.wordGame ?? null,
     mystery: mystery?.mystery ?? null,
+    giveaway: giveaway?.giveaway ?? null,
     updatedAt,
   };
 };
@@ -507,6 +516,7 @@ const readLiveOverlayRow = async (
       duel: null,
       wordGame: null,
       mystery: null,
+      giveaway: null,
       updatedAt: row.updatedAt.toISOString(),
     },
   };
@@ -601,6 +611,7 @@ const persist = async (
       duel: null,
       wordGame: null,
       mystery: null,
+      giveaway: null,
       updatedAt: saved.updatedAt.toISOString(),
     },
     {

@@ -13,6 +13,7 @@ import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { acercar, volar } from "../motor/golpe.js";
+import { acuesta } from "../motor/acostado.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -23,6 +24,7 @@ import { crearBomba, crearCarne, crearMundo, crearPala, icono, PISTA } from "./m
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
 const EN = !OBS && (/(?:^|; )ohara-lang=(es|en)/.exec(document.cookie)?.[1] ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en")) === "en", T = (es, en) => (EN ? en : es);
+if (DEMO && !MIRA && HASH.has("lado")) acuesta(true, T); // «Acostado en el teléfono» (Studio → Juegos → Reglas); en las partidas lo dice la sala (`room.lado`)
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; for (const e of document.querySelectorAll("[data-en-label]")) e.setAttribute("aria-label", e.dataset.enLabel); }
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -100,7 +102,7 @@ function podium() {
 
 // ---------- Lo que manda la sala ----------
 function estado(m) {
-  const before = room; room = m; if (!crew) return; const v0 = m.view; arma(v0?.level ?? m.level ?? 2); seats();
+  const before = room; room = m; if (!MIRA && !DEMO) acuesta(Boolean(m.lado), T); if (!crew) return; const v0 = m.view; arma(v0?.level ?? m.level ?? 2); seats();
   if (m.status === "cancelled") { sala?.salir(); if (OBS) return tell("done"); return stop(T("Esta partida se canceló. Tu turno sigue guardado.", "This game was cancelled. Your turn is safe.")); }
   if (before?.me >= 0 && m.me < 0) { sala?.salir(); return stop(T("Ohara le dio tu lugar a otra persona. Tu turno sigue guardado.", "Ohara gave your seat to someone else. Your turn is safe.")); }
   controles();
@@ -352,7 +354,7 @@ function frameCamera(dt, v, t) {
   const esp = shown($("espera")), free = { top: esp ? (wide ? 8 : esp.bottom + 6) : ended ? 20 : wide ? 8 : 104, bottom: pnl && !wide ? H - pnl.top + 30 : pad ? 110 : wide ? 8 : 30, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 }, g = toma(v, t), goal = { ...g, ...free }; delete goal.e; if (!view) view = { ...goal }; const e = 1 - Math.exp(-(calm ? Math.max(20, g.e) : g.e) * dt);
   for (const key in goal) view[key] = key === "yaw" ? corre(view.yaw, goal.yaw, e) : view[key] + (goal[key] - view[key]) * e;
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.16, ms = performance.now(); mira.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at: mira, width: view.w, height: view.h, dist: view.dist }, view);
-  camera.position.set(view.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, view.y + Math.sin(view.tilt) * view.dist, view.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(mira); camera.updateMatrixWorld(); mundo.despeja(cerca && v?.phase !== "intro" || (sacri.foco()?.de ?? "todos") !== "todos" ? mira : null, camera.position); etiquetas(v, W, H);
+  camera.position.set(view.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, view.y + Math.sin(view.tilt) * view.dist, view.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(mira); camera.updateMatrixWorld(); mundo.despeja(cerca && (v?.phase !== "intro" || (t - v.at > 1650 && t - v.at < 3700)) || /* con Robin, acostado, se atravesaba una palmera */ (sacri.foco()?.de ?? "todos") !== "todos" ? mira : null, camera.position); etiquetas(v, W, H);
 }
 /** Hasta dónde bajan los letreros de arriba en ese pedazo de la pantalla: ningún nombre se mete detrás de ellos. */
 const LETREROS = ["marca", "say", "mapa", "mute", "sacri"].map((id) => () => document.getElementById(id));

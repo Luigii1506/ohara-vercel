@@ -813,8 +813,10 @@ export type MaldadGame = keyof typeof MALDADES;
 export const hasMaldad = (game: GameKey): game is MaldadGame => game in MALDADES;
 /** Los 1 contra 1 («Duelo en el Coliseo», «Duelo de espadas», «¡Devuélvela!», «Las manotas de Robin», «Boxeo pirata»): a cuántas rondas o puntos es el duelo. */
 export type DuelOptions = { gana: 1 | 2 | 3 };
-/** «La carta enterrada»: gana el primero que junte estas cartas. */
-export type CartaOptions = { cartas: 1 | 2 | 3 };
+/** «La carta enterrada»: gana el primero que junte estas cartas. `lado` = acostada en el teléfono (`ACOSTADO`). */
+export type CartaOptions = { cartas: 1 | 2 | 3; lado: boolean };
+/** «Davy Back: ¡al saqueo!»: solo si se juega acostado en el teléfono (`ACOSTADO`). */
+export type SaqueoOptions = { lado: boolean };
 /** «El Mantra de Enel»: cuántas cartas salen en una partida. */
 export type MantraOptions = { cartas: 5 | 6 | 8 };
 export const MANTRA_CARDS = [5, 6, 8] as const;
@@ -837,15 +839,26 @@ export const LADO = {
   off: "En computadora va de derecha a izquierda; en celular y en OBS, de arriba hacia abajo.",
   en: { name: "Always sideways", hint: "It runs right to left for everyone, on stream too. Phones have to be turned sideways to play.", off: "Right to left on computers; top to bottom on phones and on stream." },
 };
-export const hasLado = (game: GameKey): game is "estampida" => game === "estampida";
+/**
+ * «Acostado en el teléfono» (dueño 2026-12-30: acostados «se ven más premium… solo con los primeros 3» y «esto yo lo puedo configurar en las reglas»). Prendido por
+ * defecto. Es el mismo dato (`lado`), pero aquí solo cambia el teléfono de quien juega: OBS y la computadora se ven igual que siempre.
+ */
+export const ACOSTADO: typeof LADO = {
+  name: "Acostado en el teléfono",
+  hint: "Se ve más grande y más completo. Tienen que girar el celular para jugar. En OBS y en computadora se ve igual que siempre.",
+  off: "Cada quien lo juega como traiga su celular, parado o acostado.",
+  en: { name: "Sideways on phones", hint: "Everything looks bigger. Phones have to be turned sideways to play.", off: "Everyone plays however they hold their phone, upright or sideways." },
+};
+export const hasLado = (game: GameKey): game is "estampida" | "carta" | "saqueo" | "kizaru" => game === "estampida" || game === "carta" || game === "saqueo" || game === "kizaru";
+export const ladoText = (game: GameKey) => (game === "estampida" ? LADO : ACOSTADO);
 /**
  * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar y segundos por
  * ronda. Los mismos valores que `ESCOGE` en kizaru-reglas.js.
  */
 export const KIZARU_OPTIONS = { rondas: [1, 2, 3, 5], vidas: [0, 1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] } as const;
 export type KizaruKey = keyof typeof KIZARU_OPTIONS;
-export type KizaruOptions = { [K in KizaruKey]: (typeof KIZARU_OPTIONS)[K][number] };
-const KIZARU_DEFAULT: KizaruOptions = { rondas: 3, vidas: 0, balas: 15, dura: 60 };
+export type KizaruOptions = { [K in KizaruKey]: (typeof KIZARU_OPTIONS)[K][number] } & { lado: boolean };
+const KIZARU_DEFAULT: KizaruOptions = { rondas: 3, vidas: 0, balas: 15, dura: 60, lado: true };
 /** Solo los valores que existen. */
 const readKizaru = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(KIZARU_OPTIONS) as KizaruKey[]).filter((k) => (KIZARU_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<KizaruOptions>;
 /** «La bandera de Barbablanca»: con cuántos segundos trayéndola se gana (`METAS` en bandera-reglas.js). */
@@ -894,12 +907,13 @@ export const QUIETOS = {
 export const hasQuietos = (game: GameKey): game is "dressrosa" => game === "dressrosa";
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
-export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; bandera: BanderaOptions; buggy: BuggyOptions; jaula: JaulaOptions; hielo: HieloOptions; impel: ImpelOptions; dressrosa: DressrosaOptions; kizaru: KizaruOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; boxeo: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; saqueo: SaqueoOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; bandera: BanderaOptions; buggy: BuggyOptions; jaula: JaulaOptions; hielo: HieloOptions; impel: ImpelOptions; dressrosa: DressrosaOptions; kizaru: KizaruOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; boxeo: DuelOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean> };
 export function readOptions(raw: unknown): GameOptions {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const dice = (r.dice ?? {}) as Record<string, unknown>;
   const tren = (r.tren ?? {}) as Record<string, unknown>;
   const carta = (r.carta ?? {}) as Record<string, unknown>;
+  const saqueo = (r.saqueo ?? {}) as Record<string, unknown>;
   const mantra = (r.mantra ?? {}) as Record<string, unknown>;
   const bombas = (r.bombas ?? {}) as Record<string, unknown>;
   const puente = (r.puente ?? {}) as Record<string, unknown>;
@@ -997,7 +1011,8 @@ export function readOptions(raw: unknown): GameOptions {
       impel: readKamikaze("impel", kamikaze.impel),
     },
     tren: { mode: tren.mode === "libre" ? "libre" : "clasico", libre: LIBRE_LEVELS.some((l) => l.value === tren.libre) ? (tren.libre as GameLevel) : 2 },
-    carta: { cartas: carta.cartas === 1 || carta.cartas === 3 ? carta.cartas : 2 },
+    carta: { cartas: carta.cartas === 1 || carta.cartas === 3 ? carta.cartas : 2, lado: carta.lado !== false },
+    saqueo: { lado: saqueo.lado !== false },
     mantra: { cartas: mantraCards(mantra.cartas) ?? 6 },
     bombas: { gana: bombas.gana === 1 || bombas.gana === 3 ? bombas.gana : 2 },
     puente: { gana: puente.gana === 1 || puente.gana === 3 ? puente.gana : 2 },
@@ -1010,7 +1025,7 @@ export function readOptions(raw: unknown): GameOptions {
     hielo: { rondas: iceRounds(hielo.rondas) ?? 3, pisos: iceFloors(hielo.pisos) ?? 3 },
     impel: { rondas: impelRounds(impel.rondas) ?? 5 },
     dressrosa: { dura: dressrosaSeconds(dressrosa.dura) ?? 60, quietos: dressrosa.quietos === true, mapa: dressrosaMap(dressrosa.mapa) ?? 0 },
-    kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru) },
+    kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru), lado: kizaru.lado !== false },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },
     devuelvela: { gana: devuelvela.gana === 1 || devuelvela.gana === 2 ? devuelvela.gana : 3 },
@@ -1163,7 +1178,8 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
   return {
     ...options,
     dice: { ...options.dice, lives: own.lives ?? options.dice.lives, auto: own.auto ?? options.dice.auto },
-    carta: { cartas: (game === "carta" && three(own.cartas)) || options.carta.cartas },
+    carta: game === "carta" ? { cartas: three(own.cartas) ?? options.carta.cartas, lado: own.lado ?? options.carta.lado } : options.carta,
+    saqueo: game === "saqueo" ? { lado: own.lado ?? options.saqueo.lado } : options.saqueo,
     mantra: { cartas: (game === "mantra" && mantraCards(own.cartas)) || options.mantra.cartas },
     bombas: game === "bombas" && own.gana ? { gana: own.gana } : options.bombas,
     puente: game === "puente" && own.gana ? { gana: own.gana } : options.puente,
@@ -1176,7 +1192,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     hielo: game === "hielo" ? { rondas: iceRounds(own.rondas) ?? options.hielo.rondas, pisos: iceFloors(own.pisos) ?? options.hielo.pisos } : options.hielo,
     impel: { rondas: (game === "impel" && impelRounds(own.rondas)) || options.impel.rondas },
     dressrosa: game === "dressrosa" ? { dura: dressrosaSeconds(own.dura) ?? options.dressrosa.dura, quietos: own.quietos ?? options.dressrosa.quietos, mapa: own.mapa ?? options.dressrosa.mapa } : options.dressrosa,
-    kizaru: game === "kizaru" ? { ...options.kizaru, ...readKizaru(own as Record<string, unknown>) } : options.kizaru,
+    kizaru: game === "kizaru" ? { ...options.kizaru, ...readKizaru(own as Record<string, unknown>), lado: own.lado ?? options.kizaru.lado } : options.kizaru,
     coliseo: game === "coliseo" && own.gana ? { gana: own.gana } : options.coliseo,
     espadas: game === "espadas" && own.gana ? { gana: own.gana } : options.espadas,
     devuelvela: game === "devuelvela" && own.gana ? { gana: own.gana } : options.devuelvela,
@@ -1281,7 +1297,7 @@ export const againstOf = (game: GameKey) => sizesOf(game).map((n) => n - 1);
 const roleHash = ({ boss, against }: DemoRole) => `&yo=${boss ? 1 : 2}&a=${[...(boss ? ["@tu"] : ["@Compu", "@tu"]), ...BOTS].slice(0, against + 1).join()}`;
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" ? `&meta=${options[game].meta}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.entries(options.kizaru).map(([k, n]) => [k, String(n)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" ? `&meta=${options[game].meta}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "") +
   (hasLado(game) && options[game].lado ? "&lado=1" : "") +

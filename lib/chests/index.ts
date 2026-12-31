@@ -83,6 +83,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
       dice: { ...current.options.dice, ...((input.options as { dice?: object } | undefined)?.dice ?? {}) },
       tren: { ...current.options.tren, ...((input.options as { tren?: object } | undefined)?.tren ?? {}) },
       carta: { ...current.options.carta, ...((input.options as { carta?: object } | undefined)?.carta ?? {}) },
+      saqueo: { ...current.options.saqueo, ...((input.options as { saqueo?: object } | undefined)?.saqueo ?? {}) },
       mantra: { ...current.options.mantra, ...((input.options as { mantra?: object } | undefined)?.mantra ?? {}) },
       bombas: { ...current.options.bombas, ...((input.options as { bombas?: object } | undefined)?.bombas ?? {}) },
       puente: { ...current.options.puente, ...((input.options as { puente?: object } | undefined)?.puente ?? {}) },

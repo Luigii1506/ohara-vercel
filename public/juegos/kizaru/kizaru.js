@@ -15,6 +15,7 @@ import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar, volar } from "../motor/golpe.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { acuesta } from "../motor/acostado.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { estilo as estiloMalo } from "../motor/maldad.js";
@@ -24,6 +25,7 @@ import { alto, crearMundo, GRANDE } from "./mundo.js";
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
 const EN = !OBS && /(?:^|; )ohara-lang=en/.test(document.cookie), T = (es, en) => (EN ? en : es);
+if (DEMO && !MIRA && HASH.has("lado")) acuesta(true, T); // «Acostado en el teléfono» (Studio → Juegos → Reglas); en las partidas lo dice la sala (`room.lado`)
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; for (const e of document.querySelectorAll("[data-en-label]")) e.setAttribute("aria-label", e.dataset.enLabel); }
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -133,7 +135,7 @@ function podium() {
 
 // ---------- Lo que manda la sala ----------
 function estado(m) {
-  const before = room; room = m; if (!crew) return; const otra = armada; arma(m.seats.length); const antesK = seats.key; seats(); if (vivo && (otra !== armada || antesK !== seats.key)) calienta();
+  const before = room; room = m; if (!MIRA && !DEMO) acuesta(Boolean(m.lado), T); if (!crew) return; const otra = armada; arma(m.seats.length); const antesK = seats.key; seats(); if (vivo && (otra !== armada || antesK !== seats.key)) calienta();
   if (m.status === "cancelled") { sala?.salir(); if (OBS) return tell("done"); return stop(T("Esta partida se canceló. Tu turno sigue guardado.", "This game was cancelled. Your turn is safe.")); }
   if (before?.me >= 0 && m.me < 0) { sala?.salir(); return stop(T("Ohara le dio tu lugar a otra persona. Tu turno sigue guardado.", "Ohara gave your seat to someone else. Your turn is safe.")); }
   controles();

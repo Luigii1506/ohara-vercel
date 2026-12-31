@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { LADO, MALDADES, MAX_BERRIES, QUIETOS, TREN_MODES, berryLabels, countsOf, hasKamikaze, hasLado, hasMaldad, hasQuietos, isTableGame, isTeamGame, kamikazeSeconds, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { MALDADES, MAX_BERRIES, QUIETOS, TREN_MODES, berryLabels, countsOf, hasKamikaze, hasLado, hasMaldad, hasQuietos, isTableGame, isTeamGame, kamikazeSeconds, ladoText, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +60,7 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
             </div>
           ) : null}
           {hasMaldad(game) ? <Switch label={`Maldad: ${MALDADES[game].name.toLowerCase()}`} hint={options.maldad[game] ? MALDADES[game].hint : "Apagada: se juega como siempre."} checked={options.maldad[game]} onChange={(maldad) => set({ maldad })} /> : null}
-          {hasLado(game) ? <Switch label={LADO.name} hint={options[game].lado ? LADO.hint : LADO.off} checked={options[game].lado} onChange={(lado) => set({ lado })} /> : null}
+          {hasLado(game) ? <Switch label={ladoText(game).name} hint={options[game].lado ? ladoText(game).hint : ladoText(game).off} checked={options[game].lado} onChange={(lado) => set({ lado })} /> : null}
           {hasQuietos(game) ? <Switch label={QUIETOS.name} hint={options[game].quietos ? QUIETOS.hint : QUIETOS.off} checked={options[game].quietos} onChange={(quietos) => set({ quietos })} /> : null}
           {isTableGame(game) ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => set({ auto })} /> : null}
         </div>

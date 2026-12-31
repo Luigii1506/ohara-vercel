@@ -4,7 +4,8 @@ const css = document.createElement("style");
 css.textContent = `b.nombre{white-space:normal!important;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;text-overflow:clip}
 b.nombre.largo{line-height:1.08!important}
 .tag.justo{padding-left:2px!important;padding-right:2px!important}.tag.justo b{letter-spacing:-.02em}.tag b.nombre{text-align:center}
-.row small{max-width:min(39vw,180px);text-align:right;text-wrap:balance}.row b.nombre.muy{font-size:clamp(11.5px,1.2vw,14px)}`;
+.row small{max-width:min(39vw,180px);text-align:right;text-wrap:balance}.row b.nombre.muy{font-size:clamp(11.5px,1.2vw,14px)}
+@media(max-height:480px){.row b.nombre.largo{font-size:14px}.row b.nombre.muy{font-size:12px}.row small{font-size:12.5px!important}}`;
 document.head.append(css);
 
 /** El que ni en dos renglones cabe en su etiqueta se hace un poco más chico (nunca menos de 9 px). Se vuelve a medir si cambia de tamaño. */

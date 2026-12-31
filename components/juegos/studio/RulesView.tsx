@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -39,6 +39,13 @@ export function RulesView({ game }: { game: GameKey }) {
       <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la mesa." onClick={() => setDice({ auto: true })} />
     </Choice>
   );
+  const lado = hasLado(game) ? (
+    <Choice label="¿Cómo se ve?" columns="grid-cols-1 sm:grid-cols-2">
+      {[false, true].map((on) => (
+        <Option key={String(on)} active={settings.options[game].lado === on} title={on ? ladoText(game).name : game === "estampida" ? "Según la pantalla" : "Como lo traigan"} hint={on ? ladoText(game).hint : ladoText(game).off} onClick={() => void save({ options: { ...settings.options, [game]: { ...settings.options[game], lado: on } } })} />
+      ))}
+    </Choice>
+  ) : null;
 
   return (
     <>
@@ -134,10 +141,11 @@ export function RulesView({ game }: { game: GameKey }) {
                         active={settings.options.carta.cartas === cartas}
                         title={cartas === 1 ? "Una sola" : `El primero con ${cartas}`}
                         hint={cartas === 1 ? "Todo o nada. Como 1 minuto." : cartas === 2 ? "De 2 a 5 cartas: como 2 minutos; en Extremo, casi 4." : "De 3 a 9 cartas: como 4 minutos; en Extremo, de 5 a 10."}
-                        onClick={() => void save({ options: { ...settings.options, carta: { cartas } } })}
+                        onClick={() => void save({ options: { ...settings.options, carta: { ...settings.options.carta, cartas } } })}
                       />
                     ))}
                   </Choice>
+                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     Los cuatro corren por la misma isla. Cada palada deja un hoyo con una bandera que ven todos: Frío, Tibio, Caliente o ¡Ardiendo! También hay carne (corres más rápido). Quien encuentra la carta destapa el cofre y empieza la batalla: cada quien llena su barra a paladas y se la lleva quien la llene primero. No hay límite de tiempo. La barra nunca baja sola ni con un palazo: solo una bomba te quita un pedazo.
@@ -206,6 +214,7 @@ export function RulesView({ game }: { game: GameKey }) {
                 </>
               ) : game === "saqueo" ? (
                 <>
+                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     El tesoro cae en medio de la isla y cada quien lo lleva a su barco: moneda 1, corona 3, cofre 6. Pueden cargar todo lo que quieran, pero mientras más llevan, más despacio caminan. Si los golpean, lo sueltan todo y es de quien lo agarre. Parándose en el barco de otro le van robando una cosa tras otra mientras sigan ahí. La linterna de Foxy deja lento al rival más cercano. Los últimos 20 segundos todo vale doble. Dura 1 minuto y medio.
@@ -334,6 +343,7 @@ export function RulesView({ game }: { game: GameKey }) {
                       </StudioField>
                     ))}
                   </div>
+                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     Uno es Kizaru y los demás, de 1 a 8, corren hacia él. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde. Los demás avanzan poco a poco, de refugio en refugio: detrás de uno la luz no les hace nada, y nunca se rompen. Al principio hay muchos y cerca de Kizaru muy pocos. Mientras recarga es cuando conviene cruzar. Con la barrida se adelantan, o sacan a alguien de su escondite.
@@ -396,11 +406,7 @@ export function RulesView({ game }: { game: GameKey }) {
                       />
                     ))}
                   </Choice>
-                  <Choice label="¿Cómo se ve?" columns="grid-cols-1 sm:grid-cols-2">
-                    {[false, true].map((lado) => (
-                      <Option key={String(lado)} active={settings.options.estampida.lado === lado} title={lado ? LADO.name : "Según la pantalla"} hint={lado ? LADO.hint : LADO.off} onClick={() => void save({ options: { ...settings.options, estampida: { ...settings.options.estampida, lado } } })} />
-                    ))}
-                  </Choice>
+                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     Juegan de 2 a 8 personas en un muelle de Alabasta. Luffy avienta carne al río y la manada de dugongos Kung-Fu corre hacia allá: si te agarran, te van llevando hasta que caes al agua. Hay que meterse en los huecos, y si ya te traen, hacerse a un lado para soltarse. También pueden empujar a otro contra la manada. Los gigantes no dejan pasar.

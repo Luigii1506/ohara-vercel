@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Chip, FilterToggle } from "@/components/oh";
-import { LADO, MALDADES, QUIETOS, TREN_MODES, countText, countsOf, hasKamikaze, hasLado, hasMaldad, hasQuietos, isTableGame, kamikazeSeconds, levelName, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import { MALDADES, QUIETOS, TREN_MODES, countText, countsOf, hasKamikaze, hasLado, hasMaldad, hasQuietos, isTableGame, kamikazeSeconds, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import type { Lang } from "@/lib/i18n/lang";
 
 /**
@@ -13,7 +13,7 @@ export type Rules = { level: GameLevel | null; own: MesaOwn };
 const TREN_EN = { clasico: { label: "Classic", hint: "Pick your track before each crossing; it switches there." }, libre: { label: "Free", hint: "Switch tracks anytime, and jump." } };
 
 /** ¿Trae algo más que la dificultad (y la forma de manejar del tren)? */
-export const hasMoreRules = (game: GameKey, options: GameOptions) => countsOf(game, options).length > 0 || hasKamikaze(game) || hasMaldad(game);
+export const hasMoreRules = (game: GameKey, options: GameOptions) => countsOf(game, options).length > 0 || hasKamikaze(game) || hasMaldad(game) || hasLado(game);
 
 /** Cómo quedó, en un renglón: «Normal · a 2 rondas · con maldad». */
 export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rules, lang: Lang) => {
@@ -24,7 +24,7 @@ export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rule
     levelName(levelOf(game, options), lang),
     countText(game, options, lang),
     hasMaldad(game) && options.maldad[game] ? (es ? "con maldad" : "with mischief") : null,
-    hasLado(game) && options[game].lado ? (es ? "de lado" : "sideways") : null,
+    game === "estampida" && options.estampida.lado ? (es ? "de lado" : "sideways") : null,
     hasQuietos(game) && options[game].quietos ? (es ? "quietos" : "no moving") : null,
   ]
     .filter(Boolean)
@@ -42,7 +42,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
   const counts = countsOf(game, options, lang);
   const kamikaze = hasKamikaze(game) ? options.kamikaze[game] : null;
   const mal = hasMaldad(game) ? MALDADES[game] : null;
-  const lado = hasLado(game) ? { on: options[game].lado, text: lang === "es" ? LADO : LADO.en } : null;
+  const lado = hasLado(game) ? { on: options[game].lado, text: lang === "es" ? ladoText(game) : ladoText(game).en } : null;
   const quietos = hasQuietos(game) ? { on: options[game].quietos, text: lang === "es" ? QUIETOS : QUIETOS.en } : null;
   const starts = auto && isTableGame(game);
   return (

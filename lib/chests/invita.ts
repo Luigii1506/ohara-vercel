@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { whoPlays, type Who } from "@/lib/chests/door";
 import { ChestError } from "@/lib/chests/errors";
 import { hostKey } from "@/lib/chests/guests";
-import { guestOnObs, obsOf } from "@/lib/chests/obs";
+import { guestOnObs, obsOf, setObsCam } from "@/lib/chests/obs";
 import { fitLevel } from "@/lib/chests/plan";
 import { readPresence, readRoom, roomToken, roomsReady } from "@/lib/chests/room";
 import { COMPU, GAMES, GUEST_MODE, GUEST_MS, gameOf, isBossGame, isGameKey, isTableGame, readOwn, tableHref, watchHref, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
@@ -119,6 +119,7 @@ export async function setGuestRoom(host: Host, input: { id?: unknown; game?: unk
 
 /** La que tiene a la vista: la que espera o la que acaba de terminar. */
 const lastRoom = async (host: Host, open: GameTable[]) => open[0] ?? (await prisma.gameTable.findFirst({ where: { ...mine(host), status: "DONE", endedAt: { gte: new Date(Date.now() - DONE_MS) } }, orderBy: { id: "desc" } }));
+export const camGuestRoom = async (host: Host, id: unknown, cam: unknown) => setObsCam({ id: (await own(host, id)).id }, cam);
 export const obsGuestRoom = async (host: Host, id: unknown, on: boolean) => guestOnObs({ id: (await own(host, id)).id }, on);
 
 export async function startGuestRoom(host: Host, id: unknown) {

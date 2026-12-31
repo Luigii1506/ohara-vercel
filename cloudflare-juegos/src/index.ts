@@ -25,7 +25,8 @@
  *   POST /lobby/fuera        { c, d } saca los teléfonos de esa persona, menos `d` (Bearer)
  *   /vivo/…                  el chat del live y la voz de Ohara para quien está en /juegos o jugando: ver vivo.ts
  *
- * Mensajes: teléfono → { t: "m", d } jugada · { t: "p", c } reloj.   Sala → { t: "s", … } todo lo que se ve ·
+ * Mensajes: teléfono → { t: "m", d } jugada · { t: "p", c } reloj · { t: "o", o } (solo quien mira) ver
+ * lo mismo que la persona de esa llave firmada (null = lo de siempre).   Sala → { t: "s", … } todo lo que se ve ·
  * { t: "v", d } solo el pedacito que cambió (juegos donde la gente camina: `ligero`) · { t: "p", c, s }. Un «p» suelto se contesta solo, sin
  * despertar a la sala: es lo que manda el teléfono mientras no se juega.
  *
@@ -141,7 +142,7 @@ type Room = {
   played?: Record<string, true>;
 };
 /** `at` = la última vez que dijo que sigue ahí (manda su reloj cada 8 s mientras se ve). */
-type Who = { k: string; at?: number };
+type Who = { k: string; at?: number; /** OBS mirando lo que ve la persona de ese color. */ ojo?: number };
 
 const MAX_SOCKETS = 60;
 const RETRY_MS = 3000;
@@ -212,7 +213,7 @@ export default {
         const token = await readToken(url.searchParams.get("t") ?? "", env.JUEGOS_SECRET);
         if (!token || token.r !== key) return new Response("Forbidden", { status: 403 });
         const headers = new Headers(request.headers);
-        headers.set("x-seat", token.k);
+        headers.set("x-seat", token.k ?? "");
         // `o` = lo pidió con su cuenta: puede pasarse a otro de sus teléfonos.
         headers.set("x-own", token.o ? "1" : "");
         return stub.fetch(new Request(request.url, { headers }));
@@ -364,6 +365,11 @@ export class Mesa {
     const k = this.keyOf(ws);
     return k ? (this.room?.seats.findIndex((s) => s.k === k) ?? -1) : -1;
   };
+  /** Lo que le toca ver: lo de su lugar o, en OBS, lo de la persona que escogió el dueño. */
+  private miraDe = (ws: WebSocket) => {
+    const { k, ojo } = (ws.deserializeAttachment() as Who | null) ?? { k: "" };
+    return !k && ojo !== undefined ? (this.room?.seats.findIndex((s) => s.color === ojo) ?? -1) : this.seatOf(ws);
+  };
   private here(except?: WebSocket) {
     const keys = new Set(this.ctx.getWebSockets().filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN).map(this.keyOf));
     return this.room!.seats.map((s) => s.bot === true || keys.has(s.k));
@@ -408,7 +414,7 @@ export class Mesa {
       if (ws === except) continue;
       const me = this.seatOf(ws);
       try {
-        ws.send(JSON.stringify({ t: "s", now: Date.now(), me, ...all, ...(para && all.view ? { view: para(all.view, me) } : {}) }));
+        ws.send(JSON.stringify({ t: "s", now: Date.now(), me, ...all, ...(para && all.view ? { view: para(all.view, this.miraDe(ws)) } : {}) }));
       } catch {
         // Se fue.
       }
@@ -419,7 +425,7 @@ export class Mesa {
     const text = JSON.stringify({ t: "v", d: bit });
     const { toca } = this.rules;
     for (const ws of this.ctx.getWebSockets()) {
-      if (toca && !toca(this.state, bit, this.seatOf(ws))) continue;
+      if (toca && !toca(this.state, bit, this.miraDe(ws))) continue;
       try {
         ws.send(text);
       } catch {
@@ -733,9 +739,10 @@ export class Mesa {
       return;
     }
     if (msg?.t === "p") {
-      ws.serializeAttachment({ k: this.keyOf(ws), at: now } satisfies Who);
+      ws.serializeAttachment({ ...(ws.deserializeAttachment() as Who), at: now } satisfies Who);
       return ws.send(JSON.stringify({ t: "p", c: msg.c, s: now }));
     }
+    if (msg?.t === "o") return void this.mira(ws, msg.o);
     if (msg?.t !== "m" || this.room?.status !== "playing" || this.room.pausedAt) return;
     const seat = this.seatOf(ws);
     if (seat < 0 || !this.rules.move(this.state, seat, msg.d, now)) return;
@@ -743,6 +750,15 @@ export class Mesa {
     if (bit) this.tellBit(bit);
     else this.tellAll();
     this.schedule(); // también si solo caminó: por donde va ahora puede pisar algo antes
+  }
+
+  /** El dueño escogió a quién sigue OBS en un juego con secretos. La llave la firma Ohara y es de ESTA mesa. */
+  private async mira(ws: WebSocket, llave: unknown) {
+    if (!this.room || this.keyOf(ws)) return;
+    const token = typeof llave === "string" ? await readToken(llave, this.env.JUEGOS_SECRET) : null;
+    const ojo = token && this.ctx.id.equals(this.env.MESA.idFromName(token.r)) ? token.c : undefined;
+    ws.serializeAttachment({ k: "", at: Date.now(), ojo } satisfies Who);
+    this.tellAll();
   }
 
   webSocketClose(ws: WebSocket) {

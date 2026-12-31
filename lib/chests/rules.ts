@@ -13,7 +13,9 @@ export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta"
 export const isGameKey = (value: unknown): value is GameKey => value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "pajaros" || value === "bandera" || value === "buggy" || value === "jaula" || value === "hielo" || value === "impel" || value === "dressrosa" || value === "imu" || value === "kizaru" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "boxeo" || value === "corte" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
-export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De parejas: los lugares 1 y 2 contra el 3 y 4. */ teams?: true; /** Uno contra todos los demás: cómo se llama el jefe. Lo es el lugar 1, en todas las rondas (lib/chests/teams.ts). */ boss?: string } }> = {
+/** Juegos en 3D donde OBS va atrás de alguien (dueño 2026-12-30): `auto` = a quién sigue solo · `top` = también se puede ver todo desde arriba · `secret` = ver a alguien que se esconde enseña dónde está. */
+export type GameCamera = { auto: Text; hint: Text; top?: Text; secret?: true };
+export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De parejas: los lugares 1 y 2 contra el 3 y 4. */ teams?: true; /** Uno contra todos los demás: cómo se llama el jefe. Lo es el lugar 1, en todas las rondas (lib/chests/teams.ts). */ boss?: string; camera?: GameCamera } }> = {
   dice: {
     name: { es: "Ohara chan dice", en: "Ohara chan Says" },
     hint: { es: "Ohara chan baila y sus pasos quedan en el pizarrón: apréndetelos antes de que se borren y repítelos. Se queda el último que no se equivoque.", en: "Ohara chan dances and her moves stay on the board: learn them before they are wiped, then repeat them. The last one standing wins." },
@@ -204,7 +206,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live en la isla de Jaya, durante 100 segundos. Gana quien tenga más puntos en su corral al final: cada pájaro vale 1 y el dorado 3.", en: "2 to 8 people from the live play on Jaya for 100 seconds. Whoever has the most points in their pen at the end wins: each bird is worth 1 and the golden one 3." },
     cover: "/juegos/pajaros/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8 },
+    table: { min: 2, max: 8, camera: { auto: { es: "Quien va ganando", en: "Whoever is winning" }, hint: { es: "Sigue a quien va ganando. Si van empatados, a cualquiera de ellos.", en: "Follows whoever is winning. If it’s a tie, any one of them." }, top: { es: "Toda la isla", en: "Whole island" } } },
   },
   bandera: {
     name: { es: "La bandera de Barbablanca", en: "Whitebeard's Flag" },
@@ -252,7 +254,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live, con el teléfono acostado. A todos les toca buscar. Encontrar a alguien vale 2 puntos, seguir escondido cuando encuentran a otro 1, y que no te encuentren 3. Gana quien junte más puntos.", en: "2 to 8 people from the live play, phone held sideways. Everyone takes a turn seeking. Finding someone is worth 2 points, staying hidden when someone else is found 1, and never being found 3. Most points wins." },
     cover: "/juegos/dressrosa/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8 },
+    table: { min: 2, max: 8, camera: { auto: { es: "Quien busca", en: "Whoever seeks" }, hint: { es: "Sigue a quien busca (si son dos, a quien lleva más puntos). Nunca enseña dónde están los demás.", en: "Follows the seeker (with two, the one with more points). It never shows where the others are." }, secret: true } },
   },
   imu: {
     name: { es: "La luz de Imu", en: "Imu's Light" },
@@ -1395,7 +1397,17 @@ export type ChestsOnAir = {
   name: string;
   /** Ya se está cargando, pero no se ve: la mesa todavía no empieza. */
   hold: boolean;
+  /** A quién sigue la cámara. */
+  cam: ObsCam;
+  /** De qué mesa es la persona que se escogió. */
+  camTable: number | null;
+  /** Juegos con secretos: con esto la sala le enseña a OBS lo que ve esa persona. */
+  camKey: string | null;
 };
+/** Solo (lo que toca en cada juego), todo desde arriba o una persona de esa mesa, por su color. */
+export type ObsCam = "auto" | "arriba" | number;
+/** Lo escogido, en esa mesa: una persona solo vale en la suya. */
+export const camIn = (onAir: Pick<ChestsOnAir, "cam" | "camTable">, tableId: number | null): ObsCam => (typeof onAir.cam === "number" && onAir.camTable !== tableId ? "auto" : onAir.cam);
 export function readOnAir(raw: unknown): ChestsOnAir {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const id = (value: unknown) => (Number.isInteger(value) && (value as number) > 0 ? (value as number) : null);
@@ -1409,6 +1421,9 @@ export function readOnAir(raw: unknown): ChestsOnAir {
     game: gameOf(r.game),
     name: typeof r.name === "string" ? r.name : "",
     hold: r.hold === true,
+    cam: r.cam === "arriba" || (Number.isInteger(r.cam) && (r.cam as number) >= 0) ? (r.cam as ObsCam) : "auto",
+    camTable: id(r.camTable),
+    camKey: typeof r.camKey === "string" ? r.camKey : null,
   };
 }
 /** El aviso de los juegos en el stream (lib/chests/notice.ts): la invitación a entrar o «¿Quién juega?». */

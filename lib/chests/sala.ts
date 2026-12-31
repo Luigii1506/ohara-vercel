@@ -6,7 +6,7 @@ import { ChestError } from "@/lib/chests/errors";
 import { dropGiven, giveByHand, goodFicha, issueFichas, takeByHand, voidCancelledPlays } from "@/lib/chests/fichas";
 import { hostKey, openGuests } from "@/lib/chests/guests";
 import { putSala, salaOnAir, showNotice, syncOffer } from "@/lib/chests/notice";
-import { syncObs } from "@/lib/chests/obs";
+import { camOf, chestsOnAir, syncObs } from "@/lib/chests/obs";
 import { liveNow } from "@/lib/chests/onair";
 import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, nextLap, pin, readSala, setMesa, unpin, type Hand, type MesaChange, type PlanMesa, type Sala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
@@ -862,6 +862,7 @@ export async function salaBoard() {
   const logs = last?.game === "domino" || last?.game === "espadas" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
   /** La que acaba de terminar: a quién conviene revisarle cómo tocó. */
   const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : isReactionLog(p.log) ? [[p.customerId, readReactions(p.log).verdict] as const] : [])));
+  const air = open.some((t) => t.status === "PLAYING" && GAMES[gameOf(t.game)].table?.camera) ? await chestsOnAir() : null;
   const see = (table: GameTable, number: number) => {
     const room = rooms.get(table.id);
     const live = room && room !== "down" ? room : null;
@@ -886,6 +887,8 @@ export async function salaBoard() {
       error: live?.error ?? (room === "down" ? "Las mesas no contestan." : null),
       watch: isTableGame(game) ? tableHref(game, roomToken(table.key)) : null,
       paused: Boolean(live?.pausedAt),
+      /** A quién sigue la cámara en OBS (juegos en 3D, mientras se ve en el stream). */
+      cam: camOf(table, air),
       round: live?.view?.level ?? 0,
       tiebreak: live?.view?.heat ?? 0,
       seats: readSeats(table.seats)

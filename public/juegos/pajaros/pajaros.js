@@ -1,8 +1,8 @@
 // «Los pájaros del sur»: dibujo, controles y sonido. Las reglas (las mismas de la sala) están en pajaros-reglas.js; el mapa, en pajaros-mapa.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&lag=160][&bucle=1][&ya=1][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
-// Quien juega ve la isla en 3D desde atrás de su personaje (la cámara se acomoda sola; con el dedo derecho se voltea). OBS y quien solo mira ven toda la isla desde arriba.
+//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&lag=160][&bucle=1][&ya=1][&sigue=2|arriba][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
+// Quien juega ve la isla en 3D desde atrás de su personaje (la cámara se acomoda sola; con el dedo derecho se voltea). OBS y quien solo mira van atrás de quien va ganando (motor/sigue.js) o ven toda la isla desde arriba, según lo que escoja el dueño.
 // Palanca (o WASD / flechas) y un solo botón (Espacio): manos vacías = Agarrar · con pájaro = Aventar.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante.
 import * as THREE from "three";
@@ -20,6 +20,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { crearSigue } from "../motor/sigue.js";
 import { crearMundo, ISLOTE } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -46,6 +47,12 @@ let room = null, sala = null, real = () => Date.now(), now = () => sacri.hora(re
 /** `base` = lo último de la sala · `mios` = lo que mandé y la sala no me confirma · `eco` = todo eso contado hasta ahorita · `ensayo` = la práctica mientras esperas. */
 let base = null, eco = null, mios = [], qn = 0, ensayo = null; const dichos = new Set();
 const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view, propio = () => (SOLO || MIRA ? -1 : me());
+/** De quién es la cámara de atrás: la tuya o, en OBS y para quien mira, la de quien sigue (−1 = toda la isla). */
+const lente = crearSigue(); let ojo = -1; const quien = () => (me() >= 0 && !MIRA ? me() : ojo);
+function sigue(v) {
+  if (me() >= 0 && !MIRA) return; if (!v || ended || ensayo || u !== null || (v.phase !== "play" && v.phase !== "fin")) return void (ojo = -1); if (v.phase === "fin" || sacri.activo()) return;
+  const va = lente.elige(v.players.flatMap((p, i) => (esta(p) && REGLAS.juega(v, i) ? [{ i, puntos: p.score }] : [])), room.seats, (i) => esta(v.players[i])); if (va !== ojo) { ojo = va; camara.lista = false; view = null; }
+}
 const reloj = (v, t) => (v?.phase === "play" && t < v.wait ? v.wait : t), color = (i) => COLORES[room.seats[i]?.color] ?? COLORES[0], arroba = (i) => room.seats[i]?.name ?? "";
 const suena = new Set(); /** true UNA vez al llegar a ese momento (nunca si llegó tarde). */
 const al = (k, e, ms = 0, tarde = 500) => { if (e < ms || suena.has(k)) return false; suena.add(k); return vivo && e - ms < tarde; };
@@ -253,11 +260,11 @@ function pajaros(v, t, ms, dt) {
     }
     if (a.v > 1 && a.m !== 3) { oro = b; if (ms > (o.b ?? 0)) { o.b = ms + 90; brillos(V(b.x, b.y + 0.5, b.z), 1, ["#ffd44a", "#ffffff"], { up: 1.6, spread: 1, size: 0.28, life: 0.7 }); } } b.lejos = tras() && u === null && (b.x - camera.position.x) ** 2 + (b.z - camera.position.z) ** 2 > 340; lista.push(b);
   }
-  for (const id of AV.keys()) if (!v.aves.some((a) => a.id === id)) AV.delete(id); mundo.rayo.visible = Boolean(oro) && !ended && !sacri.activo() && !(tras() && v.players[me()]?.b >= 0 && v.aves.some((a) => a.id === v.players[me()].b && a.v > 1)); if (oro) mundo.rayo.position.set(oro.x, oro.y + 0.2, oro.z); dorado = oro; mundo.pajaros(lista, jug);
+  for (const id of AV.keys()) if (!v.aves.some((a) => a.id === id)) AV.delete(id); mundo.rayo.visible = Boolean(oro) && !ended && !sacri.activo() && !(tras() && v.players[quien()]?.b >= 0 && v.aves.some((a) => a.id === v.players[quien()].b && a.v > 1)); if (oro) mundo.rayo.position.set(oro.x, oro.y + 0.2, oro.z); dorado = oro; mundo.pajaros(lista, jug);
 }
 let dorado = null;
-/** En el stream y para quien mira, la isla se ve completa: la gente y los pájaros van más grandes para que se distingan. */
-const tras = () => me() >= 0 && !MIRA && !ended, grande = () => (ended || tras() || (u !== null && u < E.muestra + MFIN) || sacri.activo() ? 1 : 1.75);
+/** Con la isla completa (desde arriba), la gente y los pájaros van más grandes para que se distingan. */
+const tras = () => quien() >= 0 && !ended, grande = () => (ended || tras() || (u !== null && u < E.muestra + MFIN) || sacri.activo() ? 1 : 1.75);
 
 // ---------- La gente en cada cuadro ----------
 const ESTRELLAS = [];
@@ -302,7 +309,7 @@ let view = null, last = performance.now(); const at = V(), cam = V(), ancho = ()
 /** La tuya: atrás de ti, en 3D. `yaw` = hacia dónde ve (0 = este); `mano` = cuándo la moviste con el dedo. */
 const camara = { yaw: 0, sube: 0, mano: -9e9, lista: false, pos: V(), ve: V(), fov: 60, alto: 0 };
 function detras(dt, v, t) {
-  const c = camara, g = guys[me()], p = v.players[me()], o = REGLAS.donde(v, me(), t), pos = g.root.position, H = hacia(o.f), rumboA = Math.atan2(H.z, H.x), vuela = o.aire && p.b >= 0, alta = innerHeight > innerWidth, ms = performance.now();
+  const c = camara, g = guys[quien()], p = v.players[quien()], o = REGLAS.donde(v, quien(), t), pos = g.root.position, H = hacia(o.f), rumboA = Math.atan2(H.z, H.x), vuela = o.aire && p.b >= 0, alta = innerHeight > innerWidth, ms = performance.now();
   if (!c.lista) { const q = v.phase === "play" || v.phase === "fin" ? pos : pos; c.yaw = Math.atan2(-q.z, -q.x); c.sube = 0; c.alto = pos.y; }
   if (v.phase === "play" && o.d >= 0 && ms - c.mano > 1100 && !voltea) { const e = Math.sin(rumboA - c.yaw), k = vuela ? 2.7 : 1.75; c.yaw += clamp(e * 1.3, -1, 1) * k * dt; } if (ms - c.mano > 2600) c.sube *= Math.exp(-dt * 1.6);
   c.alto = c.lista ? mix(c.alto, pos.y, 1 - Math.exp(-dt * (o.aire ? 9 : 6))) : pos.y; const D = (alta ? 7.1 : 6.4) + (vuela ? 1.5 : 0), A = (alta ? 3.9 : 3) + (vuela ? 0.5 : 0) + c.sube * 4, fx = Math.cos(c.yaw), fz = Math.sin(c.yaw), quiere = cam.set(pos.x - fx * D, c.alto + A, pos.z - fz * D);
@@ -331,10 +338,10 @@ const raiz = document.documentElement.style; let topes = ""; const pone = (a, b)
 function frameCamera(dt, v, t) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")); if (marca) { const y = MIRA ? 76 : Math.round(marca.bottom) + 8; pone(y, wide ? 70 : y); } $("reloj").style.top = wide && !MIRA ? `${Math.round((shown($("say")) || { bottom: 6 }).bottom) + 6}px` : "";
   const p = plano(), free = { top: ended ? 24 : wide ? 10 : MIRA ? 62 : marca ? marca.bottom + 4 : 70, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : MIRA && marca && !wide ? H - marca.top + 4 : sacri.activo() ? Math.round(H * (H < 480 ? 0.16 : 0.2)) : 8, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 }; shake = Math.max(0, shake - dt * 3);
-  const mia = v && tras() && !p && !sacri.activo() && v.phase !== "fin" && guys[me()]?.root.visible, goal = { yaw: 0, ...free, ...toma(v) }, e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
+  const mia = v && tras() && !p && !sacri.activo() && v.phase !== "fin" && guys[quien()]?.root.visible, goal = { yaw: 0, ...free, ...toma(v) }, e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
   const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.15, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
   if (mia) detras(dt, v, t); else { mundo.U.hoyo.value = 0; camera.near = 0.5; camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }
-  const puntos = []; if (!ended && !sacri.activo()) { if (mia) { const o = guys[me()].root.position, c = Math.cos(camara.yaw), s = Math.sin(camara.yaw); puntos.push(V(o.x, o.y + 0.8, o.z), V(o.x + c * 4.5, o.y + 1, o.z + s * 4.5), V(o.x + c * 1.5 - s * 1.2, o.y + 1.6, o.z + s * 1.5 + c * 1.2), V(o.x + c * 1.5 + s * 1.2, o.y + 1.6, o.z + s * 1.5 - c * 1.2)); } else if (p && u >= E.muestra) for (const g of guys.slice(0, 2)) puntos.push(g.root.position.clone().setY(g.root.position.y + 0.7)); } mundo.despeja(camera.position, puntos, dt);
+  const puntos = []; if (!ended && !sacri.activo()) { if (mia) { const o = guys[quien()].root.position, c = Math.cos(camara.yaw), s = Math.sin(camara.yaw); puntos.push(V(o.x, o.y + 0.8, o.z), V(o.x + c * 4.5, o.y + 1, o.z + s * 4.5), V(o.x + c * 1.5 - s * 1.2, o.y + 1.6, o.z + s * 1.5 + c * 1.2), V(o.x + c * 1.5 + s * 1.2, o.y + 1.6, o.z + s * 1.5 - c * 1.2)); } else if ((p && u >= E.muestra) || (v?.phase === "fin" && v.gana >= 0)) for (const g of p ? guys.slice(0, 2) : [guys[v.gana]]) puntos.push(g.root.position.clone().setY(g.root.position.y + 0.7)); } mundo.despeja(camera.position, puntos, dt);
   etiquetas(v, W, H); corrales(v, W, H); pintaGlobos(); flecha(v, t, W, H);
 }
 const flechaDe = V();
@@ -348,19 +355,19 @@ function flecha(v, t, W, H) {
 }
 /** Los puntos arriba de cada corral. */
 function corrales(v, W, H) {
-  const on = Boolean(v) && !ended && (u === null || u >= E.muestra + MFIN) && !sacri.activo() && v.phase !== "intro", yo = guys[me()]?.root.position; $("cuentas").hidden = !on; if (!on) return; const lim = Math.max(techoAlto(), tras() ? $("reloj").getBoundingClientRect().bottom : 0, $("espera").hidden ? 0 : $("espera").getBoundingClientRect().bottom) + 24;
-  cuentas.forEach((q, i) => { const c = nuestro(v, i), l = tras() && yo ? Math.hypot(c.x - yo.x, c.z - yo.z) : 0; cam.set(c.x, tras() ? 4.15 : 1.6, c.z).project(camera); const x = ((cam.x + 1) / 2) * W, y = ((1 - cam.y) / 2) * H; q.hidden = cam.z > 1 || x < (tras() ? 44 : 8) || x > W - (tras() ? 44 : 8) || y < lim || y > H - 10 || l > 24 || (tras() && tapa(c.x, 3.4, c.z)); if (q.hidden) return; pon(q.firstChild, String(v.players[i].score)); q.style.setProperty("--at", `translate(${x}px,${y}px) translate(-50%,-50%) scale(${tras() ? clamp(1.25 - l / 30, 0.55, 1.1) : 1})`); { const g = guys[i], me2 = tras() && i === me(); let tapado = false; if (me2) { const [a, b] = project(cam.set(g.root.position.x, g.root.position.y + 2.3, g.root.position.z)), [, d] = project(cam.set(g.root.position.x, g.root.position.y - 0.1, g.root.position.z)); tapado = Math.abs(a - x) < 62 && y > b - 26 && y < d + 26; } q.classList.toggle("tapado", tapado); } q.classList.toggle("bota", i === me() && tras() && v.players[i].b >= 0); });
+  const on = Boolean(v) && !ended && (u === null || u >= E.muestra + MFIN) && !sacri.activo() && v.phase !== "intro", yo = guys[quien()]?.root.position; $("cuentas").hidden = !on; if (!on) return; const lim = Math.max(techoAlto(), tras() ? $("reloj").getBoundingClientRect().bottom : 0, $("espera").hidden ? 0 : $("espera").getBoundingClientRect().bottom) + 24;
+  cuentas.forEach((q, i) => { const c = nuestro(v, i), l = tras() && yo ? Math.hypot(c.x - yo.x, c.z - yo.z) : 0; cam.set(c.x, tras() ? 4.15 : 1.6, c.z).project(camera); const x = ((cam.x + 1) / 2) * W, y = ((1 - cam.y) / 2) * H; q.hidden = cam.z > 1 || x < (tras() ? 44 : 8) || x > W - (tras() ? 44 : 8) || y < lim || y > H - 10 || l > 24 || (tras() && tapa(c.x, 3.4, c.z)); if (q.hidden) return; pon(q.firstChild, String(v.players[i].score)); q.style.setProperty("--at", `translate(${x}px,${y}px) translate(-50%,-50%) scale(${tras() ? clamp(1.25 - l / 30, 0.55, 1.1) : 1})`); { const g = guys[i], me2 = tras() && i === quien(); let tapado = false; if (me2) { const [a, b] = project(cam.set(g.root.position.x, g.root.position.y + 2.3, g.root.position.z)), [, d] = project(cam.set(g.root.position.x, g.root.position.y - 0.1, g.root.position.z)); tapado = Math.abs(a - x) < 62 && y > b - 26 && y < d + 26; } q.classList.toggle("tapado", tapado); } q.classList.toggle("bota", i === quien() && tras() && v.players[i].b >= 0); });
 }
 /** ¿La montaña tapa ese punto desde la cámara? */
 function tapa(x, y, z) { const o = camera.position; for (let i = 1; i < 12; i++) { const k = i / 12, s = suelo(o.x + (x - o.x) * k, o.z + (z - o.z) * k); if (s < 20 && s > o.y + (y - o.y) * k + 0.2) return true; } return false; }
 /** Los nombres sobre cada quien: completos, sin encimarse ni meterse detrás de los letreros. */
 const LETREROS = ["marca", "espera", "say", "mute", "sacri", "reloj"], letreros = () => LETREROS.map((id) => $(id)).filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((b) => b.width);
 function etiquetas(v, W, H) {
-  const puestos = tras() || ended ? [] : cuentas.filter((q) => !q.hidden && !$("cuentas").hidden).map((q) => q.getBoundingClientRect()).map((b) => ({ x: b.left + b.width / 2, y: b.top, w: b.width, h: b.height })), arriba = ended ? [] : letreros().filter((b) => b.top < H * 0.4), cine = u !== null && u < E.muestra + MFIN, techo = (x, w) => arriba.reduce((y, b) => (b.left < x + w / 2 + 4 && b.right > x - w / 2 - 4 ? Math.max(y, b.bottom + 4) : y), 4), lista = [], f = tras() ? 1 : 1.75, yo = guys[me()]?.root.position;
+  const puestos = tras() || ended ? [] : cuentas.filter((q) => !q.hidden && !$("cuentas").hidden).map((q) => q.getBoundingClientRect()).map((b) => ({ x: b.left + b.width / 2, y: b.top, w: b.width, h: b.height })), arriba = ended ? [] : letreros().filter((b) => b.top < H * 0.4), cine = u !== null && u < E.muestra + MFIN, techo = (x, w) => arriba.reduce((y, b) => (b.left < x + w / 2 + 4 && b.right > x - w / 2 - 4 ? Math.max(y, b.bottom + 4) : y), 4), lista = [], f = tras() ? 1 : 1.75, yo = guys[quien()]?.root.position;
   tags.forEach((g, i) => {
     const w = guys[i]; g.hidden = cine || !w.root.visible || (i === me() && tras() && v?.phase === "play" && !ensayo && now() - v.at > 6000 && !sacri.activo()); if (g.hidden) return; const o = w.root.position; if (ended && w.podio) { const [x, y] = project(cam.set(o.x, o.y, o.z + 0.5)), q = enPodio(g, x, y); if (q) lista.push({ g, x: q[0], y: q[1] + (w.sube ? -18 : 0), w: g.offsetWidth, h: g.offsetHeight, podio: true, orden: 0 }); return; }
     const junto = sacri.activo(), con = v?.players[i]?.b >= 0 && !junto, y0 = junto ? 0 : o.y + (con ? (v.players[i].aire ? 2.65 : 2.35) : 1.55) * f; cam.set(o.x, junto ? -0.05 : y0, o.z + (junto ? 0.6 : 0)).project(camera); const x = ((cam.x + 1) / 2) * W, y = ((1 - cam.y) / 2) * H, a = g.offsetWidth, h = g.offsetHeight, l = yo && tras() && !junto ? Math.hypot(o.x - yo.x, o.z - yo.z) : 0;
-    if (cam.z > 1 || x < -a / 2 || x > W + a / 2 || y < -10 || y > H + 20 || l > 26 || (tras() && !junto && i !== me() && tapa(o.x, o.y + 1.2, o.z))) { g.hidden = true; return; } lista.push({ g, x: clamp(x, a / 2 + 4, W - a / 2 - 4), y: junto ? y : y - h, w: a, h, orden: i === me() ? 0 : 1 });
+    if (cam.z > 1 || x < -a / 2 || x > W + a / 2 || y < -10 || y > H + 20 || l > 26 || (tras() && !junto && i !== quien() && tapa(o.x, o.y + 1.2, o.z))) { g.hidden = true; return; } lista.push({ g, x: clamp(x, a / 2 + 4, W - a / 2 - 4), y: junto ? y : y - h, w: a, h, orden: i === quien() ? 0 : 1 });
   });
   lista.sort((a, b) => a.orden - b.orden || b.y - a.y).forEach((q) => {
     const choca = () => puestos.find((o) => Math.abs(o.x - q.x) < (o.w + q.w) / 2 + 4 && q.y < o.y + o.h + 3 && o.y < q.y + q.h + 3); if (!q.podio) { for (let n = 0; n < 8; n++) { const o = choca(); if (!o) break; q.y = o.y - q.h - 4; } const tope = techo(q.x, q.w); if (q.y < tope) { q.y = tope; for (let n = 0; n < 8; n++) { const o = choca(); if (!o) break; q.y = o.y + o.h + 4; } } }
@@ -386,7 +393,7 @@ function script(v, t) {
     if (al("ya", e, 0, 1200)) { big(T("¡A volar!", "Take flight!"), 1); audio.efecto("ya"); } const modo = left <= 20 || v.duelo ? "casi" : "juego"; if (musica !== modo) { audio.ponte((musica = modo)); if (modo === "casi" && !v.duelo && vivo) { big(T("¡20 segundos!", "20 seconds!"), 1.3); audio.efecto("alarma"); } }
     if (left <= 5 && left > 0 && left !== relojes) { relojes = left; audio.efecto("tic", left <= 3 ? 2 : 1); } if (v.duelo && al("duelo", 1, 0, 9e9)) { big(T("¡Empate!", "It's a tie!"), 1.4); audio.efecto("alarma"); }
     if (v.duelo) { const mio2 = v.duelo.includes(propio()); return say(T("¡Quien traiga el dorado gana!", "Bring home the golden bird to win!"), own ? (mio2 ? T("Está en la cima", "It's at the top") : T("Tú miras este desempate", "You're watching this tiebreak")) : v.duelo.map(arroba).join(" · ")); }
-    if (own && !own.in) return say(sacri.mirando() ?? T("Mirando…", "Watching…"), T("Regresas en unos segundos", "You're back in a few seconds")); if (!own) return say(META, T("El dorado vale 3", "The golden one is worth 3")); if (e > 16000 && !dorado) return say("");
+    if (own && !own.in) return say(sacri.mirando() ?? T("Mirando…", "Watching…"), T("Regresas en unos segundos", "You're back in a few seconds")); if (!own && ojo >= 0 && e > 3500) return say(arroba(ojo), lente.por === "gana" ? T("Va ganando", "In the lead") : lente.por === "empate" ? T("Van empatados", "It's tied") : ""); if (!own) return say(META, T("El dorado vale 3", "The golden one is worth 3")); if (e > 16000 && !dorado) return say("");
     if (own.b >= 0) return e < 30000 ? say(own.aire ? T("¡Vuela a tu corral!", "Glide to your pen!") : T("Llévalo a tu corral", "Bring it to your pen"), own.aire ? "" : T("Brinca de lo alto para volar", "Jump off a high place to glide")) : say(""); if (dorado) return say(T("¡Hay un dorado! Vale 3", "Golden bird out! Worth 3"), ""); return say(T("¡Agarra un pájaro!", "Grab a bird!"), META);
   }
   if (v.phase === "fin") { const w = v.gana; if (al("fin", e, 0)) { musica = ""; audio.ponte("nada"); audio.efecto("fin"); big(w < 0 ? T("¡Se acabó!", "It's over!") : w === propio() ? T("¡Ganaste!", "You won!") : T(`¡${arroba(w)} ganó!`, `${arroba(w)} wins!`), 2.2); if (w >= 0) for (let k = 0; k < 4; k++) setTimeout(() => brillos(guys[w].root.position.clone().add(V(0, 1.8, 0)), 22, CONFETI, { up: 5, spread: 2.6, size: 0.36, life: 1.3 }), k * 380); } return say(w < 0 ? T("Nadie jugó", "Nobody played") : T(`Juntó ${pajs(v.players[w].score)}`, `Got ${pajs(v.players[w].score)}`), ""); }
@@ -402,7 +409,7 @@ function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return;
   if (ensayo) { const t = now(); let w, hubo = practican(t); while (ensayo && (w = REGLAS.wakeAt(ensayo)) !== null && w <= t) { REGLAS.advance(ensayo, t); hubo = true; if (ensayo.phase !== "play") { practica(); break; } } if (hubo && ensayo) deLaSala(copia(REGLAS.view(ensayo))); }
   const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(v, t); if (v && !eco) v = cuenta(t);
-  entrada(playing() ? v : null, t); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m, v.giro) : null, [w, h] = mv ? [mv, m] : [v, t]; script(v, t); reune(room.pausedAt ? 0 : dt);
+  entrada(playing() ? v : null, t); sigue(playing() ? v : null); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m, v.giro) : null, [w, h] = mv ? [mv, m] : [v, t]; script(v, t); reune(room.pausedAt ? 0 : dt);
   if (v && !paused()) { if (!ended) { novedades(w, h, mv ? "m" : ""); gente(w, h, ms, dt, Boolean(mv)); pajaros(w, h, ms, dt); } else { guys.forEach((g) => g.update(dt)); fiesta(v, ms); } }
   else if (!v) { guys.forEach((g, i) => { const c = REGLAS.casa({ players: guys, giro: 0 }, i), l = Math.hypot(c.x, c.z), k = (l - 3.4) / l; g.root.scale.setScalar(SIZE * grande()); g.root.position.set(c.x * k, 0, c.z * k); g.root.rotation.y = Math.atan2(-c.x, -c.z); g.anima("idle"); g.update(dt); vacia(g); }); mundo.pajaros([], []); }
   anfitrion(v, t, ms, dt * (room.pausedAt ? 0.3 : 1)); frameCamera(dt, v, t); guia(v, t, ms); mundo.mueve(paused() && !sacri.activo() ? 0 : dt, ms); sacri.pinta(dt); stage.pintar(dt); vivo = true;

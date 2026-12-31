@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDndContext, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import { ArrowUp, Check, ChevronDown, Crown, DoorOpen, Eye, EyeOff, Gamepad2, Gift, Megaphone, MonitorPlay, MonitorX, Pause, Play, Plus, Shuffle, SkipForward, SlidersHorizontal, Square, Ticket, Trash2, Trophy, X, Zap } from "lucide-react";
+import { ObsCamera } from "@/components/juegos/ObsCamera";
 import { GameFrame } from "@/components/juegos/envivo/GameFrame";
 import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
@@ -399,6 +400,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             <Gamepad2 className="h-4 w-4" /> {playing && !me.ready ? "Volver a mi juego" : "Jugar aquí"}
           </StudioButton>
         ) : null}
+        {table.cam !== null ? <ObsCamera studio game={table.game} seats={table.seats} cam={table.cam} onChange={(cam) => act({ op: "obs_cam", id: table.id, cam })} /> : null}
         {hint ? <p className="text-center text-xs text-st-subtle">{hint}</p> : null}
         <div className="-mb-1.5 flex flex-wrap items-center justify-center gap-1">
           {spot ? (

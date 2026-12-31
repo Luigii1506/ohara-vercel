@@ -789,6 +789,31 @@ export const CODIGO = {
     const { gira, k } = panoleta(pon, "jugador", "#00000000"), [x, y, z] = enCabeza(0, 33, k * 1.02), at = (g) => gira(g.rotateX(-0.52).translate(x, y, z)), tubo = (r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.2, 0.075], [-0.12, -0.035], [0, -0.07], [0.12, -0.035], [0.2, 0.075]].map(([a, b]) => V(a, b, 0.045))), 26, r, 8);
     pon(at(junta([new THREE.SphereGeometry(0.135, 20, 14).scale(1, 0.95, 0.32).translate(0, 0.045, 0), new THREE.SphereGeometry(0.08, 14, 10).scale(1, 0.75, 0.4).translate(0, -0.09, 0)])), "#ffffff", 0.016); pon(at(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.037, 12, 10).scale(1, 1.1, 0.5).translate(s * 0.05, 0.06, 0.036)))), "#1a1720", 0); pon(at(tubo(0.034)), "#ffd45a", 0.012);
   },
+  // ---------- Barbanegra en Banaro: Teach y los vaqueros que suben por él ----------
+  pelo_teach(pon) { // negro, largo y chino: rizos gordos que caen por los lados y la espalda
+    const list = [casco(1.045)]; for (let r = 0; r < 5; r++) { const el = [14, -8, -28, -46, -58][r], n = [11, 12, 12, 11, 9][r]; for (let i = 0; i < n; i++) { const az = 74 - r * 1.5 + (i / (n - 1)) * (212 + r * 3) + (r % 2) * 5, [x, y, z] = enCabeza(az, el, [1.05, 1.16, 1.23, 1.24, 1.26][r]); list.push(new THREE.SphereGeometry([0.15, 0.18, 0.19, 0.18, 0.15][r] + (i % 2) * 0.018, 12, 9).translate(x, y - r * 0.02, z)); } } pon(junta(list), "#26232d", 0.028);
+  },
+  teach_sombrero(pon) { // el de capitán: negro, con la orilla de oro y su calavera
+    const t = -0.12, copa = new THREE.SphereGeometry(1, 36, 20, 0, 6.2832, 0, 1.62).scale(0.6, 0.5, 0.53).translate(0, 1.44, 0), alza = (a) => { const c = Math.cos(a), s = Math.abs(Math.sin(a)); return c > 0 ? 0.62 * c ** 1.5 + 0.02 * s : 0.42 * (-c) ** 1.4 - 0.05 * s; }, w = 1.02;
+    pon(giraX(copa, t), "#2b2a35", 0.034); pon(giraX(ala(0.5, w, 1.44, alza, 0.86), t), "#2b2a35", 0.032);
+    const orilla = Array.from({ length: 64 }, (_, i) => { const a = (i / 64) * 6.28319; return V(Math.sin(a) * w, 1.44 + alza(a), Math.cos(a) * w * 0.86); }); pon(giraX(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(orilla, true), 120, 0.036, 8, true), t), "#ffc93c", 0.014);
+    const at = (g) => giraX(g.rotateX(0.1).translate(0, 1.72, 0.83), t); pon(at(junta([new THREE.SphereGeometry(0.15, 20, 14).scale(1, 0.95, 0.45).translate(0, 0.05, 0), new THREE.CapsuleGeometry(0.06, 0.06, 5, 10).rotateZ(Math.PI / 2).scale(1, 1, 0.6).translate(0, -0.08, 0.01), ...[-1, 1].map((s) => new THREE.CapsuleGeometry(0.03, 0.46, 5, 8).rotateZ(s * 1.02).translate(0, -0.02, -0.05)), ...[-1, 1].flatMap((s) => [-1, 1].map((q) => new THREE.SphereGeometry(0.046, 9, 7).translate(s * 0.235, -0.02 + q * 0.16, -0.05)))])), "#fff6e6", 0.014); pon(at(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.042, 12, 9).scale(1, 1.1, 0.5).translate(s * 0.055, 0.055, 0.062)))), "#1a1720", 0);
+  },
+  teach_barba(pon) { // negra y mal cortada, de oreja a oreja, con su bigotito
+    const list = []; for (const [az, el, to, k, r] of [[72, -4, -30, 1.12, 0.12], [66, -22, -46, 1.15, 0.14], [54, -36, -60, 1.18, 0.15], [40, -46, -70, 1.2, 0.15], [24, -52, -78, 1.23, 0.15]]) for (const s of [-1, 1]) list.push(mechon(enCabeza(s * az, el, 0.96), enCabeza(s * az, (el + to) / 2, 1.1), enCabeza(s * (az + 5), to, k), r, 0.55)); list.push(mechon(enCabeza(0, -54, 0.96), enCabeza(0, -66, 1.14), enCabeza(0, -84, 1.3), 0.16, 0.6)); pon(junta(list), "#26232d", 0.024);
+    pon(junta([-1, 1].map((s) => mechon(enCabeza(s * 3, -13, 1.0), enCabeza(s * 13, -13, 1.07), enCabeza(s * 27, -7, 1.04), 0.04, 0.7))), "#26232d", 0.012);
+  },
+  teach_cuello(pon) { // el cuello del abrigo con sus charreteras, y los collares de perlas
+    CODIGO.barba_cuello((g, c, l) => pon(g, c === "#ffffff" ? "#34333f" : c, l)); const p = (n, r, y, cae, z, k) => Array.from({ length: n }, (_, i) => { const a = -1.5 + (i / (n - 1)) * 3; return new THREE.SphereGeometry(k, 10, 8).translate(Math.sin(a) * r, y - Math.cos(a) ** 2 * cae, Math.cos(a) * r * 0.86 + z); }); pon(junta([...p(13, 0.33, 0.53, 0.12, 0.05, 0.05), ...p(15, 0.38, 0.5, 0.24, 0.06, 0.05)]), "#fff3dc", 0.012);
+  },
+  vaquero_sombrero(pon) { // texano, del color de quien juega, con su cinta y una estrella
+    const t = -0.1, copa = new THREE.SphereGeometry(1, 36, 24, 0, 6.29, 0, 1.72), p = copa.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hoyo = Math.max(0, y - 0.55) * Math.exp(-x * x * 9) * 0.6; p.setXYZ(i, x * 0.58 * (1 - Math.max(0, y) * 0.14), 1.44 + y * 0.56 - hoyo, z * 0.55); } copa.computeVertexNormals();
+    pon(giraX(copa, t), "jugador", 0.034); pon(giraX(ala(0.5, 1.0, 1.44, (a) => 0.4 * Math.sin(a) ** 2 - 0.06 * Math.cos(a), 0.94), t), "jugador", 0.03); pon(giraX(new THREE.CylinderGeometry(0.575, 0.605, 0.12, 44, 1, true).scale(1, 1, 0.945).translate(0, 1.545, 0), t), "#fff6e6", 0.014);
+    const f = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i / 10) * 6.28319, r = i % 2 ? 0.058 : 0.135; i ? f.lineTo(Math.cos(a) * r, Math.sin(a) * r) : f.moveTo(Math.cos(a) * r, Math.sin(a) * r); } pon(giraX(new THREE.ExtrudeGeometry(f, { depth: 0.035, bevelEnabled: false }).rotateX(-0.12).translate(0, 1.6, 0.585), t), "#ffc93c", 0.014);
+  },
+  vaquero_paliacate(pon) { // el paliacate en triángulo
+    pon(new THREE.TorusGeometry(0.3, 0.07, 10, 30).rotateX(Math.PI / 2).translate(0, 0.54, 0.02), "jugador", 0.018); pon(new THREE.ConeGeometry(0.27, 0.36, 4).scale(1, 1, 0.3).rotateX(Math.PI).rotateX(-0.42).translate(0, 0.37, 0.36).toNonIndexed(), "jugador", 0.018); pon(junta([[0, 0.42, 0.425], [-0.09, 0.47, 0.375], [0.09, 0.47, 0.375], [0, 0.31, 0.44]].map(([x, y, z]) => new THREE.SphereGeometry(0.024, 8, 6).translate(x, y, z))), "#ffffff", 0);
+  },
   // ---------- Las manos de Buggy: los payasos de su tripulación ----------
   payaso_gorro(pon) { // de tres picos con cascabeles, del color de quien juega: se le ve desde arriba y desde cualquier lado (con dos picos, de lado parecía de duende)
     const t = -0.24, k = 1.075, a = 1.3, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), y = HEAD[1] + Math.cos(a) * 0.54 * k, r = Math.sin(a) * k, picos = [], bolas = [], olan = [];

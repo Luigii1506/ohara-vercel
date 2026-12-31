@@ -352,6 +352,24 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Con dos Kizarus,</b> uno queda de cada lado: comparten los rayos, recargan juntos y a salvo de los dos solo se está pegado al refugio. Se juega así desde 4 personas. <b className="font-semibold text-st-text">El primero que cruza gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da la luz, esperas 3 segundos y vuelves a empezar. A media ronda sube el agua por atrás, así nadie se queda escondido. Cada ronda trae menos refugios y la luz cae más rápido. <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que pase gana. <b className="font-semibold text-st-text">Kizaru no compite:</b> no se le puede golpear ni gana, siempre va al final de la tabla.
                   </p>
                 </>
+              ) : game === "banaro" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("banaro", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, banaro: { ...settings.options.banaro, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {lado}
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Uno es Barbanegra y los demás, de 1 a 8, suben corriendo hacia él. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Barbanegra se tragó el pueblo de Banaro y lo avienta cuesta abajo: arrastra el dedo para apuntar y al soltar lo tira. Escoge entre barril (gasta 1, va rápido y se brinca) y casa (gasta 3, es ancha y no se brinca). Los demás corren y brincan; de una casa se salvan rodeándola o metidos en un hoyo. En el piso se ve por dónde va a pasar cada cosa. Cuando se le acaba el pueblo tiene que volver a tragar, y ahí es cuando conviene subir.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">El primero que llega arriba gana 3 puntos, el segundo 2 y el tercero 1;</b> ahí se acaba la ronda, y los demás no ganan nada. Si corren tres o menos hay menos lugares, para que siempre alguien se quede fuera. Si te da algo, ruedas un tramo cuesta abajo y sigues: nadie queda eliminado. A media ronda sube la oscuridad por atrás, así nadie se queda escondido. Cada ronda trae menos hoyos y todo baja más rápido. <b className="font-semibold text-st-text">Gana quien junte más puntos;</b> si hay empate, sigue un desempate solo entre esas personas y el primero que llegue gana. <b className="font-semibold text-st-text">Barbanegra no compite:</b> siempre va al final de la tabla, con a cuántos tumbó.
+                  </p>
+                </>
               ) : game === "libro" ? (
                 <>
                   {start}

@@ -2043,7 +2043,7 @@ las 10 páginas sueltas en /admin eran confusas.
 - **Control único de OBS (`components/studio/ObsLayersPopover.tsx`)**: botón «En OBS» en `/studio/en-vivo` centraliza todas las capas que salen en OBS (carta en pantalla, la fila de compras y la de fichas (cada una `Oculta/Mini/Lista/Avatares/Carrusel` + lado + tablero completo), contadores, encuesta activa y juegos).
   **Precio de la carta: Market | Median** (dueño 2026-12-22; `lib/live-overlay/price.ts`): vale para Live Desk → Cartas, el escáner (pedal, «Mostrar», ¡HIT!) y su etiqueta. Se guarda en el navegador (`localStorage["ohara-overlay-price"]`, Median por defecto; las pestañas se enteran al instante). La carta lleva `marketPrice` y `medianPrice` y `price` = el elegido (si falta, el otro); cambiarlo con una carta en pantalla la vuelve a mandar (las del pedal con `hideAt` no). Productos sellados: solo Market.
 - **En vivo en una pantalla** (`components/studio/StudioLiveClient.tsx`):
-  - En escritorio la mesa de control (`LiveDeskClient embedded`) va al centro con 5 pestañas limpias: **Cartas** (carga directa ordenada como `/card-list` + selector de set + filtros), **Encuestas** (compositor rápido + chips 1-clic + historial plegable), **Contadores**, **Juegos** (`Duelo 1vs1` y `Break de colores`) y **Efectos** (efectos en pantalla, sonidos rápidos y clips propios).
+  - En escritorio la mesa de control (`LiveDeskClient embedded`) va al centro con 6 pestañas limpias: **Cartas** (carga directa ordenada como `/card-list` + selector de set + filtros), **Encuestas** (compositor rápido + chips 1-clic + historial plegable), **Contadores**, **Juegos** (`Duelo 1vs1` y `Break de colores`) **Efectos** (efectos en pantalla, sonidos rápidos y clips propios) y **Chat en pantalla** (todo lo de los comentarios que salen en OBS).
   - Al lado van **Despacho y Sala, las dos a la vez** (dueño 2026-12-29: «las dos columnas visibles… aunque la otra zona se haga más pequeña»), del mismo ancho: Despacho (`LiveQueueRail` en `LiveStreamClient.tsx`: la fila de
     compras, con el chat bajo demanda desde «Chat») y Sala (`SalaPanel`: mesas y juegos, ver La Sala). Cada una se oculta por su cuenta y regresa con su botón en la barra de la mesa de control
     (`localStorage["ohara-studio-live-hidden"]`); si una está oculta, la otra enseña una tira con lo importante de ella.
@@ -2313,8 +2313,10 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   sticker con fundido + zoom lento, barrita de progreso y etiqueta «@usuario». Acciones `gallery_visible|settings|items|show`.
 - **Chat en pantalla (Palmstreet + TikTok)** (dueño 2026-12-24: transmite en las dos a la vez y quiere que las dos audiencias se
   lean; eligió esto en vez de cuentas bot; `lib/live-overlay/unifiedChat.ts` puro + `unifiedChatServer.ts`; panel
-  `components/live-overlay/ChatOverlayPanel.tsx` en Live Desk → Efectos y fila «Chat en pantalla» de «En OBS»; overlay
-  `scenes/UnifiedChat.tsx`). Comentarios de las dos plataformas en una columna, cada uno con su foto + ícono (palmera lima /
+  `components/live-overlay/ChatOverlayPanel.tsx`; overlay `scenes/UnifiedChat.tsx`). **Tiene su propia pestaña «Chat en pantalla»** en En vivo
+  (dueño 2026-12-30: «necesito una sección de esto»; antes iba al final de Efectos): Posición · Letra · Comentarios · De TikTok a Palmstreet, con la
+  vista previa siempre a un lado. En «En OBS» su renglón trae «Ajustes», que la abre (`openChatPanel`). Si se sale de la zona segura avisa y «Meter a la
+  zona segura» lo acomoda (`chatIntoSafeZone`). Comentarios de las dos plataformas en una columna, cada uno con su foto + ícono (palmera lima /
   nota de TikTok). Ajustes = escena `chat` de `scenes` (como ruleta/carrusel; `clear_scenes` solo la oculta): esquina +
   separación (se ARRASTRA en la vista previa o con las flechas; al soltar queda en la esquina del cuadrante de su centro,
   `placeChatBox`; dueño 2026-12-24), ancho, cuántos (2–8), cuánto duran (15/30/60 s o siempre, con la hora del servidor),

@@ -1,5 +1,5 @@
 /**
- * Chat unificado en pantalla (Live Desk → Efectos; dueño 2026-12-24: «transmito en Palmstreet y TikTok a la vez y
+ * Chat unificado en pantalla (Live Desk → Chat en pantalla; dueño 2026-12-24: «transmito en Palmstreet y TikTok a la vez y
  * quiero que las dos plataformas se lean»). El MISMO video va a las dos, así que los comentarios de Palmstreet y de
  * TikTok salen juntos en el overlay, cada uno con el ícono de su plataforma: la gente de TikTok lee a la de Palmstreet
  * y al revés. Sin cuentas bot.
@@ -235,4 +235,23 @@ export function placeChatBox(
     offsetX: Math.round(Math.min(CHAT_OFFSET_X_MAX, Math.max(0, offsetX))),
     offsetY: Math.round(Math.min(CHAT_OFFSET_Y_MAX, Math.max(0, offsetY))),
   };
+}
+
+/**
+ * El cambio que mete la columna a la zona segura de Palmstreet (lo que la app no tapa con sus botones): en la misma
+ * esquina, lo más cerca de donde está. null = ya está adentro. El alto no cuenta: depende de cuántos comentarios haya.
+ */
+export function chatIntoSafeZone(
+  settings: Pick<ChatSettings, "corner" | "offsetX" | "offsetY" | "width">,
+  zone: { left: number; top: number; width: number; height: number },
+  canvas: { width: number; height: number }
+): Pick<ChatSettings, "offsetX" | "offsetY" | "width"> | null {
+  const { anchor, left } = chatBox(settings);
+  const side = left !== undefined ? zone.left : canvas.width - zone.left - zone.width;
+  const edge = anchor === "top" ? zone.top : canvas.height - zone.top - zone.height;
+  const width = Math.min(settings.width, zone.width);
+  const offsetX = Math.min(Math.max(settings.offsetX, side), side + zone.width - width);
+  const offsetY = settings.offsetY < edge || settings.offsetY >= edge + zone.height ? edge : settings.offsetY;
+  const same = width === settings.width && offsetX === settings.offsetX && offsetY === settings.offsetY;
+  return same ? null : { offsetX, offsetY, width };
 }

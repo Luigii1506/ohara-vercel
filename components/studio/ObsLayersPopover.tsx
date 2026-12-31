@@ -14,6 +14,7 @@ import {
   PanelLeft,
   PanelRight,
   PanelTop,
+  SlidersHorizontal,
   Swords,
   Tag,
   Ticket,
@@ -23,6 +24,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
+import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioButton, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
 import type { LiveOverlayCard } from "@/lib/live-overlay/types";
@@ -139,6 +141,7 @@ function SwitchRow({
   checked,
   disabled,
   onToggle,
+  onSettings,
 }: {
   icon: typeof Hash;
   label: string;
@@ -146,6 +149,8 @@ function SwitchRow({
   checked: boolean;
   disabled?: boolean;
   onToggle: () => void;
+  /** Tiene su propia sección: botón «Ajustes» que lleva a ella. */
+  onSettings?: () => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
@@ -156,10 +161,16 @@ function SwitchRow({
           {sub ? <span className="truncate text-[11px] text-st-subtle">{sub}</span> : null}
         </div>
       </div>
+      {onSettings ? (
+        <StudioButton variant="secondary" size="xs" className="ml-auto" onClick={onSettings} aria-label={`Ajustes de ${label}`}>
+          <SlidersHorizontal className="h-3 w-3" /> Ajustes
+        </StudioButton>
+      ) : null}
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={label}
         disabled={disabled}
         onClick={onToggle}
         className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-45 ${
@@ -192,6 +203,7 @@ export default function ObsLayersPopover({
   onToggleWordGame,
   chatOnScreen = false,
   onToggleChat,
+  onChatSettings,
   chests,
   onToggleChests,
   gameNotice = false,
@@ -222,9 +234,11 @@ export default function ObsLayersPopover({
   onToggleColorBreak: () => void;
   wordGameActive?: boolean;
   onToggleWordGame?: () => void;
-  /** Chat de Palmstreet + TikTok en pantalla (Efectos → Chat en pantalla). */
+  /** Chat de Palmstreet + TikTok en pantalla. */
   chatOnScreen?: boolean;
   onToggleChat?: () => void;
+  /** Abre su sección: pestaña «Chat en pantalla» de la mesa de control. */
+  onChatSettings?: () => void;
   /** Juegos de Ohara chan: salen solas al jugar, y de quién es la que se ve ahora. */
   chests?: { follow: boolean; on: boolean };
   onToggleChests?: () => void;
@@ -247,6 +261,7 @@ export default function ObsLayersPopover({
   overlayUrl?: string | null;
   actionLoading: string | null;
 }) {
+  const [open, setOpen] = useState(false);
   const queueView = queue?.view ?? "off";
   const fichasView = queue?.fichas?.view ?? "off";
   const isOn = (until?: string | null) => Boolean(until && Date.parse(until) > Date.now());
@@ -276,7 +291,7 @@ export default function ObsLayersPopover({
   const queueBusy = Boolean(streamBusy?.startsWith("queue"));
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -406,10 +421,18 @@ export default function ObsLayersPopover({
             <SwitchRow
               icon={MessagesSquare}
               label="Chat en pantalla"
-              sub={chatOnScreen ? "Palmstreet + TikTok en OBS" : "Oculto · ajustes en Efectos"}
+              sub={chatOnScreen ? "Palmstreet + TikTok" : "Oculto"}
               checked={chatOnScreen}
               disabled={actionLoading === "chat-visible"}
               onToggle={onToggleChat}
+              onSettings={
+                onChatSettings
+                  ? () => {
+                      setOpen(false);
+                      onChatSettings();
+                    }
+                  : undefined
+              }
             />
           ) : null}
 

@@ -57,6 +57,7 @@ import {
   Hash,
   Layers,
   Loader2,
+  MessagesSquare,
   Minus,
   Package,
   Plus,
@@ -363,7 +364,7 @@ const MODE_PRESETS: { label: string; emoji: string; accent: string }[] = [
 // Una sola definición de las secciones para desktop (pestañas arriba), móvil
 // (barra inferior) y los encabezados de cada sección.
 
-type DeskTab = "cards" | "polls" | "counters" | "games" | "scenes" | "orders";
+type DeskTab = "cards" | "polls" | "counters" | "games" | "scenes" | "chat" | "orders";
 type GameTab = "duel" | "color_break" | "word" | "roulette";
 
 const DESK_TABS: {
@@ -409,6 +410,13 @@ const DESK_TABS: {
     description: "Confeti, efectos en pantalla y clips de audio/video.",
   },
   {
+    key: "chat",
+    label: "Chat en pantalla",
+    short: "Chat",
+    icon: MessagesSquare,
+    description: "Los comentarios de Palmstreet y TikTok en el overlay: posición, letra y cuáles salen.",
+  },
+  {
     key: "orders",
     label: "Órdenes",
     short: "Órdenes",
@@ -417,7 +425,7 @@ const DESK_TABS: {
   },
 ];
 
-type MobileTab = "cards" | "polls" | "counters" | "games" | "scenes" | "orders";
+type MobileTab = DeskTab;
 
 const deskTab = (key: DeskTab) => DESK_TABS.find((tab) => tab.key === key)!;
 
@@ -427,6 +435,7 @@ const MOBILE_TABS: { key: MobileTab; tab: (typeof DESK_TABS)[number] }[] = [
   { key: "counters", tab: deskTab("counters") },
   { key: "games", tab: deskTab("games") },
   { key: "scenes", tab: deskTab("scenes") },
+  { key: "chat", tab: deskTab("chat") },
   { key: "orders", tab: deskTab("orders") },
 ];
 
@@ -558,7 +567,7 @@ export default function LiveDeskClient({
   // Tablet (Stream Deck): drawer inferior para buscar carta, banner, escenas o
   // bracket.
   const [tabletDrawer, setTabletDrawer] = useState<
-    null | "search" | "banner" | "scenes" | "orders" | "bracket" | "battle"
+    null | "search" | "banner" | "scenes" | "chat" | "orders" | "bracket" | "battle"
   >(null);
   // Formulario del bracket de torneo.
   const [bracketForm, setBracketForm] = useState<LiveOverlayBracket>(
@@ -1452,16 +1461,21 @@ export default function LiveDeskClient({
           </div>
         ) : null}
       </section>
-      {/* Chat de Palmstreet + TikTok en pantalla (todo el ancho) */}
-      <div className="col-span-full min-w-0">
-        <ChatOverlayPanel scenes={state.scenes} feed={state.chatFeed} runAction={runAction} actionLoading={actionLoading} />
-      </div>
       {/* Carrusel de fotos con @usuario en una esquina (todo el ancho) */}
       <div className="col-span-full min-w-0">
         <GalleryPanel scenes={state.scenes} runAction={runAction} actionLoading={actionLoading} />
       </div>
     </div>
   );
+
+  // Chat de Palmstreet + TikTok en pantalla: su propia pestaña (dueño 2026-12-30: no lo encontraba dentro de Efectos).
+  const chatPanel = <ChatOverlayPanel scenes={state.scenes} feed={state.chatFeed} runAction={runAction} actionLoading={actionLoading} />;
+  const openChatPanel = () => {
+    setDesktopTab("chat");
+    setMobileTab("chat");
+    // Solo en tablet (md a xl) las secciones son cajones.
+    if (window.matchMedia("(min-width: 768px) and (max-width: 1279.98px)").matches) setTabletDrawer("chat");
+  };
 
   // ---- Bracket de torneo ----
   const setR1 = (i: number, v: string) =>
@@ -2672,6 +2686,7 @@ export default function LiveDeskClient({
       onToggleWordGame={() => void runAction({ action: "word_active", active: !state.wordGame?.active }, "word-active")}
       chatOnScreen={chatOnScreen}
       onToggleChat={() => void runAction({ action: "chat_visible", visible: !chatOnScreen }, "chat-visible")}
+      onChatSettings={openChatPanel}
       chests={{ follow: chestsOnAir.follow, on: chestsOn }}
       onToggleChests={() => void runAction({ action: "chests_auto", auto: !(chestsOnAir.follow || chestsOn) }, "chests-auto")}
       gameNotice={gameNotice}
@@ -2736,6 +2751,7 @@ export default function LiveDeskClient({
               const showPollLive = tab.key === "polls" && activePollVotes !== null;
               const showGameLive = tab.key === "games" && anyGameLive;
               const showCountersLive = tab.key === "counters" && countersLive;
+              const showChatLive = tab.key === "chat" && chatOnScreen;
 
               return (
                 <button
@@ -2765,6 +2781,7 @@ export default function LiveDeskClient({
                   {showCountersLive ? (
                     <span className="h-1.5 w-1.5 rounded-full bg-st-ok-dot" title="Contadores visibles en OBS" />
                   ) : null}
+                  {showChatLive ? <span className="h-1.5 w-1.5 rounded-full bg-st-ok-dot" title="Chat visible en OBS" /> : null}
                   <span
                     className={`absolute inset-x-2 bottom-0 h-0.5 rounded-full transition-colors ${
                       active ? "bg-st-primary" : "bg-transparent"
@@ -2944,6 +2961,8 @@ export default function LiveDeskClient({
               </div>
             ) : desktopTab === "scenes" ? (
               scenesPanel
+            ) : desktopTab === "chat" ? (
+              chatPanel
             ) : (
               <div className="flex flex-col gap-4">
                 {sandbox ? <SandboxPanel overlayToken={overlayToken} onChanged={() => loadState().catch(() => {})} /> : null}
@@ -3048,6 +3067,14 @@ export default function LiveDeskClient({
                 emoji: "🎬",
                 label: "Escenas",
                 onClick: () => setTabletDrawer("scenes"),
+                disabled: false,
+                tone: "slate" as const,
+              },
+              {
+                key: "chat",
+                emoji: "💬",
+                label: "Chat en pantalla",
+                onClick: () => setTabletDrawer("chat"),
                 disabled: false,
                 tone: "slate" as const,
               },
@@ -3176,6 +3203,11 @@ export default function LiveDeskClient({
                   <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     {scenesPanel}
                   </div>
+                </div>
+              ) : tabletDrawer === "chat" ? (
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
+                  {drawerHeader("Chat en pantalla")}
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{chatPanel}</div>
                 </div>
               ) : tabletDrawer === "bracket" ? (
                 <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -3450,6 +3482,8 @@ export default function LiveDeskClient({
               </StudioButton>
             ) : null}
           </div>
+        ) : mobileTab === "chat" ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">{chatPanel}</div>
         ) : mobileTab === "orders" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             <LiveOrdersPanel />
@@ -3467,7 +3501,8 @@ export default function LiveDeskClient({
         <nav
           role="tablist"
           aria-label="Secciones del Live Desk"
-          className={`grid shrink-0 ${mobileTabs.length === 6 ? "grid-cols-6" : "grid-cols-5"} border-t border-st-border bg-st-surface px-1 pb-[env(safe-area-inset-bottom)]`}
+          className="grid shrink-0 border-t border-st-border bg-st-surface px-1 pb-[env(safe-area-inset-bottom)]"
+          style={{ gridTemplateColumns: `repeat(${mobileTabs.length}, minmax(0, 1fr))` }}
         >
           {mobileTabs.map(({ key, tab }) => {
             const Icon = tab.icon;

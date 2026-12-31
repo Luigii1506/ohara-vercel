@@ -354,7 +354,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   futbol: {
     name: { es: "Futbol pirata", en: "Pirate Football" },
-    hint: { es: "Luffy contra Buggy, en una cancha con paredes: el balón nunca sale. Un toque es pase, mantener y soltar es tirazo, y sin el balón te barres para quitarlo. Gana quien meta más goles.", en: "Luffy vs. Buggy on a walled pitch: the ball never goes out. Tap to pass, hold and release for a power shot, and slide to steal the ball. Most goals wins." },
+    hint: { es: "Luffy contra Buggy, en una cancha con paredes: el balón nunca sale. Tres botones de un toque: pase, tiro y burlar; y sin el balón, pídela, quítalo o pega un pique. Gana quien meta más goles.", en: "Luffy vs. Buggy on a walled pitch: the ball never goes out. Three one-tap buttons: pass, shoot and trick; without the ball, call for it, steal it or dash. Most goals wins." },
     goal: { es: "Van de 1 contra 1 hasta 4 contra 4, y Koby cuida las dos porterías. Si acaba empatado, el siguiente gol gana.", en: "From 1 vs. 1 up to 4 vs. 4, with Koby guarding both goals. If it ends in a tie, the next goal wins." },
     cover: "/juegos/futbol/portada.webp",
     score: (n) => ({ es: `${n} ${n === 1 ? "gol" : "goles"}`, en: `${n} ${n === 1 ? "goal" : "goals"}` }),
@@ -708,7 +708,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
   ],
   futbol: [
     { value: 1, label: "Fácil", hint: "Corren despacio, las porterías son grandes y Koby se distrae: caen muchos goles." },
-    { value: 2, label: "Normal", hint: "Koby cuida bien. Para meter gol hay que pasarla, tirar de cerca o engañarlo con la mirada." },
+    { value: 2, label: "Normal", hint: "Koby ataja lo de lejos. Para meter gol hay que acercarse, pasarla o engañarlo: ver para un lado y tirar al otro." },
     { value: 3, label: "Difícil", hint: "Todo va más rápido, la portería es más chica y a Koby casi no se le engaña." },
     { value: 4, label: "Extremo", hint: "Rapidísimo y Koby está en su mejor día. Cada gol cuesta." },
   ],

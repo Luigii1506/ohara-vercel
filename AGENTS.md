@@ -1260,22 +1260,26 @@ Baratie, los cuatro van de cocineros y **Ohara chan de Sanji** es el anfitrión.
 ### ⚽ Futbol pirata (`futbol`)
 
 **De 1 contra 1 a 4 contra 4**, mesa de 2 a 8 en vivo (dueño 2026-12-31, de `docs/juegos-ideas-6.md`: juegos «competitivos, que el ser bueno se recompense ganando»; la base es *HaxBall* y el corto de One Piece *Dream Soccer King*). La final de la Copa
-Grand Line, en una playa: los **Piratas de Luffy** (rojo) contra los **Piratas de Buggy** (azul). **Ohara chan de Koby** cuida las dos porterías y **Ohara chan de Helmeppo** pita desde su torre. Entrada de 16.8 s con una jugada de muestra (se la
-quitan de una barrida, la recupera y mete gol de tirazo).
+Grand Line, en una playa: los **Piratas de Luffy** (rojo) contra los **Piratas de Buggy** (azul). **Ohara chan de Koby** cuida las dos porterías y **Ohara chan de Helmeppo** pita desde su torre. Entrada de 15.8 s con una jugada de muestra (uno se
+barre y lo burlan, pase al compañero y gol de primera).
 
-- **Palanca y un solo botón** (también WASD/flechas y Espacio). **Con el balón**: un toque = pase; MANTENER y soltar = tirazo (cargando corres menos). **Sin el balón** = barrida: si alcanzas el balón es tuyo y el otro se tropieza; si fallas, te
-  quedas tirado `FALLA` 420 ms. El botón cambia de color y de nombre. Nada de poderes, a propósito.
-- **El balón nunca sale**: rebota en las paredes. Un tirazo que le pega a alguien rebota (`DURO`); lo demás es de quien lo toque. Tu puntería se acomoda sola hacia un compañero o al poste si ya casi le apuntabas (`afina`, solo cambia lo que manda tu teléfono).
-- **Koby no es de nadie: es pura cuenta**, igual en las dos porterías. Se va hacia donde ve quien está cargando: ver para un lado y soltar al otro lo engaña. En un gol de oro muy largo (`CANSA` 25 s) se cansa y se va.
-- Gana quien tenga más goles al acabarse el tiempo; empatados, **gol de oro**: el siguiente gana. **El marcador ES el resultado.** En el podio sale ⚽ el goleador y quién quitó más balones (no dan nada).
+- **Palanca y tres botones, todo de UN toque, que cambian según tengas el balón** (como EA FC Mobile, Mini Football y Mario Strikers). Dueño 2026-12-31, al probar la primera versión (un solo botón: tocar = pase, mantener = tirazo): «no me sentí jugando con la
+  movilidad… se me queda cargando… no sé cómo hacer pases… no hay forma de burlar». **Nunca volver a un tiro que se carga.** También WASD + J K L, o flechas + Z X C; Espacio y Enter = el rojo.
+  - **Con el balón**: **Pase** = se va solo con el compañero marcado (aro azul y puntitos; la palanca escoge a cuál, `receptor`; el pase lo va siguiendo un poco, `SIGUE_A`) · **Tiro** = sale al instante y siempre va al marco; la palanca escoge el lado (`blanco`, la dianita
+    amarilla) · **Burlar** = giro y jalón de `BURLA` 270 ms: nadie te lo quita, pasas a través, y si alguien se barrió se va de largo (`BURLADO`) y tú corres más (`LIBRE`). Uno cada `DESCANSA` 1.7 s: quien se espera a que lo gastes, te lo quita.
+  - **Sin el balón**: **Pídela** (la computadora de tu equipo te la pasa; a una persona le sale «¡Aquí!») · **Quitar** = barrida que se acomoda sola hacia el balón; si fallas te quedas tirado `FALLA` 420 ms · **Pique** = el mismo jalón. En 1 contra 1 no sale el azul.
+  - **De primera**: si aprietas Tiro o Pase mientras el pase viene en camino, sale en cuanto te llega (el tiro va más fuerte). Y apretar Quitar justo cuando ya lo ganaste no lo tira sin querer.
+  - Se arranca y se frena en ~0.1 s (`JALA`): se siente el peso. Sin poderes ni nada al azar, a propósito.
+- **El balón nunca sale**: rebota en las paredes. Un tiro que le pega a alguien rebota (`DURO`); lo demás es de quien lo toque.
+- **Koby no es de nadie: es pura cuenta**, igual en las dos porterías. Ataja casi todo lo de lejos; de cerca se va hacia donde ve quien trae el balón: ver para un lado y tirar al otro lo engaña. En un gol de oro muy largo (`CANSA` 25 s) se cansa y se va.
+- Gana quien tenga más goles al acabarse el tiempo; empatados, **gol de oro**: el siguiente gana. **El marcador ES el resultado.** En el podio sale ⚽ el goleador y quién burló más o quitó más balones (no dan nada).
 - **Equipos** (`reparte`; `teamsOf` en `lib/chests/teams.ts`): los lugares se van turnando, rojo y azul, para que siempre queden parejos; si alguien no llegó, se pasa el último. **«Cambiar equipos»** (`mixText`) los arma de otra forma. Con número impar completa una
   «Computadora» (va al final de `players`, `compu`; no sale en `places`), que también juega por quien no toca nada en `AUSENTE` 8 s. La cancha crece con cuántos van por equipo (`CANCHA`).
 - **Tu equipo siempre ataca hacia la derecha** (pantalla ancha) o hacia arriba (parada): la cámara y la palanca se voltean juntas (`giroDe`). OBS y quien mira ven la cancha completa, a lo alto.
-- **Lo difícil: el balón es de todos.** Nadie manda su posición ni si lo tocó: el teléfono manda `{ q, t, d, g, a }` (número, hora, rumbo, 1 = apretó / 2 = soltó / 3 = toque, hacia dónde) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono
-  (pasitos de `PASO` 25 ms, `GRACIA` 160 ms). Lo tuyo se ve al instante; un robo o una atajada se anuncian cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms, y un gol, 400. Medido con internet lento: el balón va a ~20 cm del de la sala y se deshace ~1 de cada 100 cosas
-  anunciadas. El azar (`rng`) NUNCA sale en `view`.
+- **Lo difícil: el balón es de todos.** Nadie manda su posición ni si lo tocó: el teléfono manda `{ q, t, d, g, j }` (número, hora, rumbo, 1 = tiro o quitar / 2 = pase o pídela / 3 = burlar o pique, a quién se la pasa) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono
+  (pasitos de `PASO` 25 ms, `GRACIA` 160 ms). Lo tuyo se ve al instante; un robo, una burla o una atajada se anuncian cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms, y un gol, 400. Medido con internet lento: el balón va a ~15 cm del de la sala y casi nada de lo anunciado se deshace (< 1 %). El azar (`rng`) NUNCA sale en `view`.
 - Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido corren, qué tan bueno es Koby y el ancho de la portería), **cuánto dura** (`options.futbol.dura` 60 · 120 · 180 s, por defecto 120; `MesaOwn.dura`) y «¿Cómo se ve?» (`lado`: acostado en el teléfono, prendido).
-  Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze** (es de equipos). ~2:45 en total a 2 minutos; 2 a 3 goles con computadoras.
+  Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze** (es de equipos). ~3 minutos en total a 2 minutos; en Normal, de 8 a 11 goles con computadoras (medido: no mover a Koby ni las porterías sin volver a simular).
 - `futbol-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-futbol.mjs [partidas] [--sim]`) · `futbol.js` = control, balón, gente, Koby, cámaras, podio · `mundo.js` = playa, gradas, cancha, porterías con red, balón, todo en código · `futbol-bot.js` (piensa con `piensa` de las reglas) ·
   `futbol-audio.js`. Trajes `koby`, `helmeppo`, `crack` y `crack_payaso` en `motor/ropa.js`. Se practica solo mientras llegan los demás, aunque haya una sola persona en la mesa.
 - Probar: `/juegos/futbol/index.html#prueba=1&d=2&dura=120` (`&a=@uno,@dos,…` = de 1 a 8 nombres, `&yo=2` = vas con Buggy, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).

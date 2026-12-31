@@ -8,6 +8,7 @@ import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
 import { FICHA_SOURCES, givesBerries, isPlayingNow, levelOf, normalizeCode, type ChestSource, type PrizeCard } from "@/lib/chests/rules";
 import { soloDone } from "@/lib/chests/sala";
 import { canStart, liveOfPlay, optionsOfPlay } from "@/lib/chests/tables";
+import { trajesOf } from "@/lib/chests/trajes";
 
 /**
  * «El expreso del tesoro» (dueño 2026-12-25): el tren por tres vías que junta berries, con una ruta difícil hacia una carta
@@ -70,6 +71,8 @@ async function view(play: ChestPlay, seat?: string) {
   const setup = play.setup ? readSetup(play.setup) : null;
   return {
     name: play.name,
+    /** Su traje propio, si tiene (lib/chests/trajes.ts). */
+    traje: (await trajesOf([play.customerId])).get(play.customerId) ?? null,
     /** Berries que da esta partida como máximo, y los que ya dio (null = todavía no termina). */
     tope: givesBerries(play.source) ? (await soloBerries(play, "tren"))[0] : 0,
     paid: play.berries,

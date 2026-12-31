@@ -11,6 +11,7 @@ import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, 
 import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
+import { trajesOf } from "@/lib/chests/trajes";
 import { liveCustomerId } from "@/lib/customers";
 import { notifyTurn } from "@/lib/push/gameTurn";
 import { seatBoss, seatLast } from "@/lib/chests/teams";
@@ -31,7 +32,10 @@ export type Seat = { k: string; playId: number | null; customerId: number | null
 export const readSeats = (value: Prisma.JsonValue) => (Array.isArray(value) ? (value as unknown as Seat[]) : []);
 export const json = (value: unknown) => value as Prisma.InputJsonValue;
 /** `host` viaja hasta los teléfonos: el podio no le pone Berries ni premio (public/juegos/motor/sala.js). */
-const roomSeats = (seats: Seat[]) => seats.map((s) => ({ k: s.k, name: s.name, avatar: s.avatarUrl, color: s.color, ...(s.bot ? { bot: true as const } : {}), ...(s.host ? { host: true as const } : {}) }));
+async function roomSeats(seats: Seat[]) {
+  const trajes = await trajesOf(seats.map((s) => s.customerId));
+  return seats.map((s) => ({ k: s.k, name: s.name, avatar: s.avatarUrl, color: s.color, ...(s.bot ? { bot: true as const } : {}), ...(s.host ? { host: true as const } : {}), ...(s.customerId !== null && trajes.has(s.customerId) ? { traje: trajes.get(s.customerId) } : {}) }));
+}
 export const newKey = () => randomBytes(9).toString("base64url");
 /** Una sala que se perdió (Cloudflare se quedó sin ella) no deja las fichas atoradas. */
 const STUCK_MS = 10 * 60_000;
@@ -88,10 +92,10 @@ const whenFull = (table: Pick<GameTable, "game" | "mode" | "size">, seats: Seat[
 /** Le pasa los lugares a la sala. Si no contesta insiste: si se quedara con los de antes, alguien no podría entrar. Repetirlo no hace nada. */
 export async function arm(table: GameTable, seats: Seat[]) {
   if (isSolo(table)) return;
-  const [stakes, rules] = [table.test ? null : await stakesOf(table), whenFull(table, seats, await currentRules(table))];
+  const [stakes, rules, lugares] = [table.test ? null : await stakesOf(table), whenFull(table, seats, await currentRules(table)), await roomSeats(seats)];
   for (let left = 2; ; left -= 1) {
     try {
-      return await setupRoom(table, roomSeats(seats), randomInt(2 ** 32), stakes, rules);
+      return await setupRoom(table, lugares, randomInt(2 ** 32), stakes, rules);
     } catch (error) {
       if (!left) throw error;
       await new Promise((done) => setTimeout(done, 400));

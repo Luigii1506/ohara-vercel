@@ -58,7 +58,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) { scene.remove(g.root, g.block.root); for (const s of g.stars) scene.remove(s); } $("tags").replaceChildren(); guys = []; tags = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color }), own = i === me(); g.root.scale.setScalar(POSE.size); scene.add(g.root); g.update(0.001);
+    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, traje: s.traje }), own = i === me(); g.root.scale.setScalar(POSE.size); scene.add(g.root); g.update(0.001);
     g.tizne = tiznar(g); g.chest = mundo.cofre(color); g.chest.root.position.set(...POSE.cofre); g.root.add(g.chest.root); g.block = mundo.bloque(color);
     g.stars = [0, 1, 2].map(() => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: estrella, transparent: true })); q.scale.setScalar(0.3); q.visible = false; scene.add(q); return q; });
     Object.assign(g, { x: 0, vx: 0, hunde: 0, vh: 0, abraza: 1, sucia: 0, mira: 0, sube: 0, racha: 0 }); guys.push(g);

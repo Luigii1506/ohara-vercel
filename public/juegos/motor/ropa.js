@@ -603,6 +603,32 @@ export const PIEZAS = [
   P("aokiji_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#eef4fb" }),
   { id: "camel_gorro", ranura: "cabeza", es: "Gorro de pingüino", en: "Penguin hat", tipo: "codigo", hueso: "head" },
   { id: "camel_patas", ranura: "pies", es: "Patas de pingüino", en: "Penguin feet", tipo: "codigo", partes: [{ id: "camel_pataL", hueso: "footL" }, { id: "camel_pataR", hueso: "footR" }] },
+  // Verdusaurio y la cabra demonio: los trajes de una sola persona (lib/chests/trajes.ts dice de quién)
+  { id: "verdu_casco", ranura: "cabeza", es: "Casco de Verdusaurio", en: "Veggiesaur helmet", tipo: "codigo", hueso: "head" },
+  P("verdu_mono", "torso", "Mono verde", "Green bodysuit", { malla: "buggy_camisa", tono: "#6bbf48", aros: "#6bbf48" }),
+  { id: "verdu_panza", ranura: "cintura", es: "Pancita clara", en: "Light belly", tipo: "codigo", hueso: "chest" },
+  { id: "verdu_bufanda", ranura: "cuello", es: "Paliacate con rábano", en: "Bandana with radish", tipo: "codigo", hueso: "chest" },
+  P("verdu_pantalon", "piernas", "Pantalón verde", "Green pants", { malla: "buggy_pantalon", tono: "#6bbf48", aros: "#6bbf48" }),
+  { id: "verdu_garras", ranura: "pies", es: "Garras de Verdusaurio", en: "Veggiesaur claws", tipo: "codigo", partes: [{ id: "verdu_pataL", hueso: "footL" }, { id: "verdu_pataR", hueso: "footR" }] },
+  { id: "verdu_espalda", ranura: "cadera", es: "Cola y mazo de zanahoria", en: "Tail and carrot mallet", tipo: "codigo", partes: [{ id: "verdu_cola", hueso: "spine" }, { id: "verdu_mazo", hueso: "chest" }] },
+  { id: "cabra_pelo", ranura: "pelo", es: "Pelo de cabra", en: "Goat hair", tipo: "codigo", hueso: "head" },
+  { id: "cabra_cuernos", ranura: "orejas", es: "Cuernos y orejas de cabra", en: "Goat horns and ears", tipo: "codigo", hueso: "head" },
+  { id: "cabra_llama", ranura: "cabeza", es: "Llama entre los cuernos", en: "Flame between the horns", tipo: "codigo", hueso: "head" },
+  { id: "cabra_barba", ranura: "nariz", es: "Barbita de chivo", en: "Goatee", tipo: "codigo", hueso: "head" },
+  {
+    id: "cabra_cara", ranura: "cara", es: "Marcas de demonio", en: "Demon markings", tipo: "dibujo",
+    dibuja(g, on) {
+      const path = (pts, color) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.closePath(); g.fillStyle = color; g.fill(); };
+      path([[0, 0.66], [0.07, 0.53], [0, 0.38], [-0.07, 0.53]], "#d8321f"); // el rombo de la frente
+      for (const s of [-1, 1]) { path([[s * 0.5, -0.12], [s * 0.6, -0.12], [s * 0.55, -0.42]], "#d8321f"); path([[s * 0.66, -0.08], [s * 0.74, -0.08], [s * 0.7, -0.28]], "#d8321f"); }
+    },
+  },
+  P("cabra_mono", "torso", "Pecho negro", "Black top", { malla: "buggy_camisa", tono: "#45424e", aros: "#45424e" }),
+  P("cabra_capa", "abrigo", "Capa de demonio", "Demon cape", { malla: "garp_capa", tono: "jugador" }),
+  { id: "cabra_cuello", ranura: "cuello", es: "Lana y cencerro", en: "Wool and cowbell", tipo: "codigo", hueso: "chest" },
+  P("cabra_pantalon", "piernas", "Patas lanudas", "Woolly legs", { malla: "buggy_pantalon", tono: "#45424e", aros: "#45424e" }),
+  { id: "cabra_pezunas", ranura: "pies", es: "Pezuñas", en: "Hooves", tipo: "codigo", partes: [{ id: "cabra_lanaL", hueso: "footL" }, { id: "cabra_lanaR", hueso: "footR" }, { id: "cabra_pezunaL", hueso: "footL" }, { id: "cabra_pezunaR", hueso: "footR" }] },
+  { id: "cabra_alas", ranura: "cadera", es: "Alas y colita", en: "Wings and tail", tipo: "codigo", partes: [{ id: "cabra_ala", hueso: "chest" }, { id: "cabra_cola", hueso: "spine" }] },
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -677,8 +703,14 @@ export const TRAJES = {
   sugar: { es: "Sugar", en: "Sugar", ropa: ["pelo_sugar", "sugar_vestido", "sugar_falda", "conis_zapatos"] },
   aokiji: { es: "Aokiji", en: "Aokiji", ropa: ["pelo_aokiji", "aokiji_antifaz", "aokiji_camisa", "aokiji_chaleco", "kizaru_capa", "aokiji_pantalon", "botas_negras"] }, // la camisa lisa (color #ffffff)
   camel: { es: "Pingüino de Aokiji", en: "Aokiji's penguin", ropa: ["camel_gorro", "buggy_camisa", "nieve_abrigo", "nieve_guantes", "garp_pantalon", "camel_patas"] },
+  // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
+  verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
+  cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },
   nada: { es: "Sin ropa", en: "No clothes", ropa: [] },
 };
+
+/** Lo que dice algo del juego (está infectado, trae el tesoro, ganó, es un juguete, es Imu): también se le pone a quien lleva su propio traje. */
+export const SEÑALES = new Set(["plaga_cuernos", "plaga_cara", "ladron_bulto", "box_campeon", "juguete_llave", "imu_corona"]);
 
 /** Deja una pieza por ranura (la última gana). */
 export function combina(ids) {

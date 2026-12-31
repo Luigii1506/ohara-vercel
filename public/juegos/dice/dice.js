@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import * as REGLAS from "./dice-reglas.js";
 import * as audio from "./dice-audio.js";
-import { cargar, COLORES, PASOS } from "../motor/avatar.js";
+import { AVATAR, cargar, COLORES, PASOS } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
@@ -44,7 +44,9 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me() + vidas(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) scene.remove(g.root); $("tags").replaceChildren(); guys = []; tags = [];
   room.seats.forEach((s, i) => {
-    const g = crew.crear({ color: COLORES[s.color] ?? COLORES[0] }), mineTag = i === me(); g.root.position.set(spotOf(i, room.seats.length), TOP, 0); g.root.scale.setScalar(0.58); scene.add(g.root); guys.push(g);
+    const color = COLORES[s.color] ?? COLORES[0], pon = (g) => { g.root.position.set(spotOf(i, room.seats.length), TOP, 0); g.root.scale.setScalar(0.58); scene.add(g.root); guys[i] = g; }, mineTag = i === me(); pon(crew.crear({ color }));
+    // Quien tiene su propio traje: el cuerpo que se viste por piezas se baja solo si hace falta y toma el lugar de la de siempre
+    if (s.traje) (seats.piezas ??= cargar(stage.grad, AVATAR)).then(async (c) => { const g = c.crear({ color, traje: s.traje }); await g.lista; if (seats.key !== key) return; scene.remove(guys[i].root); pon(g); placed = ""; }).catch(() => (seats.piezas = null));
     const h = el("span", { className: "h", innerHTML: HEART.repeat(vidas()) }), d = el("span", { className: "d" }, el("i")), t = el("div", { className: `tag${mineTag ? " me" : ""}` }, nombre(mineTag ? T("TÚ", "YOU") : s.name), h, d); t.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); $("tags").append(cuida(t)); tags.push({ t, h, d, step: 0, state: "ok", lives: vidas() });
   });
   glow.visible = me() >= 0; if (glow.visible) { glow.position.set(spotOf(me(), room.seats.length), TOP + 0.015, 0); glow.material.color.set("#fff"); } placed = "";

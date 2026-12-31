@@ -67,7 +67,7 @@ function tuesta(g, on) { if (g.tostado === on || !g.mallas.length) return; g.tos
 const mueveCuerpo = (g, dt) => { g.update(dt); if (g.tostado && g.rostro) g.rostro.material.map = g.rostro.userData.real.map; };
 const listo = (g) => { g.mallas = []; g.root.traverse((o) => { if (!o.isMesh || o.material.side === THREE.BackSide) return; o.userData.real = o.material; g.mallas.push(o); if (o.name === "face" && !g.rostro) g.rostro = o; }); };
 function muneco(i, c, kiz) {
-  const g = crew.crear({ color: kiz ? "#ffd95e" : c, ropa: TRAJES[kiz ? "kizaru" : "visitante"].ropa }); g.root.scale.setScalar(kiz ? GRANDE : SIZE); scene.add(g.root); g.sombra = mundo.sombra(kiz ? 1.2 : 0.5); g.disco = mundo.disco(c, i === propio()); g.pompa = mundo.burbuja(1.15); scene.add(g.sombra, g.disco); g.disco.visible = false;
+  const g = crew.crear({ color: kiz ? "#ffd95e" : c, ropa: TRAJES[kiz ? "kizaru" : "visitante"].ropa, traje: room.seats[i]?.traje }); g.root.scale.setScalar(kiz ? GRANDE : SIZE); scene.add(g.root); g.sombra = mundo.sombra(kiz ? 1.2 : 0.5); g.disco = mundo.disco(c, i === propio()); g.pompa = mundo.burbuja(1.15); scene.add(g.sombra, g.disco); g.disco.visible = false;
   Object.assign(g, { i, kiz, giro: 0, incl: 0, puff: 0, lejos: true, visto: {}, vuelo: null, tostado: false, mallas: [], rostro: null }); g.lista.then(() => listo(g)); return g;
 }
 const vacia = (g) => { g.sombra.visible = g.disco.visible = g.pompa.visible = false; };

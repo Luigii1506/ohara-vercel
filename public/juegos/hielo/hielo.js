@@ -68,7 +68,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) quita(g); for (const id of ["tags", "marca"]) $(id).replaceChildren(); guys = []; tags = []; fichas = []; ensayo = null; $("marca").className = `m${room.seats.length}`;
   room.seats.forEach((s, i) => {
-    const own = i === me(), c = color(i), g = muneco(crew.crear({ color: c, ropa: ROPA }), i, c); guys.push(g);
+    const own = i === me(), c = color(i), g = muneco(crew.crear({ color: c, ropa: ROPA, traje: s.traje }), i, c); guys.push(g);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", c); $("tags").append(cuida(t)); tags.push(t);
     const f = el("div", { className: `ficha${own ? " me" : ""}`, innerHTML: CORONA }); f.append(nombre(own ? T("TÚ", "YOU") : s.name), el("div", { className: "pisos", innerHTML: "<u></u>".repeat(3) }), el("span", { textContent: "0" })); f.style.setProperty("--c", c); $("marca").append(f); fichas.push(f);
   });

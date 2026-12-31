@@ -54,7 +54,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const d of duelo) { scene.remove(d.g.root, d.mano.root, d.brazo.root, d.capa.root); } $("tags").replaceChildren(); duelo = []; tags = [];
   room.seats.forEach((s, i) => {
-    const lado = i ? 1 : -1, color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, ropa: TRAJES.gladiador.ropa }), own = i === me(); g.root.scale.setScalar(SIZE); g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); scene.add(g.root);
+    const lado = i ? 1 : -1, color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, ropa: TRAJES.gladiador.ropa, traje: s.traje }), own = i === me(); g.root.scale.setScalar(SIZE); g.root.traverse((o) => o.isMesh && (o.castShadow = o.material.side !== THREE.BackSide)); scene.add(g.root);
     const mano = crearMano({ grad: stage.grad, color, lado }), brazo = crearBrazo({ grad: stage.grad, scene }), capa = crearCapa({ grad: stage.grad, color, scene }); mano.root.visible = false; scene.add(mano.root);
     const d = { i, lado, color, g, mano, brazo, capa, cerca: lado < 0 ? "R" : "L", giro: lado * -0.7, gx: 0, x: lado * 9, y: 0, z: 0, primera: true, out: 0, h: { x: lado, y: 2, z: 0.6, rz: 0, ry: 0, rx: 0, s: 0 }, m: { x: lado, y: 2, z: 0.6, rz: 0, ry: 0, rx: 0, s: 0 }, rig: 12, anim: "idle", pecho: V() }; duelo.push(d);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);

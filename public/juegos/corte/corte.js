@@ -55,7 +55,7 @@ function seats() {
   const p = puestos(), key = room.seats.map((s) => `${s.name}·${s.avatar}`).join("|") + p.join() + me(); if (seats.key === key) return; seats.key = key;
   const mp = mipuesto(); giro[0] = mp === 1 ? PI : 0; giro[1] = mp === 3 ? PI : 0; $("tags").replaceChildren(); tags = [];
   p.forEach((i, q) => {
-    const e = R.equipo(q), own = i >= 0 && i === me() && juego(), d = cocina[q] ??= persona(crew.crear({ color: EQUIPO[e], ropa: TRAJES.cocinero.ropa }), { q, e, lejos: q % 2 === 1 }); d.seat = i;
+    const e = R.equipo(q), own = i >= 0 && i === me() && juego(), d = cocina[q] ??= persona(crew.crear({ color: EQUIPO[e], ropa: TRAJES.cocinero.ropa, traje: room.seats[i]?.traje }), { q, e, lejos: q % 2 === 1 }); d.seat = i;
     const t = el("div", { className: `tag${own ? " me" : ""}${i < 0 ? " ayuda" : ""}` }, nombre(own ? T("TÚ", "YOU") : i < 0 ? AYUDA[(e + (q % 2)) % 2] : room.seats[i].name), ...(i < 0 ? [el("small", { textContent: T("ayuda", "helper") })] : [])); t.style.setProperty("--c", EQUIPO[e]); $("tags").append(cuida(t)); tags.push(t);
   });
   [0, 1].forEach((e) => { for (const id of [`eq${e}`, ...(mp >= 0 && R.equipo(mp) !== e ? ["rival"] : [])]) { const b = $(id); b.style.setProperty("--c", EQUIPO[e]); b.firstElementChild.replaceChildren(el("b", { textContent: NOM[e] }), ...(id === "rival" ? [el("span", { textContent: pareja(e).join(" · ") })] : [])); } });

@@ -50,7 +50,7 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}·${s.avatar}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const d of duelo) scene.remove(d.g.root); $("tags").replaceChildren(); duelo = []; tags = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], own = i === me(), d = { ...persona(i ? 1 : -1, crew.crear({ color, ropa: TRAJES[QUIEN[i][0]].ropa })), i, color }; duelo.push(d); mundo.pinta(i, own ? "#ffffff" : color);
+    const color = COLORES[s.color] ?? COLORES[0], own = i === me(), d = { ...persona(i ? 1 : -1, crew.crear({ color, ropa: TRAJES[QUIEN[i][0]].ropa, traje: s.traje })), i, color }; duelo.push(d); mundo.pinta(i, own ? "#ffffff" : color);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
     const card = document.querySelectorAll("#top .lado")[i]; card.style.setProperty("--c", color); card.querySelector(".foto").replaceChildren(...foto(s)); card.lastElementChild.replaceWith(nombre(own ? T("TÚ", "YOU") : s.name)); card.querySelector(".pts").replaceChildren();
     card.querySelector(".vida").innerHTML = Array.from({ length: R.GOLPES }, () => `<svg viewBox="0 0 40 40"><g stroke="#10182a" stroke-width="2.4">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="20" cy="10.500" rx="6.800" ry="8.800" fill="${i ? "#b684f0" : "#ff8fc4"}" transform="rotate(${a} 20 20)"/>`).join("")}<circle cx="20" cy="20" r="5.500" fill="#ffd23a"/></g></svg>`).join("");

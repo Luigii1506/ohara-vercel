@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { MALDADES, MAX_BERRIES, QUIETOS, TREN_MODES, berryLabels, countsOf, hasKamikaze, hasLado, hasMaldad, hasQuietos, isTableGame, isTeamGame, kamikazeSeconds, ladoText, levelOf, levelsOf, optionsOfMesa, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { GAMES, MALDADES, MAX_BERRIES, PUBLICO, QUIETOS, TREN_MODES, berryLabels, countsOf, hasKamikaze, hasLado, hasMaldad, hasPublico, hasQuietos, isTableGame, isTeamGame, kamikazeSeconds, ladoText, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +62,7 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
           {hasMaldad(game) ? <Switch label={`Maldad: ${MALDADES[game].name.toLowerCase()}`} hint={options.maldad[game] ? MALDADES[game].hint : "Apagada: se juega como siempre."} checked={options.maldad[game]} onChange={(maldad) => set({ maldad })} /> : null}
           {hasLado(game) ? <Switch label={ladoText(game).name} hint={options[game].lado ? ladoText(game).hint : ladoText(game).off} checked={options[game].lado} onChange={(lado) => set({ lado })} /> : null}
           {hasQuietos(game) ? <Switch label={QUIETOS.name} hint={options[game].quietos ? QUIETOS.hint : QUIETOS.off} checked={options[game].quietos} onChange={(quietos) => set({ quietos })} /> : null}
+          {hasPublico(game) ? <Switch label={PUBLICO.name} hint={publicoOn(options) ? PUBLICO.hint : PUBLICO.off} checked={publicoOn(options)} onChange={(on) => set({ publico: publicoTo(options, on) })} /> : null}
           {isTableGame(game) ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => set({ auto })} /> : null}
         </div>
       ) : null}
@@ -120,7 +121,7 @@ export function PrizeField({ game, prizes, busy, onAdd, onDrop }: { game: GameKe
   const teams = isTeamGame(game);
   return (
     <Group label={teams ? "Premio al equipo ganador" : isTableGame(game) ? "Premio al 1.er lugar" : "Premio"}>
-      {teams ? <p className="text-xs text-st-subtle">Ganan 2: pon 2 premios, uno para cada quien.</p> : null}
+      {teams ? <p className="text-xs text-st-subtle">{(GAMES[game].table?.max ?? 0) > 4 ? "Ganan todos los del equipo: pon un premio para cada quien." : "Ganan 2: pon 2 premios, uno para cada quien."}</p> : null}
       {prizes.map((p) => (
         <div key={p.id} className="flex items-center gap-3">
           <PrizeThumb src={p.image} />

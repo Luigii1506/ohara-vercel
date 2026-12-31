@@ -1,19 +1,21 @@
 import { equipo, puestoDe, reparte } from "@/public/juegos/corte/corte-reglas.js";
+import { reparte as bandos } from "@/public/juegos/futbol/futbol-reglas.js";
 import { isBossGame, isTeamGame, type GameKey, type Team } from "@/lib/chests/rules";
 
 /**
- * Los juegos de parejas («El corte de Sanji», dueño 2026-12-28). Quién va con quién sale del lugar de cada persona en la mesa: 1 y 2 son el equipo rojo,
- * 3 y 4 el azul. La cuenta es la MISMA que hace el juego (`reparte`): lo que se ve en Studio es lo que se juega.
+ * Los juegos de equipos. Quién va con quién sale del lugar de cada persona en la mesa: en «El corte de Sanji» (dueño 2026-12-28) 1 y 2 son el equipo rojo y 3 y 4 el azul;
+ * en «Futbol pirata» (hasta 4 contra 4) se van turnando, para que siempre queden parejos. La cuenta es la MISMA que hace el juego (`reparte`): lo que se ve en Studio es lo que se juega.
  */
 
-/** El equipo de cada lugar, en el mismo orden; null = el juego no es de parejas. */
+/** El equipo de cada lugar, en el mismo orden; null = el juego no es de equipos. */
 export function teamsOf(game: GameKey, seats: { color: number }[]): (Team | null)[] {
   if (!isTeamGame(game)) return seats.map(() => null);
+  if (game === "futbol") return bandos(seats.length, seats.map((s) => s.color)) as Team[];
   const spots = reparte(seats.length, seats.map((s) => s.color));
   return seats.map((_, i) => equipo(puestoDe(spots, i)) as Team);
 }
 
-/** Otra forma de armar las parejas: con 4 lugares el primero se queda y los demás rotan (son 3 formas y vuelve a empezar). `back` = la de antes. */
+/** Otra forma de armar los equipos: el primero se queda y los demás rotan (con 4 lugares son 3 formas; con 8, 7, y vuelve a empezar). `back` = la de antes. */
 export function turnTeams<T extends { color: number }>(seats: T[], size: number, back = false): T[] {
   const places = Math.max(size, ...seats.map((s) => s.color + 1));
   const first = places > 3 ? 1 : 0;

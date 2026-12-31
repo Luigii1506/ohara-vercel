@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 const KINDS = [
   { value: "solo", label: "1 persona" },
   { value: "duel", label: "1 vs 1" },
-  { value: "teams", label: "2 vs 2" },
+  { value: "teams", label: "Equipos" },
   { value: "four", label: "Hasta 4" },
   { value: "party", label: "Hasta 8" },
   { value: "boss", label: "1 vs todos" },
@@ -25,6 +25,7 @@ const kindOf = (game: GameKey): Kind => {
 export const kindLabel = (game: GameKey) => {
   const [kind, sizes] = [kindOf(game), sizesOf(game)];
   if (kind === "boss") return `1 vs ${sizes[0] - 1} a ${sizes.at(-1)! - 1}`;
+  if (kind === "teams") return sizes.at(-1) === 4 ? "2 vs 2" : `Equipos · ${sizes[0]} a ${sizes.at(-1)}`;
   return kind === "four" || kind === "party" ? `${sizes[0]} a ${sizes.at(-1)}` : KINDS.find((k) => k.value === kind)!.label;
 };
 
@@ -73,7 +74,7 @@ export function SizePick({ game, options, value, onChange }: { game: GameKey; /*
   return (
     <Group label="Para cuántos">
       <StudioChips label="Para cuántos" value={value} onChange={onChange} options={sizes.map((size) => ({ value: size, label: sizeLabel(game, size, bossesIn(game, options, size)) }))} />
-      {isTeamGame(game) && value < 4 ? <p className="text-xs text-st-subtle">Son parejas: a quien le falte, la computadora le ayuda.</p> : null}
+      {isTeamGame(game) && (sizes.at(-1) === 4 ? value < 4 : value % 2) ? <p className="text-xs text-st-subtle">{sizes.at(-1) === 4 ? "Son parejas: a quien le falte, la computadora le ayuda." : "Con número impar, la computadora completa el equipo que tiene uno menos."}</p> : null}
     </Group>
   );
 }

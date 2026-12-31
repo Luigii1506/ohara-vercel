@@ -663,6 +663,25 @@ export const PIEZAS = [
   { id: "preso_grilletes", ranura: "cadera", es: "Grilletes rotos", en: "Broken shackles", tipo: "codigo", partes: [{ id: "preso_grillete", hueso: "foreL" }, { id: "preso_grillete_d", hueso: "foreR" }] },
   // Boxeo pirata: Luffy con afro contra Foxy
   { id: "luffy_afro", ranura: "pelo", es: "Afro de Luffy", en: "Luffy's afro", tipo: "codigo", hueso: "head" },
+  // Futbol pirata
+  { id: "koby_pelo", ranura: "pelo", es: "Pelo de Koby", en: "Koby's hair", tipo: "codigo", hueso: "head" },
+  { id: "marina_gorra", ranura: "cabeza", es: "Gorra de la Marina", en: "Marine cap", tipo: "codigo", hueso: "head" },
+  { id: "koby_lentes", ranura: "nariz", es: "Lentes de Koby", en: "Koby's glasses", tipo: "codigo", hueso: "head" },
+  P("koby_camisa", "torso", "Camisa de marinero", "Sailor shirt", { malla: "buggy_camisa", tono: "#ffffff", aros: "#5f93d8" }),
+  { id: "marinero_cuello", ranura: "cuello", es: "Pañuelo de marinero", en: "Sailor scarf", tipo: "codigo", hueso: "chest" },
+  { id: "portero_guantes", ranura: "cadera", es: "Guantes de portero", en: "Goalkeeper gloves", tipo: "codigo", partes: [{ id: "portero_guanteL", hueso: "foreL" }, { id: "portero_guanteR", hueso: "foreR" }] },
+  { id: "helmeppo_pelo", ranura: "pelo", es: "Pelo de Helmeppo", en: "Helmeppo's hair", tipo: "codigo", hueso: "head" },
+  { id: "helmeppo_visor", ranura: "cabeza", es: "Visor y audífonos", en: "Visor and headphones", tipo: "codigo", hueso: "head" },
+  { id: "helmeppo_silbato", ranura: "cuello", es: "Silbato", en: "Whistle", tipo: "codigo", hueso: "chest" },
+  {
+    id: "helmeppo_barbilla", ranura: "cara", es: "Barbilla partida", en: "Cleft chin", tipo: "dibujo",
+    dibuja(g, on) { g.strokeStyle = "#8a5a3c"; g.lineWidth = 7; g.lineCap = "round"; g.beginPath(); g.moveTo(...on(0, -0.76)); g.lineTo(...on(0, -0.9)); g.stroke(); },
+  },
+  P("helmeppo_camisa", "torso", "Playera de árbitro", "Referee shirt", { malla: "buggy_camisa", tono: "#ffffff", aros: "#3a4254" }),
+  P("helmeppo_pantalon", "piernas", "Pantalón de árbitro", "Referee pants", { malla: "buggy_pantalon", tono: "#3f4a63", aros: "#3f4a63" }),
+  P("crack_playera", "abrigo", "Playera lisa", "Plain jersey", { malla: "buggy_camisa", tono: "jugador", aros: "jugador" }),
+  P("crack_rayas", "torso", "Playera de rayas", "Striped jersey", { malla: "buggy_camisa", tono: "#fff6e6", aros: "jugador" }),
+  { id: "crack_tacos", ranura: "pies", es: "Tacos de futbol", en: "Football boots", tipo: "codigo", partes: [{ id: "crack_tacoL", hueso: "footL" }, { id: "crack_tacoR", hueso: "footR" }] },
   { id: "box_short", ranura: "piernas", es: "Short de boxeo", en: "Boxing trunks", tipo: "codigo", partes: [{ id: "box_cintura", hueso: "spine" }, { id: "box_piernaL", hueso: "thighL" }, { id: "box_piernaR", hueso: "thighR" }] },
   { id: "box_botas", ranura: "pies", es: "Botas de boxeo", en: "Boxing boots", tipo: "codigo", partes: [{ id: "box_botaL", hueso: "footL" }, { id: "box_botaR", hueso: "footR" }] },
   { id: "box_campeon", ranura: "cintura", es: "Cinturón de campeón", en: "Champion belt", tipo: "codigo", hueso: "spine" },
@@ -802,6 +821,11 @@ export const TRAJES = {
   pajarero: { es: "Cazador de pájaros", en: "Bird catcher", ropa: ["nido_gorro", "luffy_chaleco", "usopp_tirantes", "faja_amarilla", "luffy_short", "botas_negras"] },
   sumo: { es: "Luchador de sumo", en: "Sumo wrestler", ropa: ["sumo_chongo", "sumo_panza", "sumo_mawashi"] },
   urashima: { es: "Urashima", en: "Urashima", ropa: ["urashima_pelo", "urashima_cara", "urashima_panza", "urashima_mawashi", "urashima_cuerda"] },
+  // Futbol pirata: el portero, el árbitro y los dos equipos (rojo = Luffy, azul = Buggy).
+  koby: { es: "Koby (portero)", en: "Koby (goalkeeper)", ropa: ["koby_pelo", "marina_gorra", "koby_lentes", "koby_camisa", "marinero_cuello", "portero_guantes", "garp_pantalon", "botas_negras"] },
+  helmeppo: { es: "Helmeppo (árbitro)", en: "Helmeppo (referee)", ropa: ["helmeppo_pelo", "helmeppo_visor", "helmeppo_barbilla", "helmeppo_camisa", "helmeppo_silbato", "garp_cinturon", "helmeppo_pantalon", "botas_negras"] },
+  crack: { es: "Equipo de Luffy", en: "Team Luffy", ropa: ["luffy_sombrero", "crack_playera", "luffy_cicatriz", "box_short", "crack_tacos"] },
+  crack_payaso: { es: "Equipo de Buggy", en: "Team Buggy", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "crack_rayas", "box_short", "crack_tacos"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
   cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },

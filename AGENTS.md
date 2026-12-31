@@ -1821,7 +1821,7 @@ jugada de muestra.
 - **Controles de juego de disparos** (`motor/mira.js`, dueño: «como cod mobile»): el teléfono SIEMPRE acostado (`acuesta`), el pulgar izquierdo camina y el derecho mueve la vista en cualquier parte; con sensibilidad. En computadora: ratón, WASD, clic y
   Espacio.
 - **A todos les toca buscar** (`reparte`): con 2 a 4 personas, una ronda cada quien (con 2, dos); de 5 a 8 siempre son 4 rondas con uno o dos Sugar. A quien encuentran se vuelve **juguete de Sugar** y le ayuda a buscar: nadie se queda sin jugar.
-- **Puntos** (`POR`): encontrar 2 · seguir escondido cuando encuentran a otro 1 · que no te encuentren 3. Tocar lo que no era te deja tieso y le quita 5 s al reloj. **El marcador ES el resultado**; con los mismos puntos, quien aguantó más escondido.
+- **Puntos** (`POR`): encontrar 2 · seguir escondido cuando encuentran a otro 1 · que no te encuentren 3. Tocar lo que no era te deja tieso un momento, pero NO baja el reloj (dueño 2026-12-30). **El marcador ES el resultado**; con los mismos puntos, quien aguantó más escondido.
 - **El silbido nunca enseña cuál objeto es** (dueño: «solo es dar una pista»): sonido de ese lado y un arco borroso. Nunca ponerle brillo ni marca al objeto.
 - Sugar corre más (5.8) que las personas (5) y los objetos (4.2). Ya que buscan se pueden cambiar 2 veces de objeto y hacen ruido.
 - **Nadie sabe quién es cada objeto**: los disfrazados viajan anónimos (`cosas`), y mientras se esconden, a quien busca, a OBS y a quien solo mira no les llega nada. **OBS va detrás de quien busca** (salvo que el dueño escoja a otra persona, ver «A quién sigue la cámara en OBS») y ve lo mismo que él: ver el live no sirve para hacer

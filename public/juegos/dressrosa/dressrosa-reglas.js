@@ -3,7 +3,7 @@
 //   · A TODOS les toca buscar: con hasta 4 personas, una ronda cada quien; de 5 a 8 siempre son 4 rondas con uno o dos (`reparte`).
 //   · `esconde`: Sugar no ve nada mientras los demás corren, apuntan a un objeto y se vuelven ese. `busca`: toca lo que le parezca raro.
 //   · A quien encuentra lo vuelve su JUGUETE: ayuda a buscar lo que queda de la ronda (como en el Prop Hunt de Fortnite). Nadie se queda mirando.
-//   · Equivocarse cuesta: te quedas tieso `CASTIGO` y, si eres Sugar, se va tiempo del reloj (`MULTA`). Tocar todo a lo loco no sirve.
+//   · Equivocarse cuesta: te quedas tieso `CASTIGO`. El reloj NO baja (dueño 2026-12-30).
 //   · Cada `silba` segundos todos los escondidos silban. Solo da una idea de por dónde: la sala mueve un poco el lugar (`CHUECO`); nunca dice cuál objeto es (dueño 2026-12-30).
 //   · Puntos: encontrar 2 · seguir escondido cada vez que encuentran a otro 1 · aguantar hasta el final 3 más. El marcador ES el resultado; con los mismos puntos va primero quien aguantó más tiempo escondido.
 //   · «Quietos» (`options.quietos`): ya que empiezan a buscar, quien es objeto no se mueve ni cambia. Si no, se puede mover y cambiar `CAMBIOS` veces (hace ruido).
@@ -25,8 +25,8 @@ export const ALCANCE = 3.3, TOQUE = 480, TOLERA = 0.9, VUELVE = 550;
 export const COPIA = 5.2, CAMBIOS = 2;
 /** Lo que vale cada cosa. */
 export const POR = { encuentra: 2, queda: 1, aguanta: 3 };
-/** Segundos que se le quitan al reloj cuando Sugar se equivoca · cuánto se queda uno tieso · cuánto tarda en poder buscar quien acaban de encontrar. */
-export const MULTA = 5, CASTIGO = 1500, SUSTO = 1500;
+/** Cuánto se queda uno tieso al equivocarse · cuánto tarda en poder buscar quien acaban de encontrar. */
+export const CASTIGO = 1500, SUSTO = 1500;
 /** Cuántos metros mueve la sala el lugar de un silbido. */
 export const CHUECO = 2.6;
 /** Lo que se puede escoger: segundos para buscar (los mismos en lib/chests/rules.ts). */
@@ -100,7 +100,7 @@ export function move(s, seat, data, now) {
   const v = Number.isInteger(x) ? s.players.findIndex((q, i) => oculto(q) && (x < 0 ? -1 - i === x : q.o === x)) : -1;
   if (v >= 0) { const q = s.players[v], alto = q.k === null ? ALTO : TIPOS[LISTA[q.k]].h, r = q.k === null ? 0.4 : TIPOS[LISTA[q.k]].r, cerca = [[now, q.x, q.y, q.z], ...s.hist[v]].some(([, a, b, c]) => Math.hypot(a - p.x, c - p.z) - r < ALCANCE + TOLERA && Math.abs(b - p.y) < 3 && seVe({ x: p.x, y: p.y + 1.62, z: p.z }, { x: a, y: b + alto * 0.6, z: c })); if (cerca) { encuentra(s, v, seat, now); return true; } }
   const o = v < 0 && Number.isInteger(x) ? cosasDe(s.mapa, s.tope).find((q) => q.id === x) : null;
-  if (o && Math.hypot(o.x - p.x, o.z - p.z) - o.r < ALCANCE + TOLERA) { p.mal++; p.cast = now + Math.round(CASTIGO * NIVEL[s.level].tieso); const quita = p.rol === "busca"; if (quita) s.until = Math.max(now + 200, s.until - MULTA * 1000); di(s, { h: "mal", i: seat, id: o.id, t: now, ...(quita ? { quita: MULTA } : {}) }); return true; }
+  if (o && Math.hypot(o.x - p.x, o.z - p.z) - o.r < ALCANCE + TOLERA) { p.mal++; p.cast = now + Math.round(CASTIGO * NIVEL[s.level].tieso); di(s, { h: "mal", i: seat, id: o.id, t: now }); return true; }
   di(s, { h: "aire", i: seat, t: now }); return true;
 }
 function encuentra(s, v, i, t) {

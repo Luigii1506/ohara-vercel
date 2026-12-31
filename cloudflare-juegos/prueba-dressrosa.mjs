@@ -17,7 +17,7 @@ for (let n = 2; n <= 8; n++) { const t = R.create(n, n * 91, 0, {}).turnos, c = 
   // Atravesar paredes o correr de más no se vale
   const a = [p.x, p.z]; for (const [x, z] of [[-7, -7], [a[0] + 6, a[1]]]) assert(!R.move(s, e, { q: p.q + 1, t: s.at + 120, p: [x * 100, 0, z * 100], g: 0, m: 1, c: p.c }, s.at + 120), "no se brinca de lugar");
   // Tocar: al equivocado, y luego a quien es
-  const b = s.players[sugar], o = R.cosasDe(s.mapa, s.tope).find((q) => Math.abs(q.y) < 0.1), antes = s.until; b.x = o.x + 1.2; b.z = o.z; assert(R.move(s, sugar, { q: b.q + 1, x: o.id }, s.at + 200)); assert.equal(antes - s.until, R.MULTA * 1000); assert(b.cast > s.at && !R.move(s, sugar, { q: b.q + 1, x: p.o }, s.at + 900), "tieso no puede tocar");
+  const b = s.players[sugar], o = R.cosasDe(s.mapa, s.tope).find((q) => Math.abs(q.y) < 0.1), antes = s.until; b.x = o.x + 1.2; b.z = o.z; assert(R.move(s, sugar, { q: b.q + 1, x: o.id }, s.at + 200)); assert.equal(s.until, antes, "equivocarse no baja el reloj"); assert(b.cast > s.at && !R.move(s, sugar, { q: b.q + 1, x: p.o }, s.at + 900), "tieso no puede tocar");
   const t2 = b.cast + 10; b.x = p.x + 1; b.z = p.z; b.y = p.y; assert(R.move(s, sugar, { q: b.q + 1, x: p.o }, t2)); assert(p.rol === "ayuda" && p.k === null && b.score === 2 && s.players.filter((q) => q.rol === "esconde").every((q) => q.score === 1)); assert(R.para(R.view(s), sugar).players[e].x !== null);
   // Pausa: todo se recorre
   const falta = s.until - (t2 + 100), z = structuredClone(s); R.resume(z, t2 + 50100, t2 + 100); assert.equal(z.until - (t2 + 50100), falta + R.SIGUE); assert(!R.move(z, sugar, { q: b.q + 1, x: null }, t2 + 50200));

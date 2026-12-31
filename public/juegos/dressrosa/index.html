@@ -32,7 +32,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #mira:before{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}
 #mira.sobre{transform:scale(1.15)}#mira.sobre:after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 1.5px #14202f99}
 #que{left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:3px 10px;border-radius:8px;background:#14202fb3;font-size:14px;white-space:nowrap}
-#silbo{left:50%;top:50%;width:0;height:0}#silbo i{position:absolute;left:-165px;top:-165px;width:330px;height:330px;border-radius:50%;border:18px solid var(--gold);filter:blur(5px);-webkit-mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);transform:rotate(var(--a));animation:oye 1.5s ease-out both}@keyframes oye{0%{opacity:0}15%{opacity:var(--f)}55%{opacity:var(--f)}to{opacity:0}}
+/* Un silbido: ondas en toda la zona (nunca en el lugar exacto) y qué tan lejos; si queda fuera de la pantalla, una flecha hacia ese lado */
+#silbo{inset:0;overflow:hidden}.onda{position:absolute;left:0;top:0;width:0;height:0;transform:var(--at);transition:opacity .3s}.onda.no{opacity:0}
+.onda i{position:absolute;left:calc(var(--r)*-1);top:calc(var(--r)*-1);width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%;border:5px solid var(--gold);background:#ffc53a1f;box-shadow:0 0 0 2px #14202f80,inset 0 0 0 2px #14202f80;animation:onda 1.35s ease-out infinite}.onda i+i{animation-delay:.45s}.onda i+i+i{animation-delay:.9s}@keyframes onda{0%{transform:scale(.25);opacity:0}25%{opacity:1}to{transform:scale(1);opacity:0}}.onda.lado i{display:none}
+.onda b{position:absolute;left:0;top:var(--sube);transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;padding:6px 12px 7px;border-radius:11px;background:#102642eb;box-shadow:0 0 0 2.5px var(--gold);font:400 18px/1 var(--fat);color:#fff;white-space:nowrap}.onda svg{width:17px;height:17px;color:var(--gold);flex:none}
+/* Quien busca: hay alguien cerca. Tres niveles, nunca dice cuál objeto */
+#cerca{left:50%;bottom:62px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:12px;background:var(--glass);font:400 18px/1.1 var(--fat);white-space:nowrap}#cerca svg{width:26px;height:26px;color:#ff6a5c;animation:pum var(--v,1s) ease-in-out infinite}#cerca[data-n="3"]{background:var(--red)}#cerca[data-n="3"] svg{color:#fff}@keyframes pum{0%,45%,to{transform:scale(1)}15%{transform:scale(1.32)}30%{transform:scale(1.05)}}
+#silban{padding:8px 12px;border-radius:12px;background:var(--glass);font:400 16px/1.15 var(--fat);font-variant-numeric:tabular-nums;white-space:nowrap}#silban.ya{background:var(--gold);color:var(--ink)}
 /* Palanca y botones: grandes y separados */
 #palanca{left:0;top:0;width:124px;height:124px;margin:-62px;border-radius:50%;background:#10264240;box-shadow:inset 0 0 0 3px #ffffff73;transform:translate(var(--x),var(--y));opacity:.55}#palanca.on{opacity:1}
 #palanca i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0005;transform:translate(var(--dx),var(--dy))}#palanca.corre{box-shadow:inset 0 0 0 4px var(--gold)}
@@ -49,10 +55,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #gente{left:var(--sx);top:10px;display:grid;gap:3px;width:172px}
 .fila{display:grid;grid-template-columns:7px 1fr auto auto;align-items:center;gap:6px;min-height:22px;padding:1px 8px 1px 0;border-radius:7px;background:var(--glass);overflow:hidden}.fila i{align-self:stretch;background:var(--c)}.fila b{font:800 11.5px/1.12 "Plus Jakarta Sans",sans-serif;text-align:left}.fila small{font:800 10.5px/1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:nowrap}.fila em{font:400 16px/1 var(--fat);min-width:15px;text-align:right}
 .fila.me{box-shadow:inset 0 0 0 2px #fff}.fila.caza{background:#2f6fc9d9}.fila.caza small{color:#fff}.fila.fuera{background:#3a475bcc}.fila.fuera b{opacity:.7}.fila.gana small{font:400 15px/1 var(--fat)}
-:is(#gente,#top,#dice,#nota,#uno,#brinca,#gira,#palanca,#pops){z-index:2}
+:is(#gente,#top,#dice,#nota,#uno,#brinca,#gira,#palanca,#pops,#cerca){z-index:2}#silbo{z-index:1}
 /* El nombre, sobre su cabeza */
 .tag{position:absolute;z-index:1;left:0;top:0;max-width:140px;pointer-events:none;transform:var(--at);display:flex;align-items:center;padding:1px 9px;border-radius:7px;background:var(--c);color:#fff;font:800 14px/1.4 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2px var(--ink)}.tag b{overflow:hidden}.tag.me{box-shadow:0 0 0 2px #fff}
-.obs .tag{font-size:17px}.obs #gente{width:auto;left:10px;right:10px;grid-template-columns:1fr 1fr;top:64px}.obs .fila{min-height:27px}.obs .fila b{font-size:13.5px}.obs .fila small{font-size:12px}.obs .fila em{font-size:19px}.obs #dice{top:auto;bottom:26px;font-size:23px;white-space:normal;width:max-content;max-width:94%;text-wrap:balance}.obs #dice small{font-size:16px}.obs #nota{top:46%;white-space:normal;width:96%;text-wrap:balance}
+.obs .tag{font-size:17px}.obs .onda b{font-size:22px}.obs #cerca{bottom:112px;font-size:22px}.obs #gente{width:auto;left:10px;right:10px;grid-template-columns:1fr 1fr;top:64px}.obs .fila{min-height:27px}.obs .fila b{font-size:13.5px}.obs .fila small{font-size:12px}.obs .fila em{font-size:19px}.obs #dice{top:auto;bottom:26px;font-size:23px;white-space:normal;width:max-content;max-width:94%;text-wrap:balance}.obs #dice small{font-size:16px}.obs #nota{top:46%;white-space:normal;width:96%;text-wrap:balance}
 .pop{position:absolute;left:50%;top:44%;font:400 34px/1 var(--fat);color:#fff;-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;animation:pop 1.25s ease-out both}.pop.oro{font-size:48px;color:var(--gold)}@keyframes pop{0%{transform:translate(-50%,20px) scale(.4);opacity:0}18%{transform:translate(-50%,-6px) scale(1.15);opacity:1}65%{opacity:1}100%{transform:translate(-50%,-70px);opacity:0}}
 body[data-modo=corte]:not(.obs) #dice{top:auto;bottom:14px}
 /* Quien busca, mientras se esconden */
@@ -75,8 +81,8 @@ body[data-modo=corte]:not(.obs) #dice{top:auto;bottom:14px}
 #pausa{position:absolute;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0c1c33c9;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
 #load{position:absolute;inset:0;z-index:6;display:grid;place-items:center;align-content:center;gap:15px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 38%,#3d7ab8,#102642 74%);transition:opacity .4s}#load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(38px,13vmin,78px)/.92 var(--fat);color:var(--gold);-webkit-text-stroke:.09em var(--ink);paint-order:stroke fill;text-wrap:balance}#load p{margin:0;font-size:17px;max-width:34ch;text-wrap:balance}#bar{width:220px;height:11px;border-radius:7px;background:#ffffff2e;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
 #fps{right:calc(var(--sx) + 2px);bottom:4px;font:700 12px/1.3 ui-monospace,monospace;opacity:.75;text-align:right}
-html.cine :is(#gente,#top,#espera,#clic){visibility:hidden}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya{animation:none}.pop{opacity:0}}
+html.cine :is(#gente,#top,#espera,#clic,#cerca){visibility:hidden}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya,.onda i,#cerca svg{animation:none}.pop{opacity:0}.onda i+i{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -88,9 +94,9 @@ html.cine :is(#gente,#top,#espera,#clic){visibility:hidden}
 <div id="hud" hidden>
   <div id="tags"></div>
   <div id="gente" class="hud" hidden></div>
-  <div id="top" class="hud" hidden><div id="reloj">0:00</div><div id="faltan"></div></div>
+  <div id="top" class="hud" hidden><div id="reloj">0:00</div><div id="faltan"></div><div id="silban" hidden></div></div>
   <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div>
-  <div id="mira" class="hud" hidden></div><div id="que" class="hud" hidden></div><div id="silbo" class="hud"></div><div id="nota" class="hud" hidden></div><div id="pops" class="hud" style="inset:0"></div>
+  <div id="mira" class="hud" hidden></div><div id="que" class="hud" hidden></div><div id="silbo" class="hud"></div><div id="cerca" class="hud" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21S3 14.500 3 8.700A4.800 4.800 0 0 1 12 6.300a4.800 4.800 0 0 1 9 2.400C21 14.500 12 21 12 21z"/></svg><span></span></div><div id="nota" class="hud" hidden></div><div id="pops" class="hud" style="inset:0"></div>
   <div id="palanca" class="hud" hidden><i></i></div>
   <button id="uno" class="boton" data-b="uno" hidden></button>
   <button id="brinca" class="boton" data-b="brinca" aria-label="Brincar" data-en-label="Jump" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>

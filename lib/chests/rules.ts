@@ -587,10 +587,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Casi todas las sorpresas son trampas, van rapidísimo y el veneno sube en 15 segundos." },
   ],
   dressrosa: [
-    { value: 1, label: "Fácil", hint: "26 segundos para esconderse y silban cada 10: es más fácil encontrarlos." },
+    { value: 1, label: "Fácil", hint: "26 segundos para esconderse. Silban cada 10 y el corazón late desde más lejos: es más fácil encontrarlos." },
     { value: 2, label: "Normal", hint: "22 segundos para esconderse. Silban cada 14." },
     { value: 3, label: "Difícil", hint: "20 segundos para esconderse. Silban cada 20." },
-    { value: 4, label: "Extremo", hint: "18 segundos para esconderse. Casi no silban (cada 28) y equivocarse te detiene más." },
+    { value: 4, label: "Extremo", hint: "18 segundos para esconderse. Casi no silban (cada 28, menos al final), el corazón late hasta que están muy cerca y equivocarse te detiene más." },
   ],
   imu: [
     { value: 1, label: "Fácil", hint: "10 segundos para esconderse, y la luz le cae a menos escondites. Las partidas duran más." },
@@ -874,7 +874,15 @@ const impelRounds = (value: unknown) => IMPEL_ROUNDS.find((n) => n === value);
  * «Escondidos en Dressrosa»: cuántos segundos hay para buscar en cada ronda y si, ya que buscan, quien es objeto se queda quieto (`QUIETOS`). El dueño los pidió
  * configurables el 2026-12-30.
  */
-export type DressrosaOptions = { dura: 45 | 60 | 90 | 120; quietos: boolean };
+export type DressrosaOptions = { dura: 45 | 60 | 90 | 120; quietos: boolean; mapa: 0 | 1 | 2 };
+/** De qué tamaño es el pueblo (dueño 2026-12-30): 0 = según cuántos son · 1 = solo el centro · 2 = completo, con el puerto (`topeDe` en dressrosa-reglas.js). */
+export const DRESSROSA_MAPS = [0, 1, 2] as const;
+const DRESSROSA_MAP_NAMES = {
+  0: { button: { es: "Automático", en: "Automatic" } },
+  1: { button: { es: "Solo el centro", en: "Just the center" }, text: { es: "solo el centro", en: "just the center" } },
+  2: { button: { es: "Pueblo completo", en: "Whole town" }, text: { es: "pueblo completo", en: "whole town" } },
+};
+const dressrosaMap = (value: unknown) => DRESSROSA_MAPS.find((n) => n === value);
 export const DRESSROSA_SECONDS = [45, 60, 90, 120] as const;
 const dressrosaSeconds = (value: unknown) => DRESSROSA_SECONDS.find((n) => n === value);
 export const QUIETOS = {
@@ -1001,7 +1009,7 @@ export function readOptions(raw: unknown): GameOptions {
     jaula: { meta: jaulaPoints(jaula.meta) ?? 9 },
     hielo: { rondas: iceRounds(hielo.rondas) ?? 3, pisos: iceFloors(hielo.pisos) ?? 3 },
     impel: { rondas: impelRounds(impel.rondas) ?? 5 },
-    dressrosa: { dura: dressrosaSeconds(dressrosa.dura) ?? 60, quietos: dressrosa.quietos === true },
+    dressrosa: { dura: dressrosaSeconds(dressrosa.dura) ?? 60, quietos: dressrosa.quietos === true, mapa: dressrosaMap(dressrosa.mapa) ?? 0 },
     kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru) },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },
@@ -1036,6 +1044,7 @@ export type MesaOwn = {
   maldad?: boolean;
   lado?: boolean;
   quietos?: boolean;
+  mapa?: DressrosaOptions["mapa"];
   berries?: number[];
   /** Solo en la sala privada: su partida también sale en OBS. */
   obs?: true;
@@ -1053,7 +1062,7 @@ const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? v
  * mesa en Studio, los de «Invitar a jugar» y los de las pruebas del admin: un juego nuevo que se juegue a N se agrega aquí y sale en todos.
  */
 type Count = {
-  own: "gana" | "cartas" | "caras" | "lives" | "meta" | "pisos" | KizaruKey;
+  own: "gana" | "cartas" | "caras" | "lives" | "meta" | "pisos" | "mapa" | KizaruKey;
   values: readonly number[];
   label: Text;
   one: Text;
@@ -1066,6 +1075,8 @@ type Count = {
   hint?: Text;
   /** Cómo se dice cuando es 0. */
   none?: { button: Text; text: Text };
+  /** Si no es una cantidad, sino opciones con nombre (el número es solo su clave). Sin `text` = no se dice en el renglón. */
+  names?: Record<number, { button: Text; text?: Text }>;
 };
 const THREE = [1, 2, 3] as const;
 const ROUNDS: Count = { own: "gana", values: THREE, label: { es: "Rondas para ganar", en: "Rounds to win" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, race: true };
@@ -1085,7 +1096,10 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
     { own: "pisos", values: ICE_FLOORS, label: { es: "Pisos de hielo", en: "Floors of ice" }, one: { es: "piso", en: "floor" }, many: { es: "pisos", en: "floors" }, hint: { es: "Con más pisos hay más oportunidades antes de caer al mar: cada ronda dura más y el sol sale más tarde.", en: "More floors, more chances before you hit the sea: rounds last longer and the sun rises later." } },
   ],
   impel: { own: "rondas", values: IMPEL_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Con 5 o 6 personas se juegan 4 como máximo; con 7 u 8, 3.", en: "With 5 or 6 people, it's 4 at most; with 7 or 8, 3." } },
-  dressrosa: { own: "dura", values: DRESSROSA_SECONDS, label: { es: "Segundos para buscar", en: "Seconds to seek" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Los de cada ronda. A todos les toca buscar una vez.", en: "Per round. Everyone takes a turn seeking." } },
+  dressrosa: [
+    { own: "dura", values: DRESSROSA_SECONDS, label: { es: "Segundos para buscar", en: "Seconds to seek" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Los de cada ronda. A todos les toca buscar una vez.", en: "Per round. Everyone takes a turn seeking." } },
+    { own: "mapa", values: DRESSROSA_MAPS, label: { es: "Tamaño del pueblo", en: "Town size" }, one: { es: "", en: "" }, many: { es: "", en: "" }, names: DRESSROSA_MAP_NAMES, hint: { es: "Entre más chico, más fácil es encontrarlos. Automático: el centro hasta con 4 personas y completo desde 5.", en: "The smaller the town, the easier they are to find. Automatic: just the center for up to 4 people, the whole town from 5." } },
+  ],
   bombas: ROUNDS,
   estampida: ROUNDS,
   coliseo: ROUNDS,
@@ -1103,14 +1117,15 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
 export function countsOf(game: GameKey, options: GameOptions, lang: keyof Text = "es") {
   return [COUNTS[game] ?? []].flat().map((count) => {
     const value = (options[game as "dice"] as unknown as Record<Count["own"], number>)[count.own];
-    const what = !value && count.none ? count.none.text[lang] : `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
+    const named = count.names?.[value];
+    const what = named ? named.text?.[lang] : !value && count.none ? count.none.text[lang] : `${value} ${(value === 1 ? count.one : count.many)[lang]}`;
     return {
       key: count.own,
       value,
-      options: count.values.map((n) => ({ value: n, label: !n && count.none ? count.none.button[lang] : String(n) })),
+      options: count.values.map((n) => ({ value: n, label: count.names?.[n]?.button[lang] ?? (!n && count.none ? count.none.button[lang] : String(n)) })),
       label: count.label[lang],
       hint: count.hint?.[lang],
-      text: count.quiet ? null : count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what,
+      text: count.quiet || !what ? null : count.race && value > 1 ? `${lang === "es" ? "a" : "first to"} ${what}` : what,
       own: (n: number) => ({ [count.own]: n }) as Pick<MesaOwn, Count["own"]>,
     };
   });
@@ -1128,7 +1143,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     gana: game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" ? three(r.gana) : undefined,
     caras: game === "mueca" ? three(r.caras) : undefined,
     meta: game === "bandera" ? flagSeconds(r.meta) : game === "buggy" ? buggyCuts(r.meta) : game === "jaula" ? jaulaPoints(r.meta) : undefined,
-    ...(game === "kizaru" ? readKizaru(r) : game === "hielo" ? { rondas: iceRounds(r.rondas), pisos: iceFloors(r.pisos) } : game === "impel" ? { rondas: impelRounds(r.rondas) } : game === "dressrosa" ? { dura: dressrosaSeconds(r.dura) } : {}),
+    ...(game === "kizaru" ? readKizaru(r) : game === "hielo" ? { rondas: iceRounds(r.rondas), pisos: iceFloors(r.pisos) } : game === "impel" ? { rondas: impelRounds(r.rondas) } : game === "dressrosa" ? { dura: dressrosaSeconds(r.dura), mapa: dressrosaMap(r.mapa) } : {}),
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
@@ -1160,7 +1175,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     jaula: { meta: (game === "jaula" && jaulaPoints(own.meta)) || options.jaula.meta },
     hielo: game === "hielo" ? { rondas: iceRounds(own.rondas) ?? options.hielo.rondas, pisos: iceFloors(own.pisos) ?? options.hielo.pisos } : options.hielo,
     impel: { rondas: (game === "impel" && impelRounds(own.rondas)) || options.impel.rondas },
-    dressrosa: game === "dressrosa" ? { dura: dressrosaSeconds(own.dura) ?? options.dressrosa.dura, quietos: own.quietos ?? options.dressrosa.quietos } : options.dressrosa,
+    dressrosa: game === "dressrosa" ? { dura: dressrosaSeconds(own.dura) ?? options.dressrosa.dura, quietos: own.quietos ?? options.dressrosa.quietos, mapa: own.mapa ?? options.dressrosa.mapa } : options.dressrosa,
     kizaru: game === "kizaru" ? { ...options.kizaru, ...readKizaru(own as Record<string, unknown>) } : options.kizaru,
     coliseo: game === "coliseo" && own.gana ? { gana: own.gana } : options.coliseo,
     espadas: game === "espadas" && own.gana ? { gana: own.gana } : options.espadas,
@@ -1266,7 +1281,7 @@ export const againstOf = (game: GameKey) => sizesOf(game).map((n) => n - 1);
 const roleHash = ({ boss, against }: DemoRole) => `&yo=${boss ? 1 : 2}&a=${[...(boss ? ["@tu"] : ["@Compu", "@tu"]), ...BOTS].slice(0, against + 1).join()}`;
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" ? `&meta=${options[game].meta}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}` : game === "kizaru" ? `&${new URLSearchParams(Object.entries(options.kizaru).map(([k, n]) => [k, String(n)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" ? `&meta=${options[game].meta}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.entries(options.kizaru).map(([k, n]) => [k, String(n)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "") +
   (hasLado(game) && options[game].lado ? "&lado=1" : "") +

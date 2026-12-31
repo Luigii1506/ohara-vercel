@@ -4,10 +4,11 @@
 //   · `esconde`: Sugar no ve nada mientras los demás corren, apuntan a un objeto y se vuelven ese. `busca`: toca lo que le parezca raro.
 //   · A quien encuentra lo vuelve su JUGUETE: ayuda a buscar lo que queda de la ronda (como en el Prop Hunt de Fortnite). Nadie se queda mirando.
 //   · Equivocarse cuesta: te quedas tieso `CASTIGO`. El reloj NO baja (dueño 2026-12-30).
-//   · Cada `silba` segundos todos los escondidos silban. Solo da una idea de por dónde: la sala mueve un poco el lugar (`CHUECO`); nunca dice cuál objeto es (dueño 2026-12-30).
+//   · Cada `silba` segundos todos los escondidos silban, y en los últimos `FINAL` cada `CADA` (dueño 2026-12-30: con el pueblo tan grande costaba encontrar). Solo da una idea de por dónde: la sala dice una zona (`ZONA`) y mueve su centro (`CHUECO`); nunca dice cuál objeto es (dueño 2026-12-30).
 //   · Puntos: encontrar 2 · seguir escondido cada vez que encuentran a otro 1 · aguantar hasta el final 3 más. El marcador ES el resultado; con los mismos puntos va primero quien aguantó más tiempo escondido.
 //   · «Quietos» (`options.quietos`): ya que empiezan a buscar, quien es objeto no se mueve ni cambia. Si no, se puede mover y cambiar `CAMBIOS` veces (hace ruido).
-//   · Con 2 o 3 personas solo se usa el centro del pueblo (`tope`).
+//   · A quien busca le late el corazón si hay alguien cerca (`cerca`): tres niveles, y de cerquita ya no sube. Dice «por aquí», nunca cuál objeto.
+//   · El tamaño del pueblo se escoge (`options.mapa`, `topeDe`): solo hasta 4 personas el centro, o siempre el centro, o siempre completo.
 //
 // Aquí SÍ se manda la posición (en los demás juegos no): cada teléfono camina en su mapa con `mapa.js` y dice dónde quedó; la sala revisa que se pueda (velocidad y paredes) y se lo pasa a los demás. Así nadie se siente
 // a tirones aunque su internet sea malo. Lo que manda: { q, t, p: [x, y, z] en centímetros, g: hacia dónde ve, a: qué tan alto ve, m: 0 parado · 1 camina · 2 en el aire } ·
@@ -27,16 +28,21 @@ export const COPIA = 5.2, CAMBIOS = 2;
 export const POR = { encuentra: 2, queda: 1, aguanta: 3 };
 /** Cuánto se queda uno tieso al equivocarse · cuánto tarda en poder buscar quien acaban de encontrar. */
 export const CASTIGO = 1500, SUSTO = 1500;
-/** Cuántos metros mueve la sala el lugar de un silbido. */
-export const CHUECO = 2.6;
+/**
+ * Un silbido dice una ZONA de `ZONA` metros a la redonda, no dónde está la persona (dueño 2026-12-30). La sala mueve el centro hasta `CHUECO` metros, y para cada quien
+ * lo mueve igual toda la ronda (`s.chueco`, nunca sale en `view`): si no, juntando varios silbidos se sabría el lugar exacto.
+ */
+export const CHUECO = 4.6, ZONA = 6;
 /** Lo que se puede escoger: segundos para buscar (los mismos en lib/chests/rules.ts). */
 export const DURA = [45, 60, 90, 120];
-/** esconde = segundos para esconderse · silba = cada cuántos segundos silban · tieso = × `CASTIGO`. */
+/** Al final silban más seguido: en los últimos `FINAL` ms, cada `CADA`. */
+export const FINAL = 20000, CADA = 5000;
+/** esconde = segundos para esconderse · silba = cada cuántos segundos silban · tieso = × `CASTIGO` · late = a cuántos metros de alguien empieza a latir el corazón de quien busca. */
 export const NIVEL = {
-  1: { esconde: 26, silba: 10, tieso: 0.7 },
-  2: { esconde: 22, silba: 14, tieso: 1 },
-  3: { esconde: 20, silba: 20, tieso: 1.3 },
-  4: { esconde: 18, silba: 28, tieso: 1.6 },
+  1: { esconde: 26, silba: 10, tieso: 0.7, late: 12 },
+  2: { esconde: 22, silba: 14, tieso: 1, late: 10 },
+  3: { esconde: 20, silba: 20, tieso: 1.3, late: 8 },
+  4: { esconde: 18, silba: 28, tieso: 1.6, late: 6.5 },
 };
 /** La entrada: el pueblo desde el aire · quien recibe (Sugar) · una jugada de muestra. */
 export const TOMAS = { lugar: 3600, sugar: 4200, muestra: 7200 }, INTRO = TOMAS.lugar + TOMAS.sugar + TOMAS.muestra;
@@ -52,6 +58,10 @@ export function cosasDe(mapa, tope) {
   const key = `${mapa}|${tope}`; if (!hechos.has(key)) { if (hechos.size > 6) hechos.clear(); const L = tope > CHICO ? TODO : CENTRO, [semilla, quita] = L[mapa % L.length], fuera = new Set(quita); hechos.set(key, acomoda(semilla, TIPOS, tope).filter((o) => !fuera.has(o.id))); }
   return hechos.get(key);
 }
+/** Hasta dónde llega el pueblo. `mapa`: 1 = solo el centro · 2 = completo, con el puerto · lo demás = el centro hasta con 4 personas (los mismos en lib/chests/rules.ts). */
+export const topeDe = (mapa, n) => (mapa === 1 || (mapa !== 2 && n < 5) ? CHICO : GRANDE);
+/** Qué tan cerca hay alguien, de 0 a 3. `era` = lo que decía, para que no brinque en la orilla. */
+export function cerca(level, d, era = 0) { const l = NIVEL[level]?.late ?? 10, n = [l, l * 0.65, Math.max(4.5, l * 0.45)]; let k = 0; while (k < 3 && d < n[k] + (era > k ? 0.8 : 0)) k++; return k; }
 /** Quiénes buscan en cada ronda: [[lugar…], …]. A todos les toca una vez (con 2 personas, dos). */
 export function reparte(n, rnd) {
   const l = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
@@ -69,12 +79,14 @@ export const velocidad = (p) => (p.rol === "busca" ? VEL : p.rol === "ayuda" ? V
 
 const nuevo = () => ({ rol: "esconde", score: 0, gano: 0, enc: 0, mal: 0, ag: 0, x: 0, y: 0, z: 0, g: 0, a: 0, m: 0, k: null, cam: CAMBIOS, o: 0, por: null, era: null, golpe: 0, cast: 0, q: 0, t: 0, c: 0, mala: 0 });
 export function create(count, seed, now, options) {
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level: NIVEL[options?.level] ? options.level : 2, tope: count > 3 ? GRANDE : CHICO, quietos: options?.quietos === true, dura: DURA.includes(options?.dura) ? options.dura : 60, wait: 0, foto: 0, ronda: 0, rondas: 0, turnos: [], mapa: 0, silbo: 0, movio: false, listo: 0, hechos: [], n: 0, rng: seed >>> 0, hist: [], players: Array.from({ length: count }, nuevo) };
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level: NIVEL[options?.level] ? options.level : 2, tope: topeDe(options?.mapa, count), quietos: options?.quietos === true, dura: DURA.includes(options?.dura) ? options.dura : 60, wait: 0, foto: 0, ronda: 0, rondas: 0, turnos: [], mapa: 0, silbo: 0, movio: false, listo: 0, hechos: [], n: 0, rng: seed >>> 0, hist: [], players: Array.from({ length: count }, nuevo) };
   s.turnos = reparte(count, () => next(s)); s.rondas = s.turnos.length; s.mapa = Math.floor(next(s) * 997); acomodaRonda(s, now); return s;
 }
+/** A qué hora vuelven a silbar. */
+const otroSilbo = (s, now) => { const fin = s.until - FINAL; return now >= fin ? now + CADA : Math.min(now + NIVEL[s.level].silba * 1000, Math.max(fin, now + CADA)); };
 /** Todos a su lugar para la ronda `s.ronda` (desde 0). */
 function acomodaRonda(s, now) {
-  const van = s.turnos[s.ronda] ?? [], usados = new Set(); let k = Math.floor(next(s) * LUGARES.length), b = 0; s.movio = false; s.silbo = 0; s.hist = s.players.map(() => []);
+  const van = s.turnos[s.ronda] ?? [], usados = new Set(); let k = Math.floor(next(s) * LUGARES.length), b = 0; s.movio = false; s.silbo = 0; s.hist = s.players.map(() => []); s.chueco = s.players.map(() => { const a = next(s) * 6.2832, d = CHUECO * (0.4 + next(s) * 0.6); return [Math.cos(a) * d, Math.sin(a) * d]; });
   s.players.forEach((p, i) => {
     let o; do o = 500 + Math.floor(next(s) * 9000); while (usados.has(o)); usados.add(o); const de = van.includes(i), [x, z] = de ? [SALIDA.x + (van.length > 1 ? 0.4 : 0), SALIDA.z + (van.length > 1 ? (b++ ? 0.9 : -0.9) : 0)] : LUGARES[k++ % LUGARES.length];
     Object.assign(p, { rol: de ? "busca" : "esconde", gano: 0, x, y: 0, z, g: 471, a: 0, m: 0, k: null, cam: CAMBIOS, o, por: null, era: null, golpe: 0, cast: 0, t: now }); p.c++;
@@ -124,10 +136,10 @@ function corta(s, now) {
 export function advance(s, now) {
   if (s.over) return; s.hechos = s.hechos.filter((h) => h.t > now - BORRA);
   if (s.phase === "intro") return pon(s, "esconde", now, NIVEL[s.level].esconde * 1000);
-  if (s.phase === "esconde") { if (now < s.until) { s.foto = now + LATIDO; return; } pon(s, "busca", now, s.dura * 1000); s.silbo = now + NIVEL[s.level].silba * 1000; for (const p of s.players) p.t = now; return; }
+  if (s.phase === "esconde") { if (now < s.until) { s.foto = now + LATIDO; return; } pon(s, "busca", now, s.dura * 1000); s.silbo = otroSilbo(s, now); for (const p of s.players) p.t = now; return; }
   if (s.phase === "busca") {
     s.foto = now + LATIDO; if (now >= s.until || (!s.movio && now >= s.at + DORMIDA)) return corta(s, now); // nadie buscó: que no esperen de a gratis
-    if (now >= s.silbo) { s.silbo += NIVEL[s.level].silba * 1000; if (s.silbo <= now) s.silbo = now + 1000; di(s, { h: "silba", t: now, l: ocultos(s).map((i) => { const p = s.players[i], a = next(s) * 6.2832, d = CHUECO * (0.35 + next(s) * 0.65); return [Math.round(p.x + Math.cos(a) * d), Math.round(p.y), Math.round(p.z + Math.sin(a) * d)]; }).sort((a, b) => a[0] - b[0]) }); } return;
+    if (now >= s.silbo) { s.silbo = otroSilbo(s, now); di(s, { h: "silba", t: now, l: ocultos(s).map((i) => { const p = s.players[i], [a, b] = s.chueco[i]; return [Math.round(p.x + a), Math.round(p.y), Math.round(p.z + b)]; }).sort((a, b) => a[0] - b[0]) }); } return;
   }
   if (s.phase === "corte") { s.ronda++; if (s.ronda >= s.rondas) { s.ronda = s.rondas - 1; return pon(s, "fin", now, FIN); } s.mapa += 1; acomodaRonda(s, now); return pon(s, "esconde", now, NIVEL[s.level].esconde * 1000); }
   s.phase = "over"; s.over = true; s.at = s.until = now;
@@ -138,7 +150,7 @@ export function resume(s, now, pausedAt) {
 }
 
 /** Sin el azar ni el rastro de cada quien. `para` quita además quién es qué. */
-export const view = ({ rng, hist, ...s }) => s;
+export const view = ({ rng, hist, chueco, ...s }) => s;
 /** Lo que le toca ver a ese lugar (−1 = quien mira y OBS). */
 export function para(v, seat) {
   if (v.phase !== "esconde" && v.phase !== "busca") return v; const yo = v.players[seat], ciego = v.phase === "esconde" && !(yo && oculto(yo)), cosas = [];

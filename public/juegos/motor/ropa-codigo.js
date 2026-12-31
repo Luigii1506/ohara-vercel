@@ -62,8 +62,9 @@ const pierna = (pon, s) => { const g = new THREE.CylinderGeometry(0.225, 0.285, 
 const bota = (pon, s) => { const x = s * 0.36; pon(junta([new THREE.SphereGeometry(1, 22, 14).scale(0.135, 0.115, 0.215).translate(x, -0.385, 0.1), new THREE.CylinderGeometry(0.112, 0.12, 0.2, 20).translate(x - s * 0.02, -0.27, 0.0)]), "#fff6e6", 0.022); pon(new THREE.CylinderGeometry(1, 1, 0.055, 26).scale(0.142, 1, 0.225).translate(x, -0.465, 0.1), "jugador", 0.018); pon(new THREE.TorusGeometry(0.118, 0.024, 8, 24).rotateX(Math.PI / 2).translate(x - s * 0.02, -0.175, 0), "jugador", 0.012); pon(junta([0, 1, 2].map((i) => new THREE.CapsuleGeometry(0.014, 0.11, 4, 6).rotateZ(Math.PI / 2 + (i % 2 ? 0.35 : -0.35)).translate(x, -0.3 - i * 0.032, 0.125 + i * 0.05))), "jugador", 0); };
 export const CODIGO = {
   // ---------- Ace ----------
-  pelo_ace(pon) {
-    const list = [casco(1.05)]; for (const [az, w] of [[58, 0], [84, 1], [112, 0], [142, 1], [172, 0], [-160, 1], [-130, 0], [-100, 1], [-72, 0], [-54, 1]]) list.push(mechon(enCabeza(az, -2, 0.98), enCabeza(az + (w ? 6 : -6), -26, 1.24), enCabeza(az + (w ? 14 : -12), -52, 1.16), 0.17));
+  pelo_ace(pon) { // sin patillas: los lados acaban arriba de la oreja y las mejillas quedan libres
+    const list = [liso(1.055, 0.1, 0.07)]; for (const [az, w] of [[106, 0], [126, 1], [148, 0], [170, 1], [-168, 0], [-146, 1], [-124, 0], [-106, 1]]) list.push(mechon(enCabeza(az, -2, 0.98), enCabeza(az + (w ? 6 : -4), -26, 1.22), enCabeza(az + (w ? 12 : -8), -50, 1.14), 0.17));
+    for (const s of [-1, 1]) for (const [az, m, to, el] of [[60, 68, 74, 8], [80, 90, 97, -12]]) list.push(mechon(enCabeza(s * az, 52, 0.98), enCabeza(s * m, 26, 1.13), enCabeza(s * to, el, 1.06), 0.15));
     for (const [az, to] of [[-34, -44], [-14, -26], [10, 20], [32, 46]]) list.push(mechon(enCabeza(az, 52, 0.99), enCabeza((az + to) / 2, 38, 1.14), enCabeza(to, 17, 1.09), 0.125));
     pon(junta(list), "#23202b", 0.028);
   },

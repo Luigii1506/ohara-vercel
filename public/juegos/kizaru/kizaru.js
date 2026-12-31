@@ -13,7 +13,7 @@ import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
-import { acercar, volar } from "../motor/golpe.js";
+import { acercar, pegado, volar } from "../motor/golpe.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { acuesta } from "../motor/acostado.js";
 import { crearPalanca } from "../motor/palanca.js";
@@ -173,7 +173,8 @@ function novedades(v, t, muestra = "") {
     const key = muestra + h.key, nuevo = !dichos.has(key), pronto = vivo && t - h.t < 900, mio = K && (h.i ?? yo) === yo; // `mio` = lo tiré yo
     if (h.h === "cae") {
       const at = V(h.x, 0, h.z), cerca = yo >= 0 && !K ? clamp(1.25 - guys[yo].root.position.distanceTo(at) / 9, 0.25, 1) : 0.85;
-      if (nuevo) { dichos.add(key); if (pronto) { mundo.rayo(dedo(h.i), at, { r: h.r, y: h.id ? 0.7 : 0.1, tapado: Boolean(h.id) }); audio.efecto("rayo", cerca); shake = Math.max(shake, cerca * 0.75); if (h.id) { audio.efecto("pega", cerca); mundo.golpea(h.id); if (mio && !h.m.length) pop(T("¡Lo tapó!", "Blocked!"), at.clone().setY(2.4), "chico", "#9fd0ff"); } } }
+      if (nuevo) { dichos.add(key); if (pronto) { mundo.rayo(dedo(h.i), at, { r: h.r, y: 0.1 }); audio.efecto("rayo", cerca); shake = Math.max(shake, cerca * 0.75); if (h.id) { audio.efecto("pega", cerca); mundo.golpea(h.id); } } }
+      if (mio && !dichos.has(`${key}s`) && seguro(h, t, muestra)) { dichos.add(`${key}s`); if (pronto) for (const [i, id] of h.tapa ?? []) { const p = guys[i]?.root.position; if (p) pop(id ? T("¡Lo tapó!", "Blocked!") : T("En su burbuja", "In their bubble"), p.clone().setY(2.1), "chico", "#9fd0ff"); } } // por qué no le dio: se dice arriba de quien se salvó
       if (h.m.length && !dichos.has(`${key}m`) && seguro(h, t, muestra)) {
         dichos.add(`${key}m`); if (!pronto) continue; audio.efecto("vuela", h.m.includes(yo) ? 1 : 0.7); if (mio) { audio.efecto("punto"); if (h.m.length > 1) big(h.m.length === 2 ? T("¡Doble!", "Double!") : T(`¡${h.m.length} de un tiro!`, `${h.m.length} in one shot!`), 1.1); navigator.vibrate?.([20, 30, 60]); }
         h.m.forEach((i, k) => { const p = guys[i]?.root.position; if (!p) return; brillos(p.clone().setY(0.9), 12, ["#ffffff", "#ffe04a", "#ff9a1e"], { up: 4, spread: 3.4, size: 0.32, life: 0.6 }); pop(i === yo ? T("¡ZAS!", "ZAP!") : uno(AYES()), p.clone().setY(2), i === yo ? "malo" : mio ? "yo" : "", i === yo ? null : color(i)); const c = h.por[k]; if (i === yo) { const q = h.v?.[k] ?? -1; shake = 1.1; navigator.vibrate?.([140, 50, 90]); audio.efecto("tedio"); big(c >= 0 ? T(`¡${arroba(c)} te sacó de la sombra!`, `${arroba(c)} shoved you into the light!`) : ensayo || q < 0 ? T("¡Te dio la luz!", "The light got you!") : !q ? T("¡Quedaste fuera!", "You're out!") : q === 1 ? T("¡Te queda 1 vida!", "1 life left!") : T(`¡Te quedan ${q} vidas!`, `${q} lives left!`), 1.4, "mal"); } else if (yo >= 0 && c === yo) { big(T(`¡Sacaste a ${arroba(i)}!`, `You got ${arroba(i)} zapped!`), 1.1); audio.efecto("malo"); } });
@@ -192,14 +193,22 @@ function novedades(v, t, muestra = "") {
 }
 
 // ---------- Correr, apuntar y el botón ----------
-let rumboD = -1, pegaYa = 0, mandado = 0, apunto = null, dispararYa = null, miraMandada = [0, 0], falla = 0, tiros = 0;
+let rumboD = -1, pegaYa = 0, mandado = 0, apunto = null, porTirar = [], miraMandada = [0, 0], falla = 0, tiros = 0;
 /** `apunto` = Kizaru: { x, y: pantalla, id, desde, movio, raton } mientras está apuntando. */
-function manda(m) { mandado = performance.now(); if (ensayo) { R.move(ensayo, me(), m, Math.max(m.t ?? 0, Math.ceil(ensayo.ya))); return deLaSala(copia(R.view(ensayo))); } if (!m.a) { const { q, t, d, g, f } = m; mios.push({ i: me(), q, t, ...(f ? { f } : { d, ...(g ? { g } : {}) }) }); eco = null; } sala.jugada(m); }
+function manda(m) { mandado = performance.now(); if (ensayo) { R.move(ensayo, me(), m, Math.max(m.t ?? 0, Math.ceil(ensayo.ya))); return deLaSala(copia(R.view(ensayo))); } if (!m.a) { const { q, t, d, g, f, w, v } = m; mios.push({ i: me(), q, t, ...(f ? { f } : v ? { w, v } : { d, ...(g ? { g } : {}) }) }); eco = null; } sala.jugada(m); }
+/** Lo que Kizaru ve es lo que cuenta: al caer cada rayo suyo le dice a la sala a quiénes tenía adentro del aro (y un poquito antes, por si el internet va lento). */
+const dije = new Map();
+function miraQuien(v, t) {
+  for (const w of v.tiros) { if (w.i !== me() || t < w.at - R.ANTES) continue; const l = R.dentro(v, w.x, w.z, w.at, w.i).da; // y a quien todavía se VE adentro, aunque ya se sepa que se movió (la sala revisa que sea posible)
+    v.players.forEach((p, i) => { const o = guys[i]?.root.position; if (!l.includes(i) && !R.ausente(p, t) && t >= p.inm && Math.hypot(o.x - w.x, o.z - w.z) < R.ESTALLA + R.ROCE && !R.salvo(v, o.x, o.z, t, w.i)) l.push(i); }); const k = l.join(); if ((dije.get(w.id) ?? "") !== k) manda({ q: ++qn, t: Math.round(t), w: w.id, v: l }); dije.set(w.id, k); }
+  if (dije.size > 12) dije.delete(dije.keys().next().value);
+}
 /** En cada cuadro: manda lo que cambió. */
 function juega(v, t) {
-  const p = propio() >= 0 ? v?.players[me()] : null; if (!p || v.phase !== "play" || paused() || real() < v.wait || t >= v.until || ended) { pegaYa = 0; dispararYa = null; return; } const ms = performance.now();
+  const p = propio() >= 0 ? v?.players[me()] : null; if (!p || v.phase !== "play" || paused() || real() < v.wait || t >= v.until || ended) { pegaYa = 0; porTirar = []; return; } const ms = performance.now();
   if (p.jefe) {
-    const a = blancoMio(); if (dispararYa) { const f = dispararYa; if (R.dispone(v, t, me())) { dispararYa = null; miraMandada = f; if (++tiros > 3) $("cargas").classList.add("sabe"); manda({ q: ++qn, t: Math.round(t), f }); return; } if (ms - f.desde > (v.balas ? 330 : 120)) { dispararYa = null; falla = ms; audio.efecto("click"); } }
+    miraQuien(v, t); const a = blancoMio(), espera = (f) => ms - f.desde <= (v.balas || (v.rec && v.rec - t < 330) ? 330 : 120) + (f.sigue ? R.ENTRE : 0); // el tiro que sigue espera a que salga el de antes
+    if (porTirar.length) { if (R.dispone(v, t, me())) { const f = porTirar.shift(); miraMandada = f; if (++tiros > 3) $("cargas").classList.add("sabe"); manda({ q: ++qn, t: Math.round(t), f }); return; } const n = porTirar.length; porTirar = porTirar.filter(espera); if (porTirar.length < n) { falla = ms; audio.efecto("click"); } }
     if (a && ms - mandado > 90 && Math.hypot(a[0] - miraMandada[0], a[1] - miraMandada[1]) > 0.15) { miraMandada = a; manda({ q: ++qn, a }); } return;
   }
   if (pegaYa) { if (R.puede(v, p, t)) { pegaYa = 0; return manda({ q: ++qn, t: Math.round(t), d: rumboD, g: 1 }); } if (ms - pegaYa > 260) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda({ q: ++qn, t: Math.round(t), d: rumboD });
@@ -207,8 +216,11 @@ function juega(v, t) {
 const rayoC = new THREE.Raycaster(), PLANO = new THREE.Plane(Y, -0.5), punto = V();
 /** De la pantalla al camino. Se apunta a la altura del cuerpo: tocas a la persona y le apuntas a ella. */
 function alSuelo(x, y) { rayoC.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, camera); if (!rayoC.ray.intersectPlane(PLANO, punto)) return null; return [Math.round(clamp(punto.x, -mundo.A - 0.4, mundo.A + 0.4) * 100) / 100, Math.round(clamp(punto.z, -mundo.B - 0.4, mundo.B + 0.4) * 100) / 100]; }
-/** Con el dedo, la mira se asoma arriba de él mientras arrastras (un toque rápido cae donde tocaste). */
-const levanta = () => (!apunto || apunto.raton ? 0 : 52 * suave(((apunto.movio ? 1 : 0) * 120 + performance.now() - apunto.desde - 150) / 170));
+/** Con el dedo, la mira se asoma arriba de él SOLO si lo arrastras: un toque, aunque sea lento, cae donde tocaste. Acostado sube menos: ahí 52 px eran más de 10 metros. */
+const levanta = () => (!apunto || apunto.raton || !apunto.movio ? 0 : Math.min(52, innerHeight * 0.085) * suave((performance.now() - Math.max(apunto.movio, apunto.desde + 140)) / 170));
+/** Al levantar el dedo se resbala tantito: si casi no se movía, vale a donde apuntaba hace `TEMBLOR` ms. */
+const TEMBLOR = 60;
+function firme() { const a = apunto; if (!a || a.raton) return; const h = performance.now() - TEMBLOR, q = a.huella.findLast((o) => o.t <= h) ?? a.huella[0]; if (q && Math.hypot(a.x - q.x, a.y - q.y) < 14) { a.x = q.x; a.y = q.y; } }
 const blancoMio = () => (apunto && soyK() ? alSuelo(apunto.x, apunto.y - levanta()) : null);
 /** Mientras espera a los demás: si eres Kizaru, corren contra ti; si corres, Kizaru dispara con calma. */
 let bots = null;
@@ -230,15 +242,16 @@ function rumbea() {
 }
 const golpea = (on) => { $("pega").classList.toggle("on", on); if (on) pegaYa = performance.now(); };
 /** Ya no hay dedos en la pantalla: el botón no puede seguir apretado. */
-function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); if (apunto && !apunto.raton) apunto = null; }
-const suelta = () => { const f = blancoMio(); if (f) { dispararYa = f; f.desde = performance.now(); } };
+function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); dedos.clear(); if (apunto && !apunto.raton) apunto = null; }
+/** Cada dedo apunta y tira al soltarse: con dos pulgares no se pierde ninguno. Se ve la mira del último. */
+const dedos = new Map(), suelta = () => { firme(); const f = blancoMio(); if (f) { f.desde = performance.now(); f.sigue = porTirar.length > 0; porTirar = [...porTirar.slice(-1), f]; } };
 addEventListener("pointerdown", (e) => {
   if (e.target.closest?.("#mute,a,#panel,#load,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); } window.focus();
-  if (soyK()) { if (ended) return; const raton = e.pointerType === "mouse"; if (apunto && !raton && !e.isPrimary) return; apunto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId, desde: performance.now(), movio: false, raton }; if (raton) suelta(); return; }
+  if (soyK()) { if (ended) return; const raton = e.pointerType === "mouse", ms = performance.now(); if (e.isPrimary) dedos.clear(); apunto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId, desde: ms, movio: 0, raton, huella: [{ t: ms, x: e.clientX, y: e.clientY }] }; if (raton) suelta(); else dedos.set(e.pointerId, apunto); return; }
   if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
 }, { passive: false });
-addEventListener("pointermove", (e) => { if (!soyK()) return; if (e.pointerType === "mouse") { apunto = { ...(apunto ?? { desde: 0, movio: true }), x: e.clientX, y: e.clientY, id: e.pointerId, raton: true }; return; } if (apunto?.id !== e.pointerId) return; apunto.x = e.clientX; apunto.y = e.clientY; if (Math.hypot(e.clientX - apunto.x0, e.clientY - apunto.y0) > 12) apunto.movio = true; }, { passive: true });
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (deDedo.delete(e.pointerId)) golpea(false); if (apunto && !apunto.raton && apunto.id === e.pointerId) { if (type === "pointerup") suelta(); apunto = null; } });
+addEventListener("pointermove", (e) => { if (!soyK()) return; if (e.pointerType === "mouse") { apunto = { ...(apunto ?? { desde: 0, movio: 1 }), x: e.clientX, y: e.clientY, id: e.pointerId, raton: true }; return; } const a = dedos.get(e.pointerId); if (!a) return; a.x = e.clientX; a.y = e.clientY; const ms = performance.now(); a.huella.push({ t: ms, x: a.x, y: a.y }); if (a.huella.length > 24) a.huella.shift(); if (!a.movio && Math.hypot(a.x - a.x0, a.y - a.y0) > 14) a.movio = ms; }, { passive: true });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (deDedo.delete(e.pointerId)) golpea(false); const a = dedos.get(e.pointerId); if (!a) return; dedos.delete(e.pointerId); const otro = apunto; apunto = a; if (type === "pointerup") suelta(); apunto = otro === a ? [...dedos.values()].at(-1) ?? null : otro; });
 const GOLPE = new Set(["Space", "KeyJ", "Enter", "KeyE"]);
 addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) return; const a = GOLPE.has(e.code), m = /^(Key[WASD]|Arrow)/.test(e.code); if (!a && !m) return; if (e.target.closest?.("#sonidos,#panel") && (e.code === "Space" || e.code === "Enter")) return; e.preventDefault(); if (e.repeat || me() < 0) return; audio.abrir(); if (soyK()) { if (a) suelta(); return; } if (a) golpea(true); else { teclas.add(e.code); rumbea(); } });
 addEventListener("keyup", (e) => { if (GOLPE.has(e.code)) golpea(false); if (teclas.delete(e.code)) rumbea(); });
@@ -304,7 +317,7 @@ const suelo = (g, pos) => { const y = pos.y; g.sombra.visible = g.root.visible &
 function gente(v, t, ms, dt, esMuestra) {
   let mareos = 0; const yo = esMuestra ? -1 : propio(), jugando = v.phase === "play", J = jefes(), ya = (i, a, q) => esMuestra || ensayo || i === yo || t - a >= SEGURO || Boolean(base?.players[i]?.[q]);
   guys.forEach((g, i) => {
-    if (J.includes(i)) return; const p = v.players[i], pos = g.root.position, own = i === yo; if (!p || (u !== null && u >= E.kizaru && u < E.muestra)) { g.root.visible = false; g.lejos = true; return vacia(g); }
+    if (J.includes(i)) return; const fue = g.fue; g.fue = null; const p = v.players[i], pos = g.root.position, own = i === yo; if (!p || (u !== null && u >= E.kizaru && u < E.muestra)) { g.root.visible = false; g.lejos = true; return vacia(g); }
     if (p.v && t < p.v.u && jugando && ya(i, p.v.a, "v")) return vuelo(g, p, i, t, ms, dt, own);
     if (jugando && p.muere && ya(i, p.muere, "muere")) { g.root.visible = false; g.lejos = true; g.visto.bur = false; return vacia(g); } // fuera de esta ronda
     if (g.visto.bur) { g.visto.bur = false; g.pompa.visible = false; mundo.pompas(pos.clone().setY(0.8), 9); audio.efecto("pompa", own ? 0.8 : 0.25); }
@@ -315,7 +328,8 @@ function gente(v, t, ms, dt, esMuestra) {
       if (!g.visto.cayo) { g.visto.cayo = true; mundo.humo(V(pos.x, 0.1, pos.z), 4, { tipo: "polvo", size: 0.7, up: 0.7, spread: 1.4, vida: 0.45 }); audio.efecto("cae", own || yo < 0 ? 1 : 0.4); } g.root.rotation.set(0, g.giro, 0); pos.y = 0; g.anima("sit"); g.cara("stars"); if (mareos < 18) for (let q = 0; q < 3; q++) estrella(mareos++, pos, ms / 260 + (q * TAU) / 3); mueveCuerpo(g, dt); return alFin();
     }
     g.vuelo = null; const junta = enFoto(v); if (junta && !g.visto.foto) { g.visto.foto = true; g.lejos = true; } const at = junta ? lugarFoto(v, i) : p.v && t < p.v.u ? { x: p.v.x0, z: p.v.z0 } : R.donde(v, p, t), paso = jugando && Boolean(p.paso || p.ve), h = hacia(p.f), s = p.s && jugando && t < p.s.u ? p.s : null, camina = jugando && p.d >= 0 && !paused() && !R.atado(p, t) && !s;
-    if (g.lejos || Math.hypot(at.x - pos.x, at.z - pos.z) > 6) { pos.set(at.x, 0, at.z); g.lejos = false; g.giro = Math.atan2(h.x, h.z); } acercar(pos, at, dt, own ? 30 : 15, s ? 10 : R.VEL); pos.y = 0;
+    if (g.lejos || Math.hypot(at.x - pos.x, at.z - pos.z) > 6) { pos.set(at.x, 0, at.z); g.lejos = false; g.giro = Math.atan2(h.x, h.z); } if (junta || paso || !jugando) acercar(pos, at, dt, own ? 30 : 15, R.VEL); else g.fue = pegado(pos, at, fue, dt, s ? 10 : R.VEL); pos.y = 0;
+    if (jugando && t < p.inm && !paso && !junta && pos.z < R.borde(v, t) - R.SALIDA && p.inm - t < R.PARPADEA) { g.pompa.visible = true; g.pompa.position.set(pos.x, 0.72, pos.z); } // recién regresó: mientras trae su burbuja no le pueden dar
     let anim = "idle", cara = "open", giro = Math.atan2(s ? s.dx : h.x, s ? s.dz : h.z), inclina = camina ? 0.12 : 0; const teme = jugando && v.tiros.some((w) => Math.hypot(w.x - pos.x, w.z - pos.z) < R.ESTALLA + 0.5 && !R.salvo(v, pos.x, pos.z, t, w.i));
     if (v.phase === "fin") { anim = i === v.gana ? "dance" : "cheer"; cara = "happy"; giro = i === v.gana ? 0 : Math.sin(ms / 900 + i) * 0.3; }
     else if (paso) { const dx = at.x - pos.x, dz = at.z - pos.z, va = Math.hypot(dx, dz) > 0.12; anim = va ? "run" : ["dance", "cheer", "wave"][i % 3]; cara = "happy"; giro = va ? Math.atan2(dx, dz) : 0; } // a salvo, festejando
@@ -343,14 +357,16 @@ function almirante(J, cual, v, t, ms, dt, esMuestra) {
   g.disco.visible = false; g.sombra.visible = g.root.visible; g.sombra.position.set(x, y + 0.02, mundo.ZK); g.sombra.scale.setScalar(1.15); const jug = v && (v.phase === "play" || esMuestra), rec = jug && v.rec && t < v.rec ? clamp(1 - (v.rec - t) / R.recarga(v)) : -1;
   mundo.ponLuz(cual, cabezaK(J), dedo(J), jug ? v.balas : 0, rec, t, g.root.visible && Boolean(jug)); if (habla?.i === J && ms < habla.hasta && !mio && u === null) globo("k", habla.text, cabezaK(J).setY(y + 2.55 * GRANDE)); if (!cual) mundo.luz(jug ? (v.balas || v.tiros.length ? 1 : 0) : 1, 0, dt);
 }
+/** Rojo = ahí da la luz · azul = a quien está ahí lo tapa su refugio (o, si no hay nadie, ese punto está en la sombra). */
+const tono = (v, x, z, t, j) => { const { da, tapa } = R.dentro(v, x, z, t, j); return da.length ? 0 : tapa.length || R.cubre(v, x, z, t, j) ? 1 : 0; };
 /** Hacia dónde apunta otro. */
-const ajena = (v, t, j, cual, k) => { const m = R.miraDe(v, j), h = R.blanco(v, m.x, m.z, t, j); mundo.ponMira(h.x, h.z, h.id ? 1 : 0, k, Boolean(h.id), cual); };
+const ajena = (v, t, j, cual, k) => { const m = R.miraDe(v, j); mundo.ponMira(m.x, m.z, tono(v, m.x, m.z, t, j), k, cual); };
 /** Lo de su propia pantalla: la mano que apunta y la mira. */
 let tironMano = 0; const haciaM = V(0, 0, 0);
 function miMano(v, t, dt) {
   const va = enMano() && Boolean(v) && v.phase === "play" && !paused(); mundo.mano.visible = va; if (!va) { if (!OBS || !v || v.phase !== "play" || v.corte || (!v.balas && !v.tiros.length)) return void (mundo.mira.visible = mundo.mira2.visible = false); return jefes().forEach((j, k) => ajena(v, t, j, k ? mundo.mira2 : mundo.mira, 0.55)); } // en OBS se ve hacia dónde apunta cada uno
   const otro = jefes().find((j) => j !== me()); if (otro === undefined || v.corte || !v.balas) mundo.mira2.visible = false; else ajena(v, t, otro, mundo.mira2, 0.3); // la del otro Kizaru, tenue: para no tirarle los dos al mismo
-  const a = blancoMio(), yo = me(), mia = R.miraDe(v, yo), puede = R.dispone(v, t, yo), at = a ?? [mia.x, mia.z], h = R.blanco(v, at[0], at[1], t, yo); if (a || !tactil) mundo.ponMira(a ? h.x : at[0], a ? h.z : at[1], !puede ? 2 : h.id ? 1 : 0, puede ? 1 : 0.6, Boolean(h.id)); else mundo.ponMira(h.x, h.z, puede ? (h.id ? 1 : 0) : 2, 0.35, Boolean(h.id));
+  const a = blancoMio(), yo = me(), mia = R.miraDe(v, yo), puede = R.dispone(v, t, yo), at = a ?? [mia.x, mia.z], m0 = puede ? tono(v, at[0], at[1], t, yo) : 2; if (a || !tactil) mundo.ponMira(at[0], at[1], m0, puede ? 1 : 0.6); else mundo.ponMira(at[0], at[1], m0, 0.35);
   haciaM.x += (at[0] - haciaM.x) * Math.min(1, dt * 18); haciaM.z += (at[1] - haciaM.z) * Math.min(1, dt * 18); tironMano = Math.max(0, tironMano - dt * 5); const w = v.tiros.findLast((q) => (q.i ?? yo) === yo); if (w && al(`tiron${w.id}`, t - w.a, 0)) tironMano = 1; const alta = innerHeight / innerWidth > 1.2, d = 6.2, m = vidrio(alta ? 0.62 : 0.4, alta ? -0.74 : -0.8, d); mundo.mano.position.copy(m); CAM.set(haciaM.x, 0.4, haciaM.z).project(camera); const q = vidrio(CAM.x, CAM.y, d).clone().sub(m).normalize().addScaledVector(camera.getWorldDirection(DER), 0.75).add(m); mundo.mano.lookAt(q.x, q.y, q.z); mundo.mano.rotateY(PI); mundo.mano.rotateX(tironMano * 0.35 + (v.balas ? 0 : -0.35)); mundo.mano.translateZ(tironMano * 0.5); mundo.mano.scale.setScalar((alta ? 0.95 : 1.15) * (Math.tan((camera.fov * PI) / 360) / 0.59)); mundo.mano.updateMatrixWorld();
 }
 
@@ -367,7 +383,8 @@ function toma(v, t) {
   if (ended) { const n = room.seats.length, w = n > 7 ? 4.5 : n > 5 ? 3.8 : n > 3 ? 3.4 : 3; return { p: [0, 3.4, 17], l: [0, 1.8, 3], pts: caja3(0, -0.1, n > 3 ? 4.7 : 3.6, 3, w), e: 9 }; }
   if (enFoto(v)) { fueraDeMi = true; const [m, d] = ladoFoto(corredores() - 1), w = Math.max(2, m * d + 0.55); return { p: [0, 2.6, 16], l: [0, 1, 3.5], pts: [...caja3(0, -0.15, 2.5, 4.6, 1.6), ...caja3(0, 0, 3, 2.8, w)], e: 9, corte: t - v.at < 120 }; }
   const yo = me(); if (yo < 0 || (OBS || MIRA)) return deTodos(v, t);
-  if (esK(yo)) return { p: [0, mix(20, 12.5, k), mundo.ZK - mix(15, 13, k)], l: [0, 0, mix(-3, -2, k)], pts: [[-A - 0.2, 0, -B - 0.9], [A + 0.2, 0, -B - 0.9], [-A, 0, B], [A, 0, B], [0, 1.6, B]], e: 5 };
+  // Kizaru parado (como mejor se juega, dueño 2026-12-31): mientras más larga la pantalla, más desde arriba. Así lo de lejos no se aplasta y se apunta fino.
+  const larga = clamp((innerHeight / innerWidth - 1.45) / 0.45), alta = mix(20, 31, larga); if (esK(yo)) return { p: [0, mix(alta, 12.5, k), mundo.ZK - mix(mix(15, 11, larga), 13, k)], l: [0, 0, mix(mix(-3, -1, larga), -2, k)], pts: [[-A - 0.2, 0, -B - 0.9], [A + 0.2, 0, -B - 0.9], [-A, 0, B], [A, 0, B], [0, 1.6, B]], e: 5 };
   const p = v?.players[yo], g = guys[yo].root.position; if (p && v.phase === "play" && (p.ve || (p.paso && t - p.paso > 1600) || (p.muere && t - p.muere > 1500))) return deTodos(v, t); // ya terminó su ronda: ve a los demás
   let x = g.x, z = g.z; if (p?.v && t < p.v.u) { const e = t - p.v.a; x = e < 950 ? p.v.x0 : p.x; z = e < 950 ? p.v.z0 : p.z; }
   const w = mix(2.7, 5.2, k), cx = clamp(x * 0.92, -A + w * 0.72, A - w * 0.72), cz = Math.min(z, B - 0.5), o = v?.phase === "play" ? R.borde(v, t) : B, d = o < B ? clamp(o - z + 0.6, 1, 2.3) : 1; return { p: [cx * 0.86, mix(8.4, 7, k), cz + mix(7.2, 7.8, k)], l: [cx * 0.8, 0.6, cz - mix(4, 4.6, k)], pts: [[cx - w, 0, cz + d], [cx + w, 0, cz + d], [cx, 0, cz + d + mix(0.5, 0.2, k)], // con el agua cerca se ve su orilla
@@ -382,7 +399,8 @@ function plano() {
 }
 function frameCamera(dt, v, t, vm, tm) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (id) => !$(id).hidden && $(id).getBoundingClientRect(), pnl = shown("panel"), marca = shown("marca"), esp = shown("espera"), jef = shown("jefe"), carga = shown("cargas"), dicho = (v?.phase === "fin" || (u !== null && u >= E.muestra)) && shown("say"), top = Math.max(marca ? marca.bottom : 0, jef ? jef.bottom : 0, esp ? esp.bottom : 0);
-  const free = { top: ended ? 24 : Math.max(dicho ? dicho.bottom + 4 : 0, wide ? (jef ? jef.bottom + 2 : esp ? 60 : 10) : top ? top + 6 : 90), bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 12 : carga ? H - carga.top + 10 : !$("pad").hidden ? 150 : 16, left: 6, right: wide && pnl ? W - pnl.left + 14 : 6 };
+  // Lo de abajo no depende de cuánto mide la cajita de los rayos: al quitarse su texto la cámara se acomodaba y le movía la puntería a Kizaru.
+  const free = { top: ended ? 24 : Math.max(dicho ? dicho.bottom + 4 : 0, wide ? (jef ? jef.bottom + 2 : esp ? 60 : 10) : top ? top + 6 : 90), bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 12 : carga ? H - carga.bottom + 66 : !$("pad").hidden ? 150 : 16, left: 6, right: wide && pnl ? W - pnl.left + 14 : 6 };
   const goal = toma(vm, tm), pl = plano(), s = pl ?? goal, f = { ...free, ...(pl?.libre ?? {}) }, corte = !view || pl || goal.corte || view.fuera !== fueraDeMi; stage.encuadre({ at: LOOK, width: 1, height: 1, dist: 10 }, f); camera.clearViewOffset(); if (!view || view.fuera !== fueraDeMi) view = { p: V(...s.p), l: V(...s.l), k: 0, cx: 0, cy: 0, fuera: fueraDeMi };
   const q = corte ? 1 : 1 - Math.exp(-(calm ? 20 : goal.e) * dt); view.p.lerp(TMP.set(...s.p), q); view.l.lerp(TMP.set(...s.l), q); camera.position.copy(view.p); camera.lookAt(view.l); camera.updateMatrixWorld(); INV.copy(camera.matrixWorld).invert(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const a of s.pts) { TMP.set(...a).applyMatrix4(INV); const d = Math.max(0.5, -TMP.z), x = TMP.x / d, y = TMP.y / d; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const fw = Math.max(80, W - f.left - f.right), fh = Math.max(80, H - f.top - f.bottom), k = Math.min(fw / Math.max(0.01, x1 - x0), fh / Math.max(0.01, y1 - y0)), n = corte || !view.k ? 1 : 1 - Math.exp(-(calm ? 20 : goal.e + 1) * dt); view.k = view.k ? mix(view.k, k, n) : k; view.cx = mix(view.cx, (x0 + x1) / 2, n); view.cy = mix(view.cy, (y0 + y1) / 2, n); view.fx = view.fx === undefined || corte ? f.left + fw / 2 : mix(view.fx, f.left + fw / 2, n); view.fy = view.fy === undefined || corte ? f.top + fh / 2 : mix(view.fy, f.top + fh / 2, n);

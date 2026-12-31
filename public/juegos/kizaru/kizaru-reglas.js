@@ -16,7 +16,7 @@
 //     Los demás ven desde la línea (`ve`). De ahí para abajo, con los mismos puntos va primero quien llegó antes a ese número.
 //
 // Nadie manda su posición ni a quién le dio: el teléfono manda { q: número, t: hora, d: rumbo 0–31 o −1, g: 1 = la barrida }; Kizaru manda { q, a: [x, z] } hacia dónde apunta y
-// { q, t, f: [x, z] } un rayo. La sala lo forma en `cola` y espera `GRACIA` antes de contarlo; `cuenta` es la MISMA en la sala y en cada teléfono (como en «La plaga de Queen»).
+// { q, t, f: [x, z] } un rayo y { q, t, w: cuál, v: [lugares] } a quiénes vio adentro del aro al caer. La sala lo forma en `cola` y espera `GRACIA` antes de contarlo; `cuenta` es la MISMA en la sala y en cada teléfono (como en «La plaga de Queen»).
 // El azar (`rng`) nunca sale en `view`. Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "kizaru", MIN = 2, MAX = 9;
 export const RUMBOS = 32, VEL = 3.8, CUERPO = 0.34, DURA = 60;
@@ -24,8 +24,11 @@ export const RUMBOS = 32, VEL = 3.8, CUERPO = 0.34, DURA = 60;
 export const BARRIDA = 260, LARGO = 2.6, PARA = 160, OTRA = 1500;
 /** Llevarse a alguien de encuentro: desde dónde lo toca, qué tan lejos lo manda, cuánto vuela, cuánto queda en el piso, cuánto después no lo pueden volver a tumbar. */
 export const TOPA = 0.82, EMPUJE = 1.9, VUELO = 340, MAREO = 620, INMUNE = 1100;
-/** El rayo: hasta dónde alcanza el estallido y cuánto alcanza si lo para un refugio · lo menos que pasa entre uno y otro. */
-export const ESTALLA = 1.55, SALPICA = 1.15, ENTRE = 300;
+/** El rayo: hasta dónde alcanza el estallido (el aro que se ve) · cuenta si el aro le TOCA el cuerpo, no solo si le llega a los pies · lo menos que pasa entre uno y otro. */
+export const ESTALLA = 1.55, ROCE = 0.3, ENTRE = 300;
+/** Lo que Kizaru vio es lo que cuenta: su teléfono dice a quién tenía adentro del aro al caer (`v`), y vale si esa persona iba para allá hace menos de `DUDA` ms (lo que tarda el internet) · lo que avisa antes, por si va lento ·
+ *  cuánto se le guarda un tiro que por el internet llegó antes de poderse. */
+export const DUDA = 260, ANTES = 70, GUARDA = 220;
 /** Quien vuela: cuándo reaparece (en su burbuja) y cuánto parpadea después sin que le puedan dar. */
 export const REGRESA = 3000, PARPADEA = 700;
 /** Entre rondas: cuánto se ve quién pasó (la última, menos) · y cuánto después de acomodarse salen otra vez. */
@@ -151,10 +154,15 @@ export const puede = (s, p, t) => s.phase === "play" && !p.jefe && !atado(p, t) 
 /** ¿Ese Kizaru puede disparar ahorita? Los rayos son de los dos; el tiempo entre uno y otro, de cada quien. */
 export const dispone = (s, t, i = s.jefe) => s.phase === "play" && s.balas > 0 && t >= (s.players[i]?.lis ?? 0) && t >= s.sale && !s.corte && !(s.rec && t < s.rec);
 function barre(s, i, t, q) { const p = s.players[i], h = hacia(p.d >= 0 ? p.d : p.f); clava(s, p, t); p.g = t; const c = sube(t + BARRIDA); p.s = { a: t, c, u: c + PARA, dx: h.x, dz: h.z, n: q }; di(s, { h: "barre", key: `g${i}.${q}`, i, t }); }
-/** Dónde cae de verdad lo que tira ese Kizaru: si hay un refugio en medio, ahí. */
-export function blanco(s, x, z, t, j = s.jefe) { const h = s.refugios.find((q) => lejos(q, { x, z }) < q.r + 0.22) ?? (z > borde(s, t) - SALIDA ? null : sombra(s, x, z, j)); if (!h) return { x, z, r: ESTALLA, id: 0 }; const k = foco(s, j), l = lejos(h, k) || 1; return { x: corta(h.x + ((k.x - h.x) / l) * h.r * 0.75), z: corta(h.z + ((k.z - h.z) / l) * h.r * 0.75), r: SALPICA, id: h.id }; }
-function dispara(s, i, f, t, q) {
-  if (!dispone(s, t, i)) return; const at = sube(t + carga(s)); s.balas -= 1; s.players[i].lis = t + ENTRE; s.tiros.push({ i, id: `${i}.${q}`, x: f[0], z: f[1], a: t, at }); s.players[i].mira = { x: f[0], z: f[1] }; di(s, { h: "apunta", key: `f${i}.${q}`, i, t, x: f[0], z: f[1] });
+/** El refugio que está entre ese Kizaru y ese punto (null = la luz llega). */
+export const cubre = (s, x, z, t, j = s.jefe) => s.refugios.find((q) => lejos(q, { x, z }) < q.r) ?? (z > borde(s, t) - SALIDA ? null : sombra(s, x, z, j));
+/** A quiénes toca el aro de un rayo ahí: `da` = les da la luz · `tapa` = están a salvo ([quién, qué refugio lo tapa; 0 = su burbuja]). El rayo cae SIEMPRE donde se apuntó: cada quien se salva por su propia sombra. */
+export function dentro(s, x, z, t, j = s.jefe) {
+  const da = [], tapa = []; s.players.forEach((p, i) => { if (ausente(p, t)) return; const o = donde(s, p, t); if (Math.hypot(o.x - x, o.z - z) >= ESTALLA + ROCE) return; if (t >= p.inm && !salvo(s, o.x, o.z, t, j)) da.push(i); else tapa.push([i, t < p.inm ? 0 : (sombra(s, o.x, o.z, j)?.id ?? 0)]); }); return { da, tapa };
+}
+function dispara(s, i, f, t, q, tarde = false) {
+  if (!dispone(s, t, i)) { const ya = Math.max(s.players[i].lis, s.rec ? s.rec + 1 : 0); if (!tarde && !s.corte && ya > t && ya - t <= GUARDA) forma(s, { i, q, t: ya, f, g: 1 }); return; } // llegó un poco antes de poderse: sale en cuanto se puede
+  const at = sube(t + carga(s)); s.balas -= 1; s.players[i].lis = t + ENTRE; s.tiros.push({ i, id: `${i}.${q}`, x: f[0], z: f[1], a: t, at }); s.players[i].mira = { x: f[0], z: f[1] }; di(s, { h: "apunta", key: `f${i}.${q}`, i, t, x: f[0], z: f[1] });
   if (!s.balas) s.rec = sube(t + recarga(s));
 }
 
@@ -165,12 +173,19 @@ function vuela(s, i, t, de, como = "luz", j = s.jefe) {
   p.v = { a: t, u, x0: corta(o.x), z0: corta(o.z), dx: corta(l > 0.1 ? dx / l : 0), m: como === "agua" ? "agua" : MODOS[(p.veces + i * 5 + s.ronda * 2) % MODOS.length] }; p.x = corta(puesto(s, (i + p.veces) % 5, 5) * 0.9); p.z = vado(s, u); p.t = u; p.f = 24; p.inm = u + PARPADEA; p.vida = fin ? 0 : Math.max(0, p.vida - 1); if (fin || (s.vidas && !p.vida)) p.muere = t; p.veces += 1; if (como !== "luz") return -1;
   if (culpa >= 0) s.players[culpa].mal += 1; s.players[j].score += 1; return culpa;
 }
+/** ¿Es cierto que Kizaru lo vio adentro? La sala guarda por dónde iba (`rastro`): si seguía derecho desde hace menos de `DUDA` ms, ahí estaba en su pantalla (vale también el último cuadro: llegar a la sombra justo cuando cae no alcanza). Solo decide la sala: un teléfono no lo da por hecho, o a alguien se le vería volar y luego «desvolar». */
+function visto(s, w, i, t) {
+  const p = s.players[i]; if (!s.rastro || !p || ausente(p, t) || t < p.inm) return false; const esta = (o) => lejos(o, w) < ESTALLA + ROCE + 0.05 && !salvo(s, o.x, o.z, t, w.i);
+  return (s.rastro[i] ?? []).some((r) => { if (t - r.t > DUDA) return false; const q = { ...r }; while (q.t < t) { if (t - q.t <= PASO && esta(q)) return true; clava(s, q, Math.min(t, q.t + PASO)); if (q.s && q.t >= q.s.u) q.s = null; if (q.k && q.t >= q.k.u) q.k = null; } return esta(q); });
+}
 /** Cae un rayo. */
 function cae(s, w, t) {
-  const b = blanco(s, w.x, w.z, t, w.i), quien = s.players.flatMap((p, i) => { if (ausente(p, t) || t < p.inm) return []; const o = donde(s, p, t); return lejos(o, b) < b.r + 0.12 && !salvo(s, o.x, o.z, t, w.i) ? [i] : []; });
-  const m = quien.map((i) => [i, vuela(s, i, t, b, "luz", w.i)]);
-  di(s, { h: "cae", key: `b${w.id}`, i: w.i, t, x: b.x, z: b.z, r: b.r, m: m.map(([i]) => i), v: m.map(([i]) => (s.vidas ? s.players[i].vida : -1)), por: m.map(([, c]) => c), ...(b.id ? { id: b.id } : {}) }); s.foto = Math.min(s.foto, t);
+  const { da, tapa } = dentro(s, w.x, w.z, t, w.i), quien = [...da, ...(w.v ?? []).filter((i) => !da.includes(i) && visto(s, w, i, t))], id = cubre(s, w.x, w.z, t, w.i)?.id ?? tapa.find(([i, h]) => h && !quien.includes(i))?.[1];
+  const m = quien.map((i) => [i, vuela(s, i, t, w, "luz", w.i)]), salvos = tapa.filter(([i]) => !quien.includes(i));
+  di(s, { h: "cae", key: `b${w.id}`, i: w.i, t, x: w.x, z: w.z, r: ESTALLA, m: m.map(([i]) => i), v: m.map(([i]) => (s.vidas ? s.players[i].vida : -1)), por: m.map(([, c]) => c), ...(salvos.length ? { tapa: salvos } : {}), ...(id ? { id } : {}) }); s.foto = Math.min(s.foto, t);
 }
+/** Por dónde iba cada quien, solo en la sala (nunca sale en `view`). */
+function apunta(s, t) { if (s.rng === undefined) return; const l = (s.rastro ??= []); s.players.forEach((p, i) => { if (p.jefe) return; l[i] = (l[i] ?? []).filter((r) => t - r.t <= DUDA + PASO); if (!ausente(p, t)) l[i].push({ x: p.x, z: p.z, t: p.t, d: p.d, s: p.s, k: p.k, quieto: p.quieto }); }); }
 /** Detrás de la línea, el lugar libre más cercano a donde iba. */
 function libre(s, x0) { const l = []; for (let x = -s.a + 0.7; x <= s.a - 0.69; x += 0.96) if (!s.players.some((q) => (q.paso || q.ve) && Math.abs(q.x - x) < 0.8)) l.push(corta(x)); return l.reduce((m, q) => (Math.abs(q - x0) < Math.abs(m - x0) ? q : m), l[0] ?? x0); }
 /** Cuántos corren en esta ronda · cuántos lugares cuentan: 3, y siempre alguien se queda fuera; en un desempate, uno solo · cuántos ya llegaron. */
@@ -199,7 +214,7 @@ function otra(s, t) {
 }
 function pasa(s, t) {
   if (s.rec && t >= s.rec) { s.balas = s.max; s.rec = 0; di(s, { h: "listo", key: `l${t}`, t }); }
-  s.players.forEach((p) => { if (p.jefe) return; clava(s, p, t); if (p.k && t >= p.k.u) p.k = null; if (p.s && t >= p.s.u) p.s = null; if (p.v && t >= p.v.u) p.v = null; if (p.d >= 0 && !p.s && !atado(p, t)) p.f = p.d; });
+  s.players.forEach((p) => { if (p.jefe) return; clava(s, p, t); if (p.k && t >= p.k.u) p.k = null; if (p.s && t >= p.s.u) p.s = null; if (p.v && t >= p.v.u) p.v = null; if (p.d >= 0 && !p.s && !atado(p, t)) p.f = p.d; }); if (s.tiros.length) apunta(s, t);
   s.players.forEach((p, i) => { // la barrida se lleva a quien encuentre
     if (p.jefe || !p.s || t > p.s.c + 1 || p.s.topo) return; let who = -1, best = TOPA; s.players.forEach((q, j) => { if (j === i || atado(q, t) || t < q.inm || t < q.nt || q.z > borde(s, t) - SALIDA) return; const l = lejos(p, q), va = (q.x - p.x) * p.s.dx + (q.z - p.z) * p.s.dz; if (l < best && va > -0.15) { best = l; who = j; } }); if (who < 0) return;
     const q = s.players[who], l = best || 1; let dx = p.s.dx * 0.9 + ((q.x - p.x) / l) * 0.6, dz = p.s.dz * 0.9 + ((q.z - p.z) / l) * 0.6; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m; const f = fuera(s, q.x + dx * EMPUJE, Math.max(-s.b + 0.4, q.z + dz * EMPUJE)); q.s = null; q.k = { x0: corta(q.x), z0: corta(q.z), x1: corta(f.x), z1: corta(f.z), a: t, u: sube(t + MAREO), by: i }; di(s, { h: "topa", key: `e${i}.${p.s.n}`, i, j: who, t, x: corta(q.x), z: corta(q.z) });
@@ -218,7 +233,7 @@ function limpia(s, t) {
 }
 /** Lo de una persona, a su hora. */
 function hace(s, m) {
-  const p = s.players[m.i]; if (p.jefe) { if (m.f) dispara(s, m.i, m.f, m.t, m.q); return; }
+  const p = s.players[m.i]; if (p.jefe) { if (m.v) { const w = s.tiros.find((q) => q.id === m.w); if (w) w.v = m.v; } else if (m.f) dispara(s, m.i, m.f, m.t, m.q, Boolean(m.g)); return; }
   if (m.d >= 0 && !acabo(p)) s.movio = true; if (m.d !== p.d) { if (!atado(p, m.t)) clava(s, p, m.t); p.d = m.d; } if (m.d >= 0 && !p.s && !atado(p, m.t)) p.f = m.d; if (m.g && puede(s, p, m.t)) barre(s, m.i, m.t, m.q);
 }
 /** Avanza el juego hasta esa hora con lo que mandó cada quien. */
@@ -238,9 +253,9 @@ const punto = (s, l) => (Array.isArray(l) && Number.isFinite(l[0]) && Number.isF
 export function move(s, seat, data, now) {
   const p = s.players[seat]; if (!p || s.phase !== "play" || now < s.wait - 400 || now >= s.until + GRACIA || !Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000) return false;
   if (p.jefe && data.a) { const a = punto(s, data.a); if (!a) return false; p.q = data.q; p.mira = { x: a[0], z: a[1] }; return true; }
-  const f = p.jefe ? punto(s, data.f) : null; if (p.jefe ? !f : !Number.isInteger(data.d) || data.d < -1 || data.d >= RUMBOS) return false;
+  const f = p.jefe ? punto(s, data.f) : null, v = p.jefe && !f && Array.isArray(data.v) && data.v.length <= MAX && typeof data.w === "string" && data.w.startsWith(`${seat}.`) && data.v.every((i) => s.players[i] && !s.players[i].jefe) ? data.v : null; if (p.jefe ? !f && !v : !Number.isInteger(data.d) || data.d < -1 || data.d >= RUMBOS) return false;
   cuenta(s, now - GRACIA); if (s.phase !== "play") return false; const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > s.until || s.cola.length > 300) return false;
-  p.q = data.q; forma(s, { i: seat, q: data.q, t, ...(f ? { f } : { d: data.d, ...(data.g === 1 ? { g: 1 } : {}) }) }); s.jugado = true; return true;
+  p.q = data.q; forma(s, { i: seat, q: data.q, t, ...(f ? { f } : v ? { w: data.w.slice(0, 20), v } : { d: data.d, ...(data.g === 1 ? { g: 1 } : {}) }) }); s.jugado = true; return true;
 }
 /** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. `l` = hacia dónde apunta el Kizaru `i`. */
 export function ligero(s, seat, data) { if (data?.a) { const { x, z } = miraDe(s, seat); return { l: [x, z], i: seat }; } const m = s.cola.findLast((q) => q.i === seat && q.q === data.q); return m ? { m } : null; }
@@ -258,13 +273,13 @@ export function advance(s, now) {
 /** Después de una pausa todos siguen donde iban, parados, con 3, 2, 1 (`wait`). */
 export function resume(s, now, pausedAt) {
   if (s.over) return; const d = Math.max(0, now - pausedAt), corre = (k) => {
-    for (const p of s.players) { for (const q of ["t", "g", "lis", "inm", "ult", "nt", "quieto", "paso", "muere"]) if (p[q]) p[q] += k; for (const o of [p.k, p.v, p.s]) if (o) for (const q of ["a", "c", "u"]) if (o[q]) o[q] += k; } for (const w of s.tiros) { w.a += k; w.at += k; } 
+    for (const p of s.players) { for (const q of ["t", "g", "lis", "inm", "ult", "nt", "quieto", "paso", "muere"]) if (p[q]) p[q] += k; for (const o of [p.k, p.v, p.s]) if (o) for (const q of ["a", "c", "u"]) if (o[q]) o[q] += k; } for (const w of s.tiros) { w.a += k; w.at += k; } delete s.rastro;
     for (const h of s.hechos) h.t += k; for (const q of ["rec", "sale", "hasta", "corte", "quieta"]) if (s[q]) s[q] += k; s.at += k; s.until += k; s.ya += k; };
   if (s.phase !== "play") return corre(d); cuenta(s, pausedAt); const k = sube(d + SIGUE); s.cola = []; for (const p of s.players) { if (!atado(p, s.ya)) clava(s, p, Math.min(pausedAt, s.until)); p.d = -1; } corre(k); s.wait = s.ya; s.foto = s.wait + LATIDO;
 }
 
-/** Sin el azar. */
-export const view = ({ rng, ...s }) => s;
+/** Sin el azar ni por dónde iba cada quien. */
+export const view = ({ rng, rastro, ...s }) => s;
 /** Quién va mejor: más puntos; con los mismos (el primer lugar ya se desempató), quien llegó primero a ese número; sin puntos, quien llegó más cerca. */
 export const orden = (a, b) => b.score - a.score || (a.score ? a.ult - b.ult : a.cerca - b.cerca);
 export const mejores = (s) => s.players.map((_, i) => i).filter((i) => !s.players[i].jefe).sort((a, b) => orden(s.players[a], s.players[b]) || a - b);

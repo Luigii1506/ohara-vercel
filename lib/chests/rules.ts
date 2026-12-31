@@ -897,7 +897,7 @@ export const LADO = {
 };
 /**
  * «Acostado en el teléfono» (dueño 2026-12-30: acostados «se ven más premium… solo con los primeros 3» y «esto yo lo puedo configurar en las reglas»). Prendido por
- * defecto. Es el mismo dato (`lado`), pero aquí solo cambia el teléfono de quien juega: OBS y la computadora se ven igual que siempre.
+ * defecto, menos en Kizaru. Es el mismo dato (`lado`), pero aquí solo cambia el teléfono de quien juega: OBS y la computadora se ven igual que siempre.
  */
 export const ACOSTADO: typeof LADO = {
   name: "Acostado en el teléfono",
@@ -906,15 +906,23 @@ export const ACOSTADO: typeof LADO = {
   en: { name: "Sideways on phones", hint: "Everything looks bigger. Phones have to be turned sideways to play.", off: "Everyone plays however they hold their phone, upright or sideways." },
 };
 export const hasLado = (game: GameKey): game is "estampida" | "carta" | "saqueo" | "kizaru" | "banaro" | "patadas" => game === "estampida" || game === "carta" || game === "saqueo" || game === "kizaru" || game === "banaro" || game === "patadas";
-export const ladoText = (game: GameKey) => (game === "estampida" ? LADO : ACOSTADO);
+/** Kizaru se juega mejor parado (dueño 2026-12-31: «ves más de arriba abajo y así es como se camina»): por defecto apagado. */
+const KIZARU_ACOSTADO: typeof LADO = {
+  ...ACOSTADO,
+  hint: "Tienen que girar el celular para jugar. El camino se ve más corto y cuesta más apuntar. En OBS y en computadora se ve igual que siempre.",
+  off: "Cada quien lo juega como traiga su celular. Parado es como mejor se ve el camino y como mejor se apunta.",
+  en: { name: "Sideways on phones", hint: "Phones have to be turned sideways to play. The path looks shorter, so aiming is harder.", off: "Everyone plays however they hold their phone. Upright shows the path best and makes aiming easier." },
+};
+export const ladoText = (game: GameKey) => (game === "estampida" ? LADO : game === "kizaru" ? KIZARU_ACOSTADO : ACOSTADO);
 /**
  * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): cuántos Kizarus (2026-12-31), rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar y segundos por
  * ronda. Los mismos valores que `ESCOGE` en kizaru-reglas.js.
  */
 export const KIZARU_OPTIONS = { kizarus: [1, 2], rondas: [1, 2, 3, 5], vidas: [0, 1, 2, 3, 5], balas: [8, 15, 25], dura: [40, 60, 90] } as const;
 export type KizaruKey = keyof typeof KIZARU_OPTIONS;
-export type KizaruOptions = { [K in KizaruKey]: (typeof KIZARU_OPTIONS)[K][number] } & { lado: boolean };
-const KIZARU_DEFAULT: KizaruOptions = { kizarus: 1, rondas: 3, vidas: 0, balas: 15, dura: 60, lado: true };
+/** `v: 2` = guardado desde que Kizaru se juega parado por defecto. */
+export type KizaruOptions = { [K in KizaruKey]: (typeof KIZARU_OPTIONS)[K][number] } & { lado: boolean; v: 2 };
+const KIZARU_DEFAULT: KizaruOptions = { kizarus: 1, rondas: 3, vidas: 0, balas: 15, dura: 60, lado: false, v: 2 };
 /** Con menos personas hay un solo Kizaru (`PARA_DOS` en kizaru-reglas.js). */
 export const FOR_TWO = 4;
 /** Cuántos van contra los demás si juegan `people`; 0 = el juego no es de esos. */
@@ -1118,7 +1126,7 @@ export function readOptions(raw: unknown): GameOptions {
     hielo: { rondas: iceRounds(hielo.rondas) ?? 3, pisos: iceFloors(hielo.pisos) ?? 3 },
     impel: { rondas: impelRounds(impel.rondas) ?? 5 },
     dressrosa: { dura: dressrosaSeconds(dressrosa.dura) ?? 60, quietos: dressrosa.quietos === true, mapa: dressrosaMap(dressrosa.mapa) ?? 0 },
-    kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru), lado: kizaru.lado !== false },
+    kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru), lado: kizaru.v === 2 && kizaru.lado === true, v: 2 }, // sin `v: 2` = de cuando «acostado» venía prendido: no lo escogió nadie
     banaro: { ...BANARO_DEFAULT, ...readBanaro(banaro), lado: banaro.lado !== false },
     coliseo: { gana: coliseo.gana === 1 || coliseo.gana === 3 ? coliseo.gana : 2 },
     espadas: { gana: espadas.gana === 1 || espadas.gana === 2 ? espadas.gana : 3 },

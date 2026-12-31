@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Escondidos en Dressrosa · prueba · Ohara TCG</title>
+<title>Escondidos en Dressrosa · Ohara TCG</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#102642">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
@@ -21,12 +21,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hud{position:absolute;pointer-events:none}
 /* Arriba al centro: el reloj y cuántos faltan */
 #top{left:0;right:0;top:12px;display:flex;justify-content:center;align-items:center;gap:10px}
-#reloj{min-width:92px;padding:5px 14px 6px;border-radius:12px;background:var(--glass);font:400 28px/1 var(--fat);text-align:center;font-variant-numeric:tabular-nums}
+#reloj{min-width:84px;padding:5px 13px 6px;border-radius:12px;background:var(--glass);font:400 26px/1 var(--fat);text-align:center;font-variant-numeric:tabular-nums}
 #reloj.poco{background:var(--red)}
-#faltan{display:flex;gap:5px;padding:8px 11px;border-radius:12px;background:var(--glass)}
-#faltan i{width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;background:var(--c)}
-#faltan i.ya{opacity:.28;background:#0000}
-#dice{left:50%;top:64px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:var(--glass);font:400 19px/1.15 var(--fat);text-align:center;transition:opacity .25s;white-space:nowrap}
+#faltan{padding:8px 12px;border-radius:12px;background:var(--glass);font:400 16px/1.15 var(--fat);color:var(--gold)}
+#dice{left:50%;top:60px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:var(--glass);font:400 19px/1.15 var(--fat);text-align:center;transition:opacity .25s;white-space:nowrap}
 #dice small{display:block;font:700 13px/1.3 "Plus Jakarta Sans",sans-serif;color:var(--gold)}
 #dice.no{opacity:0}
 /* La mira */
@@ -34,7 +32,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #mira:before{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #14202fcc}
 #mira.sobre{transform:scale(1.15)}#mira.sobre:after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 1.5px #14202f99}
 #que{left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:3px 10px;border-radius:8px;background:#14202fb3;font-size:14px;white-space:nowrap}
-#oye{left:50%;top:50%;width:0;height:0}#oye i{position:absolute;left:-165px;top:-165px;width:330px;height:330px;border-radius:50%;border:18px solid var(--gold);filter:blur(5px);-webkit-mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);transform:rotate(var(--a));animation:oye 1.5s ease-out both}@keyframes oye{0%{opacity:0}15%{opacity:var(--f)}55%{opacity:var(--f)}to{opacity:0}}
+#silbo{left:50%;top:50%;width:0;height:0}#silbo i{position:absolute;left:-165px;top:-165px;width:330px;height:330px;border-radius:50%;border:18px solid var(--gold);filter:blur(5px);-webkit-mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);mask:conic-gradient(from -50deg,#0000,#000 50deg,#0000 100deg);transform:rotate(var(--a));animation:oye 1.5s ease-out both}@keyframes oye{0%{opacity:0}15%{opacity:var(--f)}55%{opacity:var(--f)}to{opacity:0}}
 /* Palanca y botones: grandes y separados */
 #palanca{left:0;top:0;width:124px;height:124px;margin:-62px;border-radius:50%;background:#10264240;box-shadow:inset 0 0 0 3px #ffffff73;transform:translate(var(--x),var(--y));opacity:.55}#palanca.on{opacity:1}
 #palanca i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0005;transform:translate(var(--dx),var(--dy))}#palanca.corre{box-shadow:inset 0 0 0 4px var(--gold)}
@@ -43,47 +41,69 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #uno{right:calc(var(--sx) + 34px);bottom:40px;width:108px;height:108px;background:#e4483ae0;font-size:18px}#uno svg{width:44px;height:44px}#uno.quieto{background:var(--glass);opacity:.75}
 #brinca{right:calc(var(--sx) + 154px);bottom:26px;width:74px;height:74px}
 #gira{right:calc(var(--sx) + 20px);bottom:164px;width:66px;height:66px;font-size:13px}
-#salir{left:var(--sx);top:12px;width:44px;height:44px;border-radius:12px;font-size:13px}#salir svg{width:22px;height:22px}
 #golpe{inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 45%,#e4483acc)}
 #miedo{inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 52%,#0b1830f2)}
 #cuenta{inset:0;display:grid;place-items:center;font:400 118px/1 var(--fat);text-shadow:0 6px 0 #14202f}
 #nota{left:50%;top:32%;transform:translate(-50%,-50%);font:400 38px/1.05 var(--fat);text-shadow:0 4px 0 #14202f;text-align:center;white-space:nowrap}
-/* Menú y final */
-.hoja{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#102642e6,#10264280);overflow:auto;padding:14px calc(var(--sx) + 8px)}
-.hoja>div{width:min(660px,100%);display:grid;gap:13px}
-h1{margin:0;font:400 clamp(28px,6.4vmin,46px)/1 var(--fat)}.hoja p{margin:0;font-weight:600;font-size:15px;color:#e6eef8}
-.dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.ir{padding:15px 16px;border-radius:12px;background:var(--gold);color:var(--ink);text-align:left;box-shadow:0 4px 0 #a8650c;font:400 23px/1.05 var(--fat)}.ir span{display:block;margin-top:5px;font:700 13px/1.3 "Plus Jakarta Sans",sans-serif}.ir.b{background:#fff;box-shadow:0 4px 0 #9db0c6}.ir:active{transform:translateY(3px);box-shadow:none}
-.opc{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:8px;font-size:15px}.opc button{min-height:44px;padding:0 10px;border-radius:10px;background:#102642b3;box-shadow:inset 0 0 0 2px #ffffff59;color:#fff;font:700 14px/1.1 "Plus Jakarta Sans",sans-serif}.opc button[aria-pressed=true]{background:#fff;color:var(--ink)}
-label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;font-size:15px}input[type=range]{width:100%;height:34px;accent-color:var(--gold);touch-action:pan-x}
-#load{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:14px;background:#102642;font:400 26px/1 var(--fat)}#load div{width:220px;height:10px;border-radius:6px;background:#ffffff2e;overflow:hidden}#load i{display:block;height:100%;width:8%;background:var(--gold);transition:width .3s}
-#fps{right:calc(var(--sx) + 2px);top:14px;font:700 12px/1.3 ui-monospace,monospace;opacity:.75;text-align:right}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Quién juega, sus puntos y quién ya es juguete. Nunca dice dónde anda nadie */
+#gente{left:var(--sx);top:10px;display:grid;gap:3px;width:172px}
+.fila{display:grid;grid-template-columns:7px 1fr auto auto;align-items:center;gap:6px;min-height:22px;padding:1px 8px 1px 0;border-radius:7px;background:var(--glass);overflow:hidden}.fila i{align-self:stretch;background:var(--c)}.fila b{font:800 11.5px/1.12 "Plus Jakarta Sans",sans-serif;text-align:left}.fila small{font:800 10.5px/1 "Plus Jakarta Sans",sans-serif;color:var(--gold);white-space:nowrap}.fila em{font:400 16px/1 var(--fat);min-width:15px;text-align:right}
+.fila.me{box-shadow:inset 0 0 0 2px #fff}.fila.caza{background:#2f6fc9d9}.fila.caza small{color:#fff}.fila.fuera{background:#3a475bcc}.fila.fuera b{opacity:.7}.fila.gana small{font:400 15px/1 var(--fat)}
+:is(#gente,#top,#dice,#nota,#uno,#brinca,#gira,#palanca,#pops){z-index:2}
+/* El nombre, sobre su cabeza */
+.tag{position:absolute;z-index:1;left:0;top:0;max-width:140px;pointer-events:none;transform:var(--at);display:flex;align-items:center;padding:1px 9px;border-radius:7px;background:var(--c);color:#fff;font:800 14px/1.4 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2px var(--ink)}.tag b{overflow:hidden}.tag.me{box-shadow:0 0 0 2px #fff}
+.obs .tag{font-size:17px}.obs #gente{width:auto;left:10px;right:10px;grid-template-columns:1fr 1fr;top:64px}.obs .fila{min-height:27px}.obs .fila b{font-size:13.5px}.obs .fila small{font-size:12px}.obs .fila em{font-size:19px}.obs #dice{top:auto;bottom:26px;font-size:23px;white-space:normal;width:max-content;max-width:94%;text-wrap:balance}.obs #dice small{font-size:16px}.obs #nota{top:46%;white-space:normal;width:96%;text-wrap:balance}
+.pop{position:absolute;left:50%;top:44%;font:400 34px/1 var(--fat);color:#fff;-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;animation:pop 1.25s ease-out both}.pop.oro{font-size:48px;color:var(--gold)}@keyframes pop{0%{transform:translate(-50%,20px) scale(.4);opacity:0}18%{transform:translate(-50%,-6px) scale(1.15);opacity:1}65%{opacity:1}100%{transform:translate(-50%,-70px);opacity:0}}
+body[data-modo=corte]:not(.obs) #dice{top:auto;bottom:14px}
+/* Quien busca, mientras se esconden */
+#ciego{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px;text-align:center;background:radial-gradient(circle at 50% 42%,#2b5a92,#0b1830 72%)}#ciego h3{margin:0;font:400 clamp(24px,7vmin,40px)/1.05 var(--fat);color:var(--gold)}#ciego b{font:400 clamp(110px,42vmin,220px)/.9 var(--fat);-webkit-text-stroke:.05em var(--ink);paint-order:stroke fill}#ciego span{font-size:16px;max-width:34ch;text-wrap:balance}
+#corte{position:absolute;inset:0;pointer-events:none;background:#102642;opacity:0}#corte.ya{animation:corte .45s ease-out}@keyframes corte{0%,20%{opacity:1}}
+#nota small{display:block;margin-top:7px;font:800 17px/1.25 "Plus Jakarta Sans",sans-serif;color:#fff;text-shadow:0 2px 0 #14202f,0 0 12px #14202f}#nota.ya{animation:nota .3s cubic-bezier(.2,1.6,.4,1)}@keyframes nota{0%{transform:translate(-50%,-50%) scale(.6);opacity:0}}
+#clic{left:50%;bottom:14px;transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--glass);font-size:15px;white-space:nowrap}
+/* Sonido y sensibilidad */
+.chico{position:absolute;z-index:3;top:10px;right:var(--sx);width:42px;height:42px;border-radius:12px;background:var(--glass);display:grid;place-items:center}.chico svg{width:21px;height:21px}#mute.off .on,#mute:not(.off) .no{display:none}#engrane{right:calc(var(--sx) + 50px)}
+#ajuste{position:absolute;z-index:4;right:var(--sx);top:60px;width:300px;display:grid;gap:10px;padding:14px;border-radius:14px;background:#0d2340;box-shadow:0 0 0 2px #ffffff40,0 12px 30px #0007}label{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;font-size:15px}label input{grid-column:1/3;width:100%;height:34px;accent-color:var(--gold);touch-action:pan-x}#ajuste button{min-height:44px;border-radius:10px;background:var(--gold);color:var(--ink);font:400 18px/1 var(--fat)}
+/* Mientras llegan */
+#espera{left:50%;top:10px;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;width:min(560px,calc(100% - 240px))}.falta{padding:7px 16px 8px;border-radius:12px;background:var(--glass);font:400 21px/1.1 var(--fat);text-align:center}.premio{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 13px;border-radius:11px;background:var(--glass);font-size:13.5px;line-height:1.3;text-align:center;text-wrap:balance}.premio img{height:40px;border-radius:4px}.obs #espera{width:94%;top:16px}.obs .falta{font-size:30px}.obs .premio{font-size:18px}
+/* Resultado */
+#panel{position:absolute;z-index:3;right:0;top:0;bottom:0;width:min(390px,46%);display:grid;align-content:center;gap:9px;padding:14px max(16px,env(safe-area-inset-right)) 14px 16px;background:#0e2240f5;overflow:auto}#panel h2{margin:0;font:400 clamp(21px,6vmin,29px)/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance}#panel p{margin:0;text-align:center;font-size:13.5px;text-wrap:balance}
+#lista{display:grid;gap:5px}.row{display:grid;grid-template-columns:24px 30px 1fr auto;align-items:center;gap:8px;padding:4px 11px 4px 6px;border-radius:10px;background:#ffffff14}.row.me{background:#ffc53a30}.row em{font:400 20px/1 var(--fat);text-align:center;color:var(--gold);font-style:normal}.row img,.row span.a{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--c);background:var(--c);object-fit:cover;display:grid;place-items:center;font:400 14px/1 var(--fat)}.row b{font-size:14.5px;overflow:hidden}.row small{font-size:13px;font-weight:800;color:var(--gold)}#lista.muchos{gap:3px}#lista.muchos .row{padding-block:1px}#lista.muchos :is(img,span.a){width:25px;height:25px}
+.main{display:block;width:100%;min-height:50px;padding:12px 16px;border-radius:13px;background:linear-gradient(#ffdc7a,#ffb52a);color:#3a1c03;font:400 21px/1.2 var(--fat);box-shadow:inset 0 2px 0 #fff3c4,0 4px 0 #a8650c;text-align:center;text-decoration:none}
+@media(max-height:400px){.fila{min-height:19px}.m7 .fila,.m8 .fila{min-height:17px}#gente{gap:2px;top:7px}.main{min-height:44px;padding:8px}#lista.muchos .row{grid-template-columns:20px 22px 1fr auto}#lista.muchos :is(img,span.a){width:21px;height:21px;font-size:11px}#lista.muchos .row b{font-size:12.5px;line-height:1.05}}
+@media(max-aspect-ratio:1/1){#panel{left:0;right:0;top:auto;width:auto;border-radius:20px 20px 0 0;padding:14px 16px}#panel h2{font-size:28px}.row b{font-size:17px}.row small{font-size:16px}#lista.muchos .row b{font-size:15px}}
+#net{position:absolute;z-index:5;left:50%;top:64px;transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--red);white-space:nowrap}
+#pausa{position:absolute;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0c1c33c9;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
+#load{position:absolute;inset:0;z-index:6;display:grid;place-items:center;align-content:center;gap:15px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 38%,#3d7ab8,#102642 74%);transition:opacity .4s}#load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(38px,13vmin,78px)/.92 var(--fat);color:var(--gold);-webkit-text-stroke:.09em var(--ink);paint-order:stroke fill;text-wrap:balance}#load p{margin:0;font-size:17px;max-width:34ch;text-wrap:balance}#bar{width:220px;height:11px;border-radius:7px;background:#ffffff2e;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
+#fps{right:calc(var(--sx) + 2px);bottom:4px;font:700 12px/1.3 ui-monospace,monospace;opacity:.75;text-align:right}
+html.cine :is(#gente,#top,#espera,#clic){visibility:hidden}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya{animation:none}.pop{opacity:0}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="caja">
-<canvas id="c"></canvas>
-<div id="miedo" class="hud"></div><div id="golpe" class="hud"></div>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="miedo" class="hud"></div><div id="golpe" class="hud"></div><div id="corte"></div>
+<div id="ciego" hidden><h3 data-en="You're Sugar. No peeking!">Eres Sugar. ¡No espíes!</h3><b>0</b><span></span></div>
 <div id="hud" hidden>
-  <div id="top" class="hud"><div id="reloj">3:00</div><div id="faltan"></div></div><div id="dice" class="hud no" aria-live="polite"></div>
-  <div id="mira" class="hud"></div><div id="que" class="hud" hidden></div><div id="oye" class="hud"></div><div id="nota" class="hud" hidden></div>
-  <div id="palanca" class="hud"><i></i></div>
-  <button id="uno" class="boton" data-b="uno"></button>
-  <button id="brinca" class="boton" data-b="brinca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
-  <button id="gira" class="boton" data-b="gira" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/></svg></button>
-  <button id="salir" class="boton" data-ui aria-label="Salir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-  <div id="cuenta" class="hud" hidden></div>
+  <div id="tags"></div>
+  <div id="gente" class="hud" hidden></div>
+  <div id="top" class="hud" hidden><div id="reloj">0:00</div><div id="faltan"></div></div>
+  <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div>
+  <div id="mira" class="hud" hidden></div><div id="que" class="hud" hidden></div><div id="silbo" class="hud"></div><div id="nota" class="hud" hidden></div><div id="pops" class="hud" style="inset:0"></div>
+  <div id="palanca" class="hud" hidden><i></i></div>
+  <button id="uno" class="boton" data-b="uno" hidden></button>
+  <button id="brinca" class="boton" data-b="brinca" aria-label="Brincar" data-en-label="Jump" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
+  <button id="gira" class="boton" data-b="gira" aria-label="Girar" data-en-label="Turn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/></svg></button>
+  <div id="clic" class="hud" data-en="Click to look around · WASD to walk · Click to use · Space to jump" hidden>Haz clic para mirar · WASD camina · clic para usar · Espacio brinca</div>
 </div>
-<div id="fps" class="hud" hidden></div>
-<div id="menu" class="hoja" data-ui hidden><div>
-  <h1 id="titulo">Escondidos en Dressrosa</h1><p id="texto">Es una prueba para sentir los controles y el tamaño del mapa. Dedo izquierdo camina, dedo derecho mira.</p>
-  <div class="dos"><button class="ir" id="busca">Buscar<span>Eres Sugar. Hay 5 escondidos en el pueblo.</span></button><button class="ir b" id="esconde">Esconderme<span>Vuélvete un objeto y que Sugar no te toque.</span></button></div>
-  <div class="opc">Escondidos<button id="libres">Se pueden mover</button><button id="quietos">Quietos</button></div>
-  <label>Sensibilidad<input id="sens" type="range" min="0.4" max="2.2" step="0.1"><b id="sensn"></b></label>
-</div></div>
-<div id="load">Armando Dressrosa…<div><i id="bar"></i></div></div>
+<button id="mute" class="chico" data-ui aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button>
+<button id="engrane" class="chico" data-ui aria-label="Sensibilidad" data-en-label="Sensitivity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></svg></button>
+<div id="ajuste" data-ui hidden><label><span data-en="Aim sensitivity">Sensibilidad de la mira</span><b id="sensn"></b><input id="sens" type="range" min="0.4" max="2.2" step="0.1"></label><button id="listo" type="button" data-en="Done">Listo</button></div>
+<section id="panel" data-ui hidden></section>
+<div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
+<div id="net" hidden></div><div id="fps" class="hud" hidden></div>
+<div id="load" data-ui><h1 data-en="Hide &amp; Seek in Dressrosa">Escondidos en Dressrosa</h1><div id="bar"><i></i></div><p id="lt" data-en="Setting up the town…">Armando el pueblo…</p><a class="main" id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>
 </div>
 <script type="module" src="./dressrosa.js"></script>
 </body>

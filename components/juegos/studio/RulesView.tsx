@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, DRESSROSA_SECONDS, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, IMPEL_ROUNDS, LADO, MALDADES, MANTRA_CARDS, MAX_BERRIES, TREN_MODES, berryLabels, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, levelOf, levelsOf, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -513,6 +513,32 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Puntos:</b> llegar a la puerta 3, llegar primero 1 más y cada persona que cae en tu trampa, otro. <b className="font-semibold text-st-text">Si llegan todos, nadie suma</b>, así que alguien tiene que ponerlo difícil. Gana quien junte más; si empatan, corren solo ellos y gana quien llegue antes. <b className="font-semibold text-st-text">Siempre se puede salir:</b> el juego no deja poner una pieza que cierre el paso. <b className="font-semibold text-st-text">Para comentar:</b> cuando alguien cae, sale de quién era la trampa.
+                  </p>
+                </>
+              ) : game === "dressrosa" ? (
+                <>
+                  <Choice label="¿Cuánto tiempo para buscar?" columns="grid-cols-2 sm:grid-cols-4">
+                    {DRESSROSA_SECONDS.map((dura) => (
+                      <Option
+                        key={dura}
+                        active={settings.options.dressrosa.dura === dura}
+                        title={`${dura} segundos`}
+                        hint={dura === 45 ? "Rápida." : dura === 60 ? "Unos 6 minutos la partida." : dura === 90 ? "Con más calma: hasta 8 minutos." : "La más larga: hasta 10 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, dressrosa: { ...settings.options.dressrosa, dura } } })}
+                      />
+                    ))}
+                  </Choice>
+                  <Choice label="¿Se pueden mover los escondidos?" columns="grid-cols-1 sm:grid-cols-2">
+                    {[false, true].map((quietos) => (
+                      <Option key={String(quietos)} active={settings.options.dressrosa.quietos === quietos} title={quietos ? "Quietos" : "Se pueden mover"} hint={quietos ? QUIETOS.hint : QUIETOS.off} onClick={() => void save({ options: { ...settings.options, dressrosa: { ...settings.options.dressrosa, quietos } } })} />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en el pueblo de Dressrosa, en 3D y con el teléfono acostado: un pulgar camina y el otro mueve la vista. Uno es Sugar y busca (con 5 personas o más, a veces son dos); los demás se vuelven objetos del pueblo y se esconden. A quien encuentran se vuelve juguete y ayuda a buscar. A todos les toca buscar.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Puntos:</b> encontrar a alguien 2, seguir escondido cuando encuentran a otro 1 y que no te encuentren 3. Tocar algo que no era quita 5 segundos. <b className="font-semibold text-st-text">El silbido</b> solo dice más o menos por dónde andan, nunca qué objeto son. <b className="font-semibold text-st-text">En el stream</b> se ve lo mismo que ve quien busca: nadie puede hacer trampa viendo el live. Con 2 o 3 personas se juega solo en el centro del pueblo.
                   </p>
                 </>
               ) : game === "bombas" ? (

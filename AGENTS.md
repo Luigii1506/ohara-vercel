@@ -1269,7 +1269,12 @@ barre y lo burlan, pase al compañero y gol de primera).
     amarilla) · **Burlar** = giro y jalón de `BURLA` 270 ms: nadie te lo quita, pasas a través, y si alguien se barrió se va de largo (`BURLADO`) y tú corres más (`LIBRE`). Uno cada `DESCANSA` 1.7 s: quien se espera a que lo gastes, te lo quita.
   - **Sin el balón**: **Pídela** (la computadora de tu equipo te la pasa; a una persona le sale «¡Aquí!») · **Quitar** = barrida que se acomoda sola hacia el balón; si fallas te quedas tirado `FALLA` 420 ms · **Pique** = el mismo jalón. En 1 contra 1 no sale el azul.
   - **De primera**: si aprietas Tiro o Pase mientras el pase viene en camino, sale en cuanto te llega (el tiro va más fuerte). Y apretar Quitar justo cuando ya lo ganaste no lo tira sin querer.
-  - Se arranca y se frena en ~0.1 s (`JALA`): se siente el peso. Sin poderes ni nada al azar, a propósito.
+  - Se arranca y se frena en ~0.1 s (`JALA`): se siente el peso. Sin poderes, a propósito.
+- **El público avienta cosas** (dueño 2026-12-31: «sería divertido que en ciertas dificultades tengamos espectadores que tiren cosas»; `s.pub`, `avienta`, `basura`): en **Difícil**, cáscaras de plátano (si la pisas corriendo te resbalas y se te sale el balón; duran
+  `CASCARA` 8 s o hasta que alguien la pisa); en **Extremo**, también **tomatazos** a donde están parados uno de cada equipo (tumba a quien siga en el círculo). En Fácil y Normal, nada.
+  - Todo se ve venir `VISTA` 1.1 s antes (círculo amarillo = cáscara, rojo = tomate) y cae parejo: cada cáscara trae su espejo del otro lado. Nunca junto a las porterías (`LEJOS_P`) ni en el saque, máximo `TOPE` 4 a la vez, y cada gol limpia la cancha. **Al balón no le
+    hace nada, y burlar o el pique te salvan.** Los que juegan solos le sacan la vuelta (`esquiva`), no siempre.
+  - Interruptor **«El público avienta cosas»** (`options.futbol.publico`, `MesaOwn.publico`, `publicoOn` / `publicoTo`): null = según la dificultad; prendido en Fácil o Normal, solo cáscaras. Apagado, el juego no trae ni un dato de más. Qué cae y dónde lo escoge la sala (`rng`, `prox`: NUNCA salen en `view`).
 - **El balón nunca sale**: rebota en las paredes. Un tiro que le pega a alguien rebota (`DURO`); lo demás es de quien lo toque.
 - **Koby no es de nadie: es pura cuenta**, igual en las dos porterías. Ataja casi todo lo de lejos; de cerca se va hacia donde ve quien trae el balón: ver para un lado y tirar al otro lo engaña. En un gol de oro muy largo (`CANSA` 25 s) se cansa y se va.
 - Gana quien tenga más goles al acabarse el tiempo; empatados, **gol de oro**: el siguiente gana. **El marcador ES el resultado.** En el podio sale ⚽ el goleador y quién burló más o quitó más balones (no dan nada).
@@ -1278,11 +1283,11 @@ barre y lo burlan, pase al compañero y gol de primera).
 - **Tu equipo siempre ataca hacia la derecha** (pantalla ancha) o hacia arriba (parada): la cámara y la palanca se voltean juntas (`giroDe`). OBS y quien mira ven la cancha completa, a lo alto.
 - **Lo difícil: el balón es de todos.** Nadie manda su posición ni si lo tocó: el teléfono manda `{ q, t, d, g, j }` (número, hora, rumbo, 1 = tiro o quitar / 2 = pase o pídela / 3 = burlar o pique, a quién se la pasa) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono
   (pasitos de `PASO` 25 ms, `GRACIA` 160 ms). Lo tuyo se ve al instante; un robo, una burla o una atajada se anuncian cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms, y un gol, 400. Medido con internet lento: el balón va a ~15 cm del de la sala y casi nada de lo anunciado se deshace (< 1 %). El azar (`rng`) NUNCA sale en `view`.
-- Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido corren, qué tan bueno es Koby y el ancho de la portería), **cuánto dura** (`options.futbol.dura` 60 · 120 · 180 s, por defecto 120; `MesaOwn.dura`) y «¿Cómo se ve?» (`lado`: acostado en el teléfono, prendido).
+- Reglas en Studio: Dificultad (`NIVEL`: qué tan rápido corren, qué tan bueno es Koby y el ancho de la portería), **cuánto dura** (`options.futbol.dura` 60 · 120 · 180 s, por defecto 120; `MesaOwn.dura`) y «¿Cómo se ve?» (`lado`: acostado en el teléfono, prendido) y si el público avienta cosas.
   Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze** (es de equipos). ~3 minutos en total a 2 minutos; en Normal, de 8 a 11 goles con computadoras (medido: no mover a Koby ni las porterías sin volver a simular).
 - `futbol-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-futbol.mjs [partidas] [--sim]`) · `futbol.js` = control, balón, gente, Koby, cámaras, podio · `mundo.js` = playa, gradas, cancha, porterías con red, balón, todo en código · `futbol-bot.js` (piensa con `piensa` de las reglas) ·
   `futbol-audio.js`. Trajes `koby`, `helmeppo`, `crack` y `crack_payaso` en `motor/ropa.js`. Se practica solo mientras llegan los demás, aunque haya una sola persona en la mesa.
-- Probar: `/juegos/futbol/index.html#prueba=1&d=2&dura=120` (`&a=@uno,@dos,…` = de 1 a 8 nombres, `&yo=2` = vas con Buggy, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).
+- Probar: `/juegos/futbol/index.html#prueba=1&d=2&dura=120` (`&publico=1` o `0` = que el público aviente o no, `&a=@uno,@dos,…` = de 1 a 8 nombres, `&yo=2` = vas con Buggy, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).
 
 ### 🃏 La carta enterrada (`carta`)
 

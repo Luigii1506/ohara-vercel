@@ -8,6 +8,8 @@
 //   · El balón va pegado a tu pie, hacia donde ves: si le das la espalda a quien viene, tu cuerpo lo tapa. Un tiro no se controla: le rebota al que se atraviese.
 //   · Koby es el mismo en las dos porterías y no tiene nada de suerte: camina, se lanza y alcanza siempre igual. De cerca se va hacia donde ve quien trae el balón: ver para un lado y tirar al otro lo engaña. Si la atrapa se la da a uno de los suyos; si se la regresas tú, la despeja al centro.
 //   · Dura `dura` segundos (el reloj se para en cada gol). Un tiro que ya va para la portería cuenta aunque se acabe. Empate = gol de oro; a los `CANSA` ms los dos Koby se van: siempre acaba.
+//   · En Difícil y Extremo el público avienta cosas (`publico`, dueño 2026-12-31): cáscaras que hacen resbalar y, en Extremo, también tomatazos. Todo se avisa `VISTA` ms antes, cae parejo para los dos equipos, nunca
+//     junto a las porterías, no desvía el balón, y burlando (o en pleno pique) no te pasa nada. Apagado = el juego de siempre, sin un solo dato de más.
 //   · Si son impares la computadora completa, y también juega por quien no toca nada en un rato (`AUSENTE`), hasta que vuelva a moverse.
 //
 // Nadie manda su posición ni si tocó el balón: el teléfono manda { q: número, t: hora, d: rumbo 0–31 o −1, g: 1 = tiro o quitar · 2 = pase o pídela · 3 = burlar o pique, j: a quién se la pasa }. La sala lo forma en `cola` y espera `GRACIA`
@@ -39,6 +41,10 @@ export const GOL = 3400, SAQUE = 1100, FIN = 4200, SIGUE = 2600, CANSA = 25_000,
 /** Cada cuánto se cuenta (ms), cuánto espera la sala, hasta cuánto atrás acepta y cada cuánto manda todo el estado. */
 export const PASO = 25, GRACIA = 160, ATRAS = 420, LATIDO = 300, PIENSA = 150;
 const BORRA = 1800;
+/** Lo que avienta el público: cuánto se ve venir, qué tan cerca hay que estar para resbalarse y para que te dé el tomate, cuánto dura la cáscara y la mancha, cuántas cosas a la vez, qué tan lejos de la portería caen y cuánto te dejan en paz después. */
+export const VISTA = 1100, PISA = 0.56, SALPICA = 0.85, CASCARA = 8000, MANCHA = 900, TOPE = 4, LEJOS_P = 2.6, PAZ = 900;
+/** Cada cuánto avientan algo [mínimo, máximo] ms. En Extremo se turnan cáscaras y tomates. */
+export const AVIENTA = { 1: [7000, 10000], 2: [7000, 10000], 3: [5000, 7500], 4: [2600, 4200] };
 
 /** vel = qué tan rápido se corre · por = Koby: [camina, se lanza, tarda en reaccionar (ms), qué tanto se va hacia donde ve quien se le acerca] · boca = qué tan ancha es la portería. */
 export const NIVEL = {
@@ -84,7 +90,8 @@ export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, dura = DURAS.includes(options?.dura) ? options.dura : DURA, de = reparte(count, options?.lugares), k = Math.max(de.filter((e) => !e).length, de.filter((e) => e).length, 1), [L, W, G] = CANCHA[Math.min(4, k)];
   const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, dura, n: count, k, L, W, G: corta(G * NIVEL[level].boca), wait: 0, foto: 0, ya: now, toque: now, jugado: false, goles: [0, 0], gol: null, saca: 0, arranca: 0, reloj: 0, oro: 0, fin: 0, gana: -1, turno: [0, 0], cola: [], hechos: [], bola: null, por: null, sal: 0, rng: seed >>> 0, players: de.map((e) => nuevo(e)) };
   for (const e of [0, 1]) while (s.players.filter((p) => p.e === e).length < k) s.players.push(nuevo(e, true));
-  s.sal = Math.floor(next(s) * 2 ** 31); forman(s, now, -1); return s;
+  s.sal = Math.floor(next(s) * 2 ** 31); forman(s, now, -1); 
+  if (options?.publico ?? level >= 3) Object.assign(s, { pub: level === 4 ? 2 : 1, cosas: [], van: 0, prox: 0 }); return s;
 }
 const di = (s, h) => s.hechos.push(h);
 /** Los de un equipo, en orden. */
@@ -98,7 +105,7 @@ function forman(s, t, e) {
     orden.forEach((i, j) => Object.assign(s.players[i], { x: corta(-u * sitio[j][0]), z: corta(u * sitio[j][1]), f: q ? 16 : 0, vx: 0, vz: 0, k: null, l: null, r: null, pr: null, pide: 0, im: 0, g: 0, rg: 0, no: 0, cuida: 0 }));
     if (saque) { const i = orden[0]; tomala(s, i, t); s.players[i].cuida = t + SAQUE + 900; s.bola.an = corta(u > 0 ? 0 : Math.PI); }
   }
-  s.arranca = sube(t + (s.phase === "play" ? SAQUE : 0));
+  s.arranca = sube(t + (s.phase === "play" ? SAQUE : 0)); if (s.pub) { s.cosas = []; s.prox = s.arranca + 1800; } // la cancha se limpia en cada saque
 }
 
 // ---------- Las paredes ----------
@@ -171,6 +178,38 @@ function topa(s, t) {
   const l = lejos(p, b) || 1, nx = (b.x - p.x) / l, nz = (b.z - p.z) / l, c = b.vx * nx + b.vz * nz; if (c >= 0) return; b.vx = (b.vx - 2 * c * nx) * EN_CUERPO; b.vz = (b.vz - 2 * c * nz) * EN_CUERPO; b.pase = b.para = -1; b.de = who; b.lib = t + 120; b.m += 1; b.pot = 0; di(s, { h: "tapa", key: `x${b.m}`, i: who, t, x: corta(b.x), z: corta(b.z) });
 }
 
+// ---------- Lo que avienta el público ----------
+/** Solo la sala: escoge qué cae y dónde (el azar no sale en `view`), con `VISTA` de aviso. Siempre de dos en dos: la cáscara y su espejo, o un tomate para alguien de cada equipo. */
+function avienta(s, now) {
+  if (now < s.prox) return; if (s.gol || now < s.arranca + 1200) { s.prox = now + 600; return; }
+  const [a, b] = AVIENTA[s.level]; s.prox = now + a + Math.floor(next(s) * (b - a)); const vivas = s.cosas.filter((c) => c.u > now); if (vivas.length + 2 > TOPE) { s.prox = now + 900; return; }
+  const t = sube(now + VISTA), van = s.van++, mx = s.L - LEJOS_P, hay = vivas.length, pon = (c, x, z) => vivas.push({ n: van * 2 + vivas.length - hay, c, x: corta(x), z: corta(z), a: now, t, u: t + (c === "p" ? CASCARA : MANCHA) }); s.cosas = vivas;
+  if (s.pub > 1 && van % 2) { const w = van >> 1, [A, B] = [0, 1].map((e) => equipo(s, e).map((i) => s.players[i])), p0 = A[w % A.length], l = [p0, B.map((_, k) => B[(w + k) % B.length]).find((q) => lejos(q, p0) > 2.4) ?? B[w % B.length]]; /* que no caigan encimados */ for (const p of l) pon("t", clamp(p.x, -mx, mx), p.z); }
+  else for (let k = 0; k < 12; k++) { const x = 1.5 + next(s) * (mx - 1.5), z = (next(s) * 2 - 1) * (s.W - 0.9); if (vivas.some((c) => Math.min(Math.hypot(c.x - x, c.z - z), Math.hypot(c.x + x, c.z + z)) < 1.8)) continue; pon("p", x, z); pon("p", -x, -z); break; }
+}
+/** Se va al piso. Si traía el balón, se le sale para adelante. */
+function cae(s, i, t, c, dx, dz) {
+  const p = s.players[i], b = s.bola, o = { x: p.x + dx * 0.95, z: p.z + dz * 0.95 }; pared(s, o, CUERPO); p.k = { x0: corta(p.x), z0: corta(p.z), x1: corta(o.x), z1: corta(o.z), a: t, u: t + TROPIEZA, c: c.c }; p.l = p.r = p.pr = null; p.im = 0; p.paz = t + TROPIEZA + PAZ;
+  if (b.who === i) Object.assign(b, { who: -1, para: -1, pase: -1, pot: 0, vx: dx * 3.2, vz: dz * 3.2, a: t, lib: t + TROPIEZA, m: b.m + 1 }); di(s, { h: c.c === "p" ? "resbala" : "tomatazo", key: `z${c.n}.${i}`, i, t, x: corta(p.x), z: corta(p.z) });
+}
+/** Un pasito: las cáscaras tiran a quien las pisa corriendo; el tomate, a quien siga ahí cuando cae. */
+function basura(s, t) {
+  for (const c of s.cosas) {
+    if (t < c.t || t >= c.u) continue; const salvo = (p) => tirado(p, t) || burlando(p, t) || p.l || t < (p.paz ?? 0);
+    if (c.c === "t") { if (c.y) continue; c.y = 1; di(s, { h: "tomate", key: `v${c.n}`, i: -1, t, x: c.x, z: c.z }); s.players.forEach((p, i) => { const l = lejos(p, c); if (salvo(p) || l > SALPICA) return; const h = l > 0.05 ? { x: (p.x - c.x) / l, z: (p.z - c.z) / l } : hacia(p.f); cae(s, i, t, c, h.x * 0.6, h.z * 0.6); }); continue; }
+    let who = -1, best = PISA; s.players.forEach((p, i) => { const l = lejos(p, c); if (l < best && !salvo(p) && Math.hypot(p.vx, p.vz) > 1) { best = l; who = i; } }); if (who < 0) continue; const p = s.players[who], v = Math.hypot(p.vx, p.vz); c.u = t; cae(s, who, t, c, p.vx / v, p.vz / v);
+  }
+}
+/** Quien juega solo le saca la vuelta a lo que ve en el piso o viene cayendo. A veces no lo ve (más si juega mal): siempre lo mismo para esa cosa y esa persona. */
+function esquiva(s, i, t, r, listo) {
+  const p = s.players[i]; if (r.g === 3 || tirado(p, t) || p.l) return r; const h = r.d >= 0 ? hacia(r.d) : null; let d = r.d;
+  for (const c of s.cosas) {
+    if (t >= c.u || (c.c === "t" && t >= c.t) || dado(s.sal + c.n * 31, i) > 0.45 + listo * 0.5) continue; const dx = c.x - p.x, dz = c.z - p.z, l = Math.hypot(dx, dz), m = (c.c === "t" ? SALPICA : PISA) + 0.3;
+    if (c.c === "t" && l < m) { d = l > 0.05 ? rumbo(-dx, -dz) : rumbo(-c.x || 1, -c.z); continue; } if (!h || l > 2.1 || l < 0.05) continue; const va = dx * h.x + dz * h.z, al = h.x * dz - h.z * dx; if (va < 0 || Math.abs(al) > m) continue; const g = Math.asin(Math.min(1, m / Math.max(l, m))) * 1.1, a = Math.atan2(dz, dx) + (al > 0 ? -g : g); d = rumbo(Math.cos(a), Math.sin(a));
+  }
+  return d === r.d ? r : { ...r, d: r.g ? r.d : d };
+}
+
 // ---------- Koby ----------
 export const xKoby = (s, e) => -lado(e) * (s.L - LINEA);
 /** El portero del equipo `e`, un paso. Todo es cuenta, nada de suerte. */
@@ -197,7 +236,8 @@ function saca(s, e, t) {
 
 // ---------- Quien juega solo (el que completa, el ausente y las computadoras) ----------
 /** `listo` 0–1 = qué tan bien juega · `azar` = de dónde saca la suerte. Solo ve lo que ve una persona. Regresa { d, g, j }. */
-export function piensa(s, i, t, azar, listo = 0.5) {
+export const piensa = (s, i, t, azar, listo = 0.5) => { const r = decide(s, i, t, azar, listo); return s.cosas?.length ? esquiva(s, i, t, r, listo) : r; };
+function decide(s, i, t, azar, listo) {
   const p = s.players[i], b = s.bola, u = lado(p.e), mates = equipo(s, p.e).filter((j) => j !== i), rivales = equipo(s, 1 - p.e).map((j) => s.players[j]), va = (x, z) => (Math.hypot(x - p.x, z - p.z) < 0.25 ? -1 : rumbo(x - p.x, z - p.z)); if (tirado(p, t) || p.l || burlando(p, t)) return { d: p.d };
   const solo = (o) => Math.min(9, ...rivales.map((r) => lejos(r, o))), puede = t >= p.rg + DESCANSA, m = s.G - BALON - 0.16;
   if (b.who === i) {
@@ -254,6 +294,7 @@ function pasa(s, t) {
   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const p = P[i], q = P[j], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), m = CUERPO * 2; if (l >= m || tirado(p, t) || tirado(q, t) || p.r || q.r) continue; const nx = l > 0.001 ? dx / l : 1, nz = l > 0.001 ? dz / l : 0, w = (m - l) / 2; p.x -= nx * w; p.z -= nz * w; q.x += nx * w; q.z += nz * w; pared(s, p, CUERPO); pared(s, q, CUERPO); }
   if (s.gol) { b.x += b.vx * DT; b.z += b.vz * DT; const x = s.L + 0.95; if (Math.abs(b.x) > x) { b.x = Math.sign(b.x) * x; b.vx *= -0.15; } const z = s.G - BALON; if (Math.abs(b.z) > z) { b.z = Math.sign(b.z) * z; b.vz *= -0.3; } b.vx *= 0.9; b.vz *= 0.9; return; }
   if (parados) { if (b.who >= 0) alPie(s, b.who); return; }
+  if (s.pub) basura(s, t);
   if (b.who >= 0) { // pegado al pie: da la vuelta alrededor de quien lo trae
     const p = P[b.who], q = (p.f / RUMBOS) * TAU; let d = (q - b.an) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; b.an += clamp(d, -15 * DT, 15 * DT); alPie(s, b.who); if (Math.abs(b.z) < s.G && Math.abs(b.x) > s.L + BALON * 0.4) return gol(s, t, b.x > 0 ? 0 : 1);
     { const finta = t < p.rg + BURLA + 70 && p.rg > 0; let who = -1, best = ALCANZA + (finta ? 0.3 : 0); if (t >= p.cuida || finta) P.forEach((r, i) => { if (r.e === p.e || !barriendo(r, t)) return; const l = Math.hypot(r.x + r.l.dx * 0.3 - b.x, r.z + r.l.dz * 0.3 - b.z); if (l < best) { best = l; who = i; } }); if (who >= 0) { if (finta) burlalo(s, b.who, who, t); else quita(s, who, b.who, t); } }
@@ -287,17 +328,17 @@ export function wakeAt(s) { if (s.over) return null; if (s.phase !== "play") ret
 export function advance(s, now) {
   if (s.over) return;
   if (s.phase === "intro") { s.phase = "play"; s.at = s.ya = s.toque = now; s.wait = 0; s.foto = now + LATIDO; s.until = now + 3_600_000; s.cola = []; s.hechos = []; s.turno = [0, 0]; forman(s, now, -1); s.arranca = sube(now); s.reloj = sube(now) + s.dura * 1000; for (const p of s.players) p.toca = now; return; }
-  if (s.phase === "play") { s.foto = now + LATIDO; cuenta(s, now - GRACIA); if (!s.fin) return; s.phase = "fin"; s.at = now; s.until = now + FIN; s.cola = []; for (const p of s.players) { p.d = -1; p.vx = p.vz = 0; p.k = p.l = p.r = p.pr = null; } return; }
+  if (s.phase === "play") { s.foto = now + LATIDO; cuenta(s, now - GRACIA); if (!s.fin) { if (s.pub && now >= s.wait) avienta(s, now); return; } s.phase = "fin"; s.at = now; s.until = now + FIN; s.cola = []; for (const p of s.players) { p.d = -1; p.vx = p.vz = 0; p.k = p.l = p.r = p.pr = null; } return; }
   s.phase = "over"; s.over = true; s.at = s.until = now;
 }
 /** Después de una pausa todos siguen donde iban, con 3, 2, 1 (`wait`). */
 export function resume(s, now, pausedAt) {
   if (s.over) return; const d = Math.max(0, now - pausedAt), corre = (k) => {
-    for (const p of s.players) { for (const q of ["g", "rg", "im", "pide", "toma", "no", "cuida", "toca", "pa"]) if (p[q]) p[q] += k; for (const o of [p.k, p.l, p.r]) if (o) { o.a += k; o.u += k; } if (p.pr) p.pr.u += k; } for (const q of ["a", "lib", "pu", "t0"]) if (s.bola[q]) s.bola[q] += k; for (const q of s.por) if (q.no) q.no += k; if (s.gol) s.gol.t += k; for (const h of s.hechos) h.t += k;
+    for (const p of s.players) { for (const q of ["g", "rg", "im", "pide", "toma", "no", "cuida", "toca", "pa", "paz"]) if (p[q]) p[q] += k; for (const o of [p.k, p.l, p.r]) if (o) { o.a += k; o.u += k; } if (p.pr) p.pr.u += k; } for (const q of ["a", "lib", "pu", "t0"]) if (s.bola[q]) s.bola[q] += k; for (const q of s.por) if (q.no) q.no += k; if (s.gol) s.gol.t += k; for (const h of s.hechos) h.t += k; if (s.pub) { s.prox += k; for (const c of s.cosas) { c.a += k; c.t += k; c.u += k; } }
     for (const q of ["saca", "arranca", "reloj", "oro", "fin"]) if (s[q]) s[q] += k; s.at += k; s.until += k; s.ya += k; s.toque += k;
   };
   if (s.phase !== "play") return corre(d); cuenta(s, pausedAt); if (s.fin) return corre(d); s.cola = []; for (const p of s.players) { p.d = -1; p.pr = null; } corre(sube(d + SIGUE)); s.wait = s.ya; s.foto = s.wait + LATIDO; for (const p of s.players) p.toca = s.ya;
 }
-export const view = ({ rng, ...s }) => s;
+export const view = ({ rng, prox, ...s }) => s;
 /** Todos los del equipo que gana quedan en 1.º y los otros en 2.º. `score` = los goles de su equipo. */
 export function places(s) { if (!s.over) return null; return s.players.slice(0, s.n).map((p, seat) => ({ seat, place: p.e === s.gana ? 1 : 2, score: s.goles[p.e] })).sort((a, b) => a.place - b.place || a.seat - b.seat); }

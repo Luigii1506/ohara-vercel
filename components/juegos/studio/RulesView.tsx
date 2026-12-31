@@ -652,6 +652,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Tres perfectos seguidos</b> = golpe con haki. <b className="font-semibold text-st-text">El globo</b> va lento, para que el otro le pegue antes de tiempo; si le atina perfecto, remata. <b className="font-semibold text-st-text">Es parejo:</b> cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
                   </p>
                 </>
+              ) : game === "sogeking" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("sogeking", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, sogeking: { ...settings.options.sogeking, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    En la isla de los francotiradores, Ohara chan de Sogeking contra Ohara chan de Van Augur, cada quien en su azotea y en primera persona; Ohara chan de Chopper presenta. Con un pulgar caminan y con el otro apuntan: mantener el botón abre la mira y al soltarlo sale el tiro. Después de cada tiro hay que recargar, y ahí es cuando conviene taparse. En el celular siempre se juega acostado.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae la cámara se va con la bala.
+                  </p>
+                </>
               ) : game === "boxeo" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">

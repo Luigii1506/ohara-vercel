@@ -1,7 +1,7 @@
 // «Los pájaros del sur»: dibujo, controles y sonido. Las reglas (las mismas de la sala) están en pajaros-reglas.js; el mapa, en pajaros-mapa.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&lag=160][&bucle=1][&ya=1][&sigue=2|arriba][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
+//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&lag=160][&bucle=1][&ya=1][&parado=1][&sigue=2|arriba][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
 // Quien juega ve la isla en 3D desde atrás de su personaje (la cámara se acomoda sola; con el dedo derecho se voltea). OBS y quien solo mira van atrás de quien va ganando (motor/sigue.js) o ven toda la isla desde arriba, según lo que escoja el dueño.
 // Palanca (o WASD / flechas) y un solo botón (Espacio): manos vacías = Agarrar · con pájaro = Aventar.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante.
@@ -15,6 +15,7 @@ import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { acuesta } from "../motor/acostado.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -27,6 +28,7 @@ const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(locati
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
 const EN = !OBS && /(?:^|; )ohara-lang=en/.test(document.cookie), T = (es, en) => (EN ? en : es);
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; for (const e of document.querySelectorAll("[data-en-label]")) e.setAttribute("aria-label", e.dataset.enLabel); }
+if (!MIRA && !HASH.has("parado")) acuesta(true, T); // en el teléfono siempre acostado (dueño 2026-12-30): parado casi solo se veía el piso
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1), PI = Math.PI, TAU = PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), suave = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k, brinco = (x) => { const k = clamp(x); return 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; };
@@ -312,7 +314,7 @@ function detras(dt, v, t) {
   const c = camara, g = guys[quien()], p = v.players[quien()], o = REGLAS.donde(v, quien(), t), pos = g.root.position, H = hacia(o.f), rumboA = Math.atan2(H.z, H.x), vuela = o.aire && p.b >= 0, alta = innerHeight > innerWidth, ms = performance.now();
   if (!c.lista) { const q = v.phase === "play" || v.phase === "fin" ? pos : pos; c.yaw = Math.atan2(-q.z, -q.x); c.sube = 0; c.alto = pos.y; }
   if (v.phase === "play" && o.d >= 0 && ms - c.mano > 1100 && !voltea) { const e = Math.sin(rumboA - c.yaw), k = vuela ? 2.7 : 1.75; c.yaw += clamp(e * 1.3, -1, 1) * k * dt; } if (ms - c.mano > 2600) c.sube *= Math.exp(-dt * 1.6);
-  c.alto = c.lista ? mix(c.alto, pos.y, 1 - Math.exp(-dt * (o.aire ? 9 : 6))) : pos.y; const D = (alta ? 7.1 : 6.4) + (vuela ? 1.5 : 0), A = (alta ? 3.9 : 3) + (vuela ? 0.5 : 0) + c.sube * 4, fx = Math.cos(c.yaw), fz = Math.sin(c.yaw), quiere = cam.set(pos.x - fx * D, c.alto + A, pos.z - fz * D);
+  c.alto = c.lista ? mix(c.alto, pos.y, 1 - Math.exp(-dt * (o.aire ? 9 : 6))) : pos.y; const tel = !alta && innerHeight < 480, D = (alta ? 7.1 : tel ? 5.5 : 6.4) + (vuela ? 1.5 : 0), A = (alta ? 3.9 : tel ? 2.75 : 3) + (vuela ? 0.5 : 0) + c.sube * 4, fx = Math.cos(c.yaw), fz = Math.sin(c.yaw), quiere = cam.set(pos.x - fx * D, c.alto + A, pos.z - fz * D);
   let alto = quiere.y; for (let i = 1; i <= 5; i++) { const k = i / 5, y = suelo(pos.x - fx * D * k, pos.z - fz * D * k); if (y > c.alto + 1 && y < 20) alto = Math.max(alto, Math.min(c.alto + 7.5, c.alto + 1.2 + (y + 0.9 - c.alto - 1.2) / k)); } quiere.y = alto; const ve = at.set(pos.x + fx * 1.8, c.alto + 1.15 - (vuela ? 0.5 : 0), pos.z + fz * 1.8);
   if (!c.lista) { c.pos.copy(quiere); c.ve.copy(ve); c.lista = true; } else { const k = 1 - Math.exp(-dt * 11); c.pos.x += (quiere.x - c.pos.x) * k; c.pos.z += (quiere.z - c.pos.z) * k; c.pos.y += (quiere.y - c.pos.y) * (1 - Math.exp(-dt * (quiere.y > c.pos.y ? 8 : 3.4))); c.ve.lerp(ve, k); }
   c.fov = mix(c.fov, (alta ? 66 : 52) + (vuela ? 9 : 0), 1 - Math.exp(-dt * 5)); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.13; camera.clearViewOffset(); camera.fov = c.fov; camera.aspect = innerWidth / innerHeight; camera.near = 0.2; camera.position.copy(c.pos).add(V(Math.sin(ms / 13) * q, Math.sin(ms / 17) * q, 0)); camera.lookAt(c.ve); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -349,8 +351,8 @@ const flechaDe = V();
 function flecha(v, t, W, H) {
   const f = $("flecha"), i = me(), p = i >= 0 && v ? v.players[i] : null, con = Boolean(p) && p.b >= 0; let on = Boolean(p) && tras() && v.phase === "play" && u === null && !paused() && esta(p) && (con || (dorado && !(v.aves.some((a) => a.v > 1 && a.m === 3 && a.de === i))));
   if (on) {
-    if (con) { const c = nuestro(v, i); flechaDe.set(c.x, 1.9, c.z); } else flechaDe.set(dorado.x, dorado.y + 1.5, dorado.z); cam.copy(flechaDe).project(camera); const atras = cam.z > 1, m = $("marca").getBoundingClientRect(), izq = W >= H ? m.right + 42 : 42, arriba = (W >= H ? 60 : m.bottom) + 46, abajo = H - (W >= H ? 60 : 190); let x = ((cam.x + 1) / 2) * W, y = ((1 - cam.y) / 2) * H; if (atras) { x = W - x; y = H; }
-    const cx = clamp(x, izq, W - 44), cy = clamp(y, arriba, abajo), dentro = !atras && Math.abs(cx - x) < 2 && Math.abs(cy - y) < 2; f.classList.toggle("abajo", dentro); f.classList.toggle("oro", !con); f.style.setProperty("--x", `${cx}px`); f.style.setProperty("--y", `${cy - (dentro ? 34 : 0)}px`); f.style.setProperty("--r", dentro ? "1.571rad" : `${Math.atan2(y - cy, x - cx)}rad`); f.style.setProperty("--c", con ? color(i) : "#7a4a06");
+    if (con) { const c = nuestro(v, i); flechaDe.set(c.x, 1.9, c.z); } else flechaDe.set(dorado.x, dorado.y + 1.5, dorado.z); cam.copy(flechaDe).project(camera); const atras = cam.z > 1, m = $("marca").getBoundingClientRect(), izq = W >= H ? m.right + 42 : 42, arriba = (W >= H ? 72 : m.bottom) + 46, abajo = H - (W >= H ? 60 : 190); let x = ((cam.x + 1) / 2) * W, y = ((1 - cam.y) / 2) * H; if (atras) { x = W - x; y = H; }
+    const cx = clamp(x, izq, W - 44), lado = W >= H && cx > W - 160, cy = clamp(y, lado ? Math.min(150, H * 0.44) : arriba, lado ? H - 160 : abajo), dentro = !atras && Math.abs(cx - x) < 2 && Math.abs(cy - y) < 2; f.classList.toggle("abajo", dentro); f.classList.toggle("oro", !con); f.style.setProperty("--x", `${cx}px`); f.style.setProperty("--y", `${cy - (dentro ? 34 : 0)}px`); f.style.setProperty("--r", dentro ? "1.571rad" : `${Math.atan2(y - cy, x - cx)}rad`); f.style.setProperty("--c", con ? color(i) : "#7a4a06");
   if (con && dentro && !cuentas[i].hidden) on = false; } f.hidden = !on;
 }
 /** Los puntos arriba de cada corral. */

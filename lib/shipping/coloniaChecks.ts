@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { coloniaInputKey, type ColoniaCheckView, type ColoniaConfidence, type ColoniaEvidence, type ColoniaStatus } from "./coloniaEvidence";
-import { addressPrint, ownerAddressOf } from "./merge";
+import { addressPrint, olderOwnerAddresses, ownerAddressOf } from "./merge";
 
 /**
  * Lo guardado de cada colonia que buscó Ohara (AddressColoniaCheck). Aparte de coloniaFinder.ts para que links.ts y
@@ -48,6 +48,11 @@ export async function releaseColonia(buyerKey: string) {
   const where = { platform_buyerKey: { platform: PLATFORM, buyerKey } };
   const row = await prisma.shippingAddress.findUnique({ where });
   if (row?.useAddress !== "owner" || addressPrint(ownerAddressOf(row.ownerAddress)) !== check.appliedPrint) return false;
-  await prisma.shippingAddress.update({ where, data: { useAddress: null, useChosenPs: null, ownerAddress: Prisma.DbNull } });
+  // Las que el dueño escribió antes se quedan (AddressDesk las enseña).
+  const antes = olderOwnerAddresses(row.ownerAddress);
+  await prisma.shippingAddress.update({
+    where,
+    data: { useAddress: null, useChosenPs: null, ownerAddress: antes.length ? ({ antes } as unknown as Prisma.InputJsonValue) : Prisma.DbNull },
+  });
   return true;
 }

@@ -1,15 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, Loader2, MapPin, PenLine, Plus, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Check, Loader2, MapPin, PenLine, Plus, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StudioBadge, StudioBanner, StudioButton, StudioInput, StudioSelect } from "@/components/studio/ui";
 import { AddressFields, EMPTY_ADDRESS, toDraft, type AddressDraft } from "@/components/shipping/AddressFields";
 import { ColoniaEvidence } from "@/components/shipping/guide/ColoniaEvidence";
 import type { AddressFieldErrors, AddressInput } from "@/lib/shipping/address";
-import { houseNumber, streetProblem } from "@/lib/shipping/addressDoctor";
+import { houseNumber, streetProblem, type DoctorField } from "@/lib/shipping/addressDoctor";
 import { guideLabel, guideStateOf } from "@/lib/shipping/guideStatus";
-import type { AddressDoctor, AddressOption, AddressOptionKey } from "@/lib/shipping/board";
+import type { AddressDoctor, AddressOptionKey, OtherAddress } from "@/lib/shipping/board";
 import type { PlaceField } from "@/lib/shipping/samePlace";
 import { compareAddresses, reviewTitle, type AddressChange, type ReviewInfo } from "@/lib/shipping/review";
 
@@ -18,7 +18,9 @@ import { compareAddresses, reviewTitle, type AddressChange, type ReviewInfo } fr
  * tenga que hacer… no quiero mandar ningún paquete por error»). La MISMA pieza en el panel de la guía y en «Dirección»:
  *   1. Un letrero: verde = lista · ámbar = tú decides · rojo = le falta algo, y qué.
  *   2. La dirección como va en la etiqueta; lo que falta se completa ahí mismo (colonia, número, teléfono…).
- *   3. Las otras que tenemos de él: «Misma casa» o «OTRO LUGAR», con lo distinto marcado, y «Mandar aquí».
+ *   3. TODAS las otras que tenemos de él, siempre a la vista y también las incompletas (dueño 2026-12-30: la buena era la de
+ *      Palmstreet, le faltaba un dato y no salía): qué le falta a cada una, «Mandar aquí» y «Corregir». En verde, SOLO la que
+ *      se manda. Lo corregido queda guardado como «La que escribiste tú»; las que ya habías escrito no se pierden.
  * Dos direcciones a lugares distintos = se pregunta a cuál, y no se puede mandar a J&T hasta contestar.
  */
 
@@ -30,7 +32,26 @@ const NAME: Record<AddressOptionKey, string> = {
   owner: "La que escribiste tú",
 };
 
+const OTHER_NAME: Record<OtherAddress["kind"], string> = {
+  ...NAME,
+  older: "Otra que escribiste antes",
+  before: "La que tenía antes de cambiarla",
+  account: "De su otra cuenta",
+  guide: "A donde ya le mandaste",
+};
+
+const FIELD_HELP: Record<DoctorField, string> = {
+  recipientName: "Falta quién recibe.",
+  phone: "Faltan los 10 dígitos.",
+  postalCode: "Falta el C.P. (5 dígitos).",
+  colonia: "Elige la colonia de su C.P.",
+  street: "Falta la calle o el número. Sin número: S/N.",
+};
+
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "");
+
+/** Se está corrigiendo la que se manda. */
+const USED = "used";
 
 type Act = (key: string, body: Record<string, unknown>) => Promise<boolean>;
 
@@ -53,7 +74,7 @@ function Label({ address, diff = [], missing = [], big = false, tag }: { address
         {missing.includes("street") ? hole(street === "no_number" ? "Falta número" : "Falta la calle") : null}
       </span>
       <span className="flex flex-wrap items-center gap-1.5">
-        {missing.includes("colonia") ? hole("Falta colonia") : address.colonia ? <span>{mark(diff.includes("colonia"), `Col. ${address.colonia}`)}</span> : <span className="text-st-faint">sin colonia</span>}
+        {missing.includes("colonia") ? (address.colonia ? <>{hole(`Col. ${address.colonia}`)} <span className="text-[12px] text-st-live-ink">no es de su C.P.</span></> : hole("Falta colonia")) : address.colonia ? <span>{mark(diff.includes("colonia"), `Col. ${address.colonia}`)}</span> : <span className="text-st-faint">sin colonia</span>}
         {tag}
       </span>
       <span>
@@ -86,7 +107,7 @@ export function AddressDesk({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [editing, setEditing] = useState<AddressOptionKey | "new" | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<AddressDraft>(EMPTY_ADDRESS);
   const [errors, setErrors] = useState<AddressFieldErrors>({});
 
@@ -169,39 +190,47 @@ export function AddressDesk({
   const state = guideStateOf(d);
   const deciding = state === "review";
   const address = d.address;
-  const used = doctor.options.find((o) => o.key === use);
-  const others = doctor.options.filter((o) => o.key !== use);
+  const { others } = doctor;
   const byAi = check?.status === "auto" || check?.status === "accepted";
-  /** Alguna lleva a otro lugar (si no, solo cambió un dato y se acepta). */
-  const away = others.some((o) => o.diff.length) || Boolean(doctor.previous?.diff.length) || doctor.accounts.length > 0;
-  /** Al decidir solo cuentan las que van a OTRO lugar; las que son la misma casa van plegadas. */
-  const far = others.filter((o) => o.diff.length);
-  const near = others.filter((o) => !o.diff.length);
+  /** Al decidir solo cuentan las que van a OTRO lugar (a donde ya se mandó antes es solo para consultar). */
+  const far = others.filter((o) => o.diff.length && o.kind !== "guide" && o.kind !== "older");
+  const away = far.length > 0;
+  const rest = deciding && away ? others.filter((o) => !far.includes(o)) : others;
   const change = d.review ? d.change ?? null : null;
   /** Cuál es la que acaba de pedir el cliente. */
   const asked: AddressOptionKey | null = change?.kind === "place" ? (use === "palmstreet" ? "saved" : use) : null;
-  const ageOf = (key: AddressOptionKey) => (deciding && asked ? (key === asked ? "La nueva" : "La de antes") : null);
-  const rival = far[0]?.address ?? doctor.accounts[0]?.address;
+  const ageOf = (key: OtherAddress["kind"]) => (!deciding ? null : key === "before" ? "La de antes" : asked && key in NAME ? (key === asked ? "La nueva" : "La de antes") : null);
+  const rival = far[0]?.address;
   const clash = deciding && !change && address && rival ? compareAddresses(address, rival) : null;
 
   const otherName = (a: AddressInput) => (a.recipientName && a.recipientName !== address?.recipientName ? a.recipientName : null);
 
-  const startEdit = (key: AddressOptionKey | "new", from: AddressInput | null) => {
-    setEditing(key);
+  /** `missing` = lo que hay que completar, marcado desde que se abre. */
+  const startEdit = (id: string, from: AddressInput | null, missing: DoctorField[] = []) => {
+    setEditing(id);
     setDraft(from ? toDraft(from) : EMPTY_ADDRESS);
-    setErrors({});
+    setErrors(Object.fromEntries(missing.map((f) => [f, FIELD_HELP[f]])));
     setNotice(null);
   };
-  const sendTo = (option: AddressOption) => act(option.key, { op: "use_address", use: option.key });
+  const sendTo = (o: OtherAddress) => act(o.id, o.use ? { op: "use_address", use: o.use } : { op: "use_address", use: "owner", address: toDraft(o.address) });
   /** Corrige un dato sin tocar los demás. */
   const patch = (key: string, change: Partial<AddressDraft>) => (address ? act(key, { op: "save_address", address: { ...toDraft(address), ...change } }) : Promise.resolve(false));
 
   const form = editing ? (
     <div className="flex flex-col gap-3 rounded-st-md border-2 border-st-gold bg-st-surface p-3">
-      <span className="text-sm font-semibold text-st-ink">{editing === "new" ? "Escribir otra dirección" : "Editar y mandar a esta"}</span>
-      <AddressFields value={draft} onChange={setDraft} errors={errors} compact />
+      <span className="text-sm font-semibold text-st-ink">{editing === "new" ? "Escribir otra dirección" : "Corregir y mandar a esta"}</span>
+      <AddressFields
+        value={draft}
+        onChange={(next) => {
+          // El aviso de un campo se quita en cuanto se escribe en él.
+          setErrors((now) => Object.fromEntries(Object.entries(now).filter(([k]) => next[k as keyof AddressDraft] === draft[k as keyof AddressDraft])));
+          setDraft(next);
+        }}
+        errors={errors}
+        compact
+      />
       <p className="text-[12px] leading-snug text-st-subtle">
-        Se guarda como «La que escribiste tú» y vale para todas sus guías. La de Palmstreet no cambia. Nombre y teléfono vacíos = los que ya tiene.
+        Queda guardada como «La que escribiste tú» y vale para todas sus guías. Las demás no se borran. Nombre y teléfono vacíos = los que ya tiene.
       </p>
       <div className="flex gap-2">
         <StudioButton size="sm" variant="primary" disabled={busy !== null} onClick={() => act("edit", { op: "use_address", use: "owner", address: draft })}>
@@ -215,71 +244,33 @@ export function AddressDesk({
     </div>
   ) : null;
 
-  const from = [d.source === "manual" ? "Escrita para este envío" : byAi ? "Su dirección, con la colonia que encontró la IA" : NAME[use], used?.at ? day(used.at) : null].filter(Boolean).join(" · ");
+  /** La de Palmstreet venía incompleta y se rellenó: abajo sale tal como viene. */
+  const mixed = use === "palmstreet" && others.some((o) => o.kind === "palmstreet");
+  const from = [d.source === "manual" ? "Escrita para este envío" : byAi ? "Su dirección, con la colonia que encontró la IA" : mixed ? "Su pedido en Palmstreet, completado con lo que ya teníamos" : NAME[use], doctor.usedAt ? day(doctor.usedAt) : null].filter(Boolean).join(" · ");
   const aiTag = byAi ? (
     <StudioBadge tone="info">
       <Sparkles className="h-3 w-3" /> puesta por IA
     </StudioBadge>
   ) : null;
 
-  const cards = (list: AddressOption[]) =>
-    list.map((option) =>
-        editing === option.key ? (
-          <div key={option.key}>{form}</div>
-        ) : (
-          <Other
-            key={option.key}
-            number={deciding && option.diff.length ? far.indexOf(option) + 2 : null}
-            age={option.diff.length ? ageOf(option.key) : null}
-            title={NAME[option.key]}
-            at={option.at}
-            address={option.address}
-            diff={option.diff}
-            name={otherName(option.address)}
-            strong={deciding && away}
-            busy={busy === option.key}
-            disabled={busy !== null}
-            onUse={() => sendTo(option)}
-            onEdit={() => startEdit(option.key, option.address)}
-          />
-        )
-      );
-  const before = (
-    <>
-      {doctor.accounts.map((a, i) => (
+  const cards = (list: OtherAddress[], numbered = false) =>
+    list.map((o, i) =>
+      editing === o.id ? (
+        <div key={o.id}>{form}</div>
+      ) : (
         <Other
-          key={`${a.username}-${i}`}
-          number={deciding ? far.length + 2 + i : null}
-          age={null}
-          title={`De su otra cuenta, @${a.username}`}
-          at={null}
-          address={a.address}
-          diff={a.diff}
-          name={otherName(a.address)}
-          strong={deciding && away}
-          busy={busy === `account-${i}`}
+          key={o.id}
+          option={o}
+          number={numbered ? i + 2 : null}
+          age={o.diff.length ? ageOf(o.kind) : null}
+          name={otherName(o.address)}
+          busy={busy === o.id}
           disabled={busy !== null}
-          // Sin colonia no se puede guardar así: se abre para completarla.
-          onUse={() => (a.address.colonia ? act(`account-${i}`, { op: "use_address", use: "owner", address: toDraft(a.address) }) : startEdit("new", a.address))}
+          onUse={() => sendTo(o)}
+          onEdit={() => startEdit(o.id, o.address, o.missing)}
         />
-      ))}
-      {doctor.previous?.diff.length ? (
-        <Other
-          number={deciding ? far.length + doctor.accounts.length + 2 : null}
-          age={deciding ? "La de antes" : null}
-          title="La que tenía antes de cambiarla"
-          at={null}
-          address={doctor.previous.address}
-          diff={doctor.previous.diff}
-          name={otherName(doctor.previous.address)}
-          strong={deciding && away}
-          busy={busy === "previous"}
-          disabled={busy !== null}
-          onUse={() => act("previous", { op: "use_address", use: "owner", address: toDraft(doctor.previous!.address) })}
-        />
-      ) : null}
-    </>
-  );
+      )
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -292,19 +283,25 @@ export function AddressDesk({
         </StudioBanner>
       ) : null}
 
-      {address && editing !== use ? (
-        <div className={cn("flex flex-col gap-3 rounded-st-md border-2 bg-st-raised p-3.5", deciding ? "border-st-warn-line" : state === "ready" ? "border-st-ok-line" : "border-st-live-line")}>
+      {address && editing !== USED ? (
+        <div className={cn("flex flex-col gap-3 rounded-st-md border-2 bg-st-raised p-3.5", deciding ? "border-st-warn-line" : state === "ready" ? "border-st-ok-line bg-st-ok-soft" : "border-st-live-line")}>
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-col">
               <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">{deciding && away ? "Opción 1" : "Se manda a"}</span>
+                {state === "ready" ? (
+                  <StudioBadge tone="success">
+                    <Check className="h-3 w-3" /> Se manda a esta
+                  </StudioBadge>
+                ) : (
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">{deciding && away ? "Opción 1" : "Se manda a"}</span>
+                )}
                 {away ? <Age text={ageOf(use)} /> : null}
               </span>
               <span className="text-[12px] text-st-subtle">{from}</span>
             </div>
             {doctor.palmstreet ? (
-              <StudioButton size="xs" variant="secondary" disabled={busy !== null} onClick={() => startEdit(use, address)}>
-                <PenLine className="h-3.5 w-3.5" /> Editar
+              <StudioButton size="xs" variant="secondary" disabled={busy !== null} onClick={() => startEdit(USED, address, d.missing)}>
+                <PenLine className="h-3.5 w-3.5" /> Corregir
               </StudioButton>
             ) : null}
           </div>
@@ -337,27 +334,17 @@ export function AddressDesk({
           ) : null}
         </div>
       ) : null}
-      {editing === use || editing === "new" ? form : null}
+      {editing === USED || editing === "new" ? form : null}
 
-      {away ? (
+      {deciding && away ? <div className="flex flex-col gap-2">{cards(far, true)}</div> : null}
+      {rest.length ? (
         <div className="flex flex-col gap-2">
-          {deciding ? null : <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">Otras direcciones que tenemos (no se usan)</span>}
-          {cards(far)}
-          {before}
+          <span className="text-[13px] font-semibold text-st-ink">
+            {deciding && away ? "También tenemos" : "Otras direcciones que tenemos"} <span className="font-normal text-st-subtle">· {rest.length}</span>
+          </span>
+          {cards(rest)}
         </div>
       ) : null}
-      {!near.length ? null : near.some((o) => o.key === editing) ? (
-        cards(near)
-      ) : (
-        // Es la misma casa escrita de otra manera: no hay nada que decidir, va plegado.
-        <details className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-1 text-[13px] text-st-subtle hover:text-st-ink [&::-webkit-details-marker]:hidden">
-            <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" /> Tenemos {near.length} más, y {near.length === 1 ? "es" : "son"} la misma casa
-          </summary>
-          <div className="mt-2 flex flex-col gap-2">{cards(near)}</div>
-        </details>
-      )}
-
       <div className="flex flex-wrap items-center gap-2">
         {doctor.palmstreet && !editing ? (
           <StudioButton size="xs" variant={address ? "ghost" : "primary"} disabled={busy !== null} onClick={() => startEdit("new", null)}>
@@ -428,7 +415,7 @@ function Verdict({ doctor, away }: { doctor: AddressDoctor; away: boolean }) {
   const Icon = state === "ready" ? Check : state === "review" ? AlertTriangle : X;
   const [title, text] =
     state === "ready"
-      ? ["Lista para mandar", doctor.options.length > 1 && doctor.options.some((o) => o.diff.length) ? "Ya dijiste que esta es la buena." : "No le falta nada."]
+      ? ["Lista para mandar", doctor.others.length ? "Se manda a la verde. Si no es la buena, elige o corrige otra de abajo." : "No le falta nada."]
       : state === "review"
         ? d.review
           ? reviewText(d.change, away)
@@ -593,38 +580,32 @@ function ColoniaFix({ doctor, busy, act, patch }: { doctor: AddressDoctor; busy:
   );
 }
 
+/** Una de las otras: de dónde salió, qué le falta y qué se puede hacer con ella. */
 function Other({
+  option,
   number,
   age,
-  title,
-  at,
-  address,
-  diff,
   name,
-  strong,
   busy,
   disabled,
   onUse,
   onEdit,
 }: {
+  option: OtherAddress;
   /** Al decidir: «Opción 2»… */
   number: number | null;
   age: string | null;
-  title: string;
-  at: string | null;
-  address: AddressInput;
-  diff: PlaceField[];
   /** Quién recibe, solo si es otra persona. */
   name: string | null;
-  /** Hay que decidir: el botón va grande. */
-  strong: boolean;
   busy: boolean;
   disabled: boolean;
   onUse: () => void;
-  onEdit?: () => void;
+  onEdit: () => void;
 }) {
+  const { address, missing, diff, kind, written } = option;
+  const size = number ? "sm" : "xs";
   return (
-    <div className={cn("flex flex-col gap-2 rounded-st-md border p-3", strong ? "border-2 border-st-warn-line bg-st-raised" : "border-st-border")}>
+    <div className={cn("flex flex-col gap-2 rounded-st-md border p-3", number ? "border-2 border-st-warn-line bg-st-raised" : "border-st-border")}>
       {number ? (
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-subtle">Opción {number}</span>
@@ -632,29 +613,42 @@ function Other({
         </span>
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className={number ? "text-[12px] text-st-subtle" : "text-[13px] font-semibold text-st-ink"}>{number ? [title, at ? day(at) : null].filter(Boolean).join(" · ") : title}</span>
-        {at && !number ? <span className="text-[11px] text-st-subtle">{day(at)}</span> : null}
-        {number ? null : diff.length ? (
+        <span className="text-[13px] font-semibold text-st-ink">
+          {OTHER_NAME[kind]}
+          {option.username ? `, @${option.username}` : ""}
+        </span>
+        {option.at ? <span className="text-[12px] text-st-subtle">{day(option.at)}</span> : null}
+        {missing.length ? <StudioBadge tone="danger">Incompleta</StudioBadge> : null}
+        {diff.length ? (
           <StudioBadge tone="warning">
             <MapPin className="h-3 w-3" /> Otro lugar
           </StudioBadge>
-        ) : (
-          <StudioBadge tone="success">
-            <Check className="h-3 w-3" /> Misma casa
-          </StudioBadge>
+        ) : missing.length ? null : (
+          <StudioBadge tone="neutral">Completa</StudioBadge>
         )}
       </div>
       {name ? <span className="text-[13px] font-semibold text-st-ink">Recibe: {name}</span> : null}
-      <Label address={address} diff={diff} />
-      <div className="flex gap-1.5">
-        <StudioButton size={strong ? "sm" : "xs"} variant="secondary" disabled={disabled} onClick={onUse}>
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Mandar aquí
-        </StudioButton>
-        {onEdit ? (
-          <StudioButton size={strong ? "sm" : "xs"} variant="ghost" disabled={disabled} onClick={onEdit}>
-            <PenLine className="h-3.5 w-3.5" /> Editar
+      <Label address={address} diff={diff} missing={missing.filter((f) => f !== "recipientName")} />
+      {written ? (
+        <span className="break-words text-[12px] leading-snug text-st-subtle">
+          Escribió en su pedido: «{written.street}»{written.line2 ? ` · línea 2: «${written.line2}»` : " · sin línea 2"}
+        </span>
+      ) : null}
+      <div className="flex flex-wrap gap-1.5">
+        {missing.length ? (
+          <StudioButton size={size} variant="secondary" disabled={disabled} onClick={onEdit}>
+            <PenLine className="h-3.5 w-3.5" /> Completar y mandar aquí
           </StudioButton>
-        ) : null}
+        ) : (
+          <>
+            <StudioButton size={size} variant="secondary" disabled={disabled} onClick={onUse}>
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Mandar aquí
+            </StudioButton>
+            <StudioButton size={size} variant="ghost" disabled={disabled} onClick={onEdit}>
+              <PenLine className="h-3.5 w-3.5" /> Corregir
+            </StudioButton>
+          </>
+        )}
       </div>
     </div>
   );

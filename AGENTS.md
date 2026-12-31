@@ -1976,7 +1976,7 @@ Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, reca
   en su lugar: ahí es cuando se cruza.
 - **Kizaru se juega PARADO** (dueño 2026-12-31: «ves más de arriba abajo y así es como se camina… es donde quiero que todo esté perfecto»): `lado` apagado por defecto (lo guardado sin `v: 2` es de cuando venía prendido y no cuenta).
   Mientras más larga la pantalla, más desde arriba ve (`toma`), para que lo de lejos no se aplaste y se pueda apuntar fino. Mientras juega, nada mueve su cámara.
-- **Lo que Kizaru ve es lo que cuenta** (dueño 2026-12-31: «que no sienta que están fallando sus tiros cuando siente que sí le dio»; medido: antes 1 de cada 4 personas que se veían adentro del aro y en la luz no contaba; ahora como 1 de cada 100).
+- **Lo que Kizaru ve es lo que cuenta** (dueño 2026-12-31: «que no sienta que están fallando sus tiros cuando siente que sí le dio»; medido: antes 1 de cada 4 personas que se veían adentro del aro y en la luz no contaba; ahora 1 o 2 de cada 100 con internet normal).
   - El rayo cae SIEMPRE donde se apuntó y del tamaño del aro; antes, si el centro tocaba una sombra, se iba al refugio y se encogía. Cada quien se salva por SU propia sombra (`dentro` → `da` / `tapa`) y cuenta si el aro le toca el cuerpo (`ROCE`).
   - La gente se dibuja justo donde está (`pegado` de `motor/golpe.js`; `acercar` va ~30 cm atrás y en un juego de puntería se nota).
   - Al caer cada rayo, su teléfono dice a quiénes vio adentro (`{ q, t, w, v }`, desde `ANTES`) y la sala lo acepta solo si esa persona de verdad iba por ahí hace menos de `DUDA` ms (`visto`, `rastro`, que nunca sale en `view`). Los teléfonos no lo dan por hecho.

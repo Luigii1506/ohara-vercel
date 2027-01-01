@@ -865,11 +865,11 @@ export function RulesView({ game }: { game: GameKey }) {
               ) : game === "corte" ? (
                 <>
                   <p className="text-sm text-st-text">
-                    Son 2 contra 2 en el Baratie. Cada pareja tiene la misma carne y un cuchillo larguísimo: uno mueve la punta de cerca y el otro la de lejos, y a los 10 segundos se corta donde quedó. Son 3 cortes; al final salen los platos, uno por uno, y se ve cuánto pesó cada mitad. Dura menos de 2 minutos.
+                    Son 2 contra 2 en el Baratie. Cada pareja tiene la misma carne y un cuchillo larguísimo: uno mueve la punta de cerca y el otro la de lejos, y a los 10 segundos se corta donde quedó. Son 3 cortes, y después de cada uno salen los platos: se ve cuánto pesó cada mitad y cómo van. Dura menos de 2 minutos.
                   </p>
                   {start}
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Cada corte lo gana</b> la pareja que quedó más cerca de 50 y 50. <b className="font-semibold text-st-text">Si van iguales después de los 3:</b> una carne más. <b className="font-semibold text-st-text">Las parejas:</b> los lugares 1 y 2 son el equipo rojo y el 3 y 4 el azul; en la Sala, «Cambiar parejas» las arma de otra forma. <b className="font-semibold text-st-text">Si son menos de 4,</b> la computadora completa; también ayuda a quien se salga. <b className="font-semibold text-st-text">Ganan los dos:</b> Berries para cada quien y, si pones 2 premios, uno para cada uno. No tiene kamikaze.
+                    <b className="font-semibold text-st-text">Cada corte lo gana</b> la pareja que quedó más cerca de 50 y 50. <b className="font-semibold text-st-text">El último vale doble:</b> aunque alguien vaya 2 a 0, todavía se lo pueden empatar. <b className="font-semibold text-st-text">Si van iguales después de los 3:</b> una carne más. <b className="font-semibold text-st-text">Las parejas:</b> los lugares 1 y 2 son el equipo rojo y el 3 y 4 el azul; en la Sala, «Cambiar parejas» las arma de otra forma. <b className="font-semibold text-st-text">Si son menos de 4,</b> la computadora completa; también ayuda a quien se salga. <b className="font-semibold text-st-text">Ganan los dos:</b> Berries para cada quien y, si pones 2 premios, uno para cada uno. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "futbol" ? (

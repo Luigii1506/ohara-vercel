@@ -103,7 +103,8 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
   const base = me?.lobby?.split("/lobby/")[0];
   // Con el juego abierto, su lugar lo cuida el juego.
   const moved = useSeat(table && waiting && !inside && base ? { base, href: table.href, table: table.id } : null, { onStart: open, onLost: () => void update() });
-  useWarmGame(table && waiting ? table.game : null);
+  // El de su mesa o, si todavía no le toca, el que sigue para esa persona.
+  useWarmGame(inside ? null : (table?.game ?? sala?.bet?.game ?? sala?.soon ?? sala?.next?.game ?? null));
   /** La mesa que esta página vio esperando ("solo" = un juego de una persona, que no tiene mesa antes de empezar): al empezar se le abre, una sola vez. Si llegó ya empezada, decide esa persona. */
   const waited = useRef<number | "solo" | null>(null);
   const soon = Boolean(sala?.soon);

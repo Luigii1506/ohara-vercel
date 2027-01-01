@@ -12,6 +12,7 @@ import { AVATAR, COLORES, cargar } from "../motor/avatar.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearMira } from "../motor/mira.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { corto, cuida, enPodio, nombre } from "../motor/nombre.js";
@@ -379,6 +380,6 @@ function demo() {
     progress(15); const c = await cargar(stage.grad, AVATAR); progress(45); await espera2(Promise.all(['60px "Lilita One"', '800 16px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f))), 4000).catch(() => {}); await new Promise((f) => setTimeout(f, 30)); mundo = crearMundo(stage); for (const i of [0, 1]) { enMano[i] = crearArma(i, stage.grad, true); enMano[i].g.traverse((o) => (o.frustumCulled = false)); enMano[i].g.visible = false; funda.add(enMano[i].g); } hazDianas(); progress(65);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero: pedacito, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; mira.mide(); encuadra(); document.body.classList.toggle("obs", OBS); if (DEMO) demo(); else estado(room); if (ended && !room.view) return; const todas = duelo.map((d) => d.g); await espera2(Promise.all(todas.map((g) => g.lista)), 8000); progress(88); await stage.calienta(crew, todas, mundo.dibujos); if (base) mundo.escondites(base.cub, base.aguante); $("hud").hidden = false; requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost" || location.hostname === "127.0.0.1") globalThis.ohara = { get room() { return room; }, get base() { return base; }, get modo() { return modo(); }, get rastros() { return rastros; }, get tarda() { return tarda; }, get duelo() { return duelo; }, get u() { return base ? R.INTRO - (base.until - now()) : null; }, yo, mira, stage, R, get mundo() { return mundo; }, sube: () => sube(), suelta: () => { solto = ms(); }, set ritmo(k) { hora(); ritmo = k; } };

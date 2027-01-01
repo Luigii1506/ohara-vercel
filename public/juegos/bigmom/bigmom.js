@@ -18,6 +18,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { CASTILLO, crearMundo, ESCALON, sitio } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -382,6 +383,6 @@ function demo() {
     const g = c.crear({ color: COLORES[0], ropa: TRAJES.bigmom.ropa }); g.root.scale.setScalar(GRANDE); g.root.position.copy(TRONO); scene.add(g.root); await g.lista; g.root.traverse((o) => { if (o.name === "face" && o.material.map) cara1 ??= o; }); gestos = caras(cara1.material.map); mom = g; progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.race([Promise.all(guys.map((q) => q.lista)), new Promise((f) => setTimeout(f, 6000))]); progress(90); await calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.ohara = { get room() { return room; }, hora: () => now(), get guys() { return guys; }, stage, project, R, get mundo() { return mundo; }, get view() { return view; }, get mom() { return mom; }, get u() { return u; }, get ensayo() { return ensayo; }, get donde() { return donde; }, get listo() { return vivo; }, set ritmo(k) { hora(); ritmo = k; } };

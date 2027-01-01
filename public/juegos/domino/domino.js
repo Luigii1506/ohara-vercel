@@ -14,6 +14,7 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearBots } from "./domino-bot.js";
 import { crearMundo, FRENTE, GAP, H as ALTO, LANES, MAXN, zDe } from "./mundo.js";
 import { conTeclado, ponTeclas } from "../motor/teclas.js";
@@ -320,6 +321,6 @@ function demo() {
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room);
     const nivel = () => { const l = room.view?.level; if (l && juez?.nivel !== l) { if (juez) mundo.arch.remove(juez.root); sube(l); } }; sube(1); setInterval(nivel, 300); nivel();
     await stage.calienta(crew, [juez, ...guys]); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__domino = { get room() { return room; }, get guys() { return guys; }, get view() { return view; }, stage, tap };

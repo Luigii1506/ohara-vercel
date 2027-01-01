@@ -10,7 +10,7 @@ import { Button } from "@/components/oh";
 import { btnInk } from "@/components/shop/kit";
 import { ask } from "@/components/juegos/useSala";
 import type { MySala } from "@/lib/chests/sala";
-import { GAMES, isTableGame } from "@/lib/chests/rules";
+import { GAMES, coverSet, isTableGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 const box = "flex flex-col gap-4 rounded-oh-card border p-5 shadow-oh-card md:p-6";
@@ -26,7 +26,7 @@ export function TableCard({ table, className }: { table: NonNullable<MySala["tab
   return (
     <section className={cn("oh-claim-glow flex flex-col overflow-hidden rounded-oh-card border-2 border-oh-gold bg-oh-gold-soft shadow-oh-card md:flex-row", className)} aria-live="polite">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={game.cover} alt="" width={960} height={540} className="aspect-[2/1] w-full shrink-0 object-cover md:aspect-auto md:h-48 md:w-72" />
+      <img {...coverSet(game.cover)} alt="" width={960} height={540} className="aspect-[2/1] w-full shrink-0 object-cover md:aspect-auto md:h-48 md:w-72" />
       <div className="flex min-w-0 flex-1 flex-col gap-4 p-5 md:flex-row md:items-center md:gap-8 md:p-7">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="font-oh-display text-3xl leading-tight text-oh-heading">{playing ? tx("Tu juego ya empezó", "Your game has started") : invited ? tx("Ohara te invitó a jugar", "Ohara invited you to play") : tx("¡Estás en una mesa!", "You’re at a table!")}</h2>

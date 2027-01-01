@@ -45,6 +45,9 @@ yarn-error.log*
 next-env.d.ts
 /.idea/*
 
+# Los juegos ya armados (scripts/juegos-build.mjs)
+/public/juegos-listos/
+
 # PWA files (source maps only)
 **/public/sw.js.map
 **/public/workbox-*.js.map

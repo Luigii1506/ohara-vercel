@@ -8,21 +8,41 @@ import type { GameKey } from "@/lib/chests/rules";
  * Solo lo deja guardado en el navegador; si algo falla, el juego lo baja como siempre.
  */
 const done = new Set<string>();
+const bring = async (url: string) => {
+  const res = await fetch(url, { priority: "low" } as RequestInit);
+  if (!res.ok) throw new Error(url);
+  return res;
+};
+const found = (text: string, re: RegExp) => Array.from(text.matchAll(re), (m) => m[1]);
+
 async function warm(url: string): Promise<void> {
   if (done.has(url)) return;
   done.add(url);
-  const res = await fetch(url, { priority: "low" } as RequestInit);
-  if (!/\.(js|html)$/.test(url)) return void (await res.arrayBuffer());
-  const text = await res.text();
-  const next = Array.from(text.matchAll(url.endsWith(".html") ? /<script[^>]+src="([^"]+)"|import\s*["'](\.[^"']+)["']/g : /(?:from|import)\s*\(?\s*["'](\.[^"']+\.js)["']/g), (m) => new URL(m[1] ?? m[2], new URL(url, window.location.origin)));
-  await Promise.all(next.filter((u) => u.origin === window.location.origin).map((u) => warm(u.pathname)));
+  try {
+    const res = await bring(url);
+    // Ya publicado, el código viene junto: no hay más que seguir. Con `next dev`, cada archivo dice cuáles le faltan.
+    if (!url.endsWith(".js") || url.startsWith("/juegos-listos/")) return void (await res.arrayBuffer());
+    const next = found(await res.text(), /(?:from|import)\s*\(?\s*["'](\.[^"']+\.js)["']/g);
+    await Promise.all(next.map((file) => warm(new URL(file, new URL(url, window.location.origin)).pathname)));
+  } catch {
+    done.delete(url);
+  }
+}
+
+async function warmGame(game: GameKey) {
+  const page = `/juegos/${game}/index.html`;
+  const html = await (await bring(page)).text();
+  // Publicado, la página trae la lista de todo lo que va a necesitar (scripts/juegos-build.mjs).
+  const list = [...found(html, /<link rel="(?:module)?preload"[^>]*href="([^"]+)"/g), ...found(html, /<script[^>]+src="([^"]+)"/g)];
+  await Promise.all([...(list.length > 3 ? [] : ["/juegos/motor/ohara-avatar.glb"]), ...list.map((file) => new URL(file, new URL(page, window.location.origin)).pathname)].map(warm));
 }
 
 export function useWarmGame(game: GameKey | null) {
   useEffect(() => {
-    if (!game) return;
+    // Quien pidió ahorrar datos lo baja hasta que de verdad entre.
+    if (!game || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
     // Primero lo de la página.
-    const timer = window.setTimeout(() => void Promise.all(["/juegos/motor/ohara-avatar.glb", `/juegos/${game}/index.html`].map(warm)).catch(() => null), 1500);
+    const timer = window.setTimeout(() => void warmGame(game).catch(() => null), 1500);
     return () => window.clearTimeout(timer);
   }, [game]);
 }

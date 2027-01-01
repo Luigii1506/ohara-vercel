@@ -27,6 +27,7 @@ import {
   type GameKey,
   type GameOptions,
   type PrizeLevel,
+  coverSet,
 } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,7 @@ function GameCard({ game, now, admin }: { game: GameKey; now: boolean; admin: Ad
     <article className={cn("oh-lift group flex w-full flex-col overflow-hidden rounded-oh-card border bg-oh-surface shadow-oh-card", now ? "border-oh-gold shadow-oh-glow" : "border-oh-border")}>
       <div className="oh-sheen relative aspect-[16/9] overflow-hidden bg-oh-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={info.cover} alt="" width={960} height={540} loading="lazy" className="h-full w-full object-cover transition-[scale] duration-500 group-hover:scale-[1.03]" />
+        <img {...coverSet(info.cover)} alt="" width={960} height={540} loading="lazy" className="h-full w-full object-cover transition-[scale] duration-500 group-hover:scale-[1.03]" />
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <div>
             {now ? (

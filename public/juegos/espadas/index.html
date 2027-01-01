@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#121133">
 <link rel="icon" href="/favicon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="../motor/fuentes/fuentes.css">
 <style>
 :root{--ink:#0e0b1c;--night:#121133;--glass:#121133e0;--gold:#ffc53a;--deep:#a8650c;--cream:#fff8e6;--red:#e0322f;--fat:"Lilita One","Arial Black",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -67,7 +67,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #lista .row small{max-width:124px}#espera .premio:last-child{position:fixed;left:12px;right:12px;bottom:calc(22px + env(safe-area-inset-bottom));margin:auto;width:fit-content}
 @media(max-aspect-ratio:1/1){#vs{padding-bottom:7.5vh}#vs .n{padding:6px 20px}#vs .n b{font-size:clamp(24px,min(7.4vw,5vh),44px)}#vs .v{font-size:min(25vw,16vh)}}@media(max-height:480px){#espera .premio:last-child{bottom:4px;max-width:max-content;font-size:12px;padding:2px 12px}#big.abajo.fin{bottom:6px}#big.abajo.fin.largo{font-size:min(4.4vw,9vh)}#lista .row{grid-template-columns:18px 26px 1fr auto;gap:6px;font-size:13px}#lista .row img,#lista .row .a{width:26px;height:26px}#lista .row small{max-width:84px;font-size:11px;text-align:right}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="../motor/arranque.js"></script>
+<script type="importmap">{"imports":{"three":"/juegos/motor/three/three.module.min.js","three/addons/":"/juegos/motor/three/addons/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>

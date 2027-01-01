@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { drawFace2, straw2 } from "../cofres/chan.js";
 import { loadPiece, copyPiece, wear } from "./pieza.js";
+import { insiste, archivo } from "./carga.js";
 import { pieza, combina, TRAJES, SEÑALES } from "./ropa.js";
 import { CODIGO } from "./ropa-codigo.js";
 
@@ -30,7 +31,7 @@ const GESTOS = {
 export const PASOS = ["arriba", "izquierda", "derecha", "abajo"];
 
 export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", import.meta.url).href) {
-  const gltf = await new GLTFLoader().loadAsync(url), faces = Object.fromEntries(MOODS.map((m) => [m, drawFace2(m)])), toon = (o) => new THREE.MeshToonMaterial({ gradientMap, ...o });
+  const gltf = await insiste(() => new GLTFLoader().loadAsync(url)), faces = Object.fromEntries(MOODS.map((m) => [m, drawFace2(m)])), toon = (o) => new THREE.MeshToonMaterial({ gradientMap, ...o });
   const straw = toon({ map: straw2(), side: THREE.DoubleSide }), paint = toon({ vertexColors: true }), ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   const piezas = !!gltf.scene.getObjectByName("cuerpo"), marked = new Map(), loaded = new Map();
   /** Las caras con lo que se pinta encima (cicatrices, maquillaje, barba), una vez por combinación. */
@@ -44,7 +45,7 @@ export async function cargar(gradientMap, url = new URL("./ohara-chan.glb", impo
     marked.set(key, out); return out;
   }
   /** Un modelo aparte (pelo, espadas): se baja una vez y cada Ohara chan usa su copia. */
-  const part = (p) => { if (!loaded.has(p.url)) loaded.set(p.url, loadPiece(new URL(p.url, import.meta.url).href, { gradientMap, size: p.size, turn: p.turn ?? 0, line: p.line ?? 0.03 })); return loaded.get(p.url); };
+  const part = (p) => { if (!loaded.has(p.url)) loaded.set(p.url, loadPiece(new URL(archivo(p.url), import.meta.url).href, { gradientMap, size: p.size, turn: p.turn ?? 0, line: p.line ?? 0.03 })); return loaded.get(p.url); };
   /** Una pieza hecha con código: ya viene en las medidas del modelo. */
   const inks = new Map(), tinta = (w) => { if (!inks.has(w)) { const m = ink.clone(); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(4)};`); }; m.customProgramCacheKey = () => `ropa${w}`; inks.set(w, m); } return inks.get(w); };
   const made = (id) => { if (!loaded.has(id)) { const g = new THREE.Group(); CODIGO[id]((geo, color, line) => { const m = new THREE.Mesh(geo, toon({ color: color === "jugador" ? "#ffffff" : color, side: THREE.DoubleSide })); if (color === "jugador") m.userData.jugador = true; m.castShadow = true; g.add(m); if (line) g.add(new THREE.Mesh(geo, tinta(line))); }); g.traverse((o) => (o.frustumCulled = false)); g.userData = { size: new THREE.Vector3() }; loaded.set(id, Promise.resolve(g)); } return loaded.get(id); };

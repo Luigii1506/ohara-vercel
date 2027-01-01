@@ -1,6 +1,7 @@
 // Lo que comparten los juegos de mesa: pantalla, cielo, mar, brillitos y una cámara que siempre deja ver la acción completa.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { insiste, archivo } from "./carga.js";
 export const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -41,7 +42,7 @@ export function crearEscena(canvas) {
   const ritmo = (dt) => { slow += dt > 0.024 ? 1 : -0.6; if (slow < 0) slow = 0; if (slow > 70 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slow = 0; } };
 
   async function escenario(name, base) { // un modelo de Blender con su luz ya pintada
-    const [g, t] = await Promise.all([new GLTFLoader().loadAsync(`${base}${name}.glb`), new THREE.TextureLoader().loadAsync(`${base}${name}.webp`)]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const [g, t] = await Promise.all([insiste(() => new GLTFLoader().loadAsync(archivo(`${base}${name}.glb`))), insiste(() => new THREE.TextureLoader().loadAsync(archivo(`${base}${name}.webp`)))]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const mat = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); g.scene.traverse((o) => o.isMesh && ((o.material = mat), (o.frustumCulled = false))); scene.add(g.scene); renderer.initTexture(t); return g.scene;
   }
   /**

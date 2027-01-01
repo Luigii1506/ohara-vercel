@@ -8,6 +8,7 @@
 // 1–4 = 3 o 4 cofres: la llave entra en uno, se revuelven y hay que seguirla. El servidor da los cambios de cada ronda (op deal).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { insiste, archivo } from "../motor/carga.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as audio from "./audio.js";
 import { loadChan } from "./chan.js";
@@ -247,9 +248,9 @@ const add = "varying vec2 u;uniform float k,t;void main(){", vtx = "varying vec2
 try {
   const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/juegos?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; if (!DEMO) acuesta(game.lado === true); owner = game.name; log = game.log; pays = game.paid != null ? [game.paid, game.paid] : game.berries;
   level = DEMO ? clamp(Math.floor(Number(Q.get("d")) || 0), 0, 4) : game.level ?? 0; { const n = countOf(level); K = n === 2 ? 1 : n === 3 ? 0.72 : 0.6; HOME = n === 2 ? [-CX, CX] : n === 3 ? [-1, 0, 1] : [-1.23, -0.41, 0.41, 1.23]; }
-  let done = 0; const step = (p) => p.then((r) => { $("bar").firstElementChild.style.width = `${8 + (++done / 6) * 92}%`; return r; }), tex = (f) => step(new THREE.TextureLoader().loadAsync(f)).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; return x; });
+  let done = 0; const step = (p) => p.then((r) => { $("bar").firstElementChild.style.width = `${8 + (++done / 6) * 92}%`; return r; }), tex = (f) => step(insiste(() => new THREE.TextureLoader().loadAsync(archivo(f)))).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; return x; });
   const steps = new THREE.DataTexture(new Uint8Array([140, 205, 255]), 3, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
-  const [shop, near, far, box, girl] = await Promise.all([step(new GLTFLoader().loadAsync("tienda.glb")), tex("cerca.webp"), tex("fondo.webp"), tex("cofre.webp"), step(loadChan(model.url, steps)), document.fonts.load('30px "Lilita One"').catch(() => null)]);
+  const [shop, near, far, box, girl] = await Promise.all([step(insiste(() => new GLTFLoader().loadAsync(archivo("tienda.glb")))), tex("cerca.webp"), tex("fondo.webp"), tex("cofre.webp"), step(insiste(() => loadChan(archivo(model.url), steps))), document.fonts.load('30px "Lilita One"').catch(() => null)]);
   const part = Object.fromEntries(shop.scene.children.map((o) => [o.name, o])), mat = (map) => new THREE.MeshBasicMaterial({ map });
   for (const [n, map] of [["cerca", near], ["fondo", far]]) { const m = mat(map); m.side = THREE.DoubleSide; part[n].material = m; room.push(m); scene.add(part[n]); }
   // Lo que se ve por la ventana: luna, estrellas y mar
@@ -283,4 +284,4 @@ try {
   if (CODE) setInterval(() => { if (!document.hidden && !replay && ["cine", "deal", "pick", "open", "won"].includes(mode)) server("here").catch(() => null); }, 15000);
   if (OBS && !muted) { audio.unlock(); audio.setMusic(0); } // en el live solo los efectos: la música taparía la voz
   begin(); frame(0.016); requestAnimationFrame((x) => { last = x; loop(x); $("load").classList.add("bye"); tell("ready"); });
-} catch (err) { console.error(err); tell("done"); $("lt").textContent = err.status === 404 ? err.message : T("No se pudo cargar. Recarga la página.", "It didn’t load. Reload the page."); $("bar").hidden = true; $("back").hidden = !CODE; }
+} catch (err) { console.error(err); if (err.status || !globalThis.arranque?.otraVez()) { tell("done"); if (!err.status) globalThis.arranque?.boton(); $("lt").textContent = err.status === 404 ? err.message : T("No se pudo cargar. Recarga la página.", "It didn’t load. Reload the page."); $("bar").hidden = true; $("back").hidden = !CODE; } }

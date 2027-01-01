@@ -16,6 +16,7 @@ import { calm, crearEscena } from "../motor/escena.js";
 import { corto, cuida, nombre } from "../motor/nombre.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { CORRE, crearMundo, CUERDA, FONDO, HUECO, LONA, PILAR, puesto, SEPARA } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -362,6 +363,6 @@ function demo() {
     spandam = persona(c.crear({ color: "#8d74bd", ropa: TRAJES.spandam.ropa }), { pilar: true, i: 9 }); enredo = mundo.enredo(); spandam.g.root.add(enredo); enredo.visible = false; await spandam.g.lista; progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero: pedacito, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA || (DEMO && HASH.has("ver"))); if (DEMO) demo(); else estado(room); await calienta(); vivo = true; last = performance.now(); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__jala = { get room() { return room; }, get guys() { return guys; }, get eco() { return eco; }, get mundo() { return mundo; }, get toma() { return corte; }, get mios() { return mios; }, get view() { return view; }, stage, camera, set ritmo(r) { hora(); ritmo = r; }, get ritmo() { return ritmo; }, demo, t: () => room.view && now() - room.view.at };

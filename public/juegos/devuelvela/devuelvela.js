@@ -12,6 +12,7 @@ import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearBots } from "./devuelvela-bot.js";
 import { crearBrazo, crearMano } from "../coliseo/mano.js";
 import { crearMundo, LADO, MAR } from "./mundo.js";
@@ -371,6 +372,6 @@ function demo() {
     usopp = c.crear({ color: "#c79a58", ropa: TRAJES.usopp.ropa }); usopp.root.position.set(-0.42, 0.44, 0.1); mundo.bote.add(usopp.root); await usopp.lista; progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.race([Promise.all(duelo.map((d) => d.g.lista)), new Promise((f) => setTimeout(f, 6000))]); calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__devuelvela = { get room() { return room; }, get duelo() { return duelo; }, stage, toco, get mundo() { return mundo; }, get toma() { return corte; }, get usopp() { return usopp; }, set ritmo(r) { hora(); ritmo = r; }, get ritmo() { return ritmo; }, demo, get mio() { return mio; }, vista: () => vista(), hora, t: () => room.view && now() - room.view.at };

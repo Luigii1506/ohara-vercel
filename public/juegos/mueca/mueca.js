@@ -17,6 +17,7 @@ import { calm, crearEscena } from "../motor/escena.js";
 import { avisoMalo, estilo, malDePrueba, MANO, renglonMalo } from "../motor/maldad.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearMundo, CURSOR } from "./mundo.js";
 import { ponTeclas } from "../motor/teclas.js";
 
@@ -438,7 +439,7 @@ function demo() {
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); await muestra.c.ponte(CABEZAS.luffy.ropa); if (DEMO) demo(); else estado(room); await Promise.all(gente.flatMap((d) => [d.guy.lista, d.lista])); progress(85);
     await stage.calienta(crew, [bon, copion, ...gente.map((d) => d.guy)], mundo.dibujos); if (!playing()) { mostro(); } requestAnimationFrame(loop); const ya = playing() ? prepara(room.view.quienes) : null; if (ya) await Promise.race([ya, espera(5000)]); progress(100); setTimeout(() => { arranca(); $("load").classList.add("bye"); tell("ready"); if (!playing()) prepara(R.QUIENES); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 /** En la sala, la muestra es Mr. 2 haciendo caras. */
 function mostro() { muestra.c.ponte(CABEZAS.mr2.ropa); puesto = "luffy"; }

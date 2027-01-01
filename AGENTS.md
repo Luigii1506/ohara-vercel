@@ -733,6 +733,19 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   y lleva directo al juego (`playHref`). Sirve una vez, cuenta en la tabla del live, **no da Berries ni juega por carta física** (cualquiera
   puede tener el link). Cancelar = `op: link_cancel`.
 
+### 🚀 Que los juegos siempre abran, y rápido (dueño 2027-01-01)
+
+- **Se edita `public/juegos/`; en producción sale `public/juegos-listos/`** (no va en git), que arma `scripts/juegos-build.mjs` dentro de `npm run build`: código junto y compacto, modelos redondeados a lo que se alcanza a ver
+  (pesan ~35 % menos comprimidos, se ven igual) y cada archivo con su huella en el nombre. Así el teléfono lo guarda y no lo vuelve a pedir; si cambia, es otro archivo. Un `rewrite` de `next.config.mjs` manda
+  `/juegos/<juego>/index.html` ahí: los links son los mismos. En `next dev`, o si no se armó, se sirve `public/juegos/` tal cual.
+- **La página del juego SIEMPRE se pide primero a la web**: dice qué versión toca, y el teléfono y la sala deben traer las mismas reglas. La guardada solo sale sin internet (`juegos-paginas` en el service worker).
+- **Nada de otros sitios**: three.js (`motor/three/`) y las letras (`motor/fuentes/`) son de Ohara. Antes, si jsDelivr fallaba no abría ningún juego.
+- **Si algo no baja, se intenta otra vez solo**: `motor/carga.js` (`insiste` = cada modelo hasta 5 veces; `noCargo` = el `catch` del arranque) y `motor/arranque.js` (corre aunque lo demás falle: abre la página de nuevo hasta 3
+  veces, espera a que regrese el internet, avisa «Tu internet va lento…» a los 20 s sin avanzar y deja «Volver a intentar»; también si el teléfono le quita el 3D al juego a media partida).
+- En /juegos se va bajando por detrás el juego de su mesa o el que le sigue (`envivo/calienta.ts`), menos a quien pidió ahorrar datos.
+- **Un juego nuevo**: copiar el `<head>` de otro (`fuentes.css`, `arranque.js` y el `importmap` local), `noCargo` en su `catch`, `archivo("x.glb")` + `insiste` para sus modelos e imágenes, y `node scripts/juegos-portadas.mjs`, que hace
+  `portada-chica.webp` (la que va en `GAMES`; donde se ve grande, `coverSet`).
+
 ### 🛋️ La Sala: fichas, fila y mesas (dueño 2026-12-27, «todo muy fácil de usar, porque estaré en stream»)
 
 - **Fichas** (`lib/chests/fichas.ts`; por dentro un `ChestPlay` `READY`): 1 por sobre, sola, con cada compra («(3 Sobres)» = 3, `playsPerUnit`). Sirven para
@@ -2404,7 +2417,7 @@ live**; empate en primer lugar = partida de desempate.
   el stream; cambia al instante (`setObsCam` → escena `chests` → `postMessage` → `motor/sigue.js`). Una persona escogida vale solo en esa mesa.
   - Seguir a alguien ESCONDIDO enseña dónde está: solo pasa a mano y Studio lo avisa. La sala no le manda a OBS lo que ve esa persona sin una llave firmada de esa mesa (`camKey`, mensaje `o`, `miraDe` en el worker).
   - Otro juego donde la cámara va atrás de alguien = `table.camera` + `crearSigue` en su pantalla.
-- **El juego** (`public/juegos/cofres/`: three.js 0.170 por importmap de jsdelivr, sin build): `juego.js` (escena y reglas de pantalla),
+- **El juego** (`public/juegos/cofres/`: three.js 0.170 de `motor/three/`): `juego.js` (escena y reglas de pantalla),
   `chan.js` (cuerpo, caras y movimientos), `audio.js`; `chan2.glb` = nueva, `chan.glb` = original, `tienda.glb` + luces horneadas en
   `.webp`. Los modelos se hacen en Blender en la carpeta aparte `ohara-juego-prototipo/blender/*.py`. Cuidar: la tapa abre `OPEN` = 1.5
   y ella se hace atrás `BACK` mientras hay un cofre abierto (si no, la tapa le atraviesa la cara); el giro de cabeza se suma sobre

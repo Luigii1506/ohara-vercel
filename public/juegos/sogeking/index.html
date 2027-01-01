@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="/favicon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="../motor/fuentes/fuentes.css">
 <style>:root{--ink:#14202f;--glass:#10264299;--gold:#ffc53a;--cream:#fff6e2;--red:#e4483a;--fat:"Lilita One","Arial Black",sans-serif;--sx:max(16px,env(safe-area-inset-left),env(safe-area-inset-right),env(safe-area-inset-top))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#102642;overscroll-behavior:none}
@@ -96,7 +96,8 @@ body:not(.obs) #espera{top:calc(64px + var(--arriba));width:calc(100% - 24px)}bo
 html.cine :is(#top,#espera,#clic,#punto){visibility:hidden}html.cine .mirilla{z-index:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya,.pts i.on,#vs:not([hidden]),#rayas.ya{animation:none}.pop{opacity:0}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="../motor/arranque.js"></script>
+<script type="importmap">{"imports":{"three":"/juegos/motor/three/three.module.min.js","three/addons/":"/juegos/motor/three/addons/"}}</script>
 </head>
 <body>
 <div id="caja">

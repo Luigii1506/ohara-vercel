@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { livesOf } from "@/lib/chests";
+import { isPullLog, readPulls, type PullReport } from "@/lib/chests/pulls";
 import { isReactionLog, readReactions, type ReactionReport } from "@/lib/chests/reactions";
 import { isTapLog, readTaps, type TapReport, type TapVerdict } from "@/lib/chests/taps";
 import { readSeats } from "@/lib/chests/tables";
@@ -7,12 +8,13 @@ import { readSeats } from "@/lib/chests/tables";
 type Row<R> = { key: string; /** De qué mesa: así se encuentra contra quién jugó. */ table: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number | null; score: number; place: number | null; at: string; report: R };
 export type TapRow = Row<TapReport>;
 export type ReactionRow = Row<ReactionReport>;
+export type PullRow = Row<PullReport>;
 
 const TESTS = 6;
 const ORDER = { maquina: 0, revisar: 1, normal: 2, poco: 3 } as const;
 
-/** Studio → Juegos → (Dominó | Duelo de espadas) → Trampas: cómo tocó cada quien en un live, y en las últimas mesas de prueba. */
-async function board<R extends { verdict: TapVerdict }>(game: "domino" | "espadas", live: string | null, read: (log: unknown) => R | null) {
+/** Studio → Juegos → (Dominó | Duelo de espadas | La cuerda) → Trampas: cómo tocó cada quien en un live, y en las últimas mesas de prueba. */
+async function board<R extends { verdict: TapVerdict }>(game: "domino" | "espadas" | "jala", live: string | null, read: (log: unknown) => R | null) {
   const { lives, liveId } = await livesOf(live, game);
   const [plays, tables] = await Promise.all([
     prisma.chestPlay.findMany({ where: { game, voidedAt: null, liveId, status: "DONE" }, orderBy: { id: "desc" }, take: 300, select: { id: true, tableId: true, customerId: true, name: true, keys: true, place: true, endedAt: true, createdAt: true, log: true } }),
@@ -40,5 +42,7 @@ async function board<R extends { verdict: TapVerdict }>(game: "domino" | "espada
 }
 export const tapsBoard = (live: string | null) => board("domino", live, (log) => (isTapLog(log) && log.n ? readTaps(log) : null));
 export const reactionsBoard = (live: string | null) => board("espadas", live, (log) => (isReactionLog(log) ? readReactions(log) : null));
+export const pullsBoard = (live: string | null) => board("jala", live, (log) => (isPullLog(log) && log.n ? readPulls(log) : null));
 export type TapsBoard = Awaited<ReturnType<typeof tapsBoard>>;
 export type ReactionsBoard = Awaited<ReturnType<typeof reactionsBoard>>;
+export type PullsBoard = Awaited<ReturnType<typeof pullsBoard>>;

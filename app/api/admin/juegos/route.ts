@@ -15,7 +15,7 @@ import { dayResults, showResults } from "@/lib/chests/results";
 import { changeMesa, closeSala, endMesa, hostAlways, hostIn, makeBoss, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
-import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
+import { pullsBoard, reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
 
 /**
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
       const play = await watchPlay(int(params.get("play")));
       return play ? json({ play }) : json({ error: "Esa partida no existe" }, 404);
     }
-    if (params.has("taps")) return json(await (params.get("game") === "espadas" ? reactionsBoard : tapsBoard)(params.get("live")));
+    if (params.has("taps")) return json(await (params.get("game") === "espadas" ? reactionsBoard : params.get("game") === "jala" ? pullsBoard : tapsBoard)(params.get("live")));
     if (params.has("results")) return json(await dayResults());
     if (params.has("people")) return json(await peopleBoard(params.get("live")));
     if (params.has("sacrifices")) return json(await sacrificeBoard(params.get("live")));

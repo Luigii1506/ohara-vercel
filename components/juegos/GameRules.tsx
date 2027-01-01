@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Chip, FilterToggle } from "@/components/oh";
-import { ESCONDE, MALDADES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, countText, countsOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, kamikazeSeconds, ladoOf, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import { CAMBIA, ESCONDE, MALDADES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, cambiaOn, cambiaTo, countText, countsOf, hasCambia, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, kamikazeSeconds, ladoOf, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import type { Lang } from "@/lib/i18n/lang";
 
 /**
@@ -26,6 +26,7 @@ export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rule
     hasSiempre(game) && !options[game].siempre ? (es ? "lo amarillo, antes de que te agarre" : "jump yellow early") : null,
     hasQuietos(game) && options[game].quietos ? (es ? "quietos" : "no moving") : null,
     hasPublico(game) && options.futbol.publico !== null ? (publicoOn(options) ? (es ? "el público avienta cosas" : "crowd throws things") : es ? "el público no avienta nada" : "calm crowd") : null,
+    hasCambia(game) && options.jala.cambia !== null ? (cambiaOn(options) ? (es ? "los botones cambian de lugar" : "buttons switch places") : es ? "botones fijos" : "fixed buttons") : null,
   ]
     .filter(Boolean)
     .join("\u00a0· "); // si se parte, el punto se queda arriba
@@ -47,6 +48,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
   const esconde = hasEsconde(game) ? { on: options[game].esconde, text: lang === "es" ? ESCONDE : ESCONDE.en } : null;
   const siempre = hasSiempre(game) ? { on: options[game].siempre, text: lang === "es" ? SIEMPRE : SIEMPRE.en } : null;
   const publico = hasPublico(game) ? { on: publicoOn(options), text: lang === "es" ? PUBLICO : PUBLICO.en } : null;
+  const cambia = hasCambia(game) ? { on: cambiaOn(options), text: lang === "es" ? CAMBIA : CAMBIA.en } : null;
   const starts = auto && isTableGame(game);
   return (
     <>
@@ -102,6 +104,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
         {esconde ? <FilterToggle checked={esconde.on} label={esconde.text.name} hint={esconde.on ? esconde.text.hint : esconde.text.off} onChange={(on) => set({ esconde: on })} /> : null}
         {siempre ? <FilterToggle checked={siempre.on} label={siempre.text.name} hint={siempre.on ? siempre.text.hint : siempre.text.off} onChange={(on) => set({ siempre: on })} /> : null}
         {publico ? <FilterToggle checked={publico.on} label={publico.text.name} hint={publico.on ? publico.text.hint : publico.text.off} onChange={(on) => set({ publico: publicoTo(options, on) })} /> : null}
+        {cambia ? <FilterToggle checked={cambia.on} label={cambia.text.name} hint={cambia.on ? cambia.text.hint : cambia.text.off} onChange={(on) => set({ cambia: cambiaTo(options, on) })} /> : null}
         {starts ? <FilterToggle checked={options.dice.auto} label={tx("Empieza sola", "Starts by itself")} hint={tx("En cuanto entren todos, sin tocar «Empezar».", "As soon as everyone’s in, without tapping “Start”.")} onChange={(on) => set({ auto: on })} /> : null}
       </Group>
     </>

@@ -10,6 +10,7 @@ import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
 import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, bossesIn, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, ladoOf, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { isPullLog } from "@/lib/chests/pulls";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { trajesOf } from "@/lib/chests/trajes";
@@ -58,7 +59,7 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "katakuri" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" ? options[game] : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "katakuri" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" || game === "jala" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
   const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
   return { options: { ...own, lado: ladoOf(game, options), ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
@@ -359,7 +360,7 @@ export async function finishTable(id: number, present: string[], places: RoomPla
   await payPlays(done.map((p) => p.id));
 }
 
-/** Cómo tocó cada quien, para revisar trampas (lib/chests/taps.ts, reactions.ts). Repetirlo no hace nada. */
+/** Cómo tocó cada quien, para revisar trampas (lib/chests/taps.ts, reactions.ts, pulls.ts). Repetirlo no hace nada. */
 export async function saveTaps(id: number, present: string[], registro: unknown) {
   if (!Array.isArray(registro)) return;
   const table = await prisma.gameTable.findUnique({ where: { id }, select: { status: true, test: true, seats: true } });
@@ -367,7 +368,7 @@ export async function saveTaps(id: number, present: string[], registro: unknown)
   const seats = readSeats(table.seats);
   const tapsOf = (seat: Seat) => {
     const log = registro[present.indexOf(seat.k)];
-    return isTapLog(log) || isReactionLog(log) ? log : undefined;
+    return isTapLog(log) || isReactionLog(log) || isPullLog(log) ? log : undefined;
   };
   if (table.test) return void (await prisma.gameTable.update({ where: { id }, data: { seats: json(seats.map((s) => ({ ...s, taps: tapsOf(s) }))) } }));
   for (const seat of seats) {

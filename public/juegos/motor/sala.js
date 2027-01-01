@@ -39,7 +39,7 @@ export const avisos = ({ T, stop, fuera }) => (what) => {
 
 /** El dueño puede jugar en un juego rápido (`host` en su lugar), pero no gana nada: en el podio, su lugar va sin Berries y, si quedó primero, sin premio. En los de equipos lo cuida el juego: sus compañeros sí ganan. */
 const sinHost = (m) => {
-  const host = m.stakes && m.game !== "corte" && m.game !== "futbol" ? m.places?.find((p) => m.seats[p.seat]?.host) : null;
+  const host = m.stakes && m.game !== "corte" && m.game !== "futbol" && m.game !== "jala" ? m.places?.find((p) => m.seats[p.seat]?.host) : null;
   return host ? { ...m, stakes: { berries: m.stakes.berries.map((n, i) => (i + 1 === host.place ? 0 : n)), prizes: host.place === 1 ? [] : m.stakes.prizes } } : m;
 };
 

@@ -1,18 +1,20 @@
 // Reglas de «Duelo de patadas» (dueño 2026-12-31), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
-// 1 contra 1: Sanji contra Mr. 2 en Alubarna. La mecánica es la de Divekick, con dos botones y nada al azar:
+// 1 contra 1: Sanji contra Mr. 2 en Alubarna. La mecánica es la de Divekick, sin nada al azar y con un botón para cada cosa (dueño 2026-12-31: con dos,
+// patada y atrás eran el mismo y quien quería huir rápido acababa pateando hacia el rival):
 //   · BRINCA: derecho para arriba. No se camina: la única forma de avanzar es patear.
-//   · PATADA en el aire: bajas en diagonal hacia el otro. Mientras más alto la tires, más lejos llegas. En el piso: te haces para atrás.
+//   · PATADA en el aire: bajas en diagonal hacia el otro. Mientras más alto la tires, más lejos llegas. En el piso no hace nada.
+//   · ATRÁS en el piso: un brinquito para alejarte; manteniéndolo, el teléfono manda otro cada vez que caes. Desde ahí también se puede patear, si tú quieres.
 //   · Una patada que da = un punto. El pie que va más arriba le gana al que va más abajo; pie contra pie chocan y los dos salen rebotados.
 //   · Al caer de una patada tardas tantito en poder moverte: quien falla queda vendido.
 //   · A los 15 s el punto es de quien esté más cerca de la raya de en medio: esconderse en la orilla no sirve.
-// Nadie manda qué pasó ni dónde está: el teléfono manda { r: ronda, n: número, a: "b" brinca | "p" patada, t: hora en que tocó } y `cuenta` saca la MISMA
+// Nadie manda qué pasó ni dónde está: el teléfono manda { r: ronda, n: número, a: "b" brinca | "p" patada | "r" atrás, t: hora en que tocó } y `cuenta` saca la MISMA
 // cuenta en la sala y en cada teléfono, en pasitos de `PASO` ms (solo + − × ÷: da igual en cualquier navegador). `base` = lo ya cerrado, `q` = lo que se tocó
 // después. La sala cierra `GRACIA` atrás, por si a alguien se le atora el internet.
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
 export const KEY = "patadas", MIN = 2, MAX = 2;
 /** La entrada (ms): Alubarna, Vivi en su balcón, llega cada quien, frente a frente y una jugada de muestra. */
-export const TOMAS = { ciudad: 3400, vivi: 3400, entra: 2600, cara: 2200, muestra: 8200 }, INTRO = TOMAS.ciudad + TOMAS.vivi + TOMAS.entra * 2 + TOMAS.cara + TOMAS.muestra;
+export const TOMAS = { ciudad: 3400, vivi: 3400, entra: 2600, cara: 2200, muestra: 8900 }, INTRO = TOMAS.ciudad + TOMAS.vivi + TOMAS.entra * 2 + TOMAS.cara + TOMAS.muestra;
 export const RONDA = 1700, PUNTO = 3300, FINAL = 11_500, LIMITE = 15_000;
 /** Con cuántos puntos se puede jugar. */
 export const METAS = [3, 5, 7];
@@ -47,7 +49,8 @@ const pone = (p, e, t, l = t) => { p.e = e; p.t0 = t; p.l = l; };
 function toca(b, i, t, a, t1, N) {
   const p = b.p[i], o = b.p[1 - i], { k } = N, mira = o.x === p.x ? p.f : o.x > p.x ? 1 : -1;
   if (p.e === "piso") {
-    p.d = null; p.f = mira; if (a === "b") { p.vx = 0; p.vy = SUBE * k; pone(p, "aire", t); return apunta(b, t, "brinca", i); }
+    if (a === "p") { p.d = { a, t: t1 }; return; } // los dos dedos casi a la vez: si el brinco llega tantito después, la patada sale
+    p.d = a === "b" && p.d?.a === "p" && t - p.d.t <= GUARDA ? p.d : null; p.f = mira; if (a === "b") { p.vx = 0; p.vy = SUBE * k; pone(p, "aire", t); return apunta(b, t, "brinca", i); }
     p.vx = -mira * ATRAS[0] * k; p.vy = ATRAS[1] * k; pone(p, "atras", t); return apunta(b, t, "atras", i);
   }
   if (a === "p" && puede(p, t)) { p.d = null; p.f = mira; p.vx = mira * PATEA[0] * k; p.vy = -PATEA[1] * k; pone(p, "patea", t); return apunta(b, t, "patea", i); }
@@ -62,9 +65,9 @@ function paso(b, t, N) {
     if (p.e === "piso" || p.e === "cae") { if (p.e === "cae" && t >= p.l) pone(p, "piso", t); }
     else {
       if (p.e !== "patea") p.vy -= g * h; p.x += p.vx * h; p.y += p.vy * h; if (p.x > CANCHA) p.x = CANCHA; else if (p.x < -CANCHA) p.x = -CANCHA;
-      if (p.y <= 0 && p.vy < 0) { const patada = p.e === "patea"; p.y = p.vx = p.vy = 0; pone(p, patada ? "cae" : "piso", t, patada ? t + N.cae : t); apunta(b, t, "cae", i, { patada }); }
+      if (p.y <= 0 && p.vy < 0) { const patada = p.e === "patea"; if (p.e === "atras" && p.d?.a === "b") p.d.t = t; /* BRINCA a medio brinquito para atrás: sale en cuanto caes */ p.y = p.vx = p.vy = 0; pone(p, patada ? "cae" : "piso", t, patada ? t + N.cae : t); apunta(b, t, "cae", i, { patada }); }
     }
-    if (p.d) { const { a, t: t1 } = p.d, sube = a === "p" && (p.e === "aire" || p.e === "atras" || p.e === "rebote"); if (!sube && t - t1 > GUARDA) p.d = null; else if (p.e === "piso" || (a === "p" && puede(p, t))) toca(b, i, t, a, t1, N); }
+    if (p.d) { const { a, t: t1 } = p.d, sube = (a === "p" && (p.e === "aire" || p.e === "rebote")) || p.e === "atras"; if (!sube && t - t1 > GUARDA) p.d = null; else if (a === "p" ? puede(p, t) : p.e === "piso") toca(b, i, t, a, t1, N); }
   });
   const [x, y] = b.p, piso = (p) => p.e === "piso" || p.e === "cae";
   if (piso(x) && piso(y)) { const d = y.x - x.x, a = d < 0 ? -d : d; if (a < 0.9) { const m = ((0.9 - a) / 2) * (d < 0 ? -1 : 1); x.x -= m; y.x += m; for (const [p, o] of [[x, y], [y, x]]) { const pasa = p.x > CANCHA ? p.x - CANCHA : p.x < -CANCHA ? p.x + CANCHA : 0; p.x -= pasa; o.x -= pasa; } } } // nadie se para encima de nadie
@@ -93,7 +96,7 @@ const cierra = (s, t) => { s.base = cuenta(s.base, s.q, t); s.q = s.base.fin ? [
 export const wakeAt = (s) => { if (s.over) return null; if (s.phase !== "juego") return s.until; const b = cuenta(s.base, s.q, s.base.t + LATIDO); return b.t + GRACIA; };
 
 export function move(s, seat, data, now) {
-  const p = s.players[seat]; if (!p || s.phase !== "juego" || !data || typeof data !== "object" || data.r !== s.round || (data.a !== "b" && data.a !== "p") || !Number.isInteger(data.n) || data.n <= p.n || data.n > p.n + 500) return false;
+  const p = s.players[seat]; if (!p || s.phase !== "juego" || !data || typeof data !== "object" || data.r !== s.round || (data.a !== "b" && data.a !== "p" && data.a !== "r") || !Number.isInteger(data.n) || data.n <= p.n || data.n > p.n + 500) return false;
   p.n = data.n; const t = Math.max(s.base.t + 1, Math.round(Number.isFinite(data.t) ? Math.min(now + 40, data.t) : now)); let j = s.q.length; while (j && s.q[j - 1].t > t) j--; s.q.splice(j, 0, { t, i: seat, a: data.a, n: data.n }); if (s.q.length > 60) s.q.splice(0, s.q.length - 60); return true;
 }
 export function advance(s, now) {

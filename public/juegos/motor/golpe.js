@@ -21,3 +21,10 @@ export function acercar(pos, at, dt, rapidez, vel) {
   const falta = Math.hypot(at.x - pos.x, at.z - pos.z), k = Math.min(1 - Math.exp(-dt * rapidez), Math.max((vel * CORRIGE * dt) / (falta || 1), 1 - Math.exp(-dt * 8)));
   pos.x += (at.x - pos.x) * k; pos.z += (at.z - pos.z) * k;
 }
+
+/** Igual, pero sin quedarse atrás: `acercar` siempre va un poco tarde (~30 cm corriendo, ~75 en una barrida) y en un juego de puntería se le tira a donde se VE. Aquí se ve justo donde está y solo las
+ *  correcciones del internet se reparten en un momento. `fue` = lo que regresó el cuadro anterior (null = venía de otro lado). Regresa lo que hay que guardar para el siguiente. */
+export function pegado(pos, at, fue, dt, vel) {
+  const salto = fue && Math.hypot(at.x - fue.x, at.z - fue.z) > vel * CORRIGE * dt + 0.02, de = fue && !salto ? fue : at, k = Math.exp(-dt * 18), x = (pos.x - de.x) * k, z = (pos.z - de.z) * k;
+  pos.x = at.x + x; pos.z = at.z + z; return { x: at.x, z: at.z };
+}

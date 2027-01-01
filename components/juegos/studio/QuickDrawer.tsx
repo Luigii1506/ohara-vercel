@@ -319,16 +319,17 @@ function Seats({ game, bosses, seats, size, fast }: { game: GameKey; /** Los pri
     const taken = fast ? size : seats.length;
     const teams = teamsOf(game, slots.slice(0, taken).map((color) => ({ color })));
     const free = slots.slice(taken);
+    const each = Math.max(2, Math.ceil(size / 2));
     const side = (team: Team) => {
       const mates = slots.filter((i) => teams[i] === team);
       // Los libres llenan a los rojos y luego a los azules.
-      const open = team === 0 ? free.slice(0, 2 - mates.length) : free.slice(mates.length - 2);
+      const open = team === 0 ? free.slice(0, each - mates.length) : free.slice(each - slots.filter((i) => teams[i] === 0).length);
       return (
         <div className="flex min-w-0 flex-col items-center gap-2.5">
           <span className="text-xs font-semibold" style={{ color: TEAMS[team].color }}>
             {TEAMS[team].name.es}
           </span>
-          <ul className="grid w-full grid-cols-2 gap-1">{[...mates, ...(mates.length < 2 ? open : [])].map((i) => slot(i, team))}</ul>
+          <ul className="grid w-full grid-cols-2 gap-1">{[...mates, ...(mates.length < each ? open : [])].map((i) => slot(i, team))}</ul>
         </div>
       );
     };

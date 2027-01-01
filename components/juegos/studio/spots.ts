@@ -1,6 +1,6 @@
 import { phoneKey } from "@/components/juegos/useSala";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
-import { GAMES, bossName, countText, hasQuietos, isBossGame, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
+import { GAMES, bossName, countText, hasPublico, hasQuietos, isBossGame, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, publicoOn, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
 import type { MesaView, NextMesa, SalaBoard } from "@/lib/chests/sala";
 
 /**
@@ -51,6 +51,7 @@ export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBo
     countText(s.game, options),
     s.game === "estampida" && options.estampida.lado ? "de lado" : "",
     hasQuietos(s.game) && options[s.game].quietos ? "quietos" : "",
+    hasPublico(s.game) && options.futbol.publico !== null ? (publicoOn(options) ? "el público avienta cosas" : "el público no avienta nada") : "",
     s.own.manual ? "la llenas tú" : "",
   ]
     .filter(Boolean)
@@ -58,7 +59,7 @@ export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBo
 }
 export const gameName = (game: GameKey) => GAMES[game].name.es;
 
-/** Con 3 o 4 personas hay varias formas de armar las parejas; con 2, cada quien es un equipo. */
+/** Con 3 personas o más hay varias formas de armar los equipos; con 2, cada quien es un equipo. */
 export const canSwap = (s: Spot) => isTeamGame(s.game) && s.kind !== "next" && s.people.length > 2;
 
 /**

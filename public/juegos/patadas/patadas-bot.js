@@ -1,5 +1,5 @@
 // Quien juega solo en «Duelo de patadas» (la prueba, la jugada contra la computadora y la sala privada). No hace trampa: al otro lo ve como iba hace `ve` ms,
-// como una persona, y calcula a ojo a dónde va. `crearBot({ level, ve, … })` → bot.piensa(b, i, t) → "b" | "p" | null
+// como una persona, y calcula a ojo a dónde va. `crearBot({ level, ve, … })` → bot.piensa(b, i, t) → "b" | "p" | "r" | null
 import { cuenta, PASO, puede } from "./patadas-reglas.js";
 /** Por dificultad: cuánto tarda en ver · cada cuánto brinca (ms) · qué tan seguido patea cuando sí le da · qué tan seguido se quita. */
 const COMO = { 1: { ve: 330, brinca: 900, tino: 0.5, quita: 0.35 }, 2: { ve: 250, brinca: 620, tino: 0.68, quita: 0.55 }, 3: { ve: 205, brinca: 460, tino: 0.8, quita: 0.7 }, 4: { ve: 165, brinca: 340, tino: 0.9, quita: 0.82 } };
@@ -15,8 +15,8 @@ export function crearBot({ level = 2, rnd = Math.random, ...como } = {}) {
       const queda = b.lim - t, lejos = Math.abs(yo.x) > Math.abs(otro.x); if (yo.vy < 0 && yo.y < alto && rnd() < (queda < 4000 && lejos ? 0.9 : 0.2) && Math.abs(otro.x - yo.x) > 2.9) return "p"; return null; // avanza
     }
     if (yo.e !== "piso") return null;
-    if (otro.e === "patea" && peligro !== otro.t0 && cree(null) < 0) { peligro = otro.t0; if (rnd() < c.quita) return cree("p") >= 0 ? "p" : cree("b") >= 0 ? "b" : null; }
-    if (t >= proximo) { proximo = t + (0.35 + rnd()) * c.brinca; return rnd() < 0.12 && Math.abs(yo.x) < 3.6 && Math.abs(otro.x - yo.x) < 2.4 ? "p" : "b"; }
+    if (otro.e === "patea" && peligro !== otro.t0 && cree(null) < 0) { peligro = otro.t0; if (rnd() < c.quita) return cree("r") >= 0 ? "r" : cree("b") >= 0 ? "b" : null; }
+    if (t >= proximo) { proximo = t + (0.35 + rnd()) * c.brinca; return rnd() < 0.12 && Math.abs(yo.x) < 3.6 && Math.abs(otro.x - yo.x) < 2.4 ? "r" : "b"; }
     return null;
   } };
 }

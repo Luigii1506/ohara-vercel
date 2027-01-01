@@ -11,7 +11,6 @@ import * as THREE from "three";
 import * as REGLAS from "./estampida-reglas.js";
 import * as audio from "./estampida-audio.js";
 import { crearBot, crearBots } from "./estampida-bot.js";
-import { acuesta } from "../motor/acostado.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
@@ -137,7 +136,7 @@ function estado(m) {
   const before = room; room = m; if (!crew) return; const otra = armada; arma(m.seats.length); const antesK = seats.key; seats(); if (vivo && (otra !== armada || antesK !== seats.key)) calienta();
   if (m.status === "cancelled") { sala?.salir(); if (OBS) return tell("done"); return stop(T("Esta partida se canceló. Tu turno sigue guardado.", "This game was cancelled. Your turn is safe.")); }
   if (before?.me >= 0 && m.me < 0) { sala?.salir(); return stop(T("Ohara le dio tu lugar a otra persona. Tu turno sigue guardado.", "Ohara gave your seat to someone else. Your turn is safe.")); }
-  document.body.classList.toggle("lado", Boolean(m.lado)); if (before && Boolean(before.lado) !== Boolean(m.lado)) { if (vivo) corte(); view = null; rumbea(); } if (!MIRA) acuesta(Boolean(m.lado), T); controles();
+  document.body.classList.toggle("lado", Boolean(m.lado)); if (before && Boolean(before.lado) !== Boolean(m.lado)) { if (vivo) corte(); view = null; rumbea(); } controles();
   if (!playing()) { if (before) m.seats.forEach((s, i) => { if (s.here && before.seats[i]?.here === false) { audio.efecto("entra"); const p = guys[i]?.root.position; if (p) mundo.humo(p.clone().setY(0.2), 4, { size: 0.7 }); } }); $("espera").hidden = false; waiting(); if (!ensayo) practica(); return m.seats.forEach((s, i) => tags[i].classList.toggle("out", !s.here)); }
   if (ensayo) { ensayo = null; olvida(); } $("espera").hidden = true; const v = m.view; if (paused() !== quieto) pausa(); deLaSala(v); const id = `${v.phase}·${v.ronda}`; if (seenPhase !== id) { const antes = seenPhase; seenPhase = id; phase(v, antes); }
 }
@@ -390,7 +389,6 @@ function loop(ms) {
 }
 
 // ---------- Arranque ----------
-if (DEMO && !MIRA && HASH.has("lado")) acuesta(true, T); // en la prueba se sabe desde antes de cargar
 function stop(text) { ended = true; $("load").classList.remove("bye"); $("bar").hidden = true; $("lt").textContent = text; $("back").hidden = Boolean(OBS); }
 if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }); else if (HASH.has("s")) audio.abrir(); else audio.callar(true);
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);

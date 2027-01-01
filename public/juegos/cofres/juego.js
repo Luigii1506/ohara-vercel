@@ -12,6 +12,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as audio from "./audio.js";
 import { loadChan } from "./chan.js";
 import { botonera } from "../motor/botonera.js";
+import { acuesta } from "../motor/acostado.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 
 // ---------- Reglas ----------
@@ -58,7 +59,7 @@ const TOP = 1.115, CX = 0.74, CZ = 0.02, HINGE = [0.5, -0.39], HOOK = (i) => V((
 
 const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true, powerPreference: "high-performance" }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
 let dpr = OBS ? 2 : clamp(devicePixelRatio || 1, 1, 2.5), tall = true;
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; tall = camera.aspect < 0.8; const half = Math.tan(((OBS ? 17.5 : 25) * Math.PI) / 180); camera.fov = (2 * Math.atan(Math.max(half, 0.226 / camera.aspect)) * 180) / Math.PI; camera.setViewOffset(w, h, 0, h * (OBS ? 0.03 : tall ? 0.052 : 0.09), w, h); camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; tall = camera.aspect < 0.8; const bajo = !OBS && h <= 480 && w > h, half = Math.tan(((OBS ? 17.5 : bajo ? 17 : 25) * Math.PI) / 180); /* acostado en el teléfono, más cerca: los cofres se ven grandes */ camera.fov = (2 * Math.atan(Math.max(half, 0.226 / camera.aspect)) * 180) / Math.PI; camera.setViewOffset(w, h, 0, h * (OBS ? 0.03 : bajo ? 0.1 : tall ? 0.052 : 0.09), w, h); camera.updateProjectionMatrix(); }
 let sized = false; addEventListener("resize", () => (sized = true)); resize(); // cambiar el tamaño borra el lienzo: se hace justo antes de dibujar (si no, parpadea)
 
 // ---------- Brillos y humo ----------
@@ -244,7 +245,7 @@ let last = 0, slow = 0, count = 0; function loop(ms) { requestAnimationFrame(loo
 const MODELS = { nueva: { url: "chan2.glb", y: 1.18, size: 1.12 }, primera: { url: "chan.glb", y: 1.05, size: 1 } }; // las dos Ohara chan: el dueño elige en Studio → Cofres
 const add = "varying vec2 u;uniform float k,t;void main(){", vtx = "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 try {
-  const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/juegos?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; owner = game.name; log = game.log; pays = game.paid != null ? [game.paid, game.paid] : game.berries;
+  const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/juegos?play=${encodeURIComponent(WATCH)}` : null, game = DEMO ? { model: Q.get("m"), status: "READY", log: [], name: "" } : (await (source ? ask(source) : server("open"))).play, model = MODELS[game.model] ?? MODELS.nueva; if (!DEMO) acuesta(game.lado === true); owner = game.name; log = game.log; pays = game.paid != null ? [game.paid, game.paid] : game.berries;
   level = DEMO ? clamp(Math.floor(Number(Q.get("d")) || 0), 0, 4) : game.level ?? 0; { const n = countOf(level); K = n === 2 ? 1 : n === 3 ? 0.72 : 0.6; HOME = n === 2 ? [-CX, CX] : n === 3 ? [-1, 0, 1] : [-1.23, -0.41, 0.41, 1.23]; }
   let done = 0; const step = (p) => p.then((r) => { $("bar").firstElementChild.style.width = `${8 + (++done / 6) * 92}%`; return r; }), tex = (f) => step(new THREE.TextureLoader().loadAsync(f)).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; return x; });
   const steps = new THREE.DataTexture(new Uint8Array([140, 205, 255]), 3, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;

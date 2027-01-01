@@ -8,7 +8,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, bossesIn, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, bossesIn, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, ladoOf, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isReactionLog } from "@/lib/chests/reactions";
 import { isTapLog } from "@/lib/chests/taps";
 import { trajesOf } from "@/lib/chests/trajes";
@@ -57,10 +57,10 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "saqueo" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "katakuri" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" ? options[game] : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "katakuri" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
   const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
-  return { options: { ...own, ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
+  return { options: { ...own, lado: ladoOf(game, options), ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
 };
 type Ruled = Pick<GameTable, "game" | "level" | "own">;
 /** Las reglas de siempre (Juegos → Reglas). */
@@ -108,14 +108,16 @@ export async function arm(table: GameTable, seats: Seat[]) {
   }
 }
 
-/** Cambiaron las reglas en Studio: valen para la mesa que está esperando (la que ya empezó sigue con las suyas). */
+/** Cambiaron las reglas en Studio: valen para la mesa que está esperando (la que ya empezó sigue con las suyas), y ahí dice qué se gana. */
 export async function applyOptions(options: GameOptions) {
-  const open = await prisma.gameTable.findMany({ where: { status: "WAITING" }, select: { key: true, game: true, level: true, own: true, mode: true, size: true, seats: true } });
-  for (const table of open)
-    if (!isSolo(table))
-      await rulesOf(withOwn(options, table), table.game)
-        .then((rules) => setRoomRules(table.key, whenFull(table, readSeats(table.seats), rules)))
-        .catch((error) => console.error("[juegos] reglas", error)); // al empezar se vuelven a mandar
+  const open = await prisma.gameTable.findMany({ where: { status: "WAITING" }, select: { id: true, key: true, game: true, level: true, own: true, mode: true, size: true, seats: true, test: true, berries: true } });
+  for (const table of open) {
+    if (isSolo(table)) continue;
+    await rulesOf(withOwn(options, table), table.game)
+      .then((rules) => setRoomRules(table.key, whenFull(table, readSeats(table.seats), rules)))
+      .catch((error) => console.error("[juegos] reglas", error)); // al empezar se vuelven a mandar
+    if (!table.test) await showStakes(table.key, await stakesOf(table)).catch(() => null);
+  }
 }
 
 /** Cambiaron las reglas de una mesa que espera: se le dicen a su sala. Al empezar se vuelven a mandar. */

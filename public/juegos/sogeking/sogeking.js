@@ -1,8 +1,8 @@
 // «Sogeking contra Van Augur»: dibujo, controles y sonido. Las reglas (las mismas de la sala) están en sogeking-reglas.js; las azoteas, en escondites.js; la conexión, en ../motor/sala.js.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&yo=2][&ver=1][&solo=1][&d=2][&rondas=5][&vidas=1][&aguante=2][&dura=45][&lejos=2][&lag=160][&bucle=1][&ya=1][&espera=1][&seed=7][&a=@uno,@dos]   en este aparato, sin guardar nada
-// Lugar 0 = Sogeking, 1 = Van Augur. En primera persona y siempre acostado en el teléfono: el pulgar izquierdo camina, el derecho apunta. MANTENER el botón = la mira; SOLTAR = el tiro. Si enfrente está tu
+//   index.html#prueba=1[&yo=2][&ver=1][&solo=1][&d=2][&rondas=5][&vidas=1][&aguante=2][&dura=45][&lejos=2][&lag=160][&bucle=1][&ya=1][&espera=1][&lado=1][&seed=7][&a=@uno,@dos]   en este aparato, sin guardar nada
+// Lugar 0 = Sogeking, 1 = Van Augur. En primera persona; en el teléfono, acostado o parado según las reglas (`room.lado`): el pulgar izquierdo camina, el derecho apunta. MANTENER el botón = la mira; SOLTAR = el tiro. Si enfrente está tu
 // propio escondite, soltar solo baja el arma (así se cancela). Tu cuerpo y tu tiro se ven al instante; al rival se le ve un poquito atrás (`tarda`), y el tiro manda dónde lo estabas viendo.
 // La bala se ve ir (`vuelos`) y el golpe se dice hasta que la sala lo confirma: si el otro ya se había tapado en su pantalla, no le da. Primero se ve el golpe tal como pasó (`R.VIVO`) y luego la repetición con la bala.
 // Quien solo mira (y OBS) ve a los dos a la vez, cada quien en su mitad.
@@ -11,7 +11,6 @@ import { calm, crearEscena } from "../motor/escena.js";
 import { AVATAR, COLORES, cargar } from "../motor/avatar.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearMira } from "../motor/mira.js";
-import { acuesta } from "../motor/acostado.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
@@ -30,7 +29,6 @@ if (EN) { document.documentElement.lang = "en"; for (const e of document.querySe
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const PI = Math.PI, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ms = () => performance.now(), suave = (k) => k * k * (3 - 2 * k);
 const ROL = ["Sogeking", "Van Augur"], ROPA = ["sogeking", "augur"], LUZ = ["#ffc53a", "#3fd0c6"], FOV = 50, FOV_MIRA = 17, MANDA = 50, CONFETI = ["#ffc53a", "#fff6e2", "#6fd3cb", "#ff9c6a"], TEMBLOR = 75;
-if (!OBS && !HASH.has("parado")) acuesta(true, T);
 
 // ---------- Escena y controles ----------
 const canvas = $("c"), stage = crearEscena(canvas), { scene, camera, renderer } = stage; camera.near = 0.07; scene.add(camera);
@@ -85,8 +83,8 @@ const esconde = () => { for (const d of duelo) d.g.root.visible = false; };
 // El arma en tu mano, en primera persona
 const enMano = [null, null], funda = new THREE.Group(); camera.add(funda);
 function mano(i, on, r, dt) {
-  enMano.forEach((w, k) => w && (w.g.visible = on && k === i)); if (!on) return; const w = enMano[i], W = clamp(camera.aspect / 1.9, 0.45, 1), k = suave(yo.k), rec = r.recarga, golpe = r.golpe, bob = calm ? 0 : Math.sin(yo.pasos * 3.4) * 0.012 * clamp(yo.v / 3), baja = Math.sin(clamp(rec) * PI) * (rec < 1 ? 1 : 0); void dt;
-  if (i) { w.g.position.set(mix(0.3 * W, 0, k), mix(-0.36, -0.235, k) - baja * 0.13 + bob, mix(-0.34, -0.2, k) + golpe * 0.13); w.g.rotation.set(-golpe * 0.12 + baja * 0.26, PI - mix(-0.075, 0, k), baja * -0.35, "YXZ"); } else { w.g.scale.setScalar(0.72); w.g.position.set(mix(0.46 * W, 0, k), mix(-0.5, -0.46, k) - baja * 0.12 + bob, mix(-0.36, 0.06, k)); w.g.rotation.set(baja * 0.16 - golpe * 0.1, PI - mix(-0.06, 0, k), mix(0.12, 0, k), "YXZ"); } w.tira(i ? (rec < 1 ? clamp(Math.abs(rec - 0.5) * 4) : 1) : rec < 1 ? clamp((rec - 0.45) / 0.45) * 0.55 : mix(0.55, 1, k), rec > 0.4);
+  enMano.forEach((w, k) => w && (w.g.visible = on && k === i)); if (!on) return; const w = enMano[i], W = clamp(camera.aspect / 1.9, 0.45, 1), k = suave(yo.k), rec = r.recarga, golpe = r.golpe, bob = calm ? 0 : Math.sin(yo.pasos * 3.4) * 0.012 * clamp(yo.v / 3), baja = Math.sin(clamp(rec) * PI) * (rec < 1 ? 1 : 0), alto = camera.aspect < 0.9 ? 0.07 : 0; void dt; // `alto` = en un teléfono parado el arma va más abajo, para no tapar la torre de enfrente
+  if (i) { w.g.position.set(mix(0.3 * W, 0, k), mix(-0.36 - alto, -0.235, k) - baja * 0.13 + bob, mix(-0.34, -0.2, k) + golpe * 0.13); w.g.rotation.set(-golpe * 0.12 + baja * 0.26, PI - mix(-0.075, 0, k), baja * -0.35, "YXZ"); } else { w.g.scale.setScalar(0.72); w.g.position.set(mix(0.46 * W, 0, k), mix(-0.5 - alto, -0.46, k) - baja * 0.12 + bob, mix(-0.36, 0.06, k)); w.g.rotation.set(baja * 0.16 - golpe * 0.1, PI - mix(-0.06, 0, k), mix(0.12, 0, k), "YXZ"); } w.tira(i ? (rec < 1 ? clamp(Math.abs(rec - 0.5) * 4) : 1) : rec < 1 ? clamp((rec - 0.45) / 0.45) * 0.55 : mix(0.55, 1, k), rec > 0.4);
 }
 
 // ---------- Textos ----------

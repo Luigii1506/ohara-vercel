@@ -5,7 +5,7 @@ import { CLASICO, LIBRE, SALIDA, SALTO, replay } from "@/public/juegos/tren/tren
 import { ChestError } from "@/lib/chests/errors";
 import { payPlays, soloBerries } from "@/lib/chests/pay";
 import { cardOf, holdPrize, releasePrize, winPrize } from "@/lib/chests/prizes";
-import { FICHA_SOURCES, givesBerries, isPlayingNow, levelOf, normalizeCode, type ChestSource, type PrizeCard } from "@/lib/chests/rules";
+import { FICHA_SOURCES, givesBerries, isPlayingNow, ladoOf, levelOf, normalizeCode, type ChestSource, type PrizeCard } from "@/lib/chests/rules";
 import { soloDone } from "@/lib/chests/sala";
 import { canStart, liveOfPlay, optionsOfPlay } from "@/lib/chests/tables";
 import { trajesOf } from "@/lib/chests/trajes";
@@ -90,8 +90,8 @@ export async function openTren(code: unknown) {
   await closeAbandoned();
   const play = await byCode(code);
   // Antes de empezar, la página enseña cómo se juega la forma que está puesta.
-  const mode = play.setup ? null : (await optionsOfPlay(play)).tren.mode;
-  return { ...(await view(play)), mode };
+  const options = await optionsOfPlay(play);
+  return { ...(await view(play)), mode: play.setup ? null : options.tren.mode, lado: ladoOf("tren", options) };
 }
 
 export async function startTren(code: unknown) {

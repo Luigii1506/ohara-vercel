@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
-import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChestSettings, saveChestSettings, watchPlay } from "@/lib/chests";
+import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChestSettings, saveChestSettings, saveRules, watchPlay } from "@/lib/chests";
 import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, takeBackFichas, takeFicha } from "@/lib/chests/fichas";
 import { hostOf, meOf } from "@/lib/chests/invita";
 import { setNotice } from "@/lib/chests/notice";
@@ -31,6 +31,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *   POST, casi todo contesta { ok } y las que mueven la sala, { sala }:
  *     `ref` = "t12" (una mesa que espera) o el id de una de la lista.
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
+ *     rules_set { game, level, own } (las reglas de ese juego, desde una mesa o un juego rápido: quedan guardadas para siempre y para todos los admins; `own` = solo lo que cambió)
  *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
  *     mesa_teams { ref, back } (El corte de Sanji: otra forma de armar las parejas)
  *     mesa_boss { ref, customerId, instead, fixed } (los de uno contra todos: quién va contra todos los demás; `instead` y `fixed` = al deshacer con dos Kizarus)
@@ -97,6 +98,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   sala_close: closeSala,
   mesa_add: async (body) => (await addMesa(body), syncSala()),
   mesa_set: (body) => changeMesa(body.ref, body),
+  rules_set: async (body) => (await saveRules(body.game, body.level, body.own), syncSala()),
   mesa_drop: (body) => removeMesa(body.ref),
   mesa_back: async (body) => (await mesaBack(body.mesa, body.at), body.at === "now" ? mesaFirst((body.mesa as Body).id) : syncSala()),
   mesa_prize: (body) => prizeFor(body.ref, body.prizeId, body.add === true),

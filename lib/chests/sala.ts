@@ -618,7 +618,7 @@ export async function restPerson(rawId: unknown, on: boolean) {
 
 /**
  * Una mesa fuera de la lista (dueño 2026-12-27). `people` = tú eliges (a quien no tenga fichas se le da una); sin nadie = «¿Quién juega?», entran los
- * primeros que toquen. `me` = el dueño también juega. `own` = sus reglas, como las de cualquier mesa.
+ * primeros que toquen. `me` = el dueño también juega. Se juega con las reglas de ese juego (`rules_set` las cambia para siempre).
  */
 export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; own?: unknown; free?: unknown; people?: unknown; prizes?: unknown; /** Uno contra todos: quién es el jefe (o quiénes, con dos Kizarus). Sin eso, el dueño si juega o el primero. */ boss?: unknown; /** El dueño juega contra el jefe. */ corro?: unknown }, me: Person | null = null) {
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");

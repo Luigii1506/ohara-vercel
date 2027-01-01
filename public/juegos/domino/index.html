@@ -64,7 +64,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-80%) scale(1.15);opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-260%) scale(1);opacity:0}}
 #panel .record{color:var(--gold);font-weight:800}
 @media(min-aspect-ratio:1/1){#reloj{left:auto;right:76px;top:10px}#big,.ver #big{right:8px;top:36%}#say{max-width:min(440px,34vw)}#pad{justify-content:flex-end;bottom:calc(20px + env(safe-area-inset-bottom));padding:0 calc(22px + env(safe-area-inset-right)) 0 22px}#pad .dale{width:min(27vw,330px)}:root{--cell:min(13vw,26vh,150px)}#cuenta b{font-size:16px}}
-@media(max-height:480px){#reloj{font-size:32px;min-width:70px}#cuenta div{padding:2px 10px 3px}#cuenta em{font-size:24px}}
+@media(max-height:360px){#pad .dale small{display:none}}
+@media(max-height:480px){#pad .dale small{font-size:12px;padding:0 8px;line-height:1.15;text-wrap:balance}#panel{max-height:calc(100% - 8px)}.row{grid-template-columns:24px 28px 1fr auto;gap:6px}.row img,.row span.a{width:28px;height:28px}.row small{max-width:104px;font-size:12px!important;line-height:1.1}#reloj{font-size:32px;min-width:70px}#cuenta div{padding:2px 10px 3px}#cuenta em{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.pop,.tope span,#reloj.poco,#pad.alto .dale{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>

@@ -16,6 +16,8 @@ export const dobla = (uk, experto) => (experto ? DERRAPE.medio + (uk > 0 ? DERRA
 export const dedoPara = (om, experto) => Math.max(-1, Math.min(1, experto ? (om - DERRAPE.medio) / (om > DERRAPE.medio ? DERRAPE.adentro : DERRAPE.afuera) : (om - 0.2) / 0.75));
 /** Fácil: qué tan a fondo y cuánto hay que dar vuelta para que derrape sola; y con qué tan poquito dedo se suelta. */
 export const SOLA = { u: 0.5, t: 0.2, suelta: 0.06, tarda: 0.1 };
+/** Experto: poquito dedo para afuera abre el derrape; hasta el fondo por un momento = lo suelta (con su turbo) y derrapa para el otro lado. */
+export const OTRO = { u: -0.7, t: 0.14 };
 export const CARGA = { cerrado: 1 / 1.3, abierto: 1 / 2.3, niveles: [1, 2.6, 4.2] }, TURBO = [0, 0.62, 1.67, 2.63];
 export const FUERZA = 1.34, DIAL = { t: 2, f: 1.36 }, CHORRO = 0.75, REBUFO = { carga: 0.9, t: 1 }, TRUCO = 0.8, SALIDA = { t: 1, antes: 0.55, ahoga: 0.8 };
 export const PASTO = 0.5, SALVA = 0.74, CAIDA = 1.1, REGRESA = 1.6, CUERPO = 0.75;
@@ -46,7 +48,7 @@ export function avanza(w, c, P, dt = DT) {
   } else {
     const uk = u * w.der; if (piso) w.carga += dt * (uk > 0.45 ? CARGA.cerrado : CARGA.abierto);
     const n = Math.min(c.experto ? 3 : 2, CARGA.niveles.filter((q) => w.carga >= q).length); if (n > w.nivel) { w.nivel = n; avisa(w, "chispa", n); }
-    w.flojo = uk < SOLA.suelta ? w.flojo + dt : 0; if (c.experto ? !c.derrapa : !c.toca || w.flojo > SOLA.tarda) suelta(w); else if (enPasto || w.v < w.tope * 0.4) { w.nivel = 0; suelta(w); }
+    w.flojo = uk < (c.experto ? OTRO.u : SOLA.suelta) ? w.flojo + dt : 0; if (c.experto ? !c.derrapa || w.flojo > OTRO.t : !c.toca || w.flojo > SOLA.tarda) suelta(w); else if (enPasto || w.v < w.tope * 0.4) { w.nivel = 0; suelta(w); }
   }
   // ---- Dar vuelta ----
   const uk = w.giro * w.der, lento = Math.min(1, w.v / (w.tope * 0.45)), quiere = w.der ? w.der * dobla(uk, c.experto) : w.giro * VUELTA;

@@ -679,7 +679,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `puente` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `crocodile` | `libro` | `estampida` | `banquete` | `pajaros` | `bandera` | `buggy` | `jaula` | `sumo` | `pica` | `bigmom` | `hielo` | `impel` | `katakuri` | `wavers` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` | `banaro` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` | `patadas` | `sogeking` (1 contra 1), `corte` (2 contra 2), `futbol` | `jala` (equipos, de 1 contra 1 a 4 contra 4) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `puente` | `crocodile` | `libro` | `estampida` | `banquete` | `pajaros` | `bandera` | `buggy` | `jaula` | `sumo` | `pica` | `bigmom` | `hielo` | `impel` | `katakuri` | `wavers` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` | `banaro` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` | `patadas` | `sogeking` (1 contra 1), `corte` (2 contra 2), `futbol` | `jala` (equipos, de 1 contra 1 a 4 contra 4) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -1453,7 +1453,7 @@ cuatro, con alitas de Skypiea, tocan quién es entre 4 nombres. Entrada de ~15 s
 
 ### 🌉 El puente Bari Bari (`puente`)
 
-Mesa de 2 a 4 en vivo (dueño 2026-12-27: «El puente de cristal… puede que el mejor sea Bartolomeo por el cristal»). Al atardecer en Dressrosa (molinos,
+Mesa de **2 a 8** en vivo (dueño 2026-12-31: «que se pueda hasta 8 personas»; antes 4) (dueño 2026-12-27: «El puente de cristal… puede que el mejor sea Bartolomeo por el cristal»). Al atardecer en Dressrosa (molinos,
 girasoles, palacio), **Ohara chan de Bartolomeo** hace un puente con sus barreras: en cada fila hay dos y solo UNA aguanta. Entrada de ~12 s: el valle,
 Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra (se cae, vuelve a empezar y se acuerda).
 
@@ -1468,14 +1468,17 @@ Bartolomeo llorando de emoción, el puente que se forma y una jugada de muestra 
 - Gana el puente el primero que cruza; si se acaba el tiempo (`limite`), quien esté PARADO más adelante en ese momento (dueño 2026-12-28; antes contaba lo más
   lejos que llegaste aunque ya te hubieras caído, y ganaba alguien en la salida); si no queda nadie en el puente, nadie gana y se hace otro (tres seguidos = se acaba). Cada puente trae otro camino.
 - Reglas en Studio: Dificultad (`NIVEL`: 8 / 10 / 12 / 14 filas, cuánto aguanta un cristal, cuánto tarda en volver y el tiempo límite) y **a cuántos puentes**
-  (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:15 en Fácil, ~1:35 en Normal y ~2:30 en Extremo (simulado).
+  (`options.puente.gana` 1–3, por defecto 2). Con 2 puentes dura ~1:15 en Fácil, ~1:35 en Normal y ~2:30 en Extremo (simulado), igual con 2 que con 8: cada puente
+  se cruza más rápido, pero se juegan más. Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º.
+- **Con más de 4** (`muchos()`; las reglas son las mismas y de 2 a 4 se ve como siempre): esperan en dos filas (`laneX`, `laneZ`), van un poco más chicos (`talla`), caben todos en un cristal (`JUNTOS`), los nombres de los
+  de atrás van arriba de su sombrero (`sube`) y en el podio del 4.º en adelante suben a un cristal atrás.
 - El teléfono manda `{ r, f, s, t }` (qué puente, a qué fila, lado, hora); tu brinco se ve al instante. Kamikaze a los 5 s de cruzar (se puede subir hasta 60).
 - **Maldad: «tú primero»** (opcional, apagada; ver Maldad): si hay alguien en TU mismo cristal, el botón **Empujar** (Espacio) lo manda al de enfrente para que él lo pruebe; si aguanta, le regalaste el avance. Se ve venir
-  `AMAGO` 450 ms (quien brinca por su cuenta antes, se salva) y va una cada `ENFRIA` 1.5 s. En la salida no se puede. ~8 empujones por partida de 4 y la mitad cae (simulado).
+  `AMAGO` 450 ms (quien brinca por su cuenta antes, se salva) y va una cada `ENFRIA` 1.5 s. En la salida no se puede. ~8 empujones por partida de 4 (~30 con 8) y la mitad cae (simulado).
 - `puente-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-puente.mjs`, que revisa que el camino no se escape) · `puente.js` = control, cámara, gente,
   podio · `mundo.js` = valle, palacio, barreras, vidrios, burbuja, todo en código · `puente-audio.js`. Traje `bartolomeo` en `motor/ropa.js` (rayas = `rayas`).
-- Probar: `/juegos/puente/index.html#prueba=1&d=2&g=2` (`&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=200`,
-  `&a=@uno,@dos` = nombres).
+- Probar: `/juegos/puente/index.html#prueba=1&d=2&g=2` (6 personas; `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=200`,
+  `&a=@uno,@dos,…` = de 2 a 8 nombres, `&espera=1` = la sala de espera).
 
 ### 😴 Kaido dormido (`kaido`)
 

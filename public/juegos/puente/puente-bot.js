@@ -9,7 +9,7 @@ export function crearBots(lugares) {
   return (s, t, juega) => {
     if (s.phase !== "play" || volando(s)) return;
     for (const b of bots) if (b.ronda !== s.ronda) Object.assign(b, { ronda: s.ronda, f: -2, sabe: {} });
-    s.players.forEach((p, j) => { const id = `${s.ronda}·${p.f}·${p.t}`; if (p.f < 0 || !p.t || visto[j] === id) return; visto[j] = id; for (const b of bots) if (Math.random() < (b.i === j ? SUYO : MEMORIA[b.i])) b.sabe[p.f] = true; });
+    s.players.forEach((p, j) => { const id = `${s.ronda}·${p.f}·${p.t}`; if (p.f < 0 || !p.t || visto[j] === id) return; visto[j] = id; for (const b of bots) if (Math.random() < (b.i === j ? SUYO : MEMORIA[b.i % 4])) b.sabe[p.f] = true; });
     for (const b of bots) {
       const { i } = b, p = s.players[i]; if (!enPie(p)) { b.f = -2; continue; } if (s.cierra !== null) return; if (b.f !== p.f + 1) piensa(s, b, p, t);
       if (b.malo && t > listo(p) + 160 && t >= s.wait && empujaA(s, i, t) >= 0) { b.malo = false; if (juega(i, { r: s.ronda, e: 1, t })) b.at = t + AMAGO + SALTO + 260 + Math.random() * 200; }

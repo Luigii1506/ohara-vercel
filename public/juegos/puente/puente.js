@@ -1,7 +1,7 @@
 // «El puente Bari Bari»: dibujo, control y sonido. Las reglas (las mismas de la sala) están en puente-reglas.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&g=2][&lag=120][&mal=1][&bucle=1]   en este aparato, sin guardar nada, contra tres que juegan solos
+//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&g=2][&lag=120][&mal=1][&bucle=1]   en este aparato, sin guardar nada, contra los demás, que juegan solos (`&a=@uno,@dos,…` = de 2 a 8 nombres)
 // Ohara chan de Bartolomeo hace el puente con sus barreras. Tocar media pantalla (o ←/→) = brincar a esa barrera de la fila que sigue. Con maldad
 // (`&mal=1`, si el dueño la prende) también el botón de Empujar (../motor/maldad.js): a quien está contigo en el cristal lo avientas al de enfrente.
 // Todo se pinta según la hora de la sala: quien llega tarde o recarga lo ve igual que los demás.
@@ -33,9 +33,14 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 // ---------- Escena ----------
 const stage = crearEscena($("c")), { scene, camera, brillos } = stage, SIZE = 0.52, PI = Math.PI;
 let mundo, crew, barto, doble, guys = [], mio, shake = 0;
-const LANES = { 2: [-0.8, 0.8], 3: [-1.25, 0, 1.25], 4: [-1.68, -0.56, 0.56, 1.68] }, laneX = (i) => (LANES[room?.seats.length] ?? LANES[4])[i] ?? 0;
+const LANES = { 1: [0], 2: [-0.8, 0.8], 3: [-1.25, 0, 1.25], 4: [-1.68, -0.56, 0.56, 1.68] }, cuantos = () => room?.seats.length ?? 4, muchos = () => cuantos() > 4;
+/** Con más de 4 esperan en dos filas (dueño 2026-12-31: «hasta 8 personas») y van un poquito más chicos, para que quepan en un cristal. */
+const atras = (i) => muchos() && i >= Math.ceil(cuantos() / 2), talla = () => (muchos() ? 0.45 : SIZE);
+const laneX = (i) => { const n = cuantos(); if (!muchos()) return LANES[n]?.[i] ?? 0; const cerca = Math.ceil(n / 2), fila = LANES[atras(i) ? n - cerca : cerca]; return fila[atras(i) ? i - cerca : i] + (n % 2 ? 0 : atras(i) ? 0.24 : -0.24); };
+const laneZ = (i) => (!muchos() ? 0.55 : atras(i) ? 0.02 : 1.12);
 /** Cómo se acomodan los que comparten una barrera. */
-const JUNTOS = [[], [[0, 0]], [[-0.42, 0], [0.42, 0]], [[-0.44, 0.26], [0.44, 0.26], [0, -0.34]], [[-0.44, 0.3], [0.44, 0.3], [-0.44, -0.34], [0.44, -0.34]]];
+const JUNTOS = [[], [[0, 0]], [[-0.42, 0], [0.42, 0]], [[-0.44, 0.26], [0.44, 0.26], [0, -0.34]], [[-0.44, 0.3], [0.44, 0.3], [-0.44, -0.34], [0.44, -0.34]],
+  ...[[3, 2], [3, 3], [3, 1, 3], [3, 2, 3]].map((filas) => filas.flatMap((n, f) => Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * 0.58, 0.44 - (f * 0.88) / (filas.length - 1)])))];
 const sombraG = new THREE.CircleGeometry(0.36, 28).rotateX(-PI / 2), sombraM = new THREE.MeshBasicMaterial({ color: "#1a1030", transparent: true, opacity: 0.4, depthWrite: false });
 const sombra = () => { const m = new THREE.Mesh(sombraG, sombraM.clone()); m.renderOrder = 2; m.visible = false; scene.add(m); return m; };
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), spin = new THREE.Quaternion(), a0 = V(), a1 = V();
@@ -57,11 +62,12 @@ function seats() {
   const key = room.seats.map((s) => `${s.name}·${s.color}`).join("|") + me(); if (seats.key === key) return; seats.key = key;
   for (const g of guys) { scene.remove(g.root, g.sombra, g.burbuja); } $("tags").replaceChildren(); $("avance").querySelectorAll("i").forEach((e) => e.remove()); guys = []; tags = []; puntos = [];
   room.seats.forEach((s, i) => {
-    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, traje: s.traje }), own = i === me(); g.root.scale.setScalar(SIZE); scene.add(g.root);
+    const color = COLORES[s.color] ?? COLORES[0], g = crew.crear({ color, traje: s.traje }), own = i === me(); g.root.scale.setScalar(talla()); scene.add(g.root);
     Object.assign(g, { i, sombra: sombra(), burbuja: mundo.burbuja(), off: V(), de: null, lad: 1, ronda: 0, f: -1, s: 0, t: 0, toco: true, cae: null, brinco: 0, gira: PI, aire: 0, baja: 0 }); guys.push(g);
     const t = el("div", { className: `tag${own ? " me" : ""}` }, el("em"), nombre(own ? T("TÚ", "YOU") : s.name)); t.style.setProperty("--c", color); $("tags").append(cuida(t)); tags.push(t);
     const d = el("i", { className: own ? "me" : "" }); d.style.setProperty("--c", color); $("avance").append(d); puntos.push(d);
   });
+  $("tags").classList.toggle("muchos", muchos()); mio.scale.setScalar(talla() / SIZE);
   if (me() >= 0) mio.material.color.set(COLORES[room.seats[me()].color] ?? COLORES[0]).lerp(new THREE.Color("#ffffff"), 0.35);
 }
 function paint() { const v = playing() ? room.view : null; tags.forEach((g, i) => { const p = v?.players[i]; if (!v) g.classList.toggle("out", !room.seats[i].here); g.firstChild.textContent = p ? "★".repeat(p.gana) : ""; }); }
@@ -81,19 +87,22 @@ function waiting() {
   const missing = room.seats.filter((s) => !s.here), names = missing.map((s) => s.name), wait = $("espera");
   say(room.error ? T("No se pudo empezar", "Couldn't start") : room.status === "starting" ? T("¡Ya casi!", "Almost there!") : !missing.length ? T("¡Listos!", "All set!") : names.length > 1 ? T(`Faltan ${names.length}`, `${names.length} missing`) : T(`Falta ${names[0]}`, `Waiting for ${names[0]}`), room.status === "starting" ? "" : !missing.length ? T("Ohara ya casi empieza", "Ohara is about to start") : `${room.seats.length - missing.length}/${room.seats.length}`);
   const key = JSON.stringify([room.stakes, room.error, maldad()]); if (wait.dataset.k === key) return; wait.dataset.k = key; const b = room.stakes?.berries?.filter(Boolean) ?? [];
-  const line = b.map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
+  const line = b.slice(0, 4).map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: "Entra a oharatcg.com\u200b/juegos" })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
   wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Nadie sabe el camino. Toca izquierda o derecha: si se rompe, vuelves al principio. ¡Acuérdate de cuál aguantó! Gana quien cruza primero.", "Nobody knows the path. Tap left or right: if it breaks, you go back to the start. Remember which one held! First one across wins.") })] : []), ...(maldad() ? [avisoMalo(T("Hoy se vale empujar: que el otro pruebe el cristal", "Pushing is allowed: let someone else test the glass"))] : []));
 }
 function podium() {
-  const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
+  const rank = room.places ?? R.places(room.view); if (!rank) return; const list = el("div", { id: "lista", className: rank.length > 4 ? "muchos" : "" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
   for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: [T(`${p.score} ${p.score === 1 ? "puente" : "puentes"}`, `${p.score} ${p.score === 1 ? "bridge" : "bridges"}`), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", COLORES[s.color] ?? COLORES[0]); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${room.seats[won.seat].name} se lleva: `, `${room.seats[won.seat].name} takes home: `) + room.stakes.prizes[i].name));
   $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${room.seats[won.seat].name}!`, `${room.seats[won.seat].name} wins!`) }), list, ...renglonMalo({ T, view: room.view, arroba: (i) => room.seats[i].name, hizo: (n, s) => T(`${s ? "tiraron" : "tiró"} a ${n}`, `dropped ${n}`) }), ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
   $("panel").hidden = false; malo.muestra(false); $("pad").hidden = $("say").hidden = $("avance").hidden = $("big").hidden = true; said = ""; mio.visible = false; entra.destello("#fff6d8", 0.7); view = null;
   // Todos del otro lado: quien ganó baila, los demás a los lados y Bartolomeo llora de la emoción.
-  const z = mundo.zMeta; rank.forEach((p, k) => { const g = guys[p.seat]; g.podio = V([0, -1.35, 1.35, -2.45][k], -0.06, z - [0.4, 1, 1, 1.5][k]); g.root.position.copy(g.podio); g.root.rotation.set(0, [0, 0.35, -0.35, 0.5][k], 0); g.burbuja.visible = false; g.anima(k ? "sit" : "dance"); g.cara(k ? "open" : "happy"); });
+  const z = mundo.zMeta, fondo = rank.length > 4 ? rank.length - 3 : 0, alto = 1.05, filaX = (k) => (k - (fondo - 1) / 2) * 0.98;
+  // Con más de 4, del cuarto en adelante van atrás, subidos en un cristal: que se vean todos.
+  if (fondo) { const d = new THREE.Group(); mundo.pon(d, new THREE.BoxGeometry(fondo * 0.98 + 0.3, alto, 0.95).translate(filaX((fondo - 1) / 2), alto / 2 - 0.06, 0), new THREE.MeshToonMaterial({ color: "#25cdbb", gradientMap: stage.grad }), 0.04); d.position.z = z - 2; scene.add(d); }
+  rank.forEach((p, k) => { const g = guys[p.seat], sube = fondo && k > 2; g.podio = sube ? V(filaX(k - 3), alto - 0.06, z - 2) : V([0, -1.35, 1.35, -2.45][k], -0.06, z - [0.4, 1, 1, 1.5][k]); g.arriba = sube; g.root.position.copy(g.podio); g.root.rotation.set(0, sube ? 0 : [0, 0.35, -0.35, 0.5][k], 0); g.burbuja.visible = false; g.anima(k ? "sit" : "dance"); g.cara(k ? "open" : "happy"); });
   humor("cheer", "cry", 1e6); audio.apura(0); audio.volumen(0.12); audio.efecto("gana"); for (let k = 0; k < 7; k++) setTimeout(() => brillos(V(0, 1.8, z - 0.4), 22, CONFETI, { up: 5, spread: 3, size: 0.4, life: 1.5 }), k * 420);
   if (OBS) setTimeout(() => tell("done"), 11000);
   if (HASH.has("bucle")) setTimeout(() => location.reload(), 9000);
@@ -179,7 +188,7 @@ const muestra = (v) => { const m = u - E.muestra, k = PASOS.findLastIndex((p) =>
 // ---------- La gente ----------
 const suave = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
 /** Dónde se para alguien en esa fila. */
-const lugar = (g, f, s, out = V()) => (f < 0 ? out.set(laneX(g.i), 0, 0.55) : out.set((s ? LADO : -LADO) + g.off.x, -0.05, zFila(f) + g.off.z));
+const lugar = (g, f, s, out = V()) => (f < 0 ? out.set(laneX(g.i), 0, laneZ(g.i)) : out.set((s ? LADO : -LADO) + g.off.x, -0.05, zFila(f) + g.off.z));
 /** Las estrellitas que le dan vueltas a quien está mareado. */
 const ESTRELLAS = []; let mareos = 0;
 const ESTRELLITA = (() => { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = c.height = 128; x.translate(64, 66); const p = (r) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -PI / 2 + (i * PI) / 5, k = i % 2 ? r * 0.46 : r; x.lineTo(Math.cos(a) * k, Math.sin(a) * k); } x.closePath(); x.fill(); }; x.fillStyle = "#1a1030"; p(62); x.fillStyle = "#fffdf0"; p(44); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -197,28 +206,28 @@ function desplome(g, de, s, falta, lado, casa) {
   g.burbuja.visible = falta > 0.03; g.burbuja.position.copy(g.root.position).setY(g.root.position.y + 0.42); g.burbuja.scale.setScalar(0.78 * Math.min(1, (0.75 - falta) / 0.12 + 0.3) * (0.96 + Math.sin(ms / 300) * 0.02));
 }
 function gente(dt, t, ms) {
-  const v = playing() ? room.view : null, enIntro = v?.phase === "intro"; if (ended && guys[0]?.podio) { for (const g of guys) if (g.podio) { g.update(dt); g.sombra.visible = g.root.visible; g.sombra.position.set(g.podio.x, 0.012, g.podio.z); } return; }
+  const v = playing() ? room.view : null, enIntro = v?.phase === "intro"; if (ended && guys[0]?.podio) { for (const g of guys) if (g.podio) { g.update(dt); g.sombra.visible = g.root.visible; g.sombra.position.set(g.podio.x, g.arriba ? g.podio.y + 0.02 : 0.012, g.podio.z); } return; }
   guys.forEach((g, i) => {
     const p = v?.players[i], own = i === me() && !SOLO, ti = own ? t : t - DEMORA; if (v && !p.in && v.sac) return; // lo mueve (o ya se lo llevó) el sacrificio
     if (!v || enIntro) { // Esperando, o en la entrada: del risco a la barrera de salida
-      const k = enIntro ? clamp((u - E.forma - 500 - i * 70) / 520) : 1, h = clamp((ms - g.brinco) / 400), salto = !v && h < 1 ? Math.sin(PI * h) : 0; g.root.position.set(laneX(i) + (g.brincoS ? 1 : -1) * salto * 0.22, -0.55 * (1 - k) + Math.sin(PI * k) * 0.9 * (enIntro ? 1 : 0) + salto * 0.55, 0.55 + (1 - k) * 2.5 + (enIntro ? 0.32 * k : 0)); g.gira += ((enIntro && u > E.forma ? PI : 0) - g.gira) * Math.min(1, dt * 8); g.root.rotation.set(0, g.gira, 0); g.anima("idle"); g.cara(room.seats[i].here || v ? "happy" : "wink"); g.aire = Math.max(salto, enIntro ? Math.sin(PI * k) : 0); g.update(dt); brazos(g, dt); g.sombra.visible = k === 1; g.sombra.position.set(g.root.position.x, 0.02, g.root.position.z); g.ronda = 0; return;
+      const k = enIntro ? clamp((u - E.forma - 500 - i * 70) / 520) : 1, h = clamp((ms - g.brinco) / 400), salto = !v && h < 1 ? Math.sin(PI * h) : 0; g.root.position.set(laneX(i) + (g.brincoS ? 1 : -1) * salto * 0.22, -0.55 * (1 - k) + Math.sin(PI * k) * 0.9 * (enIntro ? 1 : 0) + salto * 0.55, laneZ(i) + (1 - k) * 2.5 + (enIntro ? 0.32 * k : 0)); g.gira += ((enIntro && u > E.forma ? PI : 0) - g.gira) * Math.min(1, dt * 8); g.root.rotation.set(0, g.gira, 0); g.anima("idle"); g.cara(room.seats[i].here || v ? "happy" : "wink"); g.aire = Math.max(salto, enIntro ? Math.sin(PI * k) : 0); g.update(dt); brazos(g, dt); g.sombra.visible = k === 1; g.sombra.position.set(g.root.position.x, 0.02, g.root.position.z); g.ronda = 0; return;
     }
     const vuelo = v.maldad ? v.empujes.find((e) => e.r === null && e.j === i && ti >= e.at && e.f === p.f && e.s === p.s && R.enPie(p)) : null, q = own && local?.r === v.ronda && local.f > p.f ? local : vuelo ? { f: vuelo.f + 1, s: vuelo.s, t: vuelo.at } : p, tarde = g.ronda !== v.ronda && v.phase === "play" && t - v.abre > 700; if (g.ronda !== v.ronda) Object.assign(g, { ronda: v.ronda, f: -1, s: 0, t: 0, toco: true, cae: null, de: null, paso: false, llego: false, gira: PI, off: V() });
     if (q.f !== g.f) { const sigue = q.f === g.f + 1 && !tarde; g.de = sigue ? g.root.position.clone() : null; g.f = q.f; g.s = q.s; g.toco = q.f < 0 || !sigue; g.off.set(0, 0, 0); if (sigue && (own || (me() < 0 || SOLO) && i === primero(v))) audio.efecto("salta"); } g.t = q.t; g.s = q.s;
     const w = g.f < 0 ? 1 : clamp((ti - g.t) / R.SALTO), to = lugar(g, g.f, g.s);
     // Cómo se reparten la barrera
-    const con = guys.filter((o) => o.f === g.f && o.s === g.s && o.ronda === g.ronda && o.cae === null && !o.llego && v.players[o.i].in), emp = v.maldad ? v.empujes.find((e) => (e.i === i && ti >= e.t && ti < e.at + 340 && g.f === e.f) || (e.j === i && ti >= e.t && ti < e.at && g.f === e.f && e.r === null)) : null, quiere = g.f < 0 ? null : emp ? (emp.i === i ? [g.lad * 0.5, 0.3] : [guys[emp.i].lad * -0.14, -0.24]) : JUNTOS[con.length]?.[con.indexOf(g)]; if (emp?.i === i && !g.emp) g.lad = g.off.x >= (guys[emp.j].off.x ?? 0) ? 1 : -1; g.emp = emp ? { a: (ti - emp.t) / R.AMAGO, d: (ti - emp.at) / 340, da: emp.i === i, falla: emp.r === 0 } : null; if (quiere) { g.off.x += (quiere[0] - g.off.x) * Math.min(1, dt * 11); g.off.z += (quiere[1] - g.off.z) * Math.min(1, dt * 11); }
+    const con = guys.filter((o) => o.f === g.f && o.s === g.s && o.ronda === g.ronda && o.cae === null && !o.llego && v.players[o.i].in), emp = v.maldad ? v.empujes.find((e) => (e.i === i && ti >= e.t && ti < e.at + 340 && g.f === e.f) || (e.j === i && ti >= e.t && ti < e.at && g.f === e.f && e.r === null)) : null, quiere = g.f < 0 ? null : emp ? (emp.i === i ? [g.lad * 0.5, 0.3] : [guys[emp.i].lad * -0.14, -0.24]) : JUNTOS[con.length]?.[con.indexOf(g)]; g.detras = g.f >= 0 && !emp && con.length > 4 && Boolean(quiere) && quiere[1] < 0.1; if (emp?.i === i && !g.emp) g.lad = g.off.x >= (guys[emp.j].off.x ?? 0) ? 1 : -1; g.emp = emp ? { a: (ti - emp.t) / R.AMAGO, d: (ti - emp.at) / 340, da: emp.i === i, falla: emp.r === 0 } : null; if (quiere) { g.off.x += (quiere[0] - g.off.x) * Math.min(1, dt * 11); g.off.z += (quiere[1] - g.off.z) * Math.min(1, dt * 11); }
     // Aterriza: aguanta o se rompe
     if (w >= 1 && !g.toco && q.ok !== undefined) { g.toco = true; g.baja = 1; if (q.ok && ti - g.t < 900 && !(q === p && p.cae !== null && p.cae <= R.pisa(p))) { if (own || me() < 0 || SOLO || i === primero(v)) audio.efecto("tin", g.f); brillos(V(to.x, 0.08, to.z), 9, ["#ffffff", "#9dffb0", "#7ff5e6"], { up: 2.2, spread: 1.9, size: 0.25, life: 0.5 }); if (g.f >= v.filas - 3) humor("cheer", "stars", 900); } }
     if (p.cae !== null && g.cae === null && ti >= p.cae && q === p) {
       const recien = ti - p.cae < 1000 && !tarde; g.cae = recien ? Math.max(p.cae, ti - 60) : p.cae; g.lado = p.ok ? (i % 2 ? 1 : -1) : g.s ? 1 : -1; g.oye = own || (me() < 0 || SOLO) && i === primero(v);
       if (recien) { audio.efecto(p.ok ? "seva" : "quiebra"); if (own || g.oye) audio.efecto("cae"); shake = Math.max(shake, own ? 1 : 0.4); humor("panic", "cry", 1300); if (own) { navigator.vibrate?.([60, 40, 160]); big(p.ok ? T("¡Te tardaste!", "Too slow!") : p.por >= 0 && p.por !== null && v.maldad ? T(`¡${room.seats[p.por].name} te tiró!`, `${room.seats[p.por].name} dropped you!`) : T("¡Esa no era!", "Wrong one!"), 1.1, true); } }
     }
-    if (g.cae !== null && p.cae === null) { g.cae = null; g.pum = false; if (g.f < 0) brillos(V(laneX(i), 0.35, 0.55), 10, ["#ffffff", "#7ff5e6", "#c8fff6"], { up: 1.8, spread: 1.9, size: 0.24, life: 0.45 }); }
+    if (g.cae !== null && p.cae === null) { g.cae = null; g.pum = false; if (g.f < 0) brillos(V(laneX(i), 0.35, laneZ(i)), 10, ["#ffffff", "#7ff5e6", "#c8fff6"], { up: 1.8, spread: 1.9, size: 0.24, life: 0.45 }); }
     if (g.cae !== null) { desplome(g, to, (ti - g.cae) / 1000, Math.max(0, p.vuelve - ti) / 1000, g.lado, lugar(g, -1, 0)); if (!own && g.root.position.distanceTo(camera.position) < view.dist * 0.62) { g.root.position.y = -60; g.burbuja.visible = false; } g.update(dt); return; } // la burbuja de otro nunca pasa pegada a tu cámara
     // Ya llegó: brinca al otro lado, con Bartolomeo
     const m = p.meta !== null && q === p ? clamp((ti - p.meta - 90) / 620) : 0; if (m > 0 && !g.llego) { g.llego = true; g.de = g.root.position.clone(); g.puesto = guys.filter((o) => o.llego && o !== g).length; if (ti - p.meta < 900) { audio.efecto("llega"); humor("cheer", "cry", 4000); } }
-    if (g.llego) { const at = V([0.95, -0.95, 1.9, -1.9][g.puesto], -0.06, mundo.zMeta - 0.95); g.root.position.lerpVectors(g.de ?? at, at, m).setY((g.de?.y ?? 0) * (1 - m) + at.y * m + Math.sin(PI * m) * 1.05); g.aire = Math.sin(PI * m); if (m >= 1 && !g.paso) { g.paso = true; if (ti - p.meta < 2000) for (let k = 0; k < 3; k++) setTimeout(() => brillos(V(at.x, 1.3, at.z), 20, CONFETI, { up: 4.6, spread: 2.6, size: 0.36, life: 1.3 }), k * 240); } g.gira += ((m >= 1 ? 0 : PI) - g.gira) * Math.min(1, dt * 9); g.anima(m >= 1 ? "cheer" : "idle"); g.cara("happy"); }
+    if (g.llego) { const at = V([0.95, -0.95, 1.9, -1.9, 1.4, -1.4, 2.3, -2.3][g.puesto], -0.06, mundo.zMeta - (g.puesto > 3 ? 1.8 : 0.95)); g.root.position.lerpVectors(g.de ?? at, at, m).setY((g.de?.y ?? 0) * (1 - m) + at.y * m + Math.sin(PI * m) * 1.05); g.aire = Math.sin(PI * m); if (m >= 1 && !g.paso) { g.paso = true; if (ti - p.meta < 2000) for (let k = 0; k < 3; k++) setTimeout(() => brillos(V(at.x, 1.3, at.z), 20, CONFETI, { up: 4.6, spread: 2.6, size: 0.36, life: 1.3 }), k * 240); } g.gira += ((m >= 1 ? 0 : PI) - g.gira) * Math.min(1, dt * 9); g.anima(m >= 1 ? "cheer" : "idle"); g.cara("happy"); }
     else {
       if (g.de && w < 1) g.root.position.set(g.de.x + (to.x - g.de.x) * w, g.de.y + (to.y - g.de.y) * w + Math.sin(PI * w) * 0.74, g.de.z + (to.z - g.de.z) * w); else g.root.position.copy(to); g.aire = g.de && w < 1 ? Math.sin(PI * w) : 0;
       const echado = p.por !== null && p.por !== undefined && q.t === p.t && !local && w < 1 || Boolean(vuelo), gano = v.phase === "sale" && v.gano === i, falta = v.phase === "play" && q === p ? R.cede(v, p) - t : 9e9; if (w >= 1 && falta < 900 && !calm) g.root.position.x += Math.sin(ms / 16) * 0.02; g.gira += ((gano || (v.phase === "mira" && t - v.at < 900) ? 0 : g.emp?.da ? PI + g.lad * 0.75 : PI) - g.gira) * Math.min(1, dt * 10); g.anima(gano ? "cheer" : falta < 900 || echado ? "panic" : "idle"); g.cara(gano ? "happy" : falta < 1400 || echado ? "ouch" : g.emp ? (g.emp.da ? (g.emp.falla ? "open" : "happy") : "ouch") : "open"); g.echado = echado ? Math.sin(PI * w) : 0;
@@ -251,7 +260,7 @@ let lider = 0; const primero = (v) => { const va = (i) => { const p = v.players[
 let animo = { hasta: 0 }; const humor = (a, c, ms) => (animo = { a, c, hasta: performance.now() + ms });
 function anfitrion(dt, ms) {
   const z = mundo.zMeta; if (u !== null && u < E.forma) { const m = u - E.barto; barto.root.position.set(0, -0.06, z - 0.2); barto.root.rotation.set(0, 0, 0); barto.anima(m < 0 ? "idle" : m < 1400 ? "cheer" : "panic"); barto.cara(m < 1400 ? "stars" : "cry"); }
-  else { const v = playing() ? room.view : null, on = ms < animo.hasta; barto.root.position.set(ended ? 0.75 : 0, -0.06, z - (ended ? 1.9 : 2.1)); barto.root.rotation.set(0, 0, 0); barto.anima(on ? animo.a : v?.phase === "play" ? "wave" : "idle"); barto.cara(on ? animo.c : "stars"); }
+  else { const v = playing() ? room.view : null, on = ms < animo.hasta; barto.root.position.set(ended ? (muchos() ? 0 : 0.75) : 0, ended && muchos() ? 1.6 : -0.06, z - (ended ? (muchos() ? 3.2 : 1.9) : 2.1)); barto.root.rotation.set(0, 0, 0); barto.anima(on ? animo.a : v?.phase === "play" ? "wave" : "idle"); barto.cara(on ? animo.c : "stars"); }
   barto.update(dt); doble.root.visible && (doble.update(dt), brazos(doble, dt));
 }
 
@@ -271,14 +280,14 @@ let view = null, last = performance.now(); const at = V();
 const ancho = () => suave((innerWidth / innerHeight - 0.62) / 0.95);
 function toma(v, t) {
   const k = ancho(), z = mundo.zMeta;
-  if (ended) return { x: 0, y: 0.72, z: z - 0.8, w: 4.2, h: 2.7, tilt: 0.12, dist: 11, e: 9 };
+  if (ended) return muchos() ? { x: 0, y: 1.12, z: z - 1.2, w: 5.9, h: 3.6, tilt: 0.14, dist: 13, e: 9 } : { x: cuantos() > 3 ? -0.45 : 0, y: 0.72, z: z - 0.8, w: cuantos() > 3 ? 5.2 : 4.2, h: 2.7, tilt: 0.12, dist: 11, e: 9 };
   const f = sacri.foco(); if (f) { if (f.de !== "todos") { const g = f.at, b = f.de === "b"; return { x: g.x * 0.8, y: b ? 1.9 : 0.8, z: g.z, w: b ? 4 : 3.2, h: b ? 4.8 : 3.2, tilt: b ? 0.16 : 0.26, dist: 11, e: b ? 9 : 7 }; } const zs = f.gente.map((i) => guys[i].root.position.z), a = Math.min(...zs), b = Math.max(...zs); return { x: 0, y: 0.5, z: (a + b) / 2, w: 5.8, h: Math.max(5, (b - a) * 0.8 + 3.6), tilt: 0.8, dist: 26, e: 7 }; }
-  if (!v) return { x: 0, y: 0.75, z: 0.4, w: 4.7, h: 2.9, tilt: 0.2, dist: 11, e: 4 };
+  if (!v) return { x: 0, y: 0.75, z: 0.4, w: muchos() ? 5.5 : 4.7, h: muchos() ? 3.9 : 2.9, tilt: 0.2, dist: 11, e: 4 };
   if (v.phase === "mira" && t - v.at < R.LEE) { const L = (v.filas + 1) * LARGO + 2.4, tilt = 1.02 - k * 0.4; return { x: 0, y: 0, z: -L / 2 + 1.9, w: 5.4, h: L * Math.sin(tilt) + 2.2, tilt, dist: 46, e: 5 }; }
   if (v.phase === "sale" && v.gano !== null) { const g = guys[v.gano].root.position; return { x: g.x * 0.7, y: g.y + 0.7, z: g.z, w: 4, h: 3.2, tilt: 0.24, dist: 11, e: 5 }; }
   // Cruzando: la mía (al caer, regresa con ella a la salida); en el stream, quien va adelante.
   const own = me() >= 0 && !SOLO && v.players[me()].in ? me() : primero(v), g = guys[own], cayo = g.cae !== null, zg = cayo && v.players[own].vuelve - t > 750 ? lugar(g, g.f, g.s, a0).z : g.root.position.z, zf = v.phase === "mira" ? 0.55 : zg;
-  return { x: (v.phase === "mira" ? 0 : g.root.position.x) * 0.16, y: 0.2, z: zf - 2.5 + k * 0.3, w: 5.7, h: 5.7 - k * 0.7, tilt: 0.5 - k * 0.08, dist: 13, e: v.phase === "mira" ? 3.6 : cayo || v.players[own].f < 0 ? 5 : 7 };
+  return { x: (v.phase === "mira" ? 0 : g.root.position.x) * 0.16, y: 0.2, z: zf - 2.5 + k * 0.3, w: muchos() ? 6.2 : 5.7, h: 5.7 - k * 0.7, tilt: 0.5 - k * 0.08, dist: 13, e: v.phase === "mira" ? 3.6 : cayo || v.players[own].f < 0 ? 5 : 7 };
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano(v) {
@@ -291,24 +300,25 @@ function plano(v) {
 const DEMOTOMA = () => ({ x: 0, y: 0.1, z: -1.75, w: 5.6, h: 5.6, tilt: 0.42, dist: 12, e: 5 });
 function frameCamera(dt, v, t) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pad = !wide && shown($("pad")), pnl = shown($("panel"));
-  const free = { top: ended ? 20 : wide ? (MIRA ? 60 : 56) : 122, bottom: pnl && !wide ? H - pnl.top + 6 : pad ? H - pad.top + 34 : wide ? 34 : 30, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 }; if (!playing() && !wide) free.top = 250;
+  const free = { top: ended ? 20 : wide ? (MIRA ? 60 : 56) : 122, bottom: pnl && !wide ? H - pnl.top + 6 : pad ? H - pad.top + 34 : wide ? 34 : 30, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 }; if (!playing() && !wide) free.top = 286; else if (!playing() && muchos() && !ended) free.top = H < 480 ? 104 : 120;
   const goal = { yaw: 0, ...free, ...(u !== null && u >= E.muestra ? DEMOTOMA() : toma(v, t)) }, p = plano(v), e = goal.e; delete goal.e;
   if (p) { view = { ...goal, ...p }; corte = true; } else if (!view || (corte && u === null)) { view = { ...goal }; corte = false; } else { corte = false; const q = 1 - Math.exp(-(calm ? 60 : e) * dt); for (const [key, val] of Object.entries(goal)) view[key] = view[key] == null ? val : view[key] + (val - view[key]) * q; }
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.12, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
   camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W);
 }
-/** Los nombres: al frente de sus pies (o debajo de su burbuja). Nunca uno encima de otro. */
+/** Los nombres: al frente de sus pies (o debajo de su burbuja). Nunca uno encima de otro. Los de la fila de atrás, arriba de su sombrero (`sube`). */
 function etiquetas(v, W) {
   const puestos = []; tags.map((g, i) => {
-    const w = guys[i], p = w.root.position; g.hidden = !ended && p.y < -3; if (g.hidden) return null; if (ended && w.podio) { const [x, y] = project(a1.set(p.x, p.y, p.z + 0.4)), q = enPodio(g, x, y); return q && { g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true }; }
-    const [x, y] = project(w.burbuja.visible ? a1.set(p.x, p.y - 0.3, p.z) : a1.set(p.x, w.aire ? 0 : p.y, p.z + 0.36)), a = g.offsetWidth, h = g.offsetHeight; return { g, x: Math.min(W - a / 2 - 4, Math.max(a / 2 + (x < W / 2 && !$("avance").hidden ? 34 : 4), x)), y: y + 2, w: a, h };
-  }).filter(Boolean).sort((a, b) => a.y - b.y).forEach((t) => { if (!t.podio) for (let n = 0; n < 4; n++) { const o = puestos.find((q) => Math.abs(q.x - t.x) < (q.w + t.w) / 2 + 4 && t.y < q.y + q.h + 4 && q.y < t.y + t.h + 4); if (!o) break; t.y = o.y + o.h + 5; } puestos.push(t); t.g.style.setProperty("--at", `translate(${t.x}px,${t.y}px) translateX(-50%)`); });
+    const w = guys[i], p = w.root.position; g.hidden = !ended && p.y < -3; if (g.hidden) return null; if (ended && w.podio) { const [x, y] = project(w.arriba ? a1.set(p.x, p.y + 1.24, p.z) : a1.set(p.x, p.y, p.z + 0.4)), q = enPodio(g, x, y); return q && { g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: !w.arriba, sube: w.arriba }; }
+    const [x, y] = project(w.burbuja.visible ? a1.set(p.x, p.y - 0.3, p.z) : a1.set(p.x, w.aire ? 0 : p.y, p.z + 0.36)), a = g.offsetWidth, h = g.offsetHeight, encima = !v?.players[i] || v.phase === "intro" || w.f < 0 ? atras(i) && !w.burbuja.visible : w.detras && !w.aire && !w.burbuja.visible; if (encima) { const [x2, y2] = project(a1.set(p.x, p.y + 1.16, p.z)); return { g, x: Math.min(W - a / 2 - 4, Math.max(a / 2 + ($("avance").hidden ? 4 : 66), x2)), y: y2 - h, w: a, h, sube: true }; }
+    return { g, x: Math.min(W - a / 2 - 4, Math.max(a / 2 + (x < W / 2 && !$("avance").hidden ? 34 : 4), x)), y: y + 2, w: a, h };
+  }).filter(Boolean).sort((a, b) => Number(Boolean(b.sube)) - Number(Boolean(a.sube)) || (a.sube ? b.y - a.y : a.y - b.y)).forEach((t) => { if (!t.podio) for (let n = 0; n < tags.length; n++) { const o = puestos.find((q) => Math.abs(q.x - t.x) < (q.w + t.w) / 2 + 4 && t.y < q.y + q.h + 4 && q.y < t.y + t.h + 4); if (!o) break; t.y = t.sube ? o.y - t.h - 5 : o.y + o.h + 5; } puestos.push(t); t.g.style.setProperty("--at", `translate(${t.x}px,${t.y}px) translateX(-50%)`); });
 }
 
 // ---------- Lo que se lee ----------
 function script(v, t) {
   const on = Boolean(v) && !ended && v.phase !== "intro"; $("avance").hidden = !on; $("estudio").hidden = true; if (!v || ended) return; const own = v.players[me()], de = T(`Puente ${v.ronda}`, `Bridge ${v.ronda}`);
-  if (on) { const usados = {}; puntos.forEach((d, i) => { const p = v.players[i], abajo = guys[i].cae !== null, f = abajo ? 0 : p.meta !== null ? v.filas : Math.max(0, guys[i].f + 1), k = (usados[f] = (usados[f] ?? -1) + 1); d.style.bottom = `${(f / v.filas) * 100}%`; d.style.left = `${6 + k * 15}px`; d.classList.toggle("out", abajo); tags[i].classList.toggle("out", !p.in || abajo); }); }
+  if (on) { const usados = {}; puntos.forEach((d, i) => { const p = v.players[i], abajo = guys[i].cae !== null, f = abajo ? 0 : p.meta !== null ? v.filas : Math.max(0, guys[i].f + 1), k = (usados[f] = (usados[f] ?? -1) + 1); d.style.bottom = `${(f / v.filas) * 100}%`; d.style.left = `${6 + k * (muchos() ? 5 : 15)}px`; d.classList.toggle("out", abajo); tags[i].classList.toggle("out", !p.in || abajo); }); }
   const cayo = guys[me()]?.cae != null, listo = v.phase === "play" && !paused() && Boolean(own) && own.in && !cayo && own.meta === null && !R.mareado(v, own, t); $("pad").classList.toggle("no", !listo && v.phase !== "mira"); $("pad").classList.toggle("fue", (v.phase === "mira" && t - v.at < R.LEE) || (v.phase === "play" && Boolean(own) && !own.in && !SOLO));
   const aQuien = v.maldad && listo && !local && !SOLO ? R.empujaA(v, me(), t) : -1; malo.muestra(Boolean(v.maldad) && on && !$("pad").hidden && !$("pad").classList.contains("fue")); if (v.maldad) malo.pinta(aQuien >= 0, aQuien < 0, listo && own.ult !== null ? clamp((own.ult + R.ENFRIA - t) / R.ENFRIA) : 0);
   if (paused()) return say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), de);
@@ -338,9 +348,9 @@ if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }
 addEventListener("pointerdown", () => !OBS && audio.abrir(), { passive: true });
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 
-/** En este aparato, sin internet: las mismas reglas y tres que juegan solos (se acuerdan de lo que ven, más o menos). */
+/** En este aparato, sin internet: las mismas reglas y los demás juegan solos (se acuerdan de lo que ven, más o menos). */
 function demo() {
-  const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto").split(","), m = { t: "s", me: own, status: "waiting", maldad: malDePrueba(), error: null, places: null, stakes: { berries: [50, 25, 15, 10], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
+  const own = HASH.has("ver") ? -1 : 0, level = Number(HASH.get("d")) || 2, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto,@luz,@memo").split(","), m = { t: "s", me: own, status: "waiting", maldad: malDePrueba(), error: null, places: null, stakes: { berries: [50, 25, 15, 10, 5, 5, 5, 5], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
   const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Date.now() + 300 - (HASH.has("ya") ? R.INTRO : 0), { level, gana: Number(HASH.get("g")) || 2, sac: sacDePrueba(), maldad: malDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: JSON.parse(JSON.stringify(R.view(s))), places: R.places(s) }; luego(() => estado(x)); }; globalThis.__s = s;
   const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO));

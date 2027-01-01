@@ -134,5 +134,5 @@ export function crearMundo(stage) {
     roto.forEach((p, i) => { if (p.v > 0) { p.v -= dt; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.w * dt; } const k = p.v > 0 ? p.s * Math.min(1, p.v * 2) : 0; m4.compose(p4.set(p.x || 0, p.y || -50, p.z || 0), q4.setFromAxisAngle(s4.set(0.5, 0.6, 0.62), p.r || 0), s4.set(k, k, k)); vidrios.setMatrixAt(i, m4); }); vidrios.instanceMatrix.needsUpdate = true;
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const z = 1 - u.vida / u.todo; q.scale.setScalar(u.de + (u.a - u.de) * (1 - (1 - z) ** 3)); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (z < 0.5 ? 1 : 1 - (z - 0.5) / 0.5); if (u.v) q.position.addScaledVector(u.v, dt); }
   }
-  return { dibujos: arte, mueve, puente, largo, quiebra, dibujo, humo, burbuja, alla, arco, aqui, get zMeta() { return zMeta(filas); } };
+  return { dibujos: arte, pon, mueve, puente, largo, quiebra, dibujo, humo, burbuja, alla, arco, aqui, get zMeta() { return zMeta(filas); } };
 }

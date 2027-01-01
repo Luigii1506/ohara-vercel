@@ -11,7 +11,7 @@ const cm = (v) => Math.round(v * 100);
 /** Lo que manda un teléfono de por dónde va. */
 export const foto = (w) => ({ p: [cm(w.x), cm(w.y), cm(w.z)], a: Math.round(w.a * 1000) % 6283, v: Math.round(w.v * 10), i: w.i, o: Math.round(w.om * 100), m: R.banderas(w) });
 /** La waver de alguien a partir de lo que sabe la sala. */
-export function retoma(P, p, v) { const w = M.nueva(P, { v }); Object.assign(w, { x: p.x, y: p.y, z: p.z, a: p.a, i: p.i, v: p.v, recorre: p.e, oro: p.oro }); w.lat = P.lat(w.x, w.z, w.i); if (Math.abs(w.lat) > P.M(w.i).w + P.M(w.i).g + 1 || p.m & (R.B.cae | R.B.saca)) { const c = P.M(w.i); Object.assign(w, { x: c.x, z: c.z, y: c.y, a: c.a, lat: 0 }); } if (!P.M(w.i).piso) { w.aire = w.planea = true; w.vy = 0; } return w; }
+export function retoma(P, p, v) { const w = M.nueva(P, { v }); Object.assign(w, { x: p.x, y: p.y, z: p.z, a: p.a, i: p.i, v: p.v, recorre: p.e, oro: p.oro }); w.lat = P.lat(w.x, w.z, w.i); if (Math.abs(w.lat) > P.M(w.i).w + P.M(w.i).g + 1 || p.m & (R.B.cae | R.B.saca)) { const c = P.M(w.i); Object.assign(w, { x: c.x, z: c.z, y: c.y, a: c.a, lat: 0 }); } if (!P.M(w.i).piso && !M.sigueVolando(w, P)) { w.aire = w.planea = true; w.vy = 0; } return w; }
 
 export function crearBots(lugares) {
   const gente = new Map(); let cual = "", P = null, cosas = null, antes = 0;
@@ -35,12 +35,12 @@ export function crearBots(lugares) {
       if (p.fin !== null) continue; const di = (d) => juega(g.i, { q: ++g.q, t, c: p.c, bot: 1, ...d }); g.q = Math.max(g.q, p.q);
       // Lo que le pega
       if (M.entero(w)) {
-        const o = cosas.toca({ s: g.i, x: w.x, y: w.y, z: w.z, rec: w.recorre }, t); if (o) { const tapa = (o.k === "tiburon" || o.k === "bola") && p.obj.some((q) => q.k === "nube") && t >= p.ru; if (!tapa) { M.golpea(w, o.k === "thor" ? "vuela" : "gira"); } else w.inm = 0.8; di({ h: o.id, ...(tapa ? { tapa: 1 } : {}) }); if (o.k !== "thor") cosas.quita(o.id); }
+        const o = cosas.toca({ s: g.i, x: w.x, y: w.y, z: w.z, rec: w.recorre }, t); if (o) { const tapa = (o.k === "tiburon" || o.k === "bola") && p.obj.some((q) => q.k === "nube" && t >= q.r); if (!tapa) { M.golpea(w, o.k === "thor" ? "vuela" : "gira"); } else w.inm = 0.8; di({ h: o.id, ...(tapa ? { tapa: 1 } : {}) }); if (o.k !== "thor") cosas.quita(o.id); }
         else { const j = todos.findIndex((q, j) => j !== g.i && (q.mantra || q.pierre) && Math.hypot(q.x - w.x, q.z - w.z) < 1.9 && Math.abs(q.y - w.y) < 3); if (j >= 0 && M.golpea(w, "gira")) di({ h: -1 - j }); else { const k = leDio(s, g.i, w, todos, t); if (k >= 0 && g.ip[k] !== s.players[k].ip) { g.ip[k] = s.players[k].ip; if (M.golpea(w, "gira")) di({ h: -1 - k }); } } }
       }
       if (t - g.manda >= MANDA || R.banderas(w) !== g.m) { g.manda = t; g.m = R.banderas(w); di(foto(w)); }
       // Cajas y oro
-      if (!w.cae && !w.saca) { for (let b = 0; b < P.cajas.length; b++) { const q = P.cajas[b]; if (s.objetos && t >= s.cajas[b] && Math.abs(q.x - w.x) < 1.6 && Math.abs(q.z - w.z) < 1.6 && Math.abs(q.y - w.y) < 3) { di({ b }); break; } } const l = []; P.oros.forEach((q, b) => { if (t >= s.oros[b] && Math.abs(q.x - w.x) < 1.4 && Math.abs(q.z - w.z) < 1.4 && Math.abs(q.y - w.y) < 2) l.push(b); }); if (l.length) di({ g: l }); }
+      if (!w.cae && !w.saca) { for (let b = 0; b < P.cajas.length; b++) { const q = P.cajas[b]; if (s.objetos && t >= s.cajas[b] && t >= p.ct + R.OTRA_CAJA && Math.abs(q.x - w.x) < 1.6 && Math.abs(q.z - w.z) < 1.6 && Math.abs(q.y - w.y) < 3) { di({ b }); break; } } const l = []; P.oros.forEach((q, b) => { if (t >= s.oros[b] && Math.abs(q.x - w.x) < 1.4 && Math.abs(q.z - w.z) < 1.4 && Math.abs(q.y - w.y) < 2) l.push(b); }); if (l.length) di({ g: l }); }
       objeto(s, P, g, p, w, t, orden, todos, cosas, di);
     }
   };
@@ -49,10 +49,10 @@ export function crearBots(lugares) {
 export const leDio = (s, yo, w, todos, t) => s.players.findIndex((q, k) => k !== yo && q.ip && t >= q.ip && t - q.ip < 450 && Math.hypot(todos[k].x - w.x, todos[k].z - w.z) < IMPACTO.r && Math.abs(todos[k].y - w.y) < 5);
 /** Cuándo usa lo que trae. */
 function objeto(s, P, g, p, w, t, orden, todos, cosas, di) {
-  const loco = R.frenetico(p, t); if (t < p.ru || (!p.obj.length && !loco) || w.cae > 0 || w.saca > 0 || w.pierre > 0 || w.golpe > 0) { g.usa = Math.max(g.usa, t + 350); return; } if (t < g.usa) return;
+  const loco = R.frenetico(p, t), hay = R.listos(p, t); if ((!hay.length && !loco) || w.cae > 0 || w.saca > 0 || w.pierre > 0 || w.golpe > 0) { g.usa = Math.max(g.usa, t + 350); return; } if (t < g.usa) return;
   const a = g.bot.azar, yo = orden.indexOf(g.i), sig = todos[orden[yo - 1]], tras = todos[orden[yo + 1]], dS = sig ? sig.recorre - w.recorre : 999, dT = tras ? w.recorre - tras.recorre : 999, recto = Math.abs(P.M(w.i + 20).curva) < 0.011 && !w.aire, ahi = [...cosas.vivas.values()].some((b) => (b.k === "tiburon" && b.j === g.i && w.recorre - b.rec < 16) || (b.k === "thor" && b.j === g.i && t > b.t1 - 420));
   const quiere = (k) => (k === "oro" ? 1 : k === "dial" || k === "tres" ? (recto && w.turbo <= 0 ? 1 : 0) : k === "nube" ? (dT < 14 || a() < 0.04 ? -1 : 0) : k === "bola" ? (dS > 3 && dS < 26 && recto ? 1 : dT < 12 && a() < 0.1 ? -1 : 0) : k === "tiburon" ? (dS < 90 ? 1 : 0) : k === "impacto" ? (ahi || todos.some((q) => q !== w && Math.hypot(q.x - w.x, q.z - w.z) < IMPACTO.r - 1.5) ? 1 : 0) : 1);
-  const lista = loco ? [{ k: p.fk }] : p.obj; let u = -1, d = 0; for (let i = 0; i < lista.length && !d; i++) { d = loco ? (["nube"].includes(p.fk) ? -1 : 1) : quiere(lista[i].k); if (d) u = i; } if (!d) { g.usa = t + 220; return; }
+  const lista = loco ? [{ k: p.fk }] : hay; let u = -1, d = 0; for (let i = 0; i < lista.length && !d; i++) { d = loco ? (["nube"].includes(p.fk) ? -1 : 1) : quiere(lista[i].k); if (d) u = i; } if (!d) { g.usa = t + 220; return; }
   const k = lista[u].k, f = foto(w); aplica(w, k, loco ? 0.9 : 1); g.usa = t + (loco ? 430 : 700 + a() * (2600 - g.habil * 1500)); di({ u, d, p: d < 0 || k !== "nube" ? atras(w, k === "nube" ? 1.7 : 0) : f.p, a: f.a, i: w.i, ...(k === "impacto" ? { x: cosas.cerca({ s: g.i, x: w.x, y: w.y, z: w.z }) } : {}) });
 }
 const atras = (w, m) => [cm(w.x - Math.cos(w.a) * m), cm(w.y), cm(w.z - Math.sin(w.a) * m)];

@@ -1,12 +1,12 @@
 // Quien corre sola: maneja con los mismos controles que una persona (`c` de manejo.js). `habil` de 0 a 1. Qué hace con los objetos está en wavers-bot.js.
 import { gira } from "./pista.js";
-import { VUELTA, bola, camino, dedoPara, metro } from "./manejo.js";
+import { VUELTA, bola, camino, dedoPara, metro, pica } from "./manejo.js";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function crearBot(semilla, habil = 0.7) {
-  let r = (semilla * 7919 + 13) % 2147483647; const azar = () => ((r = (r * 16807) % 2147483647) / 2147483647), c = { u: 0, toca: true, derrapa: false, manual: true, sola: false, cuida: habil > 0.25, ayuda: 0.8, n: 0, hora: 0 }; let va = (azar() - 0.5) * 7, otra = 0, hace = 0, atajo = false, pasando = false;
+  let r = (semilla * 7919 + 13) % 2147483647; const azar = () => ((r = (r * 16807) % 2147483647) / 2147483647), c = { u: 0, toca: true, derrapa: false, manual: true, sola: false, cuida: habil > 0.25, ayuda: 0.8, n: 0, hora: 0 }; let va = (azar() - 0.5) * 7, otra = 0, hace = 0, atajo = false, pasando = false, brinco = false;
   /** `estorbos` = [{ i, lat, r }] lo que hay tirado en la pista. */
   return { c, azar, piensa(w, P, dt, hora = 0, estorbos = []) {
-    c.hora = hora; if ((otra -= dt) <= 0) { otra = 2 + azar() * 3; va = (azar() - 0.5) * 2 * (3.2 + (1 - habil) * 1.4); }
+    c.hora = hora; if (w.truco === 1 && !brinco && azar() < 0.3 + habil * 0.65) pica(w, P, hora); brinco = w.truco > 0; if ((otra -= dt) <= 0) { otra = 2 + azar() * 3; va = (azar() - 0.5) * 2 * (3.2 + (1 - habil) * 1.4); }
     const C = camino(w, P), n = metro(w), L = 7 + w.v * 0.5, M = (s) => C.M(n + Math.round((w.v * s) / C.paso)), q = C.M(n + Math.round(L / C.paso)), cur = M(0.95).curva, tope = q.w - 2.3; let lat = clamp(va * 0.5 + Math.sign(cur) * Math.min(3, Math.abs(cur) * 120) * habil, -tope, tope);
     // Rodea lo que tiene enfrente: lo macizo, lo que frena y lo que hay tirado.
     if (w.r < 0 && (hace -= dt) <= 0) { hace = 0.12; const ve = []; for (let e = 4; e < w.v * 1.15; e += 4) { const m = P.M(w.i + e); for (const k of m.muros ?? []) ve.push([k.lat - k.r - 1.5, k.lat + k.r + 1.5]); for (const z of m.zonas ?? []) ve.push([z.l0 - 0.9, z.l1 + 0.9]); } const cerca = (i) => { let d = i - w.i; if (d < -P.N / 2) d += P.N; return d > 1 && d < w.v * 0.95; }; for (const b of P.bolas) if (cerca(b.i)) { const l = bola(P, b, hora + 0.5).lat; ve.push([l - 2.4, l + 2.4]); } for (const o of estorbos) if (cerca(o.i) && azar() < 0.6 + habil * 0.4) ve.push([o.lat - 1.9, o.lat + 1.9]); c.evita = ve; }

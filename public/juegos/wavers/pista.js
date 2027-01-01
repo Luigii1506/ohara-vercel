@@ -27,9 +27,15 @@ const camino = (C) => Object.assign(C, {
   resto(x, z, i) { const c = C.M(i); return ((x - c.x) * c.tx + (z - c.z) * c.tz) / C.paso; },
   alto(x, z, i) { const r = C.resto(x, z, i), c = C.M(i), d = C.M(r > 0 ? i + 1 : i - 1), k = Math.min(1, Math.abs(r)), y = (q) => q.y + q.rampa; return y(c) + (Math.abs(y(d) - y(c)) > 0.8 ? 0 : (y(d) - y(c)) * k); },
 });
+/**
+ * El vuelo de una rampa: a cuántos metros de la orilla va → a qué altura. Depende SOLO de por dónde va, no de qué tan rápido: encogido, con turbo o golpeado, siempre llega por ENCIMA de la otra orilla y cae en el mismo lugar
+ * (dueño 2027-01-01: «parece que llegas debajo de la rampa»). `v` = con cuánto sale para arriba · `g` y `b` = qué tanto lo frena al subir y al bajar. Se cuenta en tramos de 31 m = un segundo en Normal.
+ */
+export const VUELO = { planea: { v: 8, g: 7, b: 3.1 }, brinca: { v: 7.4, g: 20, b: 20 } };
+export function vuelo(r, m) { const q = m / 31, k = r.v / r.g, d = q - k; return d <= 0 ? { y: r.y0 + r.v * q - (r.g * q * q) / 2, dy: (r.v - r.g * q) / 31 } : { y: r.y0 + (r.v * k) / 2 - (r.b * d * d) / 2, dy: (-r.b * d) / 31 }; }
 function rampa(C, r, fin) {
-  const q = { ...r, fin, ini: fin - Math.round(r.largo / C.paso), alto: r.alto ?? (r.planea ? 2.6 : 0.95) };
-  for (let i = q.ini; i <= fin; i++) C.M(i).rampa = q.alto * Math.pow((i - q.ini) / (fin - q.ini), 1.5); for (let i = 1; i <= (r.hueco ?? 0) / C.paso; i++) C.M(fin + i).piso = false; return q;
+  const q = { ...VUELO[r.planea ? "planea" : "brinca"], ...r, fin, ini: fin - Math.round(r.largo / C.paso), alto: r.alto ?? (r.planea ? 2.6 : 0.95) };
+  for (let i = q.ini; i <= fin; i++) C.M(i).rampa = q.alto * Math.pow((i - q.ini) / (fin - q.ini), 1.5); for (let i = 1; i <= (r.hueco ?? 0) / C.paso; i++) C.M(fin + i).piso = false; q.y0 = C.M(fin).y + q.alto; if (r.planea) for (let i = 1; i < 200 && vuelo(q, i * C.paso).y > C.M(fin + i).y; i++) C.M(fin + i).vuelo = vuelo(q, i * C.paso).y; return q;
 }
 
 /** Arma la pista. `espejo` = al revés: lo que era a la derecha queda a la izquierda. */
@@ -54,6 +60,9 @@ export function arma(def, espejo = false) {
     const f = (t) => { const u = 1 - t; return { x: u ** 3 * A.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * B.x, z: u ** 3 * A.z + 3 * u * u * t * c1.z + 3 * u * t * t * c2.z + t ** 3 * B.z }; }, pts = Array.from({ length: 401 }, (_, j) => f(j / 400)), ac = [0]; for (let j = 1; j <= 400; j++) ac.push(ac[j - 1] + Math.hypot(pts[j].x - pts[j - 1].x, pts[j].z - pts[j - 1].z));
     const NR = Math.round(ac[400]), q = []; for (let i = 0, j = 0; i < NR; i++) { const s = (i * ac[400]) / (NR - 1); while (j < 399 && ac[j + 1] < s) j++; const t = Math.min(1, (s - ac[j]) / (ac[j + 1] - ac[j] || 1)), u = i / (NR - 1), y = a.y + (b.y - a.y) * u - (r.baja ?? 0) * suave(Math.min(u, 1 - u) * (r.pronto ?? 4)); q.push({ x: pts[j].x + (pts[j + 1].x - pts[j].x) * t, z: pts[j].z + (pts[j + 1].z - pts[j].z) * t, y, o: r.o ?? "b", k: r.t ?? def.piso, g: 0, w: r.ancho, piso: true, rampa: 0, abre: 0, zonas: null, muros: null, u }); }
     const dm = ((i1 - i0) % N + N) % N, MR = (i) => q[Math.min(NR - 1, Math.max(0, i))], C = camino({ def: r, n, m: q, M: MR, N: NR, paso: ac[400] / (NR - 1), largo: ac[400], i0, i1, dm, s0, s1, /** A qué metro de la pista equivale. */ enPista: (j) => (((i0 + Math.round((dm * Math.min(NR - 1, Math.max(0, j))) / (NR - 1))) % N) + N) % N });
+    // Mientras va pegado a la pista va a su misma altura; la bajada empieza ya que se separó. Antes al entrar y al salir había un escalón de hasta 1.2 m.
+    const sobre = q.map((w, j) => { const h = C.enPista(j); let bi = h, bd = Infinity; for (let e = -60; e <= 60; e++) { const o = M(h + e), d = Math.hypot(o.x - w.x, o.z - w.z); if (d < bd) { bd = d; bi = h + e; } } return { y: M(bi).y, pega: bd < M(bi).w + r.ancho + 1.2 }; }); let j0 = 0, j1 = NR - 1; while (j0 < NR - 2 && sobre[j0 + 1].pega) j0++; while (j1 > 1 && sobre[j1 - 1].pega) j1--;
+    if (j0 < j1) q.forEach((w, j) => { const u = (j - j0) / (j1 - j0); w.y = j <= j0 || j >= j1 ? sobre[j].y : sobre[j0].y + (sobre[j1].y - sobre[j0].y) * u - (r.baja ?? 0) * suave(Math.min(u, 1 - u) * (r.pronto ?? 2.6)); });
     rumbos(q, MR, C.paso); C.rampas = (r.rampas ?? []).map((w) => rampa(C, w, Math.round(w.en * NR))); C.chorros = (r.chorros ?? []).map((w) => ({ lat: lado(w.lat ?? 0), i: Math.round(w.en * NR) })); q.forEach((w, j) => Object.assign(w, { lugar: j })); 
     // Donde se juntan con la pista no hay barda ni orilla.
     for (let j = 0; j < NR; j++) { const h = C.enPista(j); let bi = h, bd = Infinity; for (let e = -60; e <= 60; e++) { const w = M(h + e), d = Math.hypot(w.x - q[j].x, w.z - q[j].z); if (d < bd) { bd = d; bi = h + e; } } const w = M(bi), toca = bd < w.w + r.ancho + 1.2 && Math.abs(w.y - q[j].y) < 1.1; q[j].junto = toca; if (toca) for (let e = -2; e <= 2; e++) { const g = M(bi + e); g.abre |= (j < NR / 2 ? s0 : s1) > 0 ? 2 : 1; g.ramal = n; } } return C;
@@ -62,7 +71,8 @@ export function arma(def, espejo = false) {
   // ---- Lo que hay encima ----
   const fila = (i, n, C = P) => Array.from({ length: n }, (_, j) => en(i, n < 2 ? 0 : (j / (n - 1) - 0.5) * 2 * (C.M(i).w - 1.7), C));
   P.cajas = (def.cajas ?? []).flatMap((q, f) => fila(donde(q.en ?? q), q.n ?? 6).map((c) => ({ ...c, fila: f }))); for (const C of P.ramales) for (const e of C.def.cajas ?? []) P.cajas.push({ ...en(Math.round(e * C.N), 0, C), i: C.enPista(Math.round(e * C.N)), fila: 90 + C.n });
-  P.oros = (def.oros ?? []).flatMap(([p, n, l0, l1 = l0, arco = 0]) => Array.from({ length: n }, (_, j) => { const q = en(donde(p) + Math.round((j * 5) / paso), lado(l0 + (l1 - l0) * (n > 1 ? j / (n - 1) : 0))); return { ...q, y: q.y + Math.sin((j / Math.max(1, n - 1)) * Math.PI) * arco }; })); for (const C of P.ramales) for (let j = 0; j < (C.def.oros ?? 0); j++) { const k = Math.round(C.N * (0.25 + (0.5 * j) / Math.max(1, C.def.oros - 1))), q = en(k, 0, C); P.oros.push({ ...q, i: C.enPista(k) }); }
+  P.oros = (def.oros ?? []).flatMap(([p, n, l0, l1 = l0, arco = 0]) => Array.from({ length: n }, (_, j) => { const q = en(donde(p) + Math.round((j * 5) / paso), lado(l0 + (l1 - l0) * (n > 1 ? j / (n - 1) : 0))); const w = M(q.i); return { ...q, y: w.vuelo ? w.vuelo - 0.6 : q.y + Math.sin((j / Math.max(1, n - 1)) * Math.PI) * arco }; })); // las que van en un vuelo quedan justo por donde se pasa
+  for (const C of P.ramales) for (let j = 0; j < (C.def.oros ?? 0); j++) { const k = Math.round(C.N * (0.25 + (0.5 * j) / Math.max(1, C.def.oros - 1))), q = en(k, 0, C); P.oros.push({ ...q, i: C.enPista(k) }); }
   P.chorros = (def.chorros ?? []).map((q) => ({ lat: lado(q.lat ?? 0), i: donde(q.en) }));
   // Pedazos que frenan (hilos, pantano) y lo macizo que hay que rodear: apuntados en cada metro para no buscarlos.
   P.zonas = (def.zonas ?? []).map((z) => { const q = { ...z, i0: donde(z.de), i1: donde(z.a), l0: Math.min(lado(z.l0), lado(z.l1)), l1: Math.max(lado(z.l0), lado(z.l1)) }; for (let i = q.i0; i <= q.i1; i++) (M(i).zonas ??= []).push(q); return q; });

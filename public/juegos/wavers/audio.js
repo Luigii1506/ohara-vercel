@@ -50,6 +50,7 @@ export function efecto(name, v = 1, n = 0, p = 0) {
     case "chispa": for (let i = 0; i < 2; i++) N([0, 740, 988, 1318][n] * (i ? 1.5 : 1), i * 0.06, 0.14, 0.12, "triangle"); break;
     case "turbo": S(0, 0.4 + n * 0.06, 0.3, 500, 3200); N(180, 0, 0.32, 0.14, "sawtooth", 540); break;
     case "brinca": N(300, 0, 0.1, 0.1, "sine", 520); break;
+    case "truco": up([79, 84, 88, 96], 0.05, 0.22, 0.14); S(0, 0.28, 0.2, 900, 4200); break;
     case "choca": S(0, 0.16, 0.35, 900, 160); N(120, 0, 0.14, 0.25, "sine", 50); break;
     case "caja": for (let i = 0; i < 4; i++) N(1040 * 1.2 ** i, i * 0.035, 0.1, 0.1, "triangle"); S(0, 0.12, 0.12, 5200, 2600); break;
     case "tic": N(1180 + n * 130, 0, 0.035, 0.05, "square"); break;

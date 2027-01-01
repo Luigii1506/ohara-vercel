@@ -4,7 +4,7 @@ import { gira } from "./pista.js";
 /** oro = monedas · dial = turbo · tres = tres turbos · nube = se queda tirada · bola = sale derecho y rebota · tiburon = persigue al de adelante · thor = rayo al primero · raigo = encoge a los de adelante · mantra = nada te pega · silbato = Pierre te carga · impacto = tumba a los de cerca. */
 export const OBJETOS = ["oro", "dial", "tres", "nube", "bola", "tiburon", "thor", "raigo", "mantra", "silbato", "impacto"];
 /** Los que pueden salir iguales los tres (Frenesí). */
-export const FRENESI = ["dial", "nube", "bola", "tiburon", "impacto"], FRENETICO = { t: 7000, cada: 420, sale: 0.07 };
+export const FRENESI = ["dial", "nube", "bola", "tiburon", "impacto"], FRENETICO = { t: 7000, cada: 420, /** Con dos iguales guardados, qué tan seguido la siguiente caja da el tercero. */ sale: 0.3 };
 /** Qué sale: [hasta qué tan atrás (0 = primero, 1 = último), pesos]. Adelante, para defenderse; atrás, para remontar. */
 const TABLA = [
   [0.01, { oro: 26, nube: 34, bola: 26, dial: 6, impacto: 8 }],

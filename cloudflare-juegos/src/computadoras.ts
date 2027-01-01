@@ -29,6 +29,7 @@ import * as sumo from "../../public/juegos/sumo/sumo-bot.js";
 import * as pica from "../../public/juegos/pica/pica-bot.js";
 import * as hielo from "../../public/juegos/hielo/hielo-bot.js";
 import * as impel from "../../public/juegos/impel/impel-bot.js";
+import * as katakuri from "../../public/juegos/katakuri/katakuri-bot.js";
 import * as plaga from "../../public/juegos/plaga/plaga-bot.js";
 import * as crocodile from "../../public/juegos/crocodile/crocodile-bot.js";
 import * as estampida from "../../public/juegos/estampida/estampida-bot.js";
@@ -50,5 +51,5 @@ import * as banaro from "../../public/juegos/banaro/banaro-bot.js";
 /** Juega un ratito por todas: `juega(lugar, jugada)` regresa si valió. */
 export type Paso = (state: any, now: number, juega: (seat: number, data: any) => boolean) => void;
 export const COMPUTADORAS: Record<string, (lugares: number[]) => Paso> = Object.fromEntries(
-  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, pica, hielo, impel, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, patadas, sogeking, corte, futbol, imu, kizaru, banaro, dressrosa }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
+  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, pica, hielo, impel, katakuri, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, patadas, sogeking, corte, futbol, imu, kizaru, banaro, dressrosa }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
 );

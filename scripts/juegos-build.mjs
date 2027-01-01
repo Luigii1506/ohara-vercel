@@ -84,6 +84,7 @@ for (const j of juegos) {
   ].join("");
   let t = html.get(j);
   if (j !== "vestidor") { t = cambia(t, '<script src="../motor/arranque.js"></script>\n', ""); t = cambia(t, '<link rel="stylesheet" href="../motor/fuentes/fuentes.css">', `<style>${letras}</style>`); }
+  t = t.replace(/<link rel="stylesheet" href="(\.\.\/motor\/[^"]+\.css)">/g, (_, css) => `<style>${readFileSync(join(DE, j, css), "utf8").replace(/\/\*.*?\*\//gs, "").trim()}</style>`);
   t = t.replace(/<script type="importmap">.*?<\/script>\n?/s, "");
   t = cambia(t, '<meta charset="utf-8">', `<meta charset="utf-8">\n<script>${j === "vestidor" ? "" : arranque}globalThis.JUEGO_ARCHIVOS=${JSON.stringify({ ...propios, ...(avatar ? PIEZAS : {}) })}</script>\n${pide}`);
   t = t.replace(/<script type="module" src="[^"]+"><\/script>/, `<script type="module" src="${URL_A}${basename(salida)}"></script>`);

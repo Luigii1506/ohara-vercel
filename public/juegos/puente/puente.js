@@ -288,7 +288,7 @@ function toma(v, t) {
   if (v.phase === "sale" && v.gano !== null) { const g = guys[v.gano].root.position; return { x: g.x * 0.7, y: g.y + 0.7, z: g.z, w: 4, h: 3.2, tilt: 0.24, dist: 11, e: 5 }; }
   // Cruzando: la mía (al caer, regresa con ella a la salida); en el stream, quien va adelante.
   const own = me() >= 0 && !SOLO && v.players[me()].in ? me() : primero(v), g = guys[own], cayo = g.cae !== null, zg = cayo && v.players[own].vuelve - t > 750 ? lugar(g, g.f, g.s, a0).z : g.root.position.z, zf = v.phase === "mira" ? 0.55 : zg;
-  return { x: (v.phase === "mira" ? 0 : g.root.position.x) * 0.16, y: 0.2, z: zf - 2.5 + k * 0.3, w: muchos() ? 6.2 : 5.7, h: 5.7 - k * 0.7, tilt: 0.5 - k * 0.08, dist: 13, e: v.phase === "mira" ? 3.6 : cayo || v.players[own].f < 0 ? 5 : 7 };
+  return { x: (v.phase === "mira" ? 0 : g.root.position.x) * 0.16, y: 0.2, z: zf - 2.5 + k * 0.3, w: own === me() && !MIRA ? 4.9 : muchos() ? 6.2 : 5.7, h: own === me() && !MIRA ? 4.9 - k * 0.5 : 5.7 - k * 0.7, tilt: own === me() && !MIRA ? 0.36 : 0.5 - k * 0.08, dist: own === me() && !MIRA ? 10.5 : 13, e: v.phase === "mira" ? 3.6 : cayo || v.players[own].f < 0 ? 5 : 7 };
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano(v) {
@@ -305,12 +305,14 @@ function frameCamera(dt, v, t) {
   const goal = { yaw: 0, ...free, ...(u !== null && u >= E.muestra ? DEMOTOMA() : toma(v, t)) }, p = plano(v), e = goal.e; delete goal.e;
   if (p) { view = { ...goal, ...p }; corte = true; } else if (!view || (corte && u === null)) { view = { ...goal }; corte = false; } else { corte = false; const q = 1 - Math.exp(-(calm ? 60 : e) * dt); for (const [key, val] of Object.entries(goal)) view[key] = view[key] == null ? val : view[key] + (val - view[key]) * q; }
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : shake * shake * 0.12, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
-  camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W);
+  camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld();
+  { const yo = !ended && !MIRA && v?.phase === "play" && me() >= 0 ? guys[me()] : null; for (const g of guys) g.root.visible = !yo || g === yo || g.root.position.z < yo.root.position.z + 0.9 || g.root.position.distanceTo(camera.position) > view.dist * 0.66; } // quien viene atrás no te tapa con su sombrero
+  etiquetas(v, W);
 }
 /** Los nombres: al frente de sus pies (o debajo de su burbuja). Nunca uno encima de otro. Los de la fila de atrás, arriba de su sombrero (`sube`). */
 function etiquetas(v, W) {
   const puestos = []; tags.map((g, i) => {
-    const w = guys[i], p = w.root.position; g.hidden = !ended && p.y < -3; if (g.hidden) return null; if (ended && w.podio) { const [x, y] = project(w.arriba ? a1.set(p.x, p.y + 1.24, p.z) : a1.set(p.x, p.y, p.z + 0.4)), q = enPodio(g, x, y); return q && { g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: !w.arriba, sube: w.arriba }; }
+    const w = guys[i], p = w.root.position; g.hidden = !ended && (p.y < -3 || !w.root.visible); if (g.hidden) return null; if (ended && w.podio) { const [x, y] = project(w.arriba ? a1.set(p.x, p.y + 1.24, p.z) : a1.set(p.x, p.y, p.z + 0.4)), q = enPodio(g, x, y); return q && { g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: !w.arriba, sube: w.arriba }; }
     const [x, y] = project(w.burbuja.visible ? a1.set(p.x, p.y - 0.3, p.z) : a1.set(p.x, w.aire ? 0 : p.y, p.z + 0.36)), a = g.offsetWidth, h = g.offsetHeight, encima = !v?.players[i] || v.phase === "intro" || w.f < 0 ? atras(i) && !w.burbuja.visible : w.detras && !w.aire && !w.burbuja.visible; if (encima) { const [x2, y2] = project(a1.set(p.x, p.y + 1.16, p.z)); return { g, x: Math.min(W - a / 2 - 4, Math.max(a / 2 + ($("avance").hidden ? 4 : 66), x2)), y: y2 - h, w: a, h, sube: true }; }
     return { g, x: Math.min(W - a / 2 - 4, Math.max(a / 2 + (x < W / 2 && !$("avance").hidden ? 34 : 4), x)), y: y + 2, w: a, h };
   }).filter(Boolean).sort((a, b) => Number(Boolean(b.sube)) - Number(Boolean(a.sube)) || (a.sube ? b.y - a.y : a.y - b.y)).forEach((t) => { if (!t.podio) for (let n = 0; n < tags.length; n++) { const o = puestos.find((q) => Math.abs(q.x - t.x) < (q.w + t.w) / 2 + 4 && t.y < q.y + q.h + 4 && q.y < t.y + t.h + 4); if (!o) break; t.y = t.sube ? o.y - t.h - 5 : o.y + o.h + 5; } puestos.push(t); t.g.style.setProperty("--at", `translate(${t.x}px,${t.y}px) translateX(-50%)`); });

@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -605,13 +605,18 @@ export function RulesView({ game }: { game: GameKey }) {
                         active={settings.options.pica.meta === meta}
                         title={`${meta} puntos`}
                         hint={meta === 5 ? "Rápida: de 1 minuto y medio a 2 y medio." : meta === 7 ? "La normal: de 2 minutos a 3 y medio." : "Larga: de 3 a 6 minutos. Da tiempo de voltear el marcador."}
-                        onClick={() => void save({ options: { ...settings.options, pica: { meta } } })}
+                        onClick={() => void save({ options: { ...settings.options, pica: { ...settings.options.pica, meta } } })}
                       />
+                    ))}
+                  </Choice>
+                  <Choice label="¿Cuándo se pueden brincar los muros amarillos?" columns="grid-cols-1 sm:grid-cols-2">
+                    {[true, false].map((siempre) => (
+                      <Option key={String(siempre)} active={settings.options.pica.siempre === siempre} title={siempre ? "Siempre" : "Solo antes de que te agarren"} hint={siempre ? SIEMPRE.hint : SIEMPRE.off} onClick={() => void save({ options: { ...settings.options, pica: { ...settings.options.pica, siempre } } })} />
                     ))}
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Juegan de 2 a 8 personas en una plaza de Dressrosa, todos contra todos. <b className="font-semibold">Pica avienta muros de piedra de tres lados</b>: hay que meterse por los huecos o brincar lo bajo, y si un muro te agarra, brincarlo (si es bajo) o correrte a un hueco antes de que te tire. Quien brinca antes de tiempo se tropieza y el muro lo arrastra. También se puede empujar a los demás. Quien se cae queda fuera de esa ronda y regresa en la siguiente.
+                    Juegan de 2 a 8 personas en una plaza de Dressrosa, todos contra todos. <b className="font-semibold">Pica avienta muros de piedra de tres lados</b>: hay que meterse por los huecos o brincar lo bajo, y si un muro te agarra, correrte a un hueco{settings.options.pica.siempre ? " o brincarlo (si es bajo)" : ""} antes de que te tire. Quien brinca antes de tiempo se tropieza y el muro lo arrastra. También se puede empujar a los demás. Quien se cae queda fuera de esa ronda y regresa en la siguiente.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos a quien quede al último, 2 al que sigue y 1 al otro</b>; el último lugar no gana nada. Los muros son los mismos para todos y cada vez van más rápido; a los 36 segundos Pica se enoja y al minuto ya no deja huecos, así que ninguna ronda se hace eterna. <b className="font-semibold text-st-text">Para comentar:</b> cada muro se asoma con su forma antes de salir (verde en el piso = hueco, naranja = se brinca); y al final se dice quién tiró a más gente.
@@ -987,7 +992,7 @@ function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: 
   );
 }
 
-/** Una forma de fregar a los demás en juegos que no la traían (dueño 2026-12-28). Viene apagada, menos en La subida de Katakuri. */
+/** Una forma de fregar a los demás en juegos que no la traían (dueño 2026-12-28). Viene apagada, menos en La subida de Katakuri y Los muros de Pica. */
 function MaldadCard({ game, settings, save }: { game: MaldadGame; settings: ChestSettings; save: Save }) {
   const on = settings.options.maldad[game];
   const set = (value: boolean) => void save({ options: { ...settings.options, maldad: { ...settings.options.maldad, [game]: value } } });

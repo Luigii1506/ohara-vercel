@@ -914,7 +914,7 @@ const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
 };
 /**
  * Maldad (dueño 2026-12-28): una forma de fregar a los demás en juegos que no la traían, para que haya qué narrar. Viene APAGADA y, apagada, el juego
- * es exactamente el de siempre (menos «La subida de Katakuri»: ahí agarrar es parte del juego y viene PRENDIDO). Se prende por juego (Reglas) o solo en una mesa; a la sala le llega como `options.maldad` y lo que hace está en las reglas de
+ * es exactamente el de siempre. Vienen PRENDIDAS en «La subida de Katakuri» (agarrar es parte del juego) y en «Los muros de Pica» (dueño 2026-12-31). Se prende por juego (Reglas) o solo en una mesa; a la sala le llega como `options.maldad` y lo que hace está en las reglas de
  * cada juego. El malo no gana puntos por ser malo.
  */
 export const MALDADES = {
@@ -923,8 +923,11 @@ export const MALDADES = {
   kaido: { name: "La piedra", hint: "Un botón para aventarle una piedra a Kaido: se despierta y quien iba caminando sale volando, también quien la aventó. Una cada 8 segundos por persona.", en: { name: "The rock", hint: "A button to throw a rock at Kaido: he wakes up and anyone walking goes flying, the thrower included. One every 8 seconds per player." } },
   libro: { name: "Empujón", hint: "Un botón para empujar: sirve para sacar a alguien del hoyo justo cuando cae la página.", en: { name: "Shove", hint: "A button to push: knock someone out of the hole just as the page falls." } },
   katakuri: { name: "Agarrar", hint: "Un botón para agarrar a quien tienes enfrente: lo detienes, lo arrastras y al soltarlo lo jalas para atrás. Quien está agarrado se zafa picándole a Brincar.", en: { name: "Grab", hint: "A button to grab whoever is in front of you: hold them, drag them and yank them back when you let go. Mash Jump to break free." } },
+  pica: { name: "Tomatazos", hint: "Quien ya se cayó le avienta tomates a los que siguen: toca la plaza y cae ahí un segundo después. Si le da a alguien, lo tumba medio segundo. Se ve venir y se puede esquivar.", en: { name: "Tomatoes", hint: "Whoever already fell off throws tomatoes at the players still standing: tap the plaza and it lands there a second later. A hit knocks them down for half a second. You can see it coming and dodge it." } },
 } as const satisfies Partial<Record<GameKey, { name: string; hint: string; en: { name: string; hint: string } }>>;
 export type MaldadGame = keyof typeof MALDADES;
+/** Las que vienen prendidas mientras el dueño no diga otra cosa. */
+const MALDAD_ON: readonly GameKey[] = ["katakuri", "pica"];
 export const hasMaldad = (game: GameKey): game is MaldadGame => game in MALDADES;
 /** Los 1 contra 1 («Duelo en el Coliseo», «Duelo de espadas», «¡Devuélvela!», «Las manotas de Robin», «Boxeo pirata»): a cuántas rondas o puntos es el duelo. */
 export type DuelOptions = { gana: 1 | 2 | 3 };
@@ -1034,8 +1037,18 @@ export const ESCONDE = {
   en: { name: "Whoever is out hides the bad dessert", hint: "Whoever just got out picks the next bad dessert, and can point at one: truth or lie.", off: "The bad dessert is always random." },
 };
 export const hasEsconde = (game: GameKey): game is "bigmom" => game === "bigmom";
-/** «Los muros de Pica»: con cuántos puntos se gana (`METAS` en pica-reglas.js). */
-export type PicaOptions = { meta: 5 | 7 | 10 };
+/**
+ * «Los muros de Pica»: con cuántos puntos se gana (`METAS` en pica-reglas.js) y si los muros bajos (los amarillos) se pueden brincar siempre, también cuando ya te
+ * vienen empujando (dueño 2026-12-31; `SIEMPRE`).
+ */
+export type PicaOptions = { meta: 5 | 7 | 10; siempre: boolean };
+export const SIEMPRE = {
+  name: "Los muros amarillos se brincan siempre",
+  hint: "Aunque uno ya te venga empujando, brincas y lo libras.",
+  off: "Hay que brincarlos antes de que te agarren: si ya te vienen empujando, brincar no te salva.",
+  en: { name: "Yellow walls can always be jumped", hint: "Even if one is already pushing you, you can jump over it.", off: "You have to jump before they catch you: once they're pushing you, jumping won't save you." },
+};
+export const hasSiempre = (game: GameKey): game is "pica" => game === "pica";
 export const PICA_POINTS = [5, 7, 10] as const;
 const picaPoints = (value: unknown) => PICA_POINTS.find((n) => n === value);
 /** «Duelo de patadas»: con cuántos puntos se gana (`METAS` en patadas-reglas.js) y si en el teléfono va acostado. */
@@ -1190,7 +1203,7 @@ export function readOptions(raw: unknown): GameOptions {
   const maldad = (r.maldad ?? {}) as Record<string, unknown>;
   return {
     levels,
-    maldad: { puente: maldad.puente === true, mueca: maldad.mueca === true, kaido: maldad.kaido === true, libro: maldad.libro === true, katakuri: maldad.katakuri !== false },
+    maldad: { puente: maldad.puente === true, mueca: maldad.mueca === true, kaido: maldad.kaido === true, libro: maldad.libro === true, katakuri: maldad.katakuri !== false, pica: maldad.pica !== false },
     kamikaze: {
       dice: readKamikaze("dice", kamikaze.dice),
       domino: readKamikaze("domino", kamikaze.domino),
@@ -1236,7 +1249,7 @@ export function readOptions(raw: unknown): GameOptions {
     buggy: { meta: buggyCuts(buggy.meta) ?? 7 },
     jaula: { meta: jaulaPoints(jaula.meta) ?? 9 },
     sumo: { meta: sumoPoints(sumo.meta) ?? 7 },
-    pica: { meta: picaPoints(pica.meta) ?? 7 },
+    pica: { meta: picaPoints(pica.meta) ?? 7, siempre: pica.siempre !== false },
     bigmom: { fiestas: parties(bigmom.fiestas) ?? 0, esconde: bigmom.esconde !== false },
     hielo: { rondas: iceRounds(hielo.rondas) ?? 3, pisos: iceFloors(hielo.pisos) ?? 3 },
     impel: { rondas: impelRounds(impel.rondas) ?? 5 },
@@ -1286,6 +1299,7 @@ export type MesaOwn = {
   quietos?: boolean;
   fiestas?: BigmomOptions["fiestas"];
   esconde?: boolean;
+  siempre?: boolean;
   /** null = según la dificultad de esa mesa. */
   publico?: boolean | null;
   mapa?: DressrosaOptions["mapa"];
@@ -1430,6 +1444,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     lado: hasLado(game) && typeof r.lado === "boolean" ? r.lado : undefined,
     fiestas: game === "bigmom" ? parties(r.fiestas) : undefined,
     esconde: hasEsconde(game) && typeof r.esconde === "boolean" ? r.esconde : undefined,
+    siempre: hasSiempre(game) && typeof r.siempre === "boolean" ? r.siempre : undefined,
     quietos: hasQuietos(game) && typeof r.quietos === "boolean" ? r.quietos : undefined,
     publico: hasPublico(game) && (typeof r.publico === "boolean" || r.publico === null) ? r.publico : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
@@ -1459,7 +1474,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     jaula: { meta: (game === "jaula" && jaulaPoints(own.meta)) || options.jaula.meta },
     sumo: { meta: (game === "sumo" && sumoPoints(own.meta)) || options.sumo.meta },
     bigmom: game === "bigmom" ? { fiestas: own.fiestas ?? options.bigmom.fiestas, esconde: own.esconde ?? options.bigmom.esconde } : options.bigmom,
-    pica: { meta: (game === "pica" && picaPoints(own.meta)) || options.pica.meta },
+    pica: game === "pica" ? { meta: picaPoints(own.meta) ?? options.pica.meta, siempre: own.siempre ?? options.pica.siempre } : options.pica,
     hielo: game === "hielo" ? { rondas: iceRounds(own.rondas) ?? options.hielo.rondas, pisos: iceFloors(own.pisos) ?? options.hielo.pisos } : options.hielo,
     impel: { rondas: (game === "impel" && impelRounds(own.rondas)) || options.impel.rondas },
     katakuri: { rondas: (game === "katakuri" && climbRounds(own.rondas)) || options.katakuri.rondas },
@@ -1589,7 +1604,8 @@ const roleHash = (game: GameKey, options: GameOptions, role: DemoRole) => {
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
   (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "sogeking" ? `&${new URLSearchParams(Object.entries(options.sogeking).map(([k, v]) => [k, String(v)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
-  (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : game === "katakuri" ? "&mal=0" : "") : "") +
+  (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : MALDAD_ON.includes(game) ? "&mal=0" : "") : "") +
+  (hasSiempre(game) && !options[game].siempre ? "&siempre=0" : "") +
   (hasLado(game) && options[game].lado ? "&lado=1" : "") +
   (role && isBossGame(game) ? roleHash(game, options, role) : "");
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */

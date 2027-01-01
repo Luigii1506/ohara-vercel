@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { ESCONDE, GAMES, MALDADES, MAX_BERRIES, PUBLICO, QUIETOS, TREN_MODES, berryLabels, countsOf, hasEsconde, hasKamikaze, hasLado, hasMaldad, hasPublico, hasQuietos, isTableGame, isTeamGame, kamikazeSeconds, ladoText, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { ESCONDE, GAMES, MALDADES, MAX_BERRIES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, berryLabels, countsOf, hasEsconde, hasKamikaze, hasLado, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, isTeamGame, kamikazeSeconds, ladoText, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +63,7 @@ export function MesaRules({ game, size, level, own, rules, free, extra, instant,
           {hasLado(game) ? <Switch label={ladoText(game).name} hint={options[game].lado ? ladoText(game).hint : ladoText(game).off} checked={options[game].lado} onChange={(lado) => set({ lado })} /> : null}
           {hasQuietos(game) ? <Switch label={QUIETOS.name} hint={options[game].quietos ? QUIETOS.hint : QUIETOS.off} checked={options[game].quietos} onChange={(quietos) => set({ quietos })} /> : null}
           {hasEsconde(game) ? <Switch label={ESCONDE.name} hint={options[game].esconde ? ESCONDE.hint : ESCONDE.off} checked={options[game].esconde} onChange={(esconde) => set({ esconde })} /> : null}
+          {hasSiempre(game) ? <Switch label={SIEMPRE.name} hint={options[game].siempre ? SIEMPRE.hint : SIEMPRE.off} checked={options[game].siempre} onChange={(siempre) => set({ siempre })} /> : null}
           {hasPublico(game) ? <Switch label={PUBLICO.name} hint={publicoOn(options) ? PUBLICO.hint : PUBLICO.off} checked={publicoOn(options)} onChange={(on) => set({ publico: publicoTo(options, on) })} /> : null}
           {isTableGame(game) ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => set({ auto })} /> : null}
         </div>

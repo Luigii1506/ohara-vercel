@@ -252,8 +252,8 @@ Dueño 2026-12-31: el título «Cartas» no servía; ahí va un banner que le di
 
 - **4 pasos con su botón**: crea tu cuenta (Google, la ventanita del login) → baja Palmstreet → vincula → juega (`/juegos`). Lo hecho sale con palomita dorada
   y lo suyo (nombre, @usuario); el que toca, en dorado. Desde 1280 px los 4 a la vez; en celular y tablet, los 4 sellos y abierto el que toca.
-- **Descargar** (`lib/start/palmstreet.ts`): el link de invitación de Ohara. iPhone → App Store, Android → Play Store con el referido; en computadora, un QR. iPhone no guarda el
-  referido al instalar: por eso el código `URVaXQSs` se ve y se copia. No podemos saber si la instaló: el paso queda completo al pedir su código o vincular.
+- **Descargar** (`lib/start/palmstreet.ts`): el link de invitación de Ohara. iPhone → su página en Palmstreet (`PALMSTREET_SHOP_URL`, con su código; la App Store no guarda el
+  referido, dueño 2026-12-31) · Android → Play Store con el referido · computadora → un QR con ese mismo link. Además el código `URVaXQSs` se ve y se copia. No podemos saber si la instaló: el paso queda completo al pedir su código o vincular.
 - **Vincular** = ventana con los 3 pasos, que se hacen ahí mismo (las mismas operaciones de /perfil); al escribir «!cuenta» en el live se marca sola y da a reclamar las Berries.
 - **Se va con el scroll** (nativo, desvaneciéndose: `oh-start-leave`). Al buscar, filtrar, ordenar o cambiar de vista, `hideStart` desliza la lista hasta pasarlo: se va igual y queda
   arriba. Nunca animar su alto. Por eso la lista mide al menos lo que la pantalla (`minHeight` en `measure`). Con un link ya filtrado no sale.

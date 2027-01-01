@@ -4,6 +4,7 @@ import { rewardStatusOf, type OwnerRewardStatus } from "@/lib/berries";
 import { ensureCustomers, mergeCustomers, unifyPalmstreetNames } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
+import type { LinkStatus } from "@/lib/start/types";
 
 /**
  * Vincular la cuenta web (Google/Discord) con la de Palmstreet (dueño 2026-12-21).
@@ -280,6 +281,24 @@ export async function takenLinkOf(userId: number) {
     select: { status: true, username: true },
   });
   return last?.status === "TAKEN" ? { username: last.username } : null;
+}
+
+/** Cómo va su vinculación, sin nada más del perfil (banner de /card-list y su ventana, components/start). Solo lee. */
+export async function linkStatusOf(userId: number): Promise<LinkStatus> {
+  const customerId = await existingWebCustomerId(userId);
+  const accounts = await linkedPalmstreetOf(customerId);
+  const main = accounts.find((row) => !row.key.startsWith("ps:name:")) ?? accounts[0];
+  if (main && customerId) {
+    const claimed = await prisma.berryEntry.count({ where: { customerId, kind: "link" } });
+    return { linked: { username: main.label.replace(/^@+/, "") }, pending: null, taken: null, bonus: claimed === 0 };
+  }
+  const [pending, taken] = await Promise.all([pendingLinkOf(userId), takenLinkOf(userId)]);
+  return {
+    linked: null,
+    pending: pending ? { username: pending.username, avatarUrl: pending.avatarUrl, code: pending.code } : null,
+    taken,
+    bonus: false,
+  };
 }
 
 /** Une el cliente de la cuenta web con el de Palmstreet (se queda el de Palmstreet) y da el bono una vez. */

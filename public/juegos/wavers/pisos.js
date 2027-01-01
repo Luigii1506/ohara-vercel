@@ -27,3 +27,11 @@ export function pisos(id) {
 }
 /** Las dos rayas de la orilla: [un color, el otro]. */
 export const ORILLA = { arena: ["#ff8f6b", "#fff8ea"], nube: ["#ffc94a", "#ffffff"], tobogan: ["#ffffff", "#8fdcff"], madera: ["#7c4722", "#f4d9a6"], rio: ["#3f9f6b", "#f2ffe9"], pantano: ["#5c4a2b", "#d9c48c"], escama: ["#3fae5f", "#c9f08a"], hierro: ["#ffb52e", "#3c4a5c"], ruina: ["#b98a3a", "#fff0bf"], trueno: ["#ffd94a", "#fff8c8"], tallo: ["#d9ff8a", "#2c8a4a"], oro: ["#fff3b0", "#c9861e"] };
+/** Lo de afuera del camino (se puede cortar, pero frena). */
+export function pasto(id) {
+  const r = azar(77); return lienzo(256, 256, (x) => {
+    const [a, b, c] = { arena: ["#f4dcae", "#fff3d6", "#e2bf85"], nube: ["#eef5ff", "#ffffff", "#c2d8fb"], rio: ["#63b45b", "#8ad06d", "#3f9150"], pantano: ["#5f8a45", "#7fa957", "#456b34"] }[id] ?? ["#dfe8f5", "#ffffff", "#b8c8e2"]; x.fillStyle = a; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 46; i++) { const X = r() * 256, Y = r() * 256, w = 8 + r() * 24, h = w * (0.3 + r() * 0.3); x.fillStyle = i % 2 ? b : c; x.globalAlpha = 0.55; for (const d of [-256, 0, 256]) for (const e of [-256, 0, 256]) { x.beginPath(); x.ellipse(X + d, Y + e, w, h, 0, 0, 7); x.fill(); } } x.globalAlpha = 1;
+    if (id === "rio" || id === "pantano") { x.strokeStyle = b; x.lineWidth = 4; x.lineCap = "round"; for (let i = 0; i < 40; i++) { const X = r() * 256, Y = 14 + r() * 236; for (const s of [-5, 0, 5]) { x.beginPath(); x.moveTo(X, Y); x.lineTo(X + s, Y - 11); x.stroke(); } } }
+  });
+}

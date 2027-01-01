@@ -20,13 +20,15 @@ export const RUIDO = `float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.y
 const INK = "#1b1a33";
 export function crearKit(stage, P, raiz) {
   const { grad } = stage, toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: grad, ...o }), color = toon({ color: "#ffffff", vertexColors: true }), colorDoble = toon({ color: "#ffffff", vertexColors: true, side: THREE.DoubleSide }), tinta = (w) => { const m = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(3)};`); }; m.customProgramCacheKey = () => `kw${w}`; return m; };
-  const celdas = new Map(), CELDA = 84, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), n3 = new THREE.Matrix3(), v3 = V(), vivos = [];
+  const celdas = new Map(), CELDA = 84, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), n3 = new THREE.Matrix3(), v3 = V(), vivos = [], tintas = new Map(), linea = (w) => tintas.get(w) ?? (tintas.set(w, tinta(w)), tintas.get(w)), ve = [], apunta = (m, d) => { m.geometry.boundingSphere ?? m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; ve.push([m, b.center.x, b.center.z, d + b.radius]); };
   const matriz = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => m4.clone().compose(V(x, y, z), q4.setFromEuler(e4.set(rx, ry, rz, "YXZ")).clone(), Array.isArray(s) ? V(...s) : V(s, s, s));
   const K = {
-    P, raiz, toon, color, colorDoble, tinta, matriz, vivos,
+    P, raiz, VE: [170, 75], toon, color, colorDoble, tinta, matriz, vivos, apunta,
+    /** Lo que ya queda muy lejos de la cámara no se dibuja (los contornos, antes). */
+    cerca(x, z) { for (const [m, a, b, d] of ve) m.visible = (a - x) ** 2 + (b - z) ** 2 < d * d; },
     /** Pone una pieza (de `pinta`) en el mapa. `linea` = grueso del contorno (0 = sin). Se junta con las de alrededor. */
-    pon(g, mat, { linea = 0.05, tono = null } = {}) {
-      const p = mat.elements, key = `${Math.floor(p[12] / CELDA)},${Math.floor(p[14] / CELDA)},${linea}`; let c = celdas.get(key); if (!c) celdas.set(key, (c = { linea, piezas: [], n: 0 })); c.piezas.push({ g, mat, tono: tono ? C(tono) : null }); c.n += g.attributes.position.count;
+    pon(g, mat, { linea = 0.05, tono = null, lejos = false } = {}) {
+      const p = mat.elements, key = `${Math.floor(p[12] / CELDA)},${Math.floor(p[14] / CELDA)},${linea},${lejos}`; let c = celdas.get(key); if (!c) celdas.set(key, (c = { linea, lejos, piezas: [], n: 0 })); c.piezas.push({ g, mat, tono: tono ? C(tono) : null }); c.n += g.attributes.position.count;
     },
     /** Junto a la pista: `i` = metro, `lat` = a los lados, `y` = arriba del camino, `ry` = gira (0 = viendo hacia la pista si `ve`). */
     en(i, lat, y = 0, ry = 0, s = 1, suelo = null) { const q = P.M(Math.round(i)); return matriz(q.x - q.tz * lat, (suelo ?? q.y) + y, q.z + q.tx * lat, PI / 2 - q.a + ry, s); },
@@ -36,7 +38,7 @@ export function crearKit(stage, P, raiz) {
       for (const c of celdas.values()) {
         const pos = new Float32Array(c.n * 3), nor = new Float32Array(c.n * 3), col = new Float32Array(c.n * 3); let o = 0;
         for (const { g, mat, tono } of c.piezas) { const a = g.attributes.position, b = g.attributes.normal, d = g.attributes.color; n3.getNormalMatrix(mat); for (let i = 0; i < a.count; i++, o += 3) { v3.fromBufferAttribute(a, i).applyMatrix4(mat).toArray(pos, o); v3.fromBufferAttribute(b, i).applyMatrix3(n3).normalize().toArray(nor, o); col[o] = d.getX(i) * (tono?.r ?? 1); col[o + 1] = d.getY(i) * (tono?.g ?? 1); col[o + 2] = d.getZ(i) * (tono?.b ?? 1); } }
-        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.computeBoundingSphere(); raiz.add(new THREE.Mesh(g, color)); if (c.linea) raiz.add(new THREE.Mesh(g, tinta(c.linea)));
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, color); raiz.add(m); if (!c.lejos) apunta(m, K.VE[0]); if (c.linea) { const l = new THREE.Mesh(g, linea(c.linea)); raiz.add(l); if (!c.lejos) apunta(l, K.VE[1]); }
       } celdas.clear();
     },
     /** Algo que se mueve o que va suelto. */
@@ -50,10 +52,10 @@ export function crearKit(stage, P, raiz) {
     cinta(a, b, mat, { camino = P, si = () => true, ya = () => 0, yb = ya, cada = 12, tono = null, partes = 1, orden = 0 } = {}) {
       const N = camino.vuelta ? camino.N : camino.N - 1, PEDAZO = 70, out = [];
       for (let i0 = 0; i0 < N; i0 += PEDAZO) {
-        const i1 = Math.min(N, i0 + PEDAZO), pos = [], uv = [], nor = [], col = [], idx = [], W = partes + 1;
-        for (let i = i0; i <= i1; i++) { const q = camino.M(i), c = tono?.(q) ?? null, l0 = a(q), l1 = b(q), y0 = ya(q), y1 = yb(q), dl = l1 - l0, dy = y1 - y0, L = Math.hypot(dl, dy) || 1, nl = -dy / L, ny = dl / L, s = ny < 0 ? -1 : Math.abs(ny) < 0.05 ? (l0 > 0 ? -1 : 1) * Math.sign(nl || 1) : 1; for (let k = 0; k < W; k++) { const u = k / partes, l = mix(l0, l1, u); pos.push(q.x - q.tz * l, q.y + q.rampa + mix(y0, y1, u), q.z + q.tx * l); uv.push(u, (i * camino.paso) / cada); nor.push(-q.tz * nl * s, ny * s, q.tx * nl * s); if (c) col.push(c.r, c.g, c.b); } }
-        for (let i = i0; i < i1; i++) { const q = camino.M(i), r = camino.M(i + 1); if (!q.piso || !r.piso || Math.abs(q.rampa - r.rampa) > 0.8 || !si(q, r)) continue; for (let k = 0; k < partes; k++) { const e = (i - i0) * W + k; idx.push(e, e + 1, e + W, e + 1, e + W + 1, e + W); } }
-        if (!idx.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); if (tono) g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, mat); m.renderOrder = orden; raiz.add(m); out.push(m);
+        const i1 = Math.min(N, i0 + PEDAZO), pos = [], uv = [], nor = [], col = [], idx = [], W = partes + 1; let volteada = false;
+        for (let i = i0; i <= i1; i++) { const q = camino.M(i), c = tono?.(q) ?? null, l0 = a(q), l1 = b(q), y0 = ya(q), y1 = yb(q), dl = l1 - l0, dy = y1 - y0, L = Math.hypot(dl, dy) || 1, nl = -dy / L, ny = dl / L, s = ny < 0 ? -1 : Math.abs(ny) < 0.05 ? (l0 > 0 ? -1 : 1) * Math.sign(nl || 1) : 1; volteada = s < 0; for (let k = 0; k < W; k++) { const u = k / partes, l = mix(l0, l1, u); pos.push(q.x - q.tz * l, q.y + q.rampa + mix(y0, y1, u), q.z + q.tx * l); uv.push(u, (i * camino.paso) / cada); nor.push(-q.tz * nl * s, ny * s, q.tx * nl * s); if (c) col.push(c.r, c.g, c.b); } }
+        for (let i = i0; i < i1; i++) { const q = camino.M(i), r = camino.M(i + 1); if (!q.piso || !r.piso || Math.abs(q.rampa - r.rampa) > 0.8 || !si(q, r)) continue; for (let k = 0; k < partes; k++) { const e = (i - i0) * W + k; if (volteada) idx.push(e, e + W, e + 1, e + 1, e + W, e + W + 1); else idx.push(e, e + 1, e + W, e + 1, e + W + 1, e + W); } }
+        if (!idx.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); if (tono) g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, mat); m.renderOrder = orden; raiz.add(m); out.push(m); apunta(m, 300);
       } return out;
     },
     /** Un letrero plano pegado al piso. */
@@ -69,7 +71,7 @@ export function cielo(raiz, time, { alto, medio, bajo, nube, sombra, mucho = 0.5
     float nw(vec2 p,float r){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float x0=mod(i.x,r),x1=mod(i.x+1.,r);return mix(mix(h2(vec2(x0,i.y)),h2(vec2(x1,i.y)),f.x),mix(h2(vec2(x0,i.y+1.)),h2(vec2(x1,i.y+1.)),f.x),f.y);}
     float fw(vec2 p,float r){return nw(p,r)*.55+nw(p*2.+vec2(0.,3.),r*2.)*.3+nw(p*4.+vec2(0.,7.),r*4.)*.15;}
     void main(){vec3 e=normalize(d);float y=e.y;vec3 c=mix(b,m,smoothstep(-.02,.22,y));c=mix(c,a,smoothstep(.18,.75,y));float g=max(0.,dot(e,sd));c+=so*(smoothstep(.9965,.998,g)+pow(g,26.)*.34+pow(g,5.)*.12);
-    vec2 k=vec2(atan(e.x,-e.z)*${(20 / TAU).toFixed(5)}+20.,y*12.);k.x+=sin(t*.02)*.3;float q=fw(k,20.),r=fw(k+vec2(.18,.42),20.),l=smoothstep(${(0.62 - mucho * 0.2).toFixed(3)},${(0.69 - mucho * 0.2).toFixed(3)},q)*smoothstep(.72,.25,y)*smoothstep(-.06,.03,y);vec3 w=mix(s,n,smoothstep(-.03,.1,q-r));c=mix(c,w,l*.96);
+    vec2 k=vec2(atan(e.x,-e.z)*${(26 / TAU).toFixed(5)}+26.,y*15.);k.x+=sin(t*.02)*.3;float q=fw(k,26.),r=fw(k+vec2(.18,.42),26.),l=smoothstep(${(0.62 - mucho * 0.2).toFixed(3)},${(0.69 - mucho * 0.2).toFixed(3)},q)*smoothstep(.62,.3,y)*smoothstep(-.06,.03,y);vec3 w=mix(s,n,smoothstep(-.03,.1,q-r));c=mix(c,w,l*.96);
     ${noche ? "vec2 st=vec2(atan(e.x,-e.z)*60.,y*90.);float z=h2(floor(st));c+=vec3(1.,.96,.84)*step(.985,z)*smoothstep(.35,.1,length(fract(st)-.5))*(1.-l)*smoothstep(.08,.3,y)*(.6+.4*sin(t*2.+z*90.));" : ""}c+=rayo*vec3(.55,.62,.8)*(.35+.65*l);gl_FragColor=vec4(c,1.);${FIN}` })); o.renderOrder = -5; o.frustumCulled = false; raiz.add(o); return { o, u };
 }
 /** El mar de nubes hasta el horizonte. */

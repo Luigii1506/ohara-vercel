@@ -6,6 +6,7 @@ import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import * as audio from "./audio.js";
+import { crearEfectos } from "./efectos.js";
 import { crearBot } from "./bot.js";
 import * as R from "./manejo.js";
 import { arma, gira, PRUEBA, TAU } from "./pista.js";
@@ -23,6 +24,7 @@ const stage = crearEscena($("c")), { renderer, scene, camera, grad, brillos } = 
 // Aquí se da la vuelta completa: las nubes se repiten exactas para que no se vea la costura a la espalda.
 cielo.material.fragmentShader = cielo.material.fragmentShader.replace("float h(vec2 p){", "float h(vec2 p){p.x=mod(p.x,32.);").replace("atan(d.x,-d.z)*5.", "atan(d.x,-d.z)*5.0929582").replace("n(u*2.1)", "n(u*2.)").replace("n(u*4.3)", "n(u*4.)");
  scene.fog = new THREE.Fog("#c6e6f7", 130, 420);
+const fx = crearEfectos(scene, camera);
 let dpr = Math.min(devicePixelRatio || 1, 2), lentos = 0;
 const mide = () => { const w = innerWidth, h = innerHeight, s = renderer.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h || renderer.getPixelRatio() !== dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); } camera.aspect = w / h; };
 const toon = (o) => new THREE.MeshToonMaterial({ gradientMap: grad, ...o }), lienzo = (w, h, f) => { const c = Object.assign(document.createElement("canvas"), { width: w, height: h }); f(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
@@ -67,7 +69,7 @@ let crew, corren = [];
 function corredor(k, nombre, color, ropa) {
   const root = new THREE.Group(), cuerpo = new THREE.Group(), nave = waver(color), chan = crew.crear({ color, ropa }); chan.root.scale.setScalar(0.62); chan.root.position.set(0, 0.55, -0.12); chan.anima("stand"); cuerpo.add(nave, chan.root); root.add(cuerpo); scene.add(root);
   const llama = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.7).translate(0, -0.85, 0).rotateX(PI / 2), new THREE.MeshBasicMaterial({ map: fuego, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: "#ffb02e" })); m.position.set(s * 0.3, 0.4, -1.25); m.visible = false; cuerpo.add(m); return m; }), sombra = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2).scale(0.75, 1, 1.35), new THREE.MeshBasicMaterial({ color: "#1c2a3c", transparent: true, opacity: 0.32, depthWrite: false })); scene.add(sombra);
-  return { k, nombre, color, root, cuerpo, nave, chan, llama, sombra, w: null, bot: null, yaw: 0, lado: 0, pitch: 0, da: 0, fin: 0, vueltas: [], antes: null };
+  return { k, nombre, color, root, cuerpo, nave, chan, llama, sombra, w: null, bot: null, yaw: 0, vyaw: 0, lado: 0, pitch: 0, da: 0, fin: 0, vueltas: [], antes: null };
 }
 
 // ---------- El dedo ----------
@@ -89,12 +91,18 @@ let uTec = 0; const controla = (dt) => {
   const D = $("dedo"); D.classList.toggle("ve", Boolean(dedo) && Boolean(carrera)); if (dedo) { D.style.setProperty("--r", `${rango()}px`); D.style.setProperty("--x", `${dedo.x0}px`); D.style.setProperty("--y", `${dedo.y}px`); D.style.setProperty("--d", `${clamp(dedo.x - dedo.x0, -rango(), rango())}px`); D.className = `ve ${yo?.w?.der ? `n${yo.w.nivel}` : ""}`; }
 };
 
+// Solo en la prueba por WiFi (nunca en internet): guarda qué hizo el dedo en cada carrera, para afinar el manejo con alguien de verdad. Nada más eso: números, sin datos de nadie.
+const PRUEBA_LOCAL = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname); let cinta30 = [], tCinta = 0;
+function apunta(dt) { if (!PRUEBA_LOCAL || SOLO || !carrera || carrera.t < 0 || yo.fin || (tCinta -= dt) > 0) return; tCinta = 1 / 30; const w = yo.w, n = (v, d = 2) => Number(v.toFixed(d)); cinta30.push([n(carrera.t), n(mando.u), mando.toca ? 1 : 0, n(w.x), n(w.z), n(w.a), n(w.om), w.der, w.nivel, n(w.v), n(w.lat), w.i, w.turbo > 0 ? 1 : 0]); }
+function manda(como) { if (!PRUEBA_LOCAL || cinta30.length < 90) return; const q = JSON.stringify({ como, pref, w: innerWidth, h: innerHeight, rango: rango(), cuenta, cinta: cinta30 }); cinta30 = []; fetch("/grabacion", { method: "POST", body: q, keepalive: q.length < 60000 }).catch(() => {}); }
+addEventListener("pagehide", () => manda("salió"));
+
 // ---------- La carrera ----------
 let carrera = null, yo = null, salidaToca = null, acum = 0, ultimo = 0, camA = 0, camY = 0, fov = 70, tiembla = 0, cerca = 0; const cuenta = {};
 const grande = (t) => { const b = $("big"); b.textContent = t; b.classList.remove("ve"); void b.offsetWidth; b.classList.add("ve"); }, nota = (t, c = "#fff") => { const b = $("nota"); b.textContent = t; b.style.color = c; b.classList.remove("ve"); void b.offsetWidth; b.classList.add("ve"); }, seg = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`, vibra = (n) => { try { navigator.vibrate?.(n); } catch { /* no hay */ } };
 function empieza() {
   const v = R.NIVEL[pref.nivel] ?? 24; for (const k in cuenta) delete cuenta[k]; corren.forEach((g, i) => { const l = i === 0 ? 4 : i - 1; g.w = R.nueva(P, { atras: 5 + l * 3.4, lat: l % 2 ? 2.6 : -2.6, v: v * (g === yo ? 1 : 0.965 + i * 0.006) }); g.bot = g !== yo || SOLO ? crearBot(i * 11 + Math.floor(Math.random() * 90) + 3, 0.35 + i * 0.13) : null; g.fin = 0; g.vueltas = []; g.antes = null; g.da = 0; });
-  carrera = { t: -3.6, dice: 4, orden: [...corren] }; camA = yo.w.a; camY = yo.w.y; acum = 0; salidaToca = null; objeto = 0; $("menu").hidden = true; $("hud").hidden = false; $("tech").hidden = false; $("recto").hidden = pref.modo !== "experto" || !matchMedia("(pointer: coarse)").matches; for (const c of cajas) c.vuelve = 0;
+  carrera = { t: -3.6, dice: 4, orden: [...corren] }; camA = yo.w.a; camY = yo.w.y; acum = 0; salidaToca = null; objeto = 0; cinta30 = []; $("menu").hidden = true; $("hud").hidden = false; $("tech").hidden = false; $("recto").hidden = pref.modo !== "experto" || !matchMedia("(pointer: coarse)").matches; for (const c of cajas) c.vuelve = 0;
 }
 function paso(dt) {
   const c = carrera; c.t += dt; if (c.t < 0) return;
@@ -106,45 +114,53 @@ function paso(dt) {
   for (const g of corren) { const n = Math.floor(g.w.recorre / P.largo); if (n > g.vueltas.length && !g.fin) { g.vueltas.push(c.t); if (n >= VUELTAS) { g.fin = c.t; if (g === yo) termina(); } else if (g === yo) { grande("¡Última!"); audio.listo(); } } }
   c.orden = [...corren].sort((a, b) => (a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.w.recorre + P.M(0).x * 0 - a.w.recorre));
 }
-function termina() { grande("¡Meta!"); audio.meta(); $("recto").hidden = true; setTimeout(() => resultado(), 2300); }
+function termina() { manda("terminó"); grande("¡Meta!"); audio.meta(); $("recto").hidden = true; setTimeout(() => resultado(), 2300); }
 function resultado() {
   const t = yo.vueltas.map((x, i) => x - (yo.vueltas[i - 1] ?? 0)), mejor = Math.min(...t), n = cuenta; let rec = Infinity; const llave = `ohara-wavers-mejor-${pref.nivel}`; try { rec = Number(localStorage.getItem(llave)) || Infinity; if (mejor < rec && !SOLO) localStorage.setItem(llave, String(mejor)); } catch { /* sin guardar */ }
   $("titulo").textContent = `Llegaste en ${carrera.orden.indexOf(yo) + 1}.º`; $("sub").textContent = mejor < rec ? "¡Es tu mejor vuelta con esta velocidad!" : `Tu mejor vuelta con esta velocidad: ${seg(rec)}`; $("res").hidden = true; $("como").hidden = true; $("cifras").hidden = false;
   $("cifras").innerHTML = [["Mejor vuelta", seg(mejor)], ["Total", seg(yo.fin)], ["Turbos", (n.t1 ?? 0) + (n.t2 ?? 0) + (n.t3 ?? 0)], ["Derrapes", n.der ?? 0], ["Golpes", n.choca ?? 0], ["Caídas", n.cae ?? 0]].map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join(""); $("va").textContent = "Otra vez"; $("menu").hidden = false; $("hud").hidden = true; $("tech").hidden = true;
 }
 const CHISPA = ["#dfe9f3", "#4fd2ff", "#ff9a2e", "#c66bff"], NOMBRE = { 1: ["¡Turbo!", "#7fe0ff"], 2: ["¡Súper turbo!", "#ffb35c"], 3: ["¡Ultra turbo!", "#dba0ff"], 4: ["¡Dial de aire!", "#ffe98a"], 5: ["¡Buen brinco!", "#fff"], 6: ["¡Chorro!", "#ffb35c"], 7: ["¡Rebufo!", "#c9f2ff"], 8: ["¡Salida perfecta!", "#ffe98a"] };
-function avisos(g) { const w = g.w, mio = g === yo; for (const [q, n] of w.pasa) { if (!mio) continue; if (q === "turbo") { audio.turbo(n); nota(...NOMBRE[n]); cuenta[`t${n}`] = (cuenta[`t${n}`] ?? 0) + 1; vibra(n > 1 ? 28 : 16); } else if (q === "chispa") { audio.chispa(n); vibra(9); brillos(g.root.position, 14, [CHISPA[n], "#fff"], { up: 3, spread: 5, size: 0.3, life: 0.45 }); } else if (q === "derrapa") { audio.brinca(); cuenta.der = (cuenta.der ?? 0) + 1; } else if (q === "choca") { if (n > 0.28) { audio.choca(); cuenta.choca = (cuenta.choca ?? 0) + 1; tiembla = 0.28; vibra(30); } } else if (q === "cae") { audio.cae(); cuenta.cae = (cuenta.cae ?? 0) + 1; } else if (q === "planea" || q === "salta") audio.brinca(); } w.pasa = []; }
+function avisos(g) { const w = g.w, mio = g === yo; for (const [q, n] of w.pasa) { if (!mio) continue; if (q === "turbo") { audio.turbo(n); fx.aro(g.root, CHISPA[n] ?? "#ffe98a", 4.2, 0.42); nota(...NOMBRE[n]); cuenta[`t${n}`] = (cuenta[`t${n}`] ?? 0) + 1; vibra(n > 1 ? 28 : 16); } else if (q === "chispa") { audio.chispa(n); vibra(9); fx.aro(g.root, CHISPA[n], 2.3, 0.34); for (let i = 0; i < 16; i++) chispea(g, CHISPA[n], i % 2 ? 1 : -1, 1.7); } else if (q === "derrapa") { audio.brinca(); cuenta.der = (cuenta.der ?? 0) + 1; } else if (q === "choca") { if (n > 0.28) { audio.choca(); cuenta.choca = (cuenta.choca ?? 0) + 1; tiembla = 0.28; vibra(30); } } else if (q === "cae") { audio.cae(); cuenta.cae = (cuenta.cae ?? 0) + 1; } else if (q === "planea" || q === "salta") audio.brinca(); } w.pasa = []; }
 
 // ---------- Dibujar ----------
 const ang = (a, b, k) => a + gira(b - a) * k;
 function dibuja(g, k, dt, t) {
   const w = g.w, b = g.antes ?? w, x = mix(b.x, w.x, k), z = mix(b.z, w.z, k), y = mix(b.y, w.y, k), a = ang(b.a, w.a, k), e = (r) => 1 - Math.exp(-dt * r), salto = w.hop > 0 ? Math.sin((w.hop / 0.22) * PI) * 0.34 : 0, flota = Math.sin(t * 5 + g.k * 2) * 0.035;
   if (Math.hypot(b.x - w.x, b.z - w.z) > 5) { g.root.position.set(w.x, w.y, w.z); } else g.root.position.set(x, y + salto + flota, z); if (w.saca > 0) g.root.position.y += 1.5 + Math.max(0, w.saca - 0.5) * 3.2; g.root.rotation.y = PI / 2 - a;
-  const abre = w.der ? w.der * (0.36 + 0.3 * clamp(w.giro * w.der, -0.5, 1)) : w.giro * 0.13; g.yaw += (abre - g.yaw) * e(w.der ? 11 : 8); g.lado += (w.giro * 0.2 + w.der * 0.16 - g.lado) * e(9); const c = P.M(w.i), d = P.M(w.i + 4), cuesta = w.aire ? clamp(w.vy / w.v, -0.4, 0.5) * 0.8 : Math.atan2(d.y + d.rampa - c.y - c.rampa, 4 * P.paso); g.pitch += (-cuesta - (w.turbo > 0 ? 0.09 : 0) - g.pitch) * e(8);
+  // El cuerpo se ladea más que el camino (20° abierto, 42° cerrado) y llega con un rebotito: eso es lo que se ve como derrape; la cámara casi no se entera.
+  const cierra = w.der ? clamp((Math.abs(w.om) - 0.25) / 0.65) : 0, abre = w.der ? w.der * (0.34 + 0.4 * cierra) : w.om * 0.3; for (let q = Math.min(dt, 0.05); q > 0; q -= 0.008) { const h = Math.min(q, 0.008); g.vyaw += ((abre - g.yaw) * (w.der ? 150 : 95) - g.vyaw * (w.der ? 17 : 15)) * h; g.yaw += g.vyaw * h; } g.lado += (w.om * 0.16 + w.der * 0.07 - g.lado) * e(9); const c = P.M(w.i), d = P.M(w.i + 4), cuesta = w.aire ? clamp(w.vy / w.v, -0.4, 0.5) * 0.8 : Math.atan2(d.y + d.rampa - c.y - c.rampa, 4 * P.paso); g.pitch += (-cuesta - (w.turbo > 0 ? 0.09 : 0) - g.pitch) * e(8);
   g.cuerpo.rotation.set(g.pitch, -g.yaw, g.lado, "YXZ"); if (w.cae > 0) g.cuerpo.rotation.x += (R.CAIDA - w.cae) * 2.2; g.chan.update(dt); for (const s of [[1, "L"], [-1, "R"]]) { turn(g.chan, `upper${s[1]}`, X, -1.05); turn(g.chan, `upper${s[1]}`, Y, s[0] * -0.25); } turn(g.chan, "spine", Z, -g.lado * 0.6); turn(g.chan, "head", Y, -w.giro * 0.35); turn(g.chan, "spine", X, 0.13 + (w.turbo > 0 ? 0.12 : 0));
   const f = w.turbo > 0; g.llama.forEach((m, i) => { m.visible = f || w.v > 4; m.scale.set(f ? 1.25 : 0.55, 1, (f ? 1.25 : 0.42) * (0.85 + 0.3 * Math.sin(t * 43 + i * 2))); m.material.color.set(f ? ["#ffb02e", "#4fd2ff", "#ff9a2e", "#c66bff"][w.turboN > 3 ? 0 : w.turboN] : "#ffffff"); m.material.opacity = f ? 0.95 : 0.4; });
-  if (w.der && !w.aire && w.v > 6 && !calm) { g.da += dt; while (g.da > 0.024) { g.da -= 0.024; const s = Math.random() < 0.5 ? -1 : 1, at = V(s * 0.55, 0.15, -1).applyAxisAngle(Y, g.root.rotation.y - g.yaw).add(g.root.position); if (g === yo || Math.random() < 0.35) brillos(at, w.nivel ? 2 : 1, w.nivel ? [CHISPA[w.nivel], "#fff"] : ["#f4f8fc"], w.nivel ? { up: 2.6, spread: 3.4, size: 0.26, life: 0.34, grav: 7 } : { up: 0.7, spread: 0.9, size: 0.5, life: 0.4, grav: -0.4 }); } }
+  if (w.der && !w.aire && w.v > 6 && !calm) { g.da += dt; while (g.da > 0.016) { g.da -= 0.016; g.ds = -(g.ds ?? 1); if (g !== yo && Math.random() > 0.4) continue; if (w.nivel) { chispea(g, CHISPA[w.nivel], g.ds, 1); if (g === yo) chispea(g, CHISPA[w.nivel], -g.ds, 1); } if (!w.nivel || Math.random() < 0.3) fx.humo(llanta(g, g.ds), V(Math.cos(w.a) * w.v * 0.86, 0.9, Math.sin(w.a) * w.v * 0.86), 0.8); } }
   const sy = P.alto(x, z, w.i); g.sombra.visible = c.piso && !w.cae && !w.saca; g.sombra.position.set(x, sy + 0.06, z); g.sombra.rotation.y = g.root.rotation.y - g.yaw; g.sombra.scale.setScalar(clamp(1 - (y - sy) * 0.07, 0.4, 1)); g.sombra.material.opacity = 0.32;
 }
+/** De dónde sale el humo: la esquina de atrás, del lado `s`. */
+const llanta = (g, s) => V(s * 0.62, 0.16, -0.95).applyAxisAngle(Y, g.root.rotation.y - g.yaw).add(g.root.position);
+function chispea(g, color, s, f) {
+  const w = g.w, r = Math.random, fuera = s * (2.5 + r() * 5.5) * f, v = V(fuera, (1.6 + r() * 3.4) * f, -1 - r() * 3).applyAxisAngle(Y, g.root.rotation.y - g.yaw), lleva = V(Math.cos(w.a) * w.v * 0.94, 0, Math.sin(w.a) * w.v * 0.94);
+  fx.raya(llanta(g, s), v.add(lleva), r() < 0.3 ? "#ffffff" : color, 0.1 + r() * 0.07, 0.24, 0.1, lleva);
+}
 /** Atrás y arriba, como el original: la waver queda a ~62 % de alto y el horizonte a ~39 %. En el turbo se abre la vista. */
-let cayo = 0;
+let cayo = 0, corre = 0;
 function camara(k, dt) {
-  const w = yo.w, p = yo.root.position, e = (r) => 1 - Math.exp(-dt * r), alto = innerWidth < innerHeight, mira = w.a - w.der * 0.1; camA = ang(camA, mira, e(w.der ? 5.2 : 6.5)); cayo += ((w.cae > 0 ? 1 : 0) - cayo) * e(w.cae > 0 ? 7 : 12); if (!w.cae) camY += (w.y + (w.saca > 0 ? 1 : 0) - camY) * e(w.aire ? 5 : 11);
+  const w = yo.w, p = yo.root.position, e = (r) => 1 - Math.exp(-dt * r), alto = innerWidth < innerHeight, mira = w.a; camA = ang(camA, mira, e(10)); corre += (w.om * 0.95 - corre) * e(5); cayo += ((w.cae > 0 ? 1 : 0) - cayo) * e(w.cae > 0 ? 7 : 12); if (!w.cae) camY += (w.y + (w.saca > 0 ? 1 : 0) - camY) * e(w.aire ? 5 : 11);
   const D = (alto ? 8.3 : 6.7) + (w.turbo > 0 ? 0.5 : 0), A = alto ? 3.9 : 3.05; fov += ((alto ? 75 : 57) + (w.turbo > 0 && !calm ? 9 : 0) + clamp(w.v / w.tope) * 2 - fov) * e(w.turbo > 0 ? 7 : 3); camera.fov = fov; tiembla = Math.max(0, tiembla - dt); const q = tiembla * 0.5, c = Math.cos(camA), s = Math.sin(camA);
   camera.position.set(p.x - c * D + (Math.random() - 0.5) * q, camY + A + (Math.random() - 0.5) * q, p.z - s * D + (Math.random() - 0.5) * q);
+  camera.position.x -= s * corre; camera.position.z += c * corre; // la cámara se va poquito para adentro de la curva: tú quedas del lado de afuera, como en el original
   // Al caerte, la cámara se asoma por la orilla para que se vea la caída.
   if (cayo > 0.01) { const m = P.M(w.i), g = Math.sign(w.lat) || 1; camera.position.x -= m.tz * g * 6 * cayo; camera.position.z += m.tx * g * 6 * cayo; camera.position.y += 3 * cayo; }
-  const l = 9 * (1 - cayo); camera.lookAt(p.x + c * l, (camY + (alto ? 0.75 : 0.55)) * (1 - cayo) + p.y * cayo, p.z + s * l); camera.updateProjectionMatrix(); cielo.position.copy(camera.position);
+  const l = 9 * (1 - cayo); camera.lookAt(p.x + c * l - s * corre * (1 - cayo), (camY + (alto ? 0.75 : 0.55)) * (1 - cayo) + p.y * cayo, p.z + s * l + c * corre * (1 - cayo)); camera.updateProjectionMatrix(); cielo.position.copy(camera.position);
 }
 function hud() {
   const w = yo.w, n = carrera.orden.indexOf(yo) + 1, set = (id, h) => { const e = $(id); if (e.dataset.v !== h) { e.dataset.v = h; e.innerHTML = h; } }; set("lugar", `${n}<small>.º</small>`); set("vuelta", `Vuelta ${clamp(yo.vueltas.length + 1, 1, VUELTAS)}/${VUELTAS}`); $("tiempo").textContent = seg(Math.max(0, yo.fin || carrera.t)); const T = $("tengo"); T.classList.toggle("hay", w.dial > 0); T.classList.toggle("rueda", w.ruleta > 0); T.firstChild.style.visibility = w.dial || w.ruleta > 0 ? "visible" : "hidden";
 }
 let cuadros = 0, desde = 0;
 function cuadro(ms) {
-  requestAnimationFrame(cuadro); const real = (ms - ultimo) / 1000, dt = Math.min(0.05, real); ultimo = ms; if (!crew || document.hidden) return; lentos = clamp(lentos + (real > 0.024 ? 1 : -0.5), 0, 90); if (lentos >= 90 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); lentos = 0; } mide(); controla(dt);
+  requestAnimationFrame(cuadro); const real = (ms - ultimo) / 1000, dt = Math.min(0.05, real); ultimo = ms; if (!crew || document.hidden) return; lentos = clamp(lentos + (real > 0.024 ? 1 : -0.5), 0, 90); if (lentos >= 90 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); lentos = 0; } mide(); controla(dt); apunta(dt);
   cuadros++; if (ms - desde > 1000) { if (H.has("fps")) { $("fps").hidden = false; $("fps").textContent = `${Math.round((cuadros * 1000) / (ms - desde))} cuadros · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)} mil triángulos · ×${dpr}`; } cuadros = 0; desde = ms; }
   if (carrera) { acum += dt; while (acum >= R.DT) { acum -= R.DT; for (const g of corren) g.antes = { x: g.w.x, y: g.w.y, z: g.w.z, a: g.w.a }; paso(R.DT); } const d = Math.ceil(-carrera.t); if (d !== carrera.dice && d <= 3 && carrera.dice > 0) { carrera.dice = d; if (d > 0) { grande(String(d)); audio.pip(); } else { grande("¡Ya!"); audio.pip(1); } } for (const g of corren) avisos(g); hud(); const w = yo.w; audio.sigue(w.v / w.tope, w.der && !w.aire, w.aire, $("menu").hidden); }
-  const t = ms / 1000, k = acum / R.DT; for (const g of corren) if (g.w) dibuja(g, k, dt, t); for (const c of cajas) { c.g.visible = !carrera || carrera.t >= c.vuelve; c.g.rotation.set(t * 0.9, t * 1.3, 0); } if (yo?.w) camara(k, dt); stage.pintar(dt);
+  const t = ms / 1000, k = acum / R.DT; for (const g of corren) if (g.w) dibuja(g, k, dt, t); for (const c of cajas) { c.g.visible = !carrera || carrera.t >= c.vuelve; c.g.rotation.set(t * 0.9, t * 1.3, 0); } if (yo?.w) camara(k, dt); fx.mueve(dt); stage.pintar(dt);
 }
 $("va").addEventListener("click", empieza); $("mudo").addEventListener("click", () => { const m = $("mudo").classList.toggle("off"); audio.callar(m); });
 (async () => {

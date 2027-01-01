@@ -37,7 +37,8 @@ export function GameTurnProvider({ children }: { children: ReactNode }) {
   const mine = away ? (me?.sala?.table ?? null) : null;
   // La sala privada del admin no le avisa a él mismo hasta que ya se juega.
   const table = mine && (mine.playing || mine.invited !== "host") ? mine : null;
-  const called = Boolean(table);
+  // Con una mesa de Berries primero tiene que aceptar la entrada, en /juegos.
+  const called = Boolean(table || (away && me?.sala?.bet));
   // «¡Te toca!» también con la pestaña en otra cosa: vibra y cambia su título.
   useEffect(() => {
     if (!called) return;
@@ -50,7 +51,7 @@ export function GameTurnProvider({ children }: { children: ReactNode }) {
   }, [called, tx]);
   const turn: Turn = {
     href: table ? gameInLive(table.href) : "/juegos",
-    label: !table ? tx("Juegos", "Games") : table.playing ? tx("Seguir", "Resume") : tx("¡Te toca!", "Your turn!"),
+    label: !called ? tx("Juegos", "Games") : table?.playing ? tx("Seguir", "Resume") : tx("¡Te toca!", "Your turn!"),
     called,
     fichas: open && !userId ? (me?.sala?.fichas ?? 0) : 0,
     open,

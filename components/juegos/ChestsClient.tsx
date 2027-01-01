@@ -115,7 +115,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
   };
 
   // «¡Te toca!» también con la pestaña en otra cosa: vibra y cambia su título.
-  const called = Boolean(tableId || sala?.soon);
+  const called = Boolean(tableId || sala?.soon || sala?.bet);
   useEffect(() => {
     if (!called) return;
     navigator.vibrate?.([200, 100, 200]);
@@ -207,7 +207,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
           <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-28 pt-2 md:px-8 md:pt-4">
             {/* Aunque esté viendo el ranking, si ya le toca no se le pasa. */}
             {quickCard}
-            {sala && (sala.table || sala.soon || sala.next) ? <SalaCard sala={sala} /> : null}
+            {sala && (sala.table || sala.bet || sala.soon || sala.next) ? <SalaCard sala={sala} onChange={refresh} /> : null}
             <RankingView me={who?.name ?? null} />
           </main>
         ) : (
@@ -236,7 +236,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
                     )}
                   </div>
                   {quickCard}
-                  {sala && !(invited && invite.room && !sala.table && !sala.soon) ? <SalaCard sala={sala} /> : null}
+                  {sala && !(invited && invite.room && !sala.table && !sala.soon) ? <SalaCard sala={sala} onChange={refresh} /> : null}
                   {fichas ? <Fichas mine={{ fichas, expiresAt: mine?.fichas === fichas ? mine.expiresAt : null }} /> : null}
                 </>
               )}

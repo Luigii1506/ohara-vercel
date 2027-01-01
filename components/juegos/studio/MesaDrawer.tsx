@@ -108,7 +108,7 @@ export function MesaDrawer({ target, sala, onTarget, onPerson, onClose }: { targ
 }
 
 const stateOf = (p: SpotPerson, spot: Spot): [string, string] =>
-  p.ready ? ["Listo", "text-st-ok-ink"] : p.host ? ["Entras al empezar", "text-st-ok-ink"] : p.away ? ["Se salió", "text-st-warn-ink"] : p.inside ? [spot.kind === "next" ? "Adentro" : "Entrando…", "text-st-ok-ink"] : ["No ha llegado", "text-st-subtle"];
+  p.ready ? ["Listo", "text-st-ok-ink"] : p.host ? ["Entras al empezar", "text-st-ok-ink"] : p.away ? ["Se salió", "text-st-warn-ink"] : p.inside ? p.bet === false ? ["Falta que acepte", "text-st-warn-ink"] : [spot.kind === "next" ? "Adentro" : "Entrando…", "text-st-ok-ink"] : ["No ha llegado", "text-st-subtle"];
 
 function Seats({ spot, sala, onAdd, onPerson }: { spot: Spot; sala: SalaState; onAdd: () => void; onPerson: (id: number) => void }) {
   const { busy, act } = sala;

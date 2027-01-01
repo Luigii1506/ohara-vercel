@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Hourglass, Loader2, Play, Volume2, Zap } from "lucide-react";
+import Link from "next/link";
+import { Check, Coins, Hourglass, Loader2, Play, Volume2, Zap } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { TurnAlert } from "@/components/juegos/TurnAlert";
 import { useSonidoListo } from "@/components/juegos/envivo/sonido";
 import { Button } from "@/components/oh";
 import { btnInk } from "@/components/shop/kit";
+import { ask } from "@/components/juegos/useSala";
 import type { MySala } from "@/lib/chests/sala";
 import { GAMES, isTableGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
@@ -14,9 +16,9 @@ import { cn } from "@/lib/utils";
 const box = "flex flex-col gap-4 rounded-oh-card border p-5 shadow-oh-card md:p-6";
 
 /** Lo suyo en la sala, en una frase: le toca, qué mesa le toca, su lugar en la fila o qué hacer. */
-export function SalaCard({ sala }: { sala: MySala }) {
+export function SalaCard({ sala, onChange }: { sala: MySala; /** Aceptó algo: volver a preguntar. */ onChange: () => Promise<unknown> }) {
   const { tx, lang } = useI18n();
-  const { table, soon, soonInvited, next, ahead, fichas } = sala;
+  const { table, bet, soon, soonInvited, next, ahead, fichas } = sala;
   if (table)
     return (
       <section className={cn(box, "border-oh-gold bg-oh-gold-soft")} aria-live="polite">
@@ -33,6 +35,7 @@ export function SalaCard({ sala }: { sala: MySala }) {
         </a>
       </section>
     );
+  if (bet) return <BetCard key={`${bet.id}-${bet.amount}`} bet={bet} onChange={onChange} />;
   const [title, text] = soon
     ? [
         soonInvited ? tx("Ohara te invitó a jugar", "Ohara invited you to play") : tx("¡Te toca!", "Your turn!"),
@@ -61,6 +64,60 @@ export function SalaCard({ sala }: { sala: MySala }) {
       </div>
       {waiting ? <SoundAsk /> : null}
       {waiting ? <TurnAlert /> : null}
+    </section>
+  );
+}
+
+/** Le toca una mesa que se juega con Berries: dice con cuántos entra y qué pasa con ellos, y no entra hasta que acepta. Se cobran al empezar, no aquí. */
+function BetCard({ bet, onChange }: { bet: NonNullable<MySala["bet"]>; onChange: () => Promise<unknown> }) {
+  const { tx, lang, locale } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const money = (n: number) => `${n.toLocaleString(locale)} ฿`;
+  const accept = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await ask({ op: "bet", id: bet.id, amount: bet.amount });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "");
+    }
+    await onChange();
+    setBusy(false);
+  };
+  return (
+    <section className={cn(box, "border-oh-gold bg-oh-gold-soft")} aria-live="polite">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-oh-display text-3xl text-oh-heading">{tx("¡Te toca!", "Your turn!")}</h2>
+        <p className="text-[15px] text-oh-subtle">
+          «{GAMES[bet.game].name[lang]}» · {tx(`se entra con ${money(bet.amount)}`, `${money(bet.amount)} to enter`)}
+        </p>
+      </div>
+      {bet.why === "cuenta" ? (
+        <>
+          <p className="text-[15px] text-oh-ink">{tx("Esta mesa se juega con Berries, así que hay que entrar con tu cuenta de Ohara y tu Palmstreet vinculado. Si no, dile a Ohara y te guarda tu ficha para otro juego.", "This table is played with Berries, so you need your Ohara account with your Palmstreet linked. If not, tell Ohara and your ticket is saved for another game.")}</p>
+          <Link href="/perfil#vincular" className={cn(btnInk, "h-14 text-lg")}>
+            {tx("Ir a mi cuenta", "Go to my account")}
+          </Link>
+        </>
+      ) : bet.why === "saldo" ? (
+        <p className="text-[15px] text-oh-ink">
+          {tx(`Tienes ${money(bet.balance)} disponibles y te faltan ${money(bet.amount - bet.balance)}. Dile a Ohara: tu ficha se queda guardada para otro juego.`, `You have ${money(bet.balance)} available and need ${money(bet.amount - bet.balance)} more. Tell Ohara: your ticket is saved for another game.`)}
+        </p>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-1.5 text-[15px] text-oh-ink">
+            <li>{tx(`Entras con ${money(bet.amount)} tuyos. Tienes ${money(bet.balance)}.`, `You enter with ${money(bet.amount)} of your own. You have ${money(bet.balance)}.`)}</li>
+            <li>{tx("Al final te llevas lo que tengas enfrente: puede ser más, menos o nada.", "At the end you keep whatever’s in front of you: it can be more, less or nothing.")}</li>
+            <li>{tx("Si la partida se cancela, se te regresan completos.", "If the game is cancelled, you get them all back.")}</li>
+          </ul>
+          <Button variant="gold" className="h-14 text-base" disabled={busy} onClick={() => void accept()}>
+            {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden /> : <Coins className="mr-2 h-5 w-5 shrink-0" aria-hidden />}
+            {tx(`Soy mayor de 18 y entro con ${money(bet.amount)}`, `I’m over 18 and I’m in with ${money(bet.amount)}`)}
+          </Button>
+        </>
+      )}
+      {error ? <p className="text-sm font-medium text-oh-live">{error}</p> : null}
     </section>
   );
 }

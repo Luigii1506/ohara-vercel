@@ -28,7 +28,7 @@ import { crearPodio } from "./podio.js";
 import { PISTAS } from "./pistas.js";
 import { aplica, crearBots, foto, leDio, retoma } from "./wavers-bot.js";
 
-const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo"), AUTO = HASH.has("auto");
+const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo"), LOCAL = /^(localhost|127\.|192\.168\.)/.test(location.hostname), AUTO = HASH.has("auto") && (DEMO || LOCAL); // en una partida de verdad nadie corre solo
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
 const EN = !OBS && /(?:^|; )ohara-lang=en/.test(document.cookie), T = (es, en) => (EN ? en : es);
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; for (const e of document.querySelectorAll("[data-en-label]")) e.setAttribute("aria-label", e.dataset.enLabel); }
@@ -314,5 +314,5 @@ requestAnimationFrame(cuadro);
     await Promise.race([Promise.all([...podio.gente, ...guys.map((g) => g.chan)].map((g) => g.lista)), new Promise((f) => setTimeout(f, 6000))]); progress(92); await calienta(); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 200);
   } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
 })();
-if (DEMO || /^(localhost|127\.|192\.168\.)/.test(location.hostname)) globalThis.ohara = { get S() { return S; }, get room() { return room; }, get mio() { return mio; }, get VE() { return VE; }, get guys() { return guys; }, get mundo() { return mundo; }, get orden() { return orden; }, hora: () => now(), camera, stage, R, usa, mando, nota, set ritmo(k) { reloj(); ritmo = k; } };
+if (DEMO || LOCAL) globalThis.ohara = { get S() { return S; }, get room() { return room; }, get mio() { return mio; }, get VE() { return VE; }, get guys() { return guys; }, get mundo() { return mundo; }, get orden() { return orden; }, hora: () => now(), camera, stage, R, usa, mando, nota, set ritmo(k) { reloj(); ritmo = k; } };
 void paso;

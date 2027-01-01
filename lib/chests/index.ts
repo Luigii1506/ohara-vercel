@@ -95,6 +95,7 @@ export async function saveChestSettings(input: Record<string, unknown>) {
       jaula: { ...current.options.jaula, ...((input.options as { jaula?: object } | undefined)?.jaula ?? {}) },
       sumo: { ...current.options.sumo, ...((input.options as { sumo?: object } | undefined)?.sumo ?? {}) },
       pica: { ...current.options.pica, ...((input.options as { pica?: object } | undefined)?.pica ?? {}) },
+      bigmom: { ...current.options.bigmom, ...((input.options as { bigmom?: object } | undefined)?.bigmom ?? {}) },
       hielo: { ...current.options.hielo, ...((input.options as { hielo?: object } | undefined)?.hielo ?? {}) },
       impel: { ...current.options.impel, ...((input.options as { impel?: object } | undefined)?.impel ?? {}) },
       katakuri: { ...current.options.katakuri, ...((input.options as { katakuri?: object } | undefined)?.katakuri ?? {}) },
@@ -151,8 +152,8 @@ export async function gamesOfCustomer(customerId: number): Promise<MyGames> {
   };
 }
 
-/** El aviso del menú: cuántas fichas tiene si la sala está abierta ahorita. */
-export const pendingPlaysOf = async (customerId: number) => ((await readSala()).open ? prisma.chestPlay.count({ where: { customerId, ...goodFicha() } }) : 0);
+/** Cuántas fichas tiene, para la barra de arriba (siempre, con la sala abierta o cerrada). */
+export const fichasOf = (customerId: number) => prisma.chestPlay.count({ where: { customerId, ...goodFicha() } });
 
 /** Lo mismo para todos (se guarda en el CDN): ¿la sala está abierta?, ¿hay live?, ¿qué se juega ahorita?, ¿hay alguien invitado a una sala privada? */
 export async function gameSign() {

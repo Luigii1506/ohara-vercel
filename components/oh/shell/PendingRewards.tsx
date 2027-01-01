@@ -16,7 +16,7 @@ import type { PendingReward, PendingRewards } from "@/lib/berries/pending";
  *   · Tarjeta arriba del menú: «+55 ฿ por reclamar», qué es y si algo se pierde pronto (los lives a las 48 h).
  *   · «+55 ฿» junto a «Mi perfil».
  * Sin Palmstreet vinculado: sin punto (no puede reclamar nada); la tarjeta le invita a vincular.
- * Las fichas de los juegos NO van aquí: su número sale en el botón «Juegos», siempre a la vista (GameButton.tsx).
+ * La misma consulta trae su saldo y sus fichas: salen siempre en la barra (Wallet.tsx).
  * Una sola consulta para todos (TanStack Query): /perfil la refresca al reclamar.
  */
 

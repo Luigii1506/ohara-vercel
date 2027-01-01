@@ -477,6 +477,22 @@ export const PIEZAS = [
   { id: "pastelito_gorro", ranura: "cabeza", es: "Pastelito de tu color", en: "Cupcake in your color", tipo: "codigo", hueso: "head" },
   P("pastelito_pantalon", "piernas", "Pantalón de rayas de dulce", "Candy-striped pants", { malla: "buggy_pantalon", tono: "#fff6e6", rayas: "#ff9fc0" }),
   { id: "pastelito_mono", ranura: "cuello", es: "Moño de fiesta", en: "Party bow tie", tipo: "codigo", hueso: "chest" },
+  // El berrinche de Big Mom. Su cara con todas sus caras grandes la pinta el juego (bigmom/cara.js); esta es la de siempre.
+  { id: "pelo_bigmom", ranura: "pelo", es: "Melena rosa", en: "Pink mane", tipo: "codigo", partes: [{ id: "bigmom_pelo", hueso: "head" }] },
+  { id: "bigmom_sombrero", ranura: "cabeza", es: "Napoleón", en: "Napoleon hat", tipo: "codigo", hueso: "head" },
+  { id: "bigmom_vestido", ranura: "torso", es: "Vestido de bolas", en: "Polka-dot dress", tipo: "codigo", hueso: "chest" },
+  { id: "bigmom_capa", ranura: "abrigo", es: "Capa de emperatriz", en: "Empress cape", tipo: "codigo", hueso: "chest" },
+  { id: "bigmom_brazos", ranura: "cuello", es: "Brazos de Big Mom", en: "Big Mom's arms", tipo: "codigo", partes: [{ id: "bigmom_brazo", hueso: "upperL" }, { id: "bigmom_brazo_d", hueso: "upperR" }, { id: "bigmom_mano", hueso: "foreL" }, { id: "bigmom_mano_d", hueso: "foreR" }] },
+  P("bigmom_zapatos", "pies", "Zapatillas guindas", "Burgundy shoes", { malla: "zapatos_cafes", tono: "#b0224c" }),
+  {
+    id: "bigmom_cara", ranura: "cara", es: "Labios de Big Mom", en: "Big Mom's lips", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts, cierra) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); if (cierra) g.closePath(); }; g.lineCap = g.lineJoin = "round"; g.strokeStyle = ink;
+      for (const s of [-1, 1]) { g.lineWidth = 7; for (const [a, b, c, d] of [[0.56, 0.24, 0.72, 0.34], [0.58, 0.14, 0.76, 0.18]]) { path([[s * a, b], [s * c, d]]); g.stroke(); } path([[s * 0.28, 0.42], [s * 0.46, 0.53], [s * 0.66, 0.47]]); g.lineWidth = 8; g.stroke(); }
+      if (cara === "cat") { path([[-0.24, -0.4], [-0.1, -0.33], [0, -0.36], [0.1, -0.33], [0.24, -0.4], [0.1, -0.5], [-0.1, -0.5]], true); g.fillStyle = "#e0322f"; g.fill(); g.lineWidth = 4; g.stroke(); }
+    },
+  },
+  P("goloso_pantalon", "piernas", "Pantalón de rayas de caramelo", "Caramel-striped pants", { malla: "buggy_pantalon", tono: "#fff6e6", rayas: "#e09a3c" }),
   { id: "cocinero_gorro", ranura: "cabeza", es: "Gorro de chef", en: "Chef hat", tipo: "codigo", hueso: "head" },
   { id: "cocinero_filipina", ranura: "cuello", es: "Pañuelo de chef", en: "Chef neckerchief", tipo: "codigo", hueso: "chest" },
   { id: "cocinero_punos", ranura: "cadera", es: "Puños de color", en: "Colored cuffs", tipo: "codigo", partes: [{ id: "cocinero_puno", hueso: "foreL" }, { id: "cocinero_puno_d", hueso: "foreR" }] },
@@ -859,6 +875,9 @@ export const TRAJES = {
   crack: { es: "Equipo de Luffy", en: "Team Luffy", ropa: ["luffy_sombrero", "crack_playera", "luffy_cicatriz", "box_short", "crack_tacos"] },
   crack_payaso: { es: "Equipo de Buggy", en: "Team Buggy", ropa: ["payaso_pelo", "payaso_gorro", "buggy_nariz", "crack_rayas", "box_short", "crack_tacos"] },
   pica: { es: "Pica", en: "Pica", ropa: ["pica_pelo", "pica_casco", "pica_cara", "pica_pecho", "pica_brazos", "faja_amarilla", "pica_short", "pica_botas"] },
+  // El berrinche de Big Mom: ella, y los invitados a su fiesta (como los de Mont-d'Or, sin nada rosa: OBS lo borra).
+  bigmom: { es: "Big Mom", en: "Big Mom", ropa: ["pelo_bigmom", "bigmom_sombrero", "bigmom_cara", "bigmom_vestido", "bigmom_capa", "bigmom_brazos", "bigmom_zapatos"] },
+  goloso: { es: "Invitado de Big Mom", en: "Big Mom's guest", ropa: ["pelo_pintor", "pastelito_gorro", "buggy_camisa", "pastelito_mono", "goloso_pantalon", "zapatos_cafes"] },
   tontatta: { es: "Enanito Tontatta", en: "Tontatta dwarf", ropa: ["tonta_pelo", "tonta_gorro", "tonta_nariz", "buggy_camisa", "luffy_chaleco", "tonta_cola", "garp_cinturon", "luffy_short", "zapatos_cafes"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },

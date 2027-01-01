@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import withPWAInit from "@ducanh2912/next-pwa";
 import withBundleAnalyzer from "@next/bundle-analyzer";
 
@@ -121,6 +122,18 @@ const withPWA = withPWAInit({
       },
       // ✅ ELIMINADO: Cache de API - TanStack Query maneja esto en IndexedDB
       // El Service Worker ahora SOLO cachea assets estáticos (imágenes, fonts)
+      // Los juegos (dueño 2027-01-01: «que siempre carguen»). Lo de /a/ trae su huella en el nombre: una vez guardado, el juego abre con lo que ya tiene el teléfono.
+      {
+        urlPattern: /^https?:\/\/[^/]+\/juegos-listos\/a\/.*/i,
+        handler: "CacheFirst",
+        options: { cacheName: "juegos", expiration: { maxEntries: 160, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
+      },
+      // La página del juego SIEMPRE se pide primero (dice qué versión toca: el teléfono y la sala deben traer las mismas reglas); la guardada solo sale si no hay internet.
+      {
+        urlPattern: /^https?:\/\/[^/]+\/juegos\/[a-z]+\/index\.html/i,
+        handler: "NetworkFirst",
+        options: { cacheName: "juegos-paginas", expiration: { maxEntries: 60, maxAgeSeconds: 24 * 60 * 60 }, cacheableResponse: { statuses: [200] } },
+      },
       {
         urlPattern: /\.(?:png|jpg|jpeg|webp|svg|gif)$/i,
         handler: "CacheFirst",
@@ -147,8 +160,22 @@ const withPWA = withPWAInit({
   },
 });
 
+// Los juegos ya armados por scripts/juegos-build.mjs (compactos y con huella en el nombre). Si no están, se sirven los de public/juegos/ tal cual: también funcionan.
+const JUEGOS_LISTOS = process.env.NODE_ENV === "production" && existsSync("public/juegos-listos/listos.json");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async rewrites() {
+    return { beforeFiles: JUEGOS_LISTOS ? [{ source: "/juegos/:juego([a-z]+)/index.html", destination: "/juegos-listos/:juego/index.html" }] : [], afterFiles: [], fallback: [] };
+  },
+  async headers() {
+    return [
+      // Lleva su huella en el nombre: si cambia, es otro archivo. El teléfono lo guarda y no lo vuelve a pedir.
+      { source: "/juegos-listos/a/:archivo*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // Las portadas casi no cambian: un día sin preguntar, y una semana enseñando la guardada mientras pregunta.
+      { source: "/juegos/:juego/:portada(portada.*\\.webp)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+    ];
+  },
   // Enlaces viejos del botón "Compartir" de listas apuntaban a /shared-lists/:id
   // (ruta que nunca existió). La página real de una lista es /lists/:id.
   async redirects() {

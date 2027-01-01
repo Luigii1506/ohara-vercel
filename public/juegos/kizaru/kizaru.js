@@ -15,10 +15,12 @@ import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar, pegado, volar } from "../motor/golpe.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { ayudaRaton, crearAtras, enPantalla } from "../motor/atras.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { estilo as estiloMalo } from "../motor/maldad.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { alto, crearMundo, GRANDE } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -98,12 +100,12 @@ function arma(n) {
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, clase = "") { const b = $("big"); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.className = clase; b.style.fontSize = ""; if (b.scrollWidth > b.clientWidth) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * b.clientWidth * 0.95) / b.scrollWidth}px`; b.style.setProperty("--t", `${secs}s`); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
-const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
+const box = V(), project = (p) => enPantalla(camera, box.copy(p));
 const techoAlto = () => (innerWidth >= innerHeight || $("marca").hidden || document.documentElement.classList.contains("cine") ? ($("jefe").hidden ? (u !== null ? entra.libre.top : 8) : $("jefe").getBoundingClientRect().bottom) : $("marca").getBoundingClientRect().bottom);
 function pop(text, at, clase = "", c = null) { const [x, y] = project(at); if (x < -40 || x > innerWidth + 40 || y < -40 || y > innerHeight + 40) return; const p = el("div", { className: `pop ${clase}`, textContent: text }); $("pops").append(p); const w = p.offsetWidth / 2 + 6; p.style.setProperty("--x", `${Math.min(innerWidth - w, Math.max(w, x))}px`); p.style.setProperty("--y", `${Math.max(techoAlto() + 34, y)}px`); if (c) p.style.setProperty("--c", c); p.addEventListener("animationend", () => p.remove()); while ($("pops").children.length > 14) $("pops").firstChild.remove(); }
 const globos = new Map(); let pedidos = []; const globo = (key, text, at, clase = "") => pedidos.push({ key: key + text, text, at: at.clone(), clase });
 function pintaGlobos() {
-  const usados = new Set(); for (const { key, text, at, clase } of pedidos) { let g = globos.get(key); if (!g) { g = el("div", { className: `globo ${clase}` }, el("span", { textContent: text })); $("globos").append(g); globos.set(key, g); } usados.add(key); const [x0, y] = project(at), w = g.offsetWidth / 2 + 5, tope = techoAlto() + g.offsetHeight + 4, x = y < tope ? x0 + (x0 < innerWidth * 0.56 ? 1 : -1) * (w + 26 + innerWidth * 0.03) : x0; g.style.setProperty("--at", `translate(${Math.min(innerWidth - w, Math.max(w, x))}px,${Math.max(tope, y)}px) translate(-50%,-100%)`); } // si arriba no cabe, a un lado de su cabeza
+  const usados = new Set(); for (const { key, text, at, clase } of pedidos) { let g = globos.get(key); if (!g) { g = el("div", { className: `globo ${clase}` }, el("span", { textContent: text })); $("globos").append(g); globos.set(key, g); } usados.add(key); const [x0, y] = project(at); g.hidden = x0 < -9000; const w = g.offsetWidth / 2 + 5, tope = techoAlto() + g.offsetHeight + 4, x = y < tope ? x0 + (x0 < innerWidth * 0.56 ? 1 : -1) * (w + 26 + innerWidth * 0.03) : x0; g.style.setProperty("--at", `translate(${Math.min(innerWidth - w, Math.max(w, x))}px,${Math.max(tope, y)}px) translate(-50%,-100%)`); } // si arriba no cabe, a un lado de su cabeza
   for (const [k, g] of globos) if (!usados.has(k)) { g.remove(); globos.delete(k); } pedidos = [];
 }
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
@@ -215,7 +217,7 @@ function juega(v, t) {
     if (porTirar.length) { if (R.dispone(v, t, me())) { const f = porTirar.shift(), k = R.bala(v, me(), f.k); miraMandada = f; if (++tiros > 3) $("cargas").classList.add("sabe"); manda({ q: ++qn, t: Math.round(t), f: [f[0], f[1]], ...(tres() ? { k: f.k } : {}), ...(k === 2 ? { v: veo(v, t, f[0], f[1], me()) } : {}) }); return; } const n = porTirar.length; porTirar = porTirar.filter(espera); if (porTirar.length < n) { falla = ms; audio.efecto("click"); } }
     if (a && ms - mandado > 90 && Math.hypot(a[0] - miraMandada[0], a[1] - miraMandada[1]) > 0.15) { miraMandada = a; manda({ q: ++qn, a, ...(tres() ? { k: miTipo() } : {}) }); } return;
   }
-  if (pegaYa) { if (R.puede(v, p, t)) { pegaYa = 0; return manda({ q: ++qn, t: Math.round(t), d: rumboD, g: 1 }); } if (ms - pegaYa > 260) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda({ q: ++qn, t: Math.round(t), d: rumboD });
+  rumbea(); if (pegaYa) { if (R.puede(v, p, t)) { pegaYa = 0; return manda({ q: ++qn, t: Math.round(t), d: rumboD, g: 1 }); } if (ms - pegaYa > 260) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda({ q: ++qn, t: Math.round(t), d: rumboD });
 }
 /** Con los tres rayos: el que traigo escogido (1 normal · 2 rápido · 3 grande) y el orden de los botones. Al cambiar se le dice a la sala, para que los demás vean la luz de mi dedo. */
 let miBala = 1; const FILA = [2, 1, 3], miTipo = () => (tres() ? miBala : modo());
@@ -243,22 +245,24 @@ let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), 
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended && !soyK(), cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
 function controles() {
   const juegan = me() >= 0 && propio() >= 0 && !ended && u === null, corro = juegan && !soyK(); $("pad").hidden = !corro; $("palanca").hidden = !corro || (!tactil && !palo.puesta); $("teclas").hidden = !corro || tactil; $("cargas").hidden = !juegan || !soyK() || tres(); $("balas").hidden = !juegan || !soyK() || !tres(); /* con los tres rayos, sus botones: cuántos quedan ya sale arriba y así el camino se ve más grande */ // Kizaru: cómo se juega va en su cajita de luces, nunca en dos letreros
-  $("cargas").querySelector("small").textContent = tactil ? T("Arrastra para apuntar, suelta para disparar", "Drag to aim, release to fire") : T("Mueve el ratón para apuntar, clic para disparar", "Move the mouse to aim, click to fire"); if (!tactil) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> barrida", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> slide"); if (corro && !palo.puesta) palo.reposo();
+  $("cargas").querySelector("small").textContent = tactil ? T("Arrastra para apuntar, suelta para disparar", "Drag to aim, release to fire") : T("Mueve el ratón para apuntar, clic para disparar", "Move the mouse to aim, click to fire"); if (!tactil) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> barrida", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> slide") + ayudaRaton(T, "es barrida", "slides"); if (corro && !palo.puesta) palo.reposo();
 }
-/** Hacia dónde apunta el dedo o las teclas. */
+/** Hacia dónde apunta el dedo o las teclas, visto desde la cámara. */
 function rumbea() {
-  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : R.rumbo(palo.dx, palo.dy); return; }
-  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? R.rumbo(x, y) : -1;
+  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : R.rumbo(...atras.mundo(palo.dx, palo.dy)); return; }
+  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? R.rumbo(...atras.mundo(x, y)) : -1;
 }
 const golpea = (on) => { $("pega").classList.toggle("on", on); if (on) pegaYa = performance.now(); };
 /** Ya no hay dedos en la pantalla: el botón no puede seguir apretado. */
-function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); dedos.clear(); if (apunto && !apunto.raton) apunto = null; }
+function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); dedos.clear(); atras.sinDedos(); if (apunto && !apunto.raton) apunto = null; }
 /** Cada dedo apunta y tira al soltarse: con dos pulgares no se pierde ninguno. Se ve la mira del último. */
 const dedos = new Map(), suelta = () => { firme(); const f = blancoMio(); if (f) { f.desde = performance.now(); f.k = miTipo(); f.sigue = porTirar.length > 0; porTirar = [...porTirar.slice(-1), f]; } };
+/** Quien corre lo ve desde atrás y arriba de su personaje, siempre hacia la meta (motor/atras.js). */
+const atras = crearAtras({ camera, sirve: () => me() >= 0 && !ended && !soyK() && !$("pad").hidden, golpe: golpea, base: -PI / 2, sube: [-0.3, 0.6] });
 addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse" && e.button === 2 && soyK() && tres()) return escoge(FILA[(FILA.indexOf(miBala) + 1) % 3]); if (e.target.closest?.("#mute,a,#panel,#load,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); } window.focus();
+  if (atras.atrapado()) return; if (e.pointerType === "mouse" && e.button === 2 && soyK() && tres()) return escoge(FILA[(FILA.indexOf(miBala) + 1) % 3]); if (e.target.closest?.("#mute,a,#panel,#load,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); } window.focus();
   if (soyK()) { if (ended) return; const raton = e.pointerType === "mouse", ms = performance.now(); if (e.isPrimary) dedos.clear(); apunto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId, desde: ms, movio: 0, raton, huella: [{ t: ms, x: e.clientX, y: e.clientY }] }; if (raton) suelta(); else dedos.set(e.pointerId, apunto); return; }
-  if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
+  if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return void (atras.abajo(e) || palo.abajo(e)); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
 }, { passive: false });
 addEventListener("pointermove", (e) => { if (!soyK()) return; if (e.pointerType === "mouse") { apunto = { ...(apunto ?? { desde: 0, movio: 1 }), x: e.clientX, y: e.clientY, id: e.pointerId, raton: true }; return; } const a = dedos.get(e.pointerId); if (!a) return; a.x = e.clientX; a.y = e.clientY; const ms = performance.now(); a.huella.push({ t: ms, x: a.x, y: a.y }); if (a.huella.length > 24) a.huella.shift(); if (!a.movio && Math.hypot(a.x - a.x0, a.y - a.y0) > 14) a.movio = ms; }, { passive: true });
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (deDedo.delete(e.pointerId)) golpea(false); const a = dedos.get(e.pointerId); if (!a) return; dedos.delete(e.pointerId); const otro = apunto; apunto = a; if (type === "pointerup") suelta(); apunto = otro === a ? [...dedos.values()].at(-1) ?? null : otro; });
@@ -374,9 +378,9 @@ const ajena = (v, t, j, cual, k) => { const m = R.miraDe(v, j), b = R.bala(v, j)
 /** Lo de su propia pantalla: la mano que apunta y la mira. */
 let tironMano = 0; const haciaM = V(0, 0, 0);
 function miMano(v, t, dt) {
-  const va = enMano() && Boolean(v) && v.phase === "play" && !paused(); mundo.mano.visible = va; if (!va) { if (!OBS || !v || v.phase !== "play" || v.corte || (!v.balas && !v.tiros.length)) return void (mundo.mira.visible = mundo.mira2.visible = false); return jefes().forEach((j, k) => ajena(v, t, j, k ? mundo.mira2 : mundo.mira, 0.55)); } // en OBS se ve hacia dónde apunta cada uno
+  const va = enMano() && Boolean(v) && v.phase === "play" && !paused(); mundo.mano.visible = va; document.body.classList.toggle("apunta", va && Boolean(apunto?.raton)); /* con ratón el aro ES el puntero: la flecha se veía hasta 27 px arriba de donde caía la luz */ if (!va) { if (!OBS || !v || v.phase !== "play" || v.corte || (!v.balas && !v.tiros.length)) return void (mundo.mira.visible = mundo.mira2.visible = false); return jefes().forEach((j, k) => ajena(v, t, j, k ? mundo.mira2 : mundo.mira, 0.55)); } // en OBS se ve hacia dónde apunta cada uno
   const otro = jefes().find((j) => j !== me()); if (otro === undefined || v.corte || !v.balas) mundo.mira2.visible = false; else ajena(v, t, otro, mundo.mira2, 0.3); // la del otro Kizaru, tenue: para no tirarle los dos al mismo
-  const a = blancoMio(), yo = me(), mia = R.miraDe(v, yo), puede = R.dispone(v, t, yo), at = a ?? [mia.x, mia.z], b = R.bala(v, yo, miTipo()), m0 = puede ? tono(v, at[0], at[1], t, yo, b) : 2; pintaBalas(v); mundo.ponMira(at[0], at[1], m0, a || !tactil ? (puede ? 1 : 0.6) : 0.35, mundo.mira, R.alcance(b));
+  const a = blancoMio(), yo = me(), mia = R.miraDe(v, yo), puede = R.dispone(v, t, yo), at = a ?? [mia.x, mia.z], b = R.bala(v, yo, miTipo()), m0 = puede ? tono(v, at[0], at[1], t, yo, b) : 2; pintaBalas(v); mundo.ponMira(at[0], at[1], m0, a || !tactil ? (puede ? 1 : apunto?.raton ? 0.85 : 0.6) : 0.35, mundo.mira, R.alcance(b));
   haciaM.x += (at[0] - haciaM.x) * Math.min(1, dt * 18); haciaM.z += (at[1] - haciaM.z) * Math.min(1, dt * 18); tironMano = Math.max(0, tironMano - dt * 5); const w = v.tiros.findLast((q) => (q.i ?? yo) === yo); if (w && al(`tiron${w.id}`, t - w.a, 0)) tironMano = 1; const alta = innerHeight / innerWidth > 1.2, d = 6.2, m = vidrio(alta ? 0.62 : 0.4, alta ? -0.74 : -0.8, d); mundo.mano.position.copy(m); CAM.set(haciaM.x, 0.4, haciaM.z).project(camera); const q = vidrio(CAM.x, CAM.y, d).clone().sub(m).normalize().addScaledVector(camera.getWorldDirection(DER), 0.75).add(m); mundo.mano.lookAt(q.x, q.y, q.z); mundo.mano.rotateY(PI); mundo.mano.rotateX(tironMano * 0.35 + (v.balas ? 0 : -0.35)); mundo.mano.translateZ(tironMano * 0.5); mundo.mano.scale.setScalar((alta ? 0.95 : 1.15) * (Math.tan((camera.fov * PI) / 360) / 0.59)); mundo.mano.updateMatrixWorld();
 }
 
@@ -388,6 +392,8 @@ const aLos = () => (jefes().length > 1 ? R.SEPARA : 0); // con dos, lo que se ab
 function deTodos(v, t) { // OBS y quien solo mira: del que va más atrás hasta Kizaru
   const A = mundo.A; if (!v) return { p: [0, 5.2, mundo.B + 9], l: [0, 2, -4], pts: [[-A * 0.9, 0, mundo.B - 0.6], [A * 0.9, 0, mundo.B - 0.6], [0, alto(0) + 4.4, mundo.ZK]], e: 4 }; let z1 = -4; guys.forEach((g, i) => { const p = v?.players[i]; if (!p || R.ausente(p, t)) return; z1 = Math.max(z1, g.root.position.z); }); const o = R.borde(v, t); z1 = Math.min(mundo.B, z1 + (o < mundo.B ? clamp(o - z1 + 0.7, 1.1, 2.4) : 1.1)); const k = ancha(); return { p: [0, mix(16, 13, k), z1 + mix(9, 8, k)], l: [0, 0, mix(-6, -5, k) + z1 * 0.2], pts: [[-A - 0.3, 0, z1], [A + 0.3, 0, z1], [-A - 0.3, 0, -mundo.B], [A + 0.3, 0, -mundo.B], ...caja3(0, alto(0), alto(0) + 4, mundo.ZK, 1.7 + aLos())], e: 2.4 };
 }
+/** Cuánto baja el marcador en un teléfono parado (0–0.2): con mucha gente la cámara levanta la vista para que el almirante salga debajo y no atrás. */
+const bajoMarca = () => ($("marca").hidden ? 0 : clamp(($("marca").getBoundingClientRect().bottom - 90) / innerHeight, 0, 0.2));
 function toma(v, t) {
   const k = ancha(), B = mundo.B, A = mundo.A; fueraDeMi = false;
   if (ended) { const n = room.seats.length, w = n > 7 ? 4.5 : n > 5 ? 3.8 : n > 3 ? 3.4 : 3; return { p: [0, 3.4, 17], l: [0, 1.8, 3], pts: caja3(0, -0.1, n > 3 ? 4.7 : 3.6, 3, w), e: 9 }; }
@@ -397,8 +403,9 @@ function toma(v, t) {
   const larga = clamp((innerHeight / innerWidth - 1.45) / 0.45), alta = mix(20, 31, larga); if (esK(yo)) return { p: [0, mix(alta, 12.5, k), mundo.ZK - mix(mix(15, 11, larga), 13, k)], l: [0, 0, mix(mix(-3, -1, larga), -2, k)], pts: [[-A - 0.2, 0, -B - 0.9], [A + 0.2, 0, -B - 0.9], [-A, 0, B], [A, 0, B], [0, 1.6, B]], e: 5 };
   const p = v?.players[yo], g = guys[yo].root.position; if (p && v.phase === "play" && (p.ve || (p.paso && t - p.paso > 1600) || (p.muere && t - p.muere > 1500))) return deTodos(v, t); // ya terminó su ronda: ve a los demás
   let x = g.x, z = g.z; if (p?.v && t < p.v.u) { const e = t - p.v.a; x = e < 950 ? p.v.x0 : p.x; z = e < 950 ? p.v.z0 : p.z; }
-  const w = mix(2.7, 5.2, k), cx = clamp(x * 0.92, -A + w * 0.72, A - w * 0.72), cz = Math.min(z, B - 0.5), o = v?.phase === "play" ? R.borde(v, t) : B, d = o < B ? clamp(o - z + 0.6, 1, 2.3) : 1; return { p: [cx * 0.86, mix(8.4, 7, k), cz + mix(7.2, 7.8, k)], l: [cx * 0.8, 0.6, cz - mix(4, 4.6, k)], pts: [[cx - w, 0, cz + d], [cx + w, 0, cz + d], [cx, 0, cz + d + mix(0.5, 0.2, k)], // con el agua cerca se ve su orilla
-    [cx * 0.25, alto(0) + 3.9, mundo.ZK]], e: 6 };
+  // Quien corre: atrás y arriba de ti, con Kizaru al fondo. Si el agua ya viene cerca, se alza para que se vea su orilla.
+  const o = v?.phase === "play" ? R.borde(v, t) : B + 9, agua = suave(1 - (o - z - 0.8) / 4), parado = innerHeight > innerWidth, tel = !parado && innerHeight < 480;
+  return { atras: { x, y: 0, z, L: (parado ? 8 : tel ? 6.6 : 7.4) + agua * 1.1, inclina: (parado ? 0.56 : 0.47) + agua * 0.14, mira: parado ? 0.3 + bajoMarca() * 0.5 : 0.22, fov: parado ? 64 : 54, sigue: p?.v ? 5 : 14 } };
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {
@@ -411,13 +418,16 @@ function frameCamera(dt, v, t, vm, tm) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (id) => !$(id).hidden && $(id).getBoundingClientRect(), pnl = shown("panel"), marca = shown("marca"), esp = shown("espera"), jef = shown("jefe"), carga = shown("cargas"), botones = shown("balas"), dicho = (v?.phase === "fin" || (u !== null && u >= E.muestra)) && shown("say"), top = Math.max(marca ? marca.bottom : 0, jef ? jef.bottom : 0, esp ? esp.bottom : 0);
   // Lo de abajo no depende de cuánto mide la cajita de los rayos: al quitarse su texto la cámara se acomodaba y le movía la puntería a Kizaru.
   const free = { top: ended ? 24 : Math.max(dicho ? dicho.bottom + 4 : 0, wide ? (jef ? jef.bottom + 2 : esp ? 60 : 10) : top ? top + 6 : 90), bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 12 : botones ? H - botones.top + 8 : carga ? H - carga.bottom + 66 : !$("pad").hidden ? 150 : 16, left: 6, right: wide && pnl ? W - pnl.left + 14 : 6 };
-  const goal = toma(vm, tm), pl = plano(), s = pl ?? goal, f = { ...free, ...(pl?.libre ?? {}) }, corte = !view || pl || goal.corte || view.fuera !== fueraDeMi; stage.encuadre({ at: LOOK, width: 1, height: 1, dist: 10 }, f); camera.clearViewOffset(); if (!view || view.fuera !== fueraDeMi) view = { p: V(...s.p), l: V(...s.l), k: 0, cx: 0, cy: 0, fuera: fueraDeMi };
+  const goal = toma(vm, tm), pl = plano(); if (goal.atras && !pl) { shake = Math.max(0, shake - dt * 3); stage.mide(); atras.pon(dt, { ...goal.atras, tiembla: Math.min(1.3, shake * shake) * 0.12 }); return void (view = null); } atras.fuera(); if (ended) atras.suelta();
+  const s = pl ?? goal, f = { ...free, ...(pl?.libre ?? {}) }, corte = !view || pl || goal.corte || view.fuera !== fueraDeMi; stage.encuadre({ at: LOOK, width: 1, height: 1, dist: 10 }, f); camera.clearViewOffset(); if (!view || view.fuera !== fueraDeMi) view = { p: V(...s.p), l: V(...s.l), k: 0, cx: 0, cy: 0, fuera: fueraDeMi };
   const q = corte ? 1 : 1 - Math.exp(-(calm ? 20 : goal.e) * dt); view.p.lerp(TMP.set(...s.p), q); view.l.lerp(TMP.set(...s.l), q); camera.position.copy(view.p); camera.lookAt(view.l); camera.updateMatrixWorld(); INV.copy(camera.matrixWorld).invert(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const a of s.pts) { TMP.set(...a).applyMatrix4(INV); const d = Math.max(0.5, -TMP.z), x = TMP.x / d, y = TMP.y / d; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const fw = Math.max(80, W - f.left - f.right), fh = Math.max(80, H - f.top - f.bottom), k = Math.min(fw / Math.max(0.01, x1 - x0), fh / Math.max(0.01, y1 - y0)), n = corte || !view.k ? 1 : 1 - Math.exp(-(calm ? 20 : goal.e + 1) * dt); view.k = view.k ? mix(view.k, k, n) : k; view.cx = mix(view.cx, (x0 + x1) / 2, n); view.cy = mix(view.cy, (y0 + y1) / 2, n); view.fx = view.fx === undefined || corte ? f.left + fw / 2 : mix(view.fx, f.left + fw / 2, n); view.fy = view.fy === undefined || corte ? f.top + fh / 2 : mix(view.fy, f.top + fh / 2, n);
   shake = Math.max(0, shake - dt * 3); const z = calm ? 0 : Math.min(1.3, shake * shake) * H * 0.012, ms = performance.now(); camera.aspect = W / H; camera.fov = (2 * Math.atan(H / 2 / view.k) * 180) / PI; camera.setViewOffset(W, H, W / 2 + view.cx * view.k - view.fx + Math.sin(ms / 13) * z, H / 2 - view.cy * view.k - view.fy + Math.sin(ms / 17) * z, W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 /** Los nombres sobre cada quien: completos, sin encimarse ni meterse detrás de los letreros. */
 const LETREROS = ["marca", "espera", "say", "jefe", "mute", "reloj"], letreros = () => LETREROS.map((id) => $(id)).filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((b) => b.width), CAM = V();
+/** Quien queda justo entre la cámara y tú se quita: con su sombrero te tapaba completo. */
+function estorban() { if (atras.lista) guys.forEach((g, i) => { if (i !== me() && !esK(i) && g.root.visible && atras.tapa(g.root.position.x, g.root.position.z, 0.75, 0.93)) g.root.visible = g.sombra.visible = g.disco.visible = false; }); }
 function etiquetas(t) {
   const W = innerWidth, H = innerHeight, puestos = [], arriba = ended ? [] : letreros().filter((b) => b.top < H * 0.4), cine = u !== null && u < E.muestra, techo = (x, w) => arriba.reduce((y, b) => (b.left < x + w / 2 + 4 && b.right > x - w / 2 - 4 ? Math.max(y, b.bottom + 4) : y), 4), lista = [];
   tags.forEach((g, i) => {
@@ -477,8 +487,8 @@ function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return; if (ensayo) practican(now());
   const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(v, t); if (v && !eco) v = cuenta(t);
   entrada(playing() ? v : null, t); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m) : null, [w, h] = mv ? [mv, m] : [v, t]; script(v, t, mv, m); const parado = paused() ? 0 : dt;
-  if (w && !paused() && !ended) { novedades(w, h, mv ? "m" : ""); gente(w, h, ms, dt, Boolean(mv)); } else if (!w && !ended) guys.forEach((g, i) => { if (esK(i)) return; const n = room.seats.length; g.root.visible = i < n; if (i >= n) return vacia(g); const q = n < 3 ? 0 : (i - n / 2) / (n - 1); g.root.position.set(q * mundo.A * 1.7, 0, mundo.B - 1.6 - (i % 2) * 1.2); g.root.rotation.set(0, 0, 0); g.anima("idle"); mueveCuerpo(g, dt); suelo(g, g.root.position); }); else if (ended || paused()) guys.forEach((g) => mueveCuerpo(g, dt));
-  frameCamera(dt, v, t, w, h); mundo.salida.visible = !ended && !enFoto(w); if (!ended) { mundo.ponAgua(w?.phase === "play" ? R.borde(w, h) : null, parado); almirantes(w, h, ms, parado, Boolean(mv)); const q = w && !enFoto(w) ? w : VACIO; if (w) { mundo.ponRefugios(q.refugios, (soyK() && !mv ? [me()] : jefes()).map((j) => R.foco(w, j)), dt, /* cada Kizaru ve solo su sombra: es donde él no da */ mv ? 0 : miSombra(v, t)); mundo.ponTiros(w.phase === "play" || mv ? q.tiros : [], h, dedo); } miMano(mv ? null : v, t, dt); } etiquetas(h); pintaGlobos();
+  if (w && !paused() && !ended) { novedades(w, h, mv ? "m" : ""); gente(w, h, ms, dt, Boolean(mv)); if (!mv) estorban(); } else if (!w && !ended) guys.forEach((g, i) => { if (esK(i)) return; const n = room.seats.length; g.root.visible = i < n; if (i >= n) return vacia(g); const q = n < 3 ? 0 : (i - n / 2) / (n - 1); g.root.position.set(q * mundo.A * 1.7, 0, mundo.B - 1.6 - (i % 2) * 1.2); g.root.rotation.set(0, 0, 0); g.anima("idle"); mueveCuerpo(g, dt); suelo(g, g.root.position); }); else if (ended || paused()) guys.forEach((g) => mueveCuerpo(g, dt));
+  frameCamera(dt, v, t, w, h); mundo.salida.visible = !ended && !enFoto(w); if (!ended) { mundo.ponAgua(w?.phase === "play" ? R.borde(w, h) : null, parado); almirantes(w, h, ms, parado, Boolean(mv)); const q = w && !enFoto(w) ? w : VACIO; if (w) { mundo.ponRefugios(q.refugios, (soyK() && !mv ? [me()] : jefes()).map((j) => R.foco(w, j)), dt, /* cada Kizaru ve solo su sombra: es donde él no da */ mv ? 0 : miSombra(v, t), (x, z) => atras.tapa(x, z, 1.1)); mundo.ponTiros(w.phase === "play" || mv ? q.tiros : [], h, dedo); } miMano(mv ? null : v, t, dt); } etiquetas(h); pintaGlobos();
   guia(v, t, ms); mundo.mueve(parado); stage.pintar(dt); vivo = true;
 }
 
@@ -507,6 +517,6 @@ function demo() {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(60); await Promise.race([Promise.all(['60px "Lilita One"', '800 16px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f))), new Promise((f) => setTimeout(f, 4000))]).catch(() => {}); progress(75);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero: pedacito, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.race([Promise.all(guys.map((g) => g.lista)), new Promise((f) => setTimeout(f, 6000))]); progress(88); await calienta(); if (DEMO) { hora(); ritmo = 1; } requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.ohara = { get room() { return room; }, get eco() { return eco; }, get base() { return base; }, get guys() { return guys; }, stage, project, R, get mundo() { return mundo; }, get view() { return view; }, set ritmo(k) { hora(); ritmo = k; } };

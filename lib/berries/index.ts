@@ -35,6 +35,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_LIVE_MESSAGES = 10;
 
 export class BerryError extends Error {}
+/** Entran al saldo pero no son ganados: una devolución, o lo que le quedó de una partida de póker (lo puso la gente, no Ohara). */
+export const NOT_EARNED = ["refund", "bet_win"];
 
 export type BerryInput = {
   amount: number;
@@ -433,7 +435,7 @@ export async function berryStatement(customerId: number, now = new Date(), take 
     }),
     prisma.berryEntry.findMany({ where: { customerId, kind: { in: ["link", "address"] } }, select: { kind: true } }),
   ]);
-  const earned = await prisma.berryEntry.aggregate({ where: { customerId, amount: { gt: 0 }, kind: { not: "refund" } }, _sum: { amount: true } });
+  const earned = await prisma.berryEntry.aggregate({ where: { customerId, amount: { gt: 0 }, kind: { notIn: NOT_EARNED } }, _sum: { amount: true } });
   return {
     balance: available._sum.amount ?? 0,
     pending: pending._sum.amount ?? 0,
@@ -509,6 +511,8 @@ export const BERRY_KIND_LABEL: Record<string, string> = {
   live: "Lives",
   live_streak: "Racha de lives",
   game: "Juegos",
+  bet: "Póker: lo que puso",
+  bet_win: "Póker: con lo que salió",
   adjust: "Ajuste tuyo",
   redeem: "Canjes",
   refund: "Canje cancelado",
@@ -567,7 +571,7 @@ export async function ownerBerryHistory(customerId: number) {
   return {
     customer,
     status,
-    earned: rows.filter((r) => r.amount > 0 && r.kind !== "refund").reduce((sum, r) => sum + r.amount, 0),
+    earned: rows.filter((r) => r.amount > 0 && !NOT_EARNED.includes(r.kind)).reduce((sum, r) => sum + r.amount, 0),
     redeemed: -rows.filter((r) => r.kind === "redeem" || r.kind === "refund").reduce((sum, r) => sum + r.amount, 0),
     byKind: Array.from(byKindMap.values()).sort((a, b) => b.amount - a.amount),
     moves: moves.reverse(),

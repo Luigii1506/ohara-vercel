@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 /**
  * «Juegos», SIEMPRE a la vista (dueño 2026-12-27: mucha gente entra por los juegos): botón dorado en la barra de escritorio y pestaña
  * dorada al centro en celular, más el de arriba. Ahí mismo sale todo lo de los juegos:
- *   · Le toca → «¡Te toca!» brillando, directo a su mesa.   · La sala está abierta → punto verde (sin cuenta, cuántas fichas tiene: con cuenta ya
+ *   · Le toca → «¡Te toca!» brillando: a /juegos, que le enseña su mesa (dueño 2027-01-01: nada de meterlo solo). Ya jugándose → «Seguir», directo a su juego.
+ *   · La sala está abierta → punto verde (sin cuenta, cuántas fichas tiene: con cuenta ya
  *     salen siempre en la barra, Wallet.tsx).
  */
 type Turn = { href: string; label: string; /** Su mesa lo espera (o ya va jugando). */ called: boolean; /** Para el globito: solo sin cuenta. */ fichas: number; open: boolean; /** Las de su cuenta; null = todavía no se sabe. */ own: number | null };
@@ -37,7 +38,8 @@ export function GameTurnProvider({ children }: { children: ReactNode }) {
   const mine = away ? (me?.sala?.table ?? null) : null;
   // La sala privada del admin no le avisa a él mismo hasta que ya se juega.
   const table = mine && (mine.playing || mine.invited !== "host") ? mine : null;
-  const called = Boolean(table);
+  // Con una mesa de Berries primero tiene que aceptar la entrada, en /juegos.
+  const called = Boolean(table || (away && me?.sala?.bet));
   // «¡Te toca!» también con la pestaña en otra cosa: vibra y cambia su título.
   useEffect(() => {
     if (!called) return;
@@ -49,8 +51,8 @@ export function GameTurnProvider({ children }: { children: ReactNode }) {
     };
   }, [called, tx]);
   const turn: Turn = {
-    href: table ? gameInLive(table.href) : "/juegos",
-    label: !table ? tx("Juegos", "Games") : table.playing ? tx("Seguir", "Resume") : tx("¡Te toca!", "Your turn!"),
+    href: table?.playing ? gameInLive(table.href) : "/juegos",
+    label: !called ? tx("Juegos", "Games") : table?.playing ? tx("Seguir", "Resume") : tx("¡Te toca!", "Your turn!"),
     called,
     fichas: open && !userId ? (me?.sala?.fichas ?? 0) : 0,
     open,

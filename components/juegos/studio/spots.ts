@@ -7,7 +7,7 @@ import type { MesaView, NextMesa, SalaBoard, Turn } from "@/lib/chests/sala";
  * Todas las mesas que se pueden acomodar, con la misma forma (dueño 2026-12-27: «una forma sencilla de mover personas de lobby en lobby»): la que
  * se está llenando, los juegos rápidos y las que siguen. Lo que se hace con la gente vive aquí para que diga lo mismo en todos lados.
  */
-export type SpotPerson = { customerId: number; name: string; avatarUrl: string | null; /** Lo puso el dueño. */ fixed: boolean; inside: boolean; /** Ya tiene el juego abierto (solo la que se llena). */ ready: boolean; away: boolean; /** Eres tú: entras al tocar «Empezar». */ host?: boolean; /** Su equipo, en los de parejas (solo la que se llena). */ team?: Team | null; /** Va contra todos los demás; null = el juego no es de esos. */ boss?: boolean | null };
+export type SpotPerson = { customerId: number; name: string; avatarUrl: string | null; /** Lo puso el dueño. */ fixed: boolean; inside: boolean; /** Ya tiene el juego abierto (solo la que se llena). */ ready: boolean; /** Póker con apuesta: ya aceptó la entrada; null = no hay que aceptar nada. */ bet?: boolean | null; away: boolean; /** Eres tú: entras al tocar «Empezar». */ host?: boolean; /** Su equipo, en los de parejas (solo la que se llena). */ team?: Team | null; /** Va contra todos los demás; null = el juego no es de esos. */ boss?: boolean | null };
 export type Spot = {
   ref: string;
   mesaId: string | null;
@@ -29,7 +29,7 @@ const ofTable = (t: MesaView): Spot => ({
   ...{ ref: t.ref, mesaId: t.mesaId, number: t.number, game: t.game, size: t.size, level: t.level, own: t.own, free: t.free, prizes: t.prizes },
   kind: t.mode === "fila" ? "now" : "quick",
   repeat: false,
-  people: t.seats.flatMap((s) => (s.customerId === null ? [] : [{ customerId: s.customerId, name: s.name, avatarUrl: s.avatarUrl, fixed: s.fixed, inside: s.inside, ready: s.ready, away: s.away, host: s.host, team: s.team, boss: s.boss }])),
+  people: t.seats.flatMap((s) => (s.customerId === null ? [] : [{ customerId: s.customerId, name: s.name, avatarUrl: s.avatarUrl, fixed: s.fixed, inside: s.inside, ready: s.ready, bet: s.bet, away: s.away, host: s.host, team: s.team, boss: s.boss }])),
 });
 const ofNext = (m: NextMesa): Spot => ({ ...m, kind: "next", free: false, people: m.people.map((p) => ({ ...p, ready: false, away: false })) });
 export const spotsOf = (board: SalaBoard | null): Spot[] => (board ? [...board.waiting.map(ofTable), ...board.next.map(ofNext)] : []);

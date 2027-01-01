@@ -15,8 +15,10 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearBots } from "./mantra-bot.js";
 import { crearMundo, MARCO } from "./mundo.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -100,6 +102,7 @@ function toco(i) {
   mia = { c: v.i, i, t }; sala.jugada(mia); navigator.vibrate?.(18); audio.efecto("toca"); guys[me()].salto(); nombres(v);
 }
 addEventListener("keydown", (e) => { const i = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code) + 1 || ["KeyA", "KeyB", "KeyC", "KeyD"].indexOf(e.code) + 1; if (i && !e.repeat) { audio.abrir(); toco(i - 1); } });
+ponTeclas(T, botones.map((b, i) => [b, String(i + 1)]));
 /** Si se fue la señal un momento, la sala igual se entera (solo cuenta la primera). */
 setInterval(() => { const v = !DEMO && mia && playing() ? room.view : null; if (v?.phase === "play" && v.i === mia.c && !v.players[me()]?.r && !paused()) sala.jugada(mia); }, 500);
 /** Pinta los cuatro botones: quietos, el que tocaste y, al final, cuál era y quién puso cuál. */
@@ -270,6 +273,6 @@ async function demo() {
     enel = c.crear({ color: COLORES[0], ropa: TRAJES.enel.ropa }); await enel.lista; enel.cara("cat"); scene.add(enel.root); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) await demo(); else estado(room); await stage.calienta(crew, [enel, ...guys], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__mantra = { get room() { return room; }, get guys() { return guys; }, stage, toco, get mundo() { return mundo; }, get enel() { return enel; }, get cartas() { return cartas; } };

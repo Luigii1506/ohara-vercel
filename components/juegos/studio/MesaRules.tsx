@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { ESCONDE, GAMES, MALDADES, MAX_BERRIES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, berryLabels, countsOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, isTeamGame, kamikazeSeconds, ladoOf, ladoText, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { ESCONDE, GAMES, MALDADES, MAX_BERRIES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, berryLabels, countsOf, entradaOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, isTeamGame, kamikazeSeconds, ladoOf, ladoText, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +64,7 @@ export function MesaRules({ game, size, level, own, rules, free, extra, lead, on
         {hasPublico(game) ? <Switch label={PUBLICO.name} hint={publicoOn(options) ? PUBLICO.hint : PUBLICO.off} checked={publicoOn(options)} onChange={(on) => set({ publico: publicoTo(options, on) })} /> : null}
         {isTableGame(game) ? <Switch label="Empieza sola" hint={options.dice.auto ? "En cuanto entren todos." : "Empieza cuando tú toques «Empezar»."} checked={options.dice.auto} onChange={(auto) => set({ auto })} /> : null}
       </div>
-      {free ? null : <BerryInputs key={`${game}-${berries.length}`} game={game} size={size} saved={berries} onSave={(next) => set({ berries: next })} />}
+      {free || entradaOf(game, options) ? null : <BerryInputs key={`${game}-${berries.length}`} game={game} size={size} saved={berries} onSave={(next) => set({ berries: next })} />}
       {children}
     </>
   );

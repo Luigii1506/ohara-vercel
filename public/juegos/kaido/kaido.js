@@ -17,8 +17,10 @@ import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearBots } from "./kaido-bot.js";
 import { crearMundo, DETRAS, TARIMA } from "./mundo.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -146,6 +148,7 @@ addEventListener("pointerdown", (e) => { if (e.target.closest?.("#mute,#sonido,a
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => release(`p${e.pointerId}`));
 const KEYS = ["Space", "ArrowUp", "KeyW"];
 addEventListener("keydown", (e) => { if (!KEYS.includes(e.code) || e.target.closest?.("#sacri,#panel")) return; e.preventDefault(); if (!e.repeat) hold(e.code); }); addEventListener("keyup", (e) => release(e.code));
+ponTeclas(T, [[boton, "Espacio", "Space"]]);
 const letGo = () => { for (const id of [...held]) release(id); }; addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 
 // ---------- La entrada ----------
@@ -357,6 +360,6 @@ function demo() {
     mio = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false })); mio.renderOrder = 3; mio.visible = false; scene.add(mio); progress(85); crew = null;
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await stage.calienta(crew, [kaido, ...dobles, ...guys], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__kaido = { get room() { return room; }, get guys() { return guys; }, stage, hold, release, get mundo() { return mundo; }, get view() { return view; }, get yo() { return yo; }, get pend() { return pend; } };

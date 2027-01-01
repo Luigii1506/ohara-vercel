@@ -14,6 +14,7 @@ import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearSigue } from "../motor/sigue.js";
 import { crearBot } from "./bot.js";
 import { ang, CHISPA, crearCorredores, deWaver, siguelo } from "./corredores.js";
@@ -332,7 +333,7 @@ requestAnimationFrame(cuadro);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero: pedacito, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     document.body.classList.toggle("ver", MIRA || (!DEMO && room.me < 0) || HASH.has("ver")); C3 = crearCorredores(stage, c, modelos, fx); dib = crearDibujos(stage, modelos, fx, (n, at) => oye(n, at)); podio = crearPodio(stage, c, modelos); await new Promise((f) => setTimeout(f, 30)); crew = c; if (DEMO) demo(); else { const q = room; room = null; estado(q); } if (!mundo) ponMundo(0, false); progress(82);
     await Promise.race([Promise.all([...podio.gente, ...guys.map((g) => g.chan)].map((g) => g.lista)), new Promise((f) => setTimeout(f, 6000))]); progress(92); await calienta(); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 200);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || LOCAL) globalThis.ohara = { get S() { return S; }, get room() { return room; }, get mio() { return mio; }, get VE() { return VE; }, get guys() { return guys; }, get mundo() { return mundo; }, get orden() { return orden; }, hora: () => now(), camera, stage, R, usa, mando, nota, set ritmo(k) { reloj(); ritmo = k; } };
 void paso;

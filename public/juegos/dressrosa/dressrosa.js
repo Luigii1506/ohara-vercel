@@ -11,6 +11,7 @@ import { AVATAR, COLORES, cargar } from "../motor/avatar.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearMira } from "../motor/mira.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearSigue } from "../motor/sigue.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
@@ -330,6 +331,6 @@ function demo() {
     progress(15); const c = await cargar(stage.grad, AVATAR); progress(45); await espera2(Promise.all(['60px "Lilita One"', '800 16px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f))), 4000).catch(() => {}); await new Promise((f) => setTimeout(f, 30)); mundo = crearMundo(stage); hazMano(); progress(65);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero: pedacito, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; mira.mide(); encuadra(); document.body.classList.toggle("obs", OBS); if (DEMO) demo(); else estado(room); if (ended && !room.view) return; const todas = [...asientos.flatMap((a) => [a.gente, a.juguete]), ...sugars]; await espera2(Promise.all(todas.map((g) => g.lista)), 8000); progress(88); mundo.objetos(LISTA.map((k, i) => ({ k, x: camera.position.x, y: camera.position.y, z: camera.position.z - 4, r: 0.4, giro: i }))); await stage.calienta(crew, todas); $("hud").hidden = false; requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost" || location.hostname === "127.0.0.1") globalThis.ohara = { get room() { return room; }, get base() { return base; }, get modo() { return modo(); }, get cosas() { return cosas; }, get objetos() { return objetos; }, get rastros() { return rastros; }, get sobre() { return sobre; }, yo, mira, pide, stage, R, get asientos() { return asientos; }, get sugars() { return sugars; }, get mundo() { return mundo; }, set ritmo(k) { hora(); ritmo = k; } };

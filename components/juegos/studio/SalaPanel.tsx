@@ -321,7 +321,9 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
             ? `Se ${min - ready === 1 ? "necesita" : "necesitan"} ${min - ready} más adentro.`
             : `${names(late)} se salió: puedes empezar o quitarlo.`
           : late.length
-            ? `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
+            ? late.every((s) => s.inside && s.bet === false)
+              ? `${names(late)} ${late.length > 1 ? "tienen" : "tiene"} que aceptar la entrada con Berries en su teléfono. Si empiezas sin ${late.length > 1 ? "ellos, conservan su ficha" : "esa persona, conserva su ficha"}.`
+              : `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
             : teams && (ready % 2 || (ready < 4 && game.table?.max === 4))
               ? game.table?.max === 4
                 ? "Si empiezas así, la computadora completa las parejas."
@@ -361,7 +363,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               ) : (
                 <span className={cn("flex shrink-0 items-center gap-1 text-xs font-medium", seat.ready || seat.host ? "text-st-ok-ink" : seat.away || seat.inside ? "text-st-warn-ink" : "text-st-subtle")}>
                   {seat.ready ? <Check className="h-4 w-4" aria-hidden /> : null}
-                  {seat.ready ? "Listo" : seat.host ? "Al empezar" : seat.away ? "Se salió" : seat.inside ? "Entrando…" : "No ha llegado"}
+                  {seat.ready ? "Listo" : seat.host ? "Al empezar" : seat.away ? "Se salió" : seat.inside ? (seat.bet === false ? "Falta que acepte" : "Entrando…") : "No ha llegado"}
                 </span>
               )}
             </SeatRow>

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1c5fb0">
 <link rel="icon" href="/favicon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="../motor/fuentes/fuentes.css">
 <style>
 :root{--ink:#12203a;--glass:#0f2a52e6;--gold:#ffc53a;--cream:#fff8ea;--red:#e2463c;--fat:"Lilita One","Arial Black",sans-serif;--arriba:var(--sat,env(safe-area-inset-top));--abajo:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
@@ -81,7 +81,8 @@ body.esperando #top{top:calc(126px + var(--arriba));left:64px;right:64px}body.ve
 @media(max-width:400px){#huecos{gap:4px}.hueco{width:46px;height:46px}.hueco:first-child{width:58px;height:58px}#lugar{font-size:52px}#datos{font-size:19px}#oro{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.hueco,#peligro,#filas .row,#corte,#brinca,#brinca:before{animation:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="../motor/arranque.js"></script>
+<script type="importmap">{"imports":{"three":"/juegos/motor/three/three.module.min.js","three/addons/":"/juegos/motor/three/addons/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>

@@ -197,7 +197,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={GAMES[game].cover} alt="" width={960} height={540} className="aspect-[16/10] w-24 shrink-0 rounded-oh-control object-cover" />
+                  <img src={GAMES[game].cover} alt="" loading="lazy" width={960} height={540} className="aspect-[16/10] w-24 shrink-0 rounded-oh-control object-cover" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-semibold leading-tight text-oh-heading">{GAMES[game].name[lang]}</span>
                     <span className="text-[13px] text-oh-subtle">{sizeText(game, tx)}</span>

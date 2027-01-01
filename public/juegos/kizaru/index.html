@@ -7,13 +7,13 @@
 <meta name="theme-color" content="#0f3a4c">
 <link rel="icon" href="/favicon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="../motor/fuentes/fuentes.css">
 <style>
 :root{--ink:#12202a;--night:#0f3a4c;--glass:#0d3242e6;--gold:#ffc53a;--oro:#d4a72c;--cream:#fff8e6;--red:#e0322f;--sat0:var(--sat,env(safe-area-inset-top));--fat:"Lilita One","Arial Black",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#0f3a4c;overscroll-behavior:none}
 body{font:700 16px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}.apunta,.apunta canvas{cursor:none}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none;padding:0}
 button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -93,7 +93,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-height:700px) and (max-aspect-ratio:1/1){#panel{padding:9px 14px 10px;gap:5px}#panel h2{font-size:23px}#lista.muchos .row{padding-block:1px}#lista.muchos .row b{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.pop,.globo>*,#pega.ya,#reloj.ya,#jefe.corran #corre{animation:none}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="../motor/arranque.js"></script>
+<script type="importmap">{"imports":{"three":"/juegos/motor/three/three.module.min.js","three/addons/":"/juegos/motor/three/addons/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>

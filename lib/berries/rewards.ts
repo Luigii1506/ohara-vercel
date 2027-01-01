@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { liveCustomerId } from "@/lib/customers";
-import { BerryError } from "./index";
+import { BerryError, NOT_EARNED } from "./index";
 import { weekStartMx } from "@/lib/tienda/ranking";
 
 /**
@@ -316,8 +316,8 @@ export async function berryWeek(now = new Date()): Promise<BerryWeek> {
   const [byKindNow, byKindPrev, peopleNow, peoplePrev] = await Promise.all([
     prisma.berryEntry.groupBy({ by: ["kind"], where: range(start, now), _sum: { amount: true } }),
     prisma.berryEntry.groupBy({ by: ["kind"], where: range(prev, start), _sum: { amount: true } }),
-    prisma.berryEntry.groupBy({ by: ["customerId"], where: { ...range(start, now), amount: { gt: 0 }, kind: { not: "refund" } } }),
-    prisma.berryEntry.groupBy({ by: ["customerId"], where: { ...range(prev, start), amount: { gt: 0 }, kind: { not: "refund" } } }),
+    prisma.berryEntry.groupBy({ by: ["customerId"], where: { ...range(start, now), amount: { gt: 0 }, kind: { notIn: NOT_EARNED } } }),
+    prisma.berryEntry.groupBy({ by: ["customerId"], where: { ...range(prev, start), amount: { gt: 0 }, kind: { notIn: NOT_EARNED } } }),
   ]);
   const sumOf = (rows: { kind: string; _sum: { amount: number | null } }[], kinds: string[]) =>
     rows.filter((row) => kinds.includes(row.kind)).reduce((total, row) => total + (row._sum.amount ?? 0), 0);
@@ -358,7 +358,7 @@ export async function berryBalances(limit = 300) {
     sumBy({ availableAt: { gt: now, lt: weekEnd } }),
     Promise.all([
       // Una devolución de canje no es un regalo: no cuenta como «dado», resta de «canjeado».
-      prisma.berryEntry.aggregate({ where: { amount: { gt: 0 }, kind: { not: "refund" } }, _sum: { amount: true } }),
+      prisma.berryEntry.aggregate({ where: { amount: { gt: 0 }, kind: { notIn: NOT_EARNED } }, _sum: { amount: true } }),
       prisma.berryEntry.aggregate({ where: { kind: { in: ["redeem", "refund"] } }, _sum: { amount: true } }),
       prisma.berryEntry.aggregate({ where: { availableAt: { gt: now } }, _sum: { amount: true } }),
       prisma.berryEntry.aggregate({ where: { availableAt: { lte: now } }, _sum: { amount: true } }),

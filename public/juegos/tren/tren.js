@@ -5,6 +5,7 @@
 // Dos formas: Clásico = la vía se elige antes de cada cruce · Libre = cambia al instante y salta. La elige el dueño en Studio.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { insiste, archivo } from "../motor/carga.js";
 import * as audio from "./tren-audio.js";
 import * as R from "./tren-reglas.js";
 import * as W from "./mundo.js";
@@ -68,7 +69,7 @@ function hud() {
 // ---------- Cargar ----------
 const gltf = new GLTFLoader(), texl = new THREE.TextureLoader(); let done = 0; const parts = 9, tick = (x) => { $("bar").firstChild.style.width = `${6 + (94 * ++done) / parts}%`; return x; };
 async function zone(name) {
-  const [g, t] = await Promise.all([gltf.loadAsync(`tren-${name}.glb`).then(tick), texl.loadAsync(`tren-${name}.webp`).then(tick)]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const [g, t] = await Promise.all([insiste(() => gltf.loadAsync(archivo(`tren-${name}.glb`))).then(tick), insiste(() => texl.loadAsync(archivo(`tren-${name}.webp`))).then(tick)]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const low = { puerto: ".045,.05,.032", selva: ".045,.055,.032", cueva: ".008,.009,.02" }[name]; // lo que quedó sin luz al hornear no sale negro
   const mat = W.curva(new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>\ndiffuseColor.rgb=max(diffuseColor.rgb,vec3(${low})*diffuse);`); }, name), out = {}; mat.color = dimU; g.scene.updateMatrixWorld(true);
   g.scene.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position, a = new Float32Array(p.count * 3), v = V(); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(a, i * 3); o.geometry.setAttribute("position", new THREE.BufferAttribute(a, 3)); o.geometry.computeBoundingSphere(); out[o.name] = { geo: o.geometry, mat }; }); return out;
@@ -358,5 +359,5 @@ addEventListener("keydown", (e) => { if (e.repeat) return; const k = e.key.toLow
 $("rep").onclick = () => { if (WATCH) return; tape = null; if (DEMO) menu(); else begin(); $("say").hidden = true; };
 if (OBS) audio.setMuted(muted); else botonera({ T, abrir: audio.unlock, efectos: (on) => audio.setMuted((muted = !on)) });
 document.addEventListener("visibilitychange", () => { last = performance.now(); document.hidden ? audio.suspend() : audio.resume(); }); addEventListener("contextmenu", (e) => e.preventDefault());
-start().catch((e) => { console.error(e); tell("done"); $("lt").textContent = e.status === 404 ? e.message : T("No cargó. Revisa tu internet y vuelve a abrir la página.", "It didn’t load. Check your internet and open the page again."); $("bar").hidden = true; $("back").hidden = !CODE; });
+start().catch((e) => { console.error(e); if (!e.status && globalThis.arranque?.otraVez()) return; tell("done"); if (!e.status) globalThis.arranque?.boton(); $("lt").textContent = e.status === 404 ? e.message : T("No cargó. Revisa tu internet y vuelve a abrir la página.", "It didn’t load. Check your internet and open the page again."); $("bar").hidden = true; $("back").hidden = !CODE; });
 if (DEMO || location.hostname === "localhost") globalThis.__tren = { setZone, get run() { return run; }, set run(v) { run = v; }, get mode() { return mode; }, set hold(v) { hold = v; }, R, W, play, push, renderer, scene, camera, get loco() { return loco; }, get chan() { return chan; }, get buggy() { return buggy; }, pools, inst };

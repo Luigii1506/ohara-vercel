@@ -1,6 +1,7 @@
 // Lo que comparten los juegos de mesa: pantalla, cielo, mar, brillitos y una cámara que siempre deja ver la acción completa.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { insiste, archivo } from "./carga.js";
 export const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -30,9 +31,10 @@ export function crearEscena(canvas) {
    * `free` = { top, bottom, left, right } en pixeles.
    */
   let dpr = Math.min(devicePixelRatio || 1, 2), slow = 0; const from = new THREE.Vector3();
+  /** El dibujo del tamaño de la pantalla (si giran el teléfono o cambia la ventana). `encuadre` ya lo hace; las cámaras que no lo usan lo llaman. */
+  const size = new THREE.Vector2(); function mide() { renderer.getSize(size); if (size.x === innerWidth && size.y === innerHeight && renderer.getPixelRatio() === dpr) return; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); }
   function encuadre({ at, width, height, tilt = 0.17, dist = 15 }, free) {
-    const W = innerWidth, H = innerHeight, w = Math.max(80, W - free.left - free.right), h = Math.max(80, H - free.top - free.bottom), size = renderer.getSize(new THREE.Vector2());
-    if (size.x !== W || size.y !== H || renderer.getPixelRatio() !== dpr) { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
+    const W = innerWidth, H = innerHeight, w = Math.max(80, W - free.left - free.right), h = Math.max(80, H - free.top - free.bottom); mide();
     const tall = Math.max(height, (width * h) / w); camera.aspect = W / H; camera.fov = (2 * Math.atan(((tall / 2 / dist) * H) / h) * 180) / Math.PI;
     camera.position.copy(from.set(at.x, at.y + Math.sin(tilt) * dist, at.z + Math.cos(tilt) * dist)); camera.lookAt(at);
     camera.setViewOffset(W, H, -((free.left - free.right) / 2), -((free.top - free.bottom) / 2), W, H);
@@ -41,7 +43,7 @@ export function crearEscena(canvas) {
   const ritmo = (dt) => { slow += dt > 0.024 ? 1 : -0.6; if (slow < 0) slow = 0; if (slow > 70 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slow = 0; } };
 
   async function escenario(name, base) { // un modelo de Blender con su luz ya pintada
-    const [g, t] = await Promise.all([new GLTFLoader().loadAsync(`${base}${name}.glb`), new THREE.TextureLoader().loadAsync(`${base}${name}.webp`)]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const [g, t] = await Promise.all([insiste(() => new GLTFLoader().loadAsync(archivo(`${base}${name}.glb`))), insiste(() => new THREE.TextureLoader().loadAsync(archivo(`${base}${name}.webp`)))]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const mat = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); g.scene.traverse((o) => o.isMesh && ((o.material = mat), (o.frustumCulled = false))); scene.add(g.scene); renderer.initTexture(t); return g.scene;
   }
   /**
@@ -57,5 +59,5 @@ export function crearEscena(canvas) {
     }, muestras = Object.values(dibujos).filter((t) => t?.isTexture).map((map) => new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })));
     try { crew.listo(renderer); if (muestras.length) scene.add(...muestras); ve(scene); renderer.render(scene, camera); } catch (e) { console.warn(e); } finally { for (const [o, v, f] of antes) { o.visible = v; o.frustumCulled = f; } for (const m of muestras) { scene.remove(m); m.material.dispose(); } }
   }
-  return { renderer, scene, camera, grad, time, brillos, encuadre, escenario, calienta, pintar(dt) { time.value += dt; ritmo(dt); moverBrillos(dt); renderer.render(scene, camera); } };
+  return { renderer, scene, camera, grad, time, brillos, encuadre, mide, escenario, calienta, pintar(dt) { time.value += dt; ritmo(dt); moverBrillos(dt); renderer.render(scene, camera); } };
 }

@@ -8,13 +8,14 @@ import { Settings2 } from "lucide-react";
 import { ChestPlays, Fichas } from "@/components/juegos/ChestPlays";
 import { GameShowcase, type AdminDemo } from "@/components/juegos/GameShowcase";
 import { Avatar, NameEntry } from "@/components/juegos/NameEntry";
-import { QuickCard, SalaCard } from "@/components/juegos/SalaCard";
+import { QuickCard, SalaCard, TableCard } from "@/components/juegos/SalaCard";
 import { followTurnHere } from "@/components/juegos/TurnAlert";
 import { GameFrame } from "@/components/juegos/envivo/GameFrame";
+import { useWarmGame } from "@/components/juegos/envivo/calienta";
 import { LivePanel } from "@/components/juegos/envivo/LivePanel";
 import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { live as ohara, useLiveChannel } from "@/components/juegos/envivo/vivo";
-import { ask, forgetMe, useLobby, useMe, useSign } from "@/components/juegos/useSala";
+import { ask, forgetMe, useLobby, useMe, useSeat, useSign } from "@/components/juegos/useSala";
 import { GuestRoomCard } from "@/components/juegos/invita/GuestRoomCard";
 import { LinkDock } from "@/components/juegos/invita/LinkShare";
 import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
@@ -27,17 +28,18 @@ import { cn } from "@/lib/utils";
 
 /**
  * /juegos = la sala (dueño 2026-12-27; oharatcg.com/jugar llega aquí). La gente entra UNA vez con su usuario de Palmstreet y se queda: oye a
- * Ohara, lee el chat y, cuando le toca, su juego se abre SOLO aquí adentro (`GameFrame`); al terminar lo cierra y sigue en la sala.
+ * Ohara, lee el chat y juega aquí adentro (`GameFrame`); al terminar lo cierra y sigue en la sala.
  *   · Tener esta página abierta es «estar adentro» (`useLobby`): solo a quien está adentro se le sienta en una mesa.
- *   · Si se sale del juego con la mesa esperando, queda el botón para volver a entrar.
+ *   · Ya en una mesa, el juego NO se abre al llegar (dueño 2027-01-01): sale `TableCard` hasta arriba, entra y sale cuando quiera, y mientras ve la página su lugar cuenta como
+ *     adentro (`useSeat`). En cuanto empieza, se le abre solo.
  *   · Un ADMIN juega todo cuando quiera (`GameShowcase`) e invita a quien quiera a su sala privada, con o sin live (`GuestRoomCard`).
- *   · El ranking es otra pestaña de ESTA página (?ver=ranking), no otra página: quien lo ve sigue adentro y su juego se le abre igual.
+ *   · El ranking es otra pestaña de ESTA página (?ver=ranking), no otra página: quien lo ve sigue adentro y, al empezar, su juego se le abre igual.
  *   · Con `?sala=<link>` llega alguien invitado a una sala privada: pone su nombre y entra, sin cuenta (`LinkRoomCard`).
- * `#vivo` = probar la voz sin live · `#ir=<juego>` = viene del control de arriba, directo a ese juego.
+ * `#vivo` = probar la voz sin live · `#ir=<juego>` = viene del control de arriba, directo a ese juego (ya se está jugando) · `#entra` = la sala lo regresó.
  */
 const POLL_MS = 15_000;
-/** Terminó una mesa y ya tiene otra: primero ve cómo quedó. */
-const PODIUM_MS = 12_000;
+/** Lo regresó la sala (le cambiaron el lugar): en cuánto tiempo se le vuelve a abrir solo. */
+const BACK_MS = 6000;
 const RankingView = dynamic(() => import("@/components/juegos/ranking/RankingView").then((m) => m.RankingView), { ssr: false, loading: () => <Skeleton className="h-96 w-full rounded-oh-card" /> });
 export type GamesTab = "jugar" | "ranking";
 
@@ -72,10 +74,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
 
   /** El juego abierto aquí adentro, y de qué mesa es (null = una prueba o una repetición). */
   const [playing, setPlaying] = useState<{ href: string; table: number | null; watching: boolean } | null>(null);
-  /** La última mesa a la que entró solo: si se sale, no se le vuelve a meter. */
-  const entered = useRef<number | null>(null);
   const go = useCallback((href: string, table: number | null = null, watching = false) => {
-    if (table) entered.current = table;
     ohara.oir();
     setPlaying({ href, table, watching });
   }, []);
@@ -83,6 +82,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
   useEffect(() => {
     const { hash, pathname, search } = window.location;
     if (hash === "#vivo") setTesting(true);
+    if (hash === "#entra") setBack(true);
     if (hash) window.history.replaceState(null, "", pathname + search);
     if (hash.startsWith("#ir=")) {
       const href = decodeURIComponent(hash.slice(4));
@@ -90,32 +90,59 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
     }
   }, [go]);
 
-  // Le toca: su juego se abre solo.
   const table = sala?.table ?? null;
   const tableId = table?.id ?? null;
-  const latest = useRef(table);
-  latest.current = table;
+  const waiting = Boolean(table && !table.playing);
+  const inside = playing !== null && playing.table === tableId;
+  const latest = useRef({ table, inside });
+  latest.current = { table, inside };
+  const open = useCallback(() => {
+    const { table, inside } = latest.current;
+    if (table && !inside) go(table.href, table.id);
+  }, [go]);
+  const base = me?.lobby?.split("/lobby/")[0];
+  // Con el juego abierto, su lugar lo cuida el juego.
+  const moved = useSeat(table && waiting && !inside && base ? { base, href: table.href, table: table.id } : null, { onStart: open, onLost: () => void update() });
+  // El de su mesa o, si todavía no le toca, el que sigue para esa persona.
+  useWarmGame(inside ? null : (table?.game ?? sala?.bet?.game ?? sala?.soon ?? sala?.next?.game ?? null));
+  /** La mesa que esta página vio esperando ("solo" = un juego de una persona, que no tiene mesa antes de empezar): al empezar se le abre, una sola vez. Si llegó ya empezada, decide esa persona. */
+  const waited = useRef<number | "solo" | null>(null);
+  const soon = Boolean(sala?.soon);
   useEffect(() => {
-    if (!tableId || tableId === entered.current || tableId === playing?.table) return;
-    const open = () => {
-      if (latest.current) go(latest.current.href, latest.current.id);
-    };
-    if (!playing || latest.current?.playing) return open();
-    const timer = window.setTimeout(open, PODIUM_MS);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- la llave del link cambia en cada pregunta; lo que importa es la mesa
-  }, [tableId, table?.playing, playing?.table, go]);
+    if (tableId === null) waited.current = soon ? "solo" : null;
+    else if (waiting) waited.current = tableId;
+    else {
+      const mine = waited.current === "solo" || waited.current === tableId;
+      waited.current = null;
+      if (mine && !moved.current) open();
+    }
+  }, [tableId, waiting, soon, open, moved]);
 
-  /** Cerró el juego. `entra` = lo mandó la sala (le cambiaron el lugar): si tiene mesa, entra otra vez solo. */
+  /** La sala lo sacó para cambiarle el lugar: si tiene mesa, vuelve a entrar solo. */
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    if (!back) return;
+    if (tableId !== null) {
+      setBack(false);
+      return open();
+    }
+    const timer = window.setTimeout(() => setBack(false), BACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [back, tableId, open]);
   const close = async (entra: boolean) => {
-    if (entra) entered.current = null;
-    await update();
+    // Salirse es al instante; si lo regresa la sala, primero se pregunta qué mesa tiene ahora.
+    if (entra) {
+      await update();
+      await new Promise((done) => window.setTimeout(done, 60)); // que la página ya traiga su llave nueva
+    }
     setPlaying(null);
+    setBack(entra);
+    if (!entra) await update();
     void queryClient.invalidateQueries({ queryKey: ["juego-mio"] });
   };
 
   // «¡Te toca!» también con la pestaña en otra cosa: vibra y cambia su título.
-  const called = Boolean(tableId || sala?.soon);
+  const called = Boolean(tableId || sala?.soon || sala?.bet);
   useEffect(() => {
     if (!called) return;
     navigator.vibrate?.([200, 100, 200]);
@@ -169,7 +196,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
         go(href, href === table?.href ? table.id : null);
       }}
     >
-      {playing ? <GameFrame key={playing.href} href={playing.href} live={onAir} watching={playing.watching} link={ownRoom && ownRoom.id === playing.table ? ownRoom.link : null} onClose={close} /> : null}
+      {playing ? <GameFrame key={playing.href} href={playing.href} live={onAir} watching={playing.watching} waiting={inside && waiting} link={ownRoom && ownRoom.id === playing.table ? ownRoom.link : null} onClose={close} /> : null}
       <ShopShell>
         <PageBand
           title={tx("Juegos", "Games")}
@@ -206,15 +233,17 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
         {tab === "ranking" ? (
           <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-28 pt-2 md:px-8 md:pt-4">
             {/* Aunque esté viendo el ranking, si ya le toca no se le pasa. */}
+            {table ? <TableCard table={table} /> : null}
             {quickCard}
-            {sala && (sala.table || sala.soon || sala.next) ? <SalaCard sala={sala} /> : null}
+              {sala && !table && (sala.bet || sala.soon || sala.next) ? <SalaCard sala={sala} onChange={refresh} /> : null}
             <RankingView me={who?.name ?? null} />
           </main>
         ) : (
           <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-28 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
+            {table ? <TableCard table={table} className="lg:col-span-2" /> : null}
             <div className="flex min-w-0 flex-col gap-6 lg:order-2">
               {admin ? <GuestRoomCard state={own} options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} onLinkSeen={setLinkSeen} /> : null}
-              {/* Llegó con el link: primero esa sala. Cuando su juego ya está listo, lo dice `SalaCard` como siempre. */}
+              {/* Llegó con el link: primero esa sala. Ya con mesa, lo dice `TableCard`. */}
               {invited && ready && invite.room ? (
                 sala?.table || sala?.soon ? null : <LinkRoomCard link={link!} room={invite.room} who={who} onChange={update} onForget={leave} onWatch={(href) => go(href, null, true)} />
               ) : invited && ready && (invite.failed || invite.room === null) ? (
@@ -236,7 +265,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
                     )}
                   </div>
                   {quickCard}
-                  {sala && !(invited && invite.room && !sala.table && !sala.soon) ? <SalaCard sala={sala} /> : null}
+                  {sala && !table && !(invited && invite.room && !sala.bet && !sala.soon) ? <SalaCard sala={sala} onChange={refresh} /> : null}
                   {fichas ? <Fichas mine={{ fichas, expiresAt: mine?.fichas === fichas ? mine.expiresAt : null }} /> : null}
                 </>
               )}

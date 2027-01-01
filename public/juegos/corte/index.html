@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0f4358">
 <link rel="icon" href="/favicon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="../motor/fuentes/fuentes.css">
 <style>
 :root{--ink:#14110f;--night:#0f4358;--glass:#0c3345e6;--gold:#ffc93c;--cream:#fff8e6;--red:#e0322f;--bien:#7be06a;--fat:"Lilita One","Arial Black",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -83,7 +83,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-height:480px){.esperando #pista{top:calc(52px + var(--sat,env(safe-area-inset-top)))!important}#espera{bottom:46px;gap:4px}#espera .premio{padding:3px 12px;font-size:13px}.row{padding:3px 10px 3px 4px;grid-template-columns:18px 26px 1fr auto;gap:6px;font-size:13px}.row img,.row span.a{width:26px;height:26px}.row small{max-width:96px;font-size:12px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:44px;padding:7px;font-size:20px}.premio img{height:40px}}
 @media(prefers-reduced-motion:reduce){#reloj.prisa,#flechas svg{animation:none}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="../motor/arranque.js"></script>
+<script type="importmap">{"imports":{"three":"/juegos/motor/three/three.module.min.js","three/addons/":"/juegos/motor/three/addons/"}}</script>
 </head>
 <body data-vista="libre">
 <canvas id="c" aria-hidden="true"></canvas>

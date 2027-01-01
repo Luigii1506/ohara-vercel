@@ -5,7 +5,7 @@
 // Palanca (o WASD / flechas) y un solo botón (Espacio): Brincar; otra vez en el aire, lanzarse.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante. Que alguien
 // cayó al mar solo se enseña cuando la sala ya lo dijo o ya pasó `SEGURO`: nadie se cae y luego «regresa».
-// Dos formas de verlo: la tuya (de cerca, en tu piso; los de arriba no se dibujan) y la general (OBS y quien ya cayó: todos los pisos separados y a la vista).
+// Dos formas de verlo: la tuya (como en Fall Guys: la cámara va atrás y arriba de ti y la giras con el ratón o con el dedo derecho; los pisos de arriba no se dibujan) y la general (OBS y quien ya cayó: todos los pisos separados y a la vista).
 import * as THREE from "three";
 import * as REGLAS from "./hielo-reglas.js";
 import * as audio from "./hielo-audio.js";
@@ -16,11 +16,13 @@ import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar } from "../motor/golpe.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { ayudaRaton, crearAtras, enPantalla } from "../motor/atras.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
 import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearMundo } from "./mundo.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
@@ -88,12 +90,12 @@ function enCasa() { const m = mundo; m.lugar.add(m.bici.g, m.camel.g, kuzan.root
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); b.classList.toggle("medio", (eco?.phase === "play" || eco?.phase === "fin") && !/^\d$/.test(text)); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.fontSize = ""; if (b.scrollWidth > b.clientWidth) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * b.clientWidth * 0.95) / b.scrollWidth}px`; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
-const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
+const box = V(), project = (p) => enPantalla(camera, box.copy(p));
 function pop(text, at, clase = "", c = null) { const [x, y] = project(at); if (x < -40 || x > innerWidth + 40 || y < -40 || y > innerHeight + 40) return; const p = el("div", { className: `pop ${clase}`, textContent: text }); $("pops").append(p); const w = p.offsetWidth / 2 + 6; p.style.setProperty("--x", `${Math.min(innerWidth - w, Math.max(w, x))}px`); p.style.setProperty("--y", `${Math.max(techoAlto() + 34, y)}px`); if (c) p.style.setProperty("--c", c); p.addEventListener("animationend", () => p.remove()); while ($("pops").children.length > 14) $("pops").firstChild.remove(); }
 /** Globos de lo que dicen: se piden en cada cuadro con `globo(...)` y el que ya nadie pide se quita. */
 const globos = new Map(); let pedidos = []; const globo = (key, text, at, clase = "") => pedidos.push({ key: key + text, text, at: at.clone(), clase });
 function pintaGlobos() {
-  const usados = new Set(); for (const { key, text, at, clase } of pedidos) { let g = globos.get(key); if (!g) { g = el("div", { className: `globo ${clase}` }, el("span", { textContent: text })); $("globos").append(g); globos.set(key, g); } usados.add(key); const [x, y] = project(at), w = g.offsetWidth / 2 + 5; g.style.setProperty("--at", `translate(${Math.min(innerWidth - w, Math.max(w, x))}px,${Math.max(techoAlto() + g.offsetHeight + 4, y)}px) translate(-50%,-100%)`); }
+  const usados = new Set(); for (const { key, text, at, clase } of pedidos) { let g = globos.get(key); if (!g) { g = el("div", { className: `globo ${clase}` }, el("span", { textContent: text })); $("globos").append(g); globos.set(key, g); } usados.add(key); const [x, y] = project(at), w = g.offsetWidth / 2 + 5; g.hidden = x < -9000; g.style.setProperty("--at", `translate(${Math.min(innerWidth - w, Math.max(w, x))}px,${Math.max(techoAlto() + g.offsetHeight + 4, y)}px) translate(-50%,-100%)`); }
   for (const [k, g] of globos) if (!usados.has(k)) { g.remove(); globos.delete(k); } pedidos = [];
 }
 const abajoDe = () => { const v = (e) => (e.hidden ? 0 : e.getBoundingClientRect().bottom), m = $("marca").getBoundingClientRect(); return innerWidth >= innerHeight || m.top > innerHeight / 2 ? v($("say")) : Math.max(v($("marca")), v($("say"))); };
@@ -112,7 +114,7 @@ function waiting() {
   const line = b.slice(0, 4).map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: "Entra a oharatcg.com\u200b/juegos" })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("El hielo que pisas se rompe y ya no regresa: gana la última persona que no se cae. Correr gasta más hielo que brincar. Toca otra vez en el aire para lanzarte. Practica mientras empieza.", "The ice you step on breaks and won't come back: last one standing wins. Running breaks more ice than jumping. Tap again in the air to dive. Practice while you wait.") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T(`El hielo que pisas se rompe y ya no regresa: gana la última persona que no se cae. Correr gasta más hielo que brincar. Toca otra vez en el aire para lanzarte.${tactil ? " Desliza del lado derecho para girar la cámara." : ""} Practica mientras empieza.`, `The ice you step on breaks and won't come back: last one standing wins. Running breaks more ice than jumping. Tap again in the air to dive.${tactil ? " Swipe on the right side to turn the camera." : ""} Practice while you wait.`) })] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const n = rank.length, list = el("div", { id: "lista", className: n > 4 ? "muchos" : "" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
@@ -180,7 +182,7 @@ function manda(t, g) { const m = { q: ++qn, t: Math.round(t), d: rumboD, ...(g ?
 /** En cada cuadro: el botón y lo que cambió. Un toque un poco antes de caer (o de pararse) se guarda y sale en cuanto se puede. */
 function juega(v, t) {
   const p = propio() >= 0 ? v?.players[me()] : null; if (!p || v.phase !== "play" || paused() || real() < v.wait || t >= v.until || !esta(p) || ended) { pegaYa = 0; return; } const ms = performance.now();
-  if (pegaYa) { const b = REGLAS.boton(v, p, t); if (b === 1 || b === 2) { pegaYa = 0; return manda(t, b); } if (b === null || ms - pegaYa > 280) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 60)) manda(t, 0);
+  rumbea(); if (pegaYa) { const b = REGLAS.boton(v, p, t); if (b === 1 || b === 2) { pegaYa = 0; return manda(t, b); } if (b === null || ms - pegaYa > 280) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 60)) manda(t, 0);
 }
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
@@ -192,18 +194,21 @@ function practica() {
 function practican(t) { const v = eco; let hubo = false; if (!v || v.phase !== "play") return false; bots.forEach((b, i) => { const d = b?.(v, t); if (d) hubo = REGLAS.move(ensayo, i, { q: ensayo.players[i].q + 1, t, ...d }, t) || hubo; }); return hubo; }
 let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), deDedo = new Set();
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
-function controles() { const va = propio() >= 0 && !ended && u === null && (!general || Boolean(ensayo)); $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> brincar (dos veces: lanzarte)", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> jump (twice: dive)"); if (va && !palo.puesta) palo.reposo(); }
-/** Hacia dónde apunta el dedo o las teclas. */
+function controles() { const va = propio() >= 0 && !ended && u === null && (!general || Boolean(ensayo)); $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> brincar (dos veces: lanzarte)", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> jump (twice: dive)") + ayudaRaton(T, "brinca", "jumps"); if (va && !palo.puesta) palo.reposo(); }
+/** Hacia dónde apunta el dedo o las teclas, visto desde la cámara. */
 function rumbea() {
-  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : REGLAS.rumbo(palo.dx, palo.dy); return; }
-  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? REGLAS.rumbo(x, y) : -1;
+  let x = 0, y = 0; if (palo.puesta) { if (Math.hypot(palo.dx, palo.dy) >= 9) { x = palo.dx; y = palo.dy; } } else { const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0); x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"); y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); }
+  rumboD = x || y ? REGLAS.rumbo(...camara.mundo(x, y)) : -1;
 }
 const golpea = (on) => { $("pega").classList.toggle("on", on); if (on) pegaYa = performance.now(); };
 /** Ya no hay dedos en la pantalla: el botón no puede seguir apretado. */
-function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); }
+function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); camara.sinDedos(); }
+/** La tuya, como en Fall Guys: atrás y arriba de ti, con el horizonte a la vista (motor/atras.js). */
+const camara = crearAtras({ camera, sirve: () => me() >= 0 && !ended && !$("pad").hidden, golpe: golpea });
 addEventListener("pointerdown", (e) => {
-  if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
-  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
+  if (camara.atrapado() || e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
+  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } if (e.target.closest?.("#pega")) { if (me() < 0 || ended) return; deDedo.add(e.pointerId); return golpea(true); }
+  if (!camara.abajo(e)) palo.abajo(e);
 }, { passive: false });
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (deDedo.delete(e.pointerId)) golpea(false); });
 const GOLPE = new Set(["Space", "KeyJ", "Enter", "KeyE"]);
@@ -255,7 +260,7 @@ const LADEA = { 3: 0.52, 4: 0.46, 5: 0.4 }, separados = (v) => { const a = LADEA
 /** ¿Lo veo de cerca (voy jugando, o me acabo de caer) o todos los pisos a la vez? */
 function mirada(v, t) {
   const p = v?.players[propio()], mia = u !== null || !v || Boolean(ensayo) || (Boolean(p) && p.in && (p.out === null || t - p.out < 1750)); if (general === mia && v?.phase !== "fin") { general = !mia; if (vivo) corte(); view = null; lejos(); mundo.limpia(); controles(); }
-  mundo.separa(general && u === null ? separados(v) : 3.2, general && u === null ? 3 : 2.5); const antes = piso; piso = general || !p || u !== null || v.phase === "lista" || v.phase === "empate" ? 0 : p.c && p.c.de >= 0 ? (t - p.c.a > REGLAS.CAE * 0.3 ? pisoDe(v, p) : p.p) : p.out !== null ? pisosDe(v) - 1 : pisoDe(v, p); mundo.desde(piso, piso < antes);
+  mundo.separa(general && u === null ? separados(v) : u === null ? 4.4 : 3.2, general && u === null ? 3 : u === null ? 3.4 : 2.5); const antes = piso; piso = general || !p || u !== null || v.phase === "lista" || v.phase === "empate" ? 0 : p.c && p.c.de >= 0 ? (t - p.c.a > REGLAS.CAE * 0.3 ? pisoDe(v, p) : p.p) : p.out !== null ? pisosDe(v) : pisoDe(v, p); mundo.desde(piso, piso < antes);
 }
 
 // ---------- La gente en cada cuadro ----------
@@ -345,6 +350,13 @@ function toma(v, t) {
   if ((v.phase === "lista" || v.phase === "empate") && t - v.at < 1150) return arriba(v.R);
   const q = v.R > 4 ? 0.72 : 0.66, x = g.ax ?? g.root.position.x, z = g.az ?? g.root.position.z, mar = p.out !== null, y = mar ? mundo.nivel + 0.6 : mundo.alturaDe(p.c && p.c.de >= 0 && t - p.c.a < 90 ? p.p : pisoDe(v, p)) + 0.45; return { x: x * (mar ? 0.9 : q), y, z: z * (mar ? 0.9 : q) - 0.25, w: mix(mar ? 6 : 7.3, 13, k), h: mix(mar ? 6 : 7.4, 7.8, k), tilt: 0.96, dist: 21, e: 6.5 };
 }
+/** La tuya: atrás y arriba de ti (unos 30°). Si Aokiji queda entre la cámara y tú, se quita un momento. */
+function detras(dt, v, t) {
+  const i = propio(), g = guys[i], p = v.players[i], x = g.ax ?? g.root.position.x, z = g.az ?? g.root.position.z, y = p.out !== null ? g.root.position.y : p.j ? mundo.alturaDe(p.p) + (g.y - mundo.alturaDe(p.p)) * 0.35 : g.y, alta = innerHeight > innerWidth, H = hacia(p.f);
+  camara.pon(dt, { x, y, z, nace: Math.hypot(x, z) > 0.4 ? Math.atan2(-z, -x) : -PI / 2, corre: v.phase === "play" && p.d >= 0 && p.out === null ? Math.atan2(H.z, H.x) : null, L: alta ? 9.6 : innerHeight < 480 ? 7 : 8.2, inclina: alta ? 0.6 : 0.54, mira: 0.05, fov: alta ? 64 : 56, alto: p.c || p.out !== null ? 10 : 7, piso: mundo.nivel + 0.8, tiembla: Math.min(1.2, shake * shake) * 0.13 });
+  const A = mundo.lugar.position; tapado = camara.tapa(A.x, A.z, 3.3, 0.85); mundo.lugar.visible = !tapado;
+}
+let tapado = false;
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {
   if (u === null || u >= E.muestra + MFIN) return null; const libre = entra.libre, k = ancho(), N = mundo.nivel;
@@ -358,7 +370,8 @@ function frameCamera(dt, v, t) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")), fila = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fila")) || 64, baja = MIRA && !wide; /* en OBS la lista va abajo: ahí no hay palanca y arriba tapaba a Aokiji */ if (marca) pone(Math.round(wide || baja ? fila + (baja ? 34 : 12) : marca.bottom + 6), wide ? 70 : Math.round(marca.bottom) + 8);
   const free = { top: ended ? 24 : esp ? esp.bottom + 14 : wide ? fila + 4 : baja ? fila + 22 : marca ? marca.bottom + 2 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 8 : baja && marca ? H - marca.top + 6 : !$("pad").hidden ? 150 : 20, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
   libre = (H - free.top - free.bottom) / (W - free.left - free.right); const goal = { yaw: 0, ...free, ...toma(v, t) }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
-  shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.13 * (view.dist / 24), ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
+  shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.13 * (view.dist / 24), ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); const mia = Boolean(v) && !p && !ended && !general && u === null && !sacri.activo() && propio() >= 0 && v.phase !== "fin" && (v.phase === "play" || t - v.at >= 1150) && guys[propio()]?.root.visible; if (mia) { stage.mide(); detras(dt, v, t); view = null; return void (etiquetas(v, W, H), pintaGlobos()); } camara.fuera(); if (tapado) { tapado = false; if (!ended) mundo.lugar.visible = true; } if (ended || MIRA) camara.suelta();
+  stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view); camera.updateProjectionMatrix();
   camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W, H); pintaGlobos();
 }
 
@@ -450,6 +463,6 @@ function demo() {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(60); await Promise.race([Promise.all(['60px "Lilita One"', '800 16px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f))), new Promise((f) => setTimeout(f, 4000))]).catch(() => {}); progress(75);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero: pedacito, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.race([Promise.all([kuzan, ...guys].map((g) => g.lista)), new Promise((f) => setTimeout(f, 6000))]); progress(88); await calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.ohara = { get room() { return room; }, get eco() { return eco; }, get base() { return base; }, get guys() { return guys; }, stage, project, R, get mundo() { return mundo; }, get view() { return view; }, get kuzan() { return kuzan; }, get general() { return general; }, set ritmo(k) { hora(); ritmo = k; } };

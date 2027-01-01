@@ -679,7 +679,7 @@ otro nombre); «Repetido ×N» muestra las copias.
 
 ## 🎮 Juegos de Ohara chan (`/juegos` + `/studio/juegos`)
 
-Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `puente` | `crocodile` | `libro` | `estampida` | `banquete` | `pajaros` | `bandera` | `buggy` | `jaula` | `sumo` | `pica` | `bigmom` | `hielo` | `impel` | `katakuri` | `wavers` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` | `banaro` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` | `patadas` | `sogeking` (1 contra 1), `corte` (2 contra 2), `futbol` | `jala` (equipos, de 1 contra 1 a 4 contra 4) y `tren` | `cofres` (una persona). Cada
+Juegos 3D para el live (dueño 2026-12-25): `dice` | `domino` | `lluvia` | `haki` | `cuerda` | `carta` | `bombas` | `mantra` | `kaido` | `caceria` | `saqueo` | `foto` | `hancock` | `nieve` | `mueca` | `colores` | `castillo` (mesas de 2 a 4), `plaga` (de 4 a 8), `puente` | `crocodile` | `libro` | `estampida` | `banquete` | `pajaros` | `bandera` | `buggy` | `jaula` | `sumo` | `pica` | `bigmom` | `hielo` | `impel` | `katakuri` | `wavers` | `poker` | `dressrosa` (de 2 a 8), `imu` (uno contra todos, de 3 a 9), `kizaru` | `banaro` (uno contra todos, de 2 a 9), `coliseo` | `espadas` | `devuelvela` | `manotas` | `boxeo` | `patadas` | `sogeking` (1 contra 1), `corte` (2 contra 2), `futbol` | `jala` (equipos, de 1 contra 1 a 4 contra 4) y `tren` | `cofres` (una persona). Cada
 sobre comprado da **1 ficha universal**, la gente entra UNA vez a **la Sala** con su nombre y las mesas se llenan solas (abajo). Un juego nuevo = su
 nombre y textos en `GAMES` (`lib/chests/rules.ts`), sus reglas en el servidor y su carpeta en `public/juegos/`.
 **One Piece, con Ohara chan disfrazada** (dueño 2026-12-26; antes eran juegos sin nada de One Piece): es interno del live, no se vende. Los
@@ -699,7 +699,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   tema como host»): el lugar con el nombre en grande → quien recibe → una jugada de muestra hecha con el juego de verdad → 3, 2, 1. Pieza única
   `public/juegos/motor/entrada.js` (`crearEntrada`: `va` = en qué ms va, `pinta` = barras de cine, título y ficha, `pasa` = una sola vez). Quien recibe:
   dice = Ohara chan capitana · Dominó = Garp (ya en todas las dificultades) · Lluvia = **Nami** con su Clima-Tact · Haki = Buggy · Cuerda = Ace y Sabo · tren = Buggy en su
-  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · wavers = Gan Fall sobre Pierre · banquete = Sanji · pajaros = Cricket · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · sumo = Urashima · bigmom = Big Mom · pica = Pica · hielo = Aokiji · impel = Magellan · katakuri = Katakuri · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · banaro = Akainu (y Ace) · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · patadas = Vivi · sogeking = nadie (se presentan solos) · futbol = Helmeppo y Koby · corte = Sanji · jala = Spandam.
+  globo · cofres = Ohara chan. Bombas, Coliseo, espadas y la carta traen la suya de antes · puente = Bartolomeo · kaido = Kaido · caceria = Moria y Perona · saqueo = Foxy · foto = Attachan · nieve = la doctora Kureha · colores = Miss Goldenweek · plaga = Queen · crocodile = Crocodile · libro = Mont-d'Or · estampida = Luffy · castillo = Conis · wavers = Gan Fall sobre Pierre · poker = Gild Tesoro · banquete = Sanji · pajaros = Cricket · bandera = Barbablanca · buggy = Buggy · jaula = Doflamingo · sumo = Urashima · bigmom = Big Mom · pica = Pica · hielo = Aokiji · impel = Magellan · katakuri = Katakuri · dressrosa = Sugar · imu = Imu · kizaru = Kizaru · banaro = Akainu (y Ace) · devuelvela = Usopp · hancock = Boa Hancock · mueca = Mr. 2 · manotas = Robin (y Spandam, que se gana la primera manota) · boxeo = Usopp · patadas = Vivi · sogeking = nadie (se presentan solos) · futbol = Helmeppo y Koby · corte = Sanji · jala = Spandam.
   - En las mesas dura `INTRO` de cada `*-reglas.js` (~10 s; la usan la sala y los teléfonos: cambiarla = volver a desplegar `ohara-juegos`); quien llega
     tarde cae en el mismo punto, y no se repite en desempates ni al quitar la pausa. Tren y cofres (una persona) la corren en el teléfono, una vez, antes de la
     primera partida: el servidor no se entera, trae botón «Saltar» y en OBS sale igual, sin botón.
@@ -724,7 +724,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     a sacar los cambios de la semilla (partidas viejas también) y el stream nunca se salta rondas aunque vaya atrasado (en Studio sí alcanza a quien juega).
     El revuelto sale en OBS DESPUÉS de que la persona elige: antes, el chat o la repetición le dirían dónde quedó la llave.
 - **Berries: siempre con tope** (dueño 2026-12-26: «que en ningún juego puedas ganar infinitas berries… 50 el primer lugar»; Studio → Reglas →
-  Berries, `readBerries` / `berriesFor`): mesas = por LUGAR, nunca por puntos, 50 / 25 / 15 / 10 (en Lluvia tampoco cuentan los tesoros; en juegos de equipos, 40 a CADA UNO de los que ganan y 10 a cada uno de los otros) ·
+  Berries, `readBerries` / `berriesFor`): mesas = por LUGAR, nunca por puntos, 50 / 25 / 15 / 10 (única excepción: el póker con entrada, donde Ohara no da nada y cada quien juega lo suyo; en Lluvia tampoco cuentan los tesoros; en juegos de equipos, 40 a CADA UNO de los que ganan y 10 a cada uno de los otros) ·
   tren `[50]` = lo que juntó, máximo 50 por partida (alguien normal junta 24–50; sin tope, uno muy bueno más de 200) · cofres `[10, 50]` = 10 por
   cofre, máximo 50. Lo guardado sin `v: 2` son los valores de antes y no cuenta. **Al instante al terminar, sin reclamar** (`payPlays`, una vez
   por partida). Las fichas que da el dueño pagan igual que las compradas; juegos rápidos sin ficha, desempates, links y mesas de prueba no (`givesBerries`).
@@ -732,6 +732,19 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   = una partida `source: "link"` a nombre de un cliente SIN cuentas (nombre escrito o «Invitado»; no sale en Clientes: `identities: { some: {} }`)
   y lleva directo al juego (`playHref`). Sirve una vez, cuenta en la tabla del live, **no da Berries ni juega por carta física** (cualquiera
   puede tener el link). Cancelar = `op: link_cancel`.
+
+### 🚀 Que los juegos siempre abran, y rápido (dueño 2027-01-01)
+
+- **Se edita `public/juegos/`; en producción sale `public/juegos-listos/`** (no va en git), que arma `scripts/juegos-build.mjs` dentro de `npm run build`: código junto y compacto, modelos redondeados a lo que se alcanza a ver
+  (pesan ~35 % menos comprimidos, se ven igual) y cada archivo con su huella en el nombre. Así el teléfono lo guarda y no lo vuelve a pedir; si cambia, es otro archivo. Un `rewrite` de `next.config.mjs` manda
+  `/juegos/<juego>/index.html` ahí: los links son los mismos. En `next dev`, o si no se armó, se sirve `public/juegos/` tal cual.
+- **La página del juego SIEMPRE se pide primero a la web**: dice qué versión toca, y el teléfono y la sala deben traer las mismas reglas. La guardada solo sale sin internet (`juegos-paginas` en el service worker).
+- **Nada de otros sitios**: three.js (`motor/three/`) y las letras (`motor/fuentes/`) son de Ohara. Antes, si jsDelivr fallaba no abría ningún juego.
+- **Si algo no baja, se intenta otra vez solo**: `motor/carga.js` (`insiste` = cada modelo hasta 5 veces; `noCargo` = el `catch` del arranque) y `motor/arranque.js` (corre aunque lo demás falle: abre la página de nuevo hasta 3
+  veces, espera a que regrese el internet, avisa «Tu internet va lento…» a los 20 s sin avanzar y deja «Volver a intentar»; también si el teléfono le quita el 3D al juego a media partida).
+- En /juegos se va bajando por detrás el juego de su mesa o el que le sigue (`envivo/calienta.ts`), menos a quien pidió ahorrar datos.
+- **Un juego nuevo**: copiar el `<head>` de otro (`fuentes.css`, `arranque.js` y el `importmap` local), `noCargo` en su `catch`, `archivo("x.glb")` + `insiste` para sus modelos e imágenes, y `node scripts/juegos-portadas.mjs`, que hace
+  `portada-chica.webp` (la que va en `GAMES`; donde se ve grande, `coverSet`).
 
 ### 🛋️ La Sala: fichas, fila y mesas (dueño 2026-12-27, «todo muy fácil de usar, porque estaré en stream»)
 
@@ -764,6 +777,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   si llega antes de «Empezar» recupera su asiento y el último pasa a la siguiente mesa. Nadie está amarrado a una mesa: si alguien se adelanta, todos se
   recorren. A quien pusiste a mano nadie lo mueve (`fixed`); a quien quitaste, pasa a la que sigue (`out`). Quién está adentro lo sabe el worker (`Lobby`):
   25 s sin señal = «se salió», 3 min más se le guarda su lugar.
+- **Nadie entra solo al juego al llegar a /juegos** (dueño 2027-01-01: «quiero un botón muy llamativo al inicio indicando que estás en una mesa y puedas entrar y salir mientras no empiece… no me gusta que no pueda entrar a la sección y ver cosas»): sale
+  `TableCard` hasta arriba (también en Ranking) con «Entrar a la mesa», y adentro del juego «Salir» mientras espera (`GameFrame waiting`). Viendo la página **su lugar ya cuenta como adentro** (`useSeat` en `useSala.ts`: abre la misma conexión que abriría el juego), así que el
+  dueño puede empezar sin que nadie toque nada, y **al empezar se les abre solo** (una vez: si se sale jugando o llega ya empezada, le queda «Seguir jugando»). Mientras espera, el juego se va bajando por detrás (`envivo/calienta.ts`).
 - **Muchas mesas listas desde antes** (`lib/chests/plan.ts`, `ChestGameSettings.sala`): juego + cuántas personas + dificultad. Solo la primera es una
   `GameTable` `WAITING`; las demás se calculan. La lista se repite y se queda para otro live. **Se juega UNA a la vez** (para el stream); ↑ = esa sigue.
 - **Manejar las mesas** (dueño 2026-12-27: «mover personas de lobby en lobby, eliminar gente… una forma sencilla»; `SalaPanel`, `MesaDrawer`,
@@ -833,7 +849,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   - Quien solo mira la ve con su barra «Viendo la partida · Salir» (`GameFrame watching`), nunca encima del juego.
   - Es una `GameTable` con `mode: "invita"` (`GUEST_MODE`) y `mesaId: "u:<userId>"` (de qué admin es; una por admin). **Toda consulta de mesas del live usa `STREAM_TABLES`**, que la
     deja fuera: no ocupa «una a la vez», la Sala no la ve y cerrar la Sala no la toca.
-  - Al invitado le sale en /juegos y su teléfono entra solo («Ohara te invitó a jugar» + push si tiene): con su cuenta, aunque NO haya vinculado Palmstreet, o escribiendo su usuario
+  - Al invitado le sale en /juegos como cualquier mesa (`TableCard`) y al empezar se le abre solo («Ohara te invitó a jugar» + push si tiene): con su cuenta, aunque NO haya vinculado Palmstreet, o escribiendo su usuario
     (`guestOfName`: también TikTok o el nombre con el que lo ve el admin). Sin live nadie pide «!jugar» (no hay chat). Quien no tiene usuario sale con nombre corto («Ana P.»).
   - **«Mostrar en OBS»** (dueño 2026-12-27; en la tarjeta de la sala, apagado al hacerla): la partida sale en el stream igual que una mesa normal, desde la entrada hasta el podio
     (`own.obs`, `OBS_GUESTS`, `guestOnObs` en `lib/chests/obs.ts`); se prende también a media partida, se queda prendido en «Otra vez» y vale aunque «Sale sola» esté apagado. Si ya hay
@@ -856,7 +872,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
 - **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
   escritorio y pestaña dorada al CENTRO en celular (Cartas · Carpetas · Juegos · Proxies · Más; la Tienda, en celular, es lo primero de «Más»). Ahí
-  mismo salen la sala abierta (punto verde; sin cuenta, cuántas fichas tiene) y «¡Te toca!» (brilla, directo a su mesa). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
+  mismo salen la sala abierta (punto verde; sin cuenta, cuántas fichas tiene) y «¡Te toca!» (brilla y lleva a /juegos; ya jugándose dice «Seguir» y va directo a su juego). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
 - **En la barra de arriba, siempre** (dueño 2026-12-31; `components/oh/shell/Wallet.tsx`): con sesión, sus **Berries** (disponibles, el mismo saldo de /perfil; sin
   decir cuánto valen en pesos) y sus **fichas** (`balance` y `fichas` de `/api/perfil/pendientes`; con la sala abierta, las de la sala), también en cero. En
   computadora, dos botones (→ /perfil · → /juegos); en celular y tablet, uno sobre otro en un botón → /perfil. Y con o sin cuenta, junto a «Juegos», el botón verde de
@@ -941,7 +957,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   contestemos. Las reglas (`public/juegos/dice/dice-reglas.js`) son las mismas en teléfono, sala y pruebas.
 - **Motor** (`public/juegos/motor/`): `sala.js` (conexión, reloj, reconexión), `avatar.js` (Ohara chan con colores, gestos), `escena.js`,
   `sonido.js`. Un juego de mesa nuevo = sus reglas + su pantalla + `GAMES` (pasos en `cloudflare-juegos/README.md`).
-- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela!, Las manotas de Robin, Boxeo pirata, Duelo de patadas y Sogeking contra Van Augur, que son de dos, El corte de Sanji, Futbol pirata y La cuerda de Enies Lobby, que son por equipos, La luz de Imu, Kizaru dispara y Akainu en Marineford, que son uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, La cara de Mr. 2, donde cada quien está en su espejo, Escondidos en Dressrosa y Carrera de wavers, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
+- **Sacrificio** (dueño 2026-12-26; en TODOS los juegos de mesa menos el Coliseo, las espadas, ¡Devuélvela!, Las manotas de Robin, Boxeo pirata, Duelo de patadas y Sogeking contra Van Augur, que son de dos, El corte de Sanji, Futbol pirata y La cuerda de Enies Lobby, que son por equipos, La luz de Imu, Kizaru dispara y Akainu en Marineford, que son uno contra todos, La mirada de Hancock y Guerra de nieve, donde ya regresas cada turno, La cara de Mr. 2, donde cada quien está en su espejo, Escondidos en Dressrosa, Carrera de wavers y Póker en el Gran Tesoro, `public/juegos/motor/sacrificio-reglas.js` + `sacrificio.js`): mientras queden
   MÁS de 2 en pie sale el botón «Sacrificio» (arriba a la derecha; se MANTIENE 0.65 s para que nadie lo haga sin querer; **en la cuerda es de UN
   TOQUE**, `toque`: manteniendo te alcanzaba el fuego; sale apagado con su cuenta regresiva hasta que se prende). **Kamikaze** en Studio →
   Juegos → Reglas, juego por juego (`ChestGameSettings.options.kamikaze[juego] = { on, sec }`, dueño 2026-12-26): si existe y a los cuántos
@@ -979,6 +995,13 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   Katakuri y Sogeking ya no van acostados a fuerza) y todos traen «Acostado en el teléfono» en Studio → Juegos → Reglas → «¿Cómo se ve?», «Cambiar», Juego rápido, Invitar a jugar y contra la computadora. OBS y la computadora no cambian (solo La estampida, que se ve de lado en todas).
   - Un solo lugar: `options.lados[juego]` (`ladoOf`, `ladoText`; el `lado` que antes guardaba cada juego ya no cuenta). La sala lo manda en cada estado (`lado`) y `motor/sala.js` llama a `acuesta` (`motor/acostado.js`); el tren y los cofres lo reciben de su API. En la prueba, `&lado=1`.
   - **Un juego nuevo no hace nada para tener la opción, solo verse bien de las dos formas**: 390×844 y 360×640 parado, 844×390 y 667×325 acostado (espera, entrada, juego y final). Los de dos pulgares (`motor/mira.js`) traen su acomodo parado en `@media(max-aspect-ratio:9/10)`.
+- **En computadora** (dueño 2027-01-01: «comprobar los demás juegos puedan jugarse bien en computadora»): cada botón dice su tecla (`ponTeclas` de `motor/teclas.js`; solo sin pantalla táctil) y, donde la cámara te sigue, se abre hasta ver el
+  lugar completo si cabe con buen tamaño (`abre` / `completa` de `motor/abre.js`: La bandera, La plaga, Davy Back, La carta). En el teléfono nada de eso cambia. Un juego nuevo con botones usa `ponTeclas`.
+- **Cámara atrás de ti, como en Fall Guys** (dueño 2027-01-01): pieza única `public/juegos/motor/atras.js` (`crearAtras`) en El hielo de Aokiji, Kizaru dispara (los que corren), Akainu en Marineford (los que suben) y La
+  carta enterrada. Computadora: el primer clic atrapa el ratón, moverlo la gira y el clic también aprieta el botón (Esc lo suelta). Teléfono: se gira deslizando del lado derecho. En las carreras (`base`) regresa sola a ver la meta; en los demás
+  sigue a donde corres. Lo que quede entre la cámara y tú se aplasta (refugios, muros) o se quita (quien viene atrás, `estorban`). Es puro dibujo: a la sala le llega el rumbo de siempre (`mundo`). OBS, quien solo mira y la pantalla de
+  Kizaru / Akainu NO cambian. El puente va más abajo y de cerca, sin girarse. La plaga, Davy Back y Los muros de Pica se quedaron desde arriba: hay que ver a todos.
+- **Marcador y nombres bajitos en el teléfono** (`motor/marca-cel.css`, después del `<style>` del juego): con 6 u 8 personas tapaban a la gente y al anfitrión. Nombres siempre completos, en dos renglones pegados.
 - **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, Kizaru dispara, La bandera de Barbablanca, Las manos de Buggy, El hielo de Aokiji y Los muros de Pica; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
 - **Que nada se trabe a media partida** (dueño 2026-12-28: «la mejor experiencia en los juegos para todos»): antes de quitar la pantalla de carga, `stage.calienta(crew, gente,
@@ -1267,6 +1290,10 @@ veían «dentro de una pared gris».
 
 - **Un pulgar camina y el otro apunta** (`motor/mira.js`, el de Dressrosa); en el teléfono, parado o acostado. Un solo botón: **MANTENER = se abre la mira, SOLTAR = sale el tiro**. Si enfrente está tu propio escondite, soltar solo
   baja el arma. En computadora: ratón, WASD y clic. Al soltar en el teléfono vale a donde apuntabas un instante antes (`TEMBLOR` 75 ms), para que levantar el dedo no mueva el tiro.
+- **En computadora** (dueño 2027-01-01: «se va chueco los disparos»): dos formas: mantener el clic izquierdo y soltarlo, o apuntar con el derecho y disparar con el izquierdo (`dos`; `clics` de `motor/mira.js`). El ratón gira igual de lado que
+  para arriba, sin el freno sobre el rival (`iman` es solo para el pulgar), y queda atrapado entre rondas.
+- **El tiro va a donde apuntabas justo al soltar** (`jala` / `fijo`): lo que se mueva después ya no cuenta. Al disparar la vista NO se levanta (solo se abre tantito) y la bala se ve irse por el centro de la mira: antes salía de abajo y parecía
+  chueca, hasta 265 px. No regresar el culatazo a la cámara.
 - **Pura puntería, nada al azar**: el tiro va derecho a donde está la mira. Desde Normal no perdona nada (`mas` 0). Después de cada tiro se recarga (`recarga`): ahí es cuando conviene taparse. Nada de poderes ni botones de más.
 - **Como en Valorant o CS** (dueño 2026-12-31: «salgo de la caja para engañarlo y aun así alcanza a matarme aunque sé que no me debió haber dado»): le das a lo que ves en tu mira, la bala llega en 0.14 s (`VUELO`) y, **si a esa hora el
   otro ya estaba tapado EN SU PANTALLA, no le da** (`tapado`): así, asomarse y meterse gasta el tiro del otro («¡Lo hiciste fallar!», `esq`, y en el podio cuántas esquivó). Al descubierto, correr no salva. Antes contaba dónde lo
@@ -2014,6 +2041,9 @@ encima del otro. **Ohara chan de Aokiji** se duerme parada junto a su bicicleta 
 - El hielo se rompe a una hora exacta que ya sabe todo el mundo; caer y romper usan esa hora, no la del paso. Un toque un poco antes de caer se guarda (`GUARDA`) y recién salido de la orilla todavía se puede brincar (`COYOTE`).
 - **Nadie manda su posición**: el teléfono manda `{ q, t, d, g }` (número, hora, rumbo, 1 = brincar / 2 = lanzarse) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 160 ms). `aguanta` nunca menos de 450 ms: con
   internet lento se rompería un hielo que todavía se ve entero.
+- **Tu cámara va como en Fall Guys** (dueño 2027-01-01; `detras`, `camara`): atrás y arriba de ti, unos 30°, con el horizonte a la vista; correr es hacia donde ve la cámara (`rumbea`). Computadora: el primer clic atrapa el ratón, moverlo la gira y
+  el clic también brinca (Esc lo suelta); solo con teclas se acomoda sola. Teléfono: se gira deslizando del lado derecho. Los pisos de arriba no se dibujan, y Aokiji se quita si queda entre la cámara y tú (`tapa`). Es puro dibujo: a la sala le llega el rumbo
+  de siempre. Al quedar fuera, en OBS y en `&solo=1` se ve todo de lejos, como antes.
 - **La altura entre pisos no existe en las reglas**, solo en el dibujo: en tu teléfono van juntos y ves lo de abajo por los hoyos (el aro dice si ahí hay hielo); en OBS y para quien mira,
   separados (`separados`; con 4 y 5 se ve menos desde arriba, `LADEA`, para que quepan sin que la gente se haga chiquita), con la gente más grande (`talla`) y la cámara en los pisos donde queda alguien (`todo`). El mar sale completo o no sale.
 - **Kamikaze**: los dos que vuelan salen de esa ronda sin puntos y regresan en la que sigue; uno por ronda, en escena aparte (`reune`).
@@ -2091,11 +2121,37 @@ en su waver con alas de Skypiea y su color. **Ohara chan de Gan Fall**, sobre Pi
 - Probar: `/juegos/wavers/index.html#prueba=1&d=2&pista=1` (`pista` 0 = al azar, 4 = copa; `&vueltas=2&objetos=1&traes=3&espejo=1&llena=0`, `&a=@uno,@dos,…`, `&ver=1` = todos solos, `&auto=1` = tu waver se maneja solo, `&ya=1` = sin entrada, `&espera=1` = esperando a
   alguien, `&lag=160`, `&lado=1`, `&modo=manual`, `&fps=1`).
 
+### 🃏 Póker en el Gran Tesoro (`poker`)
+
+Mesa de **2 a 8** en vivo (dueño 2027-01-01: «un juego de poker texas holdem donde pueda apostar mis berries… bien tematizado, investiga cómo es el juego para hacer ese mismo juego»). Es el **Texas Hold'em sin límite de siempre**, con las reglas de torneo de la TDA y
+sin inventarle nada. En el casino Gran Tesoro, **Ohara chan de Gild Tesoro** reparte; los demás van de gala blanca con sombrero de su color y a quien pierde todo lo vuelve estatua de oro. Entrada de 18 s con una mano de muestra.
+
+- **Se juega** con botones: Retirarse · Pasar / Pagar · Subir (barra, y atajos de medio bote, bote y todo). Siempre dice qué tienes («Par de ochos») y «Qué le gana a qué» está a la mano. Cada palo trae su color (♠ negro ♥ rojo ♦ azul ♣ verde). Si te acabas el tiempo,
+  pasa o se retira solo; a quien ya no contesta no se le espera (`AUSENTE`) hasta que toque «Ya regresé».
+- **Lo que tienes enfrente es lo tuyo**: todos entran con lo mismo y salen con lo que les quede. Se acaba cuando alguien se queda con todo o, pasado el tiempo, al terminar esa mano. Botes aparte si alguien va con todo, fichas que sobran y empates: como en un casino.
+- **Dos formas** (`options.poker.entrada`): **0 = sin apostar** (por defecto: 100 monedas de juego y Berries por lugar, como los demás) · **50 · 100 · 200 · 500 Berries de verdad**. Ohara no pone ni se queda con nada: lo que gana uno es lo que pusieron los otros.
+- **La entrada con Berries** (`lib/chests/apuestas.ts`; `entradaOf` / `entradaDe`, `Seat.bet`, `acceptBet`):
+  - Nadie apuesta sin querer: en /juegos le sale «Entrar con ฿50» con su saldo (`BetCard`) y hasta que acepta no entra a la mesa. Solo con SU cuenta (Palmstreet vinculado; con puro nombre, no), con saldo DISPONIBLE y diciendo que es mayor de edad. Si cambia la cantidad, se
+    vuelve a preguntar. Studio dice «Falta que acepte». El dueño, si juega, pone y se lleva lo suyo como cualquiera.
+  - **Se cobra al empezar**, en una sola transacción con candado por persona (`poker:in:<mesa>:<partida>`, `kind: "bet"`): o pagan todos o no empieza. **Se paga al terminar** (`poker:fin:…`, `bet_win`) lo que cada quien tenía enfrente. Cada llave es única: nunca cobra ni paga dos veces.
+  - Cancelada, terminada antes, sala que se perdió o cuentas que no cuadran = **cada quien recupera su entrada**. Apostar no cuenta como ganar ni gastar Berries (`NOT_EARNED`).
+  - Salas privadas, mesas de prueba y contra la computadora: nunca con Berries (`sinApuesta`).
+  - **Viene apagada**: en México un juego con apuesta puede pedir permiso de Segob (Ley Federal de Juegos y Sorteos) y los Berries se ganan comprando y se canjean. Studio lo avisa al prenderla. No cambiar el valor por defecto.
+- **SECRETO**: el mazo nunca sale en `view`; `para` le manda a cada quien solo sus cartas. OBS, quien mira y los demás no reciben nada hasta que se enseñan. Se baraja con `crypto`, NO con la semilla de la mesa (con ella alguien podría adivinar las demás).
+- Reglas en Studio (`POKER_OPTIONS`; salen por `countsOf`): Dificultad (`NIVEL` = segundos para decidir, 30 / 20 / 14 / 9, y cada cuánto suben las ciegas), **con cuántos Berries entran** y **cuánto dura** 10 · **15** · 20 · 30 minutos o hasta que quede uno (0). Berries sin apostar 50 / 25 / 15 / 10 y 5 del 5.º
+  al 8.º. **Sin Kamikaze.** Si en 3 manos seguidas nadie toca nada, se acaba.
+- El teléfono manda `{ k: turno, j: "f" | "c" | "r", n }`, `{ e }` (un gesto), `{ v: 1 }` (aquí estoy) o `{ m: 1 }` (enseño mis cartas).
+- `poker-reglas.js` (mismo contrato + `para`; `cloudflare-juegos/prueba-poker.mjs [partidas]` revisa que la suma siempre sea la misma y que nada se escape) · `poker-manos.js` = qué mano es y quién gana · `poker.js` = control, cámara, gente, podio · `mundo.js` = casino, mesa, cartas, monedas,
+  hacerse de oro, todo en código · `poker-bot.js` (juega solo con lo que ve una persona) · `poker-audio.js`. Trajes `tesoro` y `gala` en `motor/ropa-codigo.js` / `motor/ropa.js`. No pide cambios en la base.
+- Probar: `/juegos/poker/index.html#prueba=1&d=2&dura=10` (`&e=50` = como se ve con Berries, sin cobrar nada; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = esperando a alguien, `&lag=160`, `&lado=1`).
+
 ### 🍩 La subida de Katakuri (`katakuri`)
 
 Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Katakuri, revisa slime.mp4»; es *Slime Climb* de Fall Guys). Katakuri volvió mochi su torre de dulces: la masa sube desde abajo y todos corren a la mesa de la merienda, donde está
 **Ohara chan de Katakuri** con sus donas (se enoja porque lo vieron comer). Los demás van de conejos de Whole Cake con su color. Entrada de 17.6 s con tres jugadas de muestra (los puños, agarrar y la bola que cuelga).
 
+- **En computadora** (dueño 2027-01-01: «no es la mejor experiencia»): la cámara va más lejos y más alta, y las rejas y postes que quedan entre ella y tú se deshacen en puntitos (`CERCA`, `despeja` en `mundo.js`). El primer clic atrapa el ratón
+  (`raton`): mueve la cámara, izquierdo = brincar, derecho = agarrar; si corres sin moverlo, la cámara regresa sola al camino. Solo con teclado se juega igual que antes. En el teléfono y en OBS no cambió nada.
 - **La pista es una réplica, tramo por tramo, de la original** (dueño 2026-12-31, de la primera versión: «no tenemos el piso que se mueve, los puños no llegan al final… no es una réplica exacta, que eso es lo que quiero»; `CARRILES`, medida cuadro por cuadro de su video): corral,
   embudo y curva → 1 triángulos que rebotan → 2 tres puños de lado a lado → 3 rampa con cañón y bolas → 4 escalones altos con puños → 5 piso que se mueve hacia la orilla, con torres → 6 troncos EN ALTO sobre ese mismo piso (si te caes, te regresa al 5) → 7 martillos sobre
   caramelo resbaloso → 8 pasillo angosto con cuatro puños → 9 el final en L, sin orillas: torres y luego tres bolas que cuelgan. No cambiarle tramos sin que lo pida; más difícil, sí («después podemos hacerlo aún más difícil»).
@@ -2225,6 +2281,7 @@ Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, reca
   - El rayo cae SIEMPRE donde se apuntó y del tamaño del aro; antes, si el centro tocaba una sombra, se iba al refugio y se encogía. Cada quien se salva por SU propia sombra (`dentro` → `da` / `tapa`) y cuenta si el aro le toca el cuerpo (`ROCE`).
   - La gente se dibuja justo donde está (`pegado` de `motor/golpe.js`; `acercar` va ~30 cm atrás y en un juego de puntería se nota).
   - Al caer cada rayo, su teléfono dice a quiénes vio adentro (`{ q, t, w, v }`, desde `ANTES`) y la sala lo acepta solo si esa persona de verdad iba por ahí hace menos de `DUDA` ms (`visto`, `rastro`, que nunca sale en `view`). Los teléfonos no lo dan por hecho.
+  - Con ratón **el aro es el puntero** (la flecha se quita mientras apuntas, `.apunta`; dueño 2027-01-01: «no quiero que las balas se vayan chuecas»): se apunta a la altura del cuerpo y la flecha se veía hasta 27 px arriba de donde caía la luz.
   - Un toque cae donde tocaste, aunque sea lento; la mira solo se levanta si arrastras. Cada dedo tira al soltarse. Un tiro que llegó un poco antes de tiempo se guarda (`GUARDA`), no se pierde.
   - Mira roja = le da a alguien (o ahí hay luz) · azul = a quien está ahí lo tapa su refugio. Si no le dio dice por qué sobre esa persona («¡Lo tapó!», «En su burbuja»); quien acaba de regresar trae su burbuja a la vista (`PARPADEA`).
 - **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca y **los refugios nunca se
@@ -2282,7 +2339,7 @@ perfil (piezas con Berries). Prueba: `/juegos/vestidor/index.html` (`#traje=bugg
 - **Catálogo** `public/juegos/motor/ropa.js`: `RANURAS` (sombrero, pelo, cara, nariz, pecho, ropa de arriba, cuello, cintura,
   piernas, pies, orejas, espadas; una pieza por ranura), `PIEZAS` (`malla` = dentro del .glb · `pieza` = modelo de Meshy pegado a
   un hueso, `public/juegos/piezas/*.glb` · `codigo` = hecha en three.js y pegada a un hueso, `motor/ropa-codigo.js` · `dibujo` = se pinta
-  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Akainu, pirata de Barbablanca (`aliado`), Barbanegra (`barbanegra`), vaquero de Banaro (`vaquero`), Barbablanca, comandante de su flota, cazador de pájaros, Cricket, payaso de Buggy, Luffy boxeador, Foxy boxeador, Vivi, Mr. 2 coral, Doflamingo coral, soldado de juguete, Aokiji, gorro de Camel, Magellan, preso, Katakuri, conejo de Whole Cake (`conejo`), Sugar, Urashima, luchador de sumo, Pica, enanito Tontatta (`tontatta`), Big Mom (`bigmom`), goloso (`goloso`), Sogeking, Van Augur, Chopper, Koby, Helmeppo, jugador de Luffy (`crack`), jugador de Buggy (`crack_payaso`), Kaku, Jabra, Kalifa). Los ids son los que guardará el perfil.
+  sobre la cara: cicatrices, maquillaje; con `tono` una `malla` cambia de color) y `TRAJES` (Luffy, Buggy, Zoro, Garp, Ace, Sabo, gladiador, Doflamingo, explorador, Robin, Alabasta, Mr. 5, Mihawk, Shanks, Enel, cielo, Nami, Bartolomeo, Kaido, ladrón, Gecko Moria, Perona, Usopp, cazador, Foxy, saqueador, Garp de vicealmirante, Boa Hancock, guerrera Kuja, Miss Goldenweek, pintor, Queen, samurái, infectado, Franky, Rob Lucci, Spandam, Attachan, novato, Wapol, doctora Kureha, soldado de Drum, abrigo de nieve, Sanji, cocinero del Baratie, Mr. 2, bailarina, Crocodile, Mont-d'Or, invitado a la fiesta de té, discípulo de los dugongos, Conis, comelón, Imu, revolucionario infiltrado, Kizaru, visitante de Sabaody, Akainu, pirata de Barbablanca (`aliado`), Barbanegra (`barbanegra`), vaquero de Banaro (`vaquero`), Barbablanca, comandante de su flota, cazador de pájaros, Cricket, payaso de Buggy, Luffy boxeador, Foxy boxeador, Vivi, Mr. 2 coral, Doflamingo coral, soldado de juguete, Aokiji, gorro de Camel, Magellan, preso, Katakuri, conejo de Whole Cake (`conejo`), Sugar, Urashima, luchador de sumo, Pica, enanito Tontatta (`tontatta`), Big Mom (`bigmom`), goloso (`goloso`), Sogeking, Van Augur, Chopper, Koby, Helmeppo, jugador de Luffy (`crack`), jugador de Buggy (`crack_payaso`), Kaku, Jabra, Kalifa, Gild Tesoro (`tesoro`), invitado de gala (`gala`)). Los ids son los que guardará el perfil.
 - **Cargar**: `cargar(degradado, AVATAR)` de `motor/avatar.js` → `crear({ color, ropa })` → `viste({ color?, ropa? })`. Sin
   `AVATAR` sigue cargando `ohara-chan.glb` (Luffy fijo) como siempre: dice y lluvia no cambiaron. Los modelos aparte se pegan
   con ella en pose de descanso (`skeleton.pose()`) y su `at` va en medidas del modelo (frente = +z).
@@ -2365,7 +2422,7 @@ live**; empate en primer lugar = partida de desempate.
   el stream; cambia al instante (`setObsCam` → escena `chests` → `postMessage` → `motor/sigue.js`). Una persona escogida vale solo en esa mesa.
   - Seguir a alguien ESCONDIDO enseña dónde está: solo pasa a mano y Studio lo avisa. La sala no le manda a OBS lo que ve esa persona sin una llave firmada de esa mesa (`camKey`, mensaje `o`, `miraDe` en el worker).
   - Otro juego donde la cámara va atrás de alguien = `table.camera` + `crearSigue` en su pantalla.
-- **El juego** (`public/juegos/cofres/`: three.js 0.170 por importmap de jsdelivr, sin build): `juego.js` (escena y reglas de pantalla),
+- **El juego** (`public/juegos/cofres/`: three.js 0.170 de `motor/three/`): `juego.js` (escena y reglas de pantalla),
   `chan.js` (cuerpo, caras y movimientos), `audio.js`; `chan2.glb` = nueva, `chan.glb` = original, `tienda.glb` + luces horneadas en
   `.webp`. Los modelos se hacen en Blender en la carpeta aparte `ohara-juego-prototipo/blender/*.py`. Cuidar: la tapa abre `OPEN` = 1.5
   y ella se hace atrás `BACK` mientras hay un cofre abierto (si no, la tapa le atraviesa la cara); el giro de cabeza se suma sobre
@@ -2573,6 +2630,11 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
     de fichas sale como Mini. `side` y `strip` son los mismos para las dos: mover una mueve la otra. Depende de las vistas elegidas, no de si una se vació: nada brinca.
   - Vive en `orderQueue.fichas` del estado; las piezas de `scenes/OrderQueue.tsx` reciben un `look`. Si la Sala falla, la de compras sigue. `tellLine` avisa al overlay en
     cuanto cambia una ficha.
+- **Top de sobres en el stream** (dueño 2027-01-01: «una misma fila, pero en orden la gente que tiene más sobres, de mayor a menor… un solo avatar con el número de sobres»; «En OBS» → Top de
+  sobres, `of: "sobres"`): la tercera fila, con las mismas vistas, «Toda» e interruptor, en azul. Un renglón por persona (`loadTopPacks` en `orderQueue.ts`; cuentas unidas en Clientes suman juntas) con
+  los sobres que compró en ESTE live, también los ya despachados; no cuentan las canceladas, reembolsadas ni rechazadas. Empate = quien llegó antes a ese número.
+  - Cuántos sobres trae una compra: `lib/live-stream/topPacks.ts` (puro): «(3 Sobres)» = 3, «Caja con 24 Sobres» = 24; fichas, envío, CrediOhara y Mystery = 0.
+  - Dice «Top sobres» y no cuánta gente hay (parecería cuántos sobres son). Lugar: `placeLanes` de `queueLanes.ts` acomoda las tres: caben dos columnas, la tercera sale como Mini.
 - **Etiquetas Zebra de la fila** (dueño 2026-12-23: Zebra ZD421, papel 2 × 1 in; `lib/live-stream/orderLabel.ts` puro +
   `orderLabelsServer.ts` + `POST /api/admin/live-stream/labels` + `components/live-stream/labels/`): @usuario grande, nombre
   CORTO «Juan P.» (dueño 2026-12-24: nombre + inicial del apellido, nunca completo; `shortLabelName` salta «de/la/del» y

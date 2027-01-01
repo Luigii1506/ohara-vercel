@@ -10,7 +10,7 @@ import { ask, joinRoom, usePhoneKey, type Me } from "@/components/juegos/useSala
 import { Button } from "@/components/oh";
 import { btnGhost, fieldCls } from "@/components/shop/kit";
 import type { LinkRoom } from "@/lib/chests/link";
-import { GAMES } from "@/lib/chests/rules";
+import { GAMES, coverSet } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Mientras espera lugar o la que sigue, se pregunta seguido: entra sola en cuanto se puede. */
@@ -110,7 +110,7 @@ export function LinkRoomCard({ link, room, who, onChange, onForget, onWatch }: {
   return (
     <section className="flex flex-col gap-5 overflow-hidden rounded-oh-card border border-oh-gold bg-oh-surface p-5 shadow-oh-card md:p-6" aria-labelledby={`${id}-title`} aria-live="polite">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={game.cover} alt="" width={960} height={540} className="-mx-5 -mt-5 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none object-cover md:-mx-6 md:-mt-6 md:w-[calc(100%+3rem)]" />
+      <img {...coverSet(game.cover)} alt="" width={960} height={540} className="-mx-5 -mt-5 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none object-cover md:-mx-6 md:-mt-6 md:w-[calc(100%+3rem)]" />
       <div className="flex flex-col gap-1">
         <h2 id={`${id}-title`} className="font-oh-display text-2xl text-oh-heading">
           {title}

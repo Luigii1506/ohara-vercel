@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#6b3a1e">
 <link rel="icon" href="/favicon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="../motor/fuentes/fuentes.css">
 <style>
 :root{--pad-h:62px;--ink:#2a130b;--night:#4a2516;--glass:#47230fe8;--gold:#ffc53a;--deep:#a8650c;--cream:#fff8e6;--red:#d8362f;--ice:#8fdcff;--cell:min(27vw,118px);--fat:"Lilita One","Arial Black",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -49,7 +49,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #pega{position:relative;display:block;width:126px;height:126px;border-radius:50%;pointer-events:auto;background:radial-gradient(circle at 38% 26%,#ffb0a0,#ee4636 50%,#b81f22);color:#fff;box-shadow:inset 0 3px 0 #ffd0c4,inset 0 -4px 0 #7f1216,0 6px 0 #570c10,0 12px 20px #0006;transition:transform .05s,opacity .2s}#pega svg{display:block;width:58px;margin:0 auto 1px}#pega b{font:400 20px/1 var(--fat)}
 #pega::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000a calc(var(--k,0)*1turn),#0000 0)}#pega.on{transform:translateY(5px) scale(.97)}#pega.no{opacity:.5}#pega.ban{background:radial-gradient(circle at 38% 26%,#fff1b8,#ffc53a 50%,#d98a0c);color:#3a1c03;box-shadow:inset 0 3px 0 #fff8d8,inset 0 -4px 0 #8a5206,0 6px 0 #6a3d04,0 12px 20px #0006}#pega svg.m,#pega.ban svg.s{display:none}#pega.ban svg.m{display:block}#pega.ya{animation:late .42s ease-in-out infinite alternate;box-shadow:inset 0 3px 0 #ffd0c4,inset 0 -4px 0 #7f1216,0 0 0 5px #ffe04a,0 12px 20px #0006}@keyframes late{to{transform:scale(1.09)}}
 #palanca{position:fixed;z-index:2;left:0;top:0;width:128px;height:128px;margin:-64px;border-radius:50%;background:#0d234059;box-shadow:inset 0 0 0 3px #ffffff8c;pointer-events:none;transform:translate(var(--x),var(--y));transition:opacity .2s;opacity:.62}#palanca i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:radial-gradient(circle at 38% 28%,#fff,#d5dfec);box-shadow:0 3px 9px #0006;transform:translate(var(--dx,0px),var(--dy,0px))}#palanca.on{opacity:.95}
-#teclas{position:fixed;z-index:2;left:18px;bottom:16px;padding:8px 13px;border-radius:11px;background:var(--glass);font-size:14px;pointer-events:none}#teclas kbd{font:800 13px/1 "Plus Jakarta Sans",sans-serif;padding:3px 7px;border-radius:6px;background:#ffffff2b}
+#teclas{position:fixed;z-index:2;left:18px;bottom:16px;padding:8px 13px;border-radius:11px;background:var(--glass);font-size:14px;pointer-events:none}#teclas kbd{font:800 13px/1 "Plus Jakarta Sans",sans-serif;padding:3px 7px;border-radius:6px;background:#ffffff2b}#teclas span{display:block;margin-top:5px;color:var(--gold)}.raton #usa,body:not(.raton) #esc{display:none!important}
 /* El camino: por dónde va cada quien y hasta dónde llegó la masa */
 #subida{position:fixed;z-index:2;left:50%;top:var(--mapa-top,170px);transform:translateX(-50%);width:min(44vw,430px);pointer-events:none;display:grid;gap:3px}
 #riel{position:relative;height:15px;border-radius:9px;background:var(--glass);box-shadow:0 0 0 2px var(--ink),0 0 0 3.500px #fff6e2}#mar{position:absolute;inset:0 auto 0 0;border-radius:9px;background:linear-gradient(#fffaf0,#f0cf9c 55%,#c99558);transition:width .3s linear}#mar::after{content:"";position:absolute;right:-7px;top:-3px;width:15px;height:21px;border-radius:50%;background:#ffeed2;box-shadow:inset -2px -3px 0 #d9ab70,0 0 0 2px var(--ink)}
@@ -91,7 +91,9 @@ body.sacri #big{inset:auto 8px calc(17% + env(safe-area-inset-bottom));font-size
 #malo{--c1:#fff1b8!important;--c2:#ffb52a!important;--c3:#d98a0c!important;--o:#7a4204!important;--s:104px!important;right:calc(158px + env(safe-area-inset-right))!important;bottom:calc(20px + env(safe-area-inset-bottom))!important;color:#3a1c03!important}@media(max-aspect-ratio:1/1){#malo{--s:90px!important;right:calc(134px + env(safe-area-inset-right))!important}}@media(max-height:480px){#malo{--s:86px!important;right:calc(130px + env(safe-area-inset-right))!important;bottom:14px!important}}
 #panel .malvado{background:#ffc53a26;box-shadow:none}#panel .malvado b{color:var(--gold)}.pop.malo{color:#ff8a5c!important}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="../motor/marca-cel.css">
+<script src="../motor/arranque.js"></script>
+<script type="importmap">{"imports":{"three":"/juegos/motor/three/three.module.min.js","three/addons/":"/juegos/motor/three/addons/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>

@@ -807,6 +807,24 @@ export const PIEZAS = [
   P("cabra_pantalon", "piernas", "Patas lanudas", "Woolly legs", { malla: "buggy_pantalon", tono: "#45424e", aros: "#45424e" }),
   { id: "cabra_pezunas", ranura: "pies", es: "Pezuñas", en: "Hooves", tipo: "codigo", partes: [{ id: "cabra_lanaL", hueso: "footL" }, { id: "cabra_lanaR", hueso: "footR" }, { id: "cabra_pezunaL", hueso: "footL" }, { id: "cabra_pezunaR", hueso: "footR" }] },
   { id: "cabra_alas", ranura: "cadera", es: "Alas y colita", en: "Wings and tail", tipo: "codigo", partes: [{ id: "cabra_ala", hueso: "chest" }, { id: "cabra_cola", hueso: "spine" }] },
+  // Póker en el Gran Tesoro
+  { id: "pelo_tesoro", ranura: "pelo", es: "Pelo verde hacia atrás", en: "Slicked-back green hair", tipo: "codigo", hueso: "head" },
+  { id: "tesoro_aretes", ranura: "orejas", es: "Aretes de estrella", en: "Star earrings", tipo: "codigo", hueso: "head" },
+  { id: "tesoro_solapa", ranura: "cuello", es: "Solapas y cadenas de oro", en: "Lapels and gold chains", tipo: "codigo", hueso: "chest" },
+  { id: "tesoro_botones", ranura: "cintura", es: "Botones cruzados", en: "Double-breasted buttons", tipo: "codigo", hueso: "chest" },
+  P("tesoro_camisa", "torso", "Camisa negra", "Black shirt", { malla: "buggy_camisa", tono: "#3a3646", aros: "#3a3646" }),
+  P("tesoro_saco", "abrigo", "Saco de oro", "Golden jacket", { malla: "garp_capa", tono: "#ffcf4a" }),
+  P("tesoro_pantalon", "piernas", "Pantalón de oro", "Golden pants", { malla: "buggy_pantalon", tono: "#ffcf4a", rayas: "#ffcf4a" }),
+  {
+    id: "tesoro_cara", ranura: "cara", es: "Sonrisa de dueño del casino", en: "Casino owner's smirk", tipo: "dibujo",
+    dibuja(g, on) { const path = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; g.lineCap = g.lineJoin = "round"; for (const s of [-1, 1]) path([[s * 0.17, 0.33], [s * 0.38, 0.45], [s * 0.66, 0.44]], "#3f8a5c", 13); },
+  },
+  { id: "gala_sombrero", ranura: "cabeza", es: "Sombrero blanco de gala", en: "White gala hat", tipo: "codigo", hueso: "head" },
+  { id: "gala_mono", ranura: "cuello", es: "Moño de gala", en: "Gala bow tie", tipo: "codigo", hueso: "chest" },
+  P("gala_camisa", "torso", "Camisa de gala", "Gala shirt", { malla: "buggy_camisa", tono: "jugador", aros: "jugador" }),
+  P("gala_saco", "abrigo", "Saco blanco", "White jacket", { malla: "garp_capa", tono: "#fffdf6" }),
+  P("gala_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#fffdf6", rayas: "#fffdf6" }),
+  P("gala_zapatos", "pies", "Zapatos de charol", "Patent shoes", { malla: "zapatos_cafes", tono: "#3a3646" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -910,6 +928,9 @@ export const TRAJES = {
   bigmom: { es: "Big Mom", en: "Big Mom", ropa: ["pelo_bigmom", "bigmom_sombrero", "bigmom_cara", "bigmom_vestido", "bigmom_capa", "bigmom_brazos", "bigmom_zapatos"] },
   goloso: { es: "Invitado de Big Mom", en: "Big Mom's guest", ropa: ["pelo_pintor", "pastelito_gorro", "buggy_camisa", "pastelito_mono", "goloso_pantalon", "zapatos_cafes"] },
   tontatta: { es: "Enanito Tontatta", en: "Tontatta dwarf", ropa: ["tonta_pelo", "tonta_gorro", "tonta_nariz", "buggy_camisa", "luffy_chaleco", "tonta_cola", "garp_cinturon", "luffy_short", "zapatos_cafes"] },
+  // Póker en el Gran Tesoro: el dueño del casino, y quienes se sientan a la mesa.
+  tesoro: { es: "Gild Tesoro", en: "Gild Tesoro", ropa: ["pelo_tesoro", "tesoro_cara", "tesoro_aretes", "tesoro_camisa", "tesoro_saco", "tesoro_solapa", "tesoro_botones", "tesoro_pantalon", "gala_zapatos"] },
+  gala: { es: "Traje blanco de gala", en: "White gala suit", ropa: ["pelo_pintor", "gala_sombrero", "gala_camisa", "gala_saco", "gala_mono", "gala_pantalon", "gala_zapatos"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
   cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },

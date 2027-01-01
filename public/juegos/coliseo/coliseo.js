@@ -12,10 +12,12 @@ import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearBots } from "./coliseo-bot.js";
 import { AGUA, crearMundo } from "./mundo.js";
 import { crearBrazo, crearMano } from "./mano.js";
 import { crearCapa } from "./capa.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -130,6 +132,7 @@ for (const b of $("pad").children) b.addEventListener("pointerdown", (e) => { if
 for (const b of $("pad").children) b.addEventListener("click", (e) => e.detail === 0 && elige(Number(b.dataset.p)));
 const TECLAS = { Digit1: 0, Digit2: 1, Digit3: 2, KeyA: 0, KeyS: 1, KeyD: 2, ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2 };
 addEventListener("keydown", (e) => { if (e.code in TECLAS && !e.repeat) { audio.abrir(); elige(TECLAS[e.code]); } });
+ponTeclas(T, [0, 1, 2].map((i) => [`#pad [data-p="${i}"]`, String(i + 1)]));
 /** Los dibujos de los botones: la misma mano del juego, retratada una vez. */
 function retratos() {
   const { renderer } = stage, s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1.15, 0.1, 50); s.add(new THREE.HemisphereLight(0xffffff, 0xd8b8c8, 2.3)); const l = new THREE.DirectionalLight(0xfff0d8, 1.8); l.position.set(3, 6, 7); s.add(l); const m = crearMano({ grad: stage.grad, color: "#ffc53a", lado: 1 }); s.add(m.root); renderer.setPixelRatio(1); renderer.setSize(322, 280, false);
@@ -354,6 +357,6 @@ function demo() {
     doffy = c.crear({ color: COLORES[0], ropa: TRAJES.doflamingo.ropa }); doffy.cara("happy"); doffy.root.scale.setScalar(1.05); doffy.root.position.set(0, 0.14, 0.3); mundo.palco.add(doffy.root); retratos(); progress(85);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await stage.calienta(crew, [doffy, ...duelo.map((d) => d.g)], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__coliseo = { get room() { return room; }, get duelo() { return duelo; }, stage, elige, get mundo() { return mundo; }, get toma() { return corte; }, set ritmo(r) { hora(); ritmo = r; }, get ritmo() { return ritmo; }, pon: (seat, p) => demo.pon(seat, p), t: () => room.view && now() - room.view.at };

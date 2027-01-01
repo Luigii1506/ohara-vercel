@@ -661,10 +661,14 @@ export type LiveOverlayQueueBoard = {
   /** Cuánto dura en pantalla (todas las páginas). */
   durationMs: number;
   /** De qué fila es: sin esto, la de compras. */
-  of?: "fichas";
+  of?: LiveOverlayQueueOther;
 };
 
-/** Una fila en pantalla: la de compras o la de fichas. */
+/** Las filas que no son la de compras: la de fichas y el top de sobres. */
+export type LiveOverlayQueueOther = "fichas" | "sobres";
+export const LIVE_OVERLAY_QUEUE_OTHERS: LiveOverlayQueueOther[] = ["fichas", "sobres"];
+
+/** Una fila en pantalla: la de compras, la de fichas o el top de sobres. */
 export type LiveOverlayQueueLane = {
   view: LiveOverlayQueueView;
   side: LiveOverlayQueueSide;
@@ -686,6 +690,8 @@ export type LiveOverlayOrderQueue = LiveOverlayQueueLane & {
    * `side` y `strip` son los de la fila de compras: dónde cae cada una lo decide queueLanes.ts. null = oculta.
    */
   fichas?: LiveOverlayQueueLane | null;
+  /** Top de sobres: quién lleva más en este live, de mayor a menor. Un renglón por persona: `quantity` = sus sobres. null = oculto. */
+  sobres?: LiveOverlayQueueLane | null;
   announce: LiveOverlayQueueAnnounce | null;
   /** Tablero de la fila completa (null = no se está mostrando). */
   board: LiveOverlayQueueBoard | null;
@@ -730,6 +736,7 @@ const normalizeQueueSnapshot = (raw: unknown): LiveOverlayOrderQueue | null => {
   return {
     ...normalizeQueueLane(queue),
     fichas: queue.fichas && typeof queue.fichas === "object" ? normalizeQueueLane(queue.fichas) : null,
+    sobres: queue.sobres && typeof queue.sobres === "object" ? normalizeQueueLane(queue.sobres) : null,
     board:
       queue.board && typeof queue.board === "object" && typeof queue.board.id === "string" ? queue.board : null,
     announce: queue.announce ?? null,

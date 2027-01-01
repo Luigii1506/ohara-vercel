@@ -3,6 +3,7 @@
 // Los modelos se preparan en la carpeta aparte «ohara-juego-prototipo/meshy» (meshy.mjs + tools/).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { insiste } from "./carga.js";
 
 const loader = new GLTFLoader(), INK = 0x0a0909, inks = new Map();
 /** Contorno: la misma malla inflada por sus normales y vista por dentro (como Ohara chan). */
@@ -18,7 +19,7 @@ function ink(width) {
  * La pieza queda centrada en X/Z con la base en y = 0. `recolor(img)` cambia la textura (p. ej. los colores de la Marina).
  */
 export async function loadPiece(url, { gradientMap, size = 1, turn = 0, line = 0.03, recolor, color } = {}) {
-  const g = await loader.loadAsync(url), scene = g.scene; scene.rotation.y = turn; scene.updateMatrixWorld(true);
+  const g = await insiste(() => loader.loadAsync(url)), scene = g.scene; scene.rotation.y = turn; scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(scene), dim = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), s = size / Math.max(dim.x, dim.y, dim.z);
   const out = new THREE.Group(), body = new THREE.Group(), meshes = []; out.add(body); body.scale.setScalar(s); body.position.set(-mid.x * s, -box.min.y * s, -mid.z * s);
   scene.traverse((o) => {

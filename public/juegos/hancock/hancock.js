@@ -13,6 +13,7 @@ import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
+import { noCargo } from "../motor/carga.js";
 import { crearBots } from "./hancock-bot.js";
 import { ALTO, crearMundo, TRONO } from "./mundo.js";
 
@@ -302,6 +303,6 @@ function demo() {
     mio = new THREE.Mesh(new THREE.RingGeometry(0.84, 0.95, 56).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.95, depthWrite: false })); mio.renderOrder = 3; mio.visible = false; scene.add(mio);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
     crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.all(gente.flatMap((d) => [d.guy.lista, d.boa.lista])); await stage.calienta(crew, [reina, ...gente.flatMap((d) => [d.guy, d.boa])], mundo.dibujos); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
-  } catch (e) { console.error(e); stop(T("El juego no cargó. Revisa tu internet y vuelve a entrar.", "The game didn't load. Check your connection and try again.")); if (OBS) tell("done"); }
+  } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__hancock = { get room() { return room; }, get gente() { return gente; }, get reina() { return reina; }, stage, elige, get mundo() { return mundo; }, get view() { return view; }, get mia() { return mia; } };

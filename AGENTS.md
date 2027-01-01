@@ -1351,22 +1351,25 @@ barre y lo burlan, pase al compañero y gol de primera).
 El juego del calamar). En los puentes de Enies Lobby, con el vacío en medio, la **banda de Luffy** (Luffy, Zoro, Nami y Franky) contra el **CP9** (Lucci, Kaku, Jabra y Kalifa). **Ohara chan de Spandam** pita desde su pilar, cuando se acuerda. Entrada de 20.5 s:
 la Torre, Spandam se enreda solo, cada equipo con sus nombres, VS y una jugada de muestra.
 
-- **Cuatro botones fijos** (carne, ancla, sombrero, calavera; también D F J K): se prende uno, lo tocas, jalas y se prende otro. La serie es la MISMA para todos. Equivocarte = te resbalas: un momento sin jalar y la cuerda se te va. A veces se prenden dos (valen doble).
-- **El silbato, «¡AGUANTEN!»**: los cuatro botones se vuelven uno y hay que MANTENERLO. El equipo que más aguantó da un jalón grande: ahí se voltean las rondas.
-- Cae el equipo al que le llevan el nudo hasta la orilla; si se acaba el tiempo, el que tenga la cuerda más lejos. Los últimos 7 s cada jalón vale doble. Quien cae rebota en una lona del Going Merry. **Cuenta el PROMEDIO del equipo** (`reparte`: pares contra nones): dos
-  contra uno es parejo. Nada al azar que ayude a alguien y sin poderes, a propósito. Por quien no toca nada en `AUSENTE` 7 s juega la computadora.
+- **UNA sola regla: pícale rápido al que brilla** (rehecho 2027-01-01; dueño: «no se entiende eso de mantener… yo lo pensaba más de dar taps rápidos y que va variando»; nunca volver al silbato, a mantener ni a «un toque por botón»). Cuatro botones (carne,
+  ancla, sombrero, calavera; también D F J K): brilla uno y cada toque es un jalón; cada 2 o 3 s brilla otro, a veces dos (uno por pulgar) y a media ronda y al final los cuatro se vuelven **uno gigante** (`TODOS`: cuenta toda la pantalla). Lo que brilla es lo MISMO para todos (`serie`).
+- **El primer toque al cambiarse es un tirón** (`TIRON`: hasta 7 toques si fue rápido): por eso gana quien se fija y no solo quien pica más. Darle a uno apagado = te resbalas; recién que cambia se perdona el de antes (`perdona`); en Fácil nadie se resbala. Nadie suma más de `TOPE` 15 por
+  segundo (botones turbo), y picarle a los cuatro a la vez sale peor.
+- Quien mira y OBS ven qué botón brilla, en chiquito abajo (`VE`).
+- Cae el equipo al que le llevan el nudo hasta la orilla; si se acaba el tiempo, el que tenga la cuerda más lejos. Los últimos 7 s, el gigante y vale doble. Quien cae rebota en una lona del Going Merry. **Cuenta el PROMEDIO del equipo** (`reparte`: pares contra nones): dos
+  contra uno es parejo. Nada al azar que ayude a alguien y sin poderes, a propósito. Por quien no toca nada en `AUSENTE` 3.5 s juega la computadora.
 - **Al final, cuánto aportó cada quien** (dueño: «quiero mostrar… cómo la gente aportó a la victoria o derrota»), en los DOS equipos: su % de la fuerza del equipo (suma 100, `aporte`), sus **Doriki** (`doriki` = lo que de verdad movió la cuerda por segundo; es su marca en el
-  ranking), jalones, resbalones y aguante; más quién fue el más fuerte, «La roca», la mejor racha, y la gráfica de cómo se movió la cuerda.
-- Reglas en Studio (`JALA_OPTIONS`, los mismos valores que `ESCOGE`): Dificultad (`NIVEL`), rondas para ganar 1 · **2** · 3, segundos por ronda 20 · **30** · 45, silbatos por ronda 0 · 1 · **2** · 3, **«Los botones cambian de lugar»** (`cambia`, null = según la dificultad: en Difícil
-  y Extremo sí; `cambiaOn` / `cambiaTo`, como «El público avienta cosas») y acostado en el teléfono (apagado). Salen también en «Cambiar», Juego rápido e Invitar a jugar. Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze.** ~2 minutos con la entrada.
-- **Trampas** (Studio → La cuerda → Trampas; dueño: «aquí también tendremos la tabla de antitrampas»; `lib/chests/pulls.ts` puro, `PullsView`, `GET ?taps=1&game=jala`): promedio menor a 280 ms en ver el botón y tocarlo, siempre el mismo tiempo, los mismos 4 puntos, la misma duración,
-  toques inventados por la página o 60 aciertos sin un error a toda velocidad. Una señal = «Revisar»; dos = «Casi seguro programa». Solo cuentan los botones que salieron de sorpresa. Tocar a cualquiera abre sus números junto a los de los demás y un punto por cada botón: una
-  persona sale regada; un programa, en una raya. **Solo avisa.** Límites (`PULL_LIMIT`) por ajustar con partidas reales.
-- **Nadie manda cuánto jaló**: el teléfono manda `{ q, t, b }` (número, hora, botón; −1 = soltó) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, toque por toque (`GRACIA` 300 ms). Los silbatos que vienen (`prox`), el azar y cómo toca cada quien (`toques`) NUNCA salen en `view`.
-- **Balance medido** (no mover sin volver a simular): iguales, cada equipo gana ~50 % con cualquier cantidad de gente; quien reacciona en 380 ms le gana ~88 % a quien tarda 450.
+  ranking), toques, toques por segundo y resbalones; más quién fue el más fuerte, los mejores reflejos, la mejor racha, y la gráfica de cómo se movió la cuerda.
+- Reglas en Studio (`JALA_OPTIONS`, los mismos valores que `ESCOGE`): Dificultad (`NIVEL`: cada cuánto cambia, cuántas veces brillan dos, cuánto se perdona y cuánto cuesta resbalarse), rondas para ganar 1 · **2** · 3, segundos por ronda 20 · **30** · 45 y acostado en el teléfono
+  (apagado). Salen también en «Cambiar», Juego rápido e Invitar a jugar. Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze.** ~2 minutos con la entrada.
+- **Trampas** (Studio → La cuerda → Trampas; `lib/chests/pulls.ts` puro, `PullsView`, `GET ?taps=1&game=jala`): se cambia de botón en menos de 230 ms en promedio, más de 17 toques por segundo, siempre al mismo ritmo, los mismos 4 puntos, la misma duración o toques inventados por la
+  página. Una señal = «Revisar»; dos = «Casi seguro programa». **Solo avisa.** Límites (`PULL_LIMIT`) por ajustar con partidas reales; las partidas de antes del cambio (`v: 1`) ya no se leen.
+- **Nadie manda cuánto jaló**: el teléfono manda sus toques de a montoncitos (`{ l: [[número, hora, botón], …] }`, cada ~55 ms) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, toque por toque (`GRACIA` 300 ms). Lo que va a brillar (`prox`) se sabe `VISTA` 900 ms antes, para que
+  cambie a la vez en todos; eso, el azar y cómo toca cada quien (`toques`) NUNCA salen en `view`.
+- **Balance medido** (no mover sin volver a simular): iguales, cada equipo gana ~50 % y la cuerda se voltea ~3 veces por ronda; 7 toques por segundo le gana casi siempre a 6.5.
 - `jala-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-jala.mjs [partidas] [--sim]`) · `jala.js` = botones, director, gente, cámara, resultados · `mundo.js` = puentes, vacío, cuerda, público, Going Merry, todo en código (usa piezas de `manotas/mundo.js`: cambiarlas cambia los dos) ·
   `jala-bot.js` · `jala-audio.js`. Trajes `kaku`, `jabra` y `kalifa` en `motor/ropa.js`. Se practica solo mientras llegan los demás, aunque haya una sola persona.
-- Probar: `/juegos/jala/index.html#prueba=1&d=2&g=2&dura=30&silbatos=2` (`&cambia=1`, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&yo=2` = vas con el CP9, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).
+- Probar: `/juegos/jala/index.html#prueba=1&d=2&g=2&dura=30` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&yo=2` = vas con el CP9, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).
 
 ### 🃏 La carta enterrada (`carta`)
 

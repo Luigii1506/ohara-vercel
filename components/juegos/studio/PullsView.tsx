@@ -10,7 +10,7 @@ import { levelName } from "@/lib/chests/rules";
 import type { PullRow, PullsBoard } from "@/lib/chests/tapsBoard";
 import { cn } from "@/lib/utils";
 
-/** «La cuerda de Enies Lobby» → Trampas (dueño 2026-12-31): qué tan rápido ve el botón y lo toca cada quien. Solo avisa. */
+/** «La cuerda de Enies Lobby» → Trampas (dueño 2026-12-31): a qué ritmo pica cada quien y cuánto tarda en cambiarse de botón. Solo avisa. */
 export function PullsView() {
   return (
     <Board<PullsBoard>
@@ -38,7 +38,7 @@ function Pulls({ rows }: { rows: PullRow[] }) {
             row={row}
             onOpen={() => setOpen(row.key)}
             badge={label(row.report)}
-            facts={[row.report.average === null ? "" : `${row.report.average} ms por botón`, slips(row.report.slips), doriki(row.score), sinceLabel(row.at)]}
+            facts={[row.report.speed === null ? "" : `${row.report.speed} toques por segundo`, slips(row.report.slips), doriki(row.score), sinceLabel(row.at)]}
           />
         ))}
       </ul>
@@ -48,12 +48,12 @@ function Pulls({ rows }: { rows: PullRow[] }) {
 }
 
 const STATS: [label: string, value: (s: PullStats) => string][] = [
-  ["Promedio", (s) => ms(s.average)],
-  ["Más rápido", (s) => ms(s.best)],
+  ["Toques por segundo", (s) => (s.speed === null ? "—" : String(s.speed))],
+  ["Se cambia en", (s) => ms(s.average)],
+  ["Su mejor cambio", (s) => ms(s.best)],
   ["Varía", (s) => (s.spread === null ? "—" : `± ${s.spread} ms`)],
-  ["Aciertos", (s) => String(s.hits)],
+  ["Toques buenos", (s) => String(s.hits)],
   ["Resbalones", (s) => (s.hits + s.slips ? `${s.slips} (${Math.round((100 * s.slips) / (s.hits + s.slips))}%)` : "—")],
-  ["Silbato", (s) => ms(s.whistle)],
 ];
 
 /** Todos sus números junto a los de sus demás partidas del live y a los de los demás: así se ve si algo se sale de lo normal. */
@@ -92,14 +92,14 @@ function PullDrawer({ row, rows, onClose }: { row: PullRow | null; rows: PullRow
             {report.dots.length ? <Dots report={report} /> : null}
             <dl className="flex flex-col divide-y divide-st-border-soft text-[13px]">
               <Fact label="Con qué" value={report.with === "dedo" ? "pantalla táctil" : (report.with ?? "no se sabe")} />
-              <Fact label="Tardan casi lo mismo" value={share(report.sameTime)} />
+              <Fact label="Al mismo ritmo" value={share(report.sameRhythm)} />
               <Fact label="En los mismos 4 puntos" value={share(report.samePoint)} />
               <Fact label="Duran lo mismo" value={share(report.sameHold)} />
               <Fact label="Cuánto aprieta" value={ms(report.hold)} />
             </dl>
           </div>
           <p className="text-xs text-st-subtle">
-            «Promedio» es lo que tarda en ver el botón y tocarlo; «Silbato», en dejarlo apretado. Sale «Revisar» si promedia menos de {PULL_LIMIT.fast} ms, si {PULL_LIMIT.same}% de sus toques tardan casi lo mismo o si siempre cae en los mismos puntos. Con dos señales, «Casi seguro programa». Un programa que imita a una persona puede salir «Normal»: si dudas, pídele que juegue otra vez grabando sus manos.
+            «Se cambia en» es lo que tarda en darse cuenta de que brilla otro botón y tocarlo. Sale «Revisar» si promedia menos de {PULL_LIMIT.fast} ms, si pasa de {PULL_LIMIT.speed} toques por segundo, si {PULL_LIMIT.rhythm}% de sus toques van al mismo ritmo exacto o si siempre cae en los mismos puntos. Con dos señales, «Casi seguro programa». Un programa que imita a una persona puede salir «Normal»: si dudas, pídele que juegue otra vez grabando sus manos.
           </p>
         </>
       ) : null}
@@ -107,19 +107,19 @@ function PullDrawer({ row, rows, onClose }: { row: PullRow | null; rows: PullRow
   );
 }
 
-/** Cada punto es un botón: qué tan alto = cuánto tardó. Una persona sale regada; un programa, en una raya. */
+/** Cada punto es un cambio de botón: qué tan alto = cuánto tardó. Una persona sale regada; un programa, en una raya. */
 function Times({ times }: { times: number[] }) {
   const top = Math.max(800, ...times);
   const y = (n: number) => 96 - (n / top) * 90;
   return (
     <figure className="flex flex-col gap-1.5">
-      <svg viewBox="0 0 400 100" role="img" aria-label="Cuánto tardó en cada botón" className="w-full rounded-st-md border border-st-border bg-st-muted text-st-ink">
+      <svg viewBox="0 0 400 100" role="img" aria-label="Cuánto tardó en cada cambio" className="w-full rounded-st-md border border-st-border bg-st-muted text-st-ink">
         <line x1={0} x2={400} y1={y(PULL_LIMIT.fast)} y2={y(PULL_LIMIT.fast)} className="text-st-live-dot" stroke="currentColor" strokeWidth={1} strokeDasharray="4 4" />
         {times.map((t, i) => (
           <circle key={i} cx={8 + (i / (times.length - 1)) * 384} cy={y(t)} r={2.4} fill="currentColor" opacity={0.6} />
         ))}
       </svg>
-      <figcaption className="text-xs text-st-subtle">Cuánto tardó en cada botón, del primero al último: más abajo, más rápido. Una persona sale regada; un programa, en una raya. Debajo de la línea roja ({PULL_LIMIT.fast} ms) ya es demasiado rápido.</figcaption>
+      <figcaption className="text-xs text-st-subtle">Cuánto tardó en cambiarse cada vez, del primero al último: más abajo, más rápido. Una persona sale regada; un programa, en una raya. Debajo de la línea roja ({PULL_LIMIT.fast} ms) ya es demasiado rápido.</figcaption>
     </figure>
   );
 }

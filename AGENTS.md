@@ -773,9 +773,11 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     que en «Cambiar»). Sale de la lista: ya no se repite y nadie pierde su ficha. «Saltar mesa» solo la manda al final. En una columna angosta los botones de cada mesa van debajo del nombre.
   - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera; si no tiene fichas, se le da 1 · **arrastrar** = pasarla a otra mesa; encima de
     alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Dejar en espera».
-  - **El ojo de cada renglón de «Fila de juegos»** (dueño 2026-12-29: «son fichas que están en espera»; `Sala.rest`, `op: rest`): cerrado = conserva sus fichas, pero no sale en la fila de
-    fichas ni en «Sala en el stream» y ninguna mesa lo toma. Baja a «En espera · N», al final de la fila. Solo el dueño abre el ojo: se queda así en otros lives, al cerrar la sala y si
-    lo pone a mano en una mesa (juega esa y sigue en espera). Al quedarse sin fichas se olvida: si compra otra, entra a la fila normal.
+  - **La fila es de quien compró en ESTE live; lo de otros lives está «En espera» solo** (dueño 2027-01-01: «las fichas compradas en otros lives se mantienen en espera para saber cuáles se compraron este live»;
+    `lib/chests/night.ts`, puro). Es por ficha, no por persona: con 2 de ayer y 1 de hoy, en la fila (y en el stream) sale ×1 y abajo, en «En espera», «2 fichas · de otro live». Se gastan primero las de hoy. Si se cae el
+    live y vuelve en menos de 1 h, es el mismo. Las que da el dueño o se ganan en un sorteo cuentan como de hoy desde que acabó el live anterior. Nadie pierde nada: valen sus 30 días.
+  - **El ojo de cada renglón** (`Sala.rest` = los cerró él, `Sala.awake` = abrió las de otros lives, `op: rest { on, old }`): en «En espera», abrirlo = usar también esas; en la fila, cerrarlo = todas
+    sus fichas en espera, también las de hoy. En espera no salen en el stream ni las toma una mesa, salvo que él ponga a esa persona a mano. Vale para ese live (`Sala.night`): en el que sigue todo vuelve a empezar solo.
   - **El dueño se mete a CUALQUIER mesa** (dueño 2026-12-30: «quiero yo también poder jugar… no me cuenta, pero sí me cuenta para récords y partidas… a cualquier juego»): un botón en la mesa de ahorita, en cada una de
     «Siguen» (junto a «Agregar») y en «Cambiar»: «Yo también juego» · «Lo juego yo» (tren y cofres) · «Yo soy Imu» / «Jugar contra Imu» (`waysIn` de `spots.ts` → `op: quick_me` → `hostIn` de `sala.ts`). Sin ficha, sin Berries y sin
     premio, las veces que quiera; su partida SÍ cuenta en Ganadores, Récords y Partidas. La fila llena los demás lugares; si todos los puso él a mano, se hace un lugar más o avisa que quite a alguien.
@@ -1295,15 +1297,17 @@ veían «dentro de una pared gris».
 Baratie, los cuatro van de cocineros y **Ohara chan de Sanji** es el anfitrión. Entrada de 19.7 s: el Baratie, Sanji, su patada al rey marino que se quería comer la carne, las dos parejas y un corte de muestra chueco y uno perfecto.
 
 - **Un solo control: mover TU punta del cuchillo** (arrastrar en cualquier parte, ← → o A/D). Uno lleva la de cerca y su pareja la de lejos: entre los dos ponen la línea. A los 10 s se corta donde quedó.
-- 3 cortes, cada uno con otra carne (la misma para las dos parejas). **Cuánto salió no se dice hasta el final**: ahí salen los platos uno por uno con sus dos números («49.6 | 50.4»). Gana el corte quien quedó más
-  cerca de 50 y 50, con lo mismo que se ve en pantalla (décimas); empatados después de los 3 = una carne más (máx. 3). Los que pierden lavan los platos. ~1:30 en total.
+- 3 cortes, cada uno con otra carne (la misma para las dos parejas). **Cada corte se califica ahí mismo** (dueño 2027-01-01: «así para el tercer corte habrá más tensión»; antes los 3 platos salían juntos al final): después de la sierra
+  salen los dos platos con sus números («49.6 | 50.4»), quién ganó y cómo van. Gana el corte quien quedó más cerca de 50 y 50, con lo mismo que se ve en pantalla (décimas). El marcador también va en el reloj mientras cortan.
+- **El último corte vale doble** (`vale`): con 2 a 0 el otro equipo todavía puede empatar, así que el tercero siempre importa. Atardece, el letrero dice qué se juega (`enJuego`) y los números tardan más en pararse (`PLATOS.lento`). Empatados después de
+  los 3 = una carne más (máx. 3). Los que pierden lavan los platos. `score` = puntos (`cuenta`), no cortes. ~1:35 en total con la entrada.
 - **Parejas = el color del lugar**: 0 y 1 rojo, 2 y 3 azul (`lugares` de `create`, los manda la sala). `teamsOf` / `turnTeams` (`lib/chests/teams.ts`); en Studio y en «Invitar a jugar», **«Cambiar parejas»** pasa por todas las
   combinaciones (`op: mesa_teams` / `teams`). Con 2 o 3 personas, a quien le falta pareja le ayuda un cocinero (Patty o Carne) que llega cerca, nunca exacto, y es igual para los dos equipos; con 2 van uno contra uno. También ayuda a quien no
   toca nada en 6 s (`AUSENTE`).
 - **Premios y Berries**: cada uno de los dos que ganan se lleva lo suyo (40 / 10 por persona, se cambia en Reglas). Un premio puesto en la mesa es para UNA persona: para los dos hay que poner dos (`givePrizes`).
 - Reglas en Studio: solo Dificultad (`MENU`: carnes parejas → formas raras; en Extremo es más chica y el plato gira). Sin Kamikaze (`hasKamikaze`).
 - **Nadie espera a nadie**: el teléfono manda `{ r, n, x, t }` mientras se mueve (tu punta va al instante) y al acabarse el tiempo repite `f: 1` = «aquí quedó»; la sala corta en cuanto tiene la de todos o a los `GRACIA` 600 ms, mientras ya se
-  ve la sierra. Qué carne sigue y cuánto salió NUNCA salen en `view` antes de los platos.
+  ve la sierra. Qué carne sigue y cuánto salió ese corte NUNCA salen en `view` antes de sus platos.
 - Quien va del lado de lejos ve su tabla volteada, para tener siempre su punta de su lado (`giro`, `DIR`). Cómo se ve: teléfono parado = tu tabla en grande y la de los otros en una franja · acostado y computadora = las dos juntas ·
   OBS = una arriba y otra abajo.
 - `corte-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-corte.mjs`) · `corte.js` = control, director, cámaras, podio · `carne.js` = la carne como figura que de verdad se parte por la línea · `mundo.js` = Baratie, tablas, cuchillo, rey marino,
@@ -1349,22 +1353,25 @@ barre y lo burlan, pase al compañero y gol de primera).
 El juego del calamar). En los puentes de Enies Lobby, con el vacío en medio, la **banda de Luffy** (Luffy, Zoro, Nami y Franky) contra el **CP9** (Lucci, Kaku, Jabra y Kalifa). **Ohara chan de Spandam** pita desde su pilar, cuando se acuerda. Entrada de 20.5 s:
 la Torre, Spandam se enreda solo, cada equipo con sus nombres, VS y una jugada de muestra.
 
-- **Cuatro botones fijos** (carne, ancla, sombrero, calavera; también D F J K): se prende uno, lo tocas, jalas y se prende otro. La serie es la MISMA para todos. Equivocarte = te resbalas: un momento sin jalar y la cuerda se te va. A veces se prenden dos (valen doble).
-- **El silbato, «¡AGUANTEN!»**: los cuatro botones se vuelven uno y hay que MANTENERLO. El equipo que más aguantó da un jalón grande: ahí se voltean las rondas.
-- Cae el equipo al que le llevan el nudo hasta la orilla; si se acaba el tiempo, el que tenga la cuerda más lejos. Los últimos 7 s cada jalón vale doble. Quien cae rebota en una lona del Going Merry. **Cuenta el PROMEDIO del equipo** (`reparte`: pares contra nones): dos
-  contra uno es parejo. Nada al azar que ayude a alguien y sin poderes, a propósito. Por quien no toca nada en `AUSENTE` 7 s juega la computadora.
+- **UNA sola regla: pícale rápido al que brilla** (rehecho 2027-01-01; dueño: «no se entiende eso de mantener… yo lo pensaba más de dar taps rápidos y que va variando»; nunca volver al silbato, a mantener ni a «un toque por botón»). Cuatro botones (carne,
+  ancla, sombrero, calavera; también D F J K): brilla uno y cada toque es un jalón; cada 2 o 3 s brilla otro, a veces dos (uno por pulgar) y a media ronda y al final los cuatro se vuelven **uno gigante** (`TODOS`: cuenta toda la pantalla). Lo que brilla es lo MISMO para todos (`serie`).
+- **El primer toque al cambiarse es un tirón** (`TIRON`: hasta 7 toques si fue rápido): por eso gana quien se fija y no solo quien pica más. Darle a uno apagado = te resbalas; recién que cambia se perdona el de antes (`perdona`); en Fácil nadie se resbala. Nadie suma más de `TOPE` 15 por
+  segundo (botones turbo), y picarle a los cuatro a la vez sale peor.
+- Quien mira y OBS ven qué botón brilla, en chiquito abajo (`VE`).
+- Cae el equipo al que le llevan el nudo hasta la orilla; si se acaba el tiempo, el que tenga la cuerda más lejos. Los últimos 7 s, el gigante y vale doble. Quien cae rebota en una lona del Going Merry. **Cuenta el PROMEDIO del equipo** (`reparte`: pares contra nones): dos
+  contra uno es parejo. Nada al azar que ayude a alguien y sin poderes, a propósito. Por quien no toca nada en `AUSENTE` 3.5 s juega la computadora.
 - **Al final, cuánto aportó cada quien** (dueño: «quiero mostrar… cómo la gente aportó a la victoria o derrota»), en los DOS equipos: su % de la fuerza del equipo (suma 100, `aporte`), sus **Doriki** (`doriki` = lo que de verdad movió la cuerda por segundo; es su marca en el
-  ranking), jalones, resbalones y aguante; más quién fue el más fuerte, «La roca», la mejor racha, y la gráfica de cómo se movió la cuerda.
-- Reglas en Studio (`JALA_OPTIONS`, los mismos valores que `ESCOGE`): Dificultad (`NIVEL`), rondas para ganar 1 · **2** · 3, segundos por ronda 20 · **30** · 45, silbatos por ronda 0 · 1 · **2** · 3, **«Los botones cambian de lugar»** (`cambia`, null = según la dificultad: en Difícil
-  y Extremo sí; `cambiaOn` / `cambiaTo`, como «El público avienta cosas») y acostado en el teléfono (apagado). Salen también en «Cambiar», Juego rápido e Invitar a jugar. Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze.** ~2 minutos con la entrada.
-- **Trampas** (Studio → La cuerda → Trampas; dueño: «aquí también tendremos la tabla de antitrampas»; `lib/chests/pulls.ts` puro, `PullsView`, `GET ?taps=1&game=jala`): promedio menor a 280 ms en ver el botón y tocarlo, siempre el mismo tiempo, los mismos 4 puntos, la misma duración,
-  toques inventados por la página o 60 aciertos sin un error a toda velocidad. Una señal = «Revisar»; dos = «Casi seguro programa». Solo cuentan los botones que salieron de sorpresa. Tocar a cualquiera abre sus números junto a los de los demás y un punto por cada botón: una
-  persona sale regada; un programa, en una raya. **Solo avisa.** Límites (`PULL_LIMIT`) por ajustar con partidas reales.
-- **Nadie manda cuánto jaló**: el teléfono manda `{ q, t, b }` (número, hora, botón; −1 = soltó) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, toque por toque (`GRACIA` 300 ms). Los silbatos que vienen (`prox`), el azar y cómo toca cada quien (`toques`) NUNCA salen en `view`.
-- **Balance medido** (no mover sin volver a simular): iguales, cada equipo gana ~50 % con cualquier cantidad de gente; quien reacciona en 380 ms le gana ~88 % a quien tarda 450.
+  ranking), toques, toques por segundo y resbalones; más quién fue el más fuerte, los mejores reflejos, la mejor racha, y la gráfica de cómo se movió la cuerda.
+- Reglas en Studio (`JALA_OPTIONS`, los mismos valores que `ESCOGE`): Dificultad (`NIVEL`: cada cuánto cambia, cuántas veces brillan dos, cuánto se perdona y cuánto cuesta resbalarse), rondas para ganar 1 · **2** · 3, segundos por ronda 20 · **30** · 45 y acostado en el teléfono
+  (apagado). Salen también en «Cambiar», Juego rápido e Invitar a jugar. Berries 40 a cada quien del equipo ganador y 10 a cada quien del otro. **Sin Kamikaze.** ~2 minutos con la entrada.
+- **Trampas** (Studio → La cuerda → Trampas; `lib/chests/pulls.ts` puro, `PullsView`, `GET ?taps=1&game=jala`): se cambia de botón en menos de 230 ms en promedio, más de 17 toques por segundo, siempre al mismo ritmo, los mismos 4 puntos, la misma duración o toques inventados por la
+  página. Una señal = «Revisar»; dos = «Casi seguro programa». **Solo avisa.** Límites (`PULL_LIMIT`) por ajustar con partidas reales; las partidas de antes del cambio (`v: 1`) ya no se leen.
+- **Nadie manda cuánto jaló**: el teléfono manda sus toques de a montoncitos (`{ l: [[número, hora, botón], …] }`, cada ~55 ms) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono, toque por toque (`GRACIA` 300 ms). Lo que va a brillar (`prox`) se sabe `VISTA` 900 ms antes, para que
+  cambie a la vez en todos; eso, el azar y cómo toca cada quien (`toques`) NUNCA salen en `view`.
+- **Balance medido** (no mover sin volver a simular): iguales, cada equipo gana ~50 % y la cuerda se voltea ~3 veces por ronda; 7 toques por segundo le gana casi siempre a 6.5.
 - `jala-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-jala.mjs [partidas] [--sim]`) · `jala.js` = botones, director, gente, cámara, resultados · `mundo.js` = puentes, vacío, cuerda, público, Going Merry, todo en código (usa piezas de `manotas/mundo.js`: cambiarlas cambia los dos) ·
   `jala-bot.js` · `jala-audio.js`. Trajes `kaku`, `jabra` y `kalifa` en `motor/ropa.js`. Se practica solo mientras llegan los demás, aunque haya una sola persona.
-- Probar: `/juegos/jala/index.html#prueba=1&d=2&g=2&dura=30&silbatos=2` (`&cambia=1`, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&yo=2` = vas con el CP9, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).
+- Probar: `/juegos/jala/index.html#prueba=1&d=2&g=2&dura=30` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&yo=2` = vas con el CP9, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lado=1` = acostado, `&lag=160`).
 
 ### 🃏 La carta enterrada (`carta`)
 
@@ -2057,12 +2064,18 @@ Mesa de **2 a 8** en vivo (dueño 2026-12-31: «mario kart ya tiene uno mobile, 
 en su waver con alas de Skypiea y su color. **Ohara chan de Gan Fall**, sobre Pierre, recibe y cuida. Entrada de 15.6 s con una jugada de muestra. Plan y medidas: `docs/juego-wavers.md`. Solo se copia la mecánica: nada de nombres, música ni pistas de Nintendo.
 
 - **El manejo ya lo aprobó: no cambiarlo sin que lo pida** (`manejo.js`, 120 pasitos por segundo; lo usan el teléfono, las computadoras y la muestra). El waver acelera solo. Un pulgar donde sea: a los lados da vuelta; quedarse de un lado **derrapa** y al
-  soltar sale el turbo (azul, naranja y, en Manual, morado azulado). Rebufo atrás de alguien, brinco en rampas, planear y acuaplaneo.
+  soltar sale el turbo (azul, naranja y, en Manual, morado azulado). Rebufo atrás de alguien, planear y acuaplaneo.
+- **Brincar = tocar en la rampa** (dueño 2027-01-01: «no entiendo cómo brincar»): al acercarse a una rampa o a una ola sale el botón grande «¡Toca!» (`puedeTruco`: desde 0.7 s antes hasta 0.55 s en el aire); tocar donde sea, jalar el dedo para arriba o Espacio (`pica`) = pirueta y turbo
+  al caer (planeando, también al despegar). Sin tocar NO hay turbo. Ese toque nunca gasta el objeto.
+- **Salida: luces + reloj con 3, 2, 1** (mismo día: «que tenga el reloj… para saber cuándo arrancar con el turbo dando tap»; `salida`, `toca`, `M.SALIDA`): el primer toque desde que sale el 1 es el que cuenta; en lo dorado = salida perfecta, en lo verde = buena, antes = «Muy pronto» (sin castigo). Picarle mucho no sirve.
+- **Un salto va por un camino fijo** (`vuelo` en `pista.js`): la altura depende de por dónde va, no de la velocidad, así que siempre se llega por ENCIMA de la otra orilla y nadie se cae por ir encogido o golpeado. Aros y monedas del vuelo usan ese mismo camino (`q.vuelo`). Si se cambia una rampa, correr
+  `prueba-wavers.mjs` (revisa todos los saltos). Los atajos van a la altura de la pista mientras están pegados a ella.
 - **Cada quien escoge en su teléfono** (botón del volante; `dedo.js`, `ohara-wavers-manejo`): **Automático** (derrapa sola, por defecto) o **Manual** (toca = brinca y derrapas tú), volante inteligente y qué tan sensible.
 - **Tres pistas** (`pistas.js`; un archivo de escenario por cada una): **Playa Ángel** (`playa`, fácil, con laguna y pueblo), **Upper Yard** (`bosque`, la selva y adentro de la serpiente Nola) y **la tormenta de Enel** (`tormenta`, de noche, el tallo gigante, aros para planear y
   sin barda en partes). Todas traen atajo. `pista.js` las arma; lo que se ve es lo que se pisa.
 - **Objetos** (`objetos.js`): monedas, Dial de turbo (y triple), nube tirada, bola que rebota, tiburón del cielo que persigue al de adelante, trueno al primero (un nubarrón avisa), **Raigo** (encoge a los de adelante), Mantra (nada te pega), Dial de impacto y **silbato** (Pierre
-  te lleva). Al de atrás le tocan los mejores. Tocar = usar; deslizar abajo = para atrás. Traer una nube protege la espalda. Tres iguales = **frenesí**. Cada moneda sube un poco la velocidad (tope 10); un golpe te quita.
+  te lleva). Al de atrás le tocan los mejores. **Una caja = UN objeto** (dueño 2027-01-01: «me da 3 aunque solo agarre una»; una fila de cajas también, `OTRA_CAJA`) y se guardan hasta 3; cada uno trae su propia ruleta (`r`), así lo que ya traías nunca se esconde. La sala manda solo el objeto nuevo y se agrega al final:
+  nunca mandar la lista completa (pisaba lo que ese teléfono ya había usado y «reaparecía»). Tocar = usar; deslizar abajo = para atrás. Traer una nube protege la espalda. Juntar tres iguales = **frenesí**. Cada moneda sube un poco la velocidad (tope 10); un golpe te quita.
 - **Gana quien llega primero.** En la copa, 10 · 8 · 6 · 5 · 4 · 3 · 2 · 1 puntos por carrera (`PUNTOS`). **Las computadoras llenan hasta 8 pero no ganan**: corren y estorban; los lugares, el podio y las Berries son solo de personas. Con el primero en la meta quedan 30 s
   (`CIERRA`).
 - **Es la otra excepción a «nadie manda su posición»** (con Dressrosa): a esta velocidad, corregirla se siente como jalones. Cada teléfono maneja su waver y manda `{ q, t, c, p, a, v, i, o, m }` 20 veces por segundo (dueño: «optimización, pero sin perder la buena calidad»); la
@@ -2554,7 +2567,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - **Fila de fichas en el stream** (dueño 2026-12-29: «así como la de compras… ambas filas sin que se interpongan o una prendida y otra apagada; si tengo
   apagada la de compras, la de fichas estará donde mismo»; «En OBS» → Fila de fichas, `queue_view` / `queue_board` con `of: "fichas"`): las MISMAS vistas
   (Mini, Lista, Avatares, Carrusel) y «Toda», con su propio interruptor. Es la fila de juegos de la Sala (`fichaLine` en `lib/chests/sala.ts`: mismo orden que en
-  Studio, un renglón por persona, sin a quien sacaste); en naranja y con cuántas fichas tiene cada quien («×N», también ×1) en TODAS las vistas. Con las dos prendidas la de compras dice «Compras».
+  Studio, un renglón por persona, solo con sus fichas de este live); en naranja y con cuántas fichas tiene cada quien («×N», también ×1) en TODAS las vistas. Con las dos prendidas la de compras dice «Compras».
   - Dónde cae cada una: `lib/live-overlay/queueLanes.ts` (puro; overlay y menú). Sola = el lugar de la de compras · dos columnas = una de cada lado (los contadores,
     por dentro junto a la de fichas) · dos franjas = una debajo de la otra. Si dos columnas no caben (dos listas + contadores, o la tabla de «Adivina la palabra»), la
     de fichas sale como Mini. `side` y `strip` son los mismos para las dos: mover una mueve la otra. Depende de las vistas elegidas, no de si una se vació: nada brinca.

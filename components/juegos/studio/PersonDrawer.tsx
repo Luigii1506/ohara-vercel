@@ -103,12 +103,17 @@ export function PersonDrawer({ id, into = null, sala, onQuick, onClose, onChange
               <Zap className="h-4 w-4" /> Juego rápido
             </StudioButton>
             {turn?.rest ? (
-              <StudioButton size="lg" disabled={sala.busy} onClick={() => void move((m) => m.rest(who, false))}>
+              <StudioButton size="lg" disabled={sala.busy} onClick={() => void move((m) => m.rest({ ...turn, ...who }, false))}>
                 <Eye className="h-4 w-4" /> Regresar a la fila
               </StudioButton>
             ) : turn || mine ? (
               <StudioButton size="lg" disabled={sala.busy} title="Conserva sus fichas. No sale en el stream ni en las mesas hasta que tú lo regreses." onClick={() => void move((m) => m.rest(who, true))}>
                 <EyeOff className="h-4 w-4" /> Dejar en espera
+              </StudioButton>
+            ) : null}
+            {turn?.held && !turn.rest ? (
+              <StudioButton size="lg" className="sm:col-span-2" disabled={sala.busy} onClick={() => void move((m) => m.rest({ ...turn, ...who }, false))}>
+                <Eye className="h-4 w-4" /> Usar también {turn.held === 1 ? "su ficha de otro live" : `sus ${turn.held} de otros lives`}
               </StudioButton>
             ) : null}
           </div>

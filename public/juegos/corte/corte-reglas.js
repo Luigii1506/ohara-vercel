@@ -1,8 +1,10 @@
 // Reglas de «El corte de Sanji» (dueño 2026-12-28), sin nada de dibujo. Las usan la sala (cloudflare-juegos/) y el teléfono.
 // Es 2 contra 2, la mecánica de «Prime Cut» (Super Mario Party Jamboree), medida cuadro por cuadro:
 //   · Cada pareja tiene la MISMA carne y un cuchillo larguísimo: uno mueve la punta de cerca y el otro la de lejos, solo a los lados. Entre los dos ponen la línea.
-//   · A los 10 s se corta donde quedó. No se dice cuánto salió: se hacen los 3 cortes y al final salen los platos, uno por uno, con sus dos números.
-//   · Gana el corte la pareja que quedó más cerca de 50 y 50 (si quedan igual, los dos). Empatados después de los 3, una carne más.
+//   · A los 10 s se corta donde quedó y ahí mismo salen los dos platos con sus números (dueño 2027-01-01; antes se calificaban los 3 juntos al final): así al tercero se
+//     llega sabiendo cómo van.
+//   · Gana el corte la pareja que quedó más cerca de 50 y 50 (si quedan igual, los dos). El último vale doble (`vale`): aunque alguien vaya 2 a 0, todavía se lo pueden
+//     empatar. Empatados después de los 3, una carne más.
 // Aquí `puesto` = 0 rojo cerca · 1 rojo lejos · 2 azul cerca · 3 azul lejos. `p[puesto]` = el lugar de la mesa que lo lleva, o -1 = un ayudante del Baratie (si son
 // 2 o 3). También ayuda a quien no toca nada en un buen rato, para no dejar solo a su compañero.
 // El teléfono manda { r: corte, n: número, x: dónde va, t: hora } mientras se mueve y, al acabarse el tiempo, lo mismo con f: 1 = «aquí quedó». La sala corta en
@@ -13,9 +15,15 @@ export const KEY = "corte", MIN = 2, MAX = 4;
 /** La entrada (ms): el Baratie, Sanji, la patada al rey marino, las dos parejas y un corte de muestra (uno chueco y uno perfecto). */
 export const TOMAS = { barco: 3200, sanji: 3300, patada: 3600, parejas: 3400, muestra: 6200 }, INTRO = TOMAS.barco + TOMAS.sanji + TOMAS.patada + TOMAS.parejas + TOMAS.muestra;
 export const RONDA = 2300, JUEGO = 10_000, CORTA = 3000, FINAL = 6200;
-/** Los platos: llegan · lo que dura cada uno (los números corren, se paran y se ve quién ganó) · se van. */
-export const PLATOS = { entra: 1700, plato: 4600, corren: 2300, sale: 500 };
 export const CORTES = 3, EXTRAS = 3, GRACIA = 600;
+/** Los platos de un corte: llegan · los números corren y se paran · se ve quién ganó y cómo van · se van. El último (y los desempates) se tarda más en decirlo. */
+export const PLATOS = { entra: 1100, corren: 2300, lento: 3400, queda: 2300, sale: 400 };
+export const decide = (s) => s.round >= CORTES;
+export const corren = (s) => (decide(s) ? PLATOS.lento : PLATOS.corren);
+/** Cuántos puntos da el corte número `i` (desde 0). */
+export const vale = (i) => (i === CORTES - 1 ? 2 : 1);
+/** Los puntos de cada equipo con los primeros `n` cortes. */
+export const cuenta = (cortes, n = cortes.length) => [0, 1].map((e) => cortes.slice(0, n).reduce((a, c, i) => a + (c.g[e] ? vale(i) : 0), 0));
 /** Sin tocar nada este rato, le ayudan. */
 export const AUSENTE = 6000;
 /** Medidas: hasta dónde llega la punta del cuchillo a los lados y qué tan lejos está del centro · la carne mide a lo mucho ±ANCHO por ±FONDO. */
@@ -135,9 +143,9 @@ export function advance(s, now) {
     const fin = s.until, pts = girada(forma(s.carne), vuelta(s.carne, JUEGO)), x = [0, 1, 2, 3].map((q) => punta(s, q, fin)), pct = [0, 1].map((e) => pedazos(pts, x[e * 2], x[e * 2 + 1])), d = pct.map(falta);
     s.cortes.push({ c: s.carne, x, pct, g: [d[0] <= d[1], d[1] <= d[0]] }); return pasa(s, "corta", fin, CORTA);
   }
-  if (s.phase === "corta") { if (s.round < CORTES) return sirve(s, now); return pasa(s, "platos", now, PLATOS.entra + PLATOS.plato * (s.cortes.length - s.desde) + PLATOS.sale); }
+  if (s.phase === "corta") return pasa(s, "platos", now, PLATOS.entra + corren(s) + PLATOS.queda + PLATOS.sale);
   if (s.phase === "platos") {
-    s.w = [0, 1].map((e) => s.cortes.filter((c) => c.g[e]).length); s.desde = s.cortes.length;
+    s.w = cuenta(s.cortes); s.desde = s.cortes.length; if (!decide(s)) return sirve(s, now);
     if (s.w[0] === s.w[1] && s.extra < EXTRAS) { s.extra += 1; return sirve(s, now); }
     const total = [0, 1].map((e) => s.cortes.reduce((a, c) => a + falta(c.pct[e]), 0)); s.gana = s.w[0] !== s.w[1] ? (s.w[0] > s.w[1] ? 0 : 1) : total[0] !== total[1] ? (total[0] < total[1] ? 0 : 1) : next(s) < 0.5 ? 0 : 1; return pasa(s, "final", now, FINAL);
   }
@@ -146,10 +154,10 @@ export function advance(s, now) {
 /** Después de una pausa: a medio corte, el reloj sigue donde iba. */
 export function resume(s, now, pausedAt) { if (s.over) return; const d = Math.max(0, now - pausedAt); s.at += d; s.until += d; }
 
-/** Lo que ven TODOS: nunca qué carne sigue, ni cuánto salió antes de los platos. */
+/** Lo que ven TODOS: nunca qué carne sigue, ni cuánto salió este corte antes de sus platos. */
 export const view = ({ rng, menu, ...s }) => ({ ...s, cortes: s.phase === "platos" || s.phase === "final" || s.over ? s.cortes : s.cortes.map((c, i) => (i < s.desde ? c : { c: c.c, x: c.x })) });
 
-/** Los dos de la pareja que gana quedan en 1.º y los otros en 2.º. `score` = cortes ganados. */
+/** Los dos de la pareja que gana quedan en 1.º y los otros en 2.º. `score` = puntos. */
 export function places(s) {
   if (!s.over) return null;
   return s.players.map((_, seat) => { const e = equipo(puestoDe(s.p, seat)); return { seat, place: e === s.gana ? 1 : 2, score: s.w[e] }; }).sort((a, b) => a.place - b.place || a.seat - b.seat);

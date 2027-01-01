@@ -274,7 +274,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   wavers: {
     name: { es: "Carrera de wavers", en: "Waver Race" },
-    hint: { es: "Carreras de wavers en Skypiea. Desliza a los lados para dar vuelta; si te quedas de ese lado derrapas y al soltar sale el turbo. Toca para usar tus objetos. ¡El primero en la meta gana!", en: "Waver racing in Skypiea. Slide sideways to steer; hold it to drift and let go for a boost. Tap to use your items. First across the line wins!" },
+    hint: { es: "Carreras de wavers en Skypiea. Desliza a los lados para dar vuelta; si te quedas de ese lado derrapas y al soltar sale el turbo. En las rampas toca la pantalla: haces un truco y sale turbo. Toca para usar tus objetos. ¡El primero en la meta gana!", en: "Waver racing in Skypiea. Slide sideways to steer; hold it to drift and let go for a boost. Tap on ramps for a trick and a boost. Tap to use your items. First across the line wins!" },
     goal: { es: "Corren entre 2 y 8 personas del live en una de las tres pistas de Skypiea, con objetos y atajos. Gana quien llegue primero; en la copa, quien junte más puntos en las tres.", en: "2 to 8 people from the live race on one of Skypiea's three tracks, with items and shortcuts. First across the line wins; in the cup, most points over all three." },
     cover: "/juegos/wavers/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
@@ -379,9 +379,9 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   corte: {
     name: { es: "El corte de Sanji", en: "Sanji's Perfect Cut" },
     hint: { es: "En el Baratie, entre dos llevan un cuchillo larguísimo: tú mueves una punta y tu pareja la otra. Pónganse de acuerdo y partan la carne justo a la mitad.", en: "On the Baratie, two people hold one very long knife: you move one end and your partner moves the other. Line it up together and cut the meat exactly in half." },
-    goal: { es: "Son 2 contra 2 y 3 cortes. Cada corte lo gana la pareja que quedó más cerca de 50 y 50.", en: "It's 2 vs. 2 over 3 cuts. The pair closest to 50/50 wins each cut." },
+    goal: { es: "Son 2 contra 2 y 3 cortes. Cada corte se califica en el momento y lo gana la pareja que quedó más cerca de 50 y 50. El último vale doble.", en: "It's 2 vs. 2 over 3 cuts. Each cut is scored right away, and the pair closest to 50/50 wins it. The last one is worth double." },
     cover: "/juegos/corte/portada.webp",
-    score: (n) => ({ es: `${n} ${n === 1 ? "corte ganado" : "cortes ganados"}`, en: `${n} ${n === 1 ? "cut won" : "cuts won"}` }),
+    score: (n) => ({ es: `${n} ${n === 1 ? "punto" : "puntos"}`, en: `${n} ${n === 1 ? "point" : "points"}` }),
     table: { min: 2, max: 4, teams: true },
   },
   futbol: {
@@ -394,7 +394,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   jala: {
     name: { es: "La cuerda de Enies Lobby", en: "Enies Lobby Tug-of-War" },
-    hint: { es: "Luffy contra el CP9, con el vacío en medio. Toca el botón que se prende para jalar la cuerda; si te equivocas, te resbalas. Y cuando suene el silbato, ¡aguanten!: mantén apretado y no sueltes.", en: "Luffy vs. CP9 with the abyss in between. Tap the button that lights up to pull; miss and you slip. And when the whistle blows, hold on: press and don't let go." },
+    hint: { es: "Luffy contra el CP9, con el vacío en medio. ¡Pícale rápido al botón que brilla! Cada toque es un jalón. Cuando brille otro, cámbiale; a veces brillan dos, y a veces salen todos juntos en uno gigante.", en: "Luffy vs. CP9 with the abyss in between. Tap the glowing button as fast as you can! Every tap is a pull. When another one glows, switch; sometimes two glow, and sometimes they all merge into a giant one." },
     goal: { es: "Van de 1 contra 1 hasta 4 contra 4. Gana el equipo que tire al otro al vacío dos veces (o las que escojas). Al final se ve cuánto jaló cada quien.", en: "From 1 vs. 1 up to 4 vs. 4. The team that drags the other into the abyss twice wins (or however many you choose). At the end you see how much each person pulled." },
     cover: "/juegos/jala/portada.webp",
     score: (n) => ({ es: `${n.toLocaleString("es-MX")} Doriki`, en: `${n.toLocaleString("en-US")} Doriki` }),
@@ -777,10 +777,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Rapidísimo, Koby está en su mejor día y el público avienta cáscaras y tomatazos. Cada gol cuesta." },
   ],
   jala: [
-    { value: 1, label: "Fácil", hint: "Un botón a la vez y siempre en su lugar. Si te equivocas, casi no te resbalas." },
-    { value: 2, label: "Normal", hint: "De vez en cuando se prenden dos juntos. Equivocarte ya se siente en la cuerda." },
-    { value: 3, label: "Difícil", hint: "Más botones dobles y cambian de lugar después de cada silbato. Un resbalón cuesta caro." },
-    { value: 4, label: "Extremo", hint: "Dobles todo el tiempo y los botones cambian de lugar cada 7 segundos. Un error te deja casi un segundo sin jalar." },
+    { value: 1, label: "Fácil", hint: "Cada botón brilla unos 3 segundos. Si le das a uno apagado no pasa nada: solo no cuenta." },
+    { value: 2, label: "Normal", hint: "Cambian cada 2 o 3 segundos, cada vez más seguido. Darle a uno apagado te hace resbalar un momento." },
+    { value: 3, label: "Difícil", hint: "Cambian más seguido y brillan dos casi la mitad de las veces. Un resbalón cuesta medio segundo." },
+    { value: 4, label: "Extremo", hint: "Al final cambian casi cada segundo. Hay muy poco tiempo para darte cuenta, y resbalarte cuesta caro." },
   ],
   cofres: [
     { value: 0, label: "Clásico", hint: "Dos cofres y uno trae la llave: 50/50, pura suerte." },
@@ -1106,27 +1106,12 @@ export const publicoTo = (options: GameOptions, on: boolean) => (on === publicoB
 export const MATCH_SECONDS = [60, 120, 180] as const;
 const matchSeconds = (value: unknown) => MATCH_SECONDS.find((n) => n === value);
 const MATCH_NAMES = { 60: { button: { es: "1 minuto", en: "1 minute" }, text: { es: "1 minuto", en: "1 minute" } }, 120: { button: { es: "2 minutos", en: "2 minutes" }, text: { es: "2 minutos", en: "2 minutes" } }, 180: { button: { es: "3 minutos", en: "3 minutes" }, text: { es: "3 minutos", en: "3 minutes" } } };
-/**
- * «La cuerda de Enies Lobby» (dueño 2026-12-31: «con todas las reglas que necesitamos configurables»): rondas para ganar, segundos por ronda y silbatos («¡Aguanten!») en cada ronda. Los mismos valores que
- * `ESCOGE` en jala-reglas.js. `cambia` = los botones cambian de lugar (null = según la dificultad: en Difícil y Extremo sí).
- */
-export const JALA_OPTIONS = { gana: [1, 2, 3], dura: [20, 30, 45], silbatos: [0, 1, 2, 3] } as const;
+/** «La cuerda de Enies Lobby»: rondas para ganar y segundos por ronda. Los mismos valores que `ESCOGE` en jala-reglas.js. */
+export const JALA_OPTIONS = { gana: [1, 2, 3], dura: [20, 30, 45] } as const;
 export type JalaKey = keyof typeof JALA_OPTIONS;
-export type JalaOptions = { [K in JalaKey]: (typeof JALA_OPTIONS)[K][number] } & { cambia: boolean | null };
-const JALA_DEFAULT: JalaOptions = { gana: 2, dura: 30, silbatos: 2, cambia: null };
+export type JalaOptions = { [K in JalaKey]: (typeof JALA_OPTIONS)[K][number] };
+const JALA_DEFAULT: JalaOptions = { gana: 2, dura: 30 };
 const readJala = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(JALA_OPTIONS) as JalaKey[]).filter((k) => (JALA_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<JalaOptions>;
-export const CAMBIA = {
-  name: "Los botones cambian de lugar",
-  hint: "Después de cada silbato se revuelven: nadie se los aprende de memoria. En Extremo, también cada 7 segundos.",
-  off: "Cada botón se queda siempre en su lugar.",
-  en: { name: "Buttons switch places", hint: "They shuffle after every whistle, so nobody can learn them by heart. On Extreme, every 7 seconds too.", off: "Every button always stays in the same place." },
-};
-export const hasCambia = (game: GameKey): game is "jala" => game === "jala";
-const cambiaBy = (options: GameOptions) => options.levels.jala >= 3;
-/** ¿Cambian? Lo que escogió el dueño o, si no ha movido nada, según la dificultad. */
-export const cambiaOn = (options: GameOptions) => options.jala.cambia ?? cambiaBy(options);
-/** Lo que se guarda al mover el interruptor: si queda como dice la dificultad, vuelve a seguirla. */
-export const cambiaTo = (options: GameOptions, on: boolean) => (on === cambiaBy(options) ? null : on);
 /** «El hielo de Aokiji»: cuántas rondas se juegan (gana quien junte más puntos) y cuántos pisos de hielo hay (`RONDAS` y `PISOS` en hielo-reglas.js). */
 export type HieloOptions = { rondas: 1 | 2 | 3 | 5; pisos: 3 | 4 | 5 };
 export const ICE_ROUNDS = [1, 2, 3, 5] as const;
@@ -1333,7 +1318,7 @@ export function readOptions(raw: unknown): GameOptions {
     sogeking: { ...SOGEKING_DEFAULT, ...readSogeking(sogeking) },
     wavers: { ...WAVERS_DEFAULT, ...readWavers(wavers) },
     futbol: { dura: matchSeconds(futbol.dura) ?? 120, publico: typeof futbol.publico === "boolean" ? futbol.publico : null },
-    jala: { ...JALA_DEFAULT, ...readJala(jala), cambia: typeof jala.cambia === "boolean" ? jala.cambia : null },
+    jala: { ...JALA_DEFAULT, ...readJala(jala) },
     dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true },
     autos: readPerGame(r.autos),
     lados: readPerGame(r.lados), // el `lado` que cada juego guardaba antes ya no cuenta: venía prendido solo
@@ -1361,7 +1346,6 @@ export type MesaOwn = {
   vidas?: KizaruOptions["vidas"];
   balas?: KizaruOptions["balas"] | BanaroOptions["balas"];
   dura?: KizaruOptions["dura"] | DressrosaOptions["dura"] | SogekingOptions["dura"] | FutbolOptions["dura"] | JalaOptions["dura"];
-  silbatos?: JalaOptions["silbatos"];
   aguante?: SogekingOptions["aguante"];
   lejos?: SogekingOptions["lejos"];
   pista?: WaversOptions["pista"];
@@ -1382,8 +1366,6 @@ export type MesaOwn = {
   siempre?: boolean;
   /** null = según la dificultad de esa mesa. */
   publico?: boolean | null;
-  /** null = según la dificultad de esa mesa. */
-  cambia?: boolean | null;
   mapa?: DressrosaOptions["mapa"];
   berries?: number[];
   /** Solo en la sala privada: su partida también sale en OBS. */
@@ -1449,8 +1431,8 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
     { own: "pista", values: WAVERS_OPTIONS.pista, label: { es: "Pista", en: "Track" }, one: { es: "", en: "" }, many: { es: "", en: "" }, names: { 0: { button: { es: "Al azar", en: "Random" } }, 1: { button: { es: "Playa Ángel", en: "Angel Beach" }, text: { es: "Playa Ángel", en: "Angel Beach" } }, 2: { button: { es: "Upper Yard", en: "Upper Yard" }, text: { es: "Upper Yard", en: "Upper Yard" } }, 3: { button: { es: "Tormenta de Enel", en: "Enel's Storm" }, text: { es: "Tormenta de Enel", en: "Enel's Storm" } }, 4: { button: { es: "Copa: las 3", en: "Cup: all 3" }, text: { es: "copa de 3 pistas", en: "3-track cup" } } }, hint: { es: "La copa son las tres pistas seguidas, como 6 minutos: gana quien junte más puntos.", en: "The cup is all three tracks in a row, about 6 minutes: most points wins." } },
     { own: "vueltas", values: WAVERS_OPTIONS.vueltas, label: { es: "Vueltas", en: "Laps" }, one: { es: "vuelta", en: "lap" }, many: { es: "vueltas", en: "laps" }, hint: { es: "Cada vuelta dura entre 45 segundos y un minuto.", en: "Each lap takes 45 seconds to a minute." } },
     { own: "objetos", values: WAVERS_OPTIONS.objetos, label: { es: "Objetos", en: "Items" }, one: { es: "", en: "" }, many: { es: "", en: "" }, names: { 1: { button: { es: "Normales", en: "Normal" } }, 2: { button: { es: "A lo loco", en: "Crazy" }, text: { es: "objetos a lo loco", en: "crazy items" } }, 0: { button: { es: "Sin objetos", en: "None" }, text: { es: "sin objetos", en: "no items" } } }, hint: { es: "A lo loco: las cajas regresan luego luego y el frenesí sale mucho más. Sin objetos: puro manejo.", en: "Crazy: boxes come right back and frenzy is far more common. None: pure driving." } },
-    { own: "traes", values: WAVERS_OPTIONS.traes, label: { es: "Objetos que se traen a la vez", en: "Items you can hold" }, one: { es: "objeto", en: "item" }, many: { es: "objetos", en: "items" }, quiet: true },
-    { own: "frenesi", values: WAVERS_OPTIONS.frenesi, label: { es: "Frenesí", en: "Frenzy" }, one: { es: "", en: "" }, many: { es: "", en: "" }, quiet: true, names: YES_NO, hint: { es: "Si te salen tres iguales, los usas sin parar unos segundos.", en: "Get three of a kind and use them non-stop for a few seconds." } },
+    { own: "traes", values: WAVERS_OPTIONS.traes, label: { es: "Objetos que se traen a la vez", en: "Items you can hold" }, one: { es: "objeto", en: "item" }, many: { es: "objetos", en: "items" }, quiet: true, hint: { es: "Cada caja da uno. Aquí se escoge cuántos se pueden guardar.", en: "Each box gives one. This is how many they can hold." } },
+    { own: "frenesi", values: WAVERS_OPTIONS.frenesi, label: { es: "Frenesí", en: "Frenzy" }, one: { es: "", en: "" }, many: { es: "", en: "" }, quiet: true, names: YES_NO, hint: { es: "Quien junta tres objetos iguales los usa sin parar unos segundos.", en: "Collect three of a kind and use them non-stop for a few seconds." } },
     { own: "llena", values: WAVERS_OPTIONS.llena, label: { es: "Llenar con computadoras hasta 8", en: "Fill up to 8 with computers" }, one: { es: "", en: "" }, many: { es: "", en: "" }, names: { 1: { button: { es: "Sí", en: "Yes" } }, 0: { button: { es: "No", en: "No" }, text: { es: "sin computadoras", en: "no computers" } } }, hint: { es: "Las computadoras corren, pero no ganan: los lugares y las Berries son solo de las personas.", en: "Computers race but can't win: places and Berries are for people only." } },
     { own: "ayuda", values: WAVERS_OPTIONS.ayuda, label: { es: "Volante inteligente", en: "Smart steering" }, one: { es: "", en: "" }, many: { es: "", en: "" }, quiet: true, names: YES_NO, hint: { es: "Evita que se caigan de la pista. Cada quien lo puede apagar en su teléfono; aquí se le quita a todos.", en: "Keeps people from falling off the track. Anyone can turn it off on their phone; here it's off for everyone." } },
     { own: "espejo", values: WAVERS_OPTIONS.espejo, label: { es: "Pistas al revés", en: "Mirror tracks" }, one: { es: "", en: "" }, many: { es: "", en: "" }, names: { 0: { button: { es: "No", en: "No" } }, 1: { button: { es: "Sí", en: "Yes" }, text: { es: "en espejo", en: "mirrored" } } }, hint: { es: "La izquierda es la derecha: para quien ya se las sabe.", en: "Left is right: for people who already know them." } },
@@ -1470,8 +1452,7 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
   futbol: { own: "dura", values: MATCH_SECONDS, label: { es: "Cuánto dura el partido", en: "Match length" }, one: { es: "", en: "" }, many: { es: "", en: "" }, names: MATCH_NAMES, hint: { es: "Si acaba empatado, sigue con gol de oro: el primero que meta gol gana.", en: "If it ends in a tie, golden goal: the next goal wins." } },
   jala: [
     ROUNDS,
-    { own: "dura", values: JALA_OPTIONS.dura, label: { es: "Segundos por ronda", en: "Seconds per round" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Lo más que dura. Si un equipo cae antes, ahí se acaba. Los últimos 7 segundos cada jalón vale doble.", en: "The longest it can last. It ends sooner if a team falls. In the last 7 seconds every pull counts double." }, quiet: true },
-    { own: "silbatos", values: JALA_OPTIONS.silbatos, label: { es: "Silbatos por ronda", en: "Whistles per round" }, one: { es: "silbato", en: "whistle" }, many: { es: "silbatos", en: "whistles" }, none: { button: { es: "Ninguno", en: "None" }, text: { es: "sin silbatos", en: "no whistles" } }, hint: { es: "En cada uno hay que dejar apretado y no soltar. Ahí es donde se voltea una ronda.", en: "On each one you have to press and hold. That's where a round can turn around." } },
+    { own: "dura", values: JALA_OPTIONS.dura, label: { es: "Segundos por ronda", en: "Seconds per round" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Lo más que dura. Si un equipo cae antes, ahí se acaba. Los últimos 7 segundos sale el botón gigante y cada toque vale doble.", en: "The longest it can last. It ends sooner if a team falls. In the last 7 seconds the giant button appears and every tap counts double." }, quiet: true },
   ],
   sogeking: [
     { ...ROUNDS, own: "rondas", values: SOGEKING_OPTIONS.rondas },
@@ -1550,7 +1531,6 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     siempre: hasSiempre(game) && typeof r.siempre === "boolean" ? r.siempre : undefined,
     quietos: hasQuietos(game) && typeof r.quietos === "boolean" ? r.quietos : undefined,
     publico: hasPublico(game) && (typeof r.publico === "boolean" || r.publico === null) ? r.publico : undefined,
-    cambia: hasCambia(game) && (typeof r.cambia === "boolean" || r.cambia === null) ? r.cambia : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
     obs: r.obs === true ? true : undefined,
     link: isRoomLink(r.link) ? r.link : undefined,
@@ -1594,7 +1574,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     wavers: game === "wavers" ? { ...options.wavers, ...readWavers(own as Record<string, unknown>) } : options.wavers,
     sogeking: game === "sogeking" ? { ...options.sogeking, ...readSogeking(own as Record<string, unknown>) } : options.sogeking,
     futbol: game === "futbol" ? { dura: matchSeconds(own.dura) ?? options.futbol.dura, publico: own.publico !== undefined ? own.publico : options.futbol.publico } : options.futbol,
-    jala: game === "jala" ? { ...options.jala, ...readJala(own as Record<string, unknown>), cambia: own.cambia !== undefined ? own.cambia : options.jala.cambia } : options.jala,
+    jala: game === "jala" ? { ...options.jala, ...readJala(own as Record<string, unknown>) } : options.jala,
     kamikaze: own.kamikaze && hasKamikaze(game) ? { ...options.kamikaze, [game]: own.kamikaze } : options.kamikaze,
     maldad: own.maldad !== undefined && hasMaldad(game) ? { ...options.maldad, [game]: own.maldad } : options.maldad,
     lados: own.lado === undefined ? options.lados : { ...options.lados, [game]: own.lado },
@@ -1722,7 +1702,7 @@ const roleHash = (game: GameKey, options: GameOptions, role: DemoRole) => {
 };
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}&silbatos=${options.jala.silbatos}&cambia=${cambiaOn(options) ? 1 : 0}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : game === "wavers" ? `&${new URLSearchParams(Object.keys(WAVERS_OPTIONS).map((k) => [k, String(options.wavers[k as WaversKey])]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : game === "wavers" ? `&${new URLSearchParams(Object.keys(WAVERS_OPTIONS).map((k) => [k, String(options.wavers[k as WaversKey])]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : MALDAD_ON.includes(game) ? "&mal=0" : "") : "") +
   (hasSiempre(game) && !options[game].siempre ? "&siempre=0" : "") +

@@ -41,6 +41,6 @@ async function avisa(game) {
   let bien = await hasta(() => ve[0].view?.phase === "play" && ve[0].view.libre && Date.now() + dif > Math.max(ve[0].view.libre, ve[0].view.wait || 0) + 60, 60000); ws[1].send(JSON.stringify({ t: "m", d: { x: 1 } }));
   bien &&= await hasta(() => ve.every((m) => m.view?.sac && !m.view.sac.fin && m.view.sac.a === 1), 1500); if (!bien) process.exitCode = 1; console.log(bien ? "✓" : "✗ FALLA", game, "todos ven que alguien se sacrifica, al instante"); ws.forEach((w) => w.close()); await manda("", "DELETE");
 }
-await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete", "pajaros", "bandera", "buggy", "jaula", "sumo", "pica", "bigmom", "hielo", "impel"].map(avisa));
+await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "puente", "kaido", "caceria", "saqueo", "foto", "colores", "plaga", "crocodile", "estampida", "libro", "castillo", "banquete", "pajaros", "bandera", "buggy", "jaula", "sumo", "pica", "bigmom", "hielo", "impel", "katakuri"].map(avisa));
 if (process.argv.includes("--avisa")) process.exit();
 await Promise.all(["dice", "domino", "lluvia", "haki", "cuerda"].flatMap((g) => [partida(g, 4), partida(g, 3)])); process.exit();

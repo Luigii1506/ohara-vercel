@@ -38,15 +38,11 @@ import {
 import { highlightText } from "@/helpers/functions";
 import { ProToggleButton } from "@/components/shared/ProToggleButton";
 import {
-  useCardsSyncStatus,
   usePaginatedCards,
   useCardsCount,
-  useCardsValue,
   serializeFiltersForKey,
 } from "@/hooks/useCards";
-import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
-  WifiOff,
   SlidersHorizontal,
   HelpCircle,
   AlertCircle,
@@ -65,7 +61,8 @@ import {
   Segmented as OhSegmented,
   Skeleton as OhSkeleton,
 } from "@/components/oh/primitives";
-import { PageBand } from "@/components/oh/PageBand";
+import StartBanner from "@/components/start/StartBanner";
+import type { StartInitial } from "@/lib/start/types";
 import { ResponsiveModal } from "@/components/oh/overlays";
 import {
   ActiveFilterChips,
@@ -192,6 +189,8 @@ const isEditableElement = (target: EventTarget | null) => {
 type CardListClientProps = {
   initialData: CardsPage;
   initialFilters: CardsFilters;
+  /** En qué paso de «Juega con Ohara» va esta persona (null = sin sesión). */
+  start: StartInitial;
 };
 
 
@@ -221,6 +220,7 @@ const EMPTY_FILTER_SIGNATURE = JSON.stringify([
 const CardListClient = ({
   initialData,
   initialFilters,
+  start,
 }: CardListClientProps) => {
   // useSearchParams() es nullable en Next; fallback a uno vacío para no romper.
   const searchParams = useSearchParams() ?? new URLSearchParams();
@@ -492,7 +492,15 @@ const CardListClient = ({
   // barra de abajo). Con margen para que no parpadee.
   const [titleHidden, setTitleHidden] = useState(false);
   const titleHiddenRef = useRef(false);
-  // Encabezado DENTRO de la lista (se va con el scroll): banda, fila del buscador (fija) y filtros rápidos.
+  // «Juega con Ohara»: quien llega con un link ya filtrado viene por esas cartas, no lo ve.
+  const [showStart] = useState(
+    () =>
+      !Object.entries(initialFilters).some(
+        ([key, value]) => key !== "region" && key !== "sortBy" && (Array.isArray(value) ? value.length > 0 : Boolean(value))
+      )
+  );
+  const [startDialogOpen, setStartDialogOpen] = useState(false);
+  // Encabezado DENTRO de la lista (se va con el scroll): banner, fila del buscador (fija) y filtros rápidos.
   const bandRef = useRef<HTMLDivElement>(null);
   const searchRowRef = useRef<HTMLDivElement>(null);
   const quickRef = useRef<HTMLDivElement>(null);
@@ -918,7 +926,6 @@ const CardListClient = ({
     status !== "loading" && !isCollectionSummaryLoading;
 
   const { data: countData, isFetching: isCounting } = useCardsCount(filters);
-  const { data: valueData } = useCardsValue(filters, { priceField });
 
   useEffect(() => {
     if (
@@ -944,8 +951,6 @@ const CardListClient = ({
     cards?.length,
   ]);
 
-  const { isSyncing } = useCardsSyncStatus(paginatedQueryKey);
-  const isOnline = useOnlineStatus();
 
   // ✅ Datos ahora vienen de TanStack Query (arriba)
 
@@ -971,12 +976,17 @@ const CardListClient = ({
       if (list) {
         const next = list.offsetTop + (parseFloat(getComputedStyle(list).paddingTop) || 0);
         setListOffset((prev) => (Math.abs(prev - next) < 1 ? prev : next));
+        // Con pocas cartas (o ninguna) la lista sigue llenando la pantalla: así el banner siempre puede irse al filtrar.
+        const box = scrollContainerRef.current?.clientHeight ?? 0;
+        const banner = bandRef.current?.offsetHeight ?? 0;
+        scrollContainerRef.current?.style.setProperty("--oh-stuck-at", `${banner}px`);
+        list.style.minHeight = banner ? `${Math.max(0, box - (list.offsetTop - banner))}px` : "";
       }
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
-    [bandRef.current, searchRowRef.current, quickRef.current].forEach((el) => el && observer.observe(el));
+    [scrollContainerRef.current, bandRef.current, searchRowRef.current, quickRef.current].forEach((el) => el && observer.observe(el));
     return () => observer.disconnect();
   }, []);
 
@@ -1316,7 +1326,9 @@ const CardListClient = ({
 
   // Scroll to top y resetear visibleCount cuando cambien filtros
   useEffect(() => {
-    scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    // Regresa a las primeras cartas, no al banner de arriba.
+    const scroller = scrollContainerRef.current;
+    scroller?.scrollTo({ top: Math.min(scroller.scrollTop, bandRef.current?.offsetHeight ?? 0), behavior: "smooth" });
     setVisibleCount(SCROLL_RESET_COUNT);
     isLoadingMoreRef.current = false;
     queuedVisibleCountRef.current = null;
@@ -1340,6 +1352,22 @@ const CardListClient = ({
     selectedAltArts,
     selectedRegion,
   ]);
+
+  // Buscar, filtrar, ordenar o cambiar de vista quita «Juega con Ohara» igual que al bajar: la lista se desliza hasta
+  // pasarlo (scroll nativo, sin animar alturas). Queda arriba por si quiere regresar. Va DESPUÉS del efecto de arriba.
+  const hideStart = useCallback(() => {
+    const scroller = scrollContainerRef.current;
+    const banner = bandRef.current?.offsetHeight ?? 0;
+    if (scroller && banner && scroller.scrollTop < banner) scroller.scrollTo({ top: banner, behavior: "smooth" });
+  }, []);
+  // La región no cuenta: se acomoda sola al cargar la página.
+  const browseSignature = JSON.stringify([{ ...filters, region: undefined }, viewSelected]);
+  const browseSignatureRef = useRef(browseSignature);
+  useEffect(() => {
+    if (browseSignatureRef.current === browseSignature) return;
+    browseSignatureRef.current = browseSignature;
+    hideStart();
+  }, [browseSignature, hideStart]);
 
   useEffect(() => {
     if (filteredCards.length === 0) {
@@ -1413,6 +1441,7 @@ const CardListClient = ({
         showSearchModal ||
         showSearchHelp ||
         isModalOpen ||
+        startDialogOpen ||
         showLargeImage;
 
       if (isAnyModalOpen) return;
@@ -1441,7 +1470,8 @@ const CardListClient = ({
       }
 
       if (event.key === "Enter") {
-        if (searchIsFocused || isEditableTarget) return;
+        // Enter sobre un botón o link lo activa; no se lo quita el buscador.
+        if (searchIsFocused || isEditableTarget || (target instanceof Element && target.closest("button, a"))) return;
         event.preventDefault();
         searchInput.focus();
       }
@@ -1458,6 +1488,7 @@ const CardListClient = ({
     showLargeImage,
     showSearchHelp,
     showSearchModal,
+    startDialogOpen,
   ]);
 
   // Mostrar error si falla la carga
@@ -1676,48 +1707,9 @@ const CardListClient = ({
         ref={scrollContainerRef}
         onScroll={handleScroll}
       >
-        {/* Banda azul (título · dato · una línea): va DENTRO de la lista y se va con el scroll, sin animación (dueño
-            2026-12-22: al bajar se sentía con lag; antes se encogía y empujaba las cartas). */}
-        <div ref={bandRef}>
-        <PageBand
-          maxWidth="max-w-none"
-          title={tx("Cartas", "Cards")}
-          description={tx(
-            "Todas las cartas de One Piece TCG con sus versiones y su precio.",
-            "Every One Piece TCG card with all its versions and prices."
-          )}
-          actions={
-            <OhIconButton
-              tone="onBar"
-              onClick={() => setShowSearchHelp(true)}
-              aria-label={t("cardList.search.helpButton")}
-              title={t("cardList.search.helpButton")}
-              className="md:hidden"
-            >
-              <HelpCircle className="h-5 w-5" aria-hidden />
-            </OhIconButton>
-          }
-          meta={
-            <span className="flex items-center gap-2">
-              {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
-                <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
-              )}
-              {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
-              {typeof valueData?.value === "number" && valueData.value > 0 && (
-                <span className="hidden font-semibold text-oh-on-bar sm:inline">
-                  · {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
-                </span>
-              )}
-              {!isOnline && (
-                <span className="inline-flex items-center gap-1 text-oh-gold">
-                  <WifiOff className="h-3.5 w-3.5" aria-hidden />
-                  {tx("Sin conexión", "Offline")}
-                </span>
-              )}
-            </span>
-          }
-        />
-        </div>
+        {/* «Juega con Ohara» en lugar del título «Cartas» (dueño 2026-12-31). Va DENTRO de la lista y se va con el scroll. */}
+        <h1 className="sr-only">{tx("Cartas", "Cards")}</h1>
+        <div ref={bandRef}>{showStart ? <StartBanner initial={start} onDialog={setStartDialogOpen} /> : null}</div>
         {/* Buscador + Filtros (como /lists y /proxies): igual en celular y escritorio; los filtros abren el MISMO panel.
             Se pega arriba con CSS (`sticky`), sin JS al bajar, como en Proxies e Intercambios. Celular: solo se pega la fila
             del buscador (+ Ordenar + Filtros); los filtros rápidos se van con el scroll (por eso el envoltorio es `contents`:
@@ -1736,7 +1728,10 @@ const CardListClient = ({
                 placeholder={`${t("cardList.search.placeholderPrefix")} ${dynamicPlaceholder}`}
                 suggestionsEndpoint="/api/cards/search-suggestions"
                 onSuggestionSelect={(suggestion) => handleSearchSuggestionSelect(suggestion.id)}
-                onSearchInputChange={handleSearchInputChange}
+                onSearchInputChange={(value) => {
+                  handleSearchInputChange(value);
+                  if (value.trim()) hideStart();
+                }}
               />
             </div>
             <OhIconButton

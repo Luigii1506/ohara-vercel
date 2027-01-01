@@ -379,9 +379,9 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   corte: {
     name: { es: "El corte de Sanji", en: "Sanji's Perfect Cut" },
     hint: { es: "En el Baratie, entre dos llevan un cuchillo larguísimo: tú mueves una punta y tu pareja la otra. Pónganse de acuerdo y partan la carne justo a la mitad.", en: "On the Baratie, two people hold one very long knife: you move one end and your partner moves the other. Line it up together and cut the meat exactly in half." },
-    goal: { es: "Son 2 contra 2 y 3 cortes. Cada corte lo gana la pareja que quedó más cerca de 50 y 50.", en: "It's 2 vs. 2 over 3 cuts. The pair closest to 50/50 wins each cut." },
+    goal: { es: "Son 2 contra 2 y 3 cortes. Cada corte se califica en el momento y lo gana la pareja que quedó más cerca de 50 y 50. El último vale doble.", en: "It's 2 vs. 2 over 3 cuts. Each cut is scored right away, and the pair closest to 50/50 wins it. The last one is worth double." },
     cover: "/juegos/corte/portada.webp",
-    score: (n) => ({ es: `${n} ${n === 1 ? "corte ganado" : "cortes ganados"}`, en: `${n} ${n === 1 ? "cut won" : "cuts won"}` }),
+    score: (n) => ({ es: `${n} ${n === 1 ? "punto" : "puntos"}`, en: `${n} ${n === 1 ? "point" : "points"}` }),
     table: { min: 2, max: 4, teams: true },
   },
   futbol: {

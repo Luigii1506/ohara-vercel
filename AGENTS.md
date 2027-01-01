@@ -1295,15 +1295,17 @@ veían «dentro de una pared gris».
 Baratie, los cuatro van de cocineros y **Ohara chan de Sanji** es el anfitrión. Entrada de 19.7 s: el Baratie, Sanji, su patada al rey marino que se quería comer la carne, las dos parejas y un corte de muestra chueco y uno perfecto.
 
 - **Un solo control: mover TU punta del cuchillo** (arrastrar en cualquier parte, ← → o A/D). Uno lleva la de cerca y su pareja la de lejos: entre los dos ponen la línea. A los 10 s se corta donde quedó.
-- 3 cortes, cada uno con otra carne (la misma para las dos parejas). **Cuánto salió no se dice hasta el final**: ahí salen los platos uno por uno con sus dos números («49.6 | 50.4»). Gana el corte quien quedó más
-  cerca de 50 y 50, con lo mismo que se ve en pantalla (décimas); empatados después de los 3 = una carne más (máx. 3). Los que pierden lavan los platos. ~1:30 en total.
+- 3 cortes, cada uno con otra carne (la misma para las dos parejas). **Cada corte se califica ahí mismo** (dueño 2027-01-01: «así para el tercer corte habrá más tensión»; antes los 3 platos salían juntos al final): después de la sierra
+  salen los dos platos con sus números («49.6 | 50.4»), quién ganó y cómo van. Gana el corte quien quedó más cerca de 50 y 50, con lo mismo que se ve en pantalla (décimas). El marcador también va en el reloj mientras cortan.
+- **El último corte vale doble** (`vale`): con 2 a 0 el otro equipo todavía puede empatar, así que el tercero siempre importa. Atardece, el letrero dice qué se juega (`enJuego`) y los números tardan más en pararse (`PLATOS.lento`). Empatados después de
+  los 3 = una carne más (máx. 3). Los que pierden lavan los platos. `score` = puntos (`cuenta`), no cortes. ~1:35 en total con la entrada.
 - **Parejas = el color del lugar**: 0 y 1 rojo, 2 y 3 azul (`lugares` de `create`, los manda la sala). `teamsOf` / `turnTeams` (`lib/chests/teams.ts`); en Studio y en «Invitar a jugar», **«Cambiar parejas»** pasa por todas las
   combinaciones (`op: mesa_teams` / `teams`). Con 2 o 3 personas, a quien le falta pareja le ayuda un cocinero (Patty o Carne) que llega cerca, nunca exacto, y es igual para los dos equipos; con 2 van uno contra uno. También ayuda a quien no
   toca nada en 6 s (`AUSENTE`).
 - **Premios y Berries**: cada uno de los dos que ganan se lleva lo suyo (40 / 10 por persona, se cambia en Reglas). Un premio puesto en la mesa es para UNA persona: para los dos hay que poner dos (`givePrizes`).
 - Reglas en Studio: solo Dificultad (`MENU`: carnes parejas → formas raras; en Extremo es más chica y el plato gira). Sin Kamikaze (`hasKamikaze`).
 - **Nadie espera a nadie**: el teléfono manda `{ r, n, x, t }` mientras se mueve (tu punta va al instante) y al acabarse el tiempo repite `f: 1` = «aquí quedó»; la sala corta en cuanto tiene la de todos o a los `GRACIA` 600 ms, mientras ya se
-  ve la sierra. Qué carne sigue y cuánto salió NUNCA salen en `view` antes de los platos.
+  ve la sierra. Qué carne sigue y cuánto salió ese corte NUNCA salen en `view` antes de sus platos.
 - Quien va del lado de lejos ve su tabla volteada, para tener siempre su punta de su lado (`giro`, `DIR`). Cómo se ve: teléfono parado = tu tabla en grande y la de los otros en una franja · acostado y computadora = las dos juntas ·
   OBS = una arriba y otra abajo.
 - `corte-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-corte.mjs`) · `corte.js` = control, director, cámaras, podio · `carne.js` = la carne como figura que de verdad se parte por la línea · `mundo.js` = Baratie, tablas, cuchillo, rey marino,

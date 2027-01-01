@@ -114,7 +114,7 @@ const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { classNa
 function waiting() {
   const missing = room.seats.filter((s) => !s.here), names = missing.map((s) => s.name), wait = $("espera");
   say(room.error ? T("No se pudo empezar", "Couldn't start") : room.status === "starting" ? T("¡Ya casi!", "Almost there!") : !missing.length ? T("¡Listos!", "All set!") : names.length > 1 ? T(`Faltan ${names.length}`, `${names.length} missing`) : T(`Falta ${names[0]}`, `Waiting for ${names[0]}`), room.status === "starting" ? "" : !missing.length ? T("Ohara ya casi empieza", "Ohara is about to start") : `${room.seats.length - missing.length}/${room.seats.length}`);
-  const key = JSON.stringify([room.stakes, room.error, room.previo, me()]); if (wait.dataset.k === key) return; wait.dataset.k = key; const b = (room.stakes?.berries ?? []).slice(0, room.seats.length).filter(Boolean), line = b.slice(0, 4).map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes), L = room.previo?.pistas ?? [0], donde = L.length > 1 ? T("Copa de 3 pistas", "3-track cup") : T(...LUGARES[PISTAS[L[0]].id]);
+  const key = JSON.stringify([room.stakes, room.error, room.previo, me()]); if (wait.dataset.k === key) return; wait.dataset.k = key; const b = (room.stakes?.berries ?? []).slice(0, room.seats.length).filter(Boolean), line = b.slice(0, 4).map((n, i) => `${i + 1}.º\u00a0+${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes), L = room.previo?.pistas ?? [0], donde = L.length > 1 ? T("Copa de 3 pistas", "3-track cup") : T(...LUGARES[PISTAS[L[0]].id]);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: "Entra a oharatcg.com​/juegos" })); } else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
   wait.replaceChildren(el("div", { className: "premio", textContent: `${donde} · ${T(`${room.previo?.vueltas ?? 2} ${(room.previo?.vueltas ?? 2) === 1 ? "vuelta" : "vueltas"}`, `${room.previo?.vueltas ?? 2} ${(room.previo?.vueltas ?? 2) === 1 ? "lap" : "laps"}`)}` }), ...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("button", { id: "como", type: "button", textContent: T("Practica y escoge cómo manejas", "Practice and pick your controls"), onclick: () => dedo.abre() })] : []));
 }
@@ -134,7 +134,7 @@ function miWaver(v, t, dt) {
   while (mio.acum >= M.DT) { mio.acum -= M.DT; Object.assign(mio.antes, { x: w.x, y: w.y, z: w.z, a: w.a }); if (mio.bot) mio.bot.piensa(w, P, M.DT, R.hora(v, t)); else mando.hora = R.hora(v, t) - mio.acum; M.avanza(w, c, P, M.DT); M.rebufo(w, otros, M.DT); }
   for (const o of otros) { const x = o.x, z = o.z, b = o.v; if (M.empuja(w, o)) { o.ex = (o.ex ?? 0) + o.x - x; o.ez = (o.ez ?? 0) + o.z - z; o.v = b; if (t - choque > 500) { choque = t; audio.efecto("choca", 0.8); vibra(12); brillos(V((w.x + o.x) / 2, w.y + 0.8, (w.z + o.z) / 2), 9, ["#ffe04a", "#fff"], { up: 3, spread: 3 }); } } }
   if (p.fin === null) { golpes(v, w, t, i, P); recoge(v, w, t, i, P); vueltas(v, w, i, P); }
-  if (AUTO && Math.random() < dt * 1.2) usa(0, 0); const f = R.banderas(w); if (p.fin === null && (t - mandado >= 80 || (f !== mandadaM && t - mandado >= 28))) { mandado = t; mandadaM = f; manda({ q: ++qn, t: Math.round(t), c: mio.c, ...foto(w) }); }
+  if (AUTO && Math.random() < dt * 1.2) usa(0, 0); const f = R.banderas(w); if (p.fin === null && (t - mandado >= 48 || (f !== mandadaM && t - mandado >= 28))) { mandado = t; mandadaM = f; manda({ q: ++qn, t: Math.round(t), c: mio.c, ...foto(w) }); }
 }
 const local = (b) => { b.q = qn; pend.push(b); R.recibe(S, copia(b)); };
 function golpes(v, w, t, i, P) {
@@ -180,12 +180,14 @@ function todos(v, t, dt) {
   const P = pista(), i = yo(), corte = v.phase !== "play", d2 = (q) => Math.hypot(q.x - camera.position.x, q.z - camera.position.z);
   v.players.forEach((p, k) => { const g = gi(k); if (k === i && mio && !corte) VE[k] = deWaver(mio.w, mio.antes, mio.acum / M.DT, g.mia); else if (corte || (p.fin !== null && t - v.sale - p.fin > 150)) VE[k] = paseo(g, k, v, p, paused() ? 0 : dt); else { if (g.w) { g.w = null; g.sig = {}; } VE[k] = siguelo(g.sig, p, P, t < v.sale ? p.t : t, dt); } }); VE.length = v.players.length;
   orden = corte ? R.carrera(v) : R.carrera(v, (k) => VE[k].rec);
-  v.players.forEach((p, k) => { const g = gi(k), q = VE[k], lejos = d2(q); if ((lejos > 190 || (lejos < 3.1 && k !== ojo && Math.abs(q.y - camera.position.y) < 5)) && k !== i) return C3.esconde(g); C3.dibuja(g, q, P, paused() ? 0 : dt, stage.time.value, { cerca: lejos < 75, mio: k === i }); g.chan.root.visible = lejos < 120; C3.contorno(g, lejos < 24); if (k === i && mio && !corte) pasaron(g, mio.w); });
+  v.players.forEach((p, k) => { const g = gi(k), q = VE[k], lejos = d2(q); if ((lejos > 190 || (lejos < (corte ? 6.5 : 3.1) && k !== ojo && Math.abs(q.y - camera.position.y) < 5)) && k !== i) return C3.esconde(g); C3.dibuja(g, q, P, paused() ? 0 : dt, stage.time.value, { cerca: lejos < 75, mio: k === i }); g.chan.root.visible = lejos < 120; C3.contorno(g, lejos < 24); if (k === i && mio && !corte) pasaron(g, mio.w); });
 }
 const fuera = () => guys.forEach((g) => C3.esconde(g));
 
 // ---------- La cámara ----------
 // Atrás y arriba, como el original: 90° de alto (muy abierta), 2.8 m arriba y 5.6 m atrás, viendo 10° para abajo. En el turbo se queda un poquito atrás y se abre.
+/** Cuánto se recorre la imagen para que el tablero de resultados no tape a quien ganó. */
+const corre = { x: 0, y: 0 };
 const camara = { lista: false, a: 0, y: 0, fov: 80, corre: 0, cayo: 0, lejos: 0, da: 0 };
 function sigueA(v, dt, gira = 0) {
   const c = camara, e = (r) => 1 - Math.exp(-dt * r), alto = innerWidth < innerHeight, t = v.turbo > 0 || v.pierre > 0 || v.mantra > 0; if (!c.lista) { Object.assign(c, { lista: true, a: v.a, y: v.y, corre: 0, cayo: 0, lejos: 0 }); c.fov = alto ? 89 : 68; } c.a = ang(c.a, v.a, e(28)); c.corre += (v.pat * 1.1 - c.corre) * e(9); c.cayo += ((v.cae > 0 ? 1 : 0) - c.cayo) * e(v.cae > 0 ? 7 : 12); if (!(v.cae > 0)) c.y += (v.y + (v.saca > 0 ? 1 : 0) - c.y) * e(v.aire ? 5 : 11);
@@ -199,14 +201,14 @@ function vuelo(u) {
 }
 let ojo = -1;
 function camaras(v, t, dt) {
-  const i = yo();
+  const i = yo(); if (v.phase === "play" && camera.view?.enabled) { camera.clearViewOffset(); corre.x = corre.y = 0; }
   if (v.phase === "play") {
     const falta = v.sale - t; if (!ensayo && falta > R.SEMAFORO) return vuelo(1 - (falta - R.SEMAFORO) / R.VUELO);
     if (falta > 0 && !ensayo && i >= 0) { const k = suave(1 - falta / 1900), q = VE[i]; if (k < 1 && falta > 1500) { const c = camara; c.lista = true; c.a = q.a; c.y = q.y; c.fov = innerWidth < innerHeight ? 89 : 68; sigueA(q, dt, 0); const p = camera.position.clone(), r = camera.quaternion.clone(), f = camera.fov, u = (R.SEMAFORO - falta) / (R.SEMAFORO - 1500), a = q.a + PI * 0.86 - u * 1.4; camera.fov = mix(52, f, suave((u - 0.7) / 0.3)); const w = V(q.x + Math.cos(a) * 5.2, q.y + 1.5 + u * 1.2, q.z + Math.sin(a) * 5.2); camera.position.copy(w); camera.lookAt(q.x, q.y + 1, q.z); const z = suave((u - 0.68) / 0.32); camera.position.lerp(p, z); camera.quaternion.slerp(r, z); return; } return sigueA(q, dt); }
     if (i >= 0) { const p = v.players[i], f = mio?.meta ?? (p.fin !== null ? v.sale + p.fin : null); return sigueA(VE[i], dt, f ? Math.min(2.5, Math.max(0, (t - f - 500) / 600)) : 0); }
   }
   // Quien mira: atrás de quien va ganando (o de quien escoja el dueño)
-  if (v.phase === "corte" || v.phase === "fin") { const w = v.phase === "fin" ? ganador(v) : orden[0]; if (w !== ojo) { ojo = w; camara.lista = false; camara.da = 2.4; } return sigueA(VE[w], dt, 2.4 + Math.sin(stage.time.value * 0.3) * 0.4); }
+  if (v.phase === "corte" || v.phase === "fin") { const w = v.phase === "fin" ? ganador(v) : orden[0]; if (w !== ojo) { ojo = w; camara.lista = false; camara.da = 2.4; } sigueA(VE[w], dt, 2.4 + Math.sin(stage.time.value * 0.3) * 0.4); const r = $("corte").hidden ? null : $("corte").getBoundingClientRect(), W = innerWidth, H = innerHeight; corre.x += ((r && W >= H ? (W - r.left) / 2 : 0) - corre.x) * Math.min(1, dt * 7); corre.y += ((r && W < H ? (H - r.top) * 0.42 : 0) - corre.y) * Math.min(1, dt * 7); return camera.setViewOffset(W, H, corre.x, corre.y, W, H); }
   const gente = orden.filter((k) => !v.players[k].compu), corren = gente.filter((k) => v.players[k].fin === null), l = (corren.length ? corren : gente).map((k, n) => ({ i: k, puntos: -n })), va = lente.elige(l, room.seats, (k) => k < room.seats.length); if (va !== ojo && va >= 0) { ojo = va; camara.lista = false; camara.da = 0; } const q = VE[ojo] ?? VE[orden[0]]; sigueA(q, dt, v.players[ojo]?.fin !== null ? 2.2 : 0);
 }
 

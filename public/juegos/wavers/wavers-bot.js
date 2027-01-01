@@ -4,7 +4,7 @@ import * as M from "./manejo.js";
 import { crearBot } from "./bot.js";
 import { crearCosas, IMPACTO } from "./objetos.js";
 import * as R from "./wavers-reglas.js";
-const PASO = 1 / 60, MANDA = 105;
+const PASO = 1 / 60, MANDA = 64;
 /** Qué tan buenas son: [la más floja, la mejor]. */
 export const FUERZA = { 1: [0.05, 0.5], 2: [0.3, 0.8], 3: [0.55, 0.95], 4: [0.75, 1] };
 const cm = (v) => Math.round(v * 100);

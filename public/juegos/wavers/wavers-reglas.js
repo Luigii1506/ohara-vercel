@@ -32,13 +32,15 @@ const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Mat
 const hechas = new Map(); export function pistaDe(n, espejo = false) { const k = `${n}|${espejo}`; if (!hechas.has(k)) { if (hechas.size > 3) hechas.delete(hechas.keys().next().value); hechas.set(k, arma(PISTAS[n], espejo)); } return hechas.get(k); }
 export const pista = (s) => pistaDe(s.pistas[s.carrera], s.espejo);
 /** Qué pistas tocan. Se sabe desde que esperan (`previo`), para que cada teléfono la tenga lista al empezar. */
+/** Sí o no: Studio los manda como 1 y 0. */
+const si = (v, d = true) => (v === undefined || v === null ? d : Boolean(v));
 export const cuales = (op, seed) => (op?.pista === 4 ? [0, 1, 2] : [op?.pista >= 1 && op.pista <= 3 ? op.pista - 1 : (seed >>> 0) % 3]);
-export const previo = (op, seed) => ({ pistas: cuales(op, seed), espejo: op?.espejo === true, ayuda: op?.ayuda !== false, llena: op?.llena !== false, level: op?.level, traes: op?.traes, objetos: op?.objetos, vueltas: op?.vueltas });
+export const previo = (op, seed) => ({ pistas: cuales(op, seed), espejo: si(op?.espejo, false), ayuda: si(op?.ayuda), llena: si(op?.llena), level: op?.level, traes: op?.traes, objetos: op?.objetos, vueltas: op?.vueltas });
 
 const nuevo = (compu) => ({ compu, score: 0, gano: 0, llego: 0, q: 0, c: 0, t: 0, h: 0, auto: false, x: 0, y: 0, z: 0, a: 0, v: 0, i: 0, o: 0, m: 0, e: 0, vu: [], fin: null, oro: 0, obj: [], ru: 0, fr: 0, fk: null, fu: 0, ch: 0, ip: 0, mal: 0, dio: 0, mejor: [], mala: 0 });
 export function create(count, seed, now, op) {
-  const pick = (k, d) => (ESCOGE[k].includes(op?.[k]) ? op[k] : d), total = op?.llena === false ? count : Math.max(count, CUPO);
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level: NIVEL[op?.level] ? op.level : 2, pistas: cuales(op, seed), carrera: 0, vueltas: pick("vueltas", 2), objetos: pick("objetos", 1), traes: pick("traes", 3), frenesi: op?.frenesi !== false, ayuda: op?.ayuda !== false, espejo: op?.espejo === true, gente: count, sale: 0, wait: 0, foto: 0, cierra: 0, n: 0, cosas: [], cajas: [], oros: [], ult: {}, rng: seed >>> 0, bit: null, players: Array.from({ length: total }, (_, i) => nuevo(i >= count)) };
+  const pick = (k, d) => (ESCOGE[k].includes(op?.[k]) ? op[k] : d), total = !si(op?.llena) ? count : Math.max(count, CUPO);
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level: NIVEL[op?.level] ? op.level : 2, pistas: cuales(op, seed), carrera: 0, vueltas: pick("vueltas", 2), objetos: pick("objetos", 1), traes: pick("traes", 3), frenesi: si(op?.frenesi), ayuda: si(op?.ayuda), espejo: si(op?.espejo, false), gente: count, sale: 0, wait: 0, foto: 0, cierra: 0, n: 0, cosas: [], cajas: [], oros: [], ult: {}, rng: seed >>> 0, bit: null, players: Array.from({ length: total }, (_, i) => nuevo(i >= count)) };
   s.grid = s.players.map((_, i) => i).map((i) => [next(s), i]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); acomoda(s, now); return s;
 }
 /** Todos a la salida. En la copa, quien va ganando sale hasta atrás. */
@@ -152,5 +154,5 @@ export const view = ({ rng, bit, ult, ...s }) => s;
 export const mejores = (s) => s.players.map((_, i) => i).sort((a, b) => s.players[b].score - s.players[a].score || s.players[a].llego - s.players[b].llego || a - b);
 export function places(s) { if (!s.over) return null; return mejores(s).filter((i) => !s.players[i].compu).map((seat, k) => ({ seat, place: k + 1, score: s.players[seat].score })); }
 /** Para el récord de cada pista: la mejor vuelta y el tiempo de cada quien. Solo para Ohara. */
-export const registro = (s) => s.players.filter((p) => !p.compu).map((p) => ({ nivel: s.level, espejo: s.espejo, vueltas: s.vueltas, auto: p.auto, carreras: p.mejor.map((m) => ({ pista: PISTAS[m.p].id, vuelta: m.v, total: m.t, lugar: m.l })) }));
+export const registro = (s) => s.players.filter((p) => !p.compu).map((p) => ({ g: "wavers", nivel: s.level, espejo: s.espejo, vueltas: s.vueltas, auto: p.auto, carreras: p.mejor.map((m) => ({ pista: PISTAS[m.p].id, vuelta: m.v, total: m.t, lugar: m.l })) }));
 export { OBJETOS };

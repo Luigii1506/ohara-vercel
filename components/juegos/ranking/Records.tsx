@@ -1,6 +1,6 @@
 "use client";
 
-import { Flame, Gamepad2, Repeat2, Swords, Target, Trophy, Zap, type LucideIcon } from "lucide-react";
+import { Flame, Gamepad2, Repeat2, Swords, Target, Timer, Trophy, Zap, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Avatar } from "@/components/juegos/NameEntry";
 import { At, Bar, Figure, Place, Who, isMe, useWhen, type OpenPlayer } from "@/components/juegos/ranking/parts";
@@ -11,7 +11,7 @@ import { GAMES, type GameKey } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Los récords: lo más que ha hecho alguien, las mejores marcas del juego y, en «Todos», el récord de cada juego. */
-const ICON: Partial<Record<RecordKind, LucideIcon>> = { mark: Target, wins: Trophy, streak: Flame, allround: Gamepad2, played: Repeat2, duel: Swords, reflex: Zap };
+const ICON: Partial<Record<RecordKind, LucideIcon>> = { mark: Target, wins: Trophy, streak: Flame, allround: Gamepad2, played: Repeat2, duel: Swords, reflex: Zap, playa: Timer, bosque: Timer, tormenta: Timer };
 
 /** Que siempre se llenen los renglones (de 6 columnas): 5 = dos grandes y tres; 4 = dos y dos… */
 const span = (n: number, i: number) => (n === 1 ? "lg:col-span-6" : n === 2 || n === 4 || (n === 5 && i < 2) ? "lg:col-span-3" : "lg:col-span-2");

@@ -77,6 +77,7 @@ import * as bigmom from "../../public/juegos/bigmom/bigmom-reglas.js";
 import * as hielo from "../../public/juegos/hielo/hielo-reglas.js";
 import * as impel from "../../public/juegos/impel/impel-reglas.js";
 import * as katakuri from "../../public/juegos/katakuri/katakuri-reglas.js";
+import * as wavers from "../../public/juegos/wavers/wavers-reglas.js";
 import * as dressrosa from "../../public/juegos/dressrosa/dressrosa-reglas.js";
 import * as kizaru from "../../public/juegos/kizaru/kizaru-reglas.js";
 import * as banaro from "../../public/juegos/banaro/banaro-reglas.js";
@@ -117,10 +118,14 @@ interface Rules {
   registro?(state: any): unknown[] | null;
   /** Quién se sacrificó y a quién se llevó, [lugar, lugar, hora] por cada uno: Ohara lleva el récord. */
   sacrificios?(state: any): [number, number, number][];
+  /** Lugares que maneja la sala además de las computadoras de la mesa («Carrera de wavers»: los que llenan la carrera y los de quien no llegó). */
+  relleno?(state: any): number[];
+  /** Lo que el teléfono necesita armar desde que espera (qué pistas tocaron). */
+  previo?(options: unknown, seed: number): unknown;
 }
 /** Todos con el sacrificio encima (motor/sacrificio-reglas.js): lo mismo que hace cada teléfono. */
 const mesa = (game: unknown) => conSacrificio(game) as unknown as Rules;
-const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), pajaros: mesa(pajaros), bandera: mesa(bandera), buggy: mesa(buggy), jaula: mesa(jaula), sumo: mesa(sumo), pica: mesa(pica), bigmom: mesa(bigmom), hielo: mesa(hielo), impel: mesa(impel), katakuri: mesa(katakuri), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, boxeo: boxeo as unknown as Rules, patadas: patadas as unknown as Rules, sogeking: sogeking as unknown as Rules, corte: corte as unknown as Rules, futbol: futbol as unknown as Rules, jala: jala as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, imu: imu as unknown as Rules, kizaru: kizaru as unknown as Rules, banaro: banaro as unknown as Rules, dressrosa: dressrosa as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2», «La luz de Imu», «Kizaru dispara» y «Escondidos en Dressrosa» van sin sacrificio
+const GAMES: Record<string, Rules> = { dice: mesa(dice), lluvia: mesa(lluvia), haki: mesa(haki), domino: mesa(domino), cuerda: mesa(cuerda), carta: mesa(carta), mantra: mesa(mantra), bombas: mesa(bombas), puente: mesa(puente), kaido: mesa(kaido), caceria: mesa(caceria), saqueo: mesa(saqueo), foto: mesa(foto), colores: mesa(colores), plaga: mesa(plaga), crocodile: mesa(crocodile), estampida: mesa(estampida), libro: mesa(libro), castillo: mesa(castillo), banquete: mesa(banquete), pajaros: mesa(pajaros), bandera: mesa(bandera), buggy: mesa(buggy), jaula: mesa(jaula), sumo: mesa(sumo), pica: mesa(pica), bigmom: mesa(bigmom), hielo: mesa(hielo), impel: mesa(impel), katakuri: mesa(katakuri), coliseo: coliseo as unknown as Rules, espadas: espadas as unknown as Rules, devuelvela: devuelvela as unknown as Rules, manotas: manotas as unknown as Rules, boxeo: boxeo as unknown as Rules, patadas: patadas as unknown as Rules, sogeking: sogeking as unknown as Rules, corte: corte as unknown as Rules, futbol: futbol as unknown as Rules, jala: jala as unknown as Rules, hancock: hancock as unknown as Rules, nieve: nieve as unknown as Rules, mueca: mueca as unknown as Rules, imu: imu as unknown as Rules, kizaru: kizaru as unknown as Rules, banaro: banaro as unknown as Rules, dressrosa: dressrosa as unknown as Rules, wavers: wavers as unknown as Rules }; // los de 1 contra 1, el de parejas, «La mirada de Hancock», «Guerra de nieve», «La cara de Mr. 2», «La luz de Imu», «Kizaru dispara» y «Escondidos en Dressrosa» van sin sacrificio
 
 type Seat = { k: string; name: string; avatar: string | null; color: number; /** Juega una computadora. */ bot?: true };
 type Status = "waiting" | "starting" | "playing" | "done" | "cancelled";
@@ -411,6 +416,7 @@ export class Mesa {
       kizarus: (room.options as { kizarus?: number } | undefined)?.kizarus, // Kizaru dispara: cuántos son, para que cada quien practique de su lado
       disparo: (room.options as { disparo?: number } | undefined)?.disparo, // Kizaru dispara: con aviso o al instante, para practicar igual
       justo: (room.options as { siempre?: boolean } | undefined)?.siempre === false, // Los muros de Pica: lo bajo solo se brinca antes de que te agarre, para practicar igual
+      previo: this.rules.previo?.(room.options, room.seed),
       error: room.error,
       seats: room.seats.map(({ k, ...seat }, i) => ({ ...seat, here: here[i], taken: Boolean(room.locks?.[k] || room.came?.[k]) })),
       view: this.state ? this.rules.view(this.state) : null,
@@ -455,8 +461,8 @@ export class Mesa {
     this.compus = null;
     const room = this.room;
     if (room?.status !== "playing" || room.pausedAt || !this.state) return;
-    const lugares = room.seats.flatMap((s, i) => (s.bot ? [i] : []));
-    if (lugares.length) this.compus = { paso: COMPUTADORAS[room.game](lugares), reloj: setInterval(() => this.compusJuegan(), PIENSA_MS), quietas: 0 };
+    const lugares = [...new Set([...room.seats.flatMap((s, i) => (s.bot ? [i] : [])), ...(this.rules.relleno?.(this.state) ?? [])])];
+    if (lugares.length || this.rules.relleno) this.compus = { paso: COMPUTADORAS[room.game](lugares), reloj: setInterval(() => this.compusJuegan(), PIENSA_MS), quietas: 0 };
   }
   private compusJuegan() {
     if (this.room?.status !== "playing" || this.room.pausedAt || !this.compus) return this.despiertaCompus();

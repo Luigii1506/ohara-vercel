@@ -802,6 +802,15 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - **Sala privada: «Invitar a jugar»** (dueño 2026-12-27: «invitar a uno de mis seguidores… aunque no exista el live… que no tenga que ver con las monedas»; en /juegos,
   solo ADMIN: `components/juegos/invita/`, `lib/chests/invita.ts`, `POST /api/admin/juegos/invita` `op: set | start | pause | close`). Busca a cualquiera (`useFindPeople`),
   elige juego y dificultad, y juega él también o solo mira. **Sin live, sin fichas, sin Berries**, ni en las tablas.
+  - **Un solo link para todos** (dueño 2026-12-31: «que sea un solo link… y ahí mismo escriba su nombre», para jugar con quien no está en Palmstreet; `lib/chests/link.ts`, `LinkShare`, `LinkRoomCard`): la sala se
+    hace sin escoger a nadie y trae «Copiar link» y su QR (`/juegos?sala=<link>`, guardado en `own.link`). Cada quien lo abre, escribe su nombre y queda sentado; su juego se abre solo.
+    - Es el mismo en «Otra vez», «Otro juego» y después de «Terminar». Deja de servir con «Cancelar sala» o al cerrarla (`mesaId` null). Si ya empezaron o está llena, espera en esa página y entra solo en la que sigue (o puede
+      «Ver la partida»). Si los lugares los tienen computadoras, toma el de una.
+    - Quien entra así es un `Customer` SIN cuentas (`who.guest`): no sale en Clientes, buscadores ni en el ranking público. Si ese teléfono ya es alguien (su cuenta o su usuario), entra como esa persona. Con el nombre de
+      alguien que tiene lugar y no está adentro, es esa persona; si sí está, queda «Beto 2».
+    - A quien el admin quita (✕) no vuelve a entrar con el link (`skipped`, pasa de una partida a otra) hasta que lo invite o haga otra sala. Varios entran a la vez sin perderse: `setGuestRoom` reintenta, y `seen` =
+      a quiénes veía el admin al tocar (quien llegó mientras tanto se queda).
+    - «Empieza sola» espera a que se llene en cuanto alguien entra con el link.
   - **También de 1 persona** (dueño 2026-12-29: «poder crear de 1 persona aunque yo no juegue»): «Para 1 persona» = el tren y los cofres, juega solo el invitado; van primero en la
     lista y «Yo también juego» se quita. Estar en /juegos ya es «Listo» y al tocar «Empezar» se le abre solo. No tienen sala en Cloudflare: la partida es su `ChestPlay`
     (`watchHref` para verla), no se pausa y el tren no da carta física. Los de mesa siguen pidiendo 2 (La plaga, 4), contando computadoras.

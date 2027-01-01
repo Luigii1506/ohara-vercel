@@ -31,14 +31,14 @@ const NUMBER_MS = 10 * 60_000;
 const CHECKED_MS = 24 * 3600_000;
 const hash = (key: string) => createHash("sha256").update(key).digest("hex");
 
-export type Who = { id: number; /** Con su cuenta de Ohara. */ own: boolean; /** Qué teléfono es (vacío = con su cuenta). */ door: string; name: string; avatarUrl: string | null };
+export type Who = { id: number; /** Con su cuenta de Ohara. */ own: boolean; /** Qué teléfono es (vacío = con su cuenta). */ door: string; /** Solo es un nombre que escribió al entrar con un link: no es cliente de nada. */ guest: boolean; name: string; avatarUrl: string | null };
 
 async function doorOf(rawKey: unknown) {
   return typeof rawKey === "string" && /^[\w-]{20,60}$/.test(rawKey) ? prisma.gameDoor.findUnique({ where: { keyHash: hash(rawKey) } }) : null;
 }
 async function describe(id: number, own: boolean, door: string): Promise<Who | null> {
   const person = await prisma.customer.findUnique({ where: { id }, select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } } });
-  return person && { id, own, door, name: whoIs(person).name, avatarUrl: person.avatarUrl };
+  return person && { id, own, door, guest: !person.identities.length, name: whoIs(person).name, avatarUrl: person.avatarUrl };
 }
 
 /** Entran con su cuenta aunque no tenga Palmstreet: a quién se invitó a una sala privada (lib/chests/invita.ts) y el dueño, si él también juega. */
@@ -66,6 +66,16 @@ async function guestOfName(name: string) {
   if (seated) return seated;
   const known = await prisma.customerIdentity.findMany({ where: { customerId: { in: seats.map((s) => s.customerId!) }, key: { not: { startsWith: "g:" } } }, select: { label: true, customerId: true } });
   return known.find((i) => foldName(i.label) === typed)?.customerId ?? null;
+}
+
+/** Este teléfono es de esa persona, sin comprobar nada: lo usa el link de una sala privada (lib/chests/link.ts). */
+export async function rememberDoor(rawKey: unknown, customerId: number) {
+  const door = await doorOf(rawKey);
+  const key = door ? String(rawKey) : newKey();
+  const data = { customerId, number: null, tried: null, byChat: false, usedAt: new Date(), expiresAt: new Date() };
+  if (door) await prisma.gameDoor.update({ where: { id: door.id }, data });
+  else await prisma.gameDoor.create({ data: { ...data, keyHash: hash(key) } });
+  return key;
 }
 
 type Found = { name: string; /** Escribió uno que tuvo antes. */ was: string | null; avatarUrl: string | null };
@@ -190,11 +200,7 @@ export async function enter(name: unknown, rawKey: unknown): Promise<Entry> {
   if (door?.customerId === id && !door.number) return { key: String(rawKey), in: true };
   const [checked, presence] = await Promise.all([prisma.gameDoor.count({ where: { customerId: id, byChat: true, usedAt: { gte: new Date(Date.now() - CHECKED_MS) }, ...(door ? { id: { not: door.id } } : {}) } }), readPresence(true)]);
   if ((checked || presence?.here.has(id) || presence?.away.has(id)) && (await canCheck(id))) return askNumber(rawKey, door);
-  const key = door ? String(rawKey) : newKey();
-  const data = { customerId: id, number: null, tried: null, byChat: false, usedAt: new Date(), expiresAt: new Date() };
-  if (door) await prisma.gameDoor.update({ where: { id: door.id }, data });
-  else await prisma.gameDoor.create({ data: { ...data, keyHash: hash(key) } });
-  return { key, in: true };
+  return { key: await rememberDoor(rawKey, id), in: true };
 }
 /** ¿Puede comprobarlo en el chat? Sin live no hay dónde escribirlo, y sin Palmstreet tampoco: entra con su nombre (su lugar sigue siendo de un teléfono a la vez). */
 const canCheck = async (id: number) => (await prisma.customerIdentity.count({ where: { customerId: id, key: { startsWith: "ps:" } } })) > 0 && (await gamesOnline());

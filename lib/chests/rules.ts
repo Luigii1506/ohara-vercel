@@ -1354,6 +1354,8 @@ export type MesaOwn = {
   berries?: number[];
   /** Solo en la sala privada: su partida también sale en OBS. */
   obs?: true;
+  /** Solo en la sala privada: el código de su link («Invitar con link»). */
+  link?: string;
   /**
    * En una mesa de la lista: aquí juega el dueño (su cliente) y la fila llena los demás lugares. Vale para esa vuelta; en los de uno contra todos se
    * queda para siempre, y es el jefe.
@@ -1506,6 +1508,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     cambia: hasCambia(game) && (typeof r.cambia === "boolean" || r.cambia === null) ? r.cambia : undefined,
     berries: Array.isArray(r.berries) ? readAmounts(game, r.berries) : undefined,
     obs: r.obs === true ? true : undefined,
+    link: isRoomLink(r.link) ? r.link : undefined,
     yo: Number.isInteger(r.yo) && (r.yo as number) > 0 ? (r.yo as number) : undefined,
   };
   if (own.yo && isBossGame(game) && r.corro === true) own.corro = true;
@@ -1596,6 +1599,9 @@ export const isChestModel = (value: unknown): value is ChestModel => value === "
  * fichas, no da Berries, no sale en OBS (salvo que él lo prenda: `OBS_GUESTS`) y no cuenta en ninguna tabla. `STREAM_TABLES` = todas las demás de verdad.
  */
 export const GUEST_MODE = "invita";
+/** El link de una sala privada: uno solo para todos; cada quien escribe su nombre (lib/chests/link.ts). */
+export const isRoomLink = (raw: unknown): raw is string => typeof raw === "string" && /^[A-Z0-9]{10}$/.test(raw);
+export const roomLinkHref = (link: string) => `/juegos?sala=${link}`;
 export const STREAM_TABLES = { test: false, mode: { not: GUEST_MODE } };
 /** Las privadas que su dueño quiso sacar en OBS (`own.obs`). */
 export const OBS_GUESTS = { mode: GUEST_MODE, own: { path: ["obs"], equals: true } };

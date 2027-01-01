@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { ChestError } from "@/lib/chests/errors";
 import { enter, findPlayer, leave, suggestPlayers, whoPlays } from "@/lib/chests/door";
+import { joinByLink, roomByLink } from "@/lib/chests/link";
 import { roomsSocketUrl, salaToken } from "@/lib/chests/room";
 import { joinQuick, mySala } from "@/lib/chests/sala";
 import { langFromRequest } from "@/lib/i18n/server";
@@ -19,6 +20,8 @@ import { clientIp, rateLimited } from "@/lib/shipping/rateLimit";
  *   POST { op: "enter", name, key} → { key, in } o { key, in: false, number }: que lo escriba en el chat
  *   POST { op: "leave", key }      → «No soy yo»
  *   POST { op: "quick", key, id }  → «Yo»: entra al juego rápido
+ *   POST { op: "room", key, link }         → { room }: la sala privada de ese link (lib/chests/link.ts); null = ya no existe
+ *   POST { op: "join", key, link, name? }  → { key, in }: entra con ese nombre, o como quien ya es este teléfono
  */
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
@@ -43,16 +46,21 @@ export async function POST(request: NextRequest) {
     const auth = await getAuthenticatedUser();
     const userId = auth.success && auth.user ? (auth.user.id as number) : null;
     const who = await whoPlays(userId, body.key);
+    if (body.op === "room") return json({ room: await roomByLink(body.link, who, userId) });
+    if (body.op === "join") {
+      if (rateLimited(`link:${ip}`, 60, 60_000)) return wait();
+      return json(await joinByLink(body.link, { who, key: body.key, name: body.name }));
+    }
     if (body.op === "quick") {
       if (!who) return json({ error: tx(lang, "Escribe primero tu usuario.", "Enter your username first.") }, 401);
       await joinQuick(Math.floor(Number(body.id)) || 0, who.id);
     }
     if (!who) return json({ who: null, sala: null, lobby: null });
     const url = roomsSocketUrl();
-    return json({ who: { name: who.name, avatarUrl: who.avatarUrl, own: who.own }, sala: await mySala(who.id, who.own, userId), lobby: url && `${url}/lobby/ws?t=${salaToken(who.id, who.door)}` });
+    return json({ who: { name: who.name, avatarUrl: who.avatarUrl, own: who.own, guest: who.guest }, sala: await mySala(who.id, who.own, userId), lobby: url && `${url}/lobby/ws?t=${salaToken(who.id, who.door)}` });
   } catch (error) {
     if (error instanceof ChestError)
-      return json({ error: error.message === "not_found" ? tx(lang, "No conocemos ese usuario.", "We don’t know that username.") : tx(lang, "Se llenó antes. Sigues en la fila.", "It filled up first. You’re still in line."), full: body.op === "quick" }, 409);
+      return json({ error: body.op === "join" ? (error.message === "no_name" ? tx(lang, "Escribe tu nombre.", "Type your name.") : tx(lang, "Ese link ya no sirve. Pide uno nuevo.", "That link no longer works. Ask for a new one.")) : error.message === "not_found" ? tx(lang, "No conocemos ese usuario.", "We don’t know that username.") : tx(lang, "Se llenó antes. Sigues en la fila.", "It filled up first. You’re still in line."), full: body.op === "quick" }, 409);
     console.error("[juegos/yo]", error);
     return json({ error: tx(lang, "Algo falló. Intenta otra vez.", "Something went wrong. Try again.") }, 500);
   }

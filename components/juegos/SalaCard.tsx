@@ -69,7 +69,7 @@ export function SalaCard({ sala }: { sala: MySala }) {
  * Espera sin haber tocado nada: el teléfono no dejaría sonar su juego cuando se abra solo. Cualquier toque de la página lo prende (./envivo/sonido.ts);
  * esto solo lo pide. Ya prendido se queda en su lugar, para que nada brinque bajo el dedo.
  */
-function SoundAsk() {
+export function SoundAsk() {
   const { tx } = useI18n();
   const ready = useSonidoListo();
   const [asked, setAsked] = useState(false);

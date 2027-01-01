@@ -58,12 +58,18 @@ export async function enterAs(name: string) {
   save(entry.key);
   return entry;
 }
+/** Entra a la sala privada de un link; `name` solo cuenta si este teléfono todavía no es nadie. */
+export async function joinRoom(link: string, name: string) {
+  const entry = await ask<{ key: string | null; in: boolean }>({ op: "join", link, name });
+  if (entry.key && entry.key !== phoneKey()) save(entry.key);
+  return entry.in;
+}
 export async function forgetMe() {
   await ask({ op: "leave" }).catch(() => null);
   save(null);
 }
 
-export type Me = { who: { name: string; avatarUrl: string | null; own: boolean } | null; sala: MySala | null; lobby: string | null };
+export type Me = { who: { name: string; avatarUrl: string | null; own: boolean; /** Solo es el nombre que puso al entrar con un link. */ guest: boolean } | null; sala: MySala | null; lobby: string | null };
 export const ME_KEY = ["juego-yo"] as const;
 
 export const useSign = (enabled: boolean, initial?: GameSign) =>

@@ -16,6 +16,7 @@ import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { live as ohara, useLiveChannel } from "@/components/juegos/envivo/vivo";
 import { ask, forgetMe, useLobby, useMe, useSign } from "@/components/juegos/useSala";
 import { GuestRoomCard } from "@/components/juegos/invita/GuestRoomCard";
+import { LinkClosed, LinkRoomCard, useLinkRoom } from "@/components/juegos/invita/LinkRoomCard";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { BandTabs, PageBand, Skeleton } from "@/components/oh";
 import { ShopShell, btnGhost } from "@/components/shop/kit";
@@ -29,6 +30,7 @@ import { cn } from "@/lib/utils";
  *   · Si se sale del juego con la mesa esperando, queda el botón para volver a entrar.
  *   · Un ADMIN juega todo cuando quiera (`GameShowcase`) e invita a quien quiera a su sala privada, con o sin live (`GuestRoomCard`).
  *   · El ranking es otra pestaña de ESTA página (?ver=ranking), no otra página: quien lo ve sigue adentro y su juego se le abre igual.
+ *   · Con `?sala=<link>` llega alguien invitado a una sala privada: pone su nombre y entra, sin cuenta (`LinkRoomCard`).
  * `#vivo` = probar la voz sin live · `#ir=<juego>` = viene del control de arriba, directo a ese juego.
  */
 const POLL_MS = 15_000;
@@ -37,12 +39,12 @@ const PODIUM_MS = 12_000;
 const RankingView = dynamic(() => import("@/components/juegos/ranking/RankingView").then((m) => m.RankingView), { ssr: false, loading: () => <Skeleton className="h-96 w-full rounded-oh-card" /> });
 export type GamesTab = "jugar" | "ranking";
 
-export default function ChestsClient({ initial, initialTab }: { initial: GameSign; initialTab: GamesTab }) {
+export default function ChestsClient({ initial, initialTab, link }: { initial: GameSign; initialTab: GamesTab; /** El link de una sala privada. */ link: string | null }) {
   const { tx } = useI18n();
   const [tab, setTab] = useState<GamesTab>(initialTab);
   const changeTab = (next: GamesTab) => {
     setTab(next);
-    window.history.replaceState(null, "", next === "ranking" ? "/juegos?ver=ranking" : "/juegos");
+    window.history.replaceState(null, "", `/juegos${next === "ranking" ? "?ver=ranking" : ""}${link ? `${next === "ranking" ? "&" : "?"}sala=${link}` : ""}`);
   };
   const queryClient = useQueryClient();
   const sign = useSign(true, initial) ?? initial;
@@ -50,7 +52,10 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
   const who = me?.who ?? null;
   // En su propia sala privada el admin no entra solo: la empieza él desde aquí (`GuestRoomCard`).
   const sala = me?.sala?.table?.invited === "host" && !me.sala.table.playing ? { ...me.sala, table: null } : (me?.sala ?? null);
-  useLobby(me?.lobby ?? null, refresh);
+  const invite = useLinkRoom(link);
+  const { look } = invite;
+  const update = useCallback(() => Promise.all([refresh(), look()]), [refresh, look]);
+  useLobby(me?.lobby ?? null, update);
   const { data } = useQuery({
     queryKey: ["juego-mio", who?.name ?? null],
     queryFn: () => ask<{ mine: MyGames | null; admin: AdminDemo | null }>({}, "/api/juegos"),
@@ -102,7 +107,7 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
   /** Cerró el juego. `entra` = lo mandó la sala (le cambiaron el lugar): si tiene mesa, entra otra vez solo. */
   const close = async (entra: boolean) => {
     if (entra) entered.current = null;
-    await refresh();
+    await update();
     setPlaying(null);
     void queryClient.invalidateQueries({ queryKey: ["juego-mio"] });
   };
@@ -121,10 +126,12 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
 
   const leave = async () => {
     await forgetMe();
-    await refresh();
+    await update();
     void followTurnHere().catch(() => null);
   };
 
+  /** Vino con el link de alguien más. */
+  const invited = link !== null && !invite.room?.mine;
   const mine = data?.mine ?? null;
   const admin = data?.admin ?? null;
   const fichas = sala?.fichas ?? 0;
@@ -172,7 +179,9 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
             )
           }
           description={
-            tab === "ranking"
+            link && !invite.room?.mine && tab !== "ranking" ? (
+              tx("Entra con tu nombre y juega. No necesitas cuenta.", "Type your name and play. No account needed.")
+            ) : tab === "ranking"
               ? tx("Ganadores, récords, sacrificios y partidas.", "Winners, records, sacrifices and matches.")
               : tx("Cada sobre que compras en el live te da una ficha para jugar con Ohara chan.", "Every pack you buy in the live gives you a ticket to play with Ohara chan.")
           }
@@ -198,15 +207,21 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
           <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
             <div className="flex min-w-0 flex-col gap-6 lg:order-2">
               {admin ? <GuestRoomCard options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} /> : null}
-              {!ready ? (
+              {/* Llegó con el link: primero esa sala. Cuando su juego ya está listo, lo dice `SalaCard` como siempre. */}
+              {invited && ready && invite.room ? (
+                sala?.table || sala?.soon ? null : <LinkRoomCard link={link!} room={invite.room} who={who} onChange={update} onForget={leave} onWatch={(href) => go(href, null, true)} />
+              ) : invited && ready && (invite.failed || invite.room === null) ? (
+                <LinkClosed failed={invite.failed} />
+              ) : null}
+              {!ready || (invited && invite.room === undefined && !invite.failed) ? (
                 <Skeleton className="h-44 w-full rounded-oh-card" />
-              ) : !who ? (
+              ) : invited && (!who || who.guest) && !sala?.table && !sala?.soon ? null : !who ? (
                 <NameEntry onEnter={refresh} />
               ) : (
                 <>
                   <div className="flex items-center gap-3">
                     <Avatar name={who.name} src={who.avatarUrl} className="h-10 w-10 text-lg" />
-                    <span className="min-w-0 flex-1 truncate text-lg font-semibold text-oh-heading">@{who.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-lg font-semibold text-oh-heading">{who.guest ? who.name : `@${who.name}`}</span>
                     {who.own ? null : (
                       <button type="button" onClick={() => void leave()} className="h-11 shrink-0 text-sm font-semibold text-oh-subtle underline underline-offset-4 hover:text-oh-heading">
                         {tx("No soy yo", "Not me")}
@@ -214,7 +229,7 @@ export default function ChestsClient({ initial, initialTab }: { initial: GameSig
                     )}
                   </div>
                   {quickCard}
-                  {sala ? <SalaCard sala={sala} /> : null}
+                  {sala && !(invited && invite.room && !sala.table && !sala.soon) ? <SalaCard sala={sala} /> : null}
                   {fichas ? <Fichas mine={{ fichas, expiresAt: mine?.fichas === fichas ? mine.expiresAt : null }} /> : null}
                 </>
               )}

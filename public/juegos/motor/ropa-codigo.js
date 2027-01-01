@@ -190,6 +190,19 @@ export const CODIGO = {
     // Alitas a los lados
     for (const s of [-1, 1]) pon(giraX(junta([[0.42, 0.2, 0.11], [0.3, 0.32, 0.095], [0.16, 0.4, 0.08]].map(([y, z, r]) => mechon([s * 0.72, Y + 0.05, 0.02], [s * 0.86, Y + 0.05 + y * 0.6, -z * 0.5], [s * 0.86, Y + 0.05 + y, -z], r, 0.45))), t), "#ffffff", 0.022);
   },
+  // ---------- Gan Fall ----------
+  gan_casco(pon) { // plateado, con la visera levantada, sus dos alitas y el penacho
+    const Y = 1.2, k = 1.09, dome = new THREE.SphereGeometry(1, 40, 24, 0, 6.2832, 0, 1.62).scale(0.69 * k, 0.56 * k, 0.6 * k).translate(0, Y, -0.03), gira = (g) => giraX(g, -0.2); pon(gira(dome), "#d9e2ec", 0.034);
+    pon(gira(new THREE.TorusGeometry(1, 0.06, 10, 48).rotateX(Math.PI / 2).scale(0.69 * k, 1, 0.6 * k).translate(0, Y - 0.02, -0.03)), "#f3c64a", 0.02);
+    const vis = new THREE.SphereGeometry(1, 34, 12, 0.62, 1.9, 0.72, 0.62).scale(0.69 * 1.19, 0.56 * 1.19, 0.6 * 1.24).translate(0, Y + 0.02, -0.02); pon(gira(vis), "#aebccb", 0.026); pon(gira(junta([-0.3, -0.15, 0, 0.15, 0.3].map((x) => new THREE.BoxGeometry(0.05, 0.16, 0.04).rotateX(-0.75).translate(x, Y + 0.43, 0.575 - x * x * 0.7)))), "#39465a", 0);
+    const pl = []; for (let i = 0; i < 9; i++) { const q = i / 8, a = 0.1 + q * 1.3, c = Math.cos(a), s = Math.sin(a), l = 0.5 - q * 0.12; pl.push(mechon([0, Y + c * 0.58, -s * 0.62], [0, Y + c * 0.58 + Math.cos(a + 0.3) * l * 0.7, -s * 0.62 - Math.sin(a + 0.3) * l * 0.7], [0, Y + c * 0.58 + Math.cos(a + 0.9) * l, -s * 0.62 - Math.sin(a + 0.9) * l], 0.12, 1.1)); } pon(gira(junta(pl)), "#ff6f5a", 0.024);
+    for (const s of [-1, 1]) pon(gira(junta([[0.46, 0.2, 0.12], [0.32, 0.34, 0.1], [0.17, 0.42, 0.085]].map(([y, z, r]) => mechon([s * 0.74, Y + 0.04, 0.05], [s * 0.9, Y + 0.04 + y * 0.6, -z * 0.5], [s * 0.94, Y + 0.04 + y, -z], r, 0.45)))), "#ffffff", 0.022);
+  },
+  gan_barba(pon) { // bigotes caídos y barba en punta, con las mejillas libres
+    const l = []; for (const s of [-1, 1]) for (const [x, y, r] of [[0.5, 0.52, 0.1], [0.36, 0.36, 0.115]]) l.push(mechon([s * 0.03, 0.965, 0.6], [s * x * 0.75, 0.95, 0.68], [s * x, y, 0.58], r, 0.6)); for (const [x, y, r] of [[-0.17, 0.3, 0.12], [0.17, 0.3, 0.12], [-0.07, 0.12, 0.13], [0.07, 0.12, 0.13], [0, 0.02, 0.14]]) l.push(mechon([x * 0.8, 0.8, 0.53], [x * 1.1, 0.6, 0.68], [x * 0.5, y, 0.6], r, 0.65)); pon(junta(l), "#ffffff", 0.024);
+    pon(junta([-1, 1].map((s) => mechon([s * 0.18, 1.265, 0.57], [s * 0.34, 1.33, 0.6], [s * 0.56, 1.2, 0.5], 0.055, 0.7))), "#ffffff", 0.018);
+  },
+  gan_hombros(pon) { for (const s of [-1, 1]) { pon(junta([0, 1, 2].map((i) => new THREE.SphereGeometry(1, 22, 10, 0, 6.2832, 0, 1.5).scale(0.2 - i * 0.012, 0.15, 0.21 - i * 0.01).rotateZ(-s * (0.35 + i * 0.3)).translate(s * (0.36 + i * 0.055), 0.47 - i * 0.075, 0))), "#d9e2ec", 0.02); } pon(new THREE.TorusGeometry(0.235, 0.06, 10, 34).rotateX(Math.PI / 2).translate(0, 0.545, 0), "#f3c64a", 0.018); pon(new THREE.SphereGeometry(0.075, 14, 10).scale(1, 1.25, 0.6).translate(0, 0.4, 0.33), "#4fb6ee", 0.014); },
   // ---------- Doflamingo ----------
   pelo_doffy(pon) { const list = [casco(1.045)]; for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r; i++) { const az = -90 + (i / (8 - r)) * 180 + (r % 2) * 9 + (r > 1 ? 180 : 0), el = [44, 62, 58, 28][r]; list.push(mechon(enCabeza(az, el, 0.98), enCabeza(az + 5, el + 9, 1.17), enCabeza(az + 9, el + 20, 1.34), 0.14)); } pon(junta(list), "#f7d65c", 0.026); },
   doffy_lentes(pon, lente = "#ff5a7e") {

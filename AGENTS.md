@@ -2048,7 +2048,11 @@ Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Kataku
 - **Agarrar** (dueño: «que puedas agarrar al oponente para atraparlo o molestarlo… y que entre ellos se puedan joder más»): a quien tienes enfrente (`ALCANCE` 1.6) lo detienes hasta `AGARRA` 1.1 s, lo arrastras y al soltarlo lo jalas para atrás. Agarrado, picarle a Brincar te zafa antes
   (`ZAFA`). Uno cada `OTRA` 1.5 s, y a quien soltaron nadie lo agarra en `SUELTO` 1.7 s. No da puntos; en el podio sale 😈 quién agarró más. Es la «Maldad» de este juego (`options.maldad.katakuri`, el mismo interruptor) y es el ÚNICO donde viene **prendida**.
 - **Los cuerpos son macizos** (`cuerpos`): se empujan, se estorban, y quien viene rodando se lleva a otros («¡Te llevó rodando!»).
-- **Lo que te pega te avienta** (`TUMBA` 0.9 s rodando; luego parpadeas `INMUNE`), no te saca: los puños salen siempre de la pared de adentro y llegan hasta la otra orilla, así que te tiran al tramo de abajo y sigues desde ahí. **Solo la masa te saca de esa ronda** (o caerte al vacío): miras hasta la siguiente.
+- **Lo que te pega te avienta** (`TUMBA` 0.9 s rodando; luego parpadeas `INMUNE`), no te saca: los puños salen siempre de la pared de adentro y llegan hasta la otra orilla, así que te tiran al tramo de abajo y sigues desde ahí. **Solo la masa (o el vacío) te quita una vida.**
+- **Vidas por ronda y bandera a la mitad** (dueño 2026-12-31: «tener la opción de tener vidas y si mueres regresas… definitivamente un checkpoint a mitad del stage»; `options.katakuri.vidas` 1 · 2 · **3** · 5 · 0 = sin límite; `MesaOwn.vidas`, el mismo campo que Kizaru). Si te queda una, a los `REGRESA` 2.6 s
+  regresas a la bandera (`MITAD`, la vuelta que entra al tramo 5: corazón en el piso y dos banderas verdes) si ya habías pasado por ahí (`p.cp`), o a la salida. Para que alcances a correr, **la masa baja** hasta debajo de ese lugar y vuelve a subir a su paso (`seca`, `baja`, `atras`): siempre usar
+  `masa(s, t)`, nunca sacar la cuenta del reloj. Cuando pasa el tiempo en que la masa llenaría la torre (`ultima`, «¡Última subida!») ya no baja ni regresa nadie: ninguna ronda es eterna. Quien no se movió en toda esa vida no regresa (`mv`), para que alguien ausente no tenga la masa siempre abajo. En el
+  desempate hay una sola vida; con 1 vida es el juego de antes, sin bandera.
 - **Solo cuentan los primeros en llegar: 3, 2 y 1 puntos** (`PREMIO`, `cupo`: siempre alguien se queda sin nada). Si no llegan tantos, los lugares que faltan son de quienes subieron más. **El marcador ES el resultado.** Empate en primer lugar = corren solo los empatados, desde el tramo 5:
   nunca hay empate. Si nadie tocó nada en toda la ronda, ahí se acaba.
 - **Habilidad, no suerte**: las trampas solo dependen de la hora y son iguales para todos. Sin poderes: no agregar. Cada ronda va 6 % más rápida (`lleno`, `trampas`).
@@ -2058,11 +2062,11 @@ Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Kataku
   cámara no se dibuja.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; uno por ronda, en escena aparte (`reune`). Si queda uno solo, todavía tiene que llegar.
 - Reglas en Studio: Dificultad (`NIVEL`: en cuánto llega la masa hasta arriba, 158 / 128 / 110 / 96 s, qué tan seguido va todo y cuántas trampas hay), **cuántas rondas** (`options.katakuri.rondas` 1 · 2 · 3 · 5, por defecto 2; `MesaOwn.rondas`, el mismo campo que El hielo) y «Maldad: agarrar». Berries
-  50 / 25 / 15 / 10 y 5 del 5.º al 8.º. Una ronda dura como minuto y medio; a 2, con la entrada, ~3:30 (con computadoras).
+  50 / 25 / 15 / 10 y 5 del 5.º al 8.º. Una ronda dura como 2 minutos; a 2, con la entrada, 4 o 5 minutos (con computadoras).
 - `katakuri-reglas.js` (mismo contrato + `ensaya`: lo usan las computadoras; `cloudflare-juegos/prueba-katakuri.mjs [partidas]`) · `katakuri.js` = control, cámara, gente, Katakuri, podio · `mundo.js` = torre, masa con manos, trampas, mesa, todo en código · `katakuri-muestra.js` = las jugadas de la entrada,
   hechas con las reglas de verdad: **si cambian las reglas, el mapa o las computadoras, volver a buscar `SEMILLAS`** con `prueba-katakuri.mjs --muestra` · `katakuri-bot.js` · `katakuri-audio.js`. Trajes `katakuri` y `conejo` en `motor/ropa.js`. Nada en morado ni rosa: la masa es color crema y las donas, de
   chocolate y caramelo. Se practica solo mientras llegan los demás (la masa no sube).
-- Probar: `/juegos/katakuri/index.html#prueba=1&d=2&rondas=2` (`&mal=0` = sin agarrar, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lag=160`, `&lado=1` = acostado,
+- Probar: `/juegos/katakuri/index.html#prueba=1&d=2&rondas=2&vidas=3` (`&mal=0` = sin agarrar, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lag=160`, `&lado=1` = acostado,
   `&sigue=arriba` = toda la torre).
 
 ### 🧸 Escondidos en Dressrosa (`dressrosa`)

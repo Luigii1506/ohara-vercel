@@ -13,7 +13,7 @@ const Z = M.ELE.z1;
 const LUGARES = [[[M.xDe(1, 3.2), M.zDe(1) - 0.8, 0], [M.xDe(1, 4), M.zDe(1) + 0.9, 0]], [[M.xDe(4, 21.4), M.zDe(4) - 0.5, 32], [M.xDe(4, 22.9), M.zDe(4) - 0.2, 32]], [[M.XB - 0.5, Z - 9, 48], [M.XB + 0.7, Z - 3.8, 48]]];
 /** Una de las partes, desde cero. */
 export function parte(k, n, semilla, maldad = true) {
-  const s = R.create(n, semilla, 0, { level: k ? 1 : 2, maldad }); Object.assign(s, { phase: "play", at: 0, ya: 0, wait: 0, until: R.NUNCA, foto: R.NUNCA, hechos: [], movio: true, sale: k === 2 ? -160000 : -20000, k, ...(k === 2 ? {} : { libreMasa: true }) }); // solo en el final cuenta la masa
+  const s = R.create(n, semilla, 0, { level: k ? 1 : 2, maldad, vidas: 1 }); Object.assign(s, { phase: "play", at: 0, ya: 0, wait: 0, until: R.NUNCA, foto: R.NUNCA, hechos: [], movio: true, sale: k === 2 ? -160000 : -20000, k, ...(k === 2 ? {} : { libreMasa: true }) }); // solo en el final cuenta la masa
   s.players.forEach((p, i) => { if (i > 1) return void (p.in = false); const [x, z, f] = LUGARES[k][i]; Object.assign(p, { x, z, y: M.suelo(x, z), d: -1, f, av: M.avance(x, z) }); });
   s.bots = [crearBot(0, 1, azarDe(semilla)), null]; s.qs = [0, 0]; s.otra = 0; return s;
 }

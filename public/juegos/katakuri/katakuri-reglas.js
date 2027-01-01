@@ -4,7 +4,9 @@
 //     · troncos · piso resbaloso con martillos · pasillo con cuatro puños · el final en L, con torres y bolas que cuelgan.
 //   · Se corre y hay dos botones. BRINCAR: en el piso brincas y otra vez en el aire te avientas de CLAVADO (llegas más lejos, pero caes de panza). AGARRAR (se puede apagar: `options.maldad`): detienes a otro, lo arrastras y al
 //     soltarlo lo jalas para atrás. No da puntos. Los cuerpos son macizos: se empujan, se estorban, y quien viene rodando se lleva a otros.
-//   · Lo que te pega te avienta (`TUMBA`), no te saca; un puño te pasa por encima de la orilla. Si caes a un tramo de abajo, sigues desde ahí. Solo la MASA te saca de esa ronda: porque te alcanzó o porque caíste al vacío.
+//   · Lo que te pega te avienta (`TUMBA`), no te saca; un puño te pasa por encima de la orilla. Si caes a un tramo de abajo, sigues desde ahí. Solo la MASA te quita una vida: porque te alcanzó o porque caíste al vacío.
+//   · Vidas por ronda (`vidas`: 1, 2, 3, 5 o 0 = sin límite; dueño 2026-12-31). Si te quedan, a los `REGRESA` regresas a la bandera de la mitad (`MITAD`) si ya habías pasado por ahí, o a la salida si no. Para que alcances a correr, la masa baja hasta debajo de
+//     donde regresas (`baja`) y de ahí vuelve a subir. Cuando ya pasó lo que la masa tarda en llenar la torre (`ultima`), ya no baja ni regresa nadie. Quien no se movió en toda esa vida no regresa. En el desempate hay una sola vida. Con 1 vida, la bandera no sale.
 //   · Cuentan los primeros que lleguen (`cupo`: 3, y siempre alguien se queda fuera): 3, 2 y 1 puntos. Si no llegan tantos, cuenta quien haya subido más: así ninguna ronda se queda sin ganador.
 //   · Son `rondas` (1 a 5), cada una un poco más rápida. Empate en primer lugar = corren solo ellos desde media torre: nunca hay empate.
 //   · Las trampas solo dependen de la hora: nada al azar a media partida.
@@ -28,7 +30,10 @@ export const ALCANCE = 1.6, TOLERA = 0.8, AGARRA = 1100, FALLA = 450, OTRA = 150
 export const CUERPOS = 0.68;
 /** Cuánto te puede tapar la masa antes de tragarte. */
 export const MOJA = 0.34;
-export const PREMIO = [3, 2, 1], RONDAS = [1, 2, 3, 5], RONDAS_YA = 2;
+export const PREMIO = [3, 2, 1], RONDAS = [1, 2, 3, 5], RONDAS_YA = 2, VIDAS = [1, 2, 3, 5, 0], VIDAS_YA = 3;
+/** Regresar: cuánto tarda, cuánto parpadeas sin que te peguen, y qué tan rápido baja la masa. `MITAD` = a cuántos metros está la bandera (en la vuelta que entra al piso que se mueve). */
+export const REGRESA = 2600, NUEVO = 1500, BAJA = 1900, MITAD = M.avance(M.xDe(4, -0.7), M.zDe(4));
+const SECA = { salida: -2.6, mitad: 10.4 };
 /** La entrada: la torre con el nombre · Katakuri y su merienda · una jugada de muestra (y 3, 2, 1). */
 export const TOMAS = { lugar: 3400, katakuri: 4600, muestra: 9600 }, INTRO = TOMAS.lugar + TOMAS.katakuri + TOMAS.muestra;
 export const SALEN = 3000, DESCANSO = 5200, ULTIMA = 2600, FIN = 4200, SIGUE = 2600, NUNCA = 9e15;
@@ -65,7 +70,24 @@ export function trampas(s) { const g = Math.min(4, s.ronda - 1), k = `${s.mapa}.
 export const seg = (s, t) => (t - s.sale) / 1000;
 /** En cuánto llega la masa a la cima · desde dónde sale · hasta dónde va a esa hora. */
 export const lleno = (s) => NIVEL[s.level].masa * (1 - 0.06 * Math.min(4, s.ronda - 1)) * (s.duelo ? 0.62 : 1);
-export const masa = (s, t) => (s.libreMasa ? -9 : M.masa(s.corte && t > s.quieta ? (s.quieta - s.sale) / 1000 : seg(s, t), lleno(s), s.duelo ? 10.4 : -2.6));
+export function masa(s, t) {
+  if (s.libreMasa) return -9; if (s.corte && t > s.quieta) t = s.quieta; const b = s.baja; if (b && t < b.a) { const k = Math.max(0, (t - b.de) / (b.a - b.de)); return b.y + (b.y1 - b.y) * k * k * (3 - 2 * k); }
+  return M.masa(seg(s, t) - s.atras / 1000, lleno(s), s.duelo ? SECA.mitad : SECA.salida);
+}
+/** ¿Ya es la última oportunidad? La masa ya no baja y nadie más regresa. */
+export const ultima = (s, t) => !s.libreMasa && seg(s, t) >= lleno(s);
+/** Con más de una vida hay a dónde regresar. */
+export const regresan = (s) => s.vidas !== 1 && !s.duelo;
+/** Dónde vuelve a salir ese lugar: la bandera de la mitad, si ya pasó por ahí, o la salida. */
+export function regreso(s, i) {
+  const p = s.players[i], n = s.players.length, q = n < 2 ? 0 : i / (n - 1) - 0.5; if (p.cp) { const x = corta(M.xDe(4, -1.2)), z = corta(M.zDe(4) + q * Math.min(4, 1.15 * (n - 1))); return { x, z, y: M.suelo(x, z), f: 32 }; }
+  const x = corta(M.SALIDA.x + q * Math.min(7.6, 1.15 * (n - 1))), z = M.SALIDA.z + M.SALIDA.fila; return { x, z, y: M.suelo(x, z), f: 48 };
+}
+/** La masa baja hasta dejar seco ese lugar para las `hasta` (si ya lo está, no hace nada) y de ahí vuelve a subir a su paso de siempre. */
+function seca(s, t, hasta, cp) {
+  const y1 = cp ? SECA.mitad : SECA.salida, T = lleno(s), a = t + BAJA; if (s.libreMasa || masa(s, hasta) <= y1 + 0.02) return; const y = corta(masa(s, t)), e = cp ? 4 + ((y1 + 2.6) * (T - 4)) / (M.CIMA - 0.55 + 2.6) : 3; // en qué segundo de su subida va por ahí
+  s.atras = Math.round(a - s.sale - e * 1000); s.baja = { de: t, a, y, y1 };
+}
 
 // ---------- Moverse ----------
 
@@ -91,16 +113,16 @@ function aprieta(p, t) {
 /** Dónde se ve a esa hora (entre pasitos). */
 export function donde(s, i, t) { const p = s.players[i]; if (s.phase !== "play" || t <= s.ya || p.out !== null || !p.in) return p; const o = { ...p }; anda(o, Math.min(t - s.ya, PASO) / 1000, t); return o; }
 
-const nuevo = () => ({ in: true, out: null, vuelve: false, ve: false, score: 0, ult: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, aire: 0, d: -1, f: 0, k: 0, inm: 0, gu: 0, co: 0, alto: 0, av: 0, fin: "", lug: 0, gano: 0, golpes: 0, llegadas: 0, q: 0, cl: 0, pa: 0, ja: 0, ag: -1, agT: 0, agR: 0, de: -1, su: 0, mal: 0 }), LIMPIO = { vx: 0, vz: 0, vy: 0, aire: 0, d: -1, k: 0, inm: 0, gu: 0, co: 0, alto: 0, cl: 0, pa: 0, ja: 0, ag: -1, agT: 0, agR: 0, de: -1, su: 0 };
+const nuevo = () => ({ in: true, out: null, vuelve: false, ve: false, score: 0, ult: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, aire: 0, d: -1, f: 0, k: 0, inm: 0, gu: 0, co: 0, alto: 0, av: 0, fin: "", lug: 0, gano: 0, golpes: 0, llegadas: 0, vid: 0, cp: 0, re: 0, mv: 0, top: 0, caidas: 0, q: 0, cl: 0, pa: 0, ja: 0, ag: -1, agT: 0, agR: 0, de: -1, su: 0, mal: 0 }), LIMPIO = { vx: 0, vz: 0, vy: 0, aire: 0, d: -1, k: 0, inm: 0, gu: 0, co: 0, alto: 0, cl: 0, pa: 0, ja: 0, ag: -1, agT: 0, agR: 0, de: -1, su: 0 };
 export function create(count, seed, now, options) {
-  const level = NIVEL[options?.level] ? options.level : 2, rondas = RONDAS.includes(options?.rondas) ? options.rondas : RONDAS_YA;
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, rondas, maldad: options?.maldad === true, ronda: 1, mapa: 0, sale: now + INTRO, corte: 0, quieta: 0, duelo: null, gana: -1, movio: false, wait: 0, foto: 0, ya: now, cola: [], hechos: [], rng: seed >>> 0, players: Array.from({ length: count }, nuevo) };
+  const level = NIVEL[options?.level] ? options.level : 2, rondas = RONDAS.includes(options?.rondas) ? options.rondas : RONDAS_YA, vidas = VIDAS.includes(options?.vidas) ? options.vidas : VIDAS_YA;
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, rondas, vidas, maldad: options?.maldad === true, ronda: 1, mapa: 0, sale: now + INTRO, corte: 0, quieta: 0, atras: 0, baja: null, duelo: null, gana: -1, movio: false, wait: 0, foto: 0, ya: now, cola: [], hechos: [], rng: seed >>> 0, players: Array.from({ length: count }, nuevo) };
   s.mapa = Math.floor(next(s) * 2 ** 31); pone(s); return s;
 }
 /** Todos a la salida, parejos; en cada ronda, en otro orden. En el desempate salen de media torre. */
 function pone(s) {
-  const S = M.SALIDA, l = s.players.flatMap((p, i) => (p.ve ? [] : [i])), n = l.length; l.forEach((i, k) => { const p = s.players[i], j = (k + s.ronda - 1) % n, q = n < 2 ? 0 : (j / (n - 1) - 0.5) * Math.min(s.duelo ? 4 : 7.6, 1.15 * (n - 1)), x = s.duelo ? M.xDe(4, -1.2) : S.x + q, z = s.duelo ? M.zDe(4) + q : S.z + S.fila; Object.assign(p, LIMPIO, { x: corta(x), z: corta(z), y: M.suelo(x, z), f: s.duelo ? 32 : 48, av: 0, fin: "", lug: 0, gano: 0, out: null }); });
-  s.players.filter((p) => p.ve).forEach((p, k) => { const l = mirador(k); Object.assign(p, LIMPIO, { x: l.x, z: l.z, y: M.CIMA, fin: "mira", lug: 0, gano: 0, out: s.ya }); });
+  const S = M.SALIDA, l = s.players.flatMap((p, i) => (p.ve ? [] : [i])), n = l.length; l.forEach((i, k) => { const p = s.players[i], j = (k + s.ronda - 1) % n, q = n < 2 ? 0 : (j / (n - 1) - 0.5) * Math.min(s.duelo ? 4 : 7.6, 1.15 * (n - 1)), x = s.duelo ? M.xDe(4, -1.2) : S.x + q, z = s.duelo ? M.zDe(4) + q : S.z + S.fila; Object.assign(p, LIMPIO, { x: corta(x), z: corta(z), y: M.suelo(x, z), f: s.duelo ? 32 : 48, av: 0, fin: "", lug: 0, gano: 0, out: null, vid: s.duelo ? 1 : s.vidas, cp: 0, re: 0, mv: 0, top: 0 }); }); s.atras = 0; s.baja = null;
+  s.players.filter((p) => p.ve).forEach((p, k) => { const l = mirador(k); Object.assign(p, LIMPIO, { x: l.x, z: l.z, y: M.CIMA, fin: "mira", lug: 0, gano: 0, out: s.ya, vid: 0, re: 0 }); });
 }
 const di = (s, h) => s.hechos.push(h);
 
@@ -179,7 +201,7 @@ function llega(s, i, t) {
 }
 /** Se acabó la ronda. Los lugares que nadie llenó son de quienes subieron más. */
 function cierra(s, t) {
-  s.quieta = t; const faltan = s.players.flatMap((p, i) => (!p.ve && p.in && p.fin !== "meta" ? [i] : [])).sort((a, b) => s.players[b].av - s.players[a].av || (s.players[b].out ?? t + 1) - (s.players[a].out ?? t + 1) || a - b); let k = llegaron(s);
+  s.quieta = t; for (const p of s.players) { p.re = 0; if (p.top > p.av) p.av = p.top; } const faltan = s.players.flatMap((p, i) => (!p.ve && p.in && p.fin !== "meta" ? [i] : [])).sort((a, b) => s.players[b].av - s.players[a].av || (s.players[b].out ?? t + 1) - (s.players[a].out ?? t + 1) || a - b); let k = llegaron(s);
   for (const i of faltan) { if (k < cupo(s)) da(s, i, k, t); k += 1; } for (const p of s.players) { if (!p.ve && p.in && p.out === null) p.fin = "corte"; p.out ??= t; p.d = -1; p.vx = p.vz = 0; }
   if (s.duelo) s.gana = s.players.findIndex((p) => p.gano); else if (s.ronda >= s.rondas) { const l = primeros(s); if (l.length === 1) s.gana = l[0]; } s.corte = t + (sigue(s) ? DESCANSO : ULTIMA); di(s, { h: "corta", key: `c${s.ronda}`, i: -1, t }); s.foto = Math.min(s.foto, t);
 }
@@ -189,19 +211,27 @@ function otra(s, t) {
   if (s.ronda >= s.rondas) { const l = primeros(s); s.duelo = l; s.players.forEach((p, i) => (p.ve = !l.includes(i))); }
   s.ronda += 1; s.corte = s.quieta = 0; s.movio = false; for (const p of s.players) { p.in = true; p.vuelve = false; } if (s.libre) s.libre = null; pone(s); s.sale = t + SALEN; s.wait = s.sale; s.cola = []; di(s, { h: "ronda", key: `r${s.ronda}`, i: -1, t }); s.foto = Math.min(s.foto, t);
 }
+/** Se lo tragó la masa. Si le quedan vidas, regresa en un momento. */
+function traga(s, p, i, t, mar) {
+  p.out = t; p.fin = "masa"; p.d = -1; p.y = corta(Math.max(p.y, mar - 1)); p.caidas += 1; if (s.vidas) p.vid = Math.max(0, p.vid - 1); if (p.av > p.top) p.top = p.av;
+  if (regresan(s) && p.mv && !ultima(s, t) && (!s.vidas || p.vid > 0)) { p.re = t + REGRESA; seca(s, t, p.re, p.cp); const l = regreso(s, i); p.av = corta(M.avance(l.x, l.z)); }
+  di(s, { h: "traga", key: `t${s.ronda}.${i}.${p.caidas}`, i, t, x: p.x, y: corta(mar), z: p.z, ...(p.re ? { n: s.vidas ? p.vid : -1, cp: p.cp } : {}) }); s.foto = Math.min(s.foto, t);
+}
+/** Ya pasó su ratito: otra vez a correr. */
+function vuelven(s, t) { s.players.forEach((p, i) => { if (!p.re || t < p.re || !p.in) return; const l = regreso(s, i); Object.assign(p, LIMPIO, l, { av: corta(M.avance(l.x, l.z)), fin: "", out: null, re: 0, mv: 0, inm: t + NUEVO }); di(s, { h: "vuelve", key: `w${s.ronda}.${i}.${p.caidas}`, i, t, x: l.x, y: l.y, z: l.z }); s.foto = Math.min(s.foto, t); }); }
 /** Un pasito de todos. */
 function pasa(s, t) {
   if (s.corte) { if (t >= s.corte) { if (sigue(s)) otra(s, t); else s.until = t; } return; }
   const mar = masa(s, t), llegan = []; if (s.maldad) agarrados(s, t); cuerpos(s, t);
   s.players.forEach((p, i) => {
     if (!vivo(p) || p.ve) return; const que = anda(p, DT, t); if (que) di(s, { h: que, key: `${que}${i}.${Math.round(t / 120)}`, i, t, x: corta(p.x), y: corta(p.y), z: corta(p.z), ...(que === "pisa" ? { n: corta(p.alto - p.y) } : {}) });
-    choca(s, p, i, t); rebota(s, p, i, t); if (!p.aire) { const a = M.avance(p.x, p.z); if (a > p.av) p.av = corta(a); }
+    choca(s, p, i, t); rebota(s, p, i, t); if (!p.aire) { const a = M.avance(p.x, p.z); if (a > p.av) p.av = corta(a); if (!p.cp && a >= MITAD && regresan(s)) { p.cp = 1; di(s, { h: "mitad", key: `h${s.ronda}.${i}`, i, t, x: corta(p.x), y: corta(p.y), z: corta(p.z) }); } }
     for (const k of ["x", "y", "z", "vx", "vz", "vy", "alto"]) p[k] = corta(p[k]);
-    if (p.y + MOJA < mar || p.y < -12) { p.out = t; p.fin = "masa"; p.d = -1; p.y = corta(Math.max(p.y, mar - 1)); di(s, { h: "traga", key: `t${s.ronda}.${i}`, i, t, x: p.x, y: corta(mar), z: p.z }); s.foto = Math.min(s.foto, t); }
+    if (p.y + MOJA < mar || p.y < -12) traga(s, p, i, t, mar);
     else if (!p.aire && p.y > M.CIMA - 0.3 && p.z < M.META.z1 - 0.7) llegan.push([i, (M.META.z1 - 0.7 - p.z) / Math.max(0.5, -p.vz)]);
   });
   for (const [i] of llegan.sort((a, b) => b[1] - a[1])) { llega(s, i, t); s.foto = Math.min(s.foto, t); if (llegaron(s) >= cupo(s) && !s.libreMasa) return cierra(s, t); }
-  if (!s.libreMasa && s.players.every((p) => !vivo(p) || p.ve)) cierra(s, t);
+  if (!s.libreMasa && s.players.every((p) => (!vivo(p) && !(p.re && p.in)) || p.ve)) cierra(s, t);
 }
 /** ¿Qué pasaría si hace eso? Corre a esa persona sola `ms` milisegundos con ese rumbo (y brincando al salir si `g`). Es la misma cuenta: la usan los que juegan solos y la entrada. */
 export function ensaya(s, i, t, d, g, ms, luego = d) {
@@ -209,22 +239,22 @@ export function ensaya(s, i, t, d, g, ms, luego = d) {
   for (let k = 0; k < ms; k += PASO) { t += PASO; if (k > 220) p.d = luego; anda(p, DT, t); choca(falso, p, i, t); rebota(falso, p, i, t); if (p.golpes > golpes || p.y < masa(s, t) - MOJA) return { p, golpe: k, cayo: p.golpes === golpes }; } return { p, golpe: 0, cayo };
 }
 function hace(s, m, t) {
-  const p = s.players[m.i]; if (!juega(s, m.i) || s.corte) return; if (m.d >= 0) s.movio = true; p.d = m.d;
+  const p = s.players[m.i]; if (!juega(s, m.i) || s.corte) return; if (m.d >= 0) { s.movio = true; p.mv = 1; } p.d = m.d;
   if (m.g) { if (p.de >= 0) s.players[p.de].agT -= ZAFA; else if (aprieta(p, t)) di(s, { h: "clava", key: `v${m.i}.${Math.round(t / 200)}`, i: m.i, t, x: corta(p.x), y: corta(p.y), z: corta(p.z) }); } // agarrado: picarle a Brincar te zafa antes
   if (m.a) agarra(s, m.i, t, m.v);
 }
 /** Avanza el juego hasta esa hora con lo que mandó cada quien. */
 export function cuenta(s, hasta) {
-  while (s.phase === "play" && s.ya + PASO <= Math.min(hasta, s.until)) { const t = s.ya + PASO; while (s.cola.length && s.cola[0].t <= t) { const m = s.cola.shift(); if (t >= s.wait) hace(s, m, t); } s.ya = t; if (t >= s.wait) pasa(s, t); }
+  while (s.phase === "play" && s.ya + PASO <= Math.min(hasta, s.until)) { const t = s.ya + PASO; if (t >= s.wait && !s.corte) vuelven(s, t); while (s.cola.length && s.cola[0].t <= t) { const m = s.cola.shift(); if (t >= s.wait) hace(s, m, t); } s.ya = t; if (t >= s.wait) pasa(s, t); }
   if (s.hechos.length && s.hechos[0].t < s.ya - BORRA) s.hechos = s.hechos.filter((h) => h.t > s.ya - BORRA);
 }
 /** Lo forma por hora (la misma hora: por lugar). */
 export function forma(s, m) { let k = s.cola.length; while (k > 0 && (s.cola[k - 1].t > m.t || (s.cola[k - 1].t === m.t && s.cola[k - 1].i > m.i))) k--; s.cola.splice(k, 0, m); }
 /** Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
 export function move(s, seat, data, now) {
-  const p = s.players[seat]; if (!p || s.phase !== "play" || !juega(s, seat) || s.corte || now < s.wait - 400 || now >= s.until + GRACIA) return false;
+  const p = s.players[seat], puede = () => juega(s, seat) || Boolean(p.re && p.in && now >= p.re); /* la sala cuenta `GRACIA` atrás: los primeros pasos de quien regresa sí valen */ if (!p || s.phase !== "play" || !puede() || s.corte || now < s.wait - 400 || now >= s.until + GRACIA) return false;
   if (!Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000 || !Number.isInteger(data.d) || data.d < -1 || data.d >= RUMBOS) return false;
-  cuenta(s, now - GRACIA); if (s.phase !== "play" || !juega(s, seat)) return false; const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (s.cola.length > 400) return false;
+  cuenta(s, now - GRACIA); if (s.phase !== "play" || !puede()) return false; const antes = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, p.re, antes, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (s.cola.length > 400) return false;
   p.q = data.q; forma(s, { i: seat, q: data.q, t, d: data.d, ...(data.g === 1 ? { g: 1 } : {}), ...(data.a === 1 && s.maldad ? { a: 1, ...(Number.isInteger(data.v) && data.v >= 0 && data.v < s.players.length ? { v: data.v } : {}) } : {}) }); return true;
 }
 /** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. */
@@ -240,7 +270,7 @@ export function advance(s, now) {
 }
 /** Después de una pausa (o de un sacrificio) todos siguen donde iban, parados, con 3, 2, 1 (`wait`). La masa y las trampas también se quedan donde estaban. */
 export function resume(s, now, pausedAt) {
-  if (s.over) return; const d = Math.max(0, now - pausedAt), corre = (k) => { for (const p of s.players) for (const q of ["k", "inm", "gu", "co", "ult", "pa", "ja", "agT", "agR", "su"]) if (p[q]) p[q] += k; for (const h of s.hechos) h.t += k; for (const q of ["corte", "quieta"]) if (s[q]) s[q] += k; for (const q of ["at", "ya", "sale", ...(s.until < NUNCA ? ["until"] : [])]) s[q] += k; };
+  if (s.over) return; const d = Math.max(0, now - pausedAt), corre = (k) => { for (const p of s.players) for (const q of ["k", "inm", "gu", "co", "ult", "pa", "ja", "agT", "agR", "su", "re"]) if (p[q]) p[q] += k; for (const h of s.hechos) h.t += k; if (s.baja) { s.baja.de += k; s.baja.a += k; } for (const q of ["corte", "quieta"]) if (s[q]) s[q] += k; for (const q of ["at", "ya", "sale", ...(s.until < NUNCA ? ["until"] : [])]) s[q] += k; };
   if (s.phase !== "play") return corre(d); cuenta(s, pausedAt); if (s.phase !== "play") return; const k = d + SIGUE; s.cola = []; for (const p of s.players) { if (p.out === null) p.d = -1; p.gu = 0; } const antes = s.wait > s.ya ? s.wait - s.ya : 0; corre(k); s.wait = s.ya + antes; s.foto = s.wait + LATIDO;
 }
 /** Si después de un sacrificio queda uno solo, sigue corriendo: todavía tiene que llegar. */

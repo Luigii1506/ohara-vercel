@@ -34,6 +34,7 @@ export function efecto(name, v = 1) {
   if (name === "golpazo") { soplo(t, 0.12, 0.22 * v, 1700, 300); nota(92, t, 0.16, 0.26 * v, "sine", undefined, 44); }
   if (name === "traga") { [0, 0.12, 0.26].forEach((d, k) => nota(260 - k * 50, t + d, 0.17, 0.26 * v, "sine", undefined, 90 - k * 12)); soplo(t, 0.5, 0.26 * v, 900, 140); }
   if (name === "llega") { up([72, 76, 79, 84, 88, 91], 0.06, 0.45, 0.15); up([84, 0, 91, 0, 96], 0.09, 0.4, 0.06, "square"); }
+  if (name === "bandera") { up([79, 84, 88, 91], 0.055, 0.34, 0.14); up([0, 91, 0, 96], 0.055, 0.3, 0.05, "square"); }
   if (name === "come") { soplo(t, 0.05, 0.2 * v, 1500, 500); soplo(t + 0.09, 0.05, 0.16 * v, 1200, 420); }
   if (name === "susto") { up([91, 0, 90], 0.09, 0.3, 0.16, "square"); nota(300, t, 0.3, 0.12 * v, "sawtooth", undefined, 900); }
   if (name === "enojo") { nota(70, t, 1.2, 0.5 * v, "sine", undefined, 34); soplo(t, 0.9, 0.34 * v, 260, 1500); up([48, 47, 48], 0.14, 0.7, 0.16, "sawtooth"); }

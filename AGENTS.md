@@ -1267,6 +1267,10 @@ veían «dentro de una pared gris».
 
 - **Un pulgar camina y el otro apunta** (`motor/mira.js`, el de Dressrosa); en el teléfono, parado o acostado. Un solo botón: **MANTENER = se abre la mira, SOLTAR = sale el tiro**. Si enfrente está tu propio escondite, soltar solo
   baja el arma. En computadora: ratón, WASD y clic. Al soltar en el teléfono vale a donde apuntabas un instante antes (`TEMBLOR` 75 ms), para que levantar el dedo no mueva el tiro.
+- **En computadora** (dueño 2027-01-01: «se va chueco los disparos»): dos formas: mantener el clic izquierdo y soltarlo, o apuntar con el derecho y disparar con el izquierdo (`dos`; `clics` de `motor/mira.js`). El ratón gira igual de lado que
+  para arriba, sin el freno sobre el rival (`iman` es solo para el pulgar), y queda atrapado entre rondas.
+- **El tiro va a donde apuntabas justo al soltar** (`jala` / `fijo`): lo que se mueva después ya no cuenta. Al disparar la vista NO se levanta (solo se abre tantito) y la bala se ve irse por el centro de la mira: antes salía de abajo y parecía
+  chueca, hasta 265 px. No regresar el culatazo a la cámara.
 - **Pura puntería, nada al azar**: el tiro va derecho a donde está la mira. Desde Normal no perdona nada (`mas` 0). Después de cada tiro se recarga (`recarga`): ahí es cuando conviene taparse. Nada de poderes ni botones de más.
 - **Como en Valorant o CS** (dueño 2026-12-31: «salgo de la caja para engañarlo y aun así alcanza a matarme aunque sé que no me debió haber dado»): le das a lo que ves en tu mira, la bala llega en 0.14 s (`VUELO`) y, **si a esa hora el
   otro ya estaba tapado EN SU PANTALLA, no le da** (`tapado`): así, asomarse y meterse gasta el tiro del otro («¡Lo hiciste fallar!», `esq`, y en el podio cuántas esquivó). Al descubierto, correr no salva. Antes contaba dónde lo
@@ -2096,6 +2100,8 @@ en su waver con alas de Skypiea y su color. **Ohara chan de Gan Fall**, sobre Pi
 Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Katakuri, revisa slime.mp4»; es *Slime Climb* de Fall Guys). Katakuri volvió mochi su torre de dulces: la masa sube desde abajo y todos corren a la mesa de la merienda, donde está
 **Ohara chan de Katakuri** con sus donas (se enoja porque lo vieron comer). Los demás van de conejos de Whole Cake con su color. Entrada de 17.6 s con tres jugadas de muestra (los puños, agarrar y la bola que cuelga).
 
+- **En computadora** (dueño 2027-01-01: «no es la mejor experiencia»): la cámara va más lejos y más alta, y las rejas y postes que quedan entre ella y tú se deshacen en puntitos (`CERCA`, `despeja` en `mundo.js`). El primer clic atrapa el ratón
+  (`raton`): mueve la cámara, izquierdo = brincar, derecho = agarrar; si corres sin moverlo, la cámara regresa sola al camino. Solo con teclado se juega igual que antes. En el teléfono y en OBS no cambió nada.
 - **La pista es una réplica, tramo por tramo, de la original** (dueño 2026-12-31, de la primera versión: «no tenemos el piso que se mueve, los puños no llegan al final… no es una réplica exacta, que eso es lo que quiero»; `CARRILES`, medida cuadro por cuadro de su video): corral,
   embudo y curva → 1 triángulos que rebotan → 2 tres puños de lado a lado → 3 rampa con cañón y bolas → 4 escalones altos con puños → 5 piso que se mueve hacia la orilla, con torres → 6 troncos EN ALTO sobre ese mismo piso (si te caes, te regresa al 5) → 7 martillos sobre
   caramelo resbaloso → 8 pasillo angosto con cuatro puños → 9 el final en L, sin orillas: torres y luego tres bolas que cuelgan. No cambiarle tramos sin que lo pida; más difícil, sí («después podemos hacerlo aún más difícil»).

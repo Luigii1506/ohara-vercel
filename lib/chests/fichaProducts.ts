@@ -14,6 +14,8 @@ type Product = { nombre: string; fichas: number; opciones?: Option[] };
 export type Bought = { productName: string; productId?: string | null; /** De toda la orden. */ priceCents?: number | null; quantity: number; createdAt: Date };
 
 const PRODUCTS: Product[] = list.productos;
+/** Los que están en la lista. */
+export const LIST_KEYS = new Set(PRODUCTS.map((p) => productKey(p.nombre)));
 const SINCE = new Date(list.desde);
 const MAX_PER_ORDER = 60;
 

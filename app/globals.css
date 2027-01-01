@@ -1325,7 +1325,8 @@ input[type="number"] {
     .oh-sticky-bar {
       animation: oh-stuck linear both;
       animation-timeline: scroll(nearest);
-      animation-range: 0 48px;
+      /* --oh-stuck-at = dónde se pega (lo que mide lo que va arriba, p. ej. «Juega con Ohara»). */
+      animation-range: var(--oh-stuck-at, 0px) calc(var(--oh-stuck-at, 0px) + 48px);
     }
   }
   /* Esqueleto que brilla. */
@@ -1565,6 +1566,57 @@ input[type="number"] {
     0%, 100% { box-shadow: 0 0 0 2px rgb(var(--oh-gold) / 0.55), 0 10px 26px -16px rgb(var(--oh-gold) / 0.75); }
     50% { box-shadow: 0 0 0 5px rgb(var(--oh-gold) / 0.22), 0 14px 34px -14px rgb(var(--oh-gold) / 0.9); }
   }
+  /* «Juega con Ohara» (components/start/StartBanner.tsx). Rayos como los de los flyers; al bajar, el banner se desvanece
+     atado al scroll (solo opacidad y transform, sin JS); donde el navegador no lo soporta, solo se va con el scroll. */
+  .oh-start-rays {
+    background: repeating-conic-gradient(from 0.5deg at 88% 46%, rgb(var(--oh-bar-field)) 0 7deg, transparent 7deg 14deg);
+  }
+  @supports (animation-timeline: scroll()) {
+    .oh-start-leave {
+      animation: oh-start-leave linear both;
+      animation-timeline: scroll(nearest);
+      animation-range: 24px 260px;
+    }
+  }
+  @keyframes oh-start-leave {
+    to { opacity: 0; transform: translateY(36px) scale(0.97); }
+  }
+  .oh-start-pop {
+    animation: oh-start-pop 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) 0.1s both;
+  }
+  @keyframes oh-start-pop {
+    from { opacity: 0; transform: translateY(46%); }
+    to { opacity: 1; transform: none; }
+  }
+  .oh-start-bob {
+    animation: oh-start-bob 2.6s ease-in-out infinite;
+  }
+  @keyframes oh-start-bob {
+    0%, 100% { transform: translateY(3px) rotate(-1.2deg); }
+    50% { transform: translateY(-5px) rotate(1.2deg); }
+  }
+  /* El paso que toca: anillo dorado que respira. */
+  .oh-start-now::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 9999px;
+    border: 2.5px solid rgb(var(--oh-gold));
+    animation: oh-start-now 2.2s ease-in-out infinite;
+  }
+  @keyframes oh-start-now {
+    0%, 100% { opacity: 1; transform: none; }
+    50% { opacity: 0.45; transform: scale(1.07); }
+  }
+  /* Paso completo: la palomita se dibuja. */
+  .oh-start-check {
+    stroke-dasharray: 1;
+    animation: oh-start-check 0.5s var(--oh-ease) 0.25s both;
+  }
+  @keyframes oh-start-check {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
   @keyframes oh-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
@@ -1572,6 +1624,7 @@ input[type="number"] {
   @media (prefers-reduced-motion: reduce) {
     .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-panel, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-reveal, .oh-bump,
     .oh-star-pop, .oh-step-up, .oh-fill,
+    .oh-start-leave, .oh-start-pop, .oh-start-bob, .oh-start-now::after, .oh-start-check,
     .oh-reward-dot, .oh-reward-dot::after, .oh-claim-glow,
     .oh-sheet[data-state], .oh-dialog[data-state], .oh-panel[data-state], .oh-overlay[data-state] {
       animation: none !important;

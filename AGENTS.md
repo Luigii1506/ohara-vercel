@@ -245,6 +245,20 @@ carpetas y colección no filtran por legalidad.
   lo que dice Limitless, para comparar (el dry-run avisa si difiere de nuestra regla).
 - La consulta (`standardLegalWhere` en `lib/cards/query.ts`) va en la lista, el contador y el valor total.
 
+## 👋 «Juega con Ohara» (banner de `/card-list`)
+
+Dueño 2026-12-31: el título «Cartas» no servía; ahí va un banner que le dice a la gente nueva qué hacer para jugar.
+`components/start/` (`StartBanner` · `LinkGuide` · `DownloadQr` · `useStart`), `lib/start/`.
+
+- **4 pasos con su botón**: crea tu cuenta (Google, la ventanita del login) → baja Palmstreet → vincula → juega (`/juegos`). Lo hecho sale con palomita dorada
+  y lo suyo (nombre, @usuario); el que toca, en dorado. Desde 1280 px los 4 a la vez; en celular y tablet, los 4 sellos y abierto el que toca.
+- **Descargar** (`lib/start/palmstreet.ts`): el link de invitación de Ohara. iPhone → App Store, Android → Play Store con el referido; en computadora, un QR. iPhone no guarda el
+  referido al instalar: por eso el código `URVaXQSs` se ve y se copia. No podemos saber si la instaló: el paso queda completo al pedir su código o vincular.
+- **Vincular** = ventana con los 3 pasos, que se hacen ahí mismo (las mismas operaciones de /perfil); al escribir «!cuenta» en el live se marca sola y da a reclamar las Berries.
+- **Se va con el scroll** (nativo, desvaneciéndose: `oh-start-leave`). Al buscar, filtrar, ordenar o cambiar de vista, `hideStart` desliza la lista hasta pasarlo: se va igual y queda
+  arriba. Nunca animar su alto. Por eso la lista mide al menos lo que la pantalla (`minHeight` en `measure`). Con un link ya filtrado no sale.
+- El estado llega desde el servidor (`startInitialOf` en `page.tsx`, `linkStatusOf`) para que no brinque; luego `GET /api/perfil/vincular`.
+
 ## 🖨️ Proxies (`/proxies`, público)
 
 Dueño 2026-12-22 (idea de proxxied.com que pidió un cliente con una Epson ET-8500 por la bandeja trasera: «necesito
@@ -3601,8 +3615,8 @@ Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pi
 
 UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por página (si falta algo, se agrega ahí):
 
-- **Encabezado = `PageBand` en TODAS las páginas principales** (dueño 2026-12-21: «mismo diseño en todas»): Cartas,
-  Carpetas y Proxies (`maxWidth="max-w-none"`; Cartas se esconde al bajar), Tienda, Mystery, Cameos, Intercambios, Mis
+- **Encabezado = `PageBand` en TODAS las páginas principales** (dueño 2026-12-21: «mismo diseño en todas»; Cartas lleva «Juega con Ohara»):
+  Carpetas y Proxies (`maxWidth="max-w-none"`), Tienda, Mystery, Cameos, Intercambios, Mis
   compras, Envío, Canje y Perfil (estos dos con su portada propia + `SheetCap`/`PageSheet`). Con `ShopHero`
   es `band`. Pestañas de la página = `BandTabs` como hijos de la banda (Carpetas). `PageHeader` queda solo para lo viejo.
   Excepción: la carpeta por dentro (/lists/[id]) conserva su encabezado compacto (dueño 2026-12-20: el alto es para la
@@ -3623,7 +3637,7 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   cae en el mismo lugar en las tres. Vitrinas y lo demás de la tienda, centrado en `max-w-7xl px-4 md:px-8`.
 - **Junto al título**: el número o dato va en `PageMeta` (lo pone `PageHeader`/`PageBand` con `meta`); no pasar otra
   pastilla adentro (p. ej. `NeedsLogin` ya es solo ícono + texto).
-- **/card-list al hacer scroll** (dueño 2026-12-20): el título se va con el scroll; se
+- **/card-list al hacer scroll** (dueño 2026-12-20; desde 2026-12-31 en lugar del título va «Juega con Ohara»): se va con el scroll; se
   quedan buscador, «?», Ordenar, Filtros, las vistas (Imágenes · Alternas · Descripción, a la derecha de esa fila) y los
   filtros rápidos. Sin botón de refrescar.
 - **Filtros** (`components/oh/filters.tsx`): barra `SearchFilterBar` (buscador + `sort` + «Filtros») → `FilterPanel`

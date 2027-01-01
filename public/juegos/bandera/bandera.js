@@ -14,6 +14,7 @@ import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar, volar } from "../motor/golpe.js";
+import { abre, completa } from "../motor/abre.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -336,7 +337,7 @@ function toma(v, t) {
     if (v.phase !== "play") return toda; let x0 = bx - 2, x1 = bx + 2, z0 = bz - 2, z1 = bz + 2; guys.forEach((g, i) => { if (!esta(v.players[i])) return; const q = g.root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }); const w = clamp(x1 - x0 + 2.6, 9.5, plaza * 2 + 1.2), h = clamp((z1 - z0) * 0.8 + 3.6, 7, plaza * 1.68 + 2); return { x: mix((x0 + x1) / 2, bx, 0.18), y: 0.8, z: mix((z0 + z1) / 2, bz, 0.18) - 0.2, w, h, tilt: 0.9, dist: 30, e: 2 };
   }
   // la tuya: tú al centro, jalada hacia la bandera; si está lejos se abre un poco
-  const p = guys[me()].root.position, q = v.players[me()], mia = B.who === me(), h = q.d >= 0 && v.phase === "play" ? hacia(q.d) : { x: 0, z: 0 }, dx = mia ? 0 : bx - p.x, dz = mia ? 0 : bz - p.z, l = Math.hypot(dx, dz) || 1, j = Math.min(2.5, l * 0.36) / l, lejos = clamp((l - 3.5) / 7); return { x: p.x + dx * j + h.x * (mia ? 0.9 : 0.4), y: 0.7, z: p.z + dz * j + h.z * (mia ? 0.9 : 0.4), w: mix(9 + lejos * 2.4, 15 + lejos * 2, k), h: mix(7.4 + lejos * 1.6, (innerHeight > 560 ? 9 : 7.6) + lejos * 1.4, k), tilt: mix(0.92, 0.85, k), dist: 26, e: 5 };
+  const p = guys[me()].root.position, q = v.players[me()], mia = B.who === me(), h = q.d >= 0 && v.phase === "play" ? hacia(q.d) : { x: 0, z: 0 }, dx = mia ? 0 : bx - p.x, dz = mia ? 0 : bz - p.z, l = Math.hypot(dx, dz) || 1, j = Math.min(2.5, l * 0.36) / l, lejos = clamp((l - 3.5) / 7); return abre({ x: p.x + dx * j + h.x * (mia ? 0.9 : 0.4), y: 0.7, z: p.z + dz * j + h.z * (mia ? 0.9 : 0.4), w: mix(9 + lejos * 2.4, 15 + lejos * 2, k), h: mix(7.4 + lejos * 1.6, (innerHeight > 560 ? 9 : 7.6) + lejos * 1.4, k), tilt: mix(0.92, 0.85, k), dist: 26, e: 5 }, completa({ r: plaza + 0.5 }), tactil);
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {

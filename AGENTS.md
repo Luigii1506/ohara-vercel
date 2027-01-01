@@ -982,6 +982,8 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   Katakuri y Sogeking ya no van acostados a fuerza) y todos traen «Acostado en el teléfono» en Studio → Juegos → Reglas → «¿Cómo se ve?», «Cambiar», Juego rápido, Invitar a jugar y contra la computadora. OBS y la computadora no cambian (solo La estampida, que se ve de lado en todas).
   - Un solo lugar: `options.lados[juego]` (`ladoOf`, `ladoText`; el `lado` que antes guardaba cada juego ya no cuenta). La sala lo manda en cada estado (`lado`) y `motor/sala.js` llama a `acuesta` (`motor/acostado.js`); el tren y los cofres lo reciben de su API. En la prueba, `&lado=1`.
   - **Un juego nuevo no hace nada para tener la opción, solo verse bien de las dos formas**: 390×844 y 360×640 parado, 844×390 y 667×325 acostado (espera, entrada, juego y final). Los de dos pulgares (`motor/mira.js`) traen su acomodo parado en `@media(max-aspect-ratio:9/10)`.
+- **En computadora** (dueño 2027-01-01: «comprobar los demás juegos puedan jugarse bien en computadora»): cada botón dice su tecla (`ponTeclas` de `motor/teclas.js`; solo sin pantalla táctil) y, donde la cámara te sigue, se abre hasta ver el
+  lugar completo si cabe con buen tamaño (`abre` / `completa` de `motor/abre.js`: La bandera, La plaga, Davy Back, La carta). En el teléfono nada de eso cambia. Un juego nuevo con botones usa `ponTeclas`.
 - **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, Kizaru dispara, La bandera de Barbablanca, Las manos de Buggy, El hielo de Aokiji y Los muros de Pica; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
 - **Que nada se trabe a media partida** (dueño 2026-12-28: «la mejor experiencia en los juegos para todos»): antes de quitar la pantalla de carga, `stage.calienta(crew, gente,
@@ -1270,6 +1272,10 @@ veían «dentro de una pared gris».
 
 - **Un pulgar camina y el otro apunta** (`motor/mira.js`, el de Dressrosa); en el teléfono, parado o acostado. Un solo botón: **MANTENER = se abre la mira, SOLTAR = sale el tiro**. Si enfrente está tu propio escondite, soltar solo
   baja el arma. En computadora: ratón, WASD y clic. Al soltar en el teléfono vale a donde apuntabas un instante antes (`TEMBLOR` 75 ms), para que levantar el dedo no mueva el tiro.
+- **En computadora** (dueño 2027-01-01: «se va chueco los disparos»): dos formas: mantener el clic izquierdo y soltarlo, o apuntar con el derecho y disparar con el izquierdo (`dos`; `clics` de `motor/mira.js`). El ratón gira igual de lado que
+  para arriba, sin el freno sobre el rival (`iman` es solo para el pulgar), y queda atrapado entre rondas.
+- **El tiro va a donde apuntabas justo al soltar** (`jala` / `fijo`): lo que se mueva después ya no cuenta. Al disparar la vista NO se levanta (solo se abre tantito) y la bala se ve irse por el centro de la mira: antes salía de abajo y parecía
+  chueca, hasta 265 px. No regresar el culatazo a la cámara.
 - **Pura puntería, nada al azar**: el tiro va derecho a donde está la mira. Desde Normal no perdona nada (`mas` 0). Después de cada tiro se recarga (`recarga`): ahí es cuando conviene taparse. Nada de poderes ni botones de más.
 - **Como en Valorant o CS** (dueño 2026-12-31: «salgo de la caja para engañarlo y aun así alcanza a matarme aunque sé que no me debió haber dado»): le das a lo que ves en tu mira, la bala llega en 0.14 s (`VUELO`) y, **si a esa hora el
   otro ya estaba tapado EN SU PANTALLA, no le da** (`tapado`): así, asomarse y meterse gasta el tiro del otro («¡Lo hiciste fallar!», `esq`, y en el podio cuántas esquivó). Al descubierto, correr no salva. Antes contaba dónde lo
@@ -2017,6 +2023,9 @@ encima del otro. **Ohara chan de Aokiji** se duerme parada junto a su bicicleta 
 - El hielo se rompe a una hora exacta que ya sabe todo el mundo; caer y romper usan esa hora, no la del paso. Un toque un poco antes de caer se guarda (`GUARDA`) y recién salido de la orilla todavía se puede brincar (`COYOTE`).
 - **Nadie manda su posición**: el teléfono manda `{ q, t, d, g }` (número, hora, rumbo, 1 = brincar / 2 = lanzarse) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 160 ms). `aguanta` nunca menos de 450 ms: con
   internet lento se rompería un hielo que todavía se ve entero.
+- **Tu cámara va como en Fall Guys** (dueño 2027-01-01; `detras`, `camara`): atrás y arriba de ti, unos 30°, con el horizonte a la vista; correr es hacia donde ve la cámara (`rumbea`). Computadora: el primer clic atrapa el ratón, moverlo la gira y
+  el clic también brinca (Esc lo suelta); solo con teclas se acomoda sola. Teléfono: se gira deslizando del lado derecho. Los pisos de arriba no se dibujan, y Aokiji se quita si queda entre la cámara y tú (`tapa`). Es puro dibujo: a la sala le llega el rumbo
+  de siempre. Al quedar fuera, en OBS y en `&solo=1` se ve todo de lejos, como antes.
 - **La altura entre pisos no existe en las reglas**, solo en el dibujo: en tu teléfono van juntos y ves lo de abajo por los hoyos (el aro dice si ahí hay hielo); en OBS y para quien mira,
   separados (`separados`; con 4 y 5 se ve menos desde arriba, `LADEA`, para que quepan sin que la gente se haga chiquita), con la gente más grande (`talla`) y la cámara en los pisos donde queda alguien (`todo`). El mar sale completo o no sale.
 - **Kamikaze**: los dos que vuelan salen de esa ronda sin puntos y regresan en la que sigue; uno por ronda, en escena aparte (`reune`).
@@ -2099,6 +2108,8 @@ en su waver con alas de Skypiea y su color. **Ohara chan de Gan Fall**, sobre Pi
 Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Katakuri, revisa slime.mp4»; es *Slime Climb* de Fall Guys). Katakuri volvió mochi su torre de dulces: la masa sube desde abajo y todos corren a la mesa de la merienda, donde está
 **Ohara chan de Katakuri** con sus donas (se enoja porque lo vieron comer). Los demás van de conejos de Whole Cake con su color. Entrada de 17.6 s con tres jugadas de muestra (los puños, agarrar y la bola que cuelga).
 
+- **En computadora** (dueño 2027-01-01: «no es la mejor experiencia»): la cámara va más lejos y más alta, y las rejas y postes que quedan entre ella y tú se deshacen en puntitos (`CERCA`, `despeja` en `mundo.js`). El primer clic atrapa el ratón
+  (`raton`): mueve la cámara, izquierdo = brincar, derecho = agarrar; si corres sin moverlo, la cámara regresa sola al camino. Solo con teclado se juega igual que antes. En el teléfono y en OBS no cambió nada.
 - **La pista es una réplica, tramo por tramo, de la original** (dueño 2026-12-31, de la primera versión: «no tenemos el piso que se mueve, los puños no llegan al final… no es una réplica exacta, que eso es lo que quiero»; `CARRILES`, medida cuadro por cuadro de su video): corral,
   embudo y curva → 1 triángulos que rebotan → 2 tres puños de lado a lado → 3 rampa con cañón y bolas → 4 escalones altos con puños → 5 piso que se mueve hacia la orilla, con torres → 6 troncos EN ALTO sobre ese mismo piso (si te caes, te regresa al 5) → 7 martillos sobre
   caramelo resbaloso → 8 pasillo angosto con cuatro puños → 9 el final en L, sin orillas: torres y luego tres bolas que cuelgan. No cambiarle tramos sin que lo pida; más difícil, sí («después podemos hacerlo aún más difícil»).
@@ -2228,6 +2239,7 @@ Entrada de 14.6 s con una jugada de muestra (te da la luz, la sombra salva, reca
   - El rayo cae SIEMPRE donde se apuntó y del tamaño del aro; antes, si el centro tocaba una sombra, se iba al refugio y se encogía. Cada quien se salva por SU propia sombra (`dentro` → `da` / `tapa`) y cuenta si el aro le toca el cuerpo (`ROCE`).
   - La gente se dibuja justo donde está (`pegado` de `motor/golpe.js`; `acercar` va ~30 cm atrás y en un juego de puntería se nota).
   - Al caer cada rayo, su teléfono dice a quiénes vio adentro (`{ q, t, w, v }`, desde `ANTES`) y la sala lo acepta solo si esa persona de verdad iba por ahí hace menos de `DUDA` ms (`visto`, `rastro`, que nunca sale en `view`). Los teléfonos no lo dan por hecho.
+  - Con ratón **el aro es el puntero** (la flecha se quita mientras apuntas, `.apunta`; dueño 2027-01-01: «no quiero que las balas se vayan chuecas»): se apunta a la altura del cuerpo y la flecha se veía hasta 27 px arriba de donde caía la luz.
   - Un toque cae donde tocaste, aunque sea lento; la mira solo se levanta si arrastras. Cada dedo tira al soltarse. Un tiro que llegó un poco antes de tiempo se guarda (`GUARDA`), no se pierde.
   - Mira roja = le da a alguien (o ahí hay luz) · azul = a quien está ahí lo tapa su refugio. Si no le dio dice por qué sobre esa persona («¡Lo tapó!», «En su burbuja»); quien acaba de regresar trae su burbuja a la vista (`PARPADEA`).
 - **Los demás: palanca y un solo botón, Barrida** (Espacio): sales disparado y, si te llevas a alguien, lo sacas de su sombra. Tumbar NO da puntos (al final sale 😈 «El más malo»). Detrás de un refugio la luz no te toca y **los refugios nunca se

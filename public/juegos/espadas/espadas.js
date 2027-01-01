@@ -16,6 +16,7 @@ import { avisos, entrar } from "../motor/sala.js";
 import { crearBots } from "./espadas-bot.js";
 import { crearMundo } from "./mundo.js";
 import { crearBanda, crearEspada, crearEstela } from "./espada.js";
+import { conTeclado } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -211,7 +212,7 @@ function ronda(v, t) {
   const punto = v.players.some((p) => p.w === v.gana - 1), todos = v.gana > 1 && v.players.every((p) => p.w === v.gana - 1);
   if (pasa("r", t, 180)) { audio.efecto("ronda"); if (v.repes) big(T("¡Otra vez!", "Again!"), 1.7); else big(todos ? T("¡Ronda final!", "Final round!") : T(`Ronda ${v.round}`, `Round ${v.round}`), 1.8, "", punto && v.gana > 1 && !todos ? T("Punto de partido", "Match point") : v.round === 1 ? (v.gana > 1 ? T(`Gana quien llegue a ${v.gana}`, `First to ${v.gana} wins`) : T("Un solo corte decide", "A single cut decides it")) : ""); }
   if (pasa("g", t, 1250)) { audio.efecto("guardia"); for (const d of duelo) { d.arma.brillo.value = 0.01; mundo.onda(d.x, d.z, 0.7); } }
-  if (juego() && t > 1300) toca(T("Espera…", "Wait…"), T("Toca cuando todo se ponga rojo", "Tap when everything turns red"));
+  if (juego() && t > 1300) toca(T("Espera…", "Wait…"), (conTeclado ? T("Espacio o clic cuando todo se ponga rojo", "Space or click when everything turns red") : T("Toca cuando todo se ponga rojo", "Tap when everything turns red")));
 }
 let amagoVisto = 0;
 const AMAGO = {
@@ -225,7 +226,7 @@ let azul = 0;
 function guarda(v, t, ms) {
   const pasada = v.ya !== null && now() >= v.ya, falta = mia?.falta; mundo.luz(0.8); mundo.viento(0.28); audio.tension(clamp(t / 9000)); tomaGuardia(suave(t / 9000), pasada || mia ? 9 : 2);
   for (const d of duelo) { if (mia && d.i === me()) continue; enPuesto(d); posa(d, guardia(d), 7); d.p.u += Math.sin(ms / 700 + d.i * 2) * 0.0012; d.g.cara("cat", 0.2); }
-  if (juego() && !mia && !pasada) toca(T("Espera…", "Wait…"), T("Toca cuando todo se ponga rojo", "Tap when everything turns red"));
+  if (juego() && !mia && !pasada) toca(T("Espera…", "Wait…"), (conTeclado ? T("Espacio o clic cuando todo se ponga rojo", "Space or click when everything turns red") : T("Toca cuando todo se ponga rojo", "Tap when everything turns red")));
   if (azul && now() - azul > 420) { azul = 0; if (!pintada) { mundo.entintado(0); ya(null); } }
   if (v.amago && v.amago.at !== amagoVisto && now() >= v.amago.at) { amagoVisto = v.amago.at; if (now() - v.amago.at < 300 && !pasada && !falta) AMAGO[v.amago.k]?.(v.amago); }
   if (pasada && !pintada) { pintada = true; vio = null; if (!falta) { azul = 0; mundo.entintado(1); ya(T("¡YA!", "NOW!")); audio.efecto("ya"); shake = 0.7; toca(""); $("big").hidden = true; } }

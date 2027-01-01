@@ -69,6 +69,7 @@ h1{margin:0;font:400 clamp(46px,14vw,82px)/.9 "Lilita One","Arial Black",sans-se
 @media(prefers-reduced-motion:reduce){#say.pop,#cards.bump svg,.steer.no,#lives.hit{animation:none}}
 html.abriendo #say{top:calc(130px + var(--sat,env(safe-area-inset-top)))}
 @media(max-height:560px){html.abriendo #say{top:66px;max-width:min(60vw,760px)}}
+@media(hover:hover) and (pointer:fine){.tactil{display:none}}@media not all and (hover:hover) and (pointer:fine){.teclado{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -87,7 +88,7 @@ html.abriendo #say{top:calc(130px + var(--sat,env(safe-area-inset-top)))}
 <div id="premio" hidden><b id="pt"></b><img id="pi" alt=""><span id="pn"></span><small id="pc"></small><p id="pd"></p></div>
 <section id="menu" hidden>
   <div><h1 id="title">El expreso del tesoro</h1><div id="res" hidden><b id="pts">0</b><p id="det"></p></div></div>
-  <div><div id="got" hidden><img id="gi" alt=""><span id="gn"></span></div><p id="tip"></p><div id="keys"><span><svg viewBox="0 0 24 24"><path d="M9 5 2 12l7 7v-4h6v4l7-7-7-7v4H9z"/></svg><b data-en="Swipe or tap">Desliza o toca</b></span><span id="kj"><svg viewBox="0 0 24 24"><path d="m3 11 9-9 9 9h-5.500v10h-7V11z"/></svg><b data-en="Swipe up: jump">Hacia arriba: salta</b></span></div><button class="main" id="go">Jugar</button><button class="main soft" id="again" hidden>Ver repetición</button></div>
+  <div><div id="got" hidden><img id="gi" alt=""><span id="gn"></span></div><p id="tip"></p><div id="keys"><span><svg viewBox="0 0 24 24"><path d="M9 5 2 12l7 7v-4h6v4l7-7-7-7v4H9z"/></svg><b class="tactil" data-en="Swipe or tap">Desliza o toca</b><b class="teclado" data-en="← → or click a side">← → o clic a un lado</b></span><span id="kj"><svg viewBox="0 0 24 24"><path d="m3 11 9-9 9 9h-5.500v10h-7V11z"/></svg><b class="tactil" data-en="Swipe up: jump">Hacia arriba: salta</b><b class="teclado" data-en="↑ or Space: jump">↑ o Espacio: salta</b></span></div><button class="main" id="go">Jugar</button><button class="main soft" id="again" hidden>Ver repetición</button></div>
 </section>
 <button id="rep" hidden>Repetición · Salir</button>
 <div id="load"><h1>El expreso del tesoro</h1><div id="bar"><i></i></div><p id="lt" data-en="Heating up the boiler…">Calentando la caldera…</p><a id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>

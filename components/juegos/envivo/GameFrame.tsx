@@ -30,7 +30,7 @@ const TURNED = {
  * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js), «acuesta» (se juega acostado: ver `TURNED`) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
  * public/juegos/motor/botonera.js).
  */
-export function GameFrame({ href, live: onAir, watching, link = null, onClose }: { href: string; live: boolean; /** Solo la está viendo (la sala privada del admin): lleva su propia barra para salirse, que el juego no trae. */ watching: boolean; /** Es la sala privada de quien la ve: su link y su QR, siempre a la vista. */ link?: string | null; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
+export function GameFrame({ href, live: onAir, watching, waiting = false, link = null, onClose }: { href: string; live: boolean; /** Solo la está viendo (la sala privada del admin): lleva su propia barra para salirse, que el juego no trae. */ watching: boolean; /** Su mesa todavía no empieza: puede salirse a ver lo demás y su lugar lo espera. */ waiting?: boolean; /** Es la sala privada de quien la ve: su link y su QR, siempre a la vista. */ link?: string | null; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
   const { tx } = useI18n();
   const { habla, oigo, quiero } = useLive();
   const listening = quiero && oigo !== "toca";
@@ -53,7 +53,8 @@ export function GameFrame({ href, live: onAir, watching, link = null, onClose }:
   const upright = useMediaQuery("(orientation: portrait)");
   const turned = sideways && upright;
   /** La orilla de arriba ya la cuidamos aquí: el juego no la vuelve a sumar. */
-  const bar = watching || (link !== null && !onAir);
+  const bar = watching || ((link !== null || waiting) && !onAir);
+  const leave = watching || waiting;
   const covered = onAir || bar || turned;
   const trimGame = useCallback(() => {
     const style = frame.current?.contentDocument?.documentElement?.style;
@@ -114,18 +115,14 @@ export function GameFrame({ href, live: onAir, watching, link = null, onClose }:
   return createPortal(
     <div className="fixed inset-0 z-[9000] h-[100dvh] overflow-hidden bg-[#0d2340] font-oh-sans text-white" role="dialog" aria-modal="true" aria-label={tx("Juego", "Game")}>
       <div className={cn("flex flex-col lg:flex-row-reverse", turned ? "absolute left-0 top-0 origin-top-left" : "h-full")} style={turned ? TURNED : undefined}>
-        {onAir ? <LiveBar link={watching ? null : link} onDone={focusGame} /> : null}
+        {onAir ? <LiveBar link={watching ? null : link} onDone={focusGame} onLeave={waiting && !watching ? () => close.current(false) : null} /> : null}
         <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
           {bar ? (
             <div className={cn("shrink-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]", !onAir && "pt-[var(--gf-top,env(safe-area-inset-top))]")}>
               <div className="flex h-[54px] items-center justify-between gap-3">
-                <span className={cn("min-w-0 flex-1 truncate text-[15px] font-semibold", watching && link && "max-sm:hidden")}>{watching ? tx("Viendo la partida", "Watching the game") : tx("Tu sala privada", "Your private room")}</span>
+                <span className={cn("min-w-0 flex-1 truncate text-[15px] font-semibold", watching && link && "max-sm:hidden")}>{watching ? tx("Viendo la partida", "Watching the game") : link ? tx("Tu sala privada", "Your private room") : tx("Esperando a que empiece", "Waiting to start")}</span>
                 {link ? <LinkActions link={link} onBar size="sm" onDone={focusGame} /> : null}
-                {watching ? (
-                  <button type="button" onClick={() => close.current(false)} className="oh-press h-10 shrink-0 rounded-oh-control bg-white/10 px-4 text-sm font-bold">
-                    {tx("Salir", "Exit")}
-                  </button>
-                ) : null}
+                {leave ? <Leave onLeave={() => close.current(false)} /> : null}
               </div>
             </div>
           ) : null}
@@ -137,7 +134,16 @@ export function GameFrame({ href, live: onAir, watching, link = null, onClose }:
   );
 }
 
-function LiveBar({ link, onDone }: { link: string | null; onDone: () => void }) {
+function Leave({ onLeave }: { onLeave: () => void }) {
+  const { tx } = useI18n();
+  return (
+    <button type="button" onClick={onLeave} className="oh-press h-10 shrink-0 rounded-oh-control bg-white/15 px-4 text-sm font-bold">
+      {tx("Salir", "Exit")}
+    </button>
+  );
+}
+
+function LiveBar({ link, onDone, onLeave }: { link: string | null; onDone: () => void; /** Mientras su mesa no empieza. */ onLeave: (() => void) | null }) {
   const { tx } = useI18n();
   const { chat } = useLive();
   const voice = useVoiceButton();
@@ -176,6 +182,7 @@ function LiveBar({ link, onDone }: { link: string | null; onDone: () => void }) 
             )}
           </button>
           {link ? <LinkIcon link={link} onDone={onDone} /> : null}
+          {onLeave ? <Leave onLeave={onLeave} /> : null}
           <button
             type="button"
             onClick={() => setFull((v) => !v)}
@@ -196,6 +203,7 @@ function LiveBar({ link, onDone }: { link: string | null; onDone: () => void }) 
             {voice.label}
           </span>
         </div>
+        {onLeave ? <Leave onLeave={onLeave} /> : null}
         {link ? <LinkActions link={link} onBar size="sm" onDone={onDone} /> : null}
         <LiveChat dark className="flex-1" />
       </aside>

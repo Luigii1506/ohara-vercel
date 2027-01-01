@@ -1,47 +1,61 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Hourglass, Loader2, Play, Volume2, Zap } from "lucide-react";
+import { Check, Hourglass, Loader2, LogIn, Play, Volume2, Zap } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { TurnAlert } from "@/components/juegos/TurnAlert";
 import { useSonidoListo } from "@/components/juegos/envivo/sonido";
 import { Button } from "@/components/oh";
-import { btnInk } from "@/components/shop/kit";
 import type { MySala } from "@/lib/chests/sala";
 import { GAMES, isTableGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 const box = "flex flex-col gap-4 rounded-oh-card border p-5 shadow-oh-card md:p-6";
 
-/** Lo suyo en la sala, en una frase: le toca, qué mesa le toca, su lugar en la fila o qué hacer. */
-export function SalaCard({ sala }: { sala: MySala }) {
+/**
+ * «¡Estás en una mesa!», hasta arriba de /juegos (dueño 2027-01-01: «un botón muy llamativo al inicio»): el juego ya no se abre al llegar. Entra y sale las veces que
+ * quiera mientras espera; cuando empieza, se le abre solo.
+ */
+export function TableCard({ table, className }: { table: NonNullable<MySala["table"]>; className?: string }) {
   const { tx, lang } = useI18n();
-  const { table, soon, soonInvited, next, ahead, fichas } = sala;
-  if (table)
-    return (
-      <section className={cn(box, "border-oh-gold bg-oh-gold-soft")} aria-live="polite">
-        <div className="flex flex-col gap-1">
-          <h2 className="font-oh-display text-3xl text-oh-heading">{table.playing ? tx("Tu juego ya empezó", "Your game has started") : table.invited ? tx("Ohara te invitó a jugar", "Ohara invited you to play") : tx("¡Te toca!", "Your turn!")}</h2>
+  const { playing, invited } = table;
+  const game = GAMES[table.game];
+  return (
+    <section className={cn("oh-claim-glow flex flex-col overflow-hidden rounded-oh-card border-2 border-oh-gold bg-oh-gold-soft shadow-oh-card md:flex-row", className)} aria-live="polite">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={game.cover} alt="" width={960} height={540} className="aspect-[2/1] w-full shrink-0 object-cover md:aspect-auto md:h-48 md:w-72" />
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-5 md:flex-row md:items-center md:gap-8 md:p-7">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="font-oh-display text-3xl leading-tight text-oh-heading">{playing ? tx("Tu juego ya empezó", "Your game has started") : invited ? tx("Ohara te invitó a jugar", "Ohara invited you to play") : tx("¡Estás en una mesa!", "You’re at a table!")}</h2>
+          <p className="text-lg font-semibold text-oh-ink">{game.name[lang]}</p>
           <p className="text-[15px] text-oh-subtle">
-            «{GAMES[table.game].name[lang]}»{table.invited ? tx(" · Gratis, no usa fichas", " · Free, no tickets needed") : ""}
+            {playing ? tx("Te están esperando.", "They’re waiting for you.") : tx("Tu lugar está apartado. Entra ya o sigue viendo esta página: al empezar, tu juego se abre solo.", "Your spot is saved. Go in now or keep looking around this page: when it starts, your game opens by itself.")}
+            {invited ? tx(" Gratis, no usa fichas.", " Free, no tickets needed.") : ""}
           </p>
         </div>
         {/* <a>, no <Link>: el juego es una página aparte (public/juegos/). */}
-        <a href={table.href} className={cn(btnInk, "h-14 text-lg")}>
-          <Play className="h-5 w-5 fill-current" aria-hidden />
-          {table.playing ? tx("Seguir jugando", "Keep playing") : tx("Entrar a la mesa", "Join the table")}
+        <a href={table.href} className="oh-press flex h-16 shrink-0 items-center justify-center gap-3 rounded-oh-control bg-oh-gold px-8 text-xl font-bold text-oh-on-gold hover:brightness-105">
+          {playing ? <Play className="h-6 w-6 fill-current" aria-hidden /> : <LogIn className="h-6 w-6" aria-hidden />}
+          {playing ? tx("Seguir jugando", "Keep playing") : tx("Entrar a la mesa", "Join the table")}
         </a>
-      </section>
-    );
+      </div>
+    </section>
+  );
+}
+
+/** Lo suyo en la sala, en una frase: qué mesa le toca, su lugar en la fila o qué hacer. Ya en una mesa, lo dice `TableCard`. */
+export function SalaCard({ sala }: { sala: MySala }) {
+  const { tx } = useI18n();
+  const { soon, soonInvited, next, ahead, fichas } = sala;
   const [title, text] = soon
     ? [
         soonInvited ? tx("Ohara te invitó a jugar", "Ohara invited you to play") : tx("¡Te toca!", "Your turn!"),
         tx(`«${GAMES[soon].name.es}» se abre aquí solo en cuanto Ohara lo empiece.`, `“${GAMES[soon].name.en}” opens right here as soon as Ohara starts it.`) + (soonInvited ? tx(" Gratis, no usa fichas.", " Free, no tickets needed.") : ""),
       ]
     : next
-      ? [tx(`Te toca en la Mesa ${next.number}`, `You’re at Table ${next.number}`), tx(`«${GAMES[next.game].name.es}». ${isTableGame(next.game) ? "Si ganas, conservas tu ficha. " : ""}Quédate en esta página: entras solo.`, `“${GAMES[next.game].name.en}”. ${isTableGame(next.game) ? "Win and you keep your ticket. " : ""}Stay on this page: you’ll go in automatically.`)]
+      ? [tx(`Te toca en la Mesa ${next.number}`, `You’re at Table ${next.number}`), tx(`«${GAMES[next.game].name.es}». ${isTableGame(next.game) ? "Si ganas, conservas tu ficha. " : ""}Quédate en esta página: aquí te avisamos.`, `“${GAMES[next.game].name.en}”. ${isTableGame(next.game) ? "Win and you keep your ticket. " : ""}Stay on this page: we’ll let you know here.`)]
       : ahead !== null && sala.open
-        ? [tx(`Vas en el lugar ${ahead + 1}`, `You’re number ${ahead + 1}`), tx("Quédate en esta página: cuando te toque, entras solo.", "Stay on this page: when it’s your turn, you’ll go in automatically.")]
+        ? [tx(`Vas en el lugar ${ahead + 1}`, `You’re number ${ahead + 1}`), tx("Quédate en esta página: aquí te avisamos cuando te toque.", "Stay on this page: we’ll let you know here when it’s your turn.")]
         : sala.rest && sala.open
           ? [tx("Por ahora no estás en la fila", "You’re out of the line for now"), tx("Tus fichas siguen aquí. Ohara te regresa a la fila cuando quieras jugar.", "Your tickets are still here. Ohara can put you back in line when you want to play.")]
           : fichas

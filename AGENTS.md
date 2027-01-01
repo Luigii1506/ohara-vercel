@@ -764,6 +764,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   si llega antes de «Empezar» recupera su asiento y el último pasa a la siguiente mesa. Nadie está amarrado a una mesa: si alguien se adelanta, todos se
   recorren. A quien pusiste a mano nadie lo mueve (`fixed`); a quien quitaste, pasa a la que sigue (`out`). Quién está adentro lo sabe el worker (`Lobby`):
   25 s sin señal = «se salió», 3 min más se le guarda su lugar.
+- **Nadie entra solo al juego al llegar a /juegos** (dueño 2027-01-01: «quiero un botón muy llamativo al inicio indicando que estás en una mesa y puedas entrar y salir mientras no empiece… no me gusta que no pueda entrar a la sección y ver cosas»): sale
+  `TableCard` hasta arriba (también en Ranking) con «Entrar a la mesa», y adentro del juego «Salir» mientras espera (`GameFrame waiting`). Viendo la página **su lugar ya cuenta como adentro** (`useSeat` en `useSala.ts`: abre la misma conexión que abriría el juego), así que el
+  dueño puede empezar sin que nadie toque nada, y **al empezar se les abre solo** (una vez: si se sale jugando o llega ya empezada, le queda «Seguir jugando»). Mientras espera, el juego se va bajando por detrás (`envivo/calienta.ts`).
 - **Muchas mesas listas desde antes** (`lib/chests/plan.ts`, `ChestGameSettings.sala`): juego + cuántas personas + dificultad. Solo la primera es una
   `GameTable` `WAITING`; las demás se calculan. La lista se repite y se queda para otro live. **Se juega UNA a la vez** (para el stream); ↑ = esa sigue.
 - **Manejar las mesas** (dueño 2026-12-27: «mover personas de lobby en lobby, eliminar gente… una forma sencilla»; `SalaPanel`, `MesaDrawer`,
@@ -833,7 +836,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   - Quien solo mira la ve con su barra «Viendo la partida · Salir» (`GameFrame watching`), nunca encima del juego.
   - Es una `GameTable` con `mode: "invita"` (`GUEST_MODE`) y `mesaId: "u:<userId>"` (de qué admin es; una por admin). **Toda consulta de mesas del live usa `STREAM_TABLES`**, que la
     deja fuera: no ocupa «una a la vez», la Sala no la ve y cerrar la Sala no la toca.
-  - Al invitado le sale en /juegos y su teléfono entra solo («Ohara te invitó a jugar» + push si tiene): con su cuenta, aunque NO haya vinculado Palmstreet, o escribiendo su usuario
+  - Al invitado le sale en /juegos como cualquier mesa (`TableCard`) y al empezar se le abre solo («Ohara te invitó a jugar» + push si tiene): con su cuenta, aunque NO haya vinculado Palmstreet, o escribiendo su usuario
     (`guestOfName`: también TikTok o el nombre con el que lo ve el admin). Sin live nadie pide «!jugar» (no hay chat). Quien no tiene usuario sale con nombre corto («Ana P.»).
   - **«Mostrar en OBS»** (dueño 2026-12-27; en la tarjeta de la sala, apagado al hacerla): la partida sale en el stream igual que una mesa normal, desde la entrada hasta el podio
     (`own.obs`, `OBS_GUESTS`, `guestOnObs` en `lib/chests/obs.ts`); se prende también a media partida, se queda prendido en «Otra vez» y vale aunque «Sale sola» esté apagado. Si ya hay
@@ -856,7 +859,7 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
 - **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
   escritorio y pestaña dorada al CENTRO en celular (Cartas · Carpetas · Juegos · Proxies · Más; la Tienda, en celular, es lo primero de «Más»). Ahí
-  mismo salen la sala abierta (punto verde; sin cuenta, cuántas fichas tiene) y «¡Te toca!» (brilla, directo a su mesa). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
+  mismo salen la sala abierta (punto verde; sin cuenta, cuántas fichas tiene) y «¡Te toca!» (brilla y lleva a /juegos; ya jugándose dice «Seguir» y va directo a su juego). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
 - **En la barra de arriba, siempre** (dueño 2026-12-31; `components/oh/shell/Wallet.tsx`): con sesión, sus **Berries** (disponibles, el mismo saldo de /perfil; sin
   decir cuánto valen en pesos) y sus **fichas** (`balance` y `fichas` de `/api/perfil/pendientes`; con la sala abierta, las de la sala), también en cero. En
   computadora, dos botones (→ /perfil · → /juegos); en celular y tablet, uno sobre otro en un botón → /perfil. Y con o sin cuenta, junto a «Juegos», el botón verde de

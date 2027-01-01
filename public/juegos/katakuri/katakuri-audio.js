@@ -25,6 +25,10 @@ export function efecto(name, v = 1) {
   if (name === "salta") { nota(320, t, 0.14, 0.15 * v, "sine", undefined, 640); soplo(t, 0.09, 0.08 * v, 800, 1900); }
   if (name === "pisa") { nota(140, t, 0.13, 0.3 * v, "sine", undefined, 58); soplo(t, 0.09, 0.15 * v, 1200, 300); }
   if (name === "bota") { nota(170, t, 0.32, 0.32 * v, "sine", undefined, 760); nota(340, t + 0.02, 0.26, 0.1 * v, "triangle", undefined, 1200); soplo(t, 0.3, 0.14 * v, 500, 2400); }
+  if (name === "clava") { soplo(t, 0.26, 0.24 * v, 700, 3000); nota(520, t, 0.2, 0.12 * v, "sine", undefined, 260); }
+  if (name === "agarra") { soplo(t, 0.06, 0.3 * v, 2400, 700); nota(240, t, 0.14, 0.3 * v, "triangle", undefined, 420); nota(hz(67), t + 0.05, 0.12, 0.1 * v, "square"); }
+  if (name === "jala") { soplo(t, 0.24, 0.3 * v, 500, 2600); nota(620, t, 0.26, 0.24 * v, "triangle", undefined, 150); nota(120, t + 0.12, 0.16, 0.34 * v, "sine", undefined, 52); }
+  if (name === "falla") soplo(t, 0.1, 0.14 * v, 1500, 500);
   if (name === "pega") { soplo(t, 0.09, 0.42 * v, 2600, 500); nota(190, t, 0.18, 0.44 * v, "sine", undefined, 54); nota(820, t + 0.03, 0.22, 0.09 * v, "triangle", undefined, 380); }
   if (name === "puno") { soplo(t, 0.14, 0.5 * v, 3200, 300); nota(120, t, 0.3, 0.55 * v, "sine", undefined, 36); nota(900, t, 0.08, 0.12 * v, "square", undefined, 240); }
   if (name === "golpazo") { soplo(t, 0.12, 0.22 * v, 1700, 300); nota(92, t, 0.16, 0.26 * v, "sine", undefined, 44); }

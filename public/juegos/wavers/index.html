@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Carrera de wavers · Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c5fb0">
+<link rel="icon" href="/favicon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+<style>
+:root{--ink:#12203a;--glass:#0f2a52e6;--gold:#ffc53a;--cream:#fff8ea;--red:#e2463c;--fat:"Lilita One","Arial Black",sans-serif;--arriba:var(--sat,env(safe-area-inset-top));--abajo:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fd0f4;overscroll-behavior:none}
+body{font:700 16px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.borde{-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill}
+/* Lo de la carrera */
+#hud{position:fixed;z-index:2;inset:calc(8px + var(--arriba)) 12px auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;pointer-events:none;transition:opacity .25s}html.cine #hud,html.cine #mapa,html.cine #botones{opacity:0}
+#lugar{justify-self:start;font:400 62px/.86 var(--fat);color:var(--gold)}#lugar small{font-size:.46em}#lugar.cambia{animation:cambia .35s}@keyframes cambia{40%{transform:scale(1.35);color:#fff}}
+#huecos{display:flex;gap:6px;align-items:center}
+.hueco{position:relative;width:54px;height:54px;border-radius:50%;background:#ffffff47;box-shadow:inset 0 0 0 4px #1f3c68;display:grid;place-items:center;overflow:hidden;pointer-events:auto;touch-action:none}.hueco:first-child{width:66px;height:66px}.hueco svg{width:72%;display:block}
+.hueco.hay{background:#fff;box-shadow:inset 0 0 0 4px #1f3c68,0 3px 0 #1f3c68}.hueco.hay:first-child{animation:late .5s infinite alternate}@keyframes late{to{transform:scale(1.07)}}.hueco.rueda svg{animation:rueda .13s linear infinite}@keyframes rueda{from{transform:translateY(-46px)}to{transform:translateY(46px)}}
+.hueco i{position:absolute;right:3px;bottom:1px;font:400 19px/1 var(--fat);font-style:normal;color:#fff;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}#huecos.loco .hueco{background:#ffe98a;box-shadow:inset 0 0 0 4px #ff7a2e;animation:loco .22s infinite alternate}@keyframes loco{to{transform:scale(1.1) rotate(4deg)}}
+#datos{justify-self:end;display:grid;justify-items:end;gap:3px;font:400 24px/1 var(--fat)}#datos span{white-space:nowrap}#oro{display:flex;align-items:center;gap:4px;font-size:22px}#oro svg{width:22px}
+#mapa{position:fixed;z-index:2;right:10px;top:calc(76px + var(--arriba));width:112px;height:112px;pointer-events:none;filter:drop-shadow(0 1px 2px #0007)}
+#botones{position:fixed;z-index:4;left:12px;top:calc(78px + var(--arriba));display:grid;gap:8px}#botones button{width:44px;height:44px;border-radius:12px;background:var(--glass);display:grid;place-items:center}#botones svg{width:22px}#mute.off .on,#mute:not(.off) .no{display:none}
+#big{position:fixed;z-index:3;inset:31% 8px auto;text-align:center;pointer-events:none;font:400 clamp(48px,min(17vw,18vh),116px)/.95 var(--fat);color:var(--gold);text-wrap:balance}#big.ve{animation:big var(--t,1.100s) both}@keyframes big{0%{transform:scale(.3);opacity:0}14%{transform:scale(1.12);opacity:1}24%,76%{transform:none;opacity:1}100%{opacity:0;transform:scale(1.12)}}
+#nota{position:fixed;z-index:3;left:10px;right:10px;top:35%;text-align:center;pointer-events:none;font:400 clamp(25px,min(7.4vw,7vh),42px)/1.05 var(--fat);text-wrap:balance}#nota.ve{animation:nota 1.1s both}@keyframes nota{0%{transform:scale(.4);opacity:0}16%{transform:scale(1.15);opacity:1}26%,74%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-16px)}}
+/* El semáforo */
+#luces{position:fixed;z-index:3;left:50%;top:21%;transform:translateX(-50%);display:flex;gap:12px;padding:12px 18px;border-radius:44px;background:#12203af2;box-shadow:0 0 0 4px #ffd24a,0 8px 20px #0006;pointer-events:none;animation:cae-luz .45s cubic-bezier(.2,1.5,.4,1) both}@keyframes cae-luz{0%{transform:translate(-50%,-240px)}}#luces i{width:clamp(44px,13vw,62px);aspect-ratio:1;border-radius:50%;background:#33415c;box-shadow:inset 0 3px 8px #000a}#luces i.on{background:radial-gradient(circle at 38% 30%,#ffc9b8,#ff4b36 55%,#c5221c);box-shadow:0 0 26px #ff6a50}#luces.ya i{background:radial-gradient(circle at 38% 30%,#eaffc9,#4fdc4a 55%,#1f9a2e);box-shadow:0 0 26px #6bff66}
+/* Lo que viene por atrás */
+#peligro{position:fixed;z-index:3;left:50%;bottom:calc(118px + var(--abajo));transform:translateX(-50%);display:grid;justify-items:center;pointer-events:none;animation:peligro .3s infinite alternate}#peligro span{width:74px;height:74px;border-radius:50%;background:#ff4b36;box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink);display:grid;place-items:center}#peligro svg{width:52px}#peligro b{margin-top:8px;font:400 20px/1 var(--fat)}@keyframes peligro{to{transform:translateX(-50%) scale(1.1)}}
+/* El dedo */
+#dedo{position:fixed;z-index:2;left:0;top:0;width:calc(var(--r)*2 + 52px);height:52px;margin:-26px calc(var(--r)*-1 - 26px);border-radius:30px;background:#0d234040;box-shadow:inset 0 0 0 2.5px #ffffff66;pointer-events:none;transform:translate(var(--x),var(--y));opacity:0;transition:opacity .15s}#dedo.ve{opacity:1}#dedo i{position:absolute;left:50%;top:5px;width:42px;height:42px;margin-left:-21px;border-radius:50%;background:#fff;transform:translateX(var(--d,0));box-shadow:0 2px 7px #0007}#dedo.n1 i{background:#4fd2ff}#dedo.n2 i{background:#ff9a2e}#dedo.n3 i{background:#c66bff}
+#recto{position:fixed;z-index:3;left:50%;bottom:calc(20px + var(--abajo));width:92px;height:92px;margin-left:-46px;border-radius:50%;background:#0d2340a6;box-shadow:inset 0 0 0 3px #ffffffa6;display:grid;place-content:center;text-align:center;font:800 17px/1.15 "Plus Jakarta Sans";pointer-events:none}
+@media(orientation:landscape){#recto{left:auto;right:calc(26px + env(safe-area-inset-right));bottom:calc(22px + var(--abajo))}}
+#pista{position:fixed;z-index:3;left:50%;bottom:calc(132px + var(--abajo));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:9px 16px;border-radius:12px;background:var(--glass);text-align:center;text-wrap:balance;pointer-events:none}#teclas{position:fixed;z-index:2;left:14px;bottom:14px;padding:7px 12px;border-radius:10px;background:var(--glass);font-size:13.500px;pointer-events:none}@media(pointer:coarse){#teclas{display:none}}
+/* El nombre, arriba de cada quien */
+.tag{position:fixed;z-index:1;left:0;top:0;max-width:128px;pointer-events:none;transform:var(--at);padding:1px 8px;border-radius:7px;background:var(--c);color:#fff;font:800 13px/1.35 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2px var(--ink);transform-origin:50% 100%}.tag.compu{background:#45597a}.tag.me{box-shadow:0 0 0 2px #fff}
+/* La tabla de quien solo mira */
+#tabla{position:fixed;z-index:2;left:10px;top:calc(10px + var(--arriba));width:min(24vw,230px);display:grid;gap:4px;pointer-events:none}.va{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:6px;min-height:31px;padding:2px 8px 2px 4px;border-radius:9px;background:var(--glass);box-shadow:inset 6px 0 0 var(--c);padding-left:12px}.va em{font:400 20px/1 var(--fat);color:var(--gold)}.va b{min-width:0;font:800 13px/1.1 "Plus Jakarta Sans"}.va svg{width:22px;display:block}.va.sigo{box-shadow:inset 6px 0 0 var(--c),0 0 0 2px var(--gold)}.va.compu{opacity:.72}
+.ver #lugar,.ver #huecos,.ver #oro,.ver #mute,.ver #botones,.ver #dedo,.ver #recto,.ver #pista,.ver #teclas{display:none!important}.ver #mapa{top:calc(44px + var(--arriba));width:128px;height:128px}
+@media(max-aspect-ratio:1/1){#tabla{top:auto;bottom:8px;left:8px;right:8px;width:auto;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(4,auto)}}
+/* Arriba: lo que dice */
+#top{position:fixed;z-index:3;inset:calc(10px + var(--arriba)) 12px auto;display:grid;justify-items:center;pointer-events:none}#say{max-width:min(100%,560px);padding:9px 18px;border-radius:12px;background:var(--glass);font:400 20px/1.1 var(--fat);text-align:center;text-wrap:balance;display:grid;gap:3px}#say small{font:800 14px/1.2 "Plus Jakarta Sans",sans-serif;color:var(--gold)}#say small:empty{display:none}
+body.esperando #top{top:calc(126px + var(--arriba));left:64px;right:64px}body.ver #top,body.ver.esperando #top{top:calc(10px + var(--arriba));left:12px;right:12px}body.corriendo.ver #top{right:12px;left:12px}
+#espera{position:fixed;z-index:3;left:64px;right:64px;top:calc(190px + var(--arriba));display:grid;gap:7px;justify-items:center;pointer-events:none}.ver #espera{top:calc(76px + var(--arriba));left:12px;right:12px}#espera .premio{background:var(--glass);padding:7px 14px;font-size:14px;text-align:center;max-width:520px;text-wrap:balance}#espera img{height:40px}body.esperando #mapa,body.esperando #datos,body.esperando #lugar{display:none}
+.premio{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;border-radius:12px;background:#ffc53a26;font-size:15px}.premio img{height:54px;border-radius:5px}
+#como{pointer-events:auto;min-height:44px;padding:8px 16px;border-radius:12px;background:#fff;color:#102642;box-shadow:0 3px 0 #9db4d4;font-weight:800}
+/* Cómo manejas */
+#manejo{position:fixed;z-index:7;inset:0;display:grid;align-content:end;justify-items:center;background:#0b1c3899}.hoja{width:min(480px,100%);max-height:100%;overflow:auto;display:grid;gap:13px;padding:18px 18px calc(18px + var(--abajo));border-radius:22px 22px 0 0;background:#123161}.hoja h2{margin:0;font:400 28px/1 var(--fat);color:var(--gold);text-align:center}.hoja h3{margin:0 0 6px;font:800 14px/1.2 "Plus Jakarta Sans"}
+.ops{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px}.ops button{min-height:48px;padding:7px 5px;border-radius:10px;background:#ffffff1c;box-shadow:inset 0 0 0 1.5px #ffffff3d;font-size:15px;line-height:1.15}.ops small{display:block;font-size:12.500px;font-weight:600;opacity:.92}.ops button.on{background:#fff;color:#102642;box-shadow:inset 0 0 0 3px var(--gold)}
+#pasos{display:grid;grid-template-columns:auto 1fr;gap:5px 11px;align-items:baseline;font-size:14.500px;line-height:1.25}#pasos b{justify-self:end;color:var(--gold)}
+.main{display:block;width:100%;min-height:54px;padding:12px 18px;border-radius:15px;background:linear-gradient(#ffdc7a,#ffb52a);color:#3a2203;font:400 24px/1.2 var(--fat);box-shadow:inset 0 2px 0 #fff3c4,0 5px 0 #a8650c;text-align:center;text-decoration:none}
+/* Resultados y podio */
+#panel,#corte{position:fixed;z-index:3;left:50%;bottom:0;transform:translateX(-50%);width:min(480px,100%);display:grid;gap:8px;padding:15px 15px calc(16px + var(--abajo));border-radius:22px 22px 0 0;background:#10305ff5}#corte{animation:sube .4s cubic-bezier(.2,1.2,.4,1) both}@keyframes sube{0%{transform:translate(-50%,100%)}}
+#panel h2,#corte h2{margin:0;font:400 28px/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance}#panel p{margin:0;text-align:center;font-size:15px;text-wrap:balance}
+#lista,#filas{display:grid;gap:4px}.row{display:grid;grid-template-columns:28px 30px 1fr auto;align-items:center;gap:8px;min-height:36px;padding:3px 11px 3px 7px;border-radius:10px;background:#ffffff14}.row.me{background:#ffc53a3d;box-shadow:inset 0 0 0 2px var(--gold)}.row.compu{opacity:.78}#filas .row{animation:fila .3s both}@keyframes fila{0%{transform:translateX(60px);opacity:0}}
+.row em{font:400 22px/1 var(--fat);text-align:center;color:var(--gold)}.row img,.row span.a{width:30px;height:30px;border-radius:50%;border:2.500px solid var(--c);background:var(--c);object-fit:cover;display:grid;place-items:center;font:400 14px/1 var(--fat)}.row b{min-width:0;overflow:hidden;font-size:15px;line-height:1.12}.row small{font-size:14px;font-weight:800;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}.row small i{font-style:normal;color:#fff;margin-right:8px}
+#net{position:fixed;z-index:8;left:50%;top:calc(150px + var(--arriba));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--red);white-space:nowrap}
+#pausa{position:fixed;z-index:6;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0f2a52b8;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold)}#pausa span{font-size:18px}
+#blanco{position:fixed;inset:0;z-index:1;pointer-events:none;background:#eef4ff;opacity:0}#corre{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 46%,#fff0 0 5deg,#ffffff59 5.4deg 5.8deg,#fff0 6.2deg 11deg);-webkit-mask:radial-gradient(ellipse 62% 54% at 50% 46%,#0000 66%,#000 118%);mask:radial-gradient(ellipse 62% 54% at 50% 46%,#0000 66%,#000 118%);transition:opacity .2s}
+#guion{position:fixed;z-index:3;left:12px;right:12px;bottom:calc(13% + var(--abajo));text-align:center;pointer-events:none;font:400 clamp(26px,min(7.6vw,7vh),46px)/1.06 var(--fat);color:#fff;text-wrap:balance}#guion b{display:block;font-weight:400;color:var(--gold)}#guion>span{display:block;animation:nota-cae .35s cubic-bezier(.2,1.5,.4,1) both}@keyframes nota-cae{0%{transform:scale(.5);opacity:0}}
+#fps{position:fixed;z-index:6;left:14px;bottom:10px;font-size:12.500px;text-shadow:0 1px 2px #000;pointer-events:none}
+#load{position:fixed;z-index:9;inset:0;display:grid;place-items:center;align-content:center;gap:18px;background:radial-gradient(circle at 50% 30%,#e9f8ff,#5fb6ee 46%,#1c5fb0 92%);transition:opacity .5s;padding:24px;text-align:center}#load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(44px,13vw,80px)/.9 var(--fat);color:var(--gold);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-wrap:balance}#load p{margin:0;font-size:18px;max-width:30ch;text-wrap:balance;text-shadow:0 1px 3px #0b2a5599}#bar{width:210px;height:12px;border-radius:9px;background:#0f2a5266;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
+.ver #big{inset:20% 8px auto}
+@media(min-aspect-ratio:1/1){#panel,#corte{left:auto;right:0;transform:none;width:min(400px,46vw);max-height:100%;border-radius:22px 0 0 0}@keyframes sube{0%{transform:translateX(100%)}}#nota{top:27%}#peligro{bottom:calc(26px + var(--abajo))}}
+@media(max-height:480px){#lugar{font-size:50px}.hueco{width:44px;height:44px}.hueco:first-child{width:54px;height:54px}#mapa{width:92px;height:92px;top:calc(64px + var(--arriba))}#botones{top:calc(62px + var(--arriba))}#panel,#corte{gap:4px;padding-block:8px;overflow:auto}#panel h2,#corte h2{font-size:21px}.row{min-height:27px;padding-block:1px;grid-template-columns:22px 22px 1fr auto}.row img,.row span.a{width:22px;height:22px;font-size:11px;border-width:1.500px}.row b{font-size:12.500px}.row b br{display:none}.row small{font-size:12px}.main{min-height:42px;padding:7px;font-size:19px}body.esperando #top{top:calc(68px + var(--arriba))}#espera{top:calc(122px + var(--arriba));gap:4px}#espera .premio{padding:4px 12px;font-size:13px}#pista{bottom:16px}.hoja{width:min(780px,100%);grid-template-columns:1fr 1fr;gap:9px 16px;padding-top:11px}.hoja>h2,.hoja>.main{grid-column:1/-1}#pasos{grid-row:2/5;font-size:13px}#pista{font-size:14px}}
+@media(max-height:700px) and (max-aspect-ratio:1/1){.row{min-height:31px}#panel,#corte{gap:5px;padding-top:10px}#panel h2,#corte h2{font-size:23px}}
+@media(max-aspect-ratio:1/1) and (max-height:760px){body.esperando:not(.ver) #top{top:calc(8px + var(--arriba));left:182px;right:8px}body:not(.ver) #espera{top:calc(128px + var(--arriba));gap:5px}#espera .premio{font-size:13px;padding:5px 12px}}
+@media(max-width:400px){#huecos{gap:4px}.hueco{width:46px;height:46px}.hueco:first-child{width:58px;height:58px}#lugar{font-size:52px}#datos{font-size:19px}#oro{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.hueco,#peligro,#filas .row,#corte{animation:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="corre"></div><div id="blanco"></div><div id="tags"></div>
+<div id="hud" hidden><div id="lugar" class="borde"></div><div id="huecos"></div><div id="datos"><span id="vuelta" class="borde"></span><span id="oro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd23c" stroke="#12203a" stroke-width="2.400"/><circle cx="12" cy="12" r="5.500" fill="none" stroke="#d98a12" stroke-width="2.400"/></svg><b class="borde" id="monedas">0</b></span></div></div>
+<canvas id="mapa" width="256" height="256" hidden aria-hidden="true"></canvas>
+<div id="botones"><button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button><button id="ajusta" aria-label="Cómo manejas" data-en-label="Controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M3.500 10.500 9.700 12m4.600 0 6.200-1.500M12 14.500V21"/></svg></button></div>
+<div id="tabla" hidden></div>
+<div id="top"><div id="say" aria-live="polite" hidden><span></span><small></small></div></div>
+<div id="espera" hidden></div>
+<div id="luces" hidden><i></i><i></i><i></i></div>
+<div id="big" class="borde"></div><div id="nota" class="borde"></div><div id="guion" class="borde"></div>
+<div id="peligro" hidden><span></span><b class="borde"></b></div>
+<div id="dedo"><i></i></div><div id="recto" hidden data-en="Steer">Girar</div><div id="pista" hidden></div><div id="teclas" hidden></div>
+<section id="corte" hidden><h2></h2><div id="filas"></div></section>
+<section id="panel" hidden></section>
+<div id="manejo" hidden><div class="hoja">
+  <h2 data-en="How you drive">Cómo manejas</h2>
+  <div class="ops" data-k="modo"><button data-v="auto"><span data-en="Automatic">Automático</span><small data-en="drifts on its own">derrapa sola</small></button><button data-v="manual"><span>Manual</span><small data-en="you drift">derrapas tú</small></button></div>
+  <div id="pasos"></div>
+  <div><h3 data-en="Smart steering">Volante inteligente</h3><div class="ops" data-k="cuida"><button data-v="1"><span data-en="On">Sí</span><small data-en="keeps you on the track">no te deja salirte</small></button><button data-v="0"><span>No</span><small data-en="you can fall off">te puedes caer</small></button></div></div>
+  <div><h3 data-en="Sensitivity">Qué tan sensible</h3><div class="ops" data-k="sens"><button data-v="suave" data-en="Soft">Suave</button><button data-v="normal">Normal</button><button data-v="rapida" data-en="Fast">Rápida</button></div></div>
+  <button class="main" id="listo" data-en="Done">Listo</button>
+</div></div>
+<div id="pausa" hidden><b class="borde" data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
+<div id="net" hidden></div><div id="fps" hidden></div>
+<div id="load"><h1 data-en="Waver Race">Carrera de wavers</h1><div id="bar"><i></i></div><p id="lt" data-en="Climbing to Skypiea…">Subiendo a Skypiea…</p><a class="main" id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>
+<script type="module" src="wavers.js"></script>
+</body>
+</html>

@@ -572,6 +572,13 @@ export const PIEZAS = [
   { id: "revo_capucha", ranura: "cabeza", es: "Capucha revolucionaria", en: "Revolutionary hood", tipo: "codigo", hueso: "head" },
   { id: "revo_broche", ranura: "cuello", es: "Broche del dragón", en: "Dragon brooch", tipo: "codigo", hueso: "chest" },
   P("revo_capa", "abrigo", "Capa revolucionaria", "Revolutionary cape", { malla: "garp_capa", tono: "jugador" }),
+  // Carrera de wavers: Gan Fall, el Caballero del Cielo
+  { id: "gan_casco", ranura: "cabeza", es: "Casco de caballero", en: "Knight helmet", tipo: "codigo", hueso: "head" },
+  { id: "gan_barba", ranura: "nariz", es: "Barba blanca larga", en: "Long white beard", tipo: "codigo", hueso: "head" },
+  { id: "gan_hombros", ranura: "cuello", es: "Hombreras de armadura", en: "Armor pauldrons", tipo: "codigo", hueso: "chest" },
+  P("gan_coraza", "torso", "Armadura", "Armor", { malla: "garp_traje", tono: "#d3dde8" }),
+  P("gan_piernas", "piernas", "Piernas de armadura", "Armor legs", { malla: "garp_pantalon", tono: "#b4c2d2" }),
+  P("gan_botas", "pies", "Botas de armadura", "Armor boots", { malla: "zapatos_cafes", tono: "#c2cedb" }),
   // Kizaru dispara: el almirante y los visitantes de Sabaody Park
   // Sogeking contra Van Augur
   { id: "soge_mascara", ranura: "cabeza", es: "Máscara de Sogeking", en: "Sogeking's mask", tipo: "codigo", hueso: "head" },
@@ -870,6 +877,7 @@ export const TRAJES = {
   augur: { es: "Van Augur", en: "Van Augur", ropa: ["augur_sombrero", "pelo_augur", "augur_lente", "augur_camisa", "augur_capa", "augur_faja", "augur_pantalon", "botas_negras"] },
   kizaru: { es: "Kizaru", en: "Kizaru", ropa: ["pelo_kizaru", "kizaru_cara", "kizaru_lentes", "kizaru_camisa", "kizaru_saco", "kizaru_corbata", "kizaru_capa", "kizaru_pantalon", "botas_negras"] },
   visitante: { es: "Visitante de Sabaody", en: "Sabaody visitor", ropa: ["sabaody_gorra", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "luffy_short", "luffy_sandalias"] },
+  ganfall: { es: "Gan Fall", en: "Gan Fall", ropa: ["gan_casco", "gan_barba", "gan_coraza", "gan_hombros", "garp_cinturon", "gan_piernas", "gan_botas"] },
   katakuri: { es: "Katakuri", en: "Katakuri", ropa: ["pelo_katakuri", "kata_cara", "kata_tatuajes", "kata_chaleco", "kata_bufanda", "garp_cinturon", "kata_pantalon", "botas_negras", "kata_tridente"] },
   conejo: { es: "Conejo mink", en: "Bunny mink", ropa: ["conejo_pelo", "conejo_orejas", "conejo_mono", "conejo_camisa", "conejo_cuello", "faja_amarilla", "conejo_pantalon", "zapatos_cafes", "conejo_cola"] },
   akainu: { es: "Akainu", en: "Akainu", ropa: ["pelo_akainu", "akainu_gorra", "akainu_cara", "akainu_camisa", "akainu_saco", "akainu_solapa", "kizaru_capa", "akainu_pantalon", "botas_negras"] },

@@ -1,3 +1,4 @@
+import { lapText, type LapTrack } from "@/lib/chests/laps";
 import { GAMES, isTableGame, levelName, type GameKey, type GameLevel } from "@/lib/chests/rules";
 
 /**
@@ -29,6 +30,8 @@ export type RankPlay = {
   mode: TrenMode | null;
   /** Duelo de espadas: su reacción más rápida, en milisegundos. */
   reflex: number | null;
+  /** Carrera de wavers: su mejor vuelta en cada pista, en milisegundos. */
+  laps: Partial<Record<LapTrack, number>> | null;
   /** De una sala privada («Invitar a jugar»). */
   guest: boolean;
   /** Se ve en el historial, pero no cuenta: la sacó el dueño, o se jugó con otra forma de contar. */
@@ -115,7 +118,8 @@ function pairsOf(matches: Match[], skip: ReadonlySet<number>) {
   return Array.from(pairs.values());
 }
 
-export type RecordKind = "mark" | "wins" | "streak" | "reflex" | "allround" | "played" | "duel" | "kamikaze" | "victim";
+const LAP_TRACKS: readonly LapTrack[] = ["playa", "bosque", "tormenta"];
+export type RecordKind = "mark" | LapTrack | "wins" | "streak" | "reflex" | "allround" | "played" | "duel" | "kamikaze" | "victim";
 export type GameRecord = {
   kind: RecordKind;
   who: number;
@@ -187,7 +191,12 @@ export function recordsOf(matches: Match[], game: GameKey | null, sacrifices: Sa
   const duel = table ? pairsOf(inGame, skip).sort((a, b) => b.times - a.times || Math.abs(a.over - a.under) - Math.abs(b.over - b.under))[0] : undefined;
   const boom = sacrifices.filter((s) => !game || s.game === game);
   const reflex = reflexes[0] ? [{ kind: "reflex" as const, who: reflexes[0].who, value: reflexes[0].reflex!, level: reflexes[0].level, at: reflexes[0].at, play: reflexes[0].id, tied: 0 }] : [];
+  const laps = game === "wavers" ? LAP_TRACKS.flatMap((kind): GameRecord[] => {
+    const best = inGame.flatMap((m) => m.plays.filter((p) => p.laps?.[kind] && !p.out && !skip.has(p.who))).sort((a, b) => a.laps![kind]! - b.laps![kind]! || a.at - b.at)[0];
+    return best ? [{ kind, who: best.who, value: best.laps![kind]!, level: best.level, at: best.at, play: best.id, tied: 0 }] : [];
+  }) : [];
   return [
+    ...laps,
     ...(marks[0] ? [{ kind: "mark" as const, who: marks[0].who, value: marks[0].score, level: marks[0].level, mode: marks[0].mode, at: marks[0].at, play: marks[0].play, tied: marks.filter((m) => m.score === marks[0].score).length - 1 }] : []),
     ...(game ? reflex : []),
     ...(table ? top("wins", rows, (s) => s.wins, (s) => s.who, 2) : []),
@@ -232,6 +241,9 @@ type Text = { es: string; en: string };
 const TITLES: Record<RecordKind, Text> = {
   mark: { es: "Mejor marca", en: "Best score" },
   reflex: { es: "El reflejo más rápido", en: "Fastest reflexes" },
+  playa: { es: "Mejor vuelta · Playa Ángel", en: "Best lap · Angel Beach" },
+  bosque: { es: "Mejor vuelta · Upper Yard", en: "Best lap · Upper Yard" },
+  tormenta: { es: "Mejor vuelta · Tormenta de Enel", en: "Best lap · Enel's Storm" },
   wins: { es: "Más partidas ganadas", en: "Most wins" },
   streak: { es: "La racha más larga", en: "Longest streak" },
   allround: { es: "Gana en más juegos", en: "Wins the most games" },
@@ -256,6 +268,10 @@ export function recordValue(r: Pick<GameRecord, "kind" | "value" | "rivalValue">
   switch (r.kind) {
     case "mark":
       return game ? GAMES[game].score(n) : { es: String(n), en: String(n) };
+    case "playa":
+    case "bosque":
+    case "tormenta":
+      return { es: lapText(n), en: lapText(n) };
     case "reflex":
       return { es: `${n} ms`, en: `${n} ms` };
     case "wins":

@@ -803,6 +803,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si ya estás tapado cuando llega la bala,</b> no te da. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae se ve el golpe y luego la repetición con la bala.
                   </p>
                 </>
+              ) : game === "wavers" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("wavers", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, wavers: { ...settings.options.wavers, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Carreras en Skypiea, de 2 a 8 personas, cada quien en su waver. El waver acelera solo: se desliza el dedo para dar vuelta y, si se quedan de ese lado, derrapan; mientras más aguantan, más grande es el turbo al soltar. Hay cajas con objetos, monedas, rampas para planear y atajos.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Objetos:</b> Dial de turbo, nubes que se quedan tiradas, bolas que rebotan, tiburones del cielo que persiguen al de adelante, el rayo de Enel para quien va primero, Pierre para quien va hasta atrás… Al de atrás siempre le tocan los mejores. <b className="font-semibold text-st-text">Cada quien escoge en su teléfono</b> si maneja en Automático o Manual. <b className="font-semibold text-st-text">Es parejo:</b> lo que te pega se decide en tu teléfono, no en el de quien lo aventó. <b className="font-semibold text-st-text">A quien se le vaya el internet</b> lo maneja la computadora hasta que vuelva. En el ranking sale la mejor vuelta de cada pista. No tiene kamikaze.
+                  </p>
+                </>
               ) : game === "boxeo" ? (
                 <>
                   <Choice label="¿A cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">

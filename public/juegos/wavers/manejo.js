@@ -2,29 +2,32 @@
 //   · acelera sola · un pulgar: a los lados das vuelta; si te quedas dando vuelta, brinca y derrapa sola (≈0.3 s)
 //   · chispas azules: 1.3 s derrapando cerrado, 2.3 s derrapando abierto · al soltar, turbo (azul ≈0.6 s; los otros dos son los tiempos oficiales de Mario Kart 8 Deluxe)
 //   · el hongo dura 2 s y con él el pasto no frena · volando ≈7 s en esa pista
-// `c` = lo que hace quien maneja: { u: −1 a 1, toca: trae el dedo puesto, derrapa: quiere derrapar (Experto), experto, ayuda }.
+// `c` = lo que hace quien maneja: { u: −1 a 1, toca: trae el dedo puesto, derrapa: quiere derrapar (Experto), experto, ayuda: 0 a 1 }. En el original también hay ayuda con derrape manual, solo que menos.
 import { gira } from "./pista.js";
-export const NIVEL = { 1: 20, 2: 24, 3: 28, 4: 32 };
+/** En el video va a 11.3 alturas de cámara por segundo: con nuestra waver son 31 m/s (Normal). */
+export const NIVEL = { 1: 26, 2: 31, 3: 36, 4: 42 };
 export const DT = 1 / 120;
 /**
- * Qué tanto da vuelta, en rad/s. Medido cuadro por cuadro de su video: un derrape normal gira 0.45–0.6, el más cerrado 0.95, y tarda ≈0.15 s en entrar (nunca de golpe).
- * La primera versión llegaba a 1.5 y se quedaba pegada al enderezar el dedo: «se siente horrible el derrape» (dueño 2026-12-31).
+ * Medido a 60 cuadros por segundo de la carrera en Mario Circuit del video (12:43 a 13:17), con derrape manual. La cámara ve siempre hacia `a`:
+ *   · primero brinca derecho 0.2 s y al caer empieza a girar; llega a su giro en ≈0.3 s. Derrape normal 0.5–0.65 rad/s, cerrado 0.9, lo más cerrado 1.27
+ *   · mientras derrapa NO va hacia donde ve: resbala para afuera 23° (28° muy cerrado), y eso tarda ≈0.4 s en abrirse
+ *   · al soltar, en 0.1 s agarra piso y sale hacia donde estaba viendo. Ese jalón es lo que se siente como Mario Kart
  */
-export const VUELTA = 0.6, DERRAPE = { medio: 0.5, adentro: 0.45, afuera: 0.4 }, ENTRA = { normal: 11, derrape: 7.5 };
+export const VUELTA = 0.66, DERRAPE = { medio: 0.6, adentro: 0.67, afuera: 0.34 }, ENTRA = { normal: 10, derrape: 7.5 }, PATINA = { de: 0.4, mas: 0.08, entra: 5.5, sale: 15 }, BRINCO = 0.2;
 /** Cuánto gira derrapando con el dedo en `uk` (1 = para adentro de la curva). En Fácil el dedo siempre va para adentro: poquito = abierto, todo = cerrado. Y al revés: qué dedo hace falta. */
-export const dobla = (uk, experto) => (experto ? DERRAPE.medio + (uk > 0 ? DERRAPE.adentro : DERRAPE.afuera) * uk : 0.2 + 0.75 * Math.max(0, uk));
-export const dedoPara = (om, experto) => Math.max(-1, Math.min(1, experto ? (om - DERRAPE.medio) / (om > DERRAPE.medio ? DERRAPE.adentro : DERRAPE.afuera) : (om - 0.2) / 0.75));
-/** Fácil: qué tan a fondo y cuánto hay que dar vuelta para que derrape sola; y con qué tan poquito dedo se suelta. */
-export const SOLA = { u: 0.5, t: 0.2, suelta: 0.06, tarda: 0.1 };
+export const dobla = (uk, experto) => (experto ? DERRAPE.medio + (uk > 0 ? DERRAPE.adentro : DERRAPE.afuera) * uk : 0.3 + 0.65 * Math.max(0, uk));
+export const dedoPara = (om, experto) => Math.max(-1, Math.min(1, experto ? (om - DERRAPE.medio) / (om > DERRAPE.medio ? DERRAPE.adentro : DERRAPE.afuera) : (om - 0.3) / 0.65));
+/** Fácil: qué tan a fondo y cuánto hay que dar vuelta para que derrape sola (en una recta tarda más: ahí casi siempre solo te estás acomodando); y con qué tan poquito dedo se suelta. */
+export const SOLA = { u: 0.5, t: 0.18, recto: 0.5, suelta: 0.06, tarda: 0.1 };
 /** Experto: poquito dedo para afuera abre el derrape; hasta el fondo por un momento = lo suelta (con su turbo) y derrapa para el otro lado. */
 export const OTRO = { u: -0.7, t: 0.14 };
-export const CARGA = { cerrado: 1 / 1.3, abierto: 1 / 2.3, niveles: [1, 2.6, 4.2] }, TURBO = [0, 0.62, 1.67, 2.63];
-export const FUERZA = 1.34, DIAL = { t: 2, f: 1.36 }, CHORRO = 0.75, REBUFO = { carga: 0.9, t: 1 }, TRUCO = 0.8, SALIDA = { t: 1, antes: 0.55, ahoga: 0.8 };
+export const CARGA = { cerrado: 1 / 1.25, abierto: 1 / 2.3, niveles: [1, 2.6, 4.2] }, TURBO = [0, 0.62, 1.67, 2.63];
+export const FUERZA = 1.2, DIAL = { t: 2, f: 1.28 }, CHORRO = 0.75, REBUFO = { carga: 0.9, t: 1 }, TRUCO = 0.8, SALIDA = { t: 1, antes: 0.55, ahoga: 0.8 };
 export const PASTO = 0.5, SALVA = 0.74, CAIDA = 1.1, REGRESA = 1.6, CUERPO = 0.75;
 
 export function nueva(P, { atras = 8, lat = 0, v = NIVEL[2] } = {}) {
   const i = P.N - Math.round(atras / P.paso), c = P.M(i);
-  return { x: c.x - c.tz * lat, z: c.z + c.tx * lat, y: c.y, a: c.a, i: ((i % P.N) + P.N) % P.N, lat, v: 0, tope: v, vy: 0, aire: false, planea: false, giro: 0, om: 0, der: 0, flojo: 0, carga: 0, nivel: 0, gira: 0, turbo: 0, fuerza: 1, turboN: 0, hop: 0, truco: false,
+  return { x: c.x - c.tz * lat, z: c.z + c.tx * lat, y: c.y, a: c.a, i: ((i % P.N) + P.N) % P.N, lat, v: 0, tope: v, vy: 0, aire: false, planea: false, giro: 0, om: 0, pat: 0, der: 0, flojo: 0, carga: 0, nivel: 0, gira: 0, turbo: 0, fuerza: 1, turboN: 0, hop: 0, truco: false,
     cae: 0, saca: 0, ahoga: 0, rebufo: 0, oro: 0, recorre: -atras, dial: 0, ruleta: 0, t: 0, pasa: [], solto: true };
 }
 const avisa = (w, q, n) => w.pasa.push([q, n]);
@@ -44,25 +47,27 @@ export function avanza(w, c, P, dt = DT) {
   // ---- Derrapar ----
   if (!w.der) {
     const puede = piso && w.v > w.tope * 0.55 && !enPasto; w.gira = puede && Math.abs(u) > SOLA.u && Math.sign(u) === Math.sign(w.giro) ? w.gira + dt : 0;
-    if (puede && (c.experto ? c.derrapa && Math.abs(u) > 0.14 : w.gira > SOLA.t)) { w.der = Math.sign(u); w.hop = 0.22; w.carga = 0; w.nivel = 0; w.flojo = 0; avisa(w, "derrapa"); }
+    if (puede && (c.experto ? c.derrapa && Math.abs(u) > 0.14 : w.gira > (P.M(w.i + Math.round(w.v * 0.8)).curva * u > 0.004 ? SOLA.t : SOLA.recto))) { w.der = Math.sign(u); w.hop = BRINCO; w.carga = 0; w.nivel = 0; w.flojo = 0; avisa(w, "derrapa"); }
   } else {
-    const uk = u * w.der; if (piso) w.carga += dt * (uk > 0.45 ? CARGA.cerrado : CARGA.abierto);
+    const uk = u * w.der; if (piso) w.carga += dt * (CARGA.abierto + (CARGA.cerrado - CARGA.abierto) * Math.max(0, Math.min(1, (Math.abs(w.om) - 0.6) / 0.35)));
     const n = Math.min(c.experto ? 3 : 2, CARGA.niveles.filter((q) => w.carga >= q).length); if (n > w.nivel) { w.nivel = n; avisa(w, "chispa", n); }
     w.flojo = uk < (c.experto ? OTRO.u : SOLA.suelta) ? w.flojo + dt : 0; if (c.experto ? !c.derrapa || w.flojo > OTRO.t : !c.toca || w.flojo > SOLA.tarda) suelta(w); else if (enPasto || w.v < w.tope * 0.4) { w.nivel = 0; suelta(w); }
   }
   // ---- Dar vuelta ----
-  const uk = w.giro * w.der, lento = Math.min(1, w.v / (w.tope * 0.45)), quiere = w.der ? w.der * dobla(uk, c.experto) : w.giro * VUELTA;
-  const om = quiere * (w.aire ? (w.planea ? 0.8 : 0.5) : 1) * Math.pow(w.tope / 24, 0.55) + (c.ayuda && piso ? ayuda(w, u, P, dt) : 0);
-  w.om += (om - w.om) * Math.min(1, dt * (w.der ? ENTRA.derrape : ENTRA.normal)); w.a += w.om * lento * dt;
+  const uk = w.giro * w.der, lento = Math.min(1, w.v / (w.tope * 0.45)), quiere = w.der && w.hop <= 0 ? w.der * dobla(uk, c.experto) : w.giro * VUELTA;
+  const mio = quiere * (w.aire ? (w.planea ? 0.8 : 0.5) : 1) * Math.pow(w.tope / 31, 0.5), ay = c.ayuda && piso ? ayuda(w, u, P, dt) * c.ayuda : 0;
+  const om = mio * ay > 0 ? Math.sign(mio) * Math.max(Math.abs(mio), Math.abs(ay)) : mio + ay; // la ayuda nunca se suma a lo que ya estás girando: si no, el giro se siente de golpe
+w.om += (om - w.om) * Math.min(1, dt * (w.der ? ENTRA.derrape : ENTRA.normal)); w.a += w.om * lento * dt;
+  const res = w.der && w.hop <= 0 && !w.aire ? w.der * (PATINA.de + PATINA.mas * Math.max(0, Math.min(1, (Math.abs(w.om) - 0.7) / 0.4))) : 0; w.pat += (res - w.pat) * Math.min(1, dt * (res ? PATINA.entra : PATINA.sale));
 
   // ---- Velocidad ----
   const tope = w.tope * (1 + w.oro * 0.006) * (w.ahoga > 0 ? 0.12 : 1) * (enPasto ? PASTO : 1) * (w.roza > 0 && !w.der ? SALVA : 1) * (w.der ? 1 : 1 - 0.07 * Math.abs(w.giro)) * (w.turbo > 0 ? w.fuerza : 1);
-  if (w.v < tope) w.v = Math.min(tope, w.v + (w.turbo > 0 ? 46 : 4 + 15 * (1 - w.v / tope)) * dt); else w.v += (tope - w.v) * Math.min(1, dt * (enPasto ? 3.4 : 2.1));
+  if (w.v < tope) w.v = Math.min(tope, w.v + (w.turbo > 0 ? 50 : 5 + 20 * (1 - w.v / tope)) * dt); else w.v += (tope - w.v) * Math.min(1, dt * (enPasto ? 3.4 : 2.1));
   if (w.turbo > 0 && (w.turbo -= dt) <= 0) { w.turbo = 0; w.fuerza = 1; w.turboN = 0; }
 
   // ---- Avanzar ----
-  const r = w.a; w.x += Math.cos(r) * w.v * dt; w.z += Math.sin(r) * w.v * dt; const antes = w.i; w.i = P.busca(w.x, w.z, w.i); let d = w.i - antes; if (d > P.N / 2) d -= P.N; if (d < -P.N / 2) d += P.N; w.recorre += d * P.paso; w.lat = P.lat(w.x, w.z, w.i);
-  orillas(w, P, dt);
+  const r = w.a - w.pat; w.x += Math.cos(r) * w.v * dt; w.z += Math.sin(r) * w.v * dt; const antes = w.i; w.i = P.busca(w.x, w.z, w.i); let d = w.i - antes; if (d > P.N / 2) d -= P.N; if (d < -P.N / 2) d += P.N; w.recorre += d * P.paso; w.lat = P.lat(w.x, w.z, w.i);
+  orillas(w, P, dt, c.ayuda >= 1);
   // ---- Arriba y abajo ----
   const suelo = P.alto(w.x, w.z, w.i), q = P.M(w.i);
   if (!w.aire) {
@@ -74,19 +79,21 @@ export function avanza(w, c, P, dt = DT) {
   for (const k of P.chorros) if (!w.aire && Math.abs(w.lat - k.lat) < 1.7 && pasó(k.i, antes, d, P.N)) turbo(w, CHORRO, FUERZA, 6);
 }
 const pasó = (i, de, d, N) => { const r = ((i - de) % N + N) % N; return r > 0 && r <= d; };
-function tira(w) { w.cae = CAIDA; w.der = 0; w.nivel = 0; w.carga = 0; w.turbo = 0; w.fuerza = 1; w.om = 0; w.planea = false; w.truco = false; w.vy = Math.min(w.vy, 1); avisa(w, "cae"); }
-function regresa(w, P) { let i = w.i; for (let k = 0; k < 60 && (!P.M(i).piso || !P.M(i - 3).piso); k++) i++; const c = P.M(i); w.i = ((i % P.N) + P.N) % P.N; w.x = c.x; w.z = c.z; w.y = c.y; w.a = c.a; w.v = 0; w.vy = 0; w.lat = 0; w.aire = false; w.giro = 0; w.om = 0; w.saca = REGRESA; w.oro = Math.max(0, w.oro - 3); avisa(w, "saca"); }
-function orillas(w, P, dt) {
+function tira(w) { w.cae = CAIDA; w.der = 0; w.nivel = 0; w.carga = 0; w.turbo = 0; w.fuerza = 1; w.om = 0; w.pat = 0; w.planea = false; w.truco = false; w.vy = Math.min(w.vy, 1); avisa(w, "cae"); }
+function regresa(w, P) { let i = w.i; for (let k = 0; k < 60 && (!P.M(i).piso || !P.M(i - 3).piso); k++) i++; const c = P.M(i); w.i = ((i % P.N) + P.N) % P.N; w.x = c.x; w.z = c.z; w.y = c.y; w.a = c.a; w.v = 0; w.vy = 0; w.lat = 0; w.aire = false; w.giro = 0; w.om = 0; w.pat = 0; w.saca = REGRESA; w.oro = Math.max(0, w.oro - 3); avisa(w, "saca"); }
+function orillas(w, P, dt, cuida) {
   const q = P.M(w.i), lado = Math.sign(w.lat), m = Math.abs(w.lat), barda = q.o === "b" ? P.ancho + 0.3 : q.o === "p" ? P.ancho + P.pasto : Infinity;
+  // En Fácil no te caes: en la orilla hay una barda que no se ve (el volante inteligente del original hace lo mismo).
+  if (cuida && (q.o === "n" || w.aire) && m > P.ancho - 0.2) { const de = Math.min(m - P.ancho + 0.2, 9 * dt); w.x -= -q.tz * lado * de; w.z -= q.tx * lado * de; w.lat -= lado * de; const h = Math.sin(gira(w.a - w.pat - q.a)) * lado; if (h > 0) w.a -= lado * h * Math.min(1, dt * 7); w.roza = 0.25; if (m < P.ancho + 1.2) return; }
   if (q.o === "n" && !w.aire && m > P.ancho + 0.55) return tira(w);
   if (m + CUERPO * 0.6 <= barda) return; const de = m + CUERPO * 0.6 - barda; w.x -= -q.tz * lado * de; w.z -= q.tx * lado * de; w.lat = lado * (barda - CUERPO * 0.6);
-  const rel = gira(w.a - q.a), hacia = Math.sin(rel) * lado; if (hacia > 0) { if (hacia > 0.28) { w.v *= 1 - 0.55 * hacia; avisa(w, "choca", hacia); w.nivel = 0; suelta(w); } else w.v -= w.v * 0.5 * dt; w.a -= rel * Math.min(1, dt * (hacia > 0.28 ? 26 : 9)); w.om *= 0.9; }
+  const rel = gira(w.a - w.pat - q.a), hacia = Math.sin(rel) * lado; if (hacia > 0) { if (hacia > 0.28) { w.v *= 1 - 0.55 * hacia; avisa(w, "choca", hacia); w.nivel = 0; suelta(w); } else w.v -= w.v * 0.5 * dt; w.a -= rel * Math.min(1, dt * (hacia > 0.28 ? 26 : 9)); w.om *= 0.9; }
 }
 /** La ayuda: endereza poquito con el camino y, si en medio segundo te vas a salir, te regresa. No maneja por ti: derrapar y tomar bien la curva sigue siendo tuyo. */
 function ayuda(w, u, P, dt) {
-  const ve = P.M(w.i + Math.round(w.v * 0.32)), rel = gira(w.a - ve.a), sale = w.lat + Math.sin(rel) * w.v * 0.55, lado = Math.sign(sale), de = Math.abs(sale) - (P.ancho - 1.3);
-  w.roza = de > 0 && Math.sin(rel) * lado > -0.05 && Math.sign(u) !== -lado ? 0.25 : Math.max(0, (w.roza ?? 0) - dt); // si te tiene que salvar, pierdes velocidad: por eso conviene dar la vuelta uno mismo
-  return (de > 0 && Math.sin(rel) * lado > -0.05 ? -lado * Math.min(0.6, de * 0.22) : 0) - rel * 0.35 * (1 - Math.min(1, Math.abs(u) * 2.2));
+  const ve = P.M(w.i + Math.round(w.v * 0.32)), rel = gira(w.a - w.pat - ve.a), sale = w.lat + Math.sin(rel) * w.v * 0.55, lado = Math.sign(sale), de = Math.abs(sale) - (P.ancho - 1.9);
+  w.roza = de > 0 && Math.sin(rel) * lado > -0.05 && de > 0.8 && Math.sign(u) !== -lado ? 0.25 : Math.max(0, (w.roza ?? 0) - dt); // si te tiene que salvar, pierdes velocidad: por eso conviene dar la vuelta uno mismo
+  return (de > 0 && Math.sin(rel) * lado > -0.05 ? -lado * (w.der ? Math.min(0.85, Math.max(0, de - 1) * 0.35) : Math.min(1.15, de * 0.42)) : 0) - rel * 0.35 * (1 - Math.min(1, Math.abs(u) * 2.2));
 }
 /** Choques entre dos: un empujón a los lados; quien pesa igual se reparte. */
 export function empuja(a, b) {

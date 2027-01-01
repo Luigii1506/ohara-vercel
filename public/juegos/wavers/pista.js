@@ -7,15 +7,15 @@ export const gira = (d) => { d %= TAU; return d > Math.PI ? d - TAU : d < -Math.
 
 /**
  * Cada tramo: [grados (derecha +, izquierda −) o 0 si es recto, radio o largo en metros, altura a la que llega, orilla].
- * Las curvas son de radio parejo, como en Mario Kart: en el video del dueño se derrapa a 0.45–0.6 rad por segundo y a 0.95 lo más cerrado. A 24 m/s eso es un radio de 40 a 53 y de 25:
- * nada más cerrado que 32, o el derrape se siente brusco. Los rectos con `*` se estiran lo necesario para que la vuelta cierre.
+ * Las curvas son de radio parejo, como en Mario Kart: en el video del dueño se derrapa a 0.5–0.65 rad por segundo. A 31 m/s eso es un radio de 48 a 62;
+ * lo más cerrado que se alcanza (1.27) son 25. Los rectos con `*` se estiran lo necesario para que la vuelta cierre.
  * orilla: "p" = pasto y luego barda (se puede cortar camino, pero frena) · "b" = barda luego luego · "n" = nada: te caes.
  */
 export const PRUEBA = {
   nombre: "Pista de prueba", ancho: 6.8, pasto: 7.5,
   tramos: [
-    [0, 150, 6, "p", "*"], [90, 50, 7, "p"], [0, 60, 8.5, "p", "*"], [75, 40, 9, "b"], [-95, 46, 10, "n"], [0, 34, 11, "n"], [-65, 62, 12, "p"], [155, 36, 13, "p"],
-    [0, 110, 7, "b", "*"], [55, 58, 6, "p"], [-60, 42, 5, "p"], [115, 48, 5.5, "b"], [0, 70, 6, "p", "*"], [90, 42, 6, "p"],
+    [0, 150, 6, "p", "*"], [90, 60, 7, "p"], [0, 60, 8.5, "p", "*"], [85, 48, 9, "b"], [-100, 54, 10, "n"], [0, 30, 11, "n"], [-70, 62, 12, "p"], [160, 44, 13, "p"],
+    [0, 110, 7, "b", "*"], [60, 62, 6, "p"], [-75, 50, 5, "p"], [120, 54, 5.5, "b"], [0, 70, 6, "p", "*"], [90, 52, 6, "p"],
   ],
   /** En qué tramo (y fracción) está cada cosa. rampa: `planea` = te avienta y vuelas; `hueco` = metros sin piso después. */
   rampas: [{ en: 8.38, largo: 9, planea: true, hueco: 26 }, { en: 2.45, largo: 5 }],

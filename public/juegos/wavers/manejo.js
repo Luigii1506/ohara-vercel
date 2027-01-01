@@ -30,89 +30,139 @@ export const LADO = 0.12;
 export const CARGA = { cerrado: 1 / 1.2, abierto: 1 / 3.9, niveles: [1, 2.5, 4] }, TURBO = [0, 0.62, 1.67, 2.63];
 export const FUERZA = 1.2, DIAL = { t: 2, f: 1.28 }, CHORRO = 0.75, REBUFO = { carga: 0.9, t: 1 }, TRUCO = 0.8, SALIDA = { t: 1, antes: 0.55, ahoga: 0.8 };
 export const PASTO = 0.5, SALVA = 0.74, CAIDA = 1.1, REGRESA = 1.6, CUERPO = 0.75;
+/** Lo que hacen los golpes y los objetos (segundos). `gira` = trompo · `vuela` = te avienta para arriba · después de un golpe nada te pega por un rato. */
+export const GOLPE = { gira: 1.05, vuela: 1.5 }, INMUNE = 2, CHICO = 0.72, MANTRA = { t: 7, f: 1.18 }, PIERRE = { t: 5, f: 1.75, alto: 1.5 };
 
 export function nueva(P, { atras = 8, lat = 0, v = NIVEL[2] } = {}) {
   const i = P.N - Math.round(atras / P.paso), c = P.M(i);
-  return { x: c.x - c.tz * lat, z: c.z + c.tx * lat, y: c.y, a: c.a, i: ((i % P.N) + P.N) % P.N, lat, v: 0, tope: v, vy: 0, aire: false, planea: false, giro: 0, om: 0, pat: 0, der: 0, flojo: 0, carga: 0, nivel: 0, gira: 0, turbo: 0, fuerza: 1, turboN: 0, hop: 0, truco: false,
-    cae: 0, saca: 0, ahoga: 0, rebufo: 0, oro: 0, recorre: -atras, arma: 0, tocaba: false, nt: 0, dial: 0, ruleta: 0, t: 0, pasa: [], solto: true };
+  return { x: c.x - c.tz * lat, z: c.z + c.tx * lat, y: c.y, a: c.a, i: ((i % P.N) + P.N) % P.N, r: -1, j: 0, lat, v: 0, tope: v, vy: 0, aire: false, planea: false, giro: 0, om: 0, pat: 0, der: 0, flojo: 0, carga: 0, nivel: 0, gira: 0, turbo: 0, fuerza: 1, turboN: 0, hop: 0, truco: false,
+    cae: 0, saca: 0, ahoga: 0, rebufo: 0, oro: 0, recorre: -atras, arma: 0, tocaba: false, nt: 0, t: 0, pasa: [], roza: 0, golpe: 0, gk: "", inm: 0, chico: 0, mantra: 0, pierre: 0 };
 }
 const avisa = (w, q, n) => w.pasa.push([q, n]);
+/** Por dónde va: la pista o un atajo, y en qué metro de ese camino. */
+export const camino = (w, P) => (w.r >= 0 ? P.ramales[w.r] : P), metro = (w) => (w.r >= 0 ? w.j : w.i);
 export function turbo(w, t, f, n) { w.turbo = Math.max(w.turbo, t); w.fuerza = Math.max(w.turbo > t ? w.fuerza : 1, f); w.turboN = n; avisa(w, "turbo", n); }
 /** Suelta el derrape: si ya había chispas, sale el turbo. */
 function suelta(w) { if (!w.der) return; if (w.nivel) turbo(w, TURBO[w.nivel], FUERZA, w.nivel); w.der = 0; w.carga = 0; w.nivel = 0; w.gira = 0; }
-export function usa(w) { if (!w.dial || w.cae || w.saca) return false; w.dial--; turbo(w, DIAL.t, DIAL.f, 4); return true; }
+/** ¿Algo le puede pegar ahorita? */
+export const entero = (w) => !(w.golpe > 0 || w.inm > 0 || w.mantra > 0 || w.pierre > 0 || w.cae > 0 || w.saca > 0);
+/** Le pegaron. Regresa si valió. */
+export function golpea(w, k = "gira") {
+  if (!entero(w)) return false; w.golpe = GOLPE[k]; w.gk = k; w.der = 0; w.nivel = 0; w.carga = 0; w.arma = 0; w.turbo = 0; w.fuerza = 1; w.hop = 0; w.om = 0; w.pat = 0; w.rebufo = 0; w.oro = Math.max(0, w.oro - 3);
+  if (w.planea) w.v *= 0.75; else { w.v *= 0.45; if (k === "vuela" && !w.aire) { w.aire = true; w.vy = 9; w.truco = false; } } avisa(w, "golpe", k); return true;
+}
 
-/** Un pasito de `DT`. Lo que pasó queda en `w.pasa` ([qué, cuánto]) y la pantalla lo vacía. */
+/** Un pasito de `DT`. Lo que pasó queda en `w.pasa` ([qué, cuánto]) y la pantalla lo vacía. `c.hora` = segundos de carrera (para las olas, las bolas y los rayos). */
 export function avanza(w, c, P, dt = DT) {
-  w.t += dt;
+  w.t += dt; for (const q of ["inm", "chico", "mantra"]) if (w[q] > 0) w[q] = Math.max(0, w[q] - dt);
   if (w.saca > 0) { w.saca -= dt; if (w.saca <= 0) { w.v = w.tope * 0.35; avisa(w, "vuelve"); } return; } // Pierre lo trae de regreso
-  if (w.cae > 0) { w.cae -= dt; w.vy -= 22 * dt; w.y += w.vy * dt; w.x += Math.cos(w.a) * w.v * 0.5 * dt; w.z += Math.sin(w.a) * w.v * 0.5 * dt; { const m = P.M(w.i), g = (Math.sign(w.lat) || 1) * 6 * dt; w.x -= m.tz * g; w.z += m.tx * g; } if (w.cae <= 0) regresa(w, P); return; }
-  const u = Math.max(-1, Math.min(1, c.u)), piso = !w.aire; w.giro += (u - w.giro) * Math.min(1, dt * 24); if (w.hop > 0) w.hop -= dt; if (w.ahoga > 0) w.ahoga -= dt;
-  const aqui = P.M(w.i), fuera = Math.abs(w.lat) > P.ancho + 0.3, enPasto = piso && fuera && w.turbo <= 0;
+  if (w.cae > 0) { w.cae -= dt; w.vy -= 22 * dt; w.y += w.vy * dt; w.x += Math.cos(w.a) * w.v * 0.5 * dt; w.z += Math.sin(w.a) * w.v * 0.5 * dt; { const m = camino(w, P).M(metro(w)), g = (Math.sign(w.lat) || 1) * 6 * dt; w.x -= m.tz * g; w.z += m.tx * g; } if (w.cae <= 0) regresa(w, P); return; }
+  if (w.pierre > 0) return vuela(w, P, dt);
+  const mal = w.golpe > 0, u = mal ? 0 : Math.max(-1, Math.min(1, c.u)), piso = !w.aire; w.giro += (u - w.giro) * Math.min(1, dt * 24); if (w.hop > 0) w.hop -= dt; if (w.ahoga > 0) w.ahoga -= dt; if (mal && (w.golpe -= dt) <= 0) { w.golpe = 0; w.inm = INMUNE; w.v = Math.max(w.v, w.tope * 0.3); }
+  let C = camino(w, P), aqui = C.M(metro(w)); const fuera = Math.abs(w.lat) > aqui.w + 0.3 && !(w.r >= 0 && aqui.junto), frena = aqui.zonas?.some((z) => w.lat > z.l0 && w.lat < z.l1) ?? false, enPasto = piso && (fuera || frena) && w.turbo <= 0 && w.mantra <= 0; w.frena = enPasto && frena;
 
   // ---- Derrapar ----
   const otra = c.derrapa && (!w.tocaba || (c.n ?? 0) !== w.nt); w.nt = c.n ?? 0; if (otra && w.der && c.manual) suelta(w); // soltar y volver a tocar, aunque haya sido en un parpadeo
   if (!w.der) {
-    const puede = piso && w.v > w.tope * 0.55 && !enPasto; w.gira = puede && Math.abs(u) > SOLA.u && Math.sign(u) === Math.sign(w.giro) ? w.gira + dt : 0;
+    const puede = piso && !mal && w.v > w.tope * 0.55 * (w.chico > 0 ? CHICO : 1) && !enPasto; w.gira = puede && Math.abs(u) > SOLA.u && Math.sign(u) === Math.sign(w.giro) ? w.gira + dt : 0;
     // Manual: tocar = brinco (1 → 2); al caer, hacia donde esté el dedo. Si un golpe te quita el derrape, hay que volver a tocar.
     if (c.manual) { if (!c.derrapa) w.arma = 0; else if (otra) w.arma = 1; if (w.arma === 1 && puede) { w.arma = 2; w.hop = BRINCO; avisa(w, "brinca"); } }
-    const sola = (!c.manual || c.sola) && w.gira > (P.M(w.i + Math.round(w.v * 0.8)).curva * u > 0.004 ? SOLA.t : SOLA.recto);
+    const sola = (!c.manual || c.sola) && w.gira > (C.M(metro(w) + Math.round(w.v * 0.8)).curva * u > 0.004 ? SOLA.t : SOLA.recto);
     if (puede && (sola || (w.arma === 2 && w.hop <= 0 && Math.abs(u) > LADO))) { w.der = Math.sign(u); w.arma = 0; if (sola) { w.hop = BRINCO; avisa(w, "brinca"); } w.carga = 0; w.nivel = 0; w.flojo = 0; avisa(w, "derrapa"); }
   } else {
     const uk = u * w.der; if (piso) w.carga += dt * (CARGA.abierto + (CARGA.cerrado - CARGA.abierto) * Math.max(0, uk));
     const n = Math.min(c.manual ? 3 : 2, CARGA.niveles.filter((q) => w.carga >= q).length); if (n > w.nivel) { w.nivel = n; avisa(w, "chispa", n); }
-    w.flojo = uk < SOLA.suelta ? w.flojo + dt : 0; if (c.manual ? !c.derrapa && !c.sola : !c.toca || w.flojo > SOLA.tarda) suelta(w); else if (enPasto || w.v < w.tope * 0.4) { w.nivel = 0; suelta(w); }
+    w.flojo = uk < SOLA.suelta ? w.flojo + dt : 0; if (c.manual ? !c.derrapa && !c.sola : !c.toca || w.flojo > SOLA.tarda) suelta(w); else if (enPasto || w.v < w.tope * 0.4 * (w.chico > 0 ? CHICO : 1)) { w.nivel = 0; suelta(w); }
   }
   w.tocaba = Boolean(c.derrapa);
   // ---- Dar vuelta ----
   const uk = w.giro * w.der, lento = Math.min(1, w.v / (w.tope * 0.45)), quiere = w.hop > 0 && (w.der || w.arma) ? 0 : w.der ? w.der * dobla(uk, c.manual) : w.giro * VUELTA;
-  const mio = quiere * (w.aire ? (w.planea ? 0.8 : 0.5) : 1) * Math.pow(w.tope / 31, 0.5), ay = c.ayuda && piso ? ayuda(w, u, P, dt) * c.ayuda : 0;
+  const mio = quiere * (w.aire ? (w.planea ? 0.8 : 0.5) : 1) * Math.pow(w.tope / 31, 0.5), ay = c.ayuda && piso && !mal ? ayuda(w, u, C, dt) * c.ayuda : 0;
   const om = mio * ay > 0 ? Math.sign(mio) * Math.max(Math.abs(mio), Math.abs(ay)) : mio + ay; // la ayuda nunca se suma a lo que ya estás girando: si no, el giro se siente de golpe
   const falta = (om - w.om) * Math.min(1, dt * (w.der ? ENTRA.derrape : ENTRA.normal)), sube = dt * (Math.abs(om) < Math.abs(w.om) && om * w.om >= 0 ? SUBE.baja : w.der ? SUBE.derrape : SUBE.normal); w.om += Math.max(-sube, Math.min(sube, falta)); w.a += w.om * lento * dt;
   const res = w.der && w.hop <= 0 && !w.aire ? w.der * (PATINA.de + PATINA.mas * Math.max(0, Math.min(1, (Math.abs(w.om) - 0.7) / 0.4))) : 0; let abre = (res - w.pat) * Math.min(1, dt * (res ? PATINA.entra : PATINA.sale)); if (res && abre * w.der > 0) abre = w.der * Math.min(Math.abs(abre), Math.max(0, w.om * w.der) * dt); w.pat += abre; // se abre al paso que gira: al empezar sigue derecho, nunca se va para el lado contrario
 
   // ---- Velocidad ----
-  const tope = w.tope * (1 + w.oro * 0.006) * (w.ahoga > 0 ? 0.12 : 1) * (enPasto ? PASTO : 1) * (w.roza > 0 && !w.der ? SALVA : 1) * (w.der ? 1 : 1 - 0.07 * Math.abs(w.giro)) * (w.turbo > 0 ? w.fuerza : 1);
-  if (w.v < tope) w.v = Math.min(tope, w.v + (w.turbo > 0 ? 50 : 5 + 20 * (1 - w.v / tope)) * dt); else w.v += (tope - w.v) * Math.min(1, dt * (enPasto ? 3.4 : 2.1));
+  const tope = w.tope * (1 + w.oro * 0.006) * (w.ahoga > 0 ? 0.12 : 1) * (w.chico > 0 ? CHICO : 1) * (w.mantra > 0 ? MANTRA.f : 1) * (enPasto ? PASTO : 1) * (w.roza > 0 && !w.der ? SALVA : 1) * (w.der ? 1 : 1 - 0.07 * Math.abs(w.giro)) * (w.turbo > 0 ? w.fuerza : 1);
+  if (mal) { if (!w.planea) w.v -= w.v * 1.5 * dt; } else if (w.v < tope) w.v = Math.min(tope, w.v + (w.turbo > 0 ? 50 : 5 + 20 * (1 - w.v / tope)) * dt); else w.v += (tope - w.v) * Math.min(1, dt * (enPasto ? 3.4 : 2.1));
   if (w.turbo > 0 && (w.turbo -= dt) <= 0) { w.turbo = 0; w.fuerza = 1; w.turboN = 0; }
 
   // ---- Avanzar ----
-  const r = w.a - w.pat; w.x += Math.cos(r) * w.v * dt; w.z += Math.sin(r) * w.v * dt; const antes = w.i; w.i = P.busca(w.x, w.z, w.i); let d = w.i - antes; if (d > P.N / 2) d -= P.N; if (d < -P.N / 2) d += P.N; w.recorre += d * P.paso; w.lat = P.lat(w.x, w.z, w.i);
-  orillas(w, P, dt, c.cuida);
+  const r = w.a - w.pat; w.x += Math.cos(r) * w.v * dt; w.z += Math.sin(r) * w.v * dt; const i0 = w.i, r0 = w.r, n0 = metro(w); ubica(w, P); let d = w.i - i0; if (d > P.N / 2) d -= P.N; if (d < -P.N / 2) d += P.N; w.recorre += d * P.paso;
+  C = camino(w, P); orillas(w, C, dt, c.cuida); if (w.cae > 0) return; aqui = C.M(metro(w));
+  for (const k of aqui.muros ?? []) { const dx = w.x - k.x, dz = w.z - k.z, l = Math.hypot(dx, dz), m = k.r + CUERPO * 0.75; if (l >= m || w.y > k.y + 3 || l < 1e-4) continue; w.x += (dx / l) * (m - l); w.z += (dz / l) * (m - l); w.lat = C.lat(w.x, w.z, metro(w)); const h = -(Math.cos(r) * dx + Math.sin(r) * dz) / l; if (h > 0.15) { if (h > 0.4) { w.v *= 1 - 0.55 * h; w.nivel = 0; suelta(w); } avisa(w, "choca", h); } const s = Math.sign(Math.cos(w.a) * dz - Math.sin(w.a) * dx) || 1; w.a += s * Math.max(0, h) * Math.min(1, dt * 14); }
+
   // ---- Arriba y abajo ----
-  const suelo = P.alto(w.x, w.z, w.i), q = P.M(w.i);
+  const n = metro(w), suelo = C.alto(w.x, w.z, n), q = C.M(n), dn = r0 === w.r ? (w.r < 0 ? d : n - n0) : 0, f = w.tope / 31;
   if (!w.aire) {
-    const ramp = d > 0 && P.rampas.find((k) => Math.abs(w.lat) < P.ancho + 0.4 && pasó(k.fin, antes, d, P.N)); if (ramp) { w.aire = true; w.planea = Boolean(ramp.planea); w.vy = ramp.planea ? 8 : 6.4; w.truco = true; w.y = Math.max(w.y, P.M(ramp.fin).y + ramp.alto); avisa(w, ramp.planea ? "planea" : "salta"); } else w.y = suelo;
+    const ramp = dn > 0 && C.rampas.find((k) => Math.abs(w.lat) < q.w + 0.4 && pasó(k.fin, n0, dn, C)); if (ramp) { w.aire = true; w.planea = Boolean(ramp.planea); w.vy = ramp.planea ? (ramp.vy ?? 8) * f : 6.4; w.truco = true; w.y = Math.max(w.y, C.M(ramp.fin).y + ramp.alto); avisa(w, ramp.planea ? "planea" : "salta", ramp.vy); }
+    else if (q.piso) w.y = suelo; else { w.aire = true; w.vy = 0; w.planea = false; } // pasó a lo vacío sin rampa
   } else {
-    w.vy -= (w.planea ? (w.vy > 0 ? 7 : 3.1) : 20) * dt; w.y += w.vy * dt;
-    if (w.y <= suelo && w.vy <= 0) { if (!q.piso) tira(w); else { w.aire = false; w.y = suelo; w.vy = 0; w.planea = false; avisa(w, "cayo"); if (w.truco) { w.truco = false; turbo(w, TRUCO, 1.25, 5); } } }
+    w.vy -= (w.planea ? (w.vy > 0 ? 7 : 3.1) * f * f : 20) * dt; w.y += w.vy * dt; // el vuelo cubre los mismos metros a cualquier velocidad
+    if (w.y <= suelo && w.vy <= 0) { if (!q.piso) { if (w.y < suelo - 2) tira(w); } else { w.aire = false; w.y = suelo; w.vy = 0; w.planea = false; avisa(w, "cayo"); if (w.truco) { w.truco = false; if (!mal) turbo(w, TRUCO, 1.25, 5); } } }
   }
-  for (const k of P.chorros) if (!w.aire && Math.abs(w.lat - k.lat) < 1.7 && pasó(k.i, antes, d, P.N)) turbo(w, CHORRO, FUERZA, 6);
+  if (!w.aire) for (const k of C.chorros) if (Math.abs(w.lat - k.lat) < 1.7 && dn > 0 && pasó(k.i, n0, dn, C)) turbo(w, CHORRO, FUERZA, 6);
+  if (w.r < 0) peligros(w, P, c.hora ?? 0, d);
 }
-const pasó = (i, de, d, N) => { const r = ((i - de) % N + N) % N; return r > 0 && r <= d; };
-function tira(w) { w.cae = CAIDA; w.der = 0; w.nivel = 0; w.carga = 0; w.turbo = 0; w.fuerza = 1; w.om = 0; w.pat = 0; w.planea = false; w.truco = false; w.vy = Math.min(w.vy, 1); avisa(w, "cae"); }
-function regresa(w, P) { let i = w.i; for (let k = 0; k < 60 && (!P.M(i).piso || !P.M(i - 3).piso); k++) i++; const c = P.M(i); w.i = ((i % P.N) + P.N) % P.N; w.x = c.x; w.z = c.z; w.y = c.y; w.a = c.a; w.v = 0; w.vy = 0; w.lat = 0; w.aire = false; w.giro = 0; w.om = 0; w.pat = 0; w.saca = REGRESA; w.oro = Math.max(0, w.oro - 3); avisa(w, "saca"); }
-function orillas(w, P, dt, cuida) {
-  const q = P.M(w.i), lado = Math.sign(w.lat), m = Math.abs(w.lat), barda = q.o === "b" ? P.ancho + 0.3 : q.o === "p" ? P.ancho + P.pasto : Infinity;
+const pasó = (i, de, d, C) => { let r = i - de; if (C.vuelta) r = ((r % C.N) + C.N) % C.N; return r > 0 && r <= d; };
+/** En qué metro va, y si acaba de entrar a un atajo o de salir de él. */
+function ubica(w, P) {
+  if (w.r < 0) {
+    w.i = P.busca(w.x, w.z, w.i); w.lat = P.lat(w.x, w.z, w.i); const q = P.M(w.i);
+    if (q.abre & (w.lat > 0 ? 2 : 1) && Math.abs(w.lat) > q.w - 0.2) { const C = P.ramales[q.ramal]; let j = 0, b = Infinity; for (let k = 0; k < C.N; k++) { const m = C.M(k), e = (m.x - w.x) ** 2 + (m.z - w.z) ** 2; if (e < b) { b = e; j = k; } } const l = C.lat(w.x, w.z, j); if (Math.abs(l) < C.M(j).w + 1.4 && Math.abs(C.M(j).y - w.y) < 2 + (w.aire ? 6 : 0)) { w.r = q.ramal; w.j = j; w.lat = l; w.i = C.enPista(j); } }
+    return;
+  }
+  const C = P.ramales[w.r]; w.j = C.busca(w.x, w.z, w.j); w.lat = C.lat(w.x, w.z, w.j); const fin = w.j >= C.N - 2, i = C.M(w.j).junto || fin ? P.busca(w.x, w.z, C.enPista(w.j), 40) : -1;
+  if (i >= 0) { const l = P.lat(w.x, w.z, i); if (fin || (Math.abs(l) < P.M(i).w - 0.3 && Math.abs(P.M(i).y - w.y) < 2 + (w.aire ? 6 : 0))) { w.r = -1; w.i = i; w.lat = l; return; } } w.i = C.enPista(w.j);
+}
+/** El silbato: Pierre lo carga y lo lleva por el centro, volando. Nada le pega. */
+function vuela(w, P, dt) {
+  w.pierre -= dt; w.r = -1; const q = P.M(w.i + Math.max(5, Math.round((w.v * 0.24) / P.paso))); w.a += gira(Math.atan2(q.z - w.z, q.x - w.x) - w.a) * Math.min(1, dt * 10); w.v += (w.tope * PIERRE.f - w.v) * Math.min(1, dt * 3); w.x += Math.cos(w.a) * w.v * dt; w.z += Math.sin(w.a) * w.v * dt; const i0 = w.i; w.i = P.busca(w.x, w.z, w.i); let d = w.i - i0; if (d > P.N / 2) d -= P.N; if (d < -P.N / 2) d += P.N; w.recorre += d * P.paso; w.lat = P.lat(w.x, w.z, w.i); const m = P.M(w.i); w.y += (P.alto(w.x, w.z, w.i) + PIERRE.alto - w.y) * Math.min(1, dt * 7); Object.assign(w, { der: 0, om: 0, pat: 0, giro: 0, aire: false, planea: false, vy: 0 });
+  if (w.pierre <= 0) { if (!m.piso || !P.M(w.i + 6).piso) w.pierre = 0.05; else { w.pierre = 0; w.aire = true; w.vy = 0; w.inm = 1; turbo(w, 0.8, 1.22, 9); avisa(w, "baja"); } }
+}
+function tira(w) { w.cae = CAIDA; w.der = 0; w.nivel = 0; w.carga = 0; w.turbo = 0; w.fuerza = 1; w.om = 0; w.pat = 0; w.planea = false; w.truco = false; w.golpe = 0; w.vy = Math.min(w.vy, 1); avisa(w, "cae"); }
+function regresa(w, P) { let i = w.i; w.r = -1; for (let k = 0; k < 160 && (!P.M(i).piso || !P.M(i - 3).piso); k++) i++; const c = P.M(i); let d = i - w.i; w.recorre += d * P.paso; w.i = ((i % P.N) + P.N) % P.N; w.x = c.x; w.z = c.z; w.y = c.y; w.a = c.a; w.v = 0; w.vy = 0; w.lat = 0; w.aire = false; w.giro = 0; w.om = 0; w.pat = 0; w.saca = REGRESA; w.inm = REGRESA + 1; w.oro = Math.max(0, w.oro - 3); avisa(w, "saca"); }
+function orillas(w, C, dt, cuida) {
+  const q = C.M(metro(w)), lado = Math.sign(w.lat), m = Math.abs(w.lat), W = q.w, barda = q.o === "b" ? W + 0.3 : q.o === "p" ? W + q.g : Infinity; if (w.r >= 0 && q.junto && lado === -(metro(w) < C.N / 2 ? C.s0 : C.s1)) return; // de ese lado está la pista
   // Con el volante inteligente no te caes: en la orilla hay una barda que no se ve (el del original hace lo mismo).
-  if (cuida && (q.o === "n" || w.aire) && m > P.ancho - 0.2) { const de = Math.min(m - P.ancho + 0.2, 9 * dt); w.x -= -q.tz * lado * de; w.z -= q.tx * lado * de; w.lat -= lado * de; const h = Math.sin(gira(w.a - w.pat - q.a)) * lado; if (h > 0) w.a -= lado * h * Math.min(1, dt * 7); w.roza = 0.25; if (m < P.ancho + 1.2) return; }
-  if (q.o === "n" && !w.aire && m > P.ancho + 0.55) return tira(w);
+  if (cuida && (q.o === "n" || w.aire) && m > W - 0.2 && !(w.r < 0 && q.abre & (lado > 0 ? 2 : 1))) { const de = Math.min(m - W + 0.2, 9 * dt); w.x -= -q.tz * lado * de; w.z -= q.tx * lado * de; w.lat -= lado * de; const h = Math.sin(gira(w.a - w.pat - q.a)) * lado; if (h > 0) w.a -= lado * h * Math.min(1, dt * 7); w.roza = 0.25; if (m < W + 1.2) return; }
+  if (q.o === "n" && !w.aire && m > W + 0.55) return tira(w);
   if (m + CUERPO * 0.6 <= barda) return; const de = m + CUERPO * 0.6 - barda; w.x -= -q.tz * lado * de; w.z -= q.tx * lado * de; w.lat = lado * (barda - CUERPO * 0.6);
   const rel = gira(w.a - w.pat - q.a), hacia = Math.sin(rel) * lado; if (hacia > 0) { if (hacia > 0.28) { w.v *= 1 - 0.55 * hacia; avisa(w, "choca", hacia); w.nivel = 0; suelta(w); } else w.v -= w.v * 0.5 * dt; w.a -= rel * Math.min(1, dt * (hacia > 0.28 ? 26 : 9)); w.om *= 0.9; }
 }
+/** Lo propio de cada pista: la ola que te hace brincar, la bola de Satori que truena y el rayo de Enel. */
+function peligros(w, P, hora, d) {
+  const cerca = (i, r) => { let e = i - w.i; if (e > P.N / 2) e -= P.N; if (e < -P.N / 2) e += P.N; return Math.abs(e) <= r; };
+  if (!w.aire && P.olas.length) for (const o of olas(P, hora)) if (cerca(o.i, 1 + Math.abs(d)) && Math.abs(w.lat) < P.M(w.i).w + P.M(w.i).g) { w.aire = true; w.planea = false; w.vy = 6.6; w.truco = true; w.y += 0.5; avisa(w, "ola"); return; }
+  if (!P.bolas.length && !P.rayos.length) return; if (!entero(w)) return;
+  for (const b of P.bolas) if (cerca(b.i, 4)) { const q = bola(P, b, hora); if (Math.hypot(w.x - q.x, w.z - q.z) < b.r + 0.6 && Math.abs(w.y - q.y) < 2.6) { golpea(w, "gira"); avisa(w, "truena", b); return; } }
+  for (const r of rayos(P, hora, w.i - 4, w.i + 4)) if (r.cae && Math.hypot(w.x - r.x, w.z - r.z) < RAYO.r + 0.35) return void golpea(w, "gira");
+}
+/** Dónde van las olas a esa hora: ruedan hacia ti. */
+export function olas(P, hora) { return P.olas.flatMap((o) => Array.from({ length: o.n }, (_, k) => { const L = o.i1 - o.i0, u = (((k / o.n + (hora * o.v) / L) % 1) + 1) % 1; return { i: Math.round(o.i1 - u * L), u, fino: o.i1 - u * L }; })); }
+/** La bola de Satori que cuelga y se mece de lado a lado. */
+export const bola = (P, b, hora) => { const lat = b.lat + b.va * Math.sin(Math.PI * 2 * (hora / b.t + b.f)), q = P.en(b.i, lat); return { ...q, y: q.y + 1.2 + (1 - Math.cos((lat - b.lat) * 0.16)) * 3 }; };
+/** Cada cuántos metros cae un rayo, cuánto avisa en el piso, cuánto quema y de qué tamaño. */
+export const RAYO = { cada: 34, avisa: 1.3, quema: 0.22, r: 1.9 };
+const azarDe = (a, b) => { let t = (Math.imul(a + 1, 374761393) + Math.imul(b + 7, 668265263)) | 0; t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
+/** Los rayos que se ven entre dos metros a esa hora: `k` de 0 a 1 = qué tan cerca está de caer · `cae` = ahorita quema. Salen iguales para todos. */
+export function rayos(P, hora, de, a) {
+  const l = []; for (const z of P.rayos) for (let c = Math.max(0, Math.floor((de - z.i0) / RAYO.cada)); z.i0 + c * RAYO.cada <= Math.min(a, z.i1); c++) { const T = z.cada * 1.6, t = hora + azarDe(c, 3) * T, n = Math.floor(t / T), e = t - n * T; if (e > RAYO.avisa + RAYO.quema + 0.3 || n < 1) continue; const i = z.i0 + Math.min(z.i1 - z.i0, c * RAYO.cada + Math.floor(azarDe(c, n * 2) * (RAYO.cada - 6))), q = P.en(i, (azarDe(c, n * 2 + 1) - 0.5) * 2 * (P.M(i).w - 1.6)); if (i < de || i > a) continue; l.push({ ...q, id: `${c}.${n}.${z.i0}`, k: Math.min(1, e / RAYO.avisa), cae: e >= RAYO.avisa && e < RAYO.avisa + RAYO.quema, tras: e - RAYO.avisa }); } return l;
+}
 /** La ayuda: endereza poquito con el camino y, si en medio segundo te vas a salir, te regresa. No maneja por ti: derrapar y tomar bien la curva sigue siendo tuyo. */
-function ayuda(w, u, P, dt) {
-  const ve = P.M(w.i + Math.round(w.v * 0.32)), rel = gira(w.a - w.pat - ve.a), sale = w.lat + Math.sin(rel) * w.v * 0.55, lado = Math.sign(sale), de = Math.abs(sale) - (P.ancho - 1.9);
+function ayuda(w, u, C, dt) {
+  const n = metro(w), ve = C.M(n + Math.round(w.v * 0.32)), q = C.M(n), rel = gira(w.a - w.pat - ve.a), sale = w.lat + Math.sin(rel) * w.v * 0.55, lado = Math.sign(sale); let de = Math.abs(sale) - (q.w - (w.r >= 0 ? 1.1 : 1.9));
+  if (w.r < 0 ? q.abre & (lado > 0 ? 2 : 1) : q.junto) { w.roza = Math.max(0, w.roza - dt); return 0; } // ahí se abre un atajo: que se pueda tomar
   w.roza = de > 0 && Math.sin(rel) * lado > -0.05 && de > 0.8 && Math.sign(u) !== -lado ? 0.25 : Math.max(0, (w.roza ?? 0) - dt); // si te tiene que salvar, pierdes velocidad: por eso conviene dar la vuelta uno mismo
   return (de > 0 && Math.sin(rel) * lado > -0.05 ? -lado * (w.der ? Math.min(0.85, Math.max(0, de - 1) * 0.35) : Math.min(1.15, de * 0.42)) : 0) - rel * 0.35 * (1 - Math.min(1, Math.abs(u) * 2.2));
 }
 /** Choques entre dos: un empujón a los lados; quien pesa igual se reparte. */
 export function empuja(a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), r = CUERPO * 2; if (d >= r || d < 1e-4 || Math.abs(a.y - b.y) > 1.4 || a.cae || b.cae || a.saca || b.saca) return 0;
+  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), r = CUERPO * 2; if (d >= r || d < 1e-4 || Math.abs(a.y - b.y) > 1.4 || a.cae > 0 || b.cae > 0 || a.saca > 0 || b.saca > 0 || a.pierre > 0 || b.pierre > 0) return 0;
   const f = (r - d) / 2, nx = dx / d, nz = dz / d; a.x -= nx * f; a.z -= nz * f; b.x += nx * f; b.z += nz * f; const va = Math.cos(a.a) * nx + Math.sin(a.a) * nz, dv = (a.v - b.v) * va; if (dv > 0) { a.v -= dv * 0.25; b.v += dv * 0.2; } return 1;
 }
 /** Ir pegado atrás de alguien: al rato, turbo. */
 export function rebufo(w, otros, dt) {
-  const c = Math.cos(w.a), s = Math.sin(w.a), hay = !w.aire && w.v > w.tope * 0.8 && w.turbo <= 0 && otros.some((o) => { if (o === w || o.cae || o.saca) return false; const dx = o.x - w.x, dz = o.z - w.z, f = dx * c + dz * s; return f > 2 && f < 12 && Math.abs(dz * c - dx * s) < 1.3; });
+  const c = Math.cos(w.a), s = Math.sin(w.a), hay = !w.aire && w.v > w.tope * 0.8 && w.turbo <= 0 && w.golpe <= 0 && otros.some((o) => { if (o === w || o.cae > 0 || o.saca > 0 || o.pierre > 0 || Math.abs(o.y - w.y) > 2) return false; const dx = o.x - w.x, dz = o.z - w.z, f = dx * c + dz * s; return f > 2 && f < 12 && Math.abs(dz * c - dx * s) < 1.3; });
   w.rebufo = hay ? w.rebufo + dt : Math.max(0, w.rebufo - dt * 2); if (w.rebufo > REBUFO.carga) { w.rebufo = 0; turbo(w, REBUFO.t, 1.22, 7); }
 }

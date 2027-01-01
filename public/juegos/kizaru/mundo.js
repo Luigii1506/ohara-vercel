@@ -126,12 +126,12 @@ export function crearMundo(stage, { a: A, b: B }) {
     g.visible = false; scene.add(g); const o = { g, cuerpo, modelos, soms, id: 0, golpe: 0, libre: true }; refugios.push(o); return o;
   }
   many(24, crearRefugio);
-  /** Los pinta como dicen las reglas. `ks` = de dónde viene la luz de cada Kizaru: con dos, cada sombra va más clara y lo oscuro es donde se juntan (a salvo de los dos) · `mia` = id del que me tapa. */
-  function ponRefugios(l, ks, dt, mia = 0) {
+  /** Los pinta como dicen las reglas. `ks` = de dónde viene la luz de cada Kizaru: con dos, cada sombra va más clara y lo oscuro es donde se juntan (a salvo de los dos) · `mia` = id del que me tapa · `tapa(x, z)` = ese queda entre la cámara y yo: se agacha para dejarme ver. */
+  function ponRefugios(l, ks, dt, mia = 0, tapa = () => false) {
     for (const [id, o] of porId) if (!l.some((h) => h.id === id)) { o.g.visible = o.soms[0].visible = o.soms[1].visible = false; o.libre = true; porId.delete(id); }
     for (const h of l) {
       let o = porId.get(h.id); if (!o) { o = refugios.find((q) => q.libre) ?? crearRefugio(); Object.assign(o, { libre: false, id: h.id, golpe: 0 }); porId.set(h.id, o); o.modelos.forEach((m, i) => (m.visible = i === h.v)); o.g.position.set(h.x, 0, h.z); o.g.rotation.y = h.v === 3 || h.v === 1 ? azar(0.25) : h.id * 1.7; o.cuerpo.rotation.set(0, 0, 0); }
-      o.golpe = Math.max(0, o.golpe - dt * 3.4); o.g.visible = true; o.cuerpo.rotation.z = Math.sin(o.golpe * 16) * 0.16 * o.golpe; o.cuerpo.scale.set(1 + o.golpe * 0.1, 1 - o.golpe * 0.14, 1 + o.golpe * 0.1);
+      o.golpe = Math.max(0, o.golpe - dt * 3.4); o.g.visible = true; o.cuerpo.rotation.z = Math.sin(o.golpe * 16) * 0.16 * o.golpe; o.bajo = (o.bajo ?? 0) + ((tapa(h.x, h.z) ? 1 : 0) - (o.bajo ?? 0)) * Math.min(1, dt * 14); o.cuerpo.scale.set(1 + o.golpe * 0.1, (1 - o.golpe * 0.14) * (1 - o.bajo * 0.86), 1 + o.golpe * 0.1);
       o.soms.forEach((som, i) => { const k = ks[i], u = som.material.uniforms; som.visible = Boolean(k); if (!k) return; som.position.set(h.x, som.position.y, h.z); som.rotation.y = Math.atan2(h.x - k.x, h.z - k.z); u.k.value = ks.length > 1 ? 0.62 : 1; u.mia.value += ((mia === h.id ? 1 : 0) - u.mia.value) * Math.min(1, dt * 14); });
     }
   }

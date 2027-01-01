@@ -16,6 +16,7 @@ import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar, volar } from "../motor/golpe.js";
 import { calm, crearEscena } from "../motor/escena.js";
+import { ayudaRaton, crearAtras, enPantalla } from "../motor/atras.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
@@ -98,12 +99,12 @@ function arma(n) {
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, clase = "") { const b = $("big"); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.className = clase; b.style.fontSize = ""; if (b.scrollWidth > b.clientWidth) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * b.clientWidth * 0.95) / b.scrollWidth}px`; b.style.setProperty("--t", `${secs}s`); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
-const box = V(), project = (p) => { box.set(p.x, p.y + deAlto(p.z), p.z).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
+const box = V(), project = (p) => enPantalla(camera, box.set(p.x, p.y + deAlto(p.z), p.z));
 const techoAlto = () => (innerWidth >= innerHeight || $("marca").hidden || document.documentElement.classList.contains("cine") ? ($("jefe").hidden ? (u !== null ? entra.libre.top : 8) : $("jefe").getBoundingClientRect().bottom) : $("marca").getBoundingClientRect().bottom);
 function pop(text, at, clase = "", c = null) { const [x, y] = project(at); if (x < -40 || x > innerWidth + 40 || y < -40 || y > innerHeight + 40) return; const p = el("div", { className: `pop ${clase}`, textContent: text }); $("pops").append(p); const w = p.offsetWidth / 2 + 6; p.style.setProperty("--x", `${Math.min(innerWidth - w, Math.max(w, x))}px`); p.style.setProperty("--y", `${Math.max(techoAlto() + 34, y)}px`); if (c) p.style.setProperty("--c", c); p.addEventListener("animationend", () => p.remove()); while ($("pops").children.length > 14) $("pops").firstChild.remove(); }
 const globos = new Map(); let pedidos = []; const globo = (key, text, at, clase = "") => pedidos.push({ key: key + text, text, at: at.clone(), clase });
 function pintaGlobos() {
-  const usados = new Set(); for (const { key, text, at, clase } of pedidos) { let g = globos.get(key); if (!g) { g = el("div", { className: `globo ${clase}` }, el("span", { textContent: text })); $("globos").append(g); globos.set(key, g); } usados.add(key); const [x0, y] = project(at), w = g.offsetWidth / 2 + 5, tope = techoAlto() + g.offsetHeight + 4, x = y < tope ? x0 + (x0 < innerWidth * 0.56 ? 1 : -1) * (w + 26 + innerWidth * 0.03) : x0; g.style.setProperty("--at", `translate(${Math.min(innerWidth - w, Math.max(w, x))}px,${Math.max(tope, y)}px) translate(-50%,-100%)`); } // si arriba no cabe, a un lado de su cabeza
+  const usados = new Set(); for (const { key, text, at, clase } of pedidos) { let g = globos.get(key); if (!g) { g = el("div", { className: `globo ${clase}` }, el("span", { textContent: text })); $("globos").append(g); globos.set(key, g); } usados.add(key); const [x0, y] = project(at); g.hidden = x0 < -9000; const w = g.offsetWidth / 2 + 5, tope = techoAlto() + g.offsetHeight + 4, x = y < tope ? x0 + (x0 < innerWidth * 0.56 ? 1 : -1) * (w + 26 + innerWidth * 0.03) : x0; g.style.setProperty("--at", `translate(${Math.min(innerWidth - w, Math.max(w, x))}px,${Math.max(tope, y)}px) translate(-50%,-100%)`); } // si arriba no cabe, a un lado de su cabeza
   for (const [k, g] of globos) if (!usados.has(k)) { g.remove(); globos.delete(k); } pedidos = [];
 }
 const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { className: "premio" }, ...(p.image ? [el("img", { src: p.image, alt: "" })] : []), el("span", { textContent: T(`El 1.º gana: ${p.name}`, `1st place wins: ${p.name}`) })));
@@ -202,7 +203,7 @@ function juega(v, t) {
     const a = blancoMio(); if (tirarYa) { const f = tirarYa; if (R.dispone(v, t)) { tirarYa = null; miraMandada = [...f, trae]; if (++tiros > 3) $("armas").classList.add("sabe"); manda({ q: ++qn, t: Math.round(t), f: [f[0], f[1]], k: trae }); return; } if (ms - f.desde > (v.balas ? (trae ? 720 : 330) : 120)) { tirarYa = null; falla = ms; audio.efecto("click"); } }
     const w = a ?? miraMandada; if (ms - mandado > 90 && (Math.hypot(w[0] - miraMandada[0], w[1] - miraMandada[1]) > 0.15 || trae !== miraMandada[2])) { miraMandada = [w[0], w[1], trae]; manda({ q: ++qn, a: [w[0], w[1]], k: trae }); } return;
   }
-  if (pegaYa) { if (R.puede(v, p, t)) { pegaYa = 0; return manda({ q: ++qn, t: Math.round(t), d: rumboD, g: 1 }); } if (ms - pegaYa > 260) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda({ q: ++qn, t: Math.round(t), d: rumboD });
+  rumbea(); if (pegaYa) { if (R.puede(v, p, t)) { pegaYa = 0; return manda({ q: ++qn, t: Math.round(t), d: rumboD, g: 1 }); } if (ms - pegaYa > 260) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda({ q: ++qn, t: Math.round(t), d: rumboD });
 }
 const rayoC = new THREE.Raycaster(), PLANO = new THREE.Plane(Y.clone(), -0.5), punto = V(), TMP = V();
 /** De la pantalla al camino. Se apunta a la altura del cuerpo: tocas a la persona y le apuntas a ella. */
@@ -221,22 +222,24 @@ let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), 
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended && !soyB(), cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
 function controles() {
   const juegan = me() >= 0 && propio() >= 0 && !ended && u === null, corro = juegan && !soyB(); $("pad").hidden = !corro; $("palanca").hidden = !corro || (!tactil && !palo.puesta); $("teclas").hidden = !corro || tactil; $("armas").hidden = !juegan || !soyB(); // Akainu: cómo se juega va junto a sus dos botones, nunca en dos letreros
-  $("armas").querySelector("small").textContent = tactil ? T("Arrastra para apuntar y suelta", "Drag to aim and release") : T("Clic para soltar · clic derecho cambia", "Click to throw · right-click to switch"); if (!tactil) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> brincar", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> jump"); if (corro && !palo.puesta) palo.reposo();
+  $("armas").querySelector("small").textContent = tactil ? T("Arrastra para apuntar y suelta", "Drag to aim and release") : T("Clic para soltar · clic derecho cambia", "Click to throw · right-click to switch"); if (!tactil) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> brincar", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> jump") + ayudaRaton(T, "brinca", "jumps"); if (corro && !palo.puesta) palo.reposo();
 }
-/** Hacia dónde apunta el dedo o las teclas. */
+/** Hacia dónde apunta el dedo o las teclas, visto desde la cámara. */
 function rumbea() {
-  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : R.rumbo(palo.dx, palo.dy); return; }
-  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? R.rumbo(x, y) : -1;
+  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : R.rumbo(...atras.mundo(palo.dx, palo.dy)); return; }
+  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? R.rumbo(...atras.mundo(x, y)) : -1;
 }
 const golpea = (on) => { $("pega").classList.toggle("on", on); if (on) pegaYa = performance.now(); };
 /** Ya no hay dedos en la pantalla: el botón no puede seguir apretado. */
-function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); if (apunto && !apunto.raton) apunto = null; }
+function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); atras.sinDedos(); if (apunto && !apunto.raton) apunto = null; }
 const suelta = () => { const f = blancoMio(); if (f) { tirarYa = f; f.desde = performance.now(); } };
 const escoge = (k) => { if (!soyB() || ended) return; if (trae !== k) audio.efecto("tic", 1); trae = k; };
+/** Quien corre lo ve desde atrás y arriba de su personaje, siempre hacia la meta (motor/atras.js). */
+const atras = crearAtras({ camera, sirve: () => me() >= 0 && !ended && !soyB() && !$("pad").hidden, golpe: golpea, base: -PI / 2, sube: [-0.3, 0.6] });
 addEventListener("pointerdown", (e) => {
-  if (e.target.closest?.("#mute,a,#panel,#load,#sonidos")) return; if (e.pointerType === "mouse" && e.button) { if (e.button === 2 && soyB()) escoge(trae ? CHICO : GIGANTE); return; } audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); } window.focus();
+  if (atras.atrapado()) return; if (e.target.closest?.("#mute,a,#panel,#load,#sonidos")) return; if (e.pointerType === "mouse" && e.button) { if (e.button === 2 && soyB()) escoge(trae ? CHICO : GIGANTE); return; } audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); } window.focus();
   if (soyB()) { const b = e.target.closest?.("#armas button"); if (b) return escoge(Number(b.dataset.k)); if (ended) return; const raton = e.pointerType === "mouse"; if (apunto && !raton && !apunto.raton) return; apunto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId, desde: performance.now(), movio: false, raton }; if (raton) suelta(); return; }
-  if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
+  if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return void (atras.abajo(e) || palo.abajo(e)); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
 }, { passive: false });
 addEventListener("pointermove", (e) => { if (!soyB()) return; if (e.pointerType === "mouse") { apunto = { ...(apunto ?? { desde: 0, movio: true }), x: e.clientX, y: e.clientY, id: e.pointerId, raton: true }; return; } if (apunto?.id !== e.pointerId) return; apunto.x = e.clientX; apunto.y = e.clientY; if (Math.hypot(e.clientX - apunto.x0, e.clientY - apunto.y0) > 12) apunto.movio = true; }, { passive: true });
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (deDedo.delete(e.pointerId)) golpea(false); if (apunto && !apunto.raton && apunto.id === e.pointerId) { if (type === "pointerup") suelta(); apunto = null; } });
@@ -353,6 +356,8 @@ function deTodos(v, t) { // OBS y quien solo mira: de quien va más atrás hasta
   const A = mundo.A, B = mundo.B, k = ancha(); if (!v) return { p: [0, 13, B + 11], l: [0, 1, -4], pts: [[-A * 0.95, 0, B - 0.4], [A * 0.95, 0, B - 0.4], [0, ALTOK, mundo.ZK]], e: 4 }; let z1 = -4; guys.forEach((g, i) => { const p = v?.players[i]; if (!p || R.ausente(p, t)) return; z1 = Math.max(z1, g.root.position.z); }); z1 = Math.min(B, z1 + 1.4);
   return { p: [0, mix(17, 13, k), z1 + mix(9, 8, k)], l: [0, 0, mix(-5, -4, k) + z1 * 0.2], pts: [[-A - 0.2, 0, z1], [A + 0.2, 0, z1], [-A * 0.9, 0, -B], [A * 0.9, 0, -B], ...caja3(0, 0, ALTOK, mundo.ZK, 2.6), [0, mundo.HP + 3, mundo.ZP]], e: 2.4 };
 }
+/** Cuánto baja el marcador en un teléfono parado (0–0.2): con mucha gente la cámara levanta la vista para que el almirante salga debajo y no atrás. */
+const bajoMarca = () => ($("marca").hidden ? 0 : clamp(($("marca").getBoundingClientRect().bottom - 90) / innerHeight, 0, 0.2));
 function toma(v, t) {
   const k = ancha(), B = mundo.B, A = mundo.A;
   if (ended) { const n = room.seats.length, w = n > 7 ? 4.5 : n > 5 ? 3.8 : n > 3 ? 3.4 : 3, z = B + 9; return { p: [0, 3.4, z + 14], l: [0, 1.8, z], pts: [...caja3(0, -0.1, n > 3 ? 4.7 : 3.6, z, w), [(ace?.podio?.[0] ?? 2.2) + 1, 0, z + 1.5]], e: 9 }; }
@@ -361,7 +366,9 @@ function toma(v, t) {
   if (esB(yo)) return { p: [0, mix(26, 17, k), mundo.ZB - mix(9, 21, k)], l: [0, 0, mix(-6, -2, k)], pts: [[-A - 0.2, 0, -B - 0.4], [A + 0.2, 0, -B - 0.4], [-A * 0.8, 0, B], [A * 0.8, 1.4, B], [0, 0, mundo.ZB - mix(1.2, 0.6, k)]], e: 5 };
   const p = v?.players[yo], g = guys[yo].root.position; if (p && v.phase === "play" && (p.ve || (p.paso && t - p.paso > 1600))) return deTodos(v, t); // ya terminó su ronda: ve a los demás
   let x = g.x, z = g.z; if (p?.v && t < p.v.u) { const e = t - p.v.a; x = e < 950 ? p.v.x0 : p.x; z = e < 950 ? p.v.z0 : p.z; } if (p?.k && t < p.k.u) { x = g.visto?.px ?? x; }
-  const w = mix(2.9, 5.4, k), cx = clamp(x * 0.92, -A + w * 0.66, A - w * 0.66), cz = Math.min(z, B - 0.5); return { p: [cx * 0.86, mix(11.4, 9.4, k), cz + mix(7.6, 7.4, k)], l: [cx * 0.8, 0.4, cz - mix(5, 5.6, k)], pts: [[cx - w, 0, cz + 1.3], [cx + w, 0, cz + 1.3], [cx, 0, cz + 1.5], [cx * 0.25, mundo.HP + 3, mundo.ZP]], e: 6 };
+  // Quien sube: atrás y arriba de ti, viendo cuesta arriba. Si el hielo ya se hunde cerca, se alza para que se vea la orilla.
+  const o = v?.phase === "play" ? R.borde(v, t) : B + 9, agua = suave(1 - (o - z - 0.8) / 4), alta = innerHeight > innerWidth, tel = !alta && innerHeight < 480;
+  return { atras: { x, y: deAlto(z), z, L: (alta ? 8.4 : tel ? 7 : 7.8) + agua * 1.1, inclina: (alta ? 0.54 : 0.46) + agua * 0.14, mira: alta ? 0.38 + bajoMarca() * 0.85 : 0.3, fov: alta ? 64 : 54, sigue: p?.v || p?.k ? 6 : 14, alto: 14 } };
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {
@@ -373,13 +380,16 @@ function plano() {
 function frameCamera(dt, v, t, vm, tm) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (id) => !$(id).hidden && $(id).getBoundingClientRect(), pnl = shown("panel"), marca = shown("marca"), esp = shown("espera"), jef = shown("jefe"), carga = shown("armas"), dicho = (v?.phase === "fin" || (u !== null && u >= E.muestra)) && shown("say"), top = Math.max(marca ? marca.bottom : 0, jef ? jef.bottom : 0, esp ? esp.bottom : 0);
   const free = { top: ended ? 24 : Math.max(dicho ? dicho.bottom + 4 : 0, wide ? (jef ? jef.bottom + 2 : esp ? 60 : 10) : top ? top + 6 : 90), bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 12 : carga ? 14 : !$("pad").hidden ? 150 : 16, left: 6, right: wide && pnl ? W - pnl.left + 14 : 6 };
-  const goal = toma(vm, tm), pl = plano(), s = alza(pl ?? goal), f = { ...free, ...(pl?.libre ?? {}) }, corte = !view || pl || goal.corte; stage.encuadre({ at: LOOK, width: 1, height: 1, dist: 10 }, f); camera.clearViewOffset(); if (!view) view = { p: V(...s.p), l: V(...s.l), k: 0, cx: 0, cy: 0 };
+  const goal = toma(vm, tm), pl = plano(); if (goal.atras && !pl) { shake = Math.max(0, shake - dt * 3); stage.mide(); atras.pon(dt, { ...goal.atras, tiembla: Math.min(1.3, shake * shake) * 0.12 }); return void (view = null); } atras.fuera(); if (ended) atras.suelta();
+  const s = alza(pl ?? goal), f = { ...free, ...(pl?.libre ?? {}) }, corte = !view || pl || goal.corte; stage.encuadre({ at: LOOK, width: 1, height: 1, dist: 10 }, f); camera.clearViewOffset(); if (!view) view = { p: V(...s.p), l: V(...s.l), k: 0, cx: 0, cy: 0 };
   const q = corte ? 1 : 1 - Math.exp(-(calm ? 20 : goal.e) * dt); view.p.lerp(TMP.set(...s.p), q); view.l.lerp(TMP.set(...s.l), q); camera.position.copy(view.p); camera.lookAt(view.l); camera.updateMatrixWorld(); INV.copy(camera.matrixWorld).invert(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const a of s.pts) { TMP.set(...a).applyMatrix4(INV); const d = Math.max(0.5, -TMP.z), x = TMP.x / d, y = TMP.y / d; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const fw = Math.max(80, W - f.left - f.right), fh = Math.max(80, H - f.top - f.bottom), k = Math.min(fw / Math.max(0.01, x1 - x0), fh / Math.max(0.01, y1 - y0)), n = corte || !view.k ? 1 : 1 - Math.exp(-(calm ? 20 : goal.e + 1) * dt); view.k = view.k ? mix(view.k, k, n) : k; view.cx = mix(view.cx, (x0 + x1) / 2, n); view.cy = mix(view.cy, (y0 + y1) / 2, n); view.fx = view.fx === undefined || corte ? f.left + fw / 2 : mix(view.fx, f.left + fw / 2, n); view.fy = view.fy === undefined || corte ? f.top + fh / 2 : mix(view.fy, f.top + fh / 2, n);
   shake = Math.max(0, shake - dt * 3); const z = calm ? 0 : Math.min(1.3, shake * shake) * H * 0.012, ms = performance.now(); camera.aspect = W / H; camera.fov = (2 * Math.atan(H / 2 / view.k) * 180) / PI; camera.setViewOffset(W, H, W / 2 + view.cx * view.k - view.fx + Math.sin(ms / 13) * z, H / 2 - view.cy * view.k - view.fy + Math.sin(ms / 17) * z, W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 /** Los nombres sobre cada quien: completos, sin encimarse ni meterse detrás de los letreros. */
 const LETREROS = ["marca", "espera", "say", "jefe", "mute", "reloj"], letreros = () => LETREROS.map((id) => $(id)).filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((b) => b.width), CAM = V();
+/** Quien queda justo entre la cámara y tú se quita: con su sombrero te tapaba completo. */
+function estorban() { if (atras.lista) guys.forEach((g, i) => { if (i !== me() && !esB(i) && g.root.visible && atras.tapa(g.root.position.x, g.root.position.z, 0.75, 0.93)) g.root.visible = g.sombra.visible = g.disco.visible = false; }); }
 function etiquetas(t) {
   const W = innerWidth, H = innerHeight, puestos = [], arriba = ended ? [] : letreros().filter((b) => b.top < H * 0.4), cine = u !== null && u < E.muestra, techo = (x, w) => arriba.reduce((y, b) => (b.left < x + w / 2 + 4 && b.right > x - w / 2 - 4 ? Math.max(y, b.bottom + 4) : y), 4), lista = [];
   tags.forEach((g, i) => {
@@ -434,8 +444,8 @@ function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return; if (ensayo) practican(now());
   const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(v, t); if (v && !eco) v = cuenta(t);
   entrada(playing() ? v : null, t); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m) : null, [w, h] = mv ? [mv, m] : [v, t]; script(v, t, mv, m); const parado = paused() ? 0 : dt;
-  if (w && !paused() && !ended) { novedades(w, h, mv ? "m" : ""); gente(w, h, ms, dt, Boolean(mv)); apunta(w, h); } else if (!w && !ended) guys.forEach((g, i) => { if (esB(i)) return; const n = room.seats.length; g.root.visible = i < n; if (i >= n) return vacia(g); const q = n < 3 ? 0 : (i - n / 2) / (n - 1); g.root.position.set(q * mundo.A * 1.7, 0, mundo.B - 1.6 - (i % 2) * 1.2); g.root.rotation.set(0, 0, 0); g.anima("idle"); g.update(dt); suelo(g, g.root.position); }); else if (ended || paused()) guys.forEach((g) => g.update(dt));
-  frameCamera(dt, v, t, w, h); if (!ended) { mundo.ponMar(w?.phase === "play" ? R.borde(w, h) : null, parado); akainu(w, h, ms, parado, Boolean(mv)); mundo.ponCamino(w && !plana ? w : null, h); cuestaAbajo(w, h, parado, Boolean(mv)); } pintaAce(w, parado || (ended ? dt : 0)); etiquetas(h); pintaGlobos();
+  if (w && !paused() && !ended) { novedades(w, h, mv ? "m" : ""); gente(w, h, ms, dt, Boolean(mv)); apunta(w, h); if (!mv) estorban(); } else if (!w && !ended) guys.forEach((g, i) => { if (esB(i)) return; const n = room.seats.length; g.root.visible = i < n; if (i >= n) return vacia(g); const q = n < 3 ? 0 : (i - n / 2) / (n - 1); g.root.position.set(q * mundo.A * 1.7, 0, mundo.B - 1.6 - (i % 2) * 1.2); g.root.rotation.set(0, 0, 0); g.anima("idle"); g.update(dt); suelo(g, g.root.position); }); else if (ended || paused()) guys.forEach((g) => g.update(dt));
+  frameCamera(dt, v, t, w, h); if (!ended) { mundo.ponMar(w?.phase === "play" ? R.borde(w, h) : null, parado); akainu(w, h, ms, parado, Boolean(mv)); mundo.ponCamino(w && !plana ? w : null, h, (x, z) => atras.tapa(x, z, 1.3, 0.8)); cuestaAbajo(w, h, parado, Boolean(mv)); } pintaAce(w, parado || (ended ? dt : 0)); etiquetas(h); pintaGlobos();
   guia(v, t, ms); mundo.mueve(parado); stage.pintar(dt); vivo = true;
 }
 // ---------- Arranque ----------

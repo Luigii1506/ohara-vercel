@@ -941,7 +941,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   (`sacrificios`) y queda en `GameSacrifice` (único mesa + número; si no se pudo guardar, la sala insiste). Un juego nuevo no hace nada: ya viene hecho. La mesa de prueba
   no se guarda, las salas privadas van aparte (`guest`) y una partida terminada a la mitad no cuenta. Al unir clientes se junta. Antes de esto no se guardaba.
 - **Maldad** (dueño 2026-12-28: «que en mis juegos exista pecado… puedes decidir hacer maldad aunque pierdas» y «recuerda que sea configurable y por default no está activado»): una forma de fregar a
-  los demás en los juegos que no la traían: `puente` (tú primero), `mueca` (métete a la cara de otro), `kaido` (la piedra) y `libro` (empujón). **APAGADA en los cuatro** (en `katakuri`, agarrar usa este mismo interruptor pero viene PRENDIDO: lo pidió para ese juego): se prende por juego en Studio →
+  los demás en los juegos que no la traían: `puente` (tú primero), `mueca` (métete a la cara de otro), `kaido` (la piedra) y `libro` (empujón). **APAGADA en los cuatro** (PRENDIDA en `katakuri`, agarrar, y en `pica`, tomatazos: así los pidió; `MALDAD_ON`): se prende por juego en Studio →
   Juegos → Reglas → «Maldad», o solo en una mesa con «Cambiar» (`MALDADES`, `hasMaldad`, `ChestGameSettings.options.maldad[juego]`, `MesaOwn.maldad`; a la sala viaja como `options.maldad: true`).
   - **Apagada = el juego de siempre, sin un solo dato de más**: las reglas solo agregan campos y movidas si `options.maldad === true` (`s.maldad`), y la pantalla no crea nada. Se comprobó paso por paso contra las reglas
     de antes; al tocar algo de la maldad, cuidar que siga así.
@@ -1900,12 +1900,17 @@ girasoles, **Ohara chan de Pica** se enoja porque se ríen de su voz, se vuelve 
 
 - **Palanca y dos botones: Brincar** (Espacio) y **Empujar** (J o K). Los muros barren la plaza completa y vienen de TRES lados (atrás, izquierda, derecha). Cada uno se asoma con su forma antes de salir: alfombra **verde** = hueco, **naranja** = bajo, se brinca;
   sin alfombra = alto, no se pasa.
+- **Cuándo se brinca lo amarillo se escoge** (dueño 2026-12-31; `options.pica.siempre`, `hasSiempre` / `SIEMPRE`, prendido; en Reglas, «Cambiar», Juego rápido e Invitar a jugar): prendido = lo de abajo · apagado = solo cuenta si brincas
+  ANTES de que te agarre (`JUSTO` 120 ms de perdón); ya empujándote das un brinquito que no libra nada y sale «¡Muy tarde!» (`s.justo`; el botón nunca se ve muerto).
 - **Brincar sirve SIEMPRE, también cuando un muro ya te viene empujando** (dueño 2026-12-31: con lo bajo «yo pensaría que sí pudieras brincar»; antes el botón se apagaba y parecía que el juego se había atorado). Lo bajo lo libras; con lo alto brincas igual, pero te sigue llevando: hay que correrse a un hueco. Sin letreros que digan qué hacer (dueño: «creo que se entiende»).
 - **Hay que brincar A TIEMPO** (dueño 2026-12-31: «si no brincaste bien te tropieza»): si le caes encima a lo bajo —brincaste muy pronto, o huyendo de él— te tropiezas: `TIRADO` 750 ms en el piso, sin correr, brincar ni empujar, mientras te arrastra. Luego te paras y puedes volver a brincar. Lo alto nunca tropieza, solo empuja. Empujar a alguien enfrente de un muro es la maldad del juego. No se siente como El libro de Mont-d'Or: aquí no hay página que esperar, siempre viene algo y se
   puede pelear hasta la orilla.
 - **Cada vez salen más rápido, más seguido y con menos por dónde pasar** (`NIVEL`). A los `FINAL` 36 s Pica se enoja; a los `CIERRA` 64 s ya no dejan hueco: ninguna ronda es eterna. Nunca vienen dos encontrados.
 - **Puntos por aguantar**: 3 a quien quede al último, 2 al que sigue y 1 al otro; el último lugar no gana nada. Si el mismo muro tira a varios, va primero a quien agarró después. Gana el primero que junte los de Reglas al acabar una ronda.
   **El marcador ES el resultado**; empate en primer lugar = una ronda más solo entre ellos: nunca hay empate. En el podio sale 💪 quién tiró a más gente (no da puntos).
+- **Maldad: tomatazos** (dueño 2026-12-31: «que los que están muertos puedan tirar tomates… para molestar»; PRENDIDA, `maldad.pica !== false`): quien está fuera toca la plaza (o el botón «¡Tomate!» / Espacio, que le apunta a alguien) y cae ahí a los
+  `TOMA` 950 ms; el círculo se ve venir y se esquiva corriendo o brincando. Tumba `TOMATAZO` 480 ms y embarra la pantalla de esa persona; después no le pueden dar otra vez en `LIMPIO` 2.4 s. Uno cada `OTRO` 2.6 s por persona. También los que volaron en el
+  sacrificio y quienes miran el desempate. No da puntos (`mal`, «😈 El más malo»). El teléfono manda `{ q, t, d: -1, o: [x, z] }`; los tomates van en `s.tom`. Apagada, ni un dato de más.
 - **Sin poderes, a propósito.** El azar solo escoge qué muro sigue, y es el mismo para todos.
 - **Nadie manda su posición**: el teléfono manda `{ q, t, d, b, g, v }` (número, hora, rumbo, 1 = brinca, 1 = empuja, a quién le dio en su pantalla) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 160 ms). Un muro es cuándo sale, de qué lado, a qué velocidad y su
   forma: dónde va es pura cuenta (`muros`). Los que siguen (`rng`, `prox`…) NUNCA salen en `view`: se avisan `VISTA` 850 ms antes de asomarse.
@@ -1937,7 +1942,7 @@ cupcake de su color. Entrada de 15 s: el castillo, Big Mom golpeando la mesa y d
 - **Colores** (dueño 2026-12-31): su pelo va ROSA, como en la serie. El único color prohibido es el magenta #FF00FF. Si en OBS se le transparenta el pelo, bajar la «similitud» del filtro.
 - `bigmom-reglas.js` (mismo contrato + `para`; `cloudflare-juegos/prueba-bigmom.mjs [partidas] [--sim]`) · `bigmom.js` = control, Big Mom, gente, cámara, podio · `cara.js` = sus 11 caras · `mundo.js` = castillo, mesa, los 9 postres, Zeus y Prometeo, todo en código · `bigmom-bot.js` ·
   `bigmom-audio.js`. Trajes `bigmom` y `goloso` en `motor/ropa.js`. Se practica solo mientras llegan los demás, aunque haya una sola persona.
-- Probar: `/juegos/bigmom/index.html#prueba=1&d=2&f=0` (`f` = fiestas, `&esconde=0`, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&yo=2`, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lag=160`).
+- Probar: `/juegos/bigmom/index.html#prueba=1&d=2&f=0` (`f` = fiestas, `&esconde=0`, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&yo=2`, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&mal=0` = sin tomates, `&siempre=0` = lo amarillo solo a tiempo, `&lag=160`).
 
 ### 🐧 El hielo de Aokiji (`hielo`)
 

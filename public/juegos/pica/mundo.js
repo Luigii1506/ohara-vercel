@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { calm } from "../motor/escena.js";
 import { junta } from "../motor/ropa-codigo.js";
-import { aqui, BAJO, COL, GRUESO } from "./pica-reglas.js";
+import { aqui, BAJO, COL, GRUESO, RADIO } from "./pica-reglas.js";
 
 const PI = Math.PI, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), azar = (a) => (Math.random() - 0.5) * 2 * a, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sale = (k) => 1 - (1 - clamp(k)) ** 3;
 let seedR = 91; const rnd = () => ((seedR = (seedR * 16807) % 2147483647) / 2147483647), many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -124,6 +124,7 @@ export function crearMundo(stage, S) {
     humo: nube("#fff8ec", "#d9ccb8"), polvo: nube("#e6ebf4", "#b2bccf", "#5c6982"), pega: estallido("#ff5a2a", "#ffc93c", "#fffbe6"),
     cacho: lienzo(96, 96, (x) => { trazo(x, [[20, 28], [56, 10], [84, 40], [70, 80], [28, 78]], "#8b99b4"); x.beginPath(); [[20, 28], [56, 10], [84, 40], [48, 44]].forEach((p) => x.lineTo(...p)); x.closePath(); x.fillStyle = "#c2cde0"; x.fill(); }),
     petalo: lienzo(96, 96, (x) => { x.beginPath(); x.ellipse(48, 48, 36, 17, 0.6, 0, 7); x.lineWidth = 9; x.strokeStyle = "#7a4a10"; x.stroke(); x.fillStyle = "#ffcf2e"; x.fill(); }), hoja: lienzo(96, 96, (x) => { x.beginPath(); x.ellipse(48, 48, 34, 15, -0.5, 0, 7); x.lineWidth = 9; x.strokeStyle = "#24511a"; x.stroke(); x.fillStyle = "#5cb03c"; x.fill(); }),
+    gota: lienzo(64, 64, (x) => { x.beginPath(); x.arc(32, 32, 22, 0, 7); x.lineWidth = 8; x.strokeStyle = "#8a170c"; x.stroke(); x.fillStyle = "#ff4a2c"; x.fill(); }),
     estrellita: lienzo(96, 96, (x) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -PI / 2 + (i / 10) * TAU, r = i % 2 ? 17 : 40; x.lineTo(48 + Math.cos(a) * r, 48 + Math.sin(a) * r); } x.closePath(); x.lineWidth = 11; x.strokeStyle = INK; x.stroke(); x.fillStyle = "#ffe25a"; x.fill(); }),
     viento: lienzo(256, 64, (x) => { const g = x.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, "#ffffff00"); g.addColorStop(1, "#ffffff"); x.strokeStyle = g; for (const [y, w] of [[18, 7], [34, 11], [50, 6]]) { x.lineWidth = w; x.beginPath(); x.moveTo(10, y); x.lineTo(246, y); x.stroke(); } }),
     enojo: lienzo(160, 160, (x) => { for (const [c, w] of [[INK, 34], ["#ff4a3a", 20]]) { x.strokeStyle = c; x.lineWidth = w; for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.beginPath(); x.moveTo(80 + a * 16, 80 + b * 60); x.quadraticCurveTo(80 + a * 16, 80 + b * 16, 80 + a * 60, 80 + b * 16); x.stroke(); } } }),
@@ -136,14 +137,29 @@ export function crearMundo(stage, S) {
   /** Alguien cayó entre los girasoles: vuelan pétalos y hojas. */
   function plop(x, z, k = 1) { const at = V(x, CAMPO + 0.5, z); humo(at, 4, { size: 0.9 * k, spread: 1.6, up: 1, vida: 0.5 }); for (let i = 0; i < (calm ? 5 : 15 * k); i++) dibujo(i % 3 ? "petalo" : "hoja", at, { de: 0.26, a: 0.2, vida: 0.9 + Math.random() * 0.5, gira: azar(7), v: V(azar(2.4), 3 + Math.random() * 3, azar(2.4)), cae: 7.5, piso: CAMPO }); }
 
+  // ---------- Los tomates de quienes ya se cayeron ----------
+  const tomG = huevo(0.3, 0.26, 0.3, 0, 0, 0, 18), hojaG = junta([...many(5, (i) => new THREE.ConeGeometry(0.065, 0.24, 5).rotateX(PI / 2 - 0.25).translate(0, 0.265, 0.1).rotateY((i / 5) * TAU)), cyl(0.025, 0.034, 0.12, 0, 0.32, 0, 6)]), tomM = toon("#f0391f"), hojaM = toon("#3f9a3f");
+  const manchaT = lienzo(256, 256, (x) => { const g = [[128, 128, 66], [70, 104, 27], [188, 92, 30], [96, 190, 25], [176, 184, 28], [128, 50, 20], [40, 150, 13], [222, 146, 14], [128, 226, 12], [214, 214, 9], [38, 58, 10]]; for (const [c, k, d] of [["#a81f12", 7, 0], ["#e8361f", 0, 0], ["#ff6a45", -26, -9]]) { x.fillStyle = c; for (const [a, b, q] of g) if (q + k > 2) { x.beginPath(); x.arc(a + d, b + d, q + k, 0, 7); x.fill(); } } x.fillStyle = "#ffe08a"; for (const [a, b] of [[112, 118], [146, 132], [126, 154], [150, 104], [98, 142]]) { x.beginPath(); x.ellipse(a, b, 6, 4, a, 0, 7); x.fill(); } });
+  const avisoT = lienzo(256, 256, (x) => { x.beginPath(); x.arc(128, 128, 108, 0, 7); x.fillStyle = "#ff3b1f66"; x.fill(); x.lineWidth = 30; x.strokeStyle = INK; x.stroke(); x.lineWidth = 18; x.strokeStyle = "#ff5436"; x.stroke(); }), plano = (map, orden) => { const m = new THREE.Mesh(sombraG, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })); m.renderOrder = orden; m.visible = false; scene.add(m); return m; };
+  const TOMATES = many(10, () => { const g = new THREE.Group(); pon(g, tomG, tomM, 0.03); pon(g, hojaG, hojaM, 0.018); g.visible = false; scene.add(g); return { k: "", g, aviso: plano(avisoT, 3), mancha: plano(manchaT, 2), de: V(), giro: 0 }; }), guarda = (o) => { o.g.visible = o.aviso.visible = o.mancha.visible = false; };
+  /** `l` = los tomates de la partida · `mano(i)` = de dónde sale el de esa persona. El círculo dice dónde cae; luego queda la mancha. */
+  function tomates(l, t, ms, mano) {
+    for (const o of TOMATES) if (o.k && !l.some((c) => c.k === o.k)) { o.k = ""; guarda(o); }
+    for (const c of l) {
+      let o = TOMATES.find((q) => q.k === c.k); if (!o) { if (t < c.a || !(o = TOMATES.find((q) => !q.k))) continue; o.k = c.k; o.de.copy(mano(c.i)); o.giro = (c.x * 7 + c.z * 3) % TAU; } guarda(o); const k = clamp((t - c.a) / (c.u - c.a)), e = (t - c.u) / 1100;
+      if (k < 1) { o.g.visible = o.aviso.visible = true; o.g.position.set(o.de.x + (c.x - o.de.x) * k, o.de.y + (0.15 - o.de.y) * k + Math.sin(PI * k) * 3, o.de.z + (c.z - o.de.z) * k); o.g.rotation.set(calm ? 0 : -k * 8, o.giro, 0); o.aviso.position.set(c.x, 0.05, c.z); o.aviso.scale.setScalar(RADIO * (0.86 + 0.14 * k)); o.aviso.material.opacity = Math.min(1, k * 6) * (0.84 + 0.16 * Math.sin(ms / (calm ? 160 : 50))); }
+      else if (e < 1) { o.mancha.visible = true; o.mancha.position.set(c.x, 0.036, c.z); o.mancha.rotation.y = o.giro; o.mancha.scale.setScalar(0.6 + clamp(e * 9) * 0.4); o.mancha.material.opacity = clamp((1 - e) * 2.5); }
+    }
+  }
+
   // ---------- En cada cuadro ----------
   function mueve(dt) {
     U.reloj.value += dt; aspas.forEach((a, i) => (a.rotation.z -= dt * (calm ? 0.1 : 0.55 + i * 0.12)));
     for (const q of sprites) if (q.visible) { const u = q.userData; if ((u.espera -= dt) > 0) continue; if ((u.vida -= dt) <= 0) { q.visible = false; continue; } const k = 1 - u.vida / u.todo, e = 1 - (1 - k) ** 3, w = u.de + (u.a - u.de) * e; q.scale.set(w * u.ancho, w, 1); q.material.rotation += u.gira * dt; q.material.opacity = u.alpha * (k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5); if (u.v) { u.v.y -= u.cae * dt; q.position.addScaledVector(u.v, dt); if (u.cae && q.position.y < u.piso) { q.position.y = u.piso; u.v.set(0, 0, 0); u.cae = 0; u.gira = 0; } } }
     for (const o of ondas) { o.m.visible = o.k < 1 && o.k > 0; if (o.k >= 1) continue; o.k += dt / o.vida; const k = clamp(o.k); o.m.scale.setScalar(Math.max(0.01, o.r * (1 - (1 - k) ** 3))); o.m.material.opacity = (1 - k) * (o.k > 0 ? 1 : 0); }
   }
-  const limpia = () => { for (const q of sprites) q.visible = false; for (const o of ondas) { o.k = 1; o.m.visible = false; } muros([], 0); };
+  const limpia = () => { for (const o of TOMATES) { o.k = ""; guarda(o); } for (const q of sprites) q.visible = false; for (const o of ondas) { o.k = 1; o.m.visible = false; } muros([], 0); };
   /** Todo lo que puede salir, a la vista una vez mientras carga. */
-  function llena() { const v = Object.keys(DIBUJOS); while (sprites.length < 130) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, map: DIBUJOS[v[sprites.length % v.length]] })); q.visible = false; sprites.push(q); scene.add(q); } muros([{ id: 1, d: 0, f: "2".repeat(Math.round(W / COL) - 2) + "01", e: 100, a: 900, u: 0 }], 0); }
-  return { DIBUJOS, U, mueve, muros, piedra, plop, limpia, llena, dibujo, humo, onda, sombra, disco, pon, toon, contorno, S, /** Donde está Pica gigante (sus pies, bajo la loma). */ gigante: V(0, -3.1, -S - 5.3) };
+  function llena() { for (const o of TOMATES) o.g.visible = o.aviso.visible = o.mancha.visible = true; const v = Object.keys(DIBUJOS); while (sprites.length < 130) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, map: DIBUJOS[v[sprites.length % v.length]] })); q.visible = false; sprites.push(q); scene.add(q); } muros([{ id: 1, d: 0, f: "2".repeat(Math.round(W / COL) - 2) + "01", e: 100, a: 900, u: 0 }], 0); }
+  return { DIBUJOS, U, mueve, tomates, manchaT,  muros, piedra, plop, limpia, llena, dibujo, humo, onda, sombra, disco, pon, toon, contorno, S, /** Donde está Pica gigante (sus pies, bajo la loma). */ gigante: V(0, -3.1, -S - 5.3) };
 }

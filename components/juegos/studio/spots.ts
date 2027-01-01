@@ -1,6 +1,6 @@
 import { phoneKey } from "@/components/juegos/useSala";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
-import { GAMES, bossName, countText, hasEsconde, hasPublico, hasQuietos, isBossGame, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, publicoOn, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
+import { GAMES, bossName, countText, hasEsconde, hasPublico, hasQuietos, hasSiempre, isBossGame, isTableGame, isTeamGame, levelOf, levelsOf, optionsOfMesa, publicoOn, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
 import type { MesaView, NextMesa, SalaBoard } from "@/lib/chests/sala";
 
 /**
@@ -52,6 +52,7 @@ export function rulesLine(s: Pick<Spot, "game" | "level" | "own">, rules: SalaBo
     s.game === "estampida" && options.estampida.lado ? "de lado" : "",
     hasQuietos(s.game) && options[s.game].quietos ? "quietos" : "",
     hasEsconde(s.game) && !options[s.game].esconde ? "el malo al azar" : "",
+    hasSiempre(s.game) && !options[s.game].siempre ? "lo amarillo, antes de que te agarre" : "",
     hasPublico(s.game) && options.futbol.publico !== null ? (publicoOn(options) ? "el público avienta cosas" : "el público no avienta nada") : "",
     s.own.manual ? "la llenas tú" : "",
   ]

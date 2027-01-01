@@ -8,7 +8,7 @@ const [solo, veces = 1] = process.argv.slice(2), PASO = 16, LOTE = Array.from({ 
 let mal = 0;
 for (const juego of solo && solo !== "todos" ? [solo] : JUEGOS) {
   const G = await import(`../public/juegos/${juego}/${juego}-reglas.js`), { crearBots } = await import(`../public/juegos/${juego}/${juego}-bot.js`), R = SIN.includes(juego) ? G : conSacrificio(G), filas = [];
-  for (const level of [1, 2, 3, 4]) for (const maldad of ["puente", "mueca", "kaido", "libro"].includes(juego) ? [false, true] : [false]) for (let n = G.MIN; n <= G.MAX; n += G.MAX > 4 ? 2 : 1) for (let k = 0; k < Number(veces); k++) {
+  for (const level of [1, 2, 3, 4]) for (const maldad of ["puente", "mueca", "kaido", "libro", "katakuri"].includes(juego) ? [false, true] : [false]) for (let n = G.MIN; n <= G.MAX; n += G.MAX > 4 ? 2 : 1) for (let k = 0; k < Number(veces); k++) {
     let now = 1_700_000_000_000; const s = R.create(n, (Math.random() * 2 ** 32) >>> 0, now, { level, mode: ["facil", "normal", "dificil", "extremo"][level - 1], lote: LOTE, sac: { on: true, sec: 5 }, ...(maldad ? { maldad } : {}), lugares: Array.from({ length: n }, (_, i) => i) });
     const paso = crearBots(Array.from({ length: n }, (_, i) => i)), t0 = now; let vale = 0, no = 0, ms = 0;
     while (!s.over && now - t0 < 20 * 60_000) {

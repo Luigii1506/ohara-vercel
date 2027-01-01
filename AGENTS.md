@@ -922,7 +922,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   (`sacrificios`) y queda en `GameSacrifice` (único mesa + número; si no se pudo guardar, la sala insiste). Un juego nuevo no hace nada: ya viene hecho. La mesa de prueba
   no se guarda, las salas privadas van aparte (`guest`) y una partida terminada a la mitad no cuenta. Al unir clientes se junta. Antes de esto no se guardaba.
 - **Maldad** (dueño 2026-12-28: «que en mis juegos exista pecado… puedes decidir hacer maldad aunque pierdas» y «recuerda que sea configurable y por default no está activado»): una forma de fregar a
-  los demás en los juegos que no la traían: `puente` (tú primero), `mueca` (métete a la cara de otro), `kaido` (la piedra) y `libro` (empujón). **APAGADA en los cuatro**: se prende por juego en Studio →
+  los demás en los juegos que no la traían: `puente` (tú primero), `mueca` (métete a la cara de otro), `kaido` (la piedra) y `libro` (empujón). **APAGADA en los cuatro** (en `katakuri`, agarrar usa este mismo interruptor pero viene PRENDIDO: lo pidió para ese juego): se prende por juego en Studio →
   Juegos → Reglas → «Maldad», o solo en una mesa con «Cambiar» (`MALDADES`, `hasMaldad`, `ChestGameSettings.options.maldad[juego]`, `MesaOwn.maldad`; a la sala viaja como `options.maldad: true`).
   - **Apagada = el juego de siempre, sin un solo dato de más**: las reglas solo agregan campos y movidas si `options.maldad === true` (`s.maldad`), y la pantalla no crea nada. Se comprobó paso por paso contra las reglas
     de antes; al tocar algo de la maldad, cuidar que siga así.
@@ -1959,29 +1959,31 @@ de Impel Down, con sus pisos y sus presos asomados, **Ohara chan de Magellan** c
 
 ### 🍩 La subida de Katakuri (`katakuri`)
 
-Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Katakuri, revisa slime.mp4»; es la mecánica de *Slime Climb* de Fall Guys, medida de su video). Katakuri volvió mochi su torre de dulces: la masa sube desde
-abajo y todos corren a la mesa de la merienda, donde está **Ohara chan de Katakuri** con sus donas (se enoja porque lo vieron comer). Los demás van de conejos de Whole Cake con su color. Entrada de 16.4 s con una jugada de muestra (una espera el
-puño y pasa, la otra no; una llega y a la otra se la traga la masa).
+Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Katakuri, revisa slime.mp4»; es *Slime Climb* de Fall Guys). Katakuri volvió mochi su torre de dulces: la masa sube desde abajo y todos corren a la mesa de la merienda, donde está
+**Ohara chan de Katakuri** con sus donas (se enoja porque lo vieron comer). Los demás van de conejos de Whole Cake con su color. Entrada de 17.6 s con tres jugadas de muestra (los puños, agarrar y la bola que cuelga).
 
-- **Palanca y un solo botón: Brincar** (también WASD/flechas y Espacio; toda la mitad derecha de la pantalla brinca). En el teléfono SIEMPRE acostado (`acuesta`, `&parado=1` lo quita). La cámara va atrás de ti y da la vuelta sola con el camino.
-- **Ocho pisos en zigzag, cada uno con su trampa** (`CARRILES`): mochis que rebotan · puños de Haki que salen de la pared · donas que bajan rodando · escalones de chocolate con puños · torres de donas · rollos que giran · brazos que giran sobre caramelo ·
-  el final, angosto y resbaloso, con donas colgadas.
-- **Lo que te pega te avienta** (`TUMBA`; luego parpadeas `INMUNE`), no te saca. Si caes a un piso de abajo sigues desde ahí; rodando, la orilla de crema te detiene (sin eso, medio puñetazo del segundo piso te sacaba). Los dos últimos pisos no tienen orilla y ahí sí te puedes caer. **Solo la masa te saca de esa ronda** (o caerte al vacío, que es caer en ella): miras hasta la siguiente.
-- **Solo cuentan los primeros en llegar: 3, 2 y 1 puntos** (`PREMIO`, `cupo`: siempre alguien se queda sin nada). Si no llegan tantos, los lugares que faltan son de quienes subieron más. **El marcador ES el resultado.** Empate en primer lugar = corren solo
-  los empatados, desde media torre: nunca hay empate. Si nadie tocó nada en toda la ronda, ahí se acaba.
-- **Habilidad, no suerte**: las trampas solo dependen de la hora, van siempre al mismo ritmo y son iguales para todos. Nadie choca con nadie: el internet de otro no te afecta. **Sin villano que se juegue, sin empujones y sin poderes** (plan que aprobó): no agregar.
-- Cada ronda va 6 % más rápida (`lleno`, `trampas`).
-- **Nadie manda su posición**: el teléfono manda `{ q, t, d, g }` (número, hora, rumbo, 1 = brincar) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 380 ms). En lo que se cuenta, nada de `sin` ni `hypot`: tablas redondeadas.
-- **Lo que se ve es lo que se pisa**: `katakuri-mapa.js` (pisos, vueltas, rejas y dónde está cada trampa a cada hora) lo usan las reglas y el dibujo.
-- **OBS y quien solo mira van detrás de quien va adelante** (o de quien escojas, o toda la torre: ver «A quién sigue la cámara en OBS»). Arriba, la barra del camino dice por dónde va cada quien y hasta dónde llegó la masa. En tu teléfono, la orilla se pone café cuando la
-  tienes cerca.
+- **La pista es una réplica, tramo por tramo, de la original** (dueño 2026-12-31, de la primera versión: «no tenemos el piso que se mueve, los puños no llegan al final… no es una réplica exacta, que eso es lo que quiero»; `CARRILES`, medida cuadro por cuadro de su video): corral,
+  embudo y curva → 1 triángulos que rebotan → 2 tres puños de lado a lado → 3 rampa con cañón y bolas → 4 escalones altos con puños → 5 piso que se mueve hacia la orilla, con torres → 6 troncos EN ALTO sobre ese mismo piso (si te caes, te regresa al 5) → 7 martillos sobre
+  caramelo resbaloso → 8 pasillo angosto con cuatro puños → 9 el final en L, sin orillas: torres y luego tres bolas que cuelgan. No cambiarle tramos sin que lo pida; más difícil, sí («después podemos hacerlo aún más difícil»).
+- **Palanca y dos botones: Brincar y Agarrar** (también WASD/flechas, Espacio y K; la mitad derecha de la pantalla brinca). Brincar otra vez en el aire = **clavado** (`CLAVA`): llega más lejos, pero caes de panza (`PANZA`). En el teléfono SIEMPRE acostado (`acuesta`, `&parado=1` lo quita).
+- **Agarrar** (dueño: «que puedas agarrar al oponente para atraparlo o molestarlo… y que entre ellos se puedan joder más»): a quien tienes enfrente (`ALCANCE` 1.6) lo detienes hasta `AGARRA` 1.1 s, lo arrastras y al soltarlo lo jalas para atrás. Agarrado, picarle a Brincar te zafa antes
+  (`ZAFA`). Uno cada `OTRA` 1.5 s, y a quien soltaron nadie lo agarra en `SUELTO` 1.7 s. No da puntos; en el podio sale 😈 quién agarró más. Es la «Maldad» de este juego (`options.maldad.katakuri`, el mismo interruptor) y es el ÚNICO donde viene **prendida**.
+- **Los cuerpos son macizos** (`cuerpos`): se empujan, se estorban, y quien viene rodando se lleva a otros («¡Te llevó rodando!»).
+- **Lo que te pega te avienta** (`TUMBA` 0.9 s rodando; luego parpadeas `INMUNE`), no te saca: los puños salen siempre de la pared de adentro y llegan hasta la otra orilla, así que te tiran al tramo de abajo y sigues desde ahí. **Solo la masa te saca de esa ronda** (o caerte al vacío): miras hasta la siguiente.
+- **Solo cuentan los primeros en llegar: 3, 2 y 1 puntos** (`PREMIO`, `cupo`: siempre alguien se queda sin nada). Si no llegan tantos, los lugares que faltan son de quienes subieron más. **El marcador ES el resultado.** Empate en primer lugar = corren solo los empatados, desde el tramo 5:
+  nunca hay empate. Si nadie tocó nada en toda la ronda, ahí se acaba.
+- **Habilidad, no suerte**: las trampas solo dependen de la hora y son iguales para todos. Sin poderes: no agregar. Cada ronda va 6 % más rápida (`lleno`, `trampas`).
+- **Nadie manda su posición ni a quién agarró**: el teléfono manda `{ q, t, d, g, a, v }` (número, hora, rumbo, 1 = brincar o clavado, 1 = agarrar o soltar, a quién alcanzaba en su pantalla) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 380 ms). Nada de `sin` ni `hypot`: tablas redondeadas.
+- **Lo que se ve es lo que se pisa**: `katakuri-mapa.js` (pisos, vueltas, rejas y dónde está cada trampa a cada hora) lo usan las reglas y el dibujo. `suelo(x, z, y)` lleva la altura: por debajo de los troncos se pasa.
+- **OBS y quien solo mira van detrás de quien va adelante** (o de quien escojas, o toda la torre: ver «A quién sigue la cámara en OBS»). Arriba, la barra del camino dice por dónde va cada quien y hasta dónde llegó la masa. En tu teléfono, la orilla se pone café cuando la tienes cerca y quien corre pegado a tu
+  cámara no se dibuja.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; uno por ronda, en escena aparte (`reune`). Si queda uno solo, todavía tiene que llegar.
-- Reglas en Studio: Dificultad (`NIVEL`: en cuánto llega la masa hasta arriba, 118 / 96 / 82 / 70 s, qué tan seguido va todo y cuántas trampas hay) y **cuántas rondas** (`options.katakuri.rondas` 1 · 2 · 3 · 5, por defecto 2; `MesaOwn.rondas`, el mismo campo que
-  El hielo). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. Una ronda dura como un minuto; a 2, con la entrada, ~2:30 (con computadoras).
-- `katakuri-reglas.js` (mismo contrato + `ensaya`: lo usan las computadoras; `cloudflare-juegos/prueba-katakuri.mjs [partidas]`) · `katakuri.js` = control, cámara, gente, Katakuri, podio · `mundo.js` = torre, masa con manos, trampas, mesa, todo en código · `katakuri-muestra.js` =
-  la jugada de la entrada, hecha con las reglas de verdad: **si cambian las reglas, el mapa o las computadoras, volver a buscar `SEMILLAS`** con `prueba-katakuri.mjs --muestra` · `katakuri-bot.js` · `katakuri-audio.js`. Trajes `katakuri` y `conejo` en `motor/ropa.js`.
-  Nada en morado ni rosa: la masa es color crema y las donas, de chocolate y caramelo. Se practica solo mientras llegan los demás (la masa no sube).
-- Probar: `/juegos/katakuri/index.html#prueba=1&d=2&rondas=2` (`&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lag=160`, `&parado=1`,
+- Reglas en Studio: Dificultad (`NIVEL`: en cuánto llega la masa hasta arriba, 158 / 128 / 110 / 96 s, qué tan seguido va todo y cuántas trampas hay), **cuántas rondas** (`options.katakuri.rondas` 1 · 2 · 3 · 5, por defecto 2; `MesaOwn.rondas`, el mismo campo que El hielo) y «Maldad: agarrar». Berries
+  50 / 25 / 15 / 10 y 5 del 5.º al 8.º. Una ronda dura como minuto y medio; a 2, con la entrada, ~3:30 (con computadoras).
+- `katakuri-reglas.js` (mismo contrato + `ensaya`: lo usan las computadoras; `cloudflare-juegos/prueba-katakuri.mjs [partidas]`) · `katakuri.js` = control, cámara, gente, Katakuri, podio · `mundo.js` = torre, masa con manos, trampas, mesa, todo en código · `katakuri-muestra.js` = las jugadas de la entrada,
+  hechas con las reglas de verdad: **si cambian las reglas, el mapa o las computadoras, volver a buscar `SEMILLAS`** con `prueba-katakuri.mjs --muestra` · `katakuri-bot.js` · `katakuri-audio.js`. Trajes `katakuri` y `conejo` en `motor/ropa.js`. Nada en morado ni rosa: la masa es color crema y las donas, de
+  chocolate y caramelo. Se practica solo mientras llegan los demás (la masa no sube).
+- Probar: `/juegos/katakuri/index.html#prueba=1&d=2&rondas=2` (`&mal=0` = sin agarrar, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = la sala de espera, `&lag=160`, `&parado=1`,
   `&sigue=arriba` = toda la torre).
 
 ### 🧸 Escondidos en Dressrosa (`dressrosa`)

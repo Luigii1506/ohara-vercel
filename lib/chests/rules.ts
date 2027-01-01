@@ -258,7 +258,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   katakuri: {
     name: { es: "La subida de Katakuri", en: "Katakuri's Climb" },
-    hint: { es: "Corre y brinca por la torre de pasteles hasta la mesa de la merienda, antes de que te alcance la masa que sube. Lo que te pega te avienta; si la masa te traga, quedas fuera de esa ronda. Solo ganan puntos los primeros en llegar.", en: "Run and jump up the cake tower to the snack table before the rising mochi catches you. Whatever hits you sends you flying; if the mochi gets you, you're out for that round. Only the first ones there score." },
+    hint: { es: "Corre y brinca por la torre de pasteles hasta la mesa de la merienda, antes de que te alcance la masa que sube. Puedes agarrar a los demás y jalarlos para atrás. Si la masa te traga, quedas fuera de esa ronda. Solo ganan puntos los primeros en llegar.", en: "Run and jump up the cake tower to the snack table before the rising mochi catches you. You can grab others and yank them back. If the mochi gets you, you're out for that round. Only the first ones there score." },
     goal: { es: "Se juega entre 2 y 8 personas del live en la torre de dulces de Katakuri, con el teléfono acostado. En cada ronda, los primeros en llegar ganan 3, 2 y 1 puntos. Gana quien junte más; si hay empate, corren otra vez solo los empatados.", en: "2 to 8 people from the live race up Katakuri's tower of sweets, phone held sideways. Each round, the first ones to the top get 3, 2 and 1 points. Most points wins; if it's a tie, only the tied ones race again." },
     cover: "/juegos/katakuri/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
@@ -651,10 +651,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Aguanta medio segundo y casi uno de cada 5 hielos ya no está. Con 3 pisos, el sol sale a los 30 segundos." },
   ],
   katakuri: [
-    { value: 1, label: "Fácil", hint: "Las trampas van lentas, hay menos y la masa tarda casi 2 minutos en subir." },
-    { value: 2, label: "Normal", hint: "Las trampas llevan buen ritmo y la masa sube en minuto y medio." },
-    { value: 3, label: "Difícil", hint: "Más torres de donas, todo más seguido, y la masa sube en 80 segundos." },
-    { value: 4, label: "Extremo", hint: "Las trampas casi no descansan y la masa llega hasta arriba en 70 segundos: un golpe cuesta caro." },
+    { value: 1, label: "Fácil", hint: "Las trampas van lentas, hay menos y la masa tarda más de 2 minutos y medio en subir." },
+    { value: 2, label: "Normal", hint: "Como la pista original: un golpe te cuesta un piso. La masa sube en unos 2 minutos." },
+    { value: 3, label: "Difícil", hint: "Más martillos, el cañón dispara más seguido y la masa sube en 110 segundos." },
+    { value: 4, label: "Extremo", hint: "Las trampas casi no descansan y la masa llega hasta arriba en 96 segundos: con dos caídas ya no llegas." },
   ],
   impel: [
     { value: 1, label: "Fácil", hint: "La sorpresa casi siempre ayuda, las trampas van lentas y hay 28 segundos para llegar." },
@@ -899,8 +899,8 @@ const readKamikaze = (game: KamikazeGame, raw: unknown): Kamikaze => {
   return { on: r.on !== false, sec: Math.min(kamikazeMax(game), Math.max(1, sec)) };
 };
 /**
- * Maldad (dueño 2026-12-28): una forma de fregar a los demás en juegos que no la traían, para que haya qué narrar. Viene APAGADA en todos y, apagada, el juego
- * es exactamente el de siempre. Se prende por juego (Reglas) o solo en una mesa; a la sala le llega como `options.maldad` y lo que hace está en las reglas de
+ * Maldad (dueño 2026-12-28): una forma de fregar a los demás en juegos que no la traían, para que haya qué narrar. Viene APAGADA y, apagada, el juego
+ * es exactamente el de siempre (menos «La subida de Katakuri»: ahí agarrar es parte del juego y viene PRENDIDO). Se prende por juego (Reglas) o solo en una mesa; a la sala le llega como `options.maldad` y lo que hace está en las reglas de
  * cada juego. El malo no gana puntos por ser malo.
  */
 export const MALDADES = {
@@ -908,6 +908,7 @@ export const MALDADES = {
   mueca: { name: "Métete a la cara de otro", hint: "Tocas el espejo de un rival y le das un jalón a su cara. Si te toca la mano, te saca y se deshace. Después nadie puede entrar a esa cara por 5 segundos.", en: { name: "Mess with their face", hint: "Tap a rival’s mirror and give their face one pull. If they slap your hand, you’re out and it’s undone. Nobody can get in there again for 5 seconds." } },
   kaido: { name: "La piedra", hint: "Un botón para aventarle una piedra a Kaido: se despierta y quien iba caminando sale volando, también quien la aventó. Una cada 8 segundos por persona.", en: { name: "The rock", hint: "A button to throw a rock at Kaido: he wakes up and anyone walking goes flying, the thrower included. One every 8 seconds per player." } },
   libro: { name: "Empujón", hint: "Un botón para empujar: sirve para sacar a alguien del hoyo justo cuando cae la página.", en: { name: "Shove", hint: "A button to push: knock someone out of the hole just as the page falls." } },
+  katakuri: { name: "Agarrar", hint: "Un botón para agarrar a quien tienes enfrente: lo detienes, lo arrastras y al soltarlo lo jalas para atrás. Quien está agarrado se zafa picándole a Brincar.", en: { name: "Grab", hint: "A button to grab whoever is in front of you: hold them, drag them and yank them back when you let go. Mash Jump to break free." } },
 } as const satisfies Partial<Record<GameKey, { name: string; hint: string; en: { name: string; hint: string } }>>;
 export type MaldadGame = keyof typeof MALDADES;
 export const hasMaldad = (game: GameKey): game is MaldadGame => game in MALDADES;
@@ -1159,7 +1160,7 @@ export function readOptions(raw: unknown): GameOptions {
   const maldad = (r.maldad ?? {}) as Record<string, unknown>;
   return {
     levels,
-    maldad: { puente: maldad.puente === true, mueca: maldad.mueca === true, kaido: maldad.kaido === true, libro: maldad.libro === true },
+    maldad: { puente: maldad.puente === true, mueca: maldad.mueca === true, kaido: maldad.kaido === true, libro: maldad.libro === true, katakuri: maldad.katakuri !== false },
     kamikaze: {
       dice: readKamikaze("dice", kamikaze.dice),
       domino: readKamikaze("domino", kamikaze.domino),
@@ -1306,7 +1307,7 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
     { own: "rondas", values: ICE_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
     { own: "pisos", values: ICE_FLOORS, label: { es: "Pisos de hielo", en: "Floors of ice" }, one: { es: "piso", en: "floor" }, many: { es: "pisos", en: "floors" }, hint: { es: "Con más pisos hay más oportunidades antes de caer al mar: cada ronda dura más y el sol sale más tarde.", en: "More floors, more chances before you hit the sea: rounds last longer and the sun rises later." } },
   ],
-  katakuri: { own: "rondas", values: CLIMB_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como un minuto y va un poco más rápida.", en: "Each round takes about a minute and is a bit faster." } },
+  katakuri: { own: "rondas", values: CLIMB_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como minuto y medio y va un poco más rápida.", en: "Each round takes about a minute and a half and is a bit faster." } },
   impel: { own: "rondas", values: IMPEL_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Con 5 o 6 personas se juegan 4 como máximo; con 7 u 8, 3.", en: "With 5 or 6 people, it's 4 at most; with 7 or 8, 3." } },
   dressrosa: [
     { own: "dura", values: DRESSROSA_SECONDS, label: { es: "Segundos para buscar", en: "Seconds to seek" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Los de cada ronda. A todos les toca buscar una vez.", en: "Per round. Everyone takes a turn seeking." } },
@@ -1550,7 +1551,7 @@ const roleHash = (game: GameKey, options: GameOptions, role: DemoRole) => {
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
   (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "sogeking" ? `&${new URLSearchParams(Object.entries(options.sogeking).map(([k, v]) => [k, String(v)]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
-  (hasMaldad(game) && options.maldad[game] ? "&mal=1" : "") +
+  (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : game === "katakuri" ? "&mal=0" : "") : "") +
   (hasLado(game) && options[game].lado ? "&lado=1" : "") +
   (role && isBossGame(game) ? roleHash(game, options, role) : "");
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */

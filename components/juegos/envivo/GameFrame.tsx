@@ -7,6 +7,7 @@ import { From, LiveChat, useVoiceButton } from "@/components/juegos/envivo/LiveC
 import { Waves } from "@/components/juegos/envivo/LivePanel";
 import { callaJuego } from "@/components/juegos/envivo/sonido";
 import { live, useLive } from "@/components/juegos/envivo/vivo";
+import { LinkActions, LinkIcon } from "@/components/juegos/invita/LinkShare";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { useMediaQuery } from "@/components/oh/useMedia";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,7 @@ const TURNED = {
  * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js), «acuesta» (se juega acostado: ver `TURNED`) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
  * public/juegos/motor/botonera.js).
  */
-export function GameFrame({ href, live: onAir, watching, onClose }: { href: string; live: boolean; /** Solo la está viendo (la sala privada del admin): lleva su propia barra para salirse, que el juego no trae. */ watching: boolean; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
+export function GameFrame({ href, live: onAir, watching, link = null, onClose }: { href: string; live: boolean; /** Solo la está viendo (la sala privada del admin): lleva su propia barra para salirse, que el juego no trae. */ watching: boolean; /** Es la sala privada de quien la ve: su link y su QR, siempre a la vista. */ link?: string | null; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
   const { tx } = useI18n();
   const { habla, oigo, quiero } = useLive();
   const listening = quiero && oigo !== "toca";
@@ -43,6 +44,8 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
   const tellGame = useCallback(() => frame.current?.contentWindow?.postMessage({ ohara: "habla", ...voice.current }, window.location.origin), []);
   useEffect(tellGame, [talking, listening, tellGame]);
   useEffect(() => callaJuego, []);
+  /** Tocó algo de afuera: el teclado regresa al juego. */
+  const focusGame = useCallback(() => frame.current?.contentWindow?.focus(), []);
 
   // Se juega acostado y el teléfono está parado: se gira todo, también la barra del live.
   const [sideways, setSideways] = useState(false);
@@ -50,7 +53,8 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
   const upright = useMediaQuery("(orientation: portrait)");
   const turned = sideways && upright;
   /** La orilla de arriba ya la cuidamos aquí: el juego no la vuelve a sumar. */
-  const covered = onAir || watching || turned;
+  const bar = watching || (link !== null && !onAir);
+  const covered = onAir || bar || turned;
   const trimGame = useCallback(() => {
     const style = frame.current?.contentDocument?.documentElement?.style;
     if (covered) style?.setProperty("--sat", "0px");
@@ -110,15 +114,18 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
   return createPortal(
     <div className="fixed inset-0 z-[9000] h-[100dvh] overflow-hidden bg-[#0d2340] font-oh-sans text-white" role="dialog" aria-modal="true" aria-label={tx("Juego", "Game")}>
       <div className={cn("flex flex-col lg:flex-row-reverse", turned ? "absolute left-0 top-0 origin-top-left" : "h-full")} style={turned ? TURNED : undefined}>
-        {onAir ? <LiveBar /> : null}
+        {onAir ? <LiveBar link={watching ? null : link} onDone={focusGame} /> : null}
         <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
-          {watching ? (
+          {bar ? (
             <div className={cn("shrink-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]", !onAir && "pt-[var(--gf-top,env(safe-area-inset-top))]")}>
               <div className="flex h-[54px] items-center justify-between gap-3">
-                <span className="truncate text-[15px] font-semibold">{tx("Viendo la partida", "Watching the game")}</span>
-                <button type="button" onClick={() => close.current(false)} className="oh-press h-10 shrink-0 rounded-oh-control bg-white/10 px-4 text-sm font-bold">
-                  {tx("Salir", "Exit")}
-                </button>
+                <span className={cn("min-w-0 flex-1 truncate text-[15px] font-semibold", watching && link && "max-sm:hidden")}>{watching ? tx("Viendo la partida", "Watching the game") : tx("Tu sala privada", "Your private room")}</span>
+                {link ? <LinkActions link={link} onBar size="sm" onDone={focusGame} /> : null}
+                {watching ? (
+                  <button type="button" onClick={() => close.current(false)} className="oh-press h-10 shrink-0 rounded-oh-control bg-white/10 px-4 text-sm font-bold">
+                    {tx("Salir", "Exit")}
+                  </button>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -130,7 +137,7 @@ export function GameFrame({ href, live: onAir, watching, onClose }: { href: stri
   );
 }
 
-function LiveBar() {
+function LiveBar({ link, onDone }: { link: string | null; onDone: () => void }) {
   const { tx } = useI18n();
   const { chat } = useLive();
   const voice = useVoiceButton();
@@ -168,6 +175,7 @@ function LiveBar() {
               <span className="truncate text-white/75">{tx("Aquí salen los comentarios del live", "Live comments show up here")}</span>
             )}
           </button>
+          {link ? <LinkIcon link={link} onDone={onDone} /> : null}
           <button
             type="button"
             onClick={() => setFull((v) => !v)}
@@ -188,6 +196,7 @@ function LiveBar() {
             {voice.label}
           </span>
         </div>
+        {link ? <LinkActions link={link} onBar size="sm" onDone={onDone} /> : null}
         <LiveChat dark className="flex-1" />
       </aside>
     </>

@@ -13,7 +13,7 @@
 // El teléfono manda { r: qué puente, f: a qué fila brinca, s: 0 izquierda | 1 derecha, t: a qué hora }. Solo se puede brincar a la fila que sigue. Con maldad, también { r, e: 1, t } = empuja.
 //
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
-export const KEY = "puente", MIN = 2, MAX = 4;
+export const KEY = "puente", MIN = 2, MAX = 8;
 /** La entrada (ms): el lugar con el nombre, Bartolomeo, se forma el puente y una jugada de muestra. */
 export const TOMAS = { lugar: 2500, barto: 2900, forma: 1500, muestra: 5500 }, INTRO = TOMAS.lugar + TOMAS.barto + TOMAS.forma + TOMAS.muestra;
 /** Antes de cada puente: `LEE` = se ve completo · `CUENTA` = 3, 2, 1. */

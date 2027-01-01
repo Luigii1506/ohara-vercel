@@ -16,6 +16,8 @@ import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { live as ohara, useLiveChannel } from "@/components/juegos/envivo/vivo";
 import { ask, forgetMe, useLobby, useMe, useSign } from "@/components/juegos/useSala";
 import { GuestRoomCard } from "@/components/juegos/invita/GuestRoomCard";
+import { LinkDock } from "@/components/juegos/invita/LinkShare";
+import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
 import { LinkClosed, LinkRoomCard, useLinkRoom } from "@/components/juegos/invita/LinkRoomCard";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { BandTabs, PageBand, Skeleton } from "@/components/oh";
@@ -134,6 +136,11 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
   const invited = link !== null && !invite.room?.mine;
   const mine = data?.mine ?? null;
   const admin = data?.admin ?? null;
+  const own = useGuestRoom(Boolean(admin));
+  const ownRoom = own.board?.room ?? null;
+  const [linkSeen, setLinkSeen] = useState(false);
+  /** El link de su sala, siempre a la mano (dueño 2027-01-01). */
+  const dock = Boolean(ownRoom?.link) && !linkSeen;
   const fichas = sala?.fichas ?? 0;
   const quickCard = sala?.quick ? (
     <QuickCard
@@ -162,7 +169,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
         go(href, href === table?.href ? table.id : null);
       }}
     >
-      {playing ? <GameFrame key={playing.href} href={playing.href} live={onAir} watching={playing.watching} onClose={close} /> : null}
+      {playing ? <GameFrame key={playing.href} href={playing.href} live={onAir} watching={playing.watching} link={ownRoom && ownRoom.id === playing.table ? ownRoom.link : null} onClose={close} /> : null}
       <ShopShell>
         <PageBand
           title={tx("Juegos", "Games")}
@@ -197,16 +204,16 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
           />
         </PageBand>
         {tab === "ranking" ? (
-          <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-16 pt-2 md:px-8 md:pt-4">
+          <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-28 pt-2 md:px-8 md:pt-4">
             {/* Aunque esté viendo el ranking, si ya le toca no se le pasa. */}
             {quickCard}
             {sala && (sala.table || sala.soon || sala.next) ? <SalaCard sala={sala} /> : null}
             <RankingView me={who?.name ?? null} />
           </main>
         ) : (
-          <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-16 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
+          <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-28 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
             <div className="flex min-w-0 flex-col gap-6 lg:order-2">
-              {admin ? <GuestRoomCard options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} /> : null}
+              {admin ? <GuestRoomCard state={own} options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} onLinkSeen={setLinkSeen} /> : null}
               {/* Llegó con el link: primero esa sala. Cuando su juego ya está listo, lo dice `SalaCard` como siempre. */}
               {invited && ready && invite.room ? (
                 sala?.table || sala?.soon ? null : <LinkRoomCard link={link!} room={invite.room} who={who} onChange={update} onForget={leave} onWatch={(href) => go(href, null, true)} />
@@ -254,6 +261,7 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
             </div>
           </main>
         )}
+        {dock ? <LinkDock link={ownRoom!.link!} /> : null}
       </ShopShell>
     </div>
   );

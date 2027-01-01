@@ -36,7 +36,7 @@ export function crearMundo(stage, R) {
     void main(){vec3 e=normalize(d);float y=e.y,az=atan(e.x,-e.z);vec3 c=mix(vec3(.50,.24,.50),vec3(.20,.13,.42),smoothstep(-.03,.2,y));c=mix(c,vec3(.06,.06,.22),smoothstep(.18,.65,y));
     vec2 g=vec2(az*34.,y*46.),i=floor(g),f=fract(g)-.5;float s=h2(i);f-=(vec2(h2(i+3.),h2(i+8.))-.5)*.7;c+=vec3(1.,.95,.85)*step(.88,s)*smoothstep(.10*s,.0,length(f))*(.55+.45*sin(t*2.+s*70.))*smoothstep(.05,.25,y);
     vec2 m=vec2(az+.42,y-.44);float r=length(m);c+=vec3(1.,.80,.50)*exp(-r*6.)*.42;vec3 lu=mix(vec3(1.,.93,.70),vec3(.93,.78,.56),smoothstep(.45,.62,fb(m*17.)));c=mix(c,lu,smoothstep(.150,.144,r));
-    vec2 u=vec2(az*2.6+t*.014,y*9.);float n=fb(u),n2=fb(u+vec2(-.1,.35)),k=smoothstep(.52,.6,n)*smoothstep(-.02,.05,y)*smoothstep(.8,.3,y);c=mix(c,mix(vec3(.25,.15,.42),vec3(.66,.40,.68),smoothstep(-.02,.13,n-n2)),k*.88);
+    vec2 u=vec2(az*2.6+t*.014,y*9.);float n=fb(u),n2=fb(u+vec2(-.1,.35)),z=smoothstep(-2.3,-3.14159,az);if(z>0.){vec2 w=u+vec2(6.28319*2.6,0.);n=mix(n,fb(w),z);n2=mix(n2,fb(w+vec2(-.1,.35)),z);}float k=smoothstep(.52,.6,n)*smoothstep(-.02,.05,y)*smoothstep(.8,.3,y);c=mix(c,mix(vec3(.25,.15,.42),vec3(.66,.40,.68),smoothstep(-.02,.13,n-n2)),k*.88);
     c*=1.-susto*.5;gl_FragColor=vec4(c,1.);${FIN}` });
   // El patio, abajo de la pista
   const PATIO = -2.1; { const m = new THREE.Mesh(new THREE.CircleGeometry(120, 60).rotateX(-PI / 2).translate(0, PATIO, 0), new THREE.ShaderMaterial({ uniforms: U, vertexShader: "varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `uniform float t,fiesta,susto;varying vec2 p;${RUIDO}
@@ -119,6 +119,8 @@ export function crearMundo(stage, R) {
   const FORMAS = [0, 1, 2].map((v) => { seedR = 91 + v * 37; const a = [[0, 0, 0.5, 1.7]], b = [], c = []; const n = 6; for (let i = 0; i < n; i++) { const g = (i / n) * TAU + v, r = 0.52 + rnd() * 0.08; (i % 2 ? b : c).push([Math.cos(g) * r, Math.sin(g) * r, 0.3 + rnd() * 0.08, 0.7 + rnd() * 0.8]); } const haz = (l) => junta(l.map(([x, z, r, h]) => cristal(r, h, 6, x * 0.34, z * 0.34, rnd() * 3).translate(x, 0, z))); return [haz(a), haz(b), haz(c)]; });
   const bloques = many(9, () => { const g = new THREE.Group(); g.visible = false; const f = FORMAS.map((l) => { const q = new THREE.Group(); l.forEach((geo, i) => pon(q, geo, hieloM[(i + 1) % 3], 0.045, "#2b4f8f")); g.add(q); return q; }); g.add(sombra(1.45)); scene.add(g); return { g, f, k: 0, id: "" }; });
   let clave = ""; function hielos(lista) { const k = lista.map((h) => `${h.x},${h.z}`).join("|"); if (k === clave) return; clave = k; bloques.forEach((b, i) => { const h = lista[i]; b.g.visible = Boolean(h); if (!h) return; b.g.position.set(h.x, 0, h.z); b.g.scale.setScalar(h.r * 1.02); b.g.rotation.y = (h.x * 7 + h.z * 3) % 6; b.f.forEach((q, j) => (q.visible = j === h.v)); b.k = 0; b.r = h.r; }); }
+  /** El hielo que queda entre la cámara y tú se hunde tantito para que te veas (null = todos completos). */
+  function despeja(atras, dt) { for (const g of faroles) g.visible = !atras || Math.hypot(g.position.x - atras.pos.x, g.position.z - atras.pos.z) > 3.4; for (const b of bloques) { if (!b.g.visible) continue; const q = atras?.tapa(b.g.position.x, b.g.position.z, b.r + 0.45) ? 0.3 : 1; b.baja = (b.baja ?? 1) + (q - (b.baja ?? 1)) * (1 - Math.exp(-dt * 9)); b.g.scale.y = b.r * 1.02 * b.baja; } }
 
   // ---------- La medicina de Chopper ----------
   const medi = new THREE.Group(); medi.visible = false; scene.add(medi); const frasco = new THREE.Group(); medi.add(frasco);
@@ -175,5 +177,5 @@ export function crearMundo(stage, R) {
   const limpia = () => { for (const q of sprites) q.visible = false; for (const o of ondas) { o.k = 1; o.m.visible = false; } medi.visible = false; for (const b of balas) b.visible = false; };
   /** Todo lo que puede salir, a la vista una vez mientras carga. */
   function llena() { const v = Object.keys(DIBUJOS); while (sprites.length < 110) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, map: DIBUJOS[v[sprites.length % v.length]] })); q.visible = false; sprites.push(q); scene.add(q); } medi.visible = true; for (const b of balas) b.visible = true; }
-  return { DIBUJOS, U, mueve, orilla, hielos, medicina, escena, limpia, llena, dibujo, humo, esquirlas, onda, crearCubo, crearEscarcha, crearDomo, sombra, balas, pon, toon, contorno, /** 0–1 */ luces: (f, s = 0) => { fiesta = f; susto = s; }, queen: V(0, DECK + 0.11, TZ + 0.35), tarima, DECK };
+  return { DIBUJOS, U, mueve, orilla, hielos, despeja, medicina, escena, limpia, llena, dibujo, humo, esquirlas, onda, crearCubo, crearEscarcha, crearDomo, sombra, balas, pon, toon, contorno, /** 0–1 */ luces: (f, s = 0) => { fiesta = f; susto = s; }, queen: V(0, DECK + 0.11, TZ + 0.35), tarima, DECK };
 }

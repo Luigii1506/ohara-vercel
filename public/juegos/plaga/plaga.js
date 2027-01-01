@@ -14,7 +14,7 @@ import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar, volar } from "../motor/golpe.js";
-import { abre, completa } from "../motor/abre.js";
+import { ayudaRaton, crearAtras, enPantalla } from "../motor/atras.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -99,7 +99,7 @@ function arma(level, n) {
 // ---------- Textos ----------
 let said = ""; function say(text, small = "") { const k = text + small; if (k === said) return; said = k; $("say").hidden = !text; $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
 let bigT; function big(text, secs = 1.3, bad = false) { const b = $("big"); b.classList.toggle("medio", eco?.phase === "play" && !/^\d$/.test(text)); clearTimeout(bigT); b.hidden = false; b.textContent = text; b.style.fontSize = ""; if (b.scrollWidth > b.clientWidth) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * b.clientWidth * 0.95) / b.scrollWidth}px`; b.style.setProperty("--t", `${secs}s`); b.classList.toggle("mal", bad); b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); bigT = setTimeout(() => (b.hidden = true), secs * 1000); }
-const box = V(), project = (p) => { box.copy(p).project(camera); return [((box.x + 1) / 2) * innerWidth, ((1 - box.y) / 2) * innerHeight]; };
+const box = V(), project = (p) => enPantalla(camera, box.copy(p));
 function pop(text, at, clase = "", c = null) { if (susto) return; const [x, y] = project(at); if (x < -40 || x > innerWidth + 40 || y < -40 || y > innerHeight + 40) return; const p = el("div", { className: `pop ${clase}`, textContent: text }); $("pops").append(p); const w = p.offsetWidth / 2 + 6; p.style.setProperty("--x", `${Math.min(innerWidth - w, Math.max(w, x))}px`); p.style.setProperty("--y", `${Math.max(techoAlto() + 34, y)}px`); if (c) p.style.setProperty("--c", c); p.addEventListener("animationend", () => p.remove()); while ($("pops").children.length > 14) $("pops").firstChild.remove(); }
 /** Globos de lo que dicen: se piden en cada cuadro con `globo(...)` y el que ya nadie pide se quita. */
 const globos = new Map(); let pedidos = []; const globo = (key, text, at, clase = "") => pedidos.push({ key: key + text, text, at: at.clone(), clase });
@@ -191,7 +191,7 @@ function manda(t, g) { const m = { q: ++qn, t: Math.round(t), d: rumboD, ...(g ?
 /** En cada cuadro: manda lo que cambió. */
 function juega(v, t) {
   const p = propio() >= 0 ? v?.players[me()] : null; if (!p || v.phase !== "play" || paused() || real() < v.wait || t >= v.until || !esta(p) || ended) { pegaYa = 0; return; } const ms = performance.now();
-  if (pegaYa) { if (REGLAS.puede(p, t) && t >= v.at + (p.malo ? REGLAS.VENTAJA : 0)) { pegaYa = 0; return manda(t, true); } if (ms - pegaYa > 260) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda(t, false);
+  if (pegaYa) { if (REGLAS.puede(p, t) && t >= v.at + (p.malo ? REGLAS.VENTAJA : 0)) { pegaYa = 0; return manda(t, true); } if (ms - pegaYa > 260) pegaYa = 0; } rumbea(); /* la cámara pudo girar */ if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda(t, false);
 }
 const copia = (x) => JSON.parse(JSON.stringify(x));
 /** Mientras espera a los demás: una ronda larga contra los que juegan solos (uno trae la plaga). Se vuelve a armar cuando todos caen. */
@@ -202,18 +202,20 @@ function practica() {
 function practican(t) { const v = eco; let hubo = false; if (!v || v.phase !== "play") return false; bots.forEach((b, i) => { const d = b?.(v, t); if (d) hubo = REGLAS.move(ensayo, i, { q: ensayo.players[i].q + 1, t, d: d.d, ...(d.g ? { g: 1 } : {}) }, t) || hubo; }); return hubo; }
 let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), deDedo = new Set();
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
-function controles() { const va = propio() >= 0 && !ended && u === null; $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> empujar", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> push"); if (va && !palo.puesta) palo.reposo(); }
+function controles() { const va = propio() >= 0 && !ended && u === null; $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> empujar", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> push") + ayudaRaton(T, "empuja", "pushes"); if (va && !palo.puesta) palo.reposo(); }
 /** Hacia dónde apunta el dedo o las teclas. */
 function rumbea() {
-  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : REGLAS.rumbo(palo.dx, palo.dy); return; }
-  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? REGLAS.rumbo(x, y) : -1;
+  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : REGLAS.rumbo(...atras.mundo(palo.dx, palo.dy)); return; }
+  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? REGLAS.rumbo(...atras.mundo(x, y)) : -1;
 }
 const golpea = (on) => { $("pega").classList.toggle("on", on); if (on) pegaYa = performance.now(); };
+/** La tuya va atrás y arriba de ti (motor/atras.js): quien viene a tu espalda no se ve, solo se siente (la escarcha de ese lado y tu corazón). */
+const atras = crearAtras({ camera, sirve: () => me() >= 0 && !ended && !$("pad").hidden, golpe: (on) => golpea(on) });
 /** Ya no hay dedos en la pantalla: el botón no puede seguir apretado. */
-function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); }
+function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); atras.sinDedos(); }
 addEventListener("pointerdown", (e) => {
-  if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
-  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
+  if (atras.atrapado()) return; if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
+  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return void (atras.abajo(e) || palo.abajo(e)); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
 }, { passive: false });
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (deDedo.delete(e.pointerId)) golpea(false); });
 const GOLPE = new Set(["Space", "KeyJ", "Enter", "KeyE"]);
@@ -331,6 +333,7 @@ const frioE = $("frio").style; let frioK = ""; function frio(k, dx = 0, dy = 0) 
 function asusta(v, t, ms, dt) {
   const i = propio(), p = v?.players[i]; let k = 0, dx = 0, dy = 0, fondo = 0; if (p && v.phase === "play" && u === null && !ended && !paused() && esta(p)) {
     if (!p.malo) { const o = guys[i].root.position; let best = 9; v.players.forEach((q, j) => { if (j === i || !q.malo || !esta(q) || !q.in) return; const a = guys[j].root.position, l = Math.hypot(a.x - o.x, a.z - o.z); if (l < best) { best = l; dx = (a.x - o.x) / (l || 1); dy = (a.z - o.z) / (l || 1); } }); k = clamp((5 - best) / 3.6); } else fondo = 0.3; }
+  if (atras.lista) { const c = Math.cos(atras.yaw), q = Math.sin(atras.yaw); [dx, dy] = [c * dy - q * dx, -c * dx - q * dy]; } // de qué lado de TU pantalla: abajo = a tu espalda
   if (susto) k = 1; miedo += (k - miedo) * Math.min(1, dt * (k > miedo ? 6 : 3)); const q = Math.min(1, dt * 5); fx += (dx - fx) * q; fy += (dy - fy) * q; frio(Math.max(miedo * 0.95, fondo), susto ? 0 : fx, susto ? 0 : fy); if (v && !ended) { mundo.luces(paused() ? 0.6 : 1 - miedo * 0.75, miedo * 0.85); if (!paused() && v.phase === "play") audio.volumen(mix(0.3, 0.03, miedo)); }
   if (miedo > 0.12 && !susto && ms > late) { late = ms + mix(1000, 380, miedo); audio.efecto("latido", 0.35 + miedo * 0.65); if (miedo > 0.75) navigator.vibrate?.(18); } if (susto && ms - susto.a > SUSTO) { susto = null; corte(); view = null; } document.body.classList.toggle("susto", Boolean(susto));
 }
@@ -345,7 +348,8 @@ function toma(v, t) {
   if (me() < 0 || !esta(v.players[me()])) { // a todos
     let x0 = 99, x1 = -99, z0 = 99, z1 = -99; guys.forEach((g, i) => { if (!esta(v.players[i])) return; const q = g.root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }); if (x0 > x1) return toda; return { x: (x0 + x1) / 2, y: 0.8, z: (z0 + z1) / 2, w: Math.max(9, x1 - x0 + 3.4), h: Math.max(6.5, (z1 - z0) * 0.8 + 4), tilt: 0.93, dist: 30, e: 2.2 };
   }
-  const p = guys[me()].root.position, q = v.players[me()], h = q.d >= 0 && v.phase === "play" ? hacia(q.d) : { x: 0, z: 0 }; return abre({ x: p.x * 0.95 + h.x * 0.8, y: 0.6, z: p.z * 0.96 + h.z * 0.8 + 0.1, w: mix(8.8, 15, k), h: mix(7, innerHeight > 560 ? 9.2 : 7.8, k), tilt: mix(0.94, 0.86, k), dist: 24, e: 6 }, completa({ r: pista + 0.5 }), tactil);
+  const p = guys[me()].root.position, q = v.players[me()], h = q.d >= 0 && v.phase === "play" ? hacia(q.d) : null, alta = innerHeight > innerWidth, tel = innerHeight < 480;
+  return { atras: { x: p.x, y: 0, z: p.z, nace: Math.hypot(p.x, p.z) > 0.5 ? Math.atan2(-p.z, -p.x) : -PI / 2, corre: h ? Math.atan2(h.z, h.x) : null, L: alta ? 7.4 : tel ? 5.8 : 6.8, inclina: alta ? 0.5 : 0.44, mira: 0.16, fov: alta ? 64 : 56 } };
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {
@@ -362,7 +366,8 @@ function frameCamera(dt, v, t) {
     camera.position.set(o.x - d.x * 0.25 + Math.sin(ms / 23) * s, 0.98 + Math.sin(ms / 31) * s, o.z - d.z * 0.25); camera.lookAt(o.x + d.x, 1.0, o.z + d.z); camera.rotateZ(Math.sin(ms / 90) * 0.05 * (1 - e)); camera.updateMatrixWorld(); for (const g of tags) g.hidden = true; pintaGlobos(); return;
   } if (camera.near < 0.5) camera.near = 0.5;
   const free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 10 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 10 : !$("pad").hidden ? 118 : 24, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
-  const goal = { yaw: 0, ...free, ...toma(v, t) }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
+  const g = toma(v, t); if (g.atras && u === null) { shake = Math.max(0, shake - dt * 3); stage.mide(); atras.pon(dt, { ...g.atras, tiembla: shake * shake * 0.12 }); mundo.despeja(atras, dt); view = null; etiquetas(v, W, H); return pintaGlobos(); } atras.fuera(); mundo.despeja(null, dt); if (ended || MIRA) atras.suelta();
+  const goal = { yaw: 0, ...free, ...g }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.15, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
   camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W, H); pintaGlobos();
 }
@@ -381,10 +386,10 @@ function etiquetas(v, W, H) {
 }
 /** El mapa: la pista completa; los infectados, azules y con cuernos. */
 function mapa(v, t, ms) {
-  const m0 = $("mapa"), on = v && !ended && u === null && !sacri.activo() && me() >= 0 && v.phase === "play" && !ensayo && !susto; m0.hidden = !on; if (!on || ms < mapaAt) return; mapaAt = ms + 70; const x = m0.getContext("2d"), S = m0.width, m = S / 2, k = (m - 14) / v.r; x.clearRect(0, 0, S, S);
+  const m0 = $("mapa"), on = v && !ended && u === null && !sacri.activo() && me() >= 0 && v.phase === "play" && !ensayo && !susto; m0.hidden = !on; if (!on || ms < mapaAt) return; mapaAt = ms + 70; m0.style.transform = atras.lista ? `rotate(${-PI / 2 - atras.yaw}rad)` : ""; const sano = !v.players[me()]?.malo, x = m0.getContext("2d"), S = m0.width, m = S / 2, k = (m - 14) / v.r; x.clearRect(0, 0, S, S);
   const disco = (q, r, f, s, w = 5) => { x.beginPath(); x.arc(m + q.x * k, m + q.z * k, r, 0, 7); x.fillStyle = f; x.fill(); if (s) { x.lineWidth = w; x.strokeStyle = s; x.stroke(); } }; disco({ x: 0, z: 0 }, m - 8, "#a9dcff", "#160d1a", 7); disco({ x: 0, z: 0 }, REGLAS.radio(v, t) * k, "#d9a878"); for (const h of v.hielos) disco(h, h.r * k, "#e4f7ff", "#5b9bd8", 4);
   if (v.med && t >= v.med.cae) disco(v.med, Math.floor(ms / 220) % 2 ? 15 : 11, "#ff7fae", "#ffffff", 5);
-  guys.forEach((g, i) => { if (!esta(v.players[i]) || i === me()) return; const q = g.root.position, a = m + q.x * k, b = m + q.z * k; if (g.hielo) { x.fillStyle = "#1f6fe0"; x.strokeStyle = "#ffffff"; x.lineWidth = 5; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(a + s * 4, b - 10); x.lineTo(a + s * 18, b - 26); x.lineTo(a + s * 15, b - 3); x.closePath(); x.stroke(); x.fill(); } disco(q, 14, "#1f6fe0", "#ffffff", 5); } else disco(q, 12, color(i), "#ffffff", 4); }); if (esta(v.players[me()])) disco(guys[me()].root.position, 16, color(me()), "#160d1a", 8);
+  guys.forEach((g, i) => { if (!esta(v.players[i]) || i === me() || (sano && g.hielo)) return; /* a los contagiados no los ves ahí: el miedo es no saber quién viene atrás */ const q = g.root.position, a = m + q.x * k, b = m + q.z * k; if (g.hielo) { x.fillStyle = "#1f6fe0"; x.strokeStyle = "#ffffff"; x.lineWidth = 5; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(a + s * 4, b - 10); x.lineTo(a + s * 18, b - 26); x.lineTo(a + s * 15, b - 3); x.closePath(); x.stroke(); x.fill(); } disco(q, 14, "#1f6fe0", "#ffffff", 5); } else disco(q, 12, color(i), "#ffffff", 4); }); if (esta(v.players[me()])) disco(guys[me()].root.position, 16, color(me()), "#160d1a", 8);
 }
 
 // ---------- Lo que se lee ----------

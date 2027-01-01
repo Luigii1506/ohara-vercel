@@ -1716,8 +1716,10 @@ una jugada de muestra (da una vuelta y se llena; un rodillazo y donde cae queda 
 
 Mesa de **4 a 8** en vivo (dueño 2026-12-28: «pudiera ser que quepan hasta 8 personas para hacerlo más divertido?»; «ok, sabiendo todo, impleméntalo»). Es el primer juego de más de 4. En el concierto de
 **Ohara chan de Queen** en Onigashima, uno trae la plaga y contagia a quien toca; quien cae también persigue. Los sanos llevan sombrero de paja de su color; los infectados, cuernos de hielo, todos azules
-(se distinguen por la FORMA, no solo por el color). Entrada de 13.6 s con jugada de muestra. Cámara desde arriba, NO en primera persona (no se vería a quién empujar).
+(se distinguen por la FORMA, no solo por el color). Entrada de 13.6 s con jugada de muestra.
 
+- **La cámara va atrás de ti** (dueño 2027-01-01: «no ver quién viene atrás da mucho más miedo»; `motor/atras.js`, igual que La carta y Kizaru): se gira deslizando del lado derecho o con el ratón. A quien viene a tu espalda no lo
+  ves: se congela tu pantalla de ESE lado (abajo = atrás) y te late el corazón. El mapita gira contigo y a los sanos NO les enseña a los contagiados. El hielo que te tape se hunde (`mundo.despeja`). OBS, quien mira y el inicio de cada ronda: desde arriba.
 - **Palanca y un solo botón**: sano = **Empujar** (manda a otro hacia los infectados), infectado = **Lanzarte** (salto; si falla, se resbala). Contagiar es solo tocar.
 - **Siempre 4 rondas de 35 s** (~3 min) y a TODOS les toca empezar infectados una vez (`reparte`: 4 → 1,1,1,1 · 6 → 2,2,1,1 · 8 → 2,2,2,2), para que sea parejo.
 - **Puntos**: +1 a cada sano cada vez que alguien cae, +2 a quien contagia. El marcador de la pantalla ES el resultado. Empate en primer lugar = los demás los persiguen y gana el último sano (30 s; si

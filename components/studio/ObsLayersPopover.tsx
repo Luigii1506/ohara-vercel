@@ -27,8 +27,8 @@ import {
 import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioButton, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
-import type { LiveOverlayCard } from "@/lib/live-overlay/types";
-import { fichasSide } from "@/lib/live-overlay/queueLanes";
+import type { LiveOverlayCard, LiveOverlayQueueOther } from "@/lib/live-overlay/types";
+import { placeLanes, type LanePlace } from "@/lib/live-overlay/queueLanes";
 import { OVERLAY_PRICE_LABEL, type OverlayPriceSource } from "@/lib/live-overlay/price";
 import type { Act, QueueInfo } from "@/components/live-stream/OrdersPanel";
 import type { Poll } from "@/components/live-stream/PollsPanel";
@@ -36,7 +36,7 @@ import type { Poll } from "@/components/live-stream/PollsPanel";
 /**
  * Controlador único de TODO lo que afecta el OBS en /studio/en-vivo:
  *   - Carta en pantalla + qué precio sale (Market / Median)
- *   - Fila de compras y fila de fichas (Oculta / Mini / Lista / Avatares / Carrusel + lado + Tablero completo), cada una con lo suyo
+ *   - Fila de compras, fila de fichas y top de sobres (Oculta / Mini / Lista / Avatares / Carrusel + lado + Tablero completo), cada una con lo suyo
  *   - Contadores (ON / OFF)
  *   - Giveaway de fichas, mientras está abierto
  *   - Encuesta activa (ON / OFF + Arriba / Abajo)
@@ -55,12 +55,12 @@ const QUEUE_VIEWS = [
 
 type QueueView = NonNullable<QueueInfo["view"]>;
 
-/** Una fila del stream (compras o fichas): cómo se ve, de qué lado y toda la fila. */
+/** Una fila del stream (compras, fichas o top de sobres): cómo se ve, de qué lado y toda la fila. */
 function QueueRow({
   icon: Icon,
   label,
   view,
-  side,
+  place,
   strip,
   flip,
   boardOn,
@@ -73,22 +73,22 @@ function QueueRow({
   icon: typeof Hash;
   label: string;
   view: QueueView;
-  /** Donde se ve ESTA fila. */
-  side: "left" | "right";
+  /** Cómo y de qué lado sale ESTA fila (la que no cabe en columna sale como mini). */
+  place: LanePlace;
   strip: "top" | "bottom";
-  /** Lo que se pide para cambiarla de lado (las dos comparten el lugar: al mover una, la otra se acomoda). */
+  /** Lo que se pide para cambiarla de lado (todas comparten el lugar: al mover una, las demás se acomodan). */
   flip: { side: "left" | "right"; strip: "top" | "bottom" };
   boardOn: boolean;
   empty: boolean;
   busy: boolean;
   disabled: boolean;
-  of?: "fichas";
+  of?: LiveOverlayQueueOther;
   act: Act;
 }) {
   const position =
-    view === "mini"
+    place.view === "mini"
       ? { icon: strip === "top" ? PanelTop : PanelBottom, label: strip === "top" ? "Arriba" : "Abajo", other: flip.strip }
-      : { icon: side === "right" ? PanelRight : PanelLeft, label: side === "right" ? "Derecha" : "Izquierda", other: flip.side };
+      : { icon: place.side === "right" ? PanelRight : PanelLeft, label: place.side === "right" ? "Derecha" : "Izquierda", other: flip.side };
   const tag = of ? `queue-${of}` : "queue";
   return (
     <div className="flex flex-col gap-2 py-2.5">
@@ -117,7 +117,7 @@ function QueueRow({
             size="xs"
             disabled={busy || (empty && !boardOn)}
             onClick={() => act({ action: "queue_board", show: !boardOn, of }, `${tag}-board`)}
-            title={of ? "Mostrar en pantalla a todos los que tienen fichas" : "Mostrar toda la fila en pantalla"}
+            title={of === "fichas" ? "Mostrar en pantalla a todos los que tienen fichas" : of ? "Mostrar en pantalla a todos, del que lleva más al que lleva menos" : "Mostrar toda la fila en pantalla"}
           >
             <ListOrdered className="h-3 w-3" /> Toda
           </StudioButton>
@@ -264,15 +264,18 @@ export default function ObsLayersPopover({
   const [open, setOpen] = useState(false);
   const queueView = queue?.view ?? "off";
   const fichasView = queue?.fichas?.view ?? "off";
+  const sobresView = queue?.sobres?.view ?? "off";
   const isOn = (until?: string | null) => Boolean(until && Date.parse(until) > Date.now());
   const boardOn = isOn(queue?.boardUntil);
   const fichasBoardOn = isOn(queue?.fichas?.boardUntil);
+  const sobresBoardOn = isOn(queue?.sobres?.boardUntil);
   const pollOnScreen = Boolean(focusPoll?.showOnOverlay);
 
   const activeCount =
     (liveCard ? 1 : 0) +
     (queueView !== "off" || boardOn ? 1 : 0) +
     (fichasView !== "off" || fichasBoardOn ? 1 : 0) +
+    (sobresView !== "off" || sobresBoardOn ? 1 : 0) +
     (countersEnabled && countersCount > 0 ? 1 : 0) +
     (pollOnScreen ? 1 : 0) +
     (duelActive ? 1 : 0) +
@@ -287,6 +290,7 @@ export default function ObsLayersPopover({
 
   const side = queue?.side ?? "right";
   const strip = queue?.strip ?? "top";
+  const places = placeLanes(side, { purchases: queueView, fichas: fichasView, sobres: sobresView });
   const flip = { side: side === "right" ? ("left" as const) : ("right" as const), strip: strip === "top" ? ("bottom" as const) : ("top" as const) };
   const queueBusy = Boolean(streamBusy?.startsWith("queue"));
 
@@ -373,13 +377,13 @@ export default function ObsLayersPopover({
             />
           </div>
 
-          {/* 2. Fila de compras y fila de fichas: cada una se prende aparte y nunca se enciman (lib/live-overlay/queueLanes.ts) */}
+          {/* 2. Fila de compras, fila de fichas y top de sobres: cada una se prende aparte y nunca se enciman (lib/live-overlay/queueLanes.ts) */}
           {queue && streamAct ? (
             <QueueRow
               icon={Package}
               label="Fila de compras"
               view={queueView}
-              side={side}
+              place={places.purchases}
               strip={strip}
               flip={flip}
               boardOn={boardOn}
@@ -394,7 +398,7 @@ export default function ObsLayersPopover({
               icon={Ticket}
               label="Fila de fichas"
               view={fichasView}
-              side={fichasSide(side, queueView, fichasView)}
+              place={places.fichas}
               strip={strip}
               flip={flip}
               boardOn={fichasBoardOn}
@@ -402,6 +406,22 @@ export default function ObsLayersPopover({
               busy={queueBusy}
               disabled={false}
               of="fichas"
+              act={streamAct}
+            />
+          ) : null}
+          {queue?.sobres && streamAct ? (
+            <QueueRow
+              icon={Trophy}
+              label="Top de sobres"
+              view={sobresView}
+              place={places.sobres}
+              strip={strip}
+              flip={flip}
+              boardOn={sobresBoardOn}
+              empty={false}
+              busy={queueBusy}
+              disabled={false}
+              of="sobres"
               act={streamAct}
             />
           ) : null}

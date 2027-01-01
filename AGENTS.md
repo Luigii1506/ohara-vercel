@@ -2632,6 +2632,11 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
     de fichas sale como Mini. `side` y `strip` son los mismos para las dos: mover una mueve la otra. Depende de las vistas elegidas, no de si una se vació: nada brinca.
   - Vive en `orderQueue.fichas` del estado; las piezas de `scenes/OrderQueue.tsx` reciben un `look`. Si la Sala falla, la de compras sigue. `tellLine` avisa al overlay en
     cuanto cambia una ficha.
+- **Top de sobres en el stream** (dueño 2027-01-01: «una misma fila, pero en orden la gente que tiene más sobres, de mayor a menor… un solo avatar con el número de sobres»; «En OBS» → Top de
+  sobres, `of: "sobres"`): la tercera fila, con las mismas vistas, «Toda» e interruptor, en azul. Un renglón por persona (`loadTopPacks` en `orderQueue.ts`; cuentas unidas en Clientes suman juntas) con
+  los sobres que compró en ESTE live, también los ya despachados; no cuentan las canceladas, reembolsadas ni rechazadas. Empate = quien llegó antes a ese número.
+  - Cuántos sobres trae una compra: `lib/live-stream/topPacks.ts` (puro): «(3 Sobres)» = 3, «Caja con 24 Sobres» = 24; fichas, envío, CrediOhara y Mystery = 0.
+  - Dice «Top sobres» y no cuánta gente hay (parecería cuántos sobres son). Lugar: `placeLanes` de `queueLanes.ts` acomoda las tres: caben dos columnas, la tercera sale como Mini.
 - **Etiquetas Zebra de la fila** (dueño 2026-12-23: Zebra ZD421, papel 2 × 1 in; `lib/live-stream/orderLabel.ts` puro +
   `orderLabelsServer.ts` + `POST /api/admin/live-stream/labels` + `components/live-stream/labels/`): @usuario grande, nombre
   CORTO «Juan P.» (dueño 2026-12-24: nombre + inicial del apellido, nunca completo; `shortLabelName` salta «de/la/del» y

@@ -35,7 +35,7 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
  *     mesa_teams { ref, back } (El corte de Sanji: otra forma de armar las parejas)
  *     mesa_boss { ref, customerId, instead, fixed } (los de uno contra todos: quién va contra todos los demás; `instead` y `fixed` = al deshacer con dos Kizarus)
- *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
+ *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on, old }
  *     quick { game, size, level, own, free, people, prizes, boss, me, corro, key } (juego rápido; `boss` = quién es el jefe, o la lista con dos Kizarus, `me` = el dueño también juega, `corro` = contra el jefe, `key` = la llave de su teléfono)
  *     quick_me { ref, on, corro, boss, size, key } (el dueño se mete, se cambia de lado o se sale de cualquier mesa que espera o que sigue) | sala_me { on, key } (el dueño juega en todas las mesas) | me { key } → con quién juega el dueño | tiebreak { game, people }
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
@@ -108,7 +108,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   mesa_first: (body) => mesaFirst(body.id),
   put: (body) => putIn(body.ref, body.customerId, { from: body.from, instead: body.instead, loose: body.loose }),
   out: (body) => takeOut(body.ref, body.customerId, body.back === true),
-  rest: (body) => restPerson(body.customerId, body.on === true),
+  rest: (body) => restPerson(body.customerId, body.on === true, body.old === true),
   quick: async (body) => quickGame(body, body.me === true ? await meFor(body) : null),
   quick_me: async (body) => hostIn(body.ref, body.on === true ? await meFor(body) : null, { corre: body.corro === true, boss: Number(body.boss) || undefined, size: Number(body.size) || undefined }),
   sala_me: async (body) => hostAlways(body.on === true ? await meFor(body) : null),

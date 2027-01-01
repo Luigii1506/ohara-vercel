@@ -7,7 +7,8 @@ import { dropGiven, giveByHand, goodFicha, issueFichas, takeByHand, voidCancelle
 import { hostKey, openGuests } from "@/lib/chests/guests";
 import { putSala, salaOnAir, showNotice, syncOffer } from "@/lib/chests/notice";
 import { camOf, chestsOnAir, syncObs } from "@/lib/chests/obs";
-import { liveNow } from "@/lib/chests/onair";
+import { liveNow, nightNow } from "@/lib/chests/onair";
+import { eyesOf, isFresh, readyOf, touchEye, type Night } from "@/lib/chests/night";
 import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, nextLap, pin, readSala, setMesa, unpin, withMe, withoutMe, type Hand, type MesaChange, type PlanMesa, type Sala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
@@ -39,6 +40,8 @@ import { getVipMatcher } from "@/lib/live-stream/vips";
  *     vuelve en su orden.
  *   · La mesa que se está llenando es una `GameTable` WAITING (sale de la lista del dueño, lib/chests/plan.ts); las que siguen solo se calculan.
  *   · La sala privada de un admin (lib/chests/invita.ts) no pasa por aquí: solo se cuela en `mySala`, para que el invitado entre.
+ *   · Las fichas de otros lives están en espera solas (dueño 2027-01-01, lib/chests/night.ts): la fila es de quien compró en este, y cada renglón cuenta solo esas. El
+ *     dueño abre el ojo si quiere usarlas.
  *   · Se juega UNA a la vez, para el stream. Juego rápido: una mesa fuera de la lista que entra antes que todas y no mueve a las demás. El dueño también
  *     puede jugar (dueño 2026-12-29): su lugar lleva `host`, no gasta ficha, no da Berries ni se lleva premio, y entra al tocar «Empezar» en Studio.
  *
@@ -57,20 +60,25 @@ export type Turn = {
   played: number;
   /** Está adentro de la sala. "away" = se salió hace un momento. */
   here: "here" | "away" | null;
-  /** Compró en este live. */
+  /** Tiene fichas de este live (compradas, o que le diste). */
   today: boolean;
-  /** Sus fichas están en espera: las conserva, no sale en el stream y solo juega si el dueño lo pone. */
+  /** Cuántas de sus fichas están en espera: las de otros lives, o todas si el dueño cerró su ojo. Las conserva. */
+  held: number;
+  /** Todas están en espera: no sale en el stream y solo juega si el dueño lo pone. */
   rest: boolean;
+  /** El ojo lo cerró el dueño. */
+  shut: boolean;
 };
 export type Person = Pick<Turn, "customerId" | "name" | "avatarUrl">;
 
-type Line = Omit<Turn, "rest"> & { at: number; free: number[]; /** Apartada en la mesa que se llena sola. */ seated: number | null; busy: number };
+type Line = Turn & { at: number; free: number[]; /** Apartada en la mesa que se llena sola. */ seated: number | null; busy: number };
 
 /** La fila de juegos. `current` = la mesa que se llena sola: lo apartado ahí cuenta como suyo. */
-async function salaLine(liveId: string | null, current: GameTable | null, presence: Presence | null): Promise<Line[]> {
+async function salaLine({ liveId, night, sala, current, presence }: { liveId: string | null; night: Night; sala: Sala; current: GameTable | null; presence: Presence | null }): Promise<Line[]> {
   const mine: Prisma.ChestPlayWhereInput = { ...goodFicha(), OR: [{ tableId: null }, ...(current ? [{ tableId: current.id }] : [])] };
-  const plays = await prisma.chestPlay.findMany({ where: mine, orderBy: { id: "asc" }, select: { id: true, customerId: true, orderId: true, tableId: true, createdAt: true } });
+  const plays = await prisma.chestPlay.findMany({ where: mine, orderBy: { id: "asc" }, select: { id: true, customerId: true, orderId: true, liveId: true, tableId: true, createdAt: true } });
   if (!plays.length) return [];
+  const eyes = eyesOf(sala, night);
   const ids = Array.from(new Set(plays.map((p) => p.customerId)));
   const [customers, orders, used, isVip, rankOf] = await Promise.all([
     prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } } }),
@@ -86,14 +94,18 @@ async function salaLine(liveId: string | null, current: GameTable | null, presen
   const orderOf = new Map(orders.map((o) => [o.id, o]));
   return customers
     .map((c): Line => {
-      const own = plays.filter((p) => p.customerId === c.id);
+      // De qué live es lo dice su compra: al empezar una partida la ficha toma el live en que se juega.
+      const own = plays.filter((p) => p.customerId === c.id).map((p) => ({ ...p, liveId: orderOf.get(p.orderId ?? 0)?.liveId ?? p.liveId }));
+      // Las que puede usar la fila van primero: al jugar se gastan antes que las que están en espera.
+      const ready = readyOf(own, c.id, eyes, night);
+      const inOrder = [...ready, ...own.filter((p) => !ready.includes(p))];
       const bought = own.flatMap((p) => orderOf.get(p.orderId ?? 0) ?? []);
       const buyers = bought.length ? bought : c.identities.filter((i) => i.key.startsWith("ps:")).map((i) => ({ userId: i.key.startsWith("ps:name:") ? null : i.key.slice(3), username: i.label }));
       const ranks = buyers.map(rankOf);
       const rank = { vip: buyers.some(isVip), rank: ranks.includes("king") ? ("king" as const) : ranks.includes("yonko") ? ("yonko" as const) : null };
       // Donde el dueño lo acomodó hoy en la fila de compras manda; si no, su primera compra.
       const manual = bought.flatMap((o) => (o.liveId === liveId && o.queueKey !== null ? [o.queueKey] : []));
-      const at = manual.length ? Math.min(...manual) : Math.min(...own.map((p) => autoQueueKey({ ...rank, createdAt: orderOf.get(p.orderId ?? 0)?.createdAt ?? p.createdAt })));
+      const at = manual.length ? Math.min(...manual) : Math.min(...(ready.length ? ready : own).map((p) => autoQueueKey({ ...rank, createdAt: orderOf.get(p.orderId ?? 0)?.createdAt ?? p.createdAt })));
       const spent = used.filter((p) => p.customerId === c.id);
       return {
         customerId: c.id,
@@ -103,9 +115,12 @@ async function salaLine(liveId: string | null, current: GameTable | null, presen
         level: queueLevel(rank),
         played: spent.filter((p) => p.status !== "READY").length,
         here: presence?.here.has(c.id) ? "here" : presence?.away.has(c.id) ? "away" : null,
-        today: bought.some((o) => o.liveId === liveId) || own.some((p) => !p.orderId),
+        today: own.some((p) => isFresh(p, night)),
+        held: own.length - ready.length,
+        rest: !ready.length,
+        shut: eyes.rest.includes(c.id),
         at,
-        free: own.filter((p) => p.tableId === null).map((p) => p.id),
+        free: inOrder.filter((p) => p.tableId === null).map((p) => p.id),
         seated: own.find((p) => p.tableId !== null)?.id ?? null,
         busy: spent.length,
       };
@@ -113,12 +128,15 @@ async function salaLine(liveId: string | null, current: GameTable | null, presen
     .sort((a, b) => a.busy - b.busy || a.at - b.at || a.customerId - b.customerId);
 }
 
+/** Cuántas de sus fichas están en la fila. */
+const inLine = (t: Pick<Turn, "fichas" | "held">) => t.fichas - t.held;
+
 const FILA = { status: "WAITING", test: false, mode: "fila" };
 
 /** La fila de juegos como se ve en el stream: la misma y en el mismo orden que en Studio, sin quien está en espera. */
-export async function fichaLine(): Promise<Omit<Turn, "rest">[]> {
+export async function fichaLine(): Promise<Turn[]> {
   const [sala, liveId, current] = await Promise.all([readSala(), liveNow(), prisma.gameTable.findFirst({ where: FILA, orderBy: { id: "asc" } })]);
-  return (await salaLine(liveId, current, null)).filter((t) => !sala.rest.includes(t.customerId));
+  return (await salaLine({ sala, liveId, night: await nightNow(liveId), current, presence: null })).filter((t) => !t.rest).map((t) => ({ ...t, fichas: inLine(t) }));
 }
 
 async function compute() {
@@ -132,15 +150,16 @@ async function compute() {
     optionsNow(),
   ]);
   const current = open.find((t) => t.status === "WAITING" && t.mode === "fila") ?? null;
-  const [line, before] = await Promise.all([salaLine(liveId, current, presence), prisma.gameTable.count({ where: { ...STREAM_TABLES, liveId, status: { in: ["PLAYING", "DONE"] }, startedAt: { not: null } } })]);
+  const night = await nightNow(liveId);
+  const [line, before] = await Promise.all([salaLine({ sala, liveId, night, current, presence }), prisma.gameTable.count({ where: { ...STREAM_TABLES, liveId, status: { in: ["PLAYING", "DONE"] }, startedAt: { not: null } } })]);
   // Una vez por ficha: la segunda vuelta de alguien va detrás de la primera de todos.
   const turns = line
-    .filter((t) => t.here && !sala.rest.includes(t.customerId))
-    .flatMap((t) => Array.from({ length: t.fichas }, (_, n) => ({ id: t.customerId, round: t.busy + n, at: t.at })))
+    .filter((t) => t.here)
+    .flatMap((t) => Array.from({ length: inLine(t) }, (_, n) => ({ id: t.customerId, round: t.busy + n, at: t.at })))
     .sort((a, b) => a.round - b.round || a.at - b.at || a.id - b.id)
     .map((t) => t.id);
   const seats = current ? readSeats(current.seats) : [];
-  return { sala, liveId, open, guests, current, seats, presence, line, turns, before, options };
+  return { sala, liveId, night, open, guests, current, seats, presence, line, turns, before, options };
 }
 type Now = Awaited<ReturnType<typeof compute>>;
 
@@ -166,9 +185,9 @@ function places(now: Now, change: { fixed?: number[]; out?: number[] } = {}) {
   const own = current ? ownOf(current) : {};
   const seats = now.seats.filter((s) => !s.host);
   const fixed = notMe({ own }, change.fixed ?? seats.filter((s) => s.fixed).map((s) => s.customerId!));
-  // En espera solo cuenta donde él lo puso a mano.
+  // Las que están en espera solo cuentan donde él lo puso a mano.
   const placed = [fixed, ...sala.mesas.map((m) => m.fixed)];
-  const owned = line.flatMap((t) => Array.from({ length: sala.rest.includes(t.customerId) ? Math.min(t.fichas, placed.filter((ids) => ids.includes(t.customerId)).length) : t.fichas }, () => t.customerId));
+  const owned = line.flatMap((t) => Array.from({ length: Math.min(t.fichas, Math.max(inLine(t), placed.filter((ids) => ids.includes(t.customerId)).length)) }, () => t.customerId));
   const first = current ? [{ size: lineSize({ size: current.size, own }), now: lineNow(current, now.seats), fixed, out: alsoMe({ own }, change.out ?? current.skipped), solo: own.manual }] : [];
   const all = repartir([...first, ...sala.mesas.map((m) => ({ size: lineSize(m), fixed: notMe(m, m.fixed), out: alsoMe(m, m.out), solo: m.own.manual }))], turns, owned);
   return { current: current ? all[0] : [], next: current ? all.slice(1) : all };
@@ -276,6 +295,7 @@ const ignore = (what: string) => (error: unknown) => {
 /** Pone la sala al día: la mesa que toca, su gente, los teléfonos y OBS. Nunca lanza: los juegos no pueden tumbar el live. */
 export async function syncSala() {
   try {
+    await newNight();
     const fixed = await takeNext();
     await fill(await compute(), fixed.length ? { fixed } : {}).catch(ignore("acomodar"));
     await forgetSpent().catch(ignore("fichas gastadas"));
@@ -283,6 +303,11 @@ export async function syncSala() {
   } catch (error) {
     ignore("sala")(error);
   }
+}
+/** Empezó otro live: los ojos que tocó en el anterior ya no cuentan (lo de otros lives está en espera solo). */
+async function newNight() {
+  const [sala, night] = [await readSala(), await nightNow(await liveNow())];
+  if (sala.night !== night.key) await changeSala((s) => ({ ...s, ...eyesOf(s, night) }));
 }
 /** Quien ya no tiene fichas se olvida, puesto a mano en una de las que siguen o en espera: si consigue otra, vuelve en su orden. */
 async function forgetSpent() {
@@ -298,7 +323,7 @@ async function tell() {
   const now = await compute();
   shared = { at: Date.now(), value: Promise.resolve(now) };
   const all = places(now);
-  const what = [now.sala.open, now.before, [...now.open, ...now.guests].map((t) => [t.id, t.status, t.seats]), now.sala.mesas.map((m, i) => [m.game, all.next[i]]), now.line.map((t) => [t.customerId, t.fichas]), now.sala.rest];
+  const what = [now.sala.open, now.before, [...now.open, ...now.guests].map((t) => [t.id, t.status, t.seats]), now.sala.mesas.map((m, i) => [m.game, all.next[i]]), now.line.map((t) => [t.customerId, t.fichas, t.held])];
   await Promise.all([
     pingLobby(createHash("sha1").update(JSON.stringify(what)).digest("base64url")),
     onStream(now),
@@ -315,8 +340,8 @@ async function onStream(now: Now) {
 }
 let told = "";
 /** Si la fila de fichas está en el stream y cambió, que se vea luego luego (sin esto, hasta 15 s después). */
-async function tellLine({ line, sala }: Now) {
-  const next = JSON.stringify(line.filter((t) => !sala.rest.includes(t.customerId)).map((t) => [t.customerId, t.name, t.fichas]));
+async function tellLine({ line }: Now) {
+  const next = JSON.stringify(line.filter((t) => !t.rest).map((t) => [t.customerId, t.name, inLine(t)]));
   if (next === told) return;
   told = next;
   const overlay = getLiveOverlayToken();
@@ -329,11 +354,11 @@ const ROOM_NAMES = 24;
 function roomOf(now: Now): RoomOnStream | null {
   const [table] = waitingOf(now);
   if (!table) return null;
-  const { line, presence, sala } = now;
+  const { line, presence } = now;
   const seats = readSeats(table.seats);
   const here = (id: number | null) => (id !== null && presence?.here.has(id) ? ("here" as const) : id !== null && presence?.away.has(id) ? ("away" as const) : null);
   const busy = new Set([...seats, ...now.open.filter((t) => t.status === "PLAYING").flatMap((t) => readSeats(t.seats))].map((s) => s.customerId));
-  const others = line.filter((t) => !busy.has(t.customerId) && !sala.rest.includes(t.customerId));
+  const others = line.filter((t) => !busy.has(t.customerId) && !t.rest);
   const waiting = others.filter((t) => t.here === "here");
   const missing = others.filter((t) => t.here !== "here").sort((a, b) => Number(b.today) - Number(a.today));
   const [teams, bosses] = [teamsOf(gameOf(table.game), seats), bossesOf(gameOf(table.game), seats, chiefsIn(now.options, table))];
@@ -540,10 +565,10 @@ const leaveQuick = async (id: number, customerId: number) => {
 };
 
 /** Cambia a mano la gente de TODAS las mesas a la vez: la que se llena y las que siguen. */
-async function rearrange(edit: <T extends Hand>(ref: string, hand: T, size: number) => T, rest: (ids: number[]) => number[] = (ids) => ids) {
+async function rearrange(edit: <T extends Hand>(ref: string, hand: T, size: number) => T, eyes: (sala: Sala) => Sala = (sala) => sala) {
   const mine = (now: Now) => now.current && edit(`t${now.current.id}`, { fixed: now.seats.flatMap((s) => (s.fixed && !s.host ? [s.customerId!] : [])), out: now.current.skipped }, lineSize({ size: now.current.size, own: ownOf(now.current) }));
   mine(await compute()); // si no se puede, que truene antes de mover nada
-  await changeSala((sala) => ({ ...sala, rest: rest(sala.rest), mesas: sala.mesas.map((m) => edit(m.id, m, lineSize(m))) }));
+  await changeSala((sala) => ({ ...eyes(sala), mesas: sala.mesas.map((m) => edit(m.id, m, lineSize(m))) }));
   const now = await compute();
   const hand = mine(now);
   if (hand) await fill(now, hand);
@@ -606,13 +631,15 @@ export async function takeOut(ref: unknown, rawId: unknown, back = false) {
   await syncSala();
 }
 
-/** El ojo: deja sus fichas en espera (sale de todas las mesas que esperan y del stream), o lo regresa a la fila. */
-export async function restPerson(rawId: unknown, on: boolean) {
+/** El ojo: deja sus fichas en espera (sale de todas las mesas que esperan y del stream), o lo regresa a la fila. `old` = solo las de otros lives. */
+export async function restPerson(rawId: unknown, on: boolean, old = false) {
   const id = Math.floor(Number(rawId)) || 0;
-  if (on)
+  const { night, line } = await compute();
+  const fresh = Boolean(line.find((t) => t.customerId === id)?.today);
+  if (on && !old)
     for (const table of await prisma.gameTable.findMany({ where: { status: "WAITING", test: false, mode: { notIn: ["fila", GUEST_MODE] } } }))
       if (readSeats(table.seats).some((s) => s.customerId === id)) await leaveQuick(table.id, id);
-  await rearrange((_at, hand) => (on ? unpin(hand, id) : hand), (ids) => [...ids.filter((x) => x !== id), ...(on ? [id] : [])]);
+  await rearrange((_at, hand) => (on && !old ? unpin(hand, id) : hand), (sala) => ({ ...sala, ...touchEye(eyesOf(sala, night), id, on, { old, fresh }) }));
   await syncSala();
 }
 
@@ -826,8 +853,8 @@ export async function mySala(customerId: number, own = false, userId: number | n
   const play = mine && solo && playing ? await prisma.chestPlay.findUnique({ where: { id: mine.s.playId! }, select: { code: true, status: true } }) : null;
   const all = places(now);
   const at = all.next.findIndex((ids) => ids.includes(customerId));
-  const rest = now.sala.rest.includes(customerId);
-  const line = now.line.filter((t) => t.fichas && !now.sala.rest.includes(t.customerId));
+  const rest = Boolean(now.line.find((t) => t.customerId === customerId)?.rest);
+  const line = now.line.filter((t) => !t.rest);
   const ahead = line.findIndex((t) => t.customerId === customerId);
   const offer = offerOf(now);
   const waits = waitingOf(now).length;
@@ -996,7 +1023,7 @@ export async function salaBoard() {
     rules: { options: now.options, berries: readBerries(settings?.berries) },
     last: last ? see(last, now.before - playing.length) : null,
     test: tests[0] ? see(tests[0], 0) : null,
-    line: now.line.map(({ at: _at, free: _free, seated: _seated, busy: _busy, ...turn }): Turn => ({ ...turn, rest: now.sala.rest.includes(turn.customerId) })),
+    line: now.line.map(({ at: _at, free: _free, seated: _seated, busy: _busy, ...turn }): Turn => turn),
     /** Cuántos teléfonos hay adentro, también los de quien no tiene fichas. */
     inside: now.presence ? now.presence.here.size + now.presence.away.size : 0,
     notice: await showNotice(),

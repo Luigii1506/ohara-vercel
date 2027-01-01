@@ -7,7 +7,7 @@ import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, CAMBIA, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, cambiaOn, cambiaTo, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, CAMBIA, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, cambiaOn, cambiaTo, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -547,14 +547,25 @@ export function RulesView({ game }: { game: GameKey }) {
                         key={rondas}
                         active={settings.options.katakuri.rondas === rondas}
                         title={rondas === 1 ? "1 ronda" : `${rondas} rondas`}
-                        hint={rondas === 1 ? "Rápida: como 2 minutos." : rondas === 2 ? "La normal: como 3 minutos y medio." : rondas === 3 ? "Como 5 minutos." : "Larga: como 8 minutos."}
-                        onClick={() => void save({ options: { ...settings.options, katakuri: { rondas } } })}
+                        hint={rondas === 1 ? "Rápida: 2 o 3 minutos." : rondas === 2 ? "La normal: 4 o 5 minutos." : rondas === 3 ? "Como 6 minutos." : "Larga: como 10 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, katakuri: { ...settings.options.katakuri, rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  <Choice label="¿Cuántas vidas en cada ronda?" columns="grid-cols-2 sm:grid-cols-5">
+                    {CLIMB_LIVES.map((vidas) => (
+                      <Option
+                        key={vidas}
+                        active={settings.options.katakuri.vidas === vidas}
+                        title={!vidas ? "Sin límite" : vidas === 1 ? "1 vida" : `${vidas} vidas`}
+                        hint={!vidas ? "Regresas cada vez que te traga." : vidas === 1 ? "Si te traga, miras hasta la siguiente." : vidas === 2 ? "Regresas una vez." : `Regresas hasta ${vidas - 1} veces.`}
+                        onClick={() => void save({ options: { ...settings.options, katakuri: { ...settings.options.katakuri, vidas } } })}
                       />
                     ))}
                   </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Corren de 2 a 8 personas por una torre de pasteles de nueve tramos, mientras <b className="font-semibold">la masa de Katakuri sube desde abajo</b>. Hay triángulos que rebotan, puños de Haki que llegan de lado a lado, un cañón que avienta bolas, un piso que se mueve hacia la orilla, troncos, martillos sobre caramelo resbaloso y bolas que cuelgan al final. Lo que pega no saca a nadie: lo avienta, y casi siempre al piso de abajo, de donde tiene que volver a subir. A quien se traga la masa le toca mirar hasta la siguiente ronda. Brincar otra vez en el aire es un clavado: llega más lejos, pero cae de panza.
+                    Corren de 2 a 8 personas por una torre de pasteles de nueve tramos, mientras <b className="font-semibold">la masa de Katakuri sube desde abajo</b>. Hay triángulos que rebotan, puños de Haki que llegan de lado a lado, un cañón que avienta bolas, un piso que se mueve hacia la orilla, troncos, martillos sobre caramelo resbaloso y bolas que cuelgan al final. Lo que pega no saca a nadie: lo avienta, y casi siempre al piso de abajo, de donde tiene que volver a subir. Quien cae en la masa pierde una vida y regresa a la <b className="font-semibold">bandera de la mitad</b> si ya había pasado por ahí, o a la salida si no; para que alcance a correr, la masa baja y vuelve a subir. Cuando se acaba el tiempo de la masa («¡Última subida!») ya nadie regresa. Brincar otra vez en el aire es un clavado: llega más lejos, pero cae de panza.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Puntos:</b> los primeros en llegar a la merienda ganan 3, 2 y 1, y siempre alguien se queda sin nada. Si no llegan suficientes, los lugares son de quienes subieron más. Cada ronda va un poco más rápida. <b className="font-semibold text-st-text">Si empatan en primer lugar</b>, corren otra vez solo ellos, desde la mitad. Las trampas van siempre al mismo ritmo para todos: gana quien mejor las cruza, no la suerte. <b className="font-semibold text-st-text">Para comentar:</b> tu stream sigue a quien va adelante, y arriba se ve por dónde va cada quien y hasta dónde llegó la masa.

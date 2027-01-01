@@ -266,8 +266,8 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   katakuri: {
     name: { es: "La subida de Katakuri", en: "Katakuri's Climb" },
-    hint: { es: "Corre y brinca por la torre de pasteles hasta la mesa de la merienda, antes de que te alcance la masa que sube. Puedes agarrar a los demás y jalarlos para atrás. Si la masa te traga, quedas fuera de esa ronda. Solo ganan puntos los primeros en llegar.", en: "Run and jump up the cake tower to the snack table before the rising mochi catches you. You can grab others and yank them back. If the mochi gets you, you're out for that round. Only the first ones there score." },
-    goal: { es: "Se juega entre 2 y 8 personas del live en la torre de dulces de Katakuri, con el teléfono acostado. En cada ronda, los primeros en llegar ganan 3, 2 y 1 puntos. Gana quien junte más; si hay empate, corren otra vez solo los empatados.", en: "2 to 8 people from the live race up Katakuri's tower of sweets, phone held sideways. Each round, the first ones to the top get 3, 2 and 1 points. Most points wins; if it's a tie, only the tied ones race again." },
+    hint: { es: "Corre y brinca por la torre de pasteles hasta la mesa de la merienda, antes de que te alcance la masa que sube. Puedes agarrar a los demás y jalarlos para atrás. Si la masa te traga pierdes una vida y regresas a la bandera de la mitad, o a la salida. Solo ganan puntos los primeros en llegar.", en: "Run and jump up the cake tower to the snack table before the rising mochi catches you. You can grab others and yank them back. If the mochi gets you, you lose a life and go back to the halfway flag, or to the start. Only the first ones there score." },
+    goal: { es: "Se juega entre 2 y 8 personas del live en la torre de dulces de Katakuri. En cada ronda, los primeros en llegar ganan 3, 2 y 1 puntos. Gana quien junte más; si hay empate, corren otra vez solo los empatados.", en: "2 to 8 people from the live race up Katakuri's tower of sweets. Each round, the first ones to the top get 3, 2 and 1 points. Most points wins; if it's a tie, only the tied ones race again." },
     cover: "/juegos/katakuri/portada.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
     table: { min: 2, max: 8, camera: { auto: { es: "Quien va adelante", en: "Whoever is in front" }, hint: { es: "Sigue a quien va adelante en la carrera.", en: "Follows whoever is leading the race." }, top: { es: "Toda la torre", en: "Whole tower" } } },
@@ -1123,8 +1123,10 @@ const iceFloors = (value: unknown) => ICE_FLOORS.find((n) => n === value);
 export type ImpelOptions = { rondas: 3 | 4 | 5 };
 export const IMPEL_ROUNDS = [3, 4, 5] as const;
 const impelRounds = (value: unknown) => IMPEL_ROUNDS.find((n) => n === value);
-/** «La subida de Katakuri»: cuántas rondas se corren (`RONDAS` en katakuri-reglas.js). */
-export type KatakuriOptions = { rondas: 1 | 2 | 3 | 5 };
+/** «La subida de Katakuri»: cuántas rondas se corren y cuántas vidas hay en cada una (0 = sin límite; `RONDAS` y `VIDAS` en katakuri-reglas.js). Con más de una sale la bandera de la mitad. */
+export type KatakuriOptions = { rondas: 1 | 2 | 3 | 5; vidas: (typeof CLIMB_LIVES)[number] };
+export const CLIMB_LIVES = [1, 2, 3, 5, 0] as const;
+const climbLives = (value: unknown) => CLIMB_LIVES.find((n) => n === value);
 export const CLIMB_ROUNDS = [1, 2, 3, 5] as const;
 const climbRounds = (value: unknown) => CLIMB_ROUNDS.find((n) => n === value);
 /**
@@ -1293,7 +1295,7 @@ export function readOptions(raw: unknown): GameOptions {
     bigmom: { fiestas: parties(bigmom.fiestas) ?? 0, esconde: bigmom.esconde !== false },
     hielo: { rondas: iceRounds(hielo.rondas) ?? 3, pisos: iceFloors(hielo.pisos) ?? 3 },
     impel: { rondas: impelRounds(impel.rondas) ?? 5 },
-    katakuri: { rondas: climbRounds(katakuri.rondas) ?? 2 },
+    katakuri: { rondas: climbRounds(katakuri.rondas) ?? 2, vidas: climbLives(katakuri.vidas) ?? 3 },
     dressrosa: { dura: dressrosaSeconds(dressrosa.dura) ?? 60, quietos: dressrosa.quietos === true, mapa: dressrosaMap(dressrosa.mapa) ?? 0 },
     kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru) },
     banaro: { ...BANARO_DEFAULT, ...readBanaro(banaro) },
@@ -1402,7 +1404,10 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
     { own: "rondas", values: ICE_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" } },
     { own: "pisos", values: ICE_FLOORS, label: { es: "Pisos de hielo", en: "Floors of ice" }, one: { es: "piso", en: "floor" }, many: { es: "pisos", en: "floors" }, hint: { es: "Con más pisos hay más oportunidades antes de caer al mar: cada ronda dura más y el sol sale más tarde.", en: "More floors, more chances before you hit the sea: rounds last longer and the sun rises later." } },
   ],
-  katakuri: { own: "rondas", values: CLIMB_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como minuto y medio y va un poco más rápida.", en: "Each round takes about a minute and a half and is a bit faster." } },
+  katakuri: [
+    { own: "rondas", values: CLIMB_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como minuto y medio y va un poco más rápida.", en: "Each round takes about a minute and a half and is a bit faster." } },
+    { own: "vidas", values: CLIMB_LIVES, label: { es: "Vidas por ronda", en: "Lives per round" }, one: { es: "vida", en: "life" }, many: { es: "vidas", en: "lives" }, none: { button: { es: "Sin límite", en: "No limit" }, text: { es: "vidas sin límite", en: "unlimited lives" } }, hint: { es: "Si la masa te traga y te queda una vida, regresas a la bandera de la mitad, o a la salida si todavía no llegabas. Con 1, quedas fuera de esa ronda.", en: "If the mochi gets you and you have a life left, you're back at the halfway flag, or at the start if you hadn't reached it. With 1, you're out for the round." } },
+  ],
   impel: { own: "rondas", values: IMPEL_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Con 5 o 6 personas se juegan 4 como máximo; con 7 u 8, 3.", en: "With 5 or 6 people, it's 4 at most; with 7 or 8, 3." } },
   dressrosa: [
     { own: "dura", values: DRESSROSA_SECONDS, label: { es: "Segundos para buscar", en: "Seconds to seek" }, one: { es: "segundo", en: "second" }, many: { es: "segundos", en: "seconds" }, hint: { es: "Los de cada ronda. A todos les toca buscar una vez.", en: "Per round. Everyone takes a turn seeking." } },
@@ -1488,7 +1493,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     gana: game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "jala" ? three(r.gana) : undefined,
     caras: game === "mueca" ? three(r.caras) : undefined,
     meta: game === "bandera" ? flagSeconds(r.meta) : game === "buggy" ? buggyCuts(r.meta) : game === "jaula" ? jaulaPoints(r.meta) : game === "sumo" ? sumoPoints(r.meta) : game === "pica" ? picaPoints(r.meta) : game === "patadas" ? kickPoints(r.meta) : undefined,
-    ...(game === "kizaru" ? readKizaru(r) : game === "banaro" ? readBanaro(r) : game === "sogeking" ? readSogeking(r) : game === "hielo" ? { rondas: iceRounds(r.rondas), pisos: iceFloors(r.pisos) } : game === "impel" ? { rondas: impelRounds(r.rondas) } : game === "katakuri" ? { rondas: climbRounds(r.rondas) } : game === "dressrosa" ? { dura: dressrosaSeconds(r.dura), mapa: dressrosaMap(r.mapa) } : game === "futbol" ? { dura: matchSeconds(r.dura) } : game === "jala" ? readJala(r) : {}),
+    ...(game === "kizaru" ? readKizaru(r) : game === "banaro" ? readBanaro(r) : game === "sogeking" ? readSogeking(r) : game === "hielo" ? { rondas: iceRounds(r.rondas), pisos: iceFloors(r.pisos) } : game === "impel" ? { rondas: impelRounds(r.rondas) } : game === "katakuri" ? { rondas: climbRounds(r.rondas), vidas: climbLives(r.vidas) } : game === "dressrosa" ? { dura: dressrosaSeconds(r.dura), mapa: dressrosaMap(r.mapa) } : game === "futbol" ? { dura: matchSeconds(r.dura) } : game === "jala" ? readJala(r) : {}),
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
@@ -1528,7 +1533,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     pica: game === "pica" ? { meta: picaPoints(own.meta) ?? options.pica.meta, siempre: own.siempre ?? options.pica.siempre } : options.pica,
     hielo: game === "hielo" ? { rondas: iceRounds(own.rondas) ?? options.hielo.rondas, pisos: iceFloors(own.pisos) ?? options.hielo.pisos } : options.hielo,
     impel: { rondas: (game === "impel" && impelRounds(own.rondas)) || options.impel.rondas },
-    katakuri: { rondas: (game === "katakuri" && climbRounds(own.rondas)) || options.katakuri.rondas },
+    katakuri: { rondas: (game === "katakuri" && climbRounds(own.rondas)) || options.katakuri.rondas, vidas: (game === "katakuri" ? climbLives(own.vidas) : undefined) ?? options.katakuri.vidas },
     dressrosa: game === "dressrosa" ? { dura: dressrosaSeconds(own.dura) ?? options.dressrosa.dura, quietos: own.quietos ?? options.dressrosa.quietos, mapa: own.mapa ?? options.dressrosa.mapa } : options.dressrosa,
     kizaru: game === "kizaru" ? { ...options.kizaru, ...readKizaru(own as Record<string, unknown>) } : options.kizaru,
     banaro: game === "banaro" ? { ...options.banaro, ...readBanaro(own as Record<string, unknown>) } : options.banaro,
@@ -1665,7 +1670,7 @@ const roleHash = (game: GameKey, options: GameOptions, role: DemoRole) => {
 };
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}&silbatos=${options.jala.silbatos}&cambia=${cambiaOn(options) ? 1 : 0}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}&silbatos=${options.jala.silbatos}&cambia=${cambiaOn(options) ? 1 : 0}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : MALDAD_ON.includes(game) ? "&mal=0" : "") : "") +
   (hasSiempre(game) && !options[game].siempre ? "&siempre=0" : "") +

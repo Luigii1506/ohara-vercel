@@ -405,6 +405,7 @@ export class Mesa {
       game: room.game,
       level: (room.options as { level?: number } | undefined)?.level ?? null, // para armar su mundo desde que esperan, no al empezar
       maldad: (room.options as { maldad?: boolean } | undefined)?.maldad === true, // para decirlo desde que esperan
+      vidas: (room.options as { vidas?: number } | undefined)?.vidas,
       mapa: (room.options as { mapa?: number } | undefined)?.mapa, // Dressrosa: de qué tamaño es el pueblo, para practicar en el mismo
       lado: (room.options as { lado?: boolean } | undefined)?.lado === true, // «Siempre de lado»: cómo se ve, también mientras esperan (las reglas no lo usan)
       kizarus: (room.options as { kizarus?: number } | undefined)?.kizarus, // Kizaru dispara: cuántos son, para que cada quien practique de su lado

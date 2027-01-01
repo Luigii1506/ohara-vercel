@@ -10,8 +10,8 @@ const KEY = ["juego-privada"] as const;
 /** Con una sala abierta se ve al momento quién llegó. */
 const POLL_MS = 2000;
 
-/** La sala privada del admin (lib/chests/invita.ts). */
-export function useGuestRoom() {
+/** La sala privada del admin (lib/chests/invita.ts). `on` = es un admin. */
+export function useGuestRoom(on: boolean) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +19,7 @@ export function useGuestRoom() {
   const turn = useRef(0);
   const { data } = useQuery({
     queryKey: KEY,
+    enabled: on,
     queryFn: async () => {
       const mine = turn.current;
       const board = await ask<GuestBoard>({}, URL);

@@ -810,6 +810,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
       alguien que tiene lugar y no está adentro, es esa persona; si sí está, queda «Beto 2».
     - A quien el admin quita (✕) no vuelve a entrar con el link (`skipped`, pasa de una partida a otra) hasta que lo invite o haga otra sala. Varios entran a la vez sin perderse: `setGuestRoom` reintenta, y `seen` =
       a quiénes veía el admin al tocar (quien llegó mientras tanto se queda).
+    - **«Copiar link» y «QR» siempre a la vista** mientras haya sala (dueño 2027-01-01: «siempre quiero el botón… en todo momento», celular y computadora; `LinkShare.tsx`): en la tarjeta (también ya terminada) · al bajar o en
+      Ranking, flotando (`LinkDock`, solo si los de la tarjeta no se ven) · dentro del juego, en su barra de arriba o en la del live (`GameFrame link`), nunca encima del juego. El QR sale en grande (`QrDialog`). Solo lo ve quien
+      hizo la sala.
     - «Empieza sola» espera a que se llene en cuanto alguien entra con el link.
   - **También de 1 persona** (dueño 2026-12-29: «poder crear de 1 persona aunque yo no juegue»): «Para 1 persona» = el tren y los cofres, juega solo el invitado; van primero en la
     lista y «Yo también juego» se quita. Estar en /juegos ya es «Listo» y al tocar «Empezar» se le abre solo. No tienen sala en Cloudflare: la partida es su `ChestPlay`

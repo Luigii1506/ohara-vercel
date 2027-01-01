@@ -8,7 +8,7 @@ import { rulesText } from "@/components/juegos/GameRules";
 import { Avatar } from "@/components/juegos/NameEntry";
 import { InviteModal } from "@/components/juegos/invita/InviteModal";
 import { LinkShare } from "@/components/juegos/invita/LinkShare";
-import { useGuestRoom } from "@/components/juegos/invita/useGuestRoom";
+import type { GuestRoomState } from "@/components/juegos/invita/useGuestRoom";
 import { Badge, Button, FilterToggle, IconButton } from "@/components/oh";
 import type { GuestRoom } from "@/lib/chests/invita";
 import { GAMES, TEAMS, bossName, isTableGame, isTeamGame, mixText, seatColor, type GameOptions } from "@/lib/chests/rules";
@@ -24,9 +24,8 @@ const card = "flex flex-col gap-5 rounded-oh-card border bg-oh-surface p-5 shado
 const LOAD_MS = 25_000;
 type Seat = GuestRoom["seats"][number];
 
-export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: { options: GameOptions; /** La mesa del juego abierto en esta página. */ openTable: number | null; onOpen: (href: string, table: number, watching?: boolean) => void; onShut: () => void; /** Hay otra sala: volver a preguntar quién soy y qué me toca. */ onChange: () => void }) {
+export function GuestRoomCard({ state, options, openTable, onOpen, onShut, onChange, onLinkSeen }: { state: GuestRoomState; options: GameOptions; /** La mesa del juego abierto en esta página. */ openTable: number | null; onOpen: (href: string, table: number, watching?: boolean) => void; onShut: () => void; /** Hay otra sala: volver a preguntar quién soy y qué me toca. */ onChange: () => void; /** Si el link de la tarjeta se ve ahorita en la pantalla. */ onLinkSeen: (seen: boolean) => void }) {
   const { tx, lang } = useI18n();
-  const state = useGuestRoom();
   const { board, busy, error, setError, act, look } = state;
   const [editing, setEditing] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -122,7 +121,7 @@ export function GuestRoomCard({ options, openTable, onOpen, onShut, onChange }: 
         ) : null}
       </div>
       {room.status === "DONE" ? <p className="font-oh-display text-2xl text-oh-heading">{solo ? `${room.seats[0]?.name}: ${GAMES[room.game].score(room.seats[0]?.score ?? 0)[lang]}` : winners.length > 1 ? tx(`Ganaron ${winners.join(" y ")}`, `${winners.join(" and ")} won`) : winners.length ? tx(`Ganó ${winners[0]}`, `${winners[0]} won`) : tx("Nadie ganó", "Nobody won")}</p> : null}
-      {room.link && room.status !== "DONE" ? <LinkShare link={room.link} /> : null}
+      {room.link ? <LinkShare link={room.link} onSeen={onLinkSeen} /> : null}
       <ul className="flex flex-col divide-y divide-oh-border border-y border-oh-border">
         {room.seats.map((s) => (
           <SeatRow

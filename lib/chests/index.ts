@@ -151,8 +151,8 @@ export async function gamesOfCustomer(customerId: number): Promise<MyGames> {
   };
 }
 
-/** El aviso del menú: cuántas fichas tiene si la sala está abierta ahorita. */
-export const pendingPlaysOf = async (customerId: number) => ((await readSala()).open ? prisma.chestPlay.count({ where: { customerId, ...goodFicha() } }) : 0);
+/** Cuántas fichas tiene, para la barra de arriba (siempre, con la sala abierta o cerrada). */
+export const fichasOf = (customerId: number) => prisma.chestPlay.count({ where: { customerId, ...goodFicha() } });
 
 /** Lo mismo para todos (se guarda en el CDN): ¿la sala está abierta?, ¿hay live?, ¿qué se juega ahorita?, ¿hay alguien invitado a una sala privada? */
 export async function gameSign() {

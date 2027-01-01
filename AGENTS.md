@@ -832,7 +832,12 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
 - **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
   escritorio y pestaña dorada al CENTRO en celular (Cartas · Carpetas · Juegos · Proxies · Más; la Tienda, en celular, es lo primero de «Más»). Ahí
-  mismo salen las fichas (número), la sala abierta (punto verde) y «¡Te toca!» (brilla, directo a su mesa). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
+  mismo salen la sala abierta (punto verde; sin cuenta, cuántas fichas tiene) y «¡Te toca!» (brilla, directo a su mesa). En celular está además SIEMPRE arriba, con o sin cuenta (`GamesTopButton`; el dueño lo pidió).
+- **En la barra de arriba, siempre** (dueño 2026-12-31; `components/oh/shell/Wallet.tsx`): con sesión, sus **Berries** (disponibles, el mismo saldo de /perfil; sin
+  decir cuánto valen en pesos) y sus **fichas** (`balance` y `fichas` de `/api/perfil/pendientes`; con la sala abierta, las de la sala), también en cero. En
+  computadora, dos botones (→ /perfil · → /juegos); en celular y tablet, uno sobre otro en un botón → /perfil. Y con o sin cuenta, junto a «Juegos», el botón verde de
+  **WhatsApp** = soporte, abre el grupo de Ohara (`WHATSAPP_GROUP` en `nav.ts`). Para que quepan, el botón del tema ya no sale arriba en celular (está en «Más»).
+  Algo nuevo en la barra: revisarla a 320, 360, 390, 768 (con Admin) y 1280 px, también con «¡Te toca!».
 
 ### 🏆 Ranking de los juegos (`/juegos?ver=ranking` + Studio → Juegos → Ranking)
 
@@ -2216,7 +2221,7 @@ live**; empate en primer lugar = partida de desempate.
   abre el juego). `extra` = ficha que dio el dueño · `gift` = juego rápido sin gastar ficha · `tiebreak` solo compara a los empatados.
 - **Dónde juega el cliente**: /juegos (el juego se abre ahí mismo cuando Ohara lo empieza). /perfil → sus fichas y lo que jugó. Al unir cuentas, `mergeCustomers`
   mueve sus fichas.
-- **En el menú**: su propio botón y pestaña (ver La Sala), ya no en «Más» ni en el menú de la foto. Las fichas de quien tiene cuenta salen de `pending.chests`
+- **En el menú**: su propio botón y pestaña (ver La Sala), ya no en «Más» ni en el menú de la foto. Las fichas de quien tiene cuenta salen de `pending.fichas`
   (`/api/perfil/pendientes`; vale aunque no haya vinculado); el punto dorado de la foto es solo de Berries.
 - **Vitrina «Todos los juegos»** (dueño 2026-12-26: «que la sección de juegos sea hermosa… mostrar todos nuestros juegos»;
   `components/juegos/GameShowcase.tsx`): los 4 con su portada (el del live primero, borde dorado, «En vivo ahora» / «Juego del live»),

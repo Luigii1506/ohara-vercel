@@ -3,6 +3,8 @@
 import { browserTimeZone } from "@/lib/time/localZone";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { PENDING_REWARDS_KEY } from "@/components/oh/shell/PendingRewards";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { ArrowRight, Check, Gift, Link2, Lock, MapPin, Package, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -56,6 +58,7 @@ function helpOf(lang: Lang): HelpContent {
 
 export default function CanjeClient() {
   const { status } = useSession();
+  const queryClient = useQueryClient();
   const { tx, lang } = useI18n();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -164,6 +167,8 @@ export default function CanjeClient() {
             setPicked(null);
             setParty({ id: Date.now(), title: tx(`¡Canjeaste ${name}!`, `You redeemed ${name}!`), amount: null });
             await load();
+            // El saldo de la barra baja al momento.
+            void queryClient.invalidateQueries({ queryKey: PENDING_REWARDS_KEY });
           }}
         />
       ) : null}

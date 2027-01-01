@@ -1,0 +1,20 @@
+{
+  "_ayuda": "Cuántas fichas da CADA UNIDAD de cada producto de Palmstreet. «fichas» = las que da (0 = ninguna). Si un producto tiene opciones que dan distinto, cada una va en «opciones» con su id de Palmstreet y su precio en pesos. Lo que no está en la lista sigue la regla de siempre: los que dicen «sobre» o «ficha» dan (lib/chests/fichaProducts.ts). Al cambiar la lista, pon en «desde» la fecha y hora del cambio: lo comprado antes conserva las fichas que ya tenía.",
+  "desde": "2026-12-31T18:00:00Z",
+  "productos": [
+    {
+      "nombre": "Ficha de Juego",
+      "fichas": 1,
+      "opciones": [
+        { "ids": ["L0rEtXPlVkGw7R6iWB9ua", "6TlcetYLKPRc8op8PEL8e"], "precio": 100, "fichas": 1 },
+        { "ids": ["41qUcpuOs7KEVmP6EnvyW"], "precio": 450, "fichas": 5 },
+        { "ids": ["SM2gVpNs8DniLACG7yj7u"], "precio": 850, "fichas": 10 }
+      ]
+    },
+    { "nombre": "(1 Box) Caja con 24 Sobres", "fichas": 2 },
+    { "nombre": "CrediOhara", "fichas": 1 },
+    { "nombre": "(3 Sobres) Sobre de One Piece TCG (Apertura en Vivo)", "fichas": 3 },
+    { "nombre": "(Envio Express) Guia de envío por DHL", "fichas": 1 },
+    { "nombre": "(1 Sobre) Sobre de One Piece TCG", "fichas": 1 }
+  ]
+}

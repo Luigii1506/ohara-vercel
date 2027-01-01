@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { livesOf } from "@/lib/chests";
 import { ChestError } from "@/lib/chests/errors";
-import { goodFicha, issueFichas, voidCancelledPlays } from "@/lib/chests/fichas";
+import { goodFicha, isKept, issueFichas, voidCancelledPlays } from "@/lib/chests/fichas";
 import { cardOf } from "@/lib/chests/prizes";
 import { readPresence } from "@/lib/chests/room";
 import { FICHA_SOURCES, fichaEnds, gameOf, type ChestSource, type GameKey, type PrizeCard } from "@/lib/chests/rules";
@@ -93,7 +93,7 @@ export type PeopleBoard = Awaited<ReturnType<typeof peopleBoard>>;
 
 export type PersonFicha = {
   id: number;
-  /** De dónde salió: lo que compró o el giveaway; null = se la dio el dueño. */
+  /** De dónde salió: lo que compró, el giveaway o que ganó y la conservó; null = se la dio el dueño. */
   product: string | null;
   source: ChestSource;
   /** Sin usar · en una mesa que espera · jugando · usada · vencida · la quitó el dueño (se puede regresar) · compra cancelada */
@@ -134,7 +134,7 @@ export async function personBoard(rawId: number) {
         const state = p.voidedAt ? (unused && !(order && isPlatformVoided(order)) ? "removed" : "cancelled") : p.status === "DONE" ? "used" : p.status === "PLAYING" ? "playing" : p.tableId !== null ? "table" : isGood(p) ? "free" : "expired";
         return {
           id: p.id,
-          product: order?.productName ?? (p.sourceKey.startsWith("sorteo:") ? "La ganó en el giveaway" : null),
+          product: isKept(p.sourceKey) ? "La conservó por ganar" : order?.productName ?? (p.sourceKey.startsWith("sorteo:") ? "La ganó en el giveaway" : null),
           source: p.source as ChestSource,
           state,
           game: unused && state !== "table" ? null : gameOf(p.game),

@@ -4,11 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { SHOP_TZ } from "@/lib/time/shopZone";
 import {
   DEFAULT_LABEL_SETTINGS,
-  SAMPLE_LABEL,
   labelContent,
   labelsHtml,
   labelsZpl,
   parseLabelSettings,
+  printsFichas,
+  sampleLabel,
+  type LabelKind,
   type LabelSettings,
   type OrderLabel,
 } from "@/lib/live-stream/orderLabel";
@@ -30,7 +32,10 @@ const inFlight = new Set<number>();
 /** Llave de «ya impresa» de un cliente (las órdenes usan su id tal cual). */
 export const customerPrintedKey = (customerId: number) => `c${customerId}`;
 
-type Job = { kind: "orders"; ids: number[] } | { kind: "customers"; ids: number[]; copies: number; account?: string };
+/** Llave de «ya salió» del ticket de fichas de una compra. */
+export const fichaPrintedKey = (orderId: number) => `f${orderId}`;
+
+type Job = { kind: "orders"; ids: number[] } | { kind: "fichas"; ids: number[] } | { kind: "customers"; ids: number[]; copies: number; account?: string };
 
 type Printed = Record<string, number>;
 export type LabelNotice = { tone: "ok" | "error"; text: string } | null;
@@ -92,10 +97,17 @@ export function useLabelPrinterState() {
     setPrinted(next);
   }, []);
 
+  const forgetPrinted = useCallback((ids: string[]) => {
+    const next = { ...((readJson(PRINTED_KEY) as Printed | null) ?? {}) };
+    ids.forEach((id) => delete next[id]);
+    window.localStorage.setItem(PRINTED_KEY, JSON.stringify(next));
+    setPrinted(next);
+  }, []);
+
   /** Manda etiquetas ya armadas a la impresora (según el modo elegido). */
-  const send = useCallback(async (labels: OrderLabel[]) => {
+  const send = useCallback(async (labels: OrderLabel[], kind: LabelKind = "order") => {
     const current = settingsRef.current;
-    const contents = labels.map((label) => labelContent(label, SHOP_TZ));
+    const contents = labels.map((label) => labelContent(label, SHOP_TZ, kind));
     if (current.mode === "zebra") return printZplDirect(labelsZpl(contents, current.dpi));
     await printHtmlInBrowser(labelsHtml(contents));
     return null;
@@ -120,12 +132,14 @@ export function useLabelPrinterState() {
             throw new LabelPrintError(json?.error ?? (job.kind === "customers" ? "No encontré a ese cliente" : "No encontré esas órdenes"));
           }
           const labels = job.kind === "customers" ? json.labels.flatMap((label) => Array.from({ length: job.copies }, () => label)) : json.labels;
-          const printer = await send(labels);
-          markPrinted(json.labels.map((label) => (job.kind === "customers" ? customerPrintedKey(label.orderId) : label.orderId)));
-          const what = labels.length === 1 ? `Etiqueta de @${labels[0].username.replace(/^@+/, "")}` : `${labels.length} etiquetas`;
-          setNotice({ tone: "ok", text: printer ? `${what} enviada${labels.length === 1 ? "" : "s"} a ${printer}` : `${what} lista${labels.length === 1 ? "" : "s"}` });
+          const printer = await send(labels, job.kind === "fichas" ? "ficha" : "order");
+          markPrinted(json.labels.map((label) => (job.kind === "customers" ? customerPrintedKey(label.orderId) : job.kind === "fichas" ? fichaPrintedKey(label.orderId) : label.orderId)));
+          const what = job.kind === "fichas" ? (labels.length === 1 ? `Ticket de ${labels[0].fichas === 1 ? "ficha" : `${labels[0].fichas} fichas`} de @${labels[0].username.replace(/^@+/, "")}` : `${labels.length} tickets de fichas`) : labels.length === 1 ? `Etiqueta de @${labels[0].username.replace(/^@+/, "")}` : `${labels.length} etiquetas`;
+          setNotice({ tone: "ok", text: printer ? `${what} → ${printer}` : `${what}: ${labels.length === 1 ? "se mandó" : "se mandaron"} a imprimir` });
         } catch (err) {
-          setNotice({ tone: "error", text: err instanceof Error ? err.message : "No se pudo imprimir" });
+          // El ticket que no salió se puede volver a intentar.
+          if (job.kind === "fichas") forgetPrinted(ids.map(fichaPrintedKey));
+          setNotice({ tone: "error", text: `${job.kind === "fichas" ? "No salió un ticket de fichas. " : ""}${err instanceof Error ? err.message : "No se pudo imprimir"}` });
         } finally {
           if (job.kind === "orders") ids.forEach((id) => inFlight.delete(id));
         }
@@ -134,7 +148,7 @@ export function useLabelPrinterState() {
       running.current = false;
       setBusy(false);
     }
-  }, [markPrinted, send]);
+  }, [forgetPrinted, markPrinted, send]);
 
   /** Imprime estas órdenes (en este orden). Las que ya se están imprimiendo se saltan. */
   const printOrders = useCallback(
@@ -149,6 +163,19 @@ export function useLabelPrinterState() {
     [run]
   );
 
+  /** El ticket de fichas de estas compras. `auto` = sale solo: se aparta antes de imprimir, así otra pestaña no lo repite. */
+  const printFichas = useCallback(
+    (orderIds: number[], auto = false) => {
+      const done = (readJson(PRINTED_KEY) as Printed | null) ?? {};
+      const ids = auto ? orderIds.filter((id) => !done[fichaPrintedKey(id)]) : orderIds;
+      if (!ids.length) return;
+      if (auto) markPrinted(ids.map(fichaPrintedKey));
+      queue.current.push({ kind: "fichas", ids: ids.slice(0, 50) });
+      void run();
+    },
+    [markPrinted, run]
+  );
+
   /** Etiqueta de clientes sin compra (fecha y hora de ahora); `copies` de cada uno, máx. 10. `account` = con cuál de sus cuentas. */
   const printCustomers = useCallback(
     (customerIds: number[], copies = 1, account?: string) => {
@@ -160,10 +187,10 @@ export function useLabelPrinterState() {
     [run]
   );
 
-  const printSample = useCallback(async () => {
+  const printSample = useCallback(async (kind: LabelKind = "order") => {
     setBusy(true);
     try {
-      const printer = await send([{ ...SAMPLE_LABEL, createdAt: new Date().toISOString() }]);
+      const printer = await send([sampleLabel(new Date())], kind);
       setNotice({ tone: "ok", text: printer ? `Prueba enviada a ${printer}` : "Prueba lista" });
     } catch (err) {
       setNotice({ tone: "error", text: err instanceof Error ? err.message : "No se pudo imprimir" });
@@ -185,7 +212,10 @@ export function useLabelPrinterState() {
     }
   }, []);
 
-  return { settings, setSettings, printed, busy, notice, setNotice, printOrders, printCustomers, printSample, testZebra };
+  /** Imprime solo los tickets de fichas. */
+  const autoFichas = printsFichas(settings, Object.keys(printed).length > 0);
+
+  return { settings, setSettings, printed, busy, notice, setNotice, printOrders, printFichas, printCustomers, printSample, testZebra, autoFichas };
 }
 
 export type LabelPrinter = ReturnType<typeof useLabelPrinterState>;
@@ -194,34 +224,35 @@ const LabelPrinterContext = createContext<LabelPrinter | null>(null);
 export const LabelPrinterProvider = LabelPrinterContext.Provider;
 export const useLabelPrinter = () => useContext(LabelPrinterContext);
 
-type WatchedOrder = { id: number; status: string; createdAt: string; queuePosition: number | null };
+type WatchedOrder = { id: number; status: string; createdAt: string; queuePosition: number | null; fichas: number };
+const FRESH_MS = 15 * 60_000;
 
 /**
  * Impresión sola: «new» = cada compra que entra a la fila mientras el panel está abierto; «dispatch» = cada orden que
- * pasa a despachada (con el botón, el pedal o el teclado). Nunca imprime lo que ya estaba al abrir ni lo ya impreso.
+ * pasa a despachada (con el botón, el pedal o el teclado). Aparte, el ticket de cada compra que da fichas (dueño 2026-12-31), en cuanto llega. Nunca imprime lo que
+ * ya estaba al abrir ni lo ya impreso. `orders` null = todavía no cargan (o imprime otro).
  */
-export function useAutoLabels(printer: LabelPrinter, orders: WatchedOrder[], scope: string | null, enabled: boolean) {
+export function useAutoLabels(printer: LabelPrinter, orders: WatchedOrder[] | null, scope: string | null, enabled: boolean) {
   const prev = useRef<{ scope: string | null; status: Map<number, string> } | null>(null);
-  const { settings, printed, printOrders } = printer;
+  const { settings, printed, printOrders, printFichas, autoFichas } = printer;
 
   useEffect(() => {
+    if (!orders) return;
     const status = new Map(orders.map((order) => [order.id, order.status]));
     const before = prev.current;
     prev.current = { scope, status };
     // Primera lectura o cambio de live: solo se anota lo que hay.
-    if (!enabled || settings.auto === "off" || !before || before.scope !== scope) return;
+    if (!enabled || !before || before.scope !== scope) return;
+    const arrived = orders.filter((order) => !before.status.has(order.id) && Date.now() - Date.parse(order.createdAt) < FRESH_MS);
+    if (autoFichas) printFichas(arrived.filter((order) => order.fichas > 0 && order.status !== "REJECTED").map((order) => order.id), true);
+    if (settings.auto === "off") return;
     const fresh =
       settings.auto === "new"
-        ? orders
-            .filter(
-              (order) =>
-                !before.status.has(order.id) &&
-                order.status === "PENDING" &&
-                Date.now() - Date.parse(order.createdAt) < 15 * 60_000
-            )
+        ? arrived
+            .filter((order) => order.status === "PENDING")
             .sort((a, b) => (a.queuePosition ?? 1e9) - (b.queuePosition ?? 1e9) || a.id - b.id)
         : orders.filter((order) => before.status.get(order.id) === "PENDING" && order.status === "OPENED");
     const ids = fresh.map((order) => order.id).filter((id) => !printed[id]);
     if (ids.length) printOrders(ids);
-  }, [orders, scope, enabled, settings.auto, printed, printOrders]);
+  }, [orders, scope, enabled, settings.auto, printed, printOrders, autoFichas, printFichas]);
 }

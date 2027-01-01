@@ -4,7 +4,9 @@ import { getToken } from "next-auth/jwt";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { palmstreetAccountNamed } from "@/lib/customers/search";
+import { fichasOf } from "@/lib/chests/fichaProducts";
 import { voidCancelledPlays } from "@/lib/chests/fichas";
+import { readSala } from "@/lib/chests/plan";
 import { queueChanged, syncSala } from "@/lib/chests/sala";
 import {
   EMOJI_RE,
@@ -235,6 +237,7 @@ export async function GET(request: NextRequest) {
         }),
   ]);
 
+  const sala = await readSala();
   const queue = reuseOrdersForQueue
     ? { liveId: currentQueueLiveId, rows: buildOrderQueueFromRows(orders, isVip, await getQueueRankMatcher()) }
     : (separateQueue ?? { liveId: currentQueueLiveId, rows: [] });
@@ -298,6 +301,8 @@ export async function GET(request: NextRequest) {
     reconciliation,
     orders: orders.map((order) => ({
       ...order,
+      /** Cuántas fichas da: al llegar se imprime solo su ticket. */
+      fichas: isPlatformVoided(order) ? 0 : fichasOf(order, sala.products),
       vip: isVip(order),
       /** Acomodada a mano en la fila (arrastrada en el panel). */
       manual: order.status === "PENDING" && order.queueKey !== null,

@@ -1,4 +1,6 @@
 import prisma from "@/lib/prisma";
+import { fichasOf } from "@/lib/chests/fichaProducts";
+import { readSala } from "@/lib/chests/plan";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { liveCustomerId, siblingKeys, viewerKeyOfIdentity } from "@/lib/customers/index";
 import { shortLabelName, type OrderLabel } from "@/lib/live-stream/orderLabel";
@@ -17,9 +19,16 @@ export async function orderLabelsFor(orderIds: number[]): Promise<OrderLabel[]> 
       platform: true,
       username: true,
       userId: true,
+      productName: true,
+      productId: true,
+      priceCents: true,
+      quantity: true,
+      status: true,
+      lastOpenedAt: true,
       createdAt: true,
     },
   });
+  const { products } = await readSala();
 
   // Cuentas de Palmstreet de cada comprador (la suya + las unidas al mismo cliente).
   const ownKey = new Map(orders.map((order) => [order.id, viewerKeyOf(order)]));
@@ -42,6 +51,9 @@ export async function orderLabelsFor(orderIds: number[]): Promise<OrderLabel[]> 
         // Palmstreet manda (como en las guías); si no, la que nos dejó. Solo «Juan P.»: el completo no sale del servidor.
         name: nameOf(order.platform, keys),
         createdAt: order.createdAt.toISOString(),
+        bought: true,
+        dispatchedAt: order.status === "OPENED" ? (order.lastOpenedAt?.toISOString() ?? null) : null,
+        fichas: fichasOf(order, products),
       };
     });
 }

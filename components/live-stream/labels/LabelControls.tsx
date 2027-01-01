@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, Printer, PrinterCheck } from "lucide-react";
 import { SHOP_TZ } from "@/lib/time/shopZone";
-import { SAMPLE_LABEL, labelContent, labelsHtml, type LabelAuto, type LabelPrintMode } from "@/lib/live-stream/orderLabel";
+import { labelContent, labelsHtml, sampleLabel, type LabelAuto, type LabelKind, type LabelPrintMode } from "@/lib/live-stream/orderLabel";
 import { customerPrintedKey, useLabelPrinter, type LabelPrinter } from "@/components/live-stream/labels/useLabelPrinter";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioBanner, StudioButton, StudioSegmented } from "@/components/studio/ui";
@@ -15,10 +15,10 @@ import { cn } from "@/lib/utils";
  */
 
 /** Vista previa a escala con el MISMO documento que se imprime (2 × 1 in = 192 × 96 px CSS). */
-function LabelPreview() {
+function LabelPreview({ kind }: { kind: LabelKind }) {
   const html = useMemo(
-    () => labelsHtml([labelContent({ ...SAMPLE_LABEL, createdAt: "2026-12-23T03:42:00.000Z" }, SHOP_TZ)], { preview: true }),
-    [],
+    () => labelsHtml([labelContent(sampleLabel(new Date("2026-12-23T03:42:00.000Z"), 5), SHOP_TZ, kind)], { preview: true }),
+    [kind],
   );
   const scale = 1.5;
   return (
@@ -28,6 +28,7 @@ function LabelPreview() {
         style={{ width: 192 * scale, height: 96 * scale }}
       >
         <iframe
+          key={kind}
           title="Vista previa de la etiqueta"
           srcDoc={html}
           sandbox="allow-scripts"
@@ -62,8 +63,9 @@ function SettingRow({ label, children, hint }: { label: string; children: React.
 export function LabelMenu({ queueIds }: { queueIds?: number[] }) {
   const printer = useLabelPrinter();
   const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<LabelKind>("order");
   if (!printer) return null;
-  const { settings, setSettings, printed, busy, printOrders, printSample, testZebra } = printer;
+  const { settings, setSettings, printed, busy, printOrders, printSample, testZebra, autoFichas } = printer;
   const queue = queueIds ?? null;
   const missing = (queue ?? []).filter((id) => !printed[id]);
 
@@ -79,13 +81,24 @@ export function LabelMenu({ queueIds }: { queueIds?: number[] }) {
           <ChevronDown className="h-3 w-3 text-st-subtle" />
         </StudioButton>
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex max-h-[80dvh] w-[340px] flex-col gap-3 overflow-y-auto rounded-xl border-st-border p-3">
+      <PopoverContent align="start" className="flex max-h-[min(80dvh,var(--radix-popover-content-available-height))] w-[340px] flex-col gap-3 overflow-y-auto rounded-xl border-st-border p-3">
         <div className="flex items-baseline justify-between">
           <span className="text-[13px] font-semibold text-st-ink">{queue ? "Etiquetas de la fila" : "Etiquetas"}</span>
           <span className="text-[11px] text-st-subtle">Zebra · 2 × 1 in</span>
         </div>
 
-        <LabelPreview />
+        {queue ? (
+          <StudioSegmented<LabelKind>
+            size="xs"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "order", label: "Despacho" },
+              { value: "ficha", label: "Ticket de fichas" },
+            ]}
+          />
+        ) : null}
+        <LabelPreview kind={queue ? kind : "order"} />
 
         {queue ? (
           <div className="flex flex-col gap-1.5">
@@ -113,7 +126,7 @@ export function LabelMenu({ queueIds }: { queueIds?: number[] }) {
               >
                 Toda la fila ({queue.length})
               </StudioButton>
-              <StudioButton variant="secondary" size="sm" disabled={busy} onClick={() => void printSample()}>
+              <StudioButton variant="secondary" size="sm" disabled={busy} onClick={() => void printSample(kind)}>
                 Imprimir prueba
               </StudioButton>
             </div>
@@ -145,6 +158,20 @@ export function LabelMenu({ queueIds }: { queueIds?: number[] }) {
             </SettingRow>
           ) : null}
 
+          {queue ? (
+            <SettingRow label="Ticket de fichas solo" hint={autoFichas ? "Cada compra que da fichas saca su ticket en cuanto llega (con este panel abierto)." : "Solo desde los ⋯ de la compra."}>
+              <StudioSegmented<"si" | "no">
+                size="xs"
+                value={autoFichas ? "si" : "no"}
+                onChange={(value) => setSettings({ fichas: value === "si" })}
+                options={[
+                  { value: "no", label: "No" },
+                  { value: "si", label: "Al comprar" },
+                ]}
+              />
+            </SettingRow>
+          ) : null}
+
           <SettingRow
             label="Cómo imprimir"
             hint={
@@ -152,7 +179,7 @@ export function LabelMenu({ queueIds }: { queueIds?: number[] }) {
                 <>
                   Sale la ventana de impresión. La primera vez: destino <b>ZD421</b> → Más ajustes → tamaño <b>2 × 1 in</b>, márgenes{" "}
                   <b>Ninguno</b>, escala <b>100</b>. Chrome lo recuerda.
-                  {queue && settings.auto !== "off" ? " Con «Imprimir sola» darás Enter en cada una: mejor «Zebra directo»." : ""}
+                  {queue && (settings.auto !== "off" || autoFichas) ? " Lo que se imprime solo también la abre y le das Enter a cada una: mejor «Zebra directo»." : ""}
                 </>
               ) : (
                 <>

@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Chip, FilterToggle } from "@/components/oh";
-import { ESCONDE, MALDADES, PUBLICO, QUIETOS, TREN_MODES, countText, countsOf, hasEsconde, hasKamikaze, hasLado, hasMaldad, hasPublico, hasQuietos, isTableGame, kamikazeSeconds, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import { CAMBIA, ESCONDE, MALDADES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, cambiaOn, cambiaTo, countText, countsOf, hasCambia, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, kamikazeSeconds, ladoOf, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import type { Lang } from "@/lib/i18n/lang";
 
 /**
@@ -11,9 +11,6 @@ import type { Lang } from "@/lib/i18n/lang";
  */
 export type Rules = { level: GameLevel | null; own: MesaOwn };
 const TREN_EN = { clasico: { label: "Classic", hint: "Pick your track before each crossing; it switches there." }, libre: { label: "Free", hint: "Switch tracks anytime, and jump." } };
-
-/** ¿Trae algo más que la dificultad (y la forma de manejar del tren)? */
-export const hasMoreRules = (game: GameKey, options: GameOptions) => countsOf(game, options).length > 0 || hasKamikaze(game) || hasMaldad(game) || hasLado(game);
 
 /** Cómo quedó, en un renglón: «Normal · a 2 rondas · con maldad». */
 export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rules, lang: Lang) => {
@@ -24,10 +21,12 @@ export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rule
     levelName(levelOf(game, options), lang),
     countText(game, options, lang),
     hasMaldad(game) && options.maldad[game] ? (es ? "con maldad" : "with mischief") : null,
-    game === "estampida" && options.estampida.lado ? (es ? "de lado" : "sideways") : null,
+    ladoOf(game, options) ? (es ? (game === "estampida" ? "de lado" : "acostado") : "sideways") : null,
     hasEsconde(game) && !options[game].esconde ? (es ? "el malo al azar" : "random bad dessert") : null,
+    hasSiempre(game) && !options[game].siempre ? (es ? "lo amarillo, antes de que te agarre" : "jump yellow early") : null,
     hasQuietos(game) && options[game].quietos ? (es ? "quietos" : "no moving") : null,
     hasPublico(game) && options.futbol.publico !== null ? (publicoOn(options) ? (es ? "el público avienta cosas" : "crowd throws things") : es ? "el público no avienta nada" : "calm crowd") : null,
+    hasCambia(game) && options.jala.cambia !== null ? (cambiaOn(options) ? (es ? "los botones cambian de lugar" : "buttons switch places") : es ? "botones fijos" : "fixed buttons") : null,
   ]
     .filter(Boolean)
     .join("\u00a0· "); // si se parte, el punto se queda arriba
@@ -44,10 +43,12 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
   const counts = countsOf(game, options, lang);
   const kamikaze = hasKamikaze(game) ? options.kamikaze[game] : null;
   const mal = hasMaldad(game) ? MALDADES[game] : null;
-  const lado = hasLado(game) ? { on: options[game].lado, text: lang === "es" ? ladoText(game) : ladoText(game).en } : null;
+  const lado = { on: ladoOf(game, options), text: lang === "es" ? ladoText(game) : ladoText(game).en };
   const quietos = hasQuietos(game) ? { on: options[game].quietos, text: lang === "es" ? QUIETOS : QUIETOS.en } : null;
   const esconde = hasEsconde(game) ? { on: options[game].esconde, text: lang === "es" ? ESCONDE : ESCONDE.en } : null;
+  const siempre = hasSiempre(game) ? { on: options[game].siempre, text: lang === "es" ? SIEMPRE : SIEMPRE.en } : null;
   const publico = hasPublico(game) ? { on: publicoOn(options), text: lang === "es" ? PUBLICO : PUBLICO.en } : null;
+  const cambia = hasCambia(game) ? { on: cambiaOn(options), text: lang === "es" ? CAMBIA : CAMBIA.en } : null;
   const starts = auto && isTableGame(game);
   return (
     <>
@@ -70,42 +71,42 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
       {counts.map((count) => (
         <Pick key={count.key} title={count.label} value={count.value} options={count.options} hint={count.hint} onChange={(n) => set(count.own(n))} />
       ))}
-      {kamikaze || mal || lado || quietos || esconde || publico || starts ? (
-        <Group title={tx("Más reglas", "More rules")}>
-          {kamikaze && hasKamikaze(game) ? (
-            <>
-              <FilterToggle
-                checked={kamikaze.on}
-                label={tx("Kamikaze", "Kamikaze")}
-                hint={tx("El botón «Sacrificio»: te llevas a un rival al azar y explotan juntos. Pide 3 personas o más.", "The “Sacrifice” button: grab a random rival and blow up together. Needs 3 or more players.")}
-                onChange={(on) => set({ kamikaze: { ...kamikaze, on } })}
-              />
-              {kamikaze.on ? (
-                <Choices
-                  label={tx("¿A los cuántos segundos se prende?", "How many seconds until it turns on?")}
-                  value={kamikaze.sec}
-                  options={kamikazeSeconds(game, kamikaze.sec).map((n) => ({ value: n, label: `${n} s` }))}
-                  onChange={(sec) => set({ kamikaze: { on: true, sec } })}
-                  visible
-                />
-              ) : null}
-            </>
-          ) : null}
-          {mal && hasMaldad(game) ? (
+      <Group title={tx("Más reglas", "More rules")}>
+        {kamikaze && hasKamikaze(game) ? (
+          <>
             <FilterToggle
-              checked={options.maldad[game]}
-              label={lang === "es" ? `Maldad: ${mal.name.toLowerCase()}` : `Mischief: ${mal.en.name.toLowerCase()}`}
-              hint={lang === "es" ? mal.hint : mal.en.hint}
-              onChange={(maldad) => set({ maldad })}
+              checked={kamikaze.on}
+              label={tx("Kamikaze", "Kamikaze")}
+              hint={tx("El botón «Sacrificio»: te llevas a un rival al azar y explotan juntos. Pide 3 personas o más.", "The “Sacrifice” button: grab a random rival and blow up together. Needs 3 or more players.")}
+              onChange={(on) => set({ kamikaze: { ...kamikaze, on } })}
             />
-          ) : null}
-          {lado ? <FilterToggle checked={lado.on} label={lado.text.name} hint={lado.on ? lado.text.hint : lado.text.off} onChange={(on) => set({ lado: on })} /> : null}
-          {quietos ? <FilterToggle checked={quietos.on} label={quietos.text.name} hint={quietos.on ? quietos.text.hint : quietos.text.off} onChange={(on) => set({ quietos: on })} /> : null}
-          {esconde ? <FilterToggle checked={esconde.on} label={esconde.text.name} hint={esconde.on ? esconde.text.hint : esconde.text.off} onChange={(on) => set({ esconde: on })} /> : null}
-          {publico ? <FilterToggle checked={publico.on} label={publico.text.name} hint={publico.on ? publico.text.hint : publico.text.off} onChange={(on) => set({ publico: publicoTo(options, on) })} /> : null}
-          {starts ? <FilterToggle checked={options.dice.auto} label={tx("Empieza sola", "Starts by itself")} hint={tx("En cuanto entren todos, sin tocar «Empezar».", "As soon as everyone’s in, without tapping “Start”.")} onChange={(on) => set({ auto: on })} /> : null}
-        </Group>
-      ) : null}
+            {kamikaze.on ? (
+              <Choices
+                label={tx("¿A los cuántos segundos se prende?", "How many seconds until it turns on?")}
+                value={kamikaze.sec}
+                options={kamikazeSeconds(game, kamikaze.sec).map((n) => ({ value: n, label: `${n} s` }))}
+                onChange={(sec) => set({ kamikaze: { on: true, sec } })}
+                visible
+              />
+            ) : null}
+          </>
+        ) : null}
+        {mal && hasMaldad(game) ? (
+          <FilterToggle
+            checked={options.maldad[game]}
+            label={lang === "es" ? `Maldad: ${mal.name.toLowerCase()}` : `Mischief: ${mal.en.name.toLowerCase()}`}
+            hint={lang === "es" ? mal.hint : mal.en.hint}
+            onChange={(maldad) => set({ maldad })}
+          />
+        ) : null}
+        <FilterToggle checked={lado.on} label={lado.text.name} hint={lado.on ? lado.text.hint : lado.text.off} onChange={(on) => set({ lado: on })} />
+        {quietos ? <FilterToggle checked={quietos.on} label={quietos.text.name} hint={quietos.on ? quietos.text.hint : quietos.text.off} onChange={(on) => set({ quietos: on })} /> : null}
+        {esconde ? <FilterToggle checked={esconde.on} label={esconde.text.name} hint={esconde.on ? esconde.text.hint : esconde.text.off} onChange={(on) => set({ esconde: on })} /> : null}
+        {siempre ? <FilterToggle checked={siempre.on} label={siempre.text.name} hint={siempre.on ? siempre.text.hint : siempre.text.off} onChange={(on) => set({ siempre: on })} /> : null}
+        {publico ? <FilterToggle checked={publico.on} label={publico.text.name} hint={publico.on ? publico.text.hint : publico.text.off} onChange={(on) => set({ publico: publicoTo(options, on) })} /> : null}
+        {cambia ? <FilterToggle checked={cambia.on} label={cambia.text.name} hint={cambia.on ? cambia.text.hint : cambia.text.off} onChange={(on) => set({ cambia: cambiaTo(options, on) })} /> : null}
+        {starts ? <FilterToggle checked={options.dice.auto} label={tx("Empieza sola", "Starts by itself")} hint={tx("En cuanto entren todos, sin tocar «Empezar».", "As soon as everyone’s in, without tapping “Start”.")} onChange={(on) => set({ auto: on })} /> : null}
+      </Group>
     </>
   );
 }

@@ -1,7 +1,7 @@
 // «Los pájaros del sur»: dibujo, controles y sonido. Las reglas (las mismas de la sala) están en pajaros-reglas.js; el mapa, en pajaros-mapa.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&lag=160][&bucle=1][&ya=1][&parado=1][&sigue=2|arriba][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
+//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&lag=160][&bucle=1][&ya=1][&lado=1][&sigue=2|arriba][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
 // Quien juega ve la isla en 3D desde atrás de su personaje (la cámara se acomoda sola; con el dedo derecho se voltea). OBS y quien solo mira van atrás de quien va ganando (motor/sigue.js) o ven toda la isla desde arriba, según lo que escoja el dueño.
 // Palanca (o WASD / flechas) y un solo botón (Espacio): manos vacías = Agarrar · con pájaro = Aventar.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante.
@@ -15,7 +15,6 @@ import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
-import { acuesta } from "../motor/acostado.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -28,7 +27,6 @@ const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(locati
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
 const EN = !OBS && /(?:^|; )ohara-lang=en/.test(document.cookie), T = (es, en) => (EN ? en : es);
 if (EN) { document.documentElement.lang = "en"; for (const e of document.querySelectorAll("[data-en]")) e.textContent = e.dataset.en; for (const e of document.querySelectorAll("[data-en-label]")) e.setAttribute("aria-label", e.dataset.enLabel); }
-if (!MIRA && !HASH.has("parado")) acuesta(true, T); // en el teléfono siempre acostado (dueño 2026-12-30): parado casi solo se veía el piso
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1), PI = Math.PI, TAU = PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), suave = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k, brinco = (x) => { const k = clamp(x); return 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; };

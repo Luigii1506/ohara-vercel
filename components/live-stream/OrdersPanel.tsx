@@ -39,6 +39,7 @@ import {
   ReceiptText,
   RotateCcw,
   ShoppingBag,
+  Ticket,
   Undo2,
   X,
   UserRound,
@@ -46,6 +47,7 @@ import {
 import { LabelMenu, LabelNoticeLine, OrderPrintButton } from "@/components/live-stream/labels/LabelControls";
 import {
   LabelPrinterProvider,
+  fichaPrintedKey,
   useAutoLabels,
   useLabelPrinter,
   useLabelPrinterState,
@@ -105,6 +107,8 @@ export type Order = {
   openedCount: number;
   /** Sobres de la orden (cantidad × "(N Sobres)" del producto). */
   packs: number;
+  /** Fichas que da esa compra. */
+  fichas: number;
   /** Cliente VIP (tabla LiveStreamVip): se salta la fila. */
   vip: boolean;
   /** Rey de los Piratas / Yonko de la semana pasada: se brinca a los VIP (Rey → Yonko → VIP → los demás). */
@@ -207,7 +211,7 @@ export function OrdersTab({
   }, [isCurrentLive]);
 
   // Etiquetas (Zebra 2 × 1 in): la fila en su orden y la impresión sola, solo en el live actual.
-  // En el riel del live la impresora la pone el riel (la comparte con el buscador de etiquetas de arriba).
+  // En el riel del live la impresora la pone el riel (la comparte con el buscador de etiquetas de arriba) y él imprime solo, también mientras se ve el chat.
   const shared = useLabelPrinter();
   const own = useLabelPrinterState();
   const printer = shared ?? own;
@@ -215,7 +219,7 @@ export function OrdersTab({
     () => orders.filter((order) => order.queuePosition !== null).sort(byQueue).map((order) => order.id),
     [orders]
   );
-  useAutoLabels(printer, orders, queue.liveId, isCurrentLive);
+  useAutoLabels(printer, shared ? null : orders, queue.liveId, isCurrentLive);
 
   return (
     <LabelPrinterProvider value={printer}>
@@ -754,6 +758,11 @@ function RowMenu({
         {printer ? (
           <button type="button" onClick={run(() => printer.printOrders([order.id]))} className={item}>
             <Printer className="h-4 w-4 text-st-subtle" /> {printer.printed[order.id] ? "Imprimir etiqueta otra vez" : "Imprimir etiqueta"}
+          </button>
+        ) : null}
+        {printer && order.fichas ? (
+          <button type="button" onClick={run(() => printer.printFichas([order.id]))} className={item}>
+            <Ticket className="h-4 w-4 text-st-subtle" /> {printer.printed[fichaPrintedKey(order.id)] ? "Otra vez su ticket" : "Su ticket"} de {order.fichas === 1 ? "ficha" : `${order.fichas} fichas`}
           </button>
         ) : null}
         <Link href={customerHrefForViewer(order)} className={item}>

@@ -8,12 +8,13 @@ import { hostKey, openGuests } from "@/lib/chests/guests";
 import { putSala, salaOnAir, showNotice, syncOffer } from "@/lib/chests/notice";
 import { camOf, chestsOnAir, syncObs } from "@/lib/chests/obs";
 import { liveNow } from "@/lib/chests/onair";
-import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, nextLap, pin, readSala, setMesa, unpin, type Hand, type MesaChange, type PlanMesa, type Sala } from "@/lib/chests/plan";
+import { changeSala, changed, dropMesa, fitLevel, fitSize, holdPrizes, kick, mesaPrize, nextLap, pin, readSala, setMesa, unpin, withMe, withoutMe, type Hand, type MesaChange, type PlanMesa, type Sala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { repartir } from "@/lib/chests/reparto";
 import { resultsOnAir, syncResults } from "@/lib/chests/results";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
 import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, bossesIn, gameOf, isBossGame, isGameKey, isTableGame, optionsOfMesa, playHref, readBerries, readOwn, sizesOf, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
+import { isPullLog, readPulls } from "@/lib/chests/pulls";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { bossesOf, seatBoss, sideOf, teamsOf, turnTeams } from "@/lib/chests/teams";
@@ -248,7 +249,7 @@ async function takeNext() {
     taken.table = await createTable(tx, { ...mesa, mode: "fila", mesaId: mesa.id, skipped: mesa.out, liveId });
     taken.fixed = mesa.fixed;
     await tx.gamePrize.updateMany({ where: { id: { in: mesa.prizes }, status: "HELD", tableId: null, playId: null }, data: { tableId: taken.table.id } });
-    return { ...sala, mesas: [...rest, { ...mesa, own: nextLap(mesa.game, mesa.own), fixed: [], out: [], prizes: [] }] };
+    return { ...sala, mesas: [...rest, withMe({ ...mesa, own: nextLap(mesa.game, mesa.own), fixed: [], out: [], prizes: [] }, sala.yo)] };
   });
   if (taken.table) await arm(taken.table, []).catch((error) => console.error("[juegos] armar la sala", error)); // tidy insiste
   return taken.table ? taken.fixed : [];
@@ -456,7 +457,7 @@ export async function changeMesa(ref: unknown, raw: MesaChange) {
     if (next.size < readSeats(table.seats).length) throw new ChestError("Quita primero a alguien: ya hay más personas sentadas.");
   } else {
     // Si la había quitado de la lista, regresa: con otro juego la mesa se arma de nuevo desde ahí.
-    await changeSala((sala) => ({ ...sala, mesas: sala.mesas.some((m) => m.id === now.id) ? sala.mesas.map((m) => (m.id === now.id ? changed(m, { ...next, own: nextLap(next.game, next.own, m.own) }) : m)) : next.game === game ? sala.mesas : [...sala.mesas, { ...next, prizes: [], fixed: [], out: [] }] }));
+    await changeSala((sala) => ({ ...sala, mesas: sala.mesas.some((m) => m.id === now.id) ? sala.mesas.map((m) => (m.id === now.id ? changed(m, { ...next, own: nextLap(next.game, next.own, m.own, sala.yo !== null) }) : m)) : next.game === game ? sala.mesas : [...sala.mesas, { ...next, prizes: [], fixed: [], out: [] }] }));
     if (next.game !== game) {
       await dropWaiting(table);
       return syncSala();
@@ -618,7 +619,7 @@ export async function restPerson(rawId: unknown, on: boolean) {
 
 /**
  * Una mesa fuera de la lista (dueño 2026-12-27). `people` = tú eliges (a quien no tenga fichas se le da una); sin nadie = «¿Quién juega?», entran los
- * primeros que toquen. `me` = el dueño también juega. `own` = sus reglas, como las de cualquier mesa.
+ * primeros que toquen. `me` = el dueño también juega. Se juega con las reglas de ese juego (`rules_set` las cambia para siempre).
  */
 export async function quickGame(input: { game?: unknown; size?: unknown; level?: unknown; own?: unknown; free?: unknown; people?: unknown; prizes?: unknown; /** Uno contra todos: quién es el jefe (o quiénes, con dos Kizarus). Sin eso, el dueño si juega o el primero. */ boss?: unknown; /** El dueño juega contra el jefe. */ corro?: unknown }, me: Person | null = null) {
   if (!isGameKey(input.game)) throw new ChestError("Elige el juego.");
@@ -716,6 +717,17 @@ async function inList(ref: unknown, me: Person | null, corre: boolean, boss?: nu
   const size = !me ? before : yo || byHand < mesa.size ? undefined : mesa.size + 1;
   if (me && size && !sizesOf(game).includes(size)) throw new ChestError("Esa mesa ya está llena con quien pusiste tú. Quita primero a alguien.");
   await changeMesa(ref, { size, own: me ? { ...own, yo: me.customerId, corro: corre } : own });
+}
+/** «Yo juego en todas las mesas» (dueño 2026-12-31): se sienta en la que se llena y en las que siguen, y se queda en las que vengan. Apagarlo lo saca de todas. */
+export async function hostAlways(me: Person | null) {
+  await changeSala((sala) => ({ ...sala, yo: me?.customerId ?? null, mesas: sala.mesas.map((m) => (me ? withMe(m, me.customerId) : withoutMe(m))) }));
+  const table = await prisma.gameTable.findFirst({ where: FILA, orderBy: { id: "asc" } });
+  if (table) {
+    const now = { game: gameOf(table.game), size: table.size, own: ownOf(table), fixed: pinned(table) };
+    const next = me ? withMe(now, me.customerId) : withoutMe(now);
+    if (next !== now) await changeMesa(`t${table.id}`, { size: next.size, own: next.own });
+  }
+  await syncSala();
 }
 const freeColor = (table: GameTable, seats: Seat[]) => {
   const color = Array.from({ length: table.size }, (_, i) => i).find((c) => !seats.some((s) => s.color === c));
@@ -867,15 +879,15 @@ export async function salaBoard() {
     prisma.gameTable.findMany({ where: { test: true, status: { in: ["WAITING", "PLAYING"] } }, orderBy: { id: "desc" }, take: 1 }),
   ]);
   const shown = [...now.open, ...(last ? [last] : []), ...tests];
-  const plays = await prisma.chestPlay.findMany({ where: { tableId: { in: shown.map((t) => t.id) } }, select: { tableId: true, customerId: true, status: true, keys: true, berries: true, code: true } });
+  const plays = await prisma.chestPlay.findMany({ where: { tableId: { in: shown.map((t) => t.id) } }, select: { tableId: true, customerId: true, status: true, source: true, keys: true, berries: true, code: true } });
   const [prizes, settings] = await Promise.all([
     prisma.gamePrize.findMany({ where: { OR: [{ tableId: { in: shown.map((t) => t.id) } }, { id: { in: now.sala.mesas.flatMap((m) => m.prizes) } }] }, orderBy: { id: "asc" } }),
     prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { berries: true } }),
   ]);
   const prizeOf = (p: (typeof prizes)[number]): PrizeCard & { id: number } => ({ id: p.id, ...cardOf(p) });
-  const logs = last?.game === "domino" || last?.game === "espadas" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
+  const logs = last?.game === "domino" || last?.game === "espadas" || last?.game === "jala" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
   /** La que acaba de terminar: a quién conviene revisarle cómo tocó. */
-  const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : isReactionLog(p.log) ? [[p.customerId, readReactions(p.log).verdict] as const] : [])));
+  const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : isReactionLog(p.log) ? [[p.customerId, readReactions(p.log).verdict] as const] : isPullLog(p.log) ? [[p.customerId, readPulls(p.log).verdict] as const] : [])));
   const air = open.some((t) => t.status === "PLAYING" && GAMES[gameOf(t.game)].table?.camera) ? await chestsOnAir() : null;
   const see = (table: GameTable, number: number) => {
     const room = rooms.get(table.id);
@@ -928,6 +940,8 @@ export async function salaBoard() {
             /** Se salió un momento: su lugar lo espera. */
             away: isTableGame(game) ? !inRoom?.here && Boolean(inRoom?.taken) : s.customerId !== null && Boolean(now.presence?.away.has(s.customerId)),
             place: s.place,
+            /** Ganó y conserva su ficha (lib/chests/fichas.ts). */
+            kept: table.status === "DONE" && !table.test && !s.host && s.place === 1 && isTableGame(game) && Boolean(play && FICHA_SOURCES.includes(play.source)) && readSeats(table.seats).filter((x) => x.place).length > 1,
             taps: (table.id === last?.id && s.customerId !== null && odd.get(s.customerId)) || null,
             score: play?.status === "PLAYING" ? play.keys : s.score,
             berries: play?.berries ?? (s.place && !table.test && !table.free && !s.host ? (berries[s.place - 1] ?? 0) : 0),
@@ -950,6 +964,8 @@ export async function salaBoard() {
     /** false = no se sabe quién está adentro (la sala de Cloudflare no contestó). */
     presence: now.presence !== null,
     open: now.sala.open,
+    /** El dueño juega en todas las mesas. */
+    me: now.sala.yo !== null,
     live: now.liveId,
     playing: playing.map((t, i) => see(t, now.before - playing.length + i + 1)),
     waiting: waits.map((t, i) => see(t, now.before + i + 1)),

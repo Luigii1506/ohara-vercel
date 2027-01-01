@@ -2,12 +2,15 @@
 // Es la mecánica de Block Party (Fall Guys) y Block Dash (Stumble Guys): de 2 a 8 personas en una plaza cuadrada y muros de piedra que la barren completa. Vienen de TRES lados (atrás, izquierda, derecha).
 //   · Cada muro se asoma `avisa` ms en la orilla, ya con su forma, y sale. Tiene pedazos ALTOS (no se pasan), BAJOS (se brincan) y HUECOS (te metes). Si te agarra, te lleva hasta tirarte.
 //   · Dos botones: Brincar y Empujar. Brincar sirve SIEMPRE, también cuando un muro ya te trae: el bajo lo libras; con el alto solo das el brinco y te sigue llevando, hay que correrse a un hueco. Pero hay que brincar A TIEMPO: si le caes encima a uno bajo (brincaste antes de tiempo, o huyendo de él) te TROPIEZAS: `TIRADO` ms en el piso, sin correr ni brincar, y te arrastra.
+//     Con `options.siempre === false` (`s.justo`) ya no: si un muro te trae hace más de `JUSTO` ms, Brincar es solo un brinquito que no libra nada. A lo bajo hay que brincarle ANTES de que te agarre.
+//   · MALDAD (`options.maldad`, dueño 2026-12-31): quien está fuera le avienta tomates a los que siguen. Toca la plaza y cae ahí a los `TOMA` ms (se ve el círculo): a quien siga adentro lo tumba `TOMATAZO` ms. Se esquiva corriendo o
+//     brincando. No da puntos: cuenta en `mal`. Apagada, el estado no trae ni un dato de más.
 //   · Cada vez salen más rápido, más seguido, con menos por dónde pasar y de dos lados a la vez. A los `FINAL` s Pica se enoja; a los `CIERRA` s ya no dejan hueco: ninguna ronda es eterna.
 //   · Quien se cae queda fuera de esa ronda. Puntos por aguantar: 3, 2 y 1; el último lugar no gana nada. Gana el primero que junte `meta` al acabar una ronda: el marcador ES el resultado.
 //     Si dos van empatados arriba, una ronda más solo entre ellos: nunca hay empate. Si dos se caen en el mismo pasito, va primero a quien agarraron después.
 //   · Nada de poderes. El azar solo escoge qué muro sigue, y es el mismo para todos.
 //
-// Nadie manda su posición: el teléfono manda { q: número, t: hora, d: rumbo 0–31 o −1, b: 1 = brinca, g: 1 = empuja, v: a quién le dio en su pantalla }. La sala lo forma en `cola` y espera `GRACIA`
+// Nadie manda su posición: el teléfono manda { q: número, t: hora, d: rumbo 0–31 o −1, b: 1 = brinca, g: 1 = empuja, v: a quién le dio en su pantalla }; quien está fuera, { q, t, d: -1, o: [x, z] } = un tomate ahí. La sala lo forma en `cola` y espera `GRACIA`
 // antes de contarlo; `cuenta` es la MISMA en la sala y en cada teléfono. Un muro es [id, ms desde que empezó la ronda en que sale, de qué lado, unidades por segundo, su forma "2201…", cuánto se asoma antes]: dónde va es
 // pura cuenta (`muros`). Los que siguen (`rng`, `prox`, `sale`) nunca salen en `view`: se avisan `VISTA` ms antes de asomarse.
 // Contrato de un juego de mesa: el mismo de dice-reglas.js (ver cloudflare-juegos/README.md).
@@ -20,6 +23,10 @@ export const COL = 1.5, columnas = (n) => (n > 4 ? 8 : 7), mitad = (n) => (colum
 export const GRUESO = 1, ALTO = 2.3, BAJO = 0.74, CUERPO = 0.34;
 /** El brinco (0.7 s, 1.6 de alto) · desde qué altura ya libra · cuánto se queda en el piso quien se tropieza. */
 export const BRINCO = 9.3, GRAVE = 27, LIBRA = 0.2, TIRADO = 750;
+/** Con `justo`: cuánto después de que te agarró todavía cuenta como a tiempo · qué tan fuerte es el brinquito que ya no libra nada. */
+export const JUSTO = 120, BRINQUITO = 4.2;
+/** El tomate: cuánto tarda en caer, a cuántos les toca (del centro), desde qué altura ya te pasó por abajo, cuánto te tumba, cuánto después no te vuelven a dar, cada cuánto avienta uno cada quien y a los cuántos ms de caerse ya puede. */
+export const TOMA = 950, RADIO = 1, SALVA = 0.75, TOMATAZO = 480, LIMPIO = 2400, OTRO = 2600, LLEGA = 1500;
 /** El empujón: hasta dónde llega enfrente y a los lados, qué tan lejos manda, cuánto vuela, cuánto después no lo pueden volver a empujar, cada cuánto se puede y cuánto te detiene. `CHOQUE`: si se empujan entre sí (o dos al mismo) casi a la vez, cuentan los dos: por el internet nadie alcanzó a ver el del otro. */
 export const ALCANCE = 1.7, PEGADO = 1.15, FRENTE = 0.2, EMPUJE = 1.9, VUELO = 260, INMUNE = 800, ENFRIA = 1100, AMAGO = 130, TOLERA = 0.6, CHOQUE = 160, CULPA = 1900;
 /** Qué tanto mueves a quien está parado al caminar contra él (0–1). */
@@ -48,6 +55,8 @@ export const lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const hacia = (d) => { const a = (d / RUMBOS) * Math.PI * 2; return { x: Math.cos(a), z: Math.sin(a) }; };
 export const rumbo = (x, z) => ((Math.round((Math.atan2(z, x) / (Math.PI * 2)) * RUMBOS) % RUMBOS) + RUMBOS) % RUMBOS;
 export const vivo = (p) => p.in && p.out === null;
+/** ¿Puede aventar un tomate? Solo quien está fuera, con maldad. */
+export const avienta = (s, p, t) => Boolean(s.maldad) && s.phase === "play" && !dePie(p) && t >= Math.max(p.to ? p.to + OTRO : 0, p.cae ? p.cae + LLEGA : 0);
 /** De pie en esta ronda. Quien se cae queda con `out` hasta la que sigue: así el sacrificio nunca lo escoge. */
 export const dePie = vivo;
 export const quedan = (s) => s.players.filter(dePie).length;
@@ -102,14 +111,14 @@ function siembra(s, hasta) {
 const nuevo = () => ({ in: true, out: null, vuelve: false, score: 0, pts: 0, lugar: 0, sup: 0, saco: 0, cae: 0, x: 0, z: 0, vx: 0, vz: 0, d: -1, f: 24, g: 0, w: null, k: null, j: null, inm: 0, quieto: 0, tr: 0, c: 0, ci: 0, por: null, q: 0 });
 export function create(count, seed, now, options) {
   const level = NIVEL[options?.level] ? options.level : 2, meta = METAS.includes(options?.meta) ? options.meta : META;
-  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, meta, n: columnas(count), m: mitad(count), ronda: 0, wait: 0, latido: 0, ya: now, gano: -1, gana: -1, duelo: null, extra: 0, sin: 0, tocado: false, muros: [], cola: [], hechos: [], orden: [], rng: seed >>> 0, prox: 0, num: 0, ult: -9, lado: -1, par: false, sale: [0, 0, 0], ido: [-9e3, -9e3, -9e3], players: Array.from({ length: count }, nuevo) };
-  coloca(s); return s;
+  const s = { phase: "intro", at: now, until: now + INTRO, over: false, level, meta, n: columnas(count), m: mitad(count), ronda: 0, wait: 0, latido: 0, ya: now, gano: -1, gana: -1, duelo: null, extra: 0, sin: 0, tocado: false, muros: [], cola: [], hechos: [], orden: [], ...(options?.siempre === false ? { justo: true } : {}), ...(options?.maldad === true ? { maldad: true, tom: [] } : {}), rng: seed >>> 0, prox: 0, num: 0, ult: -9, lado: -1, par: false, sale: [0, 0, 0], ido: [-9e3, -9e3, -9e3], players: Array.from({ length: count }, nuevo) };
+  if (s.maldad) for (const p of s.players) Object.assign(p, { mal: 0, to: 0, tin: 0 }); coloca(s); return s;
 }
 /** Todos en fila a la mitad de la plaza; en cada ronda, otro orden. */
 function coloca(s) {
   const l = s.players.flatMap((p, i) => (p.in ? [i] : [])); for (let i = l.length - 1; i > 0; i--) { const j = dado(s, i + 1); [l[i], l[j]] = [l[j], l[i]]; } const paso = Math.min(2.2, (s.m * 2 - 1.6) / Math.max(1, l.length - 1));
   s.players.forEach((p) => Object.assign(p, { vx: 0, vz: 0, d: -1, f: 24, g: 0, w: null, k: null, j: null, inm: 0, quieto: 0, tr: 0, c: 0, ci: 0, cae: 0, out: null, por: null, lugar: 0, pts: 0 })); l.forEach((i, k) => Object.assign(s.players[i], { x: corta((k - (l.length - 1) / 2) * paso), z: 0.8 }));
-  s.muros = []; s.cola = []; s.hechos = []; s.orden = []; s.gano = -1; s.prox = 1500; s.num = 0; s.ult = -9; s.lado = -1; s.par = false; s.sale = [0, 0, 0]; s.ido = [-9e3, -9e3, -9e3];
+  if (s.maldad) { s.tom = []; for (const p of s.players) p.to = p.tin = 0; } s.muros = []; s.cola = []; s.hechos = []; s.orden = []; s.gano = -1; s.prox = 1500; s.num = 0; s.ult = -9; s.lado = -1; s.par = false; s.sale = [0, 0, 0]; s.ido = [-9e3, -9e3, -9e3];
 }
 const di = (s, h) => s.hechos.push(h);
 /** ¿Dónde está a esa hora? La misma cuenta para todos (solo adelanta lo que falta del pasito). */
@@ -134,6 +143,12 @@ function empuja(s, i, t, q, v) {
   p.f = rumbo(dx, dz); const u = apenas(o, t) ? o.k.u : t + VUELO; o.k = { a: u - VUELO, u, x: corta(dx), z: corta(dz), by: i }; o.inm = u + INMUNE; o.por = { i, t }; di(s, { h: "empuja", key: `g${i}.${q}`, i, j: who, t, x: corta(o.x), z: corta(o.z) });
 }
 
+/** Cae el tomate: a quien siga adentro del círculo lo tumba un momento. */
+function tomates(s, t) {
+  for (const o of s.tom) if (o.u > t - PASO && o.u <= t) { di(s, { h: "tomate", key: `m${o.k}`, i: o.i, t: o.u, x: o.x, z: o.z }); s.players.forEach((p, j) => { if (!dePie(p) || t < p.tin || alto(p, t) > SALVA || lejos(p, o) > RADIO) return; p.tin = t + LIMPIO; p.tr = Math.max(p.tr, t + TOMATAZO); s.players[o.i].mal += 1; di(s, { h: "tomatazo", key: `z${o.k}.${j}`, i: o.i, j, t, x: p.x, z: p.z }); }); }
+  if (s.tom.length) s.tom = s.tom.filter((o) => o.u > t - 1200);
+}
+
 // ---------- La cuenta ----------
 /** Un pasito: caminan, los empujan los muros, nadie se encima y a ver quién se cayó. */
 function pasa(s, t) {
@@ -147,9 +162,9 @@ function pasa(s, t) {
       const a = live[i], b = live[j]; if (Math.abs(y.get(a) - y.get(b)) > 0.9) continue; let dx = b.x - a.x, dz = b.z - a.z; const m = Math.hypot(dx, dz); if (m >= CUERPO * 2) continue; if (m < 0.001) { dx = 1; dz = 0; } else { dx /= m; dz /= m; }
       const wa = a.d >= 0 || a.k ? 1 : CEDE, wb = b.d >= 0 || b.k ? 1 : CEDE, sep = Math.min(CUERPO * 2 - m, 0.3), ka = (sep * wa) / (wa + wb); a.x -= dx * ka; a.z -= dz * ka; b.x += dx * (sep - ka); b.z += dz * (sep - ka);
     }
-    for (const p of live) for (const m of l) { const r = topa(s, p, y.get(p), m, baja(p, t)); if (r === 1) { if (t - p.c > 150) p.ci = t; p.c = t; } else if (r === 3) { p.j = null; y.set(p, 0); if (t - p.c > 150) p.ci = t; p.c = t; p.tr = t + TIRADO; di(s, { h: "tropieza", key: `t${s.players.indexOf(p)}.${t - s.at}`, i: s.players.indexOf(p), d: m.d, t, x: corta(p.x), z: corta(p.z) }); } }
+    for (const p of live) for (const m of l) { const r = topa(s, p, y.get(p), m, baja(p, t) && p.j.v === BRINCO); if (r === 1) { if (t - p.c > 150) p.ci = t; p.c = t; } else if (r === 3) { p.j = null; y.set(p, 0); if (t - p.c > 150) p.ci = t; p.c = t; p.tr = t + TIRADO; di(s, { h: "tropieza", key: `t${s.players.indexOf(p)}.${t - s.at}`, i: s.players.indexOf(p), d: m.d, t, x: corta(p.x), z: corta(p.z) }); } }
   }
-  const caen = [];
+  if (s.maldad) tomates(s, t); const caen = [];
   for (const p of live) {
     if (p.z < -s.m + CUERPO) p.z = -s.m + CUERPO; p.x = corta(p.x); p.z = corta(p.z); p.vx = (p.x - p.x0) / PASO; p.vz = (p.z - p.z0) / PASO; const fuera = Math.max(p.z, Math.abs(p.x)) - s.m - 0.12; delete p.x0; delete p.z0; if (fuera > 0 && (y.get(p) < 0.1 || fuera > 0.7)) caen.push(p);
   }
@@ -162,7 +177,7 @@ function pasa(s, t) {
   if (quedan(s) < 2 && !s.practica) s.until = t;
 }
 /** Lo de una persona, a su hora. */
-function hace(s, m) { const p = s.players[m.i]; if (!dePie(p)) return; p.d = m.d; if (m.d >= 0) p.f = m.d; if (m.b && puedeBrincar(p, m.t)) p.j = { a: m.t, y: 0, v: BRINCO }; if (m.g && puede(p, m.t)) empuja(s, m.i, m.t, m.q, m.v); }
+function hace(s, m) { const p = s.players[m.i]; if (m.o && avienta(s, p, m.t)) { p.to = m.t; s.tom.push({ k: `${m.i}.${m.q}`, i: m.i, a: m.t, u: m.t + TOMA, x: m.o[0], z: m.o[1] }); } if (!dePie(p)) return; p.d = m.d; if (m.d >= 0) p.f = m.d; if (m.b && puedeBrincar(p, m.t)) p.j = { a: m.t, y: 0, v: s.justo && lleva(p, m.t) && m.t - p.ci > JUSTO ? BRINQUITO : BRINCO }; if (m.g && puede(p, m.t)) empuja(s, m.i, m.t, m.q, m.v); }
 /** Avanza el juego hasta esa hora con lo que mandó cada quien. */
 export function cuenta(s, hasta) {
   while (s.phase === "play" && s.ya < Math.min(hasta, s.until)) {
@@ -174,10 +189,10 @@ export function cuenta(s, hasta) {
 export function forma(s, m) { let k = s.cola.length; while (k > 0 && (s.cola[k - 1].t > m.t || (s.cola[k - 1].t === m.t && s.cola[k - 1].i > m.i))) k--; s.cola.splice(k, 0, m); }
 /** Se acepta un poco atrás por el internet, nunca antes de lo que ya se contó. */
 export function move(s, seat, data, now) {
-  const p = s.players[seat]; if (!p || s.phase !== "play" || !dePie(p) || now < s.wait - 400 || now >= s.until + GRACIA) return false;
+  const p = s.players[seat], o = s.maldad && Array.isArray(data?.o) && data.o.length === 2 && data.o.every(Number.isFinite) ? data.o.map((n) => corta(Math.min(s.m, Math.max(-s.m, n)))) : null; if (!p || s.phase !== "play" || dePie(p) === Boolean(o) || now < s.wait - 400 || now >= s.until + GRACIA) return false;
   if (!Number.isInteger(data?.q) || data.q <= p.q || data.q > p.q + 5000 || !Number.isInteger(data.d) || data.d < -1 || data.d >= RUMBOS) return false;
-  cuenta(s, now - GRACIA); if (!dePie(p)) return false; const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > s.until || s.cola.length > 300) return false;
-  p.q = data.q; s.tocado = true; forma(s, { i: seat, q: data.q, t, d: data.d, ...(data.b === 1 ? { b: 1 } : {}), ...(data.g === 1 ? { g: 1, ...(Number.isInteger(data.v) && s.players[data.v] ? { v: data.v } : {}) } : {}) }); return true;
+  cuenta(s, now - GRACIA); if (dePie(p) === Boolean(o)) return false; const ultima = s.cola.reduce((t, m) => (m.i === seat ? Math.max(t, m.t) : t), 0), t = Math.round(Math.max(Math.ceil(s.ya), s.wait, ultima, Math.min(now, Math.max(now - ATRAS, Number(data.t) || now)))); if (t > s.until || s.cola.length > 300 || (o && !avienta(s, p, t))) return false;
+  p.q = data.q; s.tocado = true; if (o) { forma(s, { i: seat, q: data.q, t, d: -1, o }); return true; } forma(s, { i: seat, q: data.q, t, d: data.d, ...(data.b === 1 ? { b: 1 } : {}), ...(data.g === 1 ? { g: 1, ...(Number.isInteger(data.v) && s.players[data.v] ? { v: data.v } : {}) } : {}) }); return true;
 }
 /** Basta con decirles a todos lo que hizo: cada teléfono lo cuenta igual que la sala. */
 export const ligero = (s, seat, data) => { const m = s.cola.findLast((q) => q.i === seat && q.q === data.q); return m ? { m } : null; };
@@ -206,7 +221,7 @@ export const parados = (s) => (s.phase === "fin" ? muros({ ...s, at: 0 }, s.para
 /** Después de una pausa (o de un sacrificio) todos siguen donde iban, parados, con 3, 2, 1 (`wait`). */
 export function resume(s, now, pausedAt) {
   if (s.over) return; const d = Math.max(0, now - pausedAt); if (s.phase !== "play") { s.at += d; s.until += d; return; }
-  cuenta(s, pausedAt); const k = Math.ceil((d + SIGUE) / PASO) * PASO; s.cola = []; for (const p of s.players) { p.d = -1; p.vx = p.vz = 0; for (const q of ["g", "inm", "quieto", "tr", "c", "ci", "cae", "out"]) if (p[q]) p[q] += k; for (const q of [p.j, p.w]) if (q) q.a += k; if (p.k) { p.k.a += k; p.k.u += k; } if (p.por) p.por.t += k; } for (const h of s.hechos) h.t += k;
+  cuenta(s, pausedAt); const k = Math.ceil((d + SIGUE) / PASO) * PASO; s.cola = []; for (const p of s.players) { p.d = -1; p.vx = p.vz = 0; for (const q of ["g", "inm", "quieto", "tr", "c", "ci", "cae", "out", "to", "tin"]) if (p[q]) p[q] += k; for (const q of [p.j, p.w]) if (q) q.a += k; if (p.k) { p.k.a += k; p.k.u += k; } if (p.por) p.por.t += k; } for (const h of s.hechos) h.t += k; for (const o of s.tom ?? []) { o.a += k; o.u += k; }
   s.at += k; s.until += k; s.ya += k; s.wait = s.ya; s.latido = s.wait + LATIDO; if (quedan(s) < 2) s.until = s.wait;
 }
 /** Si después de un sacrificio queda uno solo, esa ronda es suya; los que volaron regresan en la que sigue. */

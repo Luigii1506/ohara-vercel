@@ -87,6 +87,12 @@ body[data-modo=intro] .placa b{white-space:nowrap}body[data-modo=intro] .quien b
 @media(max-height:360px){#uno{width:104px;height:104px;bottom:22px}#dice{top:76px;font-size:16px;padding:6px 14px}}
 @media(min-width:1100px) and (min-height:600px){body:not(.obs) #top{transform:scale(1.4);transform-origin:50% 0}body:not(.obs) #dice{top:104px;font-size:25px}body:not(.obs) #dice small{font-size:17px}}
 body[data-modo=intro] #dice{top:auto;bottom:calc(9vh + 4px)}
+/* Parado en el teléfono: el marcador ocupa todo lo ancho y los botones de sonido y sensibilidad van debajo */
+@media(max-aspect-ratio:9/10){body:not(.obs){--sx:12px;--arriba:var(--sat,env(safe-area-inset-top))}
+body:not(.obs) #top{top:calc(9px + var(--arriba));gap:7px}body:not(.obs) .quien2{max-width:31vw}
+body:not(.obs) .chico{top:calc(70px + var(--arriba))}body:not(.obs):has(#top[hidden]) .chico{top:calc(10px + var(--arriba))}body:not(.obs) #ajuste{top:calc(122px + var(--arriba));max-width:calc(100% - 24px)}body:not(.obs):has(#top[hidden]) #ajuste{top:calc(62px + var(--arriba))}
+body:not(.obs) #dice{top:calc(124px + var(--arriba));white-space:normal;width:max-content;max-width:calc(100% - 24px);text-wrap:balance}body:not(.obs)[data-modo=intro] #dice{top:auto}body:not(.obs) #net{top:calc(124px + var(--arriba))}
+body:not(.obs) #espera{top:calc(64px + var(--arriba));width:calc(100% - 24px)}body:not(.obs) #uno{right:26px;bottom:calc(66px + env(safe-area-inset-bottom))}body:not(.obs) #panel{padding-bottom:max(16px,env(safe-area-inset-bottom))}body:not(.obs) .quien2 small{white-space:nowrap}}
 html.cine :is(#top,#espera,#clic,#punto){visibility:hidden}html.cine .mirilla{z-index:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya,.pts i.on,#vs:not([hidden]),#rayas.ya{animation:none}.pop{opacity:0}}
 </style>

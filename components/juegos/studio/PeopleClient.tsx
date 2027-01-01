@@ -224,7 +224,7 @@ export default function PeopleClient() {
   );
 }
 
-/** Qué productos dan ficha. Los que dicen «sobre» o «ficha» ya la dan; los demás se prenden aquí. */
+/** Qué productos dan ficha: los de la lista fija (lib/chests/fichas-productos.json) y lo demás que se vendió; cada uno se puede prender o apagar. */
 function ProductsDrawer({ open, onClose, onChange }: { open: boolean; onClose: () => void; onChange: () => void }) {
   const [products, setProducts] = useState<FichaProduct[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -248,14 +248,14 @@ function ProductsDrawer({ open, onClose, onChange }: { open: boolean; onClose: (
   };
   return (
     <DrawerFrame open={open} title="Qué da ficha" onClose={onClose}>
-      <p className="text-[13px] text-st-subtle">Lo que has vendido en el live en los últimos {FICHA_DAYS} días. «(3 Sobres)» da 3 fichas. Al apagar uno se van las que dio y nadie ha usado.</p>
+      <p className="text-[13px] text-st-subtle">Tu lista de productos y lo que has vendido en los últimos {FICHA_DAYS} días. Al apagar uno se van las que dio y nadie ha usado.</p>
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
       {products ? (
         products.length ? (
           <ul className="flex flex-col divide-y divide-st-border-soft">
             {products.map((p) => (
               <li key={p.key} className="py-2.5">
-                <Switch label={p.name} hint={`${p.orders === 1 ? "1 compra" : `${p.orders} compras`}${p.on ? ` · da ${fichasLabel(p.perUnit)}` : ""}`} checked={p.on} onChange={(on) => void set(p, on)} />
+                <Switch label={p.name} hint={[p.orders === 0 ? "Sin compras todavía" : p.orders === 1 ? "1 compra" : `${p.orders} compras`, p.on ? `da ${p.gives.length > 1 ? `${new Intl.ListFormat("es", { type: "disjunction" }).format(p.gives.map(String))} fichas, según la opción` : fichasLabel(p.gives[0])}` : ""].filter(Boolean).join(" · ")} checked={p.on} onChange={(on) => void set(p, on)} />
               </li>
             ))}
           </ul>

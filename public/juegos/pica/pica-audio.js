@@ -26,6 +26,8 @@ export function efecto(name, v = 1) {
   if (!s.listo) return; const t = s.hora, up = (list, gap, len, vol, type = "triangle") => list.forEach((n, i) => n && nota(hz(n), t + i * gap, len, vol * v, type));
   if (name === "aire") { soplo(t, 0.12, 0.17 * v, 900, 2600); nota(210, t, 0.11, 0.07 * v, "triangle", undefined, 480); }
   if (name === "empuja") { soplo(t, 0.07, 0.5 * v, 3200, 500); nota(180, t, 0.17, 0.5 * v, "sine", undefined, 54); nota(640, t, 0.06, 0.12 * v, "square", undefined, 190); }
+  if (name === "avienta") { soplo(t, 0.16, 0.14 * v, 700, 2400); nota(260, t, 0.14, 0.09 * v, "triangle", undefined, 620); }
+  if (name === "tomate") { soplo(t, 0.05, 0.42 * v, 900, 300); soplo(t + 0.03, 0.17, 0.3 * v, 2300, 420); nota(190, t, 0.11, 0.42 * v, "sine", undefined, 62); nota(320, t + 0.05, 0.08, 0.1 * v, "square", undefined, 120); }
   if (name === "agarra") { nota(130, t, 0.16, 0.44 * v, "sine", undefined, 52); soplo(t, 0.09, 0.3 * v, 1100, 260); }
   if (name === "brinca") { nota(300, t, 0.16, 0.12 * v, "triangle", undefined, 720); soplo(t, 0.09, 0.07 * v, 900, 2200); }
   if (name === "tropieza") { nota(210, t, 0.16, 0.34 * v, "sine", undefined, 62); nota(760, t, 0.09, 0.1 * v, "square", undefined, 250); nota(520, t + 0.1, 0.22, 0.1 * v, "triangle", undefined, 190); }

@@ -8,7 +8,7 @@ import { Button, DisplayTitle } from "@/components/oh/primitives";
 import { SheetCap } from "@/components/oh/PageSheet";
 import { LINK_BONUS } from "@/lib/berries/rules";
 import { detectDevice } from "@/lib/pwa/install";
-import { PALMSTREET_APP_URL } from "@/lib/start/palmstreet";
+import { PALMSTREET_APP_URL, PALMSTREET_SHOP_URL } from "@/lib/start/palmstreet";
 import type { StartInitial } from "@/lib/start/types";
 import { GoogleGlyph, openGoogleSignIn } from "@/components/start/google";
 import { InviteCode, LinkButton } from "@/components/start/parts";
@@ -108,6 +108,9 @@ export default function StartBanner({ initial, onDialog }: { initial: StartIniti
       if (!device.mobile) {
         event.preventDefault();
         setDialog("qr");
+      } else if (/Android/i.test(navigator.userAgent)) {
+        // Android sí guarda el referido al instalar: directo a la Play Store. iPhone no: abre la página de Ohara, con su código.
+        (event.currentTarget as HTMLAnchorElement).href = PALMSTREET_APP_URL;
       }
     },
     onLink: () => setDialog("link"),
@@ -253,7 +256,7 @@ function StepAction({ step, current, actions }: { step: Step; current: boolean; 
     case "app":
       return (
         <div className="flex gap-2">
-          <LinkButton href={PALMSTREET_APP_URL} external gold={current} className="flex-1" onClick={actions.onDownload}>
+          <LinkButton href={PALMSTREET_SHOP_URL} external gold={current} className="flex-1" onClick={actions.onDownload}>
             <Download className="h-4 w-4 shrink-0" aria-hidden />
             {tx("Descargar", "Download")}
           </LinkButton>

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Bot, Play, SlidersHorizontal, User, Users } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { GameRules, Pick, hasMoreRules, type Rules } from "@/components/juegos/GameRules";
+import { GameRules, Pick, type Rules } from "@/components/juegos/GameRules";
 import { Badge, Button, ResponsiveModal, Segmented } from "@/components/oh";
 import { btnInk } from "@/components/shop/kit";
 import {
@@ -165,12 +165,10 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
           );
         })}
       </div>
-      {boss || hasMoreRules(game, options) ? (
-        <button type="button" onClick={() => setMore(true)} className="oh-press inline-flex h-9 items-center gap-1.5 self-start text-sm font-semibold text-oh-heading underline underline-offset-4">
-          <SlidersHorizontal className="h-4 w-4" aria-hidden />
-          {tx("Todas las reglas", "All the rules")}
-        </button>
-      ) : null}
+      <button type="button" onClick={() => setMore(true)} className="oh-press inline-flex h-9 items-center gap-1.5 self-start text-sm font-semibold text-oh-heading underline underline-offset-4">
+        <SlidersHorizontal className="h-4 w-4" aria-hidden />
+        {tx("Todas las reglas", "All the rules")}
+      </button>
       <a ref={play} href={href} className={cn(btnInk, "h-12 w-full")}>
         {icon}
         {label}

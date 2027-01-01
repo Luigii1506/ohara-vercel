@@ -277,13 +277,13 @@ function shots(t) {
 // ---------- Cada cuadro ----------
 let view = null, last = performance.now(); const sky = new THREE.Vector3();
 function frameCamera(dt) {
-  const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pad = shown($("pad")), pnl = shown($("panel"));
-  const free = { top: ended ? 20 : MIRA ? 50 : 66, bottom: (pnl && !wide ? H - pnl.top + 6 : pad ? H - pad.top + 4 : 8) + (ended ? 0 : 38), left: 8, right: wide && pnl ? W - pnl.left + 14 : 8 };
+  const W = innerWidth, H = innerHeight, wide = W >= H, bajo = wide && H <= 480, shown = (e) => !e.hidden && e.getBoundingClientRect(), pad = shown($("pad")), pnl = shown($("panel"));
+  const free = { top: ended ? 20 : MIRA ? 50 : 66, bottom: (pnl && !wide ? H - pnl.top + 6 : pad && !bajo ? H - pad.top + 4 : 8) + (ended ? 0 : 38), left: 8, right: wide && pnl ? W - pnl.left + 14 : bajo && pad ? W * 0.3 : 8 }; // acostado en el teléfono el botón va a un lado, no debajo
   const n = room.seats.length, w = ended ? guys[(room.places ?? R.places(room.view))[0].seat]?.root.position : null, goal = w ? { x: w.x, y: 1.0, w: 2.6, h: 2.6 } : { x: 0, y: 2.2, w: n >= 3 ? 6.4 : 4.6, h: 5 }; Object.assign(goal, { z: 0.2, dist: 15, tilt: 0.012 }); // cámara baja como el original: ellas abajo, el barco atrás y mucho cielo arriba
   const p = plano(); if (p) { view = { ...p, ...entra.libre }; corte = true; } else if (!view || corte) { view = { ...goal, ...free }; corte = false; } const k = p ? 0 : 1 - Math.exp(-(calm ? 60 : 5) * dt); for (const [key, val] of Object.entries({ ...goal, ...free })) view[key] += (val - view[key]) * k;
   shake = Math.max(0, shake - dt * 3.2); const q = calm ? 0 : shake * shake * 0.16, ms = performance.now(); stage.encuadre({ at: V(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z), width: view.w, height: view.h, tilt: view.tilt, dist: view.dist }, view); camera.updateMatrixWorld();
   sky.set(0, 1, 0.5).unproject(camera).sub(camera.position); APEX = Math.max(7.5, camera.position.y + (sky.y * (0.05 - camera.position.z)) / sky.z + 1.4); // la bala sale de cuadro arriba
-  const tope = $("pad").hidden ? innerHeight : $("pad").offsetTop; // las etiquetas nunca se meten debajo del botón
+  const tope = $("pad").hidden || (innerWidth >= innerHeight && innerHeight <= 480) ? innerHeight : $("pad").offsetTop; // las etiquetas nunca se meten debajo del botón
   const gap = n > 1 ? laneX(1) - laneX(0) : 1.5, colW = Math.min(ended ? innerWidth / 3 - 10 : 150, 150, project(V(gap, 0, 0))[0] - project(V(0, 0, 0))[0] - 8);
   tags.forEach((g, i) => { let [x] = project(V(laneX(i), TOP - 0.02, 0.62)), y = project(V(laneX(i), TOP - 0.02, 1.55))[1]; if (ended) { const q = enPodio(g.t, x, y); if (!q) return; [x, y] = q; } else { g.t.hidden = false; y = Math.min(y, tope - g.t.offsetHeight - 6); } g.t.style.setProperty("--w", `${colW}px`); g.t.style.setProperty("--at", `translate(${x - colW / 2}px,${y + 2}px)`); /* a sus pies: arriba de la cabeza va la bala */ });
 }

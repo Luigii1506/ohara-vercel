@@ -3,6 +3,8 @@
 //   aviso("sin-internet" | "movido" | "ocupado" | "libre" | "viejo" | "sin-lugar" | "no-existe" | null)
 //   sala.camara(llave) = quien solo mira (OBS) ve lo mismo que la persona que escogió el dueño (motor/sigue.js); null = lo de siempre
 //   sala.jugada(datos) · sala.ahora() = la hora de la sala: todos los teléfonos ven lo mismo a la vez
+import { acuesta } from "./acostado.js";
+
 // Qué teléfono es: un lugar está abierto en UNO a la vez. Salirse y volver, también desde otro navegador, siempre deja entrar (dueño
 // 2026-12-26): basta que en el de antes ya no esté abierto.
 const SUELTO = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join(""); // navegador que no guarda nada
@@ -37,7 +39,7 @@ export const avisos = ({ T, stop, fuera }) => (what) => {
 
 /** El dueño puede jugar en un juego rápido (`host` en su lugar), pero no gana nada: en el podio, su lugar va sin Berries y, si quedó primero, sin premio. En los de equipos lo cuida el juego: sus compañeros sí ganan. */
 const sinHost = (m) => {
-  const host = m.stakes && m.game !== "corte" && m.game !== "futbol" ? m.places?.find((p) => m.seats[p.seat]?.host) : null;
+  const host = m.stakes && m.game !== "corte" && m.game !== "futbol" && m.game !== "jala" ? m.places?.find((p) => m.seats[p.seat]?.host) : null;
   return host ? { ...m, stakes: { berries: m.stakes.berries.map((n, i) => (i + 1 === host.place ? 0 : n)), prizes: host.place === 1 ? [] : m.stakes.prizes } } : m;
 };
 
@@ -68,7 +70,7 @@ export async function entrar(token, { estado, aviso, ligero }) {
       if (m.t === "v") return ligero?.(m.d);
       if (m.t !== "s") return;
       if (lugar && m.me < 0) { over = true; mine.close(); return aviso(prueba ? "viejo" : "sin-lugar"); } // ese lugar ya tiene otra llave
-      if (best === Infinity) offset = m.now - now; seen = true; const antes = duerme; duerme = Boolean(m.duerme && (m.pausedAt || !["starting", "playing"].includes(m.status))); if (antes && !duerme) afina(); estado(sinHost(m)); // mientras no se juega, la sala duerme: solo le dice «sigo aquí»
+      if (best === Infinity) offset = m.now - now; seen = true; const antes = duerme; duerme = Boolean(m.duerme && (m.pausedAt || !["starting", "playing"].includes(m.status))); if (antes && !duerme) afina(); acuesta(m.lado === true); estado(sinHost(m)); // mientras no se juega, la sala duerme: solo le dice «sigo aquí»
       if (m.status === "cancelled" && lugar && !prueba) setTimeout(regresa, 4000); // si la vuelve a llamar, ahí entra solo
     };
     mine.onclose = (e) => {

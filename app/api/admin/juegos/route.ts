@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
-import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChestSettings, saveChestSettings, watchPlay } from "@/lib/chests";
+import { ChestError, cancelLink, chestBoard, createGameLinks, gameLinks, getChestSettings, saveChestSettings, saveRules, watchPlay } from "@/lib/chests";
 import { dropFichasOf, fichaProducts, giftFichas, issueFichas, restorePlay, takeBackFichas, takeFicha } from "@/lib/chests/fichas";
 import { hostOf, meOf } from "@/lib/chests/invita";
 import { setNotice } from "@/lib/chests/notice";
@@ -12,10 +12,10 @@ import { addMesa, mesaBack, orderMesas, setProduct } from "@/lib/chests/plan";
 import { addPrize, givePrize, prizeBoard, removePrize, returnPrize } from "@/lib/chests/prizes";
 import { STREAM_TABLES, productKey } from "@/lib/chests/rules";
 import { dayResults, showResults } from "@/lib/chests/results";
-import { changeMesa, closeSala, endMesa, hostIn, makeBoss, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
+import { changeMesa, closeSala, endMesa, hostAlways, hostIn, makeBoss, mesaFirst, openSala, prizeFor, putIn, quickGame, removeMesa, restPerson, salaBoard, showSala, swapTeams, syncSala, takeOut, tiebreak } from "@/lib/chests/sala";
 import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServer";
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
-import { reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
+import { pullsBoard, reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
 
 /**
@@ -31,12 +31,13 @@ import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, t
  *   POST, casi todo contesta { ok } y las que mueven la sala, { sala }:
  *     `ref` = "t12" (una mesa que espera) o el id de una de la lista.
  *     sala_open | sala_close | mesa_add { game, size, level } | mesa_set { ref, game, size, level, own } | mesa_drop { ref }
+ *     rules_set { game, level, own } (las reglas de ese juego, desde una mesa o un juego rápido: quedan guardadas para siempre y para todos los admins; `own` = solo lo que cambió)
  *     mesa_back { mesa, at } (deshacer; at "now" = era la que se llenaba) | mesa_order { ids } | mesa_first { id } (↑) | mesa_prize { ref, prizeId, add }
  *     mesa_teams { ref, back } (El corte de Sanji: otra forma de armar las parejas)
  *     mesa_boss { ref, customerId, instead, fixed } (los de uno contra todos: quién va contra todos los demás; `instead` y `fixed` = al deshacer con dos Kizarus)
  *     put { ref, customerId, from, instead, loose } (ponerlo, pasarlo o cambiarlo por alguien) | out { ref, customerId, back } | rest { customerId, on }
  *     quick { game, size, level, own, free, people, prizes, boss, me, corro, key } (juego rápido; `boss` = quién es el jefe, o la lista con dos Kizarus, `me` = el dueño también juega, `corro` = contra el jefe, `key` = la llave de su teléfono)
- *     quick_me { ref, on, corro, boss, size, key } (el dueño se mete, se cambia de lado o se sale de cualquier mesa que espera o que sigue) | me { key } → con quién juega el dueño | tiebreak { game, people }
+ *     quick_me { ref, on, corro, boss, size, key } (el dueño se mete, se cambia de lado o se sale de cualquier mesa que espera o que sigue) | sala_me { on, key } (el dueño juega en todas las mesas) | me { key } → con quién juega el dueño | tiebreak { game, people }
  *     table_start | table_pause { stop } | table_end | table_free { place } ← { id }
  *     test { game } | test_name { id, place, customerId | name } | test_link { id, place } | test_end { id }
  *     ficha_give { customerIds, count } → { ids } | ficha_take { customerId } (una) o { ids } (deshacer) | ficha_back { ids } | product { name, on }
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
       const play = await watchPlay(int(params.get("play")));
       return play ? json({ play }) : json({ error: "Esa partida no existe" }, 404);
     }
-    if (params.has("taps")) return json(await (params.get("game") === "espadas" ? reactionsBoard : tapsBoard)(params.get("live")));
+    if (params.has("taps")) return json(await (params.get("game") === "espadas" ? reactionsBoard : params.get("game") === "jala" ? pullsBoard : tapsBoard)(params.get("live")));
     if (params.has("results")) return json(await dayResults());
     if (params.has("people")) return json(await peopleBoard(params.get("live")));
     if (params.has("sacrifices")) return json(await sacrificeBoard(params.get("live")));
@@ -97,6 +98,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   sala_close: closeSala,
   mesa_add: async (body) => (await addMesa(body), syncSala()),
   mesa_set: (body) => changeMesa(body.ref, body),
+  rules_set: async (body) => (await saveRules(body.game, body.level, body.own), syncSala()),
   mesa_drop: (body) => removeMesa(body.ref),
   mesa_back: async (body) => (await mesaBack(body.mesa, body.at), body.at === "now" ? mesaFirst((body.mesa as Body).id) : syncSala()),
   mesa_prize: (body) => prizeFor(body.ref, body.prizeId, body.add === true),
@@ -109,6 +111,7 @@ const SALA: Record<string, (body: Body) => Promise<unknown>> = {
   rest: (body) => restPerson(body.customerId, body.on === true),
   quick: async (body) => quickGame(body, body.me === true ? await meFor(body) : null),
   quick_me: async (body) => hostIn(body.ref, body.on === true ? await meFor(body) : null, { corre: body.corro === true, boss: Number(body.boss) || undefined, size: Number(body.size) || undefined }),
+  sala_me: async (body) => hostAlways(body.on === true ? await meFor(body) : null),
   tiebreak: (body) => tiebreak(body.game, body.people),
   table_start: async (body) => (await startTable(body.id), syncSala()),
   table_pause: (body) => pauseTable(body.id, body.stop === true),

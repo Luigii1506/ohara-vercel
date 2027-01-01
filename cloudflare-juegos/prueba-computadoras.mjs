@@ -1,14 +1,14 @@
 // Las computadoras juegan partidas completas, sin sala ni internet y con el reloj acelerado: node prueba-computadoras.mjs [juego] [partidas]
 // Revisa que cada juego empiece, termine y dé lugares, con todas las cantidades de gente y dificultades, y que sus jugadas valgan.
 import { conSacrificio } from "../public/juegos/motor/sacrificio-reglas.js";
-const JUEGOS = ["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "mantra", "puente", "kaido", "caceria", "saqueo", "foto", "hancock", "nieve", "mueca", "colores", "castillo", "banquete", "pajaros", "bandera", "buggy", "jaula", "sumo", "pica", "bigmom", "hielo", "impel", "katakuri", "plaga", "crocodile", "estampida", "libro", "coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "imu", "kizaru", "banaro", "dressrosa"];
+const JUEGOS = ["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "mantra", "puente", "kaido", "caceria", "saqueo", "foto", "hancock", "nieve", "mueca", "colores", "castillo", "banquete", "pajaros", "bandera", "buggy", "jaula", "sumo", "pica", "bigmom", "hielo", "impel", "katakuri", "plaga", "crocodile", "estampida", "libro", "coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "jala", "imu", "kizaru", "banaro", "dressrosa"];
 /** Los que van sin sacrificio, igual que en src/index.ts. */
-const SIN = ["coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "hancock", "nieve", "mueca", "imu", "kizaru", "banaro", "dressrosa"];
+const SIN = ["coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "jala", "hancock", "nieve", "mueca", "imu", "kizaru", "banaro", "dressrosa"];
 const [solo, veces = 1] = process.argv.slice(2), PASO = 16, LOTE = Array.from({ length: 9 }, (_, i) => ({ ok: i % 4, n: ["a", "b", "c", "d"], k: Array(6).fill("k"), llaves: Array(6).fill("k") }));
 let mal = 0;
 for (const juego of solo && solo !== "todos" ? [solo] : JUEGOS) {
   const G = await import(`../public/juegos/${juego}/${juego}-reglas.js`), { crearBots } = await import(`../public/juegos/${juego}/${juego}-bot.js`), R = SIN.includes(juego) ? G : conSacrificio(G), filas = [];
-  for (const level of [1, 2, 3, 4]) for (const maldad of ["puente", "mueca", "kaido", "libro", "katakuri"].includes(juego) ? [false, true] : [false]) for (let n = G.MIN; n <= G.MAX; n += G.MAX > 4 ? 2 : 1) for (let k = 0; k < Number(veces); k++) {
+  for (const level of [1, 2, 3, 4]) for (const maldad of ["puente", "mueca", "kaido", "libro", "katakuri", "pica"].includes(juego) ? [false, true] : [false]) for (let n = G.MIN; n <= G.MAX; n += G.MAX > 4 ? 2 : 1) for (let k = 0; k < Number(veces); k++) {
     let now = 1_700_000_000_000; const s = R.create(n, (Math.random() * 2 ** 32) >>> 0, now, { level, mode: ["facil", "normal", "dificil", "extremo"][level - 1], lote: LOTE, sac: { on: true, sec: 5 }, ...(maldad ? { maldad } : {}), lugares: Array.from({ length: n }, (_, i) => i) });
     const paso = crearBots(Array.from({ length: n }, (_, i) => i)), t0 = now; let vale = 0, no = 0, ms = 0;
     while (!s.over && now - t0 < 20 * 60_000) {

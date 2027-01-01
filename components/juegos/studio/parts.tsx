@@ -104,7 +104,7 @@ export function BossMark({ game, boss, who, disabled, onPick }: { game: GameKey;
 }
 
 /** Lo que se escribe se guarda al dejar de escribir. */
-export function useLater(value: string, saved: string, save: () => void) {
+function useLater(value: string, saved: string, save: () => void) {
   const latest = useRef(save);
   latest.current = save;
   useEffect(() => {
@@ -112,6 +112,20 @@ export function useLater(value: string, saved: string, save: () => void) {
     const timer = window.setTimeout(() => latest.current(), 700);
     return () => window.clearTimeout(timer);
   }, [value, saved]);
+}
+
+/**
+ * Un campo que se guarda solo, al dejar de escribir o al salirse de él. Si nadie está escribiendo enseña lo guardado: lo que cambió otro admin no se regresa a como estaba.
+ * `ok` = si ya se puede guardar.
+ */
+export function useTyping<T extends string | number[]>(saved: T, save: (next: T) => void, ok: (next: T) => boolean = () => true) {
+  const [draft, setDraft] = useState<T | null>(null);
+  const flush = () => {
+    if (draft !== null && ok(draft) && String(draft) !== String(saved)) save(draft);
+    setDraft(null);
+  };
+  useLater(String(draft !== null && ok(draft) ? draft : saved), String(saved), flush);
+  return { shown: draft ?? saved, type: setDraft, flush };
 }
 
 export function Group({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {

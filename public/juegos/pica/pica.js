@@ -1,7 +1,7 @@
 // «Los muros de Pica»: dibujo, controles y sonido. Las reglas (las mismas de la sala) están en pica-reglas.js; la conexión, en ../motor/.
 //   index.html#m=TOKEN                  jugar o mirar una mesa (el token dice qué lugar es; lo firma lib/chests/room.ts)
 //   index.html#m=TOKEN&obs=…[&s=1]      dentro del overlay de OBS
-//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&meta=7][&lag=160][&bucle=1][&ya=1][&espera=1][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
+//   index.html#prueba=1[&ver=1][&solo=1][&d=2][&meta=7][&lag=160][&bucle=1][&ya=1][&espera=1][&mal=0 = sin maldad][&siempre=0 = lo bajo solo antes de que te agarre][&a=@uno,@dos,…]   en este aparato, sin guardar nada, contra los que juegan solos (de 2 a 8 nombres)
 // Palanca (o WASD / flechas) y dos botones: Brincar (Espacio) y Empujar (J o K). La cámara no se mueve y se ve toda la plaza: hay que ver venir los muros de los tres lados.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante. Una caída solo se anuncia
 // cuando la sala ya la dijo o ya pasó `SEGURO`; mientras, quien se cae ya va en el aire.
@@ -12,6 +12,7 @@ import { crearBot, crearBots } from "./pica-bot.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { avisoMalo, renglonMalo } from "../motor/maldad.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar } from "../motor/golpe.js";
 import { calm, crearEscena } from "../motor/escena.js";
@@ -46,7 +47,7 @@ const R = conSacrificio(REGLAS); // lo mismo que hace la sala
 let room = null, sala = null, real = () => Date.now(), now = () => sacri.hora(real()), tags = [], fichas = [], ended = false, seenPhase = "", countdown = 9, vivo = false, quieto = false;
 /** `base` = lo último de la sala · `mios` = lo que mandé y la sala no me confirma · `eco` = todo eso contado hasta ahorita · `ensayo` = la práctica mientras esperas. */
 let base = null, eco = null, mios = [], qn = 0, ensayo = null; const dichos = new Set();
-const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view, propio = () => (SOLO || MIRA ? -1 : me());
+const paused = () => Boolean(room?.pausedAt) || sacri.activo(), me = () => room?.me ?? -1, playing = () => room && (room.status === "playing" || room.status === "done") && room.view, propio = () => (SOLO || MIRA ? -1 : me()), maldad = () => Boolean(room?.view?.maldad ?? room?.maldad), justo = () => Boolean(room?.view ? room.view.justo : room?.justo);
 const reloj = (v, t) => (v?.phase === "play" && t < v.wait ? v.wait : t), color = (i) => COLORES[room.seats[i]?.color] ?? COLORES[0], arroba = (i) => room.seats[i]?.name ?? "";
 const suena = new Set(); /** true UNA vez al llegar a ese momento (nunca si llegó tarde). */
 const al = (k, e, ms = 0, tarde = 500) => { if (e < ms || suena.has(k)) return false; suena.add(k); return vivo && e - ms < tarde; };
@@ -76,7 +77,7 @@ function seats() {
 /** La plaza se arma con su tamaño (con más de 4 personas es más grande). Si Ohara cambia la mesa mientras esperan, se quita la anterior. */
 let armada = 0, base0 = null;
 function arma(n) {
-  const w = REGLAS.mitad(n); if (w === armada) return; if (armada) { for (const o of [...scene.children]) if (!base0.has(o) && !o.userData.fijo) scene.remove(o); seats.key = ""; ESTRELLAS.length = 0; } else base0 = new Set(scene.children); armada = S = w; mundo = crearMundo(stage, w);
+  const w = REGLAS.mitad(n); if (w === armada) return; if (armada) { for (const o of [...scene.children]) if (!base0.has(o) && !o.userData.fijo) scene.remove(o); seats.key = ""; ESTRELLAS.length = EMBARRE.length = 0; } else base0 = new Set(scene.children); armada = S = w; mundo = crearMundo(stage, w);
   pica = crew.crear({ color: COLORES[0], ropa: TRAJES.pica.ropa }); pica.root.scale.setScalar(1.12); pica.sombra = mundo.sombra(0.8); scene.add(pica.root, pica.sombra); gigante = crew.crear({ color: COLORES[0], ropa: TRAJES.pica.ropa }); gigante.root.scale.setScalar(GRANDE); gigante.root.position.copy(mundo.gigante); scene.add(gigante.root); gigante.lista.then(() => mundo.piedra(gigante));
   objetivo = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.76, 44).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: "#ffe04a", transparent: true, opacity: 0.95, depthWrite: false })); objetivo.visible = false; objetivo.renderOrder = 4; scene.add(objetivo);
 }
@@ -100,19 +101,19 @@ const prizes = (list) => (list ?? []).slice(0, 2).map((p) => el("div", { classNa
 function waiting() {
   const missing = room.seats.filter((s) => !s.here), names = missing.map((s) => s.name), wait = $("espera");
   say(room.error ? T("No se pudo empezar", "Couldn't start") : room.status === "starting" ? T("¡Ya casi!", "Almost there!") : !missing.length ? T("¡Listos!", "All set!") : names.length > 1 ? T(`Faltan ${names.length}`, `${names.length} missing`) : T(`Falta ${names[0]}`, `Waiting for ${names[0]}`), room.status === "starting" ? "" : !missing.length ? T("Ohara ya casi empieza", "Ohara is about to start") : `${room.seats.length - missing.length}/${room.seats.length}`);
-  const key = JSON.stringify([room.stakes, room.error]); if (wait.dataset.k === key) return; wait.dataset.k = key; const b = (room.stakes?.berries ?? []).slice(0, room.seats.length).filter(Boolean);
+  const key = JSON.stringify([room.stakes, room.error, maldad()]); if (wait.dataset.k === key) return; wait.dataset.k = key; const b = (room.stakes?.berries ?? []).slice(0, room.seats.length).filter(Boolean);
   const line = b.slice(0, 4).map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: "Entra a oharatcg.com\u200b/juegos" })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Que los muros no te tiren: métete en los huecos o brinca lo bajo. También puedes empujar. Practica mientras empieza.", "Don't let the walls shove you off: slip through the gaps or jump the low parts. You can push, too. Practice while you wait.") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("Que los muros no te tiren: métete en los huecos o brinca lo bajo. También puedes empujar. Practica mientras empieza.", "Don't let the walls shove you off: slip through the gaps or jump the low parts. You can push, too. Practice while you wait.") }), ...(maldad() ? [avisoMalo(T("Si te caes, aviéntales tomates a los que siguen: toca la plaza", "If you fall off, throw tomatoes at whoever's left: tap the plaza"))] : [])] : []));
 }
 const pts = (n) => T(`${n} ${n === 1 ? "punto" : "puntos"}`, `${n} ${n === 1 ? "point" : "points"}`);
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const n = rank.length, list = el("div", { id: "lista", className: n > 4 ? "muchos" : "" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
   for (const p of rank) { const s = room.seats[p.seat], row = el("div", { className: `row${p.seat === me() ? " me" : ""}` }, el("em", { textContent: p.place }), s.avatar ? el("img", { src: s.avatar, alt: "" }) : el("span", { className: "a", textContent: s.name.replace("@", "").slice(0, 1).toUpperCase() }), nombre(s.name, true), el("small", { textContent: [pts(p.score), b[p.place - 1] ? `+${b[p.place - 1]} ฿` : ""].filter(Boolean).join(" · ") })); row.style.setProperty("--c", color(p.seat)); list.append(row); }
   const win = room.stakes?.prizes?.length ? prizes(room.stakes.prizes) : []; win.forEach((w, i) => (w.lastChild.textContent = T(`${arroba(won.seat)} se lleva: `, `${arroba(won.seat)} takes home: `) + room.stakes.prizes[i].name)); const orden = (room.view?.players ?? []).map((q, i) => [q.saco ?? 0, i]).sort((a, c) => c[0] - a[0]), fuerte = orden[0]?.[0] >= 2 && orden[0][0] > (orden[1]?.[0] ?? 0) ? orden[0] : null, extra = n > 1 && rank[0].score === rank[1].score;
-  $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${arroba(won.seat)}!`, `${arroba(won.seat)} wins!`).replace(/[_.](?=\w)/g, "$&\u200b") }), list, ...(extra ? [el("p", { textContent: T("Ganó en el desempate", "Won in the tiebreaker") })] : []), ...(fuerte ? [el("div", { className: "malvado" }, el("span", { textContent: T("💪 Tiró a más gente:", "💪 Shoved the most people off:") }), el("b", { textContent: `${arroba(fuerte[1])} · ${fuerte[0]}` }))] : []), ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
-  for (const id of ["pad", "palanca", "teclas", "say", "marca", "big"]) $(id).hidden = true; $("panel").hidden = false; said = ""; objetivo.visible = false; entra.destello("#fff3c4", 0.7); view = null; mundo.limpia(); for (const e of ESTRELLAS) e.visible = false;
+  $("panel").replaceChildren(el("h2", { textContent: own?.place === 1 ? T("¡Ganaste!", "You won!") : T(`¡Gana ${arroba(won.seat)}!`, `${arroba(won.seat)} wins!`).replace(/[_.](?=\w)/g, "$&\u200b") }), list, ...(extra ? [el("p", { textContent: T("Ganó en el desempate", "Won in the tiebreaker") })] : []), ...(fuerte ? [el("div", { className: "malvado" }, el("span", { textContent: T("💪 Tiró a más gente:", "💪 Shoved the most people off:") }), el("b", { textContent: `${arroba(fuerte[1])} · ${fuerte[0]}` }))] : []), ...renglonMalo({ T, view: room.view, arroba, hizo: (n, s) => T(`${s ? "dieron" : "dio"} ${n} ${n === 1 ? "tomatazo" : "tomatazos"}`, `landed ${n} ${n === 1 ? "tomato" : "tomatoes"}`) }), ...win, ...(MIRA ? [] : [DEMO ? el("button", { className: "main", textContent: T("Jugar otra vez", "Play again"), onclick: () => location.reload() }) : el("a", { className: "main", href: "/juegos", textContent: T("Volver a Ohara", "Back to Ohara") })]));
+  for (const id of ["pad", "palanca", "teclas", "say", "marca", "big"]) $(id).hidden = true; $("panel").hidden = false; said = ""; objetivo.visible = false; entra.destello("#fff3c4", 0.7); view = null; mundo.limpia(); for (const e of [...ESTRELLAS, ...EMBARRE]) if (e) e.visible = false; $("plaf").replaceChildren();
   // Los tres primeros en sus bloques; los demás atrás, en la grada, donde también se ven.
   const atras = rank.length - 3, lugar = (k) => (k % 2 ? 1 : -1) * (1 + (k >> 1) * 1.2), largo = atras > 1 ? 2 * lugar(1) + 2 * ((atras - 1) >> 1) * 1.2 + 1.3 : 1.7, centro = atras === 1 ? -1 : atras % 2 ? -0.6 : 0; /* nadie queda justo detrás de quien ganó */ if (atras > 0) { const d = new THREE.Group(); mundo.pon(d, new THREE.BoxGeometry(largo, 2, 1.3).translate(centro, 1, -2.3), mundo.toon("#8b99b4"), 0.035); mundo.pon(d, new THREE.BoxGeometry(largo + 0.1, 0.14, 1.4).translate(centro, 2, -2.3), mundo.toon("#eeb63a"), 0.02); scene.add(d); podio.push(d); }
   rank.forEach((p, k) => {
@@ -147,8 +148,13 @@ function phase(v, antes) {
 function novedades(v, t, ms, muestra = "") {
   const yo = muestra ? -1 : propio();
   for (const h of v.hechos) {
-    const key = muestra + h.key; if (dichos.has(key) || (h.h === "cae" && !seguro(h, t, muestra))) continue; dichos.add(key); if (!vivo || t - h.t > 1100) continue; const mia = h.i === yo || h.j === yo, k = mia || yo < 0 ? 1 : 0.35, at = h.x === undefined ? null : V(h.x, 0.8, h.z);
+    const key = muestra + h.key; if (dichos.has(key) || ((h.h === "cae" || h.h === "tomatazo") && !seguro(h, t, muestra))) continue; dichos.add(key); if (!vivo || t - h.t > 1100) continue; const mia = h.i === yo || h.j === yo, k = mia || yo < 0 ? 1 : 0.35, at = h.x === undefined ? null : V(h.x, 0.8, h.z);
     if (h.h === "aire") { audio.efecto("aire", k * 0.8); const p = guys[h.i], f = hacia(v.players[h.i].f); mundo.dibujo("viento", p.root.position.clone().add(V(f.x * 0.8, 0.6, f.z * 0.8)), { de: 0.24, a: 0.3, ancho: 4, vida: 0.2, giro: giroEn(f), alpha: 0.8 }); }
+    if (h.h === "tomate") { audio.efecto("tomate", h.i === yo || yo < 0 ? 0.8 : 0.45); mundo.humo(at.clone().setY(0.25), 9, { tipo: "gota", size: 0.3, up: 3.2, spread: 2.6, vida: 0.55, cae: 9 }); mundo.onda(at, { r: 1.25, vida: 0.35, color: "#ff6a45" }); }
+    if (h.h === "tomatazo") {
+      const g = guys[h.j], arriba = g.root.position.clone().setY(1.8); g.visto.cae = Math.atan2(hacia(v.players[h.j].f).x, hacia(v.players[h.j].f).z); g.visto.tomate = ms; g.cara("ouch", 1); mundo.dibujo("pega", at, { de: 0.4, a: 1.3, vida: 0.2 });
+      if (h.j === yo) { big(T(`¡Tomatazo de ${arroba(h.i)}!`, `${arroba(h.i)} got you with a tomato!`), 1, true); plaf(); shake = Math.max(shake, 0.7); navigator.vibrate?.([70, 30, 90]); } else if (h.i === yo) { pop(T("¡Le diste!", "Got 'em!"), arriba, "yo"); navigator.vibrate?.(40); } else if (!ensayo) pop(yo < 0 ? T(`¡Tomatazo de ${arroba(h.i)}!`, `Tomato from ${arroba(h.i)}!`) : T("¡Tomatazo!", "Splat!"), arriba, "chico");
+    }
     if (h.h === "tropieza") { const g = guys[h.i]; g.visto.cae = [0, PI / 2, -PI / 2][h.d]; mundo.dibujo("pega", at, { de: 0.4, a: 1.3, vida: 0.2 }); mundo.humo(at.clone().setY(0.15), 3, { size: 0.5, spread: 1.4, vida: 0.4 }); audio.efecto("tropieza", k); if (h.i === yo) { shake = Math.max(shake, 0.7); navigator.vibrate?.(70); } }
     if (h.h === "empuja") {
       const g = guys[h.j]; g.visto.vuela = ms; mundo.dibujo("pega", at, { de: 0.5, a: 1.6, vida: 0.24 }); mundo.humo(at.clone().setY(0.3), 4, { size: 0.6, spread: 1.6, vida: 0.45 }); audio.efecto("empuja", k); g.cara("ouch", 0.9); brillos(at, 9, ["#ffffff", "#ffe04a"], { up: 3.5, spread: 3, size: 0.3, life: 0.5 });
@@ -161,15 +167,29 @@ function novedades(v, t, ms, muestra = "") {
     }
   }
 }
+/** Te dieron: tu pantalla queda embarrada un momento, sin tapar el centro. */
+let plafT = ""; function plaf() { plafT ||= `url(${mundo.manchaT.image.toDataURL()})`; const c = $("plaf"); c.replaceChildren(...[[8 + Math.random() * 12, 24 + Math.random() * 14], [82 + Math.random() * 12, 44 + Math.random() * 20]].map(([x, y]) => { const i = el("i"); i.style.cssText = `left:${x}%;top:${y}%;rotate:${Math.round(Math.random() * 360)}deg;background-image:${plafT}`; return i; })); }
 /** Hacia dónde se ve en la pantalla algo que apunta a `f` en el piso (para girar un dibujito). */
 const giroEn = (f) => { const y = view?.yaw ?? 0, a = f.x * Math.cos(y) - f.z * Math.sin(y), b = f.x * Math.sin(y) + f.z * Math.cos(y); return -Math.atan2(b * 0.8, a); };
+
+// ---------- Ya te caíste: aventar tomates ----------
+/** `quiere` = lo último que tocaste: un lugar de la plaza, o null con el botón (le apunta solo a alguien). Un toque antes de tiempo se guarda un momento. */
+const rayo = new THREE.Raycaster(), suelo = new THREE.Plane(V(0, 1, 0), 0), dedo = new THREE.Vector2(); let tiro = null; const fueraYo = () => maldad() && propio() >= 0 && !ended && !paused() && eco?.phase === "play" && !dePie(eco.players[me()]);
+function apunta(e) { dedo.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); rayo.setFromCamera(dedo, camera); const p = rayo.ray.intersectPlane(suelo, V()); if (p) tiro = { o: p, ms: performance.now() }; }
+function avienta(v, p, t) {
+  if (!tiro && !saltaYa && !pegaYa) return; const ms = performance.now(); if (tiro ? ms - tiro.ms > 650 : ms - Math.max(saltaYa, pegaYa) > 650) { tiro = null; pegaYa = saltaYa = 0; return; } if (!REGLAS.avienta(v, p, t)) return;
+  let o = tiro?.o; tiro = null; pegaYa = saltaYa = 0; if (!o) { const l = v.players.filter((q) => dePie(q) && t >= q.tin), q = l[Math.floor(Math.random() * l.length)] ?? v.players.find(dePie); if (!q) return; const a = REGLAS.donde(v, q, t); o = { x: a.x + q.vx * REGLAS.TOMA * 0.6, z: a.z + q.vz * REGLAS.TOMA * 0.6 }; }
+  const c = (n) => Math.round(clamp(n, -S, S) * 1000) / 1000; audio.efecto("avienta"); navigator.vibrate?.(20); manda(t, { d: -1, o: [c(o.x), c(o.z)] });
+}
+/** De dónde sale el tomate de esa persona. */
+const mano = (i) => { const g = guys[i]; return g?.root.visible ? g.root.position.clone().add(V(0.25, 1.1, 0)) : V(((i % 2 ? 1 : -1) * S) / 2, CAMPO + 1, S + 2.2); };
 
 // ---------- Correr y los dos botones ----------
 let rumboD = -1, pegaYa = 0, saltaYa = 0, mandado = 0; /** Un toque un poco antes de tiempo se guarda y sale solo. */ const GUARDA = 260;
 function manda(t, mas = {}) { const m = { q: ++qn, t: Math.round(t), d: rumboD, ...mas }; mandado = performance.now(); if (ensayo) { REGLAS.move(ensayo, me(), m, Math.max(m.t, Math.ceil(ensayo.ya))); return deLaSala(copia(REGLAS.view(ensayo))); } mios.push({ i: me(), ...m }); eco = null; sala.jugada(m); }
 /** En cada cuadro: manda lo que cambió. */
 function juega(v, t) {
-  const p = propio() >= 0 ? v?.players[me()] : null; if (!p || v.phase !== "play" || paused() || real() < v.wait || t >= v.until || !dePie(p) || ended) { pegaYa = saltaYa = 0; return; } const ms = performance.now();
+  const p = propio() >= 0 ? v?.players[me()] : null; if (p && v.maldad && v.phase === "play" && !dePie(p) && !paused() && !ended && real() >= v.wait && t < v.until) return avienta(v, p, t); tiro = null; if (!p || v.phase !== "play" || paused() || real() < v.wait || t >= v.until || !dePie(p) || ended) { pegaYa = saltaYa = 0; return; } const ms = performance.now();
   if (saltaYa) { if (REGLAS.puedeBrincar(p, t)) { saltaYa = 0; return manda(t, { b: 1 }); } if (ms - saltaYa > GUARDA) saltaYa = 0; }
   if (pegaYa) { if (REGLAS.puede(p, t)) { pegaYa = 0; return manda(t, { g: 1, v: REGLAS.alcance(v, me(), t, -1, rumboD >= 0 ? rumboD : p.f) }); } if (ms - pegaYa > GUARDA) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 70)) manda(t);
 }
@@ -177,9 +197,9 @@ const copia = (x) => JSON.parse(JSON.stringify(x));
 /** Mientras espera a los demás: muros tranquilos con los que juegan solos. Se vuelve a armar cuando te caes. */
 let bots = null;
 function practica() {
-  if (me() < 0 || MIRA) return; const t = now(), n = room.seats.length; ensayo = REGLAS.create(n, (Math.random() * 2 ** 32) >>> 0, t, { level: 1 }); ensayo.practica = true; REGLAS.advance(ensayo, t); REGLAS.advance(ensayo, t); ensayo.until = t + 600000; bots = ensayo.players.map((_, j) => (j === me() ? null : crearBot(j, 0.4))); olvida(); deLaSala(copia(REGLAS.view(ensayo)));
+  if (me() < 0 || MIRA) return; const t = now(), n = room.seats.length; ensayo = REGLAS.create(n, (Math.random() * 2 ** 32) >>> 0, t, { level: 1, maldad: maldad(), siempre: !justo() }); ensayo.practica = true; REGLAS.advance(ensayo, t); REGLAS.advance(ensayo, t); ensayo.until = t + 600000; bots = ensayo.players.map((_, j) => (j === me() ? null : crearBot(j, 0.4))); olvida(); deLaSala(copia(REGLAS.view(ensayo)));
 }
-function practican(t) { const v = eco; let hubo = false; if (!v || v.phase !== "play") return false; bots.forEach((b, i) => { const d = b?.(v, t); if (d) hubo = REGLAS.move(ensayo, i, { q: ensayo.players[i].q + 1, t, d: d.d, ...(d.b ? { b: 1 } : {}), ...(d.g ? { g: 1, v: d.v } : {}) }, t) || hubo; }); return hubo; }
+function practican(t) { const v = eco; let hubo = false; if (!v || v.phase !== "play") return false; bots.forEach((b, i) => { const d = b?.(v, t); if (d) hubo = REGLAS.move(ensayo, i, { q: ensayo.players[i].q + 1, t, d: d.d, ...(d.o ? { o: d.o } : {}), ...(d.b ? { b: 1 } : {}), ...(d.g ? { g: 1, v: d.v } : {}) }, t) || hubo; }); return hubo; }
 let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), deDedo = new Map();
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
 function controles() { const va = propio() >= 0 && !ended && u === null; $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> brincar · <kbd>J</kbd> empujar", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> jump · <kbd>J</kbd> push"); if (va && !palo.puesta) palo.reposo(); }
@@ -192,7 +212,7 @@ const aprieta = (id, on) => { $(id).classList.toggle("on", on); if (on) { if (id
 function sinDedos() { for (const id of deDedo.values()) aprieta(id, false); deDedo.clear(); }
 addEventListener("pointerdown", (e) => {
   if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
-  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } const b = e.target.closest?.(".boton"); if (!b) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.set(e.pointerId, b.id); aprieta(b.id, true);
+  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } const b = e.target.closest?.(".boton"); if (fueraYo()) { if (b?.id === "tomate") saltaYa = performance.now(); else apunta(e); return; } if (!b) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.set(e.pointerId, b.id); aprieta(b.id, true);
 }, { passive: false });
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { const id = deDedo.get(e.pointerId); if (id) { deDedo.delete(e.pointerId); aprieta(id, false); } });
 const BOTON = { Space: "salta", KeyJ: "pega", KeyK: "pega", Enter: "pega", KeyE: "pega" };
@@ -235,6 +255,8 @@ const ESTRELLAS = [];
 function estrella(k, pos, a) { let s = ESTRELLAS[k]; if (!s) { s = ESTRELLAS[k] = new THREE.Sprite(new THREE.SpriteMaterial({ map: mundo.DIBUJOS.estrellita, transparent: true, depthWrite: false })); s.scale.setScalar(0.26); s.renderOrder = 10; scene.add(s); } s.visible = true; s.position.set(pos.x + Math.cos(a) * 0.5, pos.y + 1.42 + Math.sin(a * 2) * 0.04, pos.z + Math.sin(a) * 0.34); }
 /** De la orilla al campo (ms) y a los cuántos ms se asoma entre los girasoles. */
 const CAIDA = 620, ASOMA = 1350;
+let hora2 = 0; /** Embarradas de tomate: una mancha en la cara de quien le dieron. */
+const EMBARRE = []; const embarra = (i, pos, k) => { let s = EMBARRE[i]; if (!s) { s = EMBARRE[i] = new THREE.Sprite(new THREE.SpriteMaterial({ map: mundo.manchaT, transparent: true, depthWrite: false, depthTest: false })); s.renderOrder = 9; scene.add(s); } s.visible = k > 0; if (k > 0) { s.scale.setScalar(0.62); s.material.opacity = clamp(k * 3); s.position.copy(pos); } };
 /** Se cayó: vuela al campo y se asoma enfrente, entre los girasoles, donde se queda viendo a los demás. */
 function enElCampo(g, i, p, e, n, ms, dt, own) {
   const pos = g.root.position, lado = Math.abs(p.x) > p.z ? Math.sign(p.x) : 0, k = e / 1000; vacia(g); tags[i].classList.toggle("campo", e > CAIDA);
@@ -242,9 +264,10 @@ function enElCampo(g, i, p, e, n, ms, dt, own) {
   if (!g.visto.cayo) { g.visto.cayo = 1; if (vivo && e < ASOMA && !g.lejos) { mundo.plop(pos.x, pos.z, 1.2); audio.efecto("plop", own || propio() < 0 ? 1 : 0.55); } }
   if (e < ASOMA) { g.root.visible = false; return; } const s = n >> 1, x = (n % 2 ? 1 : -1) * (0.95 + s * (guys.length > 6 ? 1.45 : 1.7)), z = S + 1.75 + (s % 2) * 0.55, q = brinco((e - ASOMA) / 420); if (g.visto.cayo !== 2) { g.visto.cayo = 2; if (vivo && e < ASOMA + 500) { mundo.plop(x, z, 0.5); audio.efecto("plop", own || propio() < 0 ? 0.6 : 0.2); } }
   g.lejos = false; pos.set(x, CAMPO + 0.42 - (1 - q) * 1.4 + Math.abs(Math.sin(ms / 300 + i)) * 0.05, z); g.root.visible = true; g.giro = PI + Math.sin(ms / 1500 + i * 2) * 0.4; if (e < ASOMA + 1700) g.giro = 0; g.root.rotation.set(0, g.giro, 0); g.root.scale.setScalar(SIZE); g.anima(e < ASOMA + 1700 ? "idle" : i % 2 ? "cheer" : "wave"); g.cara(e < ASOMA + 1700 ? "stars" : "open"); g.update(dt);
+  const q2 = p.to ? (hora2 - p.to) / 380 : 2; if (q2 >= 0 && q2 < 1) { g.cara("happy"); g.root.rotation.y = PI; turn(g, "upperR", X, -2.9 * (q2 < 0.3 ? 1 : 1 - (q2 - 0.3) / 0.7)); turn(g, "spine", X, -0.3 * Math.sin(PI * q2)); } // el tomatazo
 }
 function gente(v, t, ms, dt, esMuestra) {
-  let mareos = 0; const yo = esMuestra ? -1 : propio(), jugando = v.phase === "play";
+  hora2 = t;   let mareos = 0; const yo = esMuestra ? -1 : propio(), jugando = v.phase === "play";
   guys.forEach((g, i) => {
     const p = v.players[i], own = i === yo, pos = g.root.position; if (!p.in && v.sac && (v.sac.a === i || v.sac.b === i)) return vacia(g); // lo mueve (o ya se lo llevó) el sacrificio
     if (!p.in && v.duelo && !esMuestra && u === null) { g.visto.cayo = 2; const l = v.players.flatMap((q, j) => (q.in ? [] : [j])); return enElCampo(g, i, p, 99999, l.indexOf(i), ms, dt, own); } // los demás ven el desempate desde el campo
@@ -253,7 +276,7 @@ function gente(v, t, ms, dt, esMuestra) {
     const at = REGLAS.donde(v, p, t); if (v.phase === "fin") { at.x = clamp(at.x, 0.45 - S, S - 0.45); at.z = clamp(at.z, 0.45 - S, S - 0.45); } /* ganó en la pura orilla: se para adentro */ const h = hacia(p.f), vuela = g.visto.vuela && ms - g.visto.vuela < 330 ? (ms - g.visto.vuela) / 330 : null, y = jugando ? REGLAS.alto(p, t) : 0, aire = jugando && Boolean(p.j) && y > 0.01, lleva = jugando && !aire && REGLAS.lleva(p, t) && !paused(), tirado = jugando && t < p.tr && !paused(), camina = jugando && !tirado && p.d >= 0 && vuela === null && !paused() && t >= p.quieto, empuja = p.w && t >= p.w.a && t - p.w.a < 300 ? (t - p.w.a) / 300 : null;
     if (g.lejos || Math.hypot(at.x - pos.x, at.z - pos.z) > 6) { pos.set(at.x, 0, at.z); g.lejos = false; g.giro = Math.atan2(h.x, h.z); g.alt = 0; } acercar(pos, at, dt, own ? 30 : 16, vuela !== null ? 11 : lleva ? 9 : REGLAS.VEL); g.alt = own || y < g.alt ? y : g.alt + (y - g.alt) * (1 - Math.exp(-dt * 26)); pos.y = g.alt;
     let anim = "idle", cara = "open", giro = Math.atan2(h.x, h.z), inclina = camina ? 0.12 : 0; const piso = () => { for (const o of [g.sombra, g.disco]) { o.visible = true; o.position.x = pos.x; o.position.z = pos.z; } g.sombra.scale.setScalar(0.5 * (1 - clamp(pos.y / 3) * 0.5)); };
-    if (p.j && jugando && g.visto.j !== p.j.a) { g.visto.j = p.j.a; if (vivo && t - p.j.a < 350) { audio.efecto("brinca", own ? 1 : yo < 0 ? 0.5 : 0.2); mundo.humo(V(pos.x, 0.08, pos.z), 2, { size: 0.42, up: 0.3, spread: 1.1, vida: 0.32 }); } }
+    if (p.j && jugando && g.visto.j !== p.j.a) { g.visto.j = p.j.a; if (vivo && own && p.j.v < REGLAS.BRINCO && t - p.j.a < 350) pop(T("¡Muy tarde!", "Too late!"), V(pos.x, 1.7, pos.z), "chico"); if (vivo && t - p.j.a < 350) { audio.efecto("brinca", own ? 1 : yo < 0 ? 0.5 : 0.2); mundo.humo(V(pos.x, 0.08, pos.z), 2, { size: 0.42, up: 0.3, spread: 1.1, vida: 0.32 }); } }
     if (vuela !== null) { pos.y += Math.sin(PI * vuela) * 0.95; g.root.rotation.set(0, g.giro, 0); g.root.rotateX(-vuela * TAU); g.anima("panic"); g.update(dt); return piso(); }
     // Un muro lo trae: va de espaldas, manoteando, hasta que encuentre por dónde
     if (lleva && g.visto.ci !== p.ci) { g.visto.ci = p.ci; if (vivo && t - p.ci < 300) { mundo.dibujo("pega", V(pos.x, 0.8, pos.z), { de: 0.3, a: 0.9, vida: 0.16 }); audio.efecto("agarra", own ? 1 : yo < 0 ? 0.5 : 0.18); if (own) { shake = Math.max(shake, 0.5); navigator.vibrate?.(35); } } }
@@ -262,6 +285,7 @@ function gente(v, t, ms, dt, esMuestra) {
     g.giro = corre(g.giro, giro, Math.min(1, dt * (empuja !== null ? 40 : 16))); g.incl = mix(g.incl ?? 0, inclina, Math.min(1, dt * 20)); g.root.rotation.set(g.incl, g.giro, 0, "YXZ"); g.root.scale.setScalar(SIZE); if (aire && !lleva) { const va = p.j.v - (REGLAS.GRAVE * (t - p.j.a)) / 1000, l = 1 + clamp(Math.abs(va) / REGLAS.BRINCO) * 0.1; g.root.scale.set(SIZE / Math.sqrt(l), SIZE * l, SIZE / Math.sqrt(l)); }
     g.anima(anim); if (g.visto.vuela === undefined || ms - g.visto.vuela > 900) g.cara(cara); g.update(camina ? dt * 1.2 : lleva ? dt * 1.5 : dt); if (aire && !lleva) { turn(g, "upperL", Z, 2); turn(g, "upperR", Z, -2); }
     if (empuja !== null) { const k = empuja < 0.35 ? empuja / 0.35 : 1 - (empuja - 0.35) / 0.65; turn(g, "spine", X, 0.28 * k); turn(g, "upperL", X, -1.55 * k); turn(g, "upperR", X, -1.55 * k); }
+    { const e = g.visto.tomate ? (ms - g.visto.tomate) / 1500 : 1; if (e < 1 || EMBARRE[i]?.visible) { const a = new THREE.Vector3(0, 1.12 / SIZE * 0.62, 0.3).applyQuaternion(g.root.quaternion).add(pos); embarra(i, a, jugando ? 1 - e : 0); } }
     if (tirado && mareos < 14) for (let q = 0; q < 3; q++) { const e = new THREE.Vector3(pos.x + Math.sin(g.giro) * 1.15, -1.15, pos.z + Math.cos(g.giro) * 1.15); estrella(mareos++, e, ms / 260 + (q * TAU) / 3); }
     if (g.visto.vuela && ms - g.visto.vuela < 1000 && mareos < 12) for (let q = 0; q < 3; q++) estrella(mareos++, pos, ms / 260 + (q * TAU) / 3); piso();
   });
@@ -294,7 +318,7 @@ function losPicas(v, t, ms, dt) {
 let junta = null; const corte = () => { const e = $("corte"); e.classList.remove("ya"); void e.offsetWidth; e.classList.add("ya"); };
 function reune(dt) {
   const v = playing() ? room.view : null, s = sacri.activo() ? v.sac : null; if (!s) { if (junta) { junta = null; corte(); for (const g of guys) g.lejos = true; view = null; } return; }
-  const rivales = v.players.flatMap((p, i) => (dePie(p) && i !== s.a ? [i] : [])), nueva = junta !== s.t0; if (nueva) { junta = s.t0; corte(); view = null; mundo.limpia(); for (const e of ESTRELLAS) e.visible = false; for (const g of guys) { vacia(g); g.root.visible = false; } } const fila = rivales.length > 4 ? Math.ceil(rivales.length / 2) : rivales.length;
+  const rivales = v.players.flatMap((p, i) => (dePie(p) && i !== s.a ? [i] : [])), nueva = junta !== s.t0; if (nueva) { junta = s.t0; corte(); view = null; mundo.limpia(); for (const e of [...ESTRELLAS, ...EMBARRE]) if (e) e.visible = false; for (const g of guys) { vacia(g); g.root.visible = false; } } const fila = rivales.length > 4 ? Math.ceil(rivales.length / 2) : rivales.length;
   rivales.concat(s.a).forEach((i) => { const g = guys[i], n = rivales.indexOf(i), f = Math.floor(n / fila), en = f ? rivales.length - fila : fila; vacia(g); g.root.visible = true; if (nueva) { g.root.position.set(n < 0 ? 0 : ((n % fila) - (en - 1) / 2) * 1.6, 0, n < 0 ? 3.5 : -f * 1.7); g.root.rotation.set(0, 0, 0); g.incl = 0; } if (i !== s.a && i !== s.b) { g.anima(sacri.ido(s.a) ? "panic" : "idle"); g.cara("ouch", 0.2); g.root.rotation.set(0, 0, 0); g.update(dt); } });
 }
 
@@ -354,7 +378,7 @@ function script(v, t) {
   if (v.phase === "play") {
     const falta = Math.ceil((v.wait - real()) / 1000); if (falta > 0) { if (falta !== countdown) { big(String(falta), 0.9); audio.efecto("cuenta"); } countdown = falta; return say(T("¡Seguimos!", "Back to it!"), ""); } const furia = e > REGLAS.FINAL * 1000, cierra = e > REGLAS.CIERRA * 1000;
     if (al("ya", e, 0, 1200)) { big(T("¡Aguanta!", "Hold on!"), 0.9); audio.efecto("ya"); } pista(furia ? "furia" : "corre"); if (al("furia", e, REGLAS.FINAL * 1000)) { audio.efecto("chillido"); shake = 1; mundo.dibujo("enojo", V(2, 4, -S - 2), { de: 0.6, a: 1.7, vida: 1.2, giro: 0 }); } if (al("cierra", e, REGLAS.CIERRA * 1000)) { big(T("¡Ya no hay huecos!", "No more gaps!"), 1.4, true); shake = 0.9; }
-    const van = T(`Quedan ${quedan}`, `${quedan} left`); if (own && !own.in) return say(sacri.mirando() ?? (v.duelo ? T("Mirando el desempate", "Watching the tiebreaker") : T("Mirando…", "Watching…")), v.duelo ? "" : T("Regresas en la siguiente ronda", "You're back next round")); if (own && !dePie(own)) return say(T("Te caíste", "You fell off"), v.duelo ? "" : T("Regresas en la siguiente ronda", "You're back next round"));
+    const van = T(`Quedan ${quedan}`, `${quedan} left`), venganza = v.maldad ? T(tactil ? "Toca la plaza: ¡tomatazo!" : "Haz clic en la plaza: ¡tomatazo!", tactil ? "Tap the plaza: throw a tomato!" : "Click the plaza: throw a tomato!") : null; if (own && !own.in) return say(sacri.mirando() ?? (v.duelo ? T("Mirando el desempate", "Watching the tiebreaker") : T("Mirando…", "Watching…")), venganza ?? (v.duelo ? "" : T("Regresas en la siguiente ronda", "You're back next round"))); if (own && !dePie(own)) return say(T("Te caíste", "You fell off"), venganza ?? (v.duelo ? "" : T("Regresas en la siguiente ronda", "You're back next round")));
     if (MIRA && !ancha() && !furia) return say(van);
     return say(cierra ? T("¡Ya no hay huecos!", "No more gaps!") : furia ? T("¡Pica se enojó!", "Pica is furious!") : !own ? T("¡Que no los tiren!", "Don't get shoved off!") : v.ronda === 1 && e < 14000 ? T("Verde: pasas · Naranja: brinca", "Green: go through · Orange: jump") : T("¡Que no te tiren!", "Don't get shoved off!"), van);
   }
@@ -364,20 +388,22 @@ function script(v, t) {
     if (v.gana >= 0) return say(v.gana === propio() ? T("¡Ganaste la partida!", "You won the game!") : T(`¡${arroba(v.gana)} gana la partida!`, `${arroba(v.gana)} wins the game!`), ""); return say(w === propio() ? T("¡La ronda es tuya!", "The round is yours!") : T(`Ronda para ${arroba(w)}`, `Round to ${arroba(w)}`), v.duelo ? T(`Empate entre ${entrambos(v.duelo)}: ¡una más!`, `${entrambos(v.duelo)} are tied: one more!`) : T("Sigue la próxima", "Next one coming up"));
   }
 }
+/** El botón de quien ya se cayó. */
+function tomatero(v, p, t) { const on = fueraYo() && v?.phase === "play" && u === null, b = $("tomate"); document.body.classList.toggle("tira", on); if (!on) return; const de = Math.max(p.to ? p.to + REGLAS.OTRO : 0, p.cae ? p.cae + REGLAS.LLEGA : 0), k = clamp((de - t) / (p.to ? REGLAS.OTRO : REGLAS.LLEGA)); b.style.setProperty("--k", k); b.classList.toggle("ya", !k); }
 /** A quién alcanzas y los botones. */
 function guia(v, t, ms) {
   const p = v?.players[propio()], va = Boolean(p) && v.phase === "play" && !ended && !paused() && dePie(p) && u === null, listo = va && REGLAS.puede(p, t), who = listo ? REGLAS.alcance(v, me(), t, -1, rumboD >= 0 ? rumboD : p.f) : -1;
   objetivo.visible = who >= 0; if (who >= 0) { const q = guys[who].root.position; objetivo.position.set(q.x, 0.05, q.z); objetivo.scale.setScalar(1 + Math.sin(ms / 90) * 0.08); }
-  if (v?.phase === "play" && !ensayo && t - v.at > 9000) $("teclas").hidden = true; const b = $("pega"); document.body.classList.toggle("fuera", Boolean(p) && !dePie(p) && !ended); b.classList.toggle("ya", who >= 0); b.classList.toggle("no", !va); b.style.setProperty("--k", va && p.g ? clamp((p.g + REGLAS.ENFRIA - t) / REGLAS.ENFRIA) : 0); $("salta").classList.toggle("no", !va);
+  if (v?.phase === "play" && !ensayo && t - v.at > 9000) $("teclas").hidden = true; const b = $("pega"); document.body.classList.toggle("fuera", Boolean(p) && !dePie(p) && !ended); tomatero(v, p, t); b.classList.toggle("ya", who >= 0); b.classList.toggle("no", !va); b.style.setProperty("--k", va && p.g ? clamp((p.g + REGLAS.ENFRIA - t) / REGLAS.ENFRIA) : 0); $("salta").classList.toggle("no", !va);
 }
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms; requestAnimationFrame(loop); if (!room || !crew || !mundo) return;
-  if (ensayo) { const t = now(); let w, hubo = practican(t); while (ensayo && (w = REGLAS.wakeAt(ensayo)) !== null && w <= t) { REGLAS.advance(ensayo, t); hubo = true; } const yo = ensayo.players[me()]; if (ensayo.phase !== "play" || (yo?.cae && t - yo.cae > 2300)) { corte(); practica(); } else if (hubo) deLaSala(copia(REGLAS.view(ensayo))); }
+  if (ensayo) { const t = now(); let w, hubo = practican(t); while (ensayo && (w = REGLAS.wakeAt(ensayo)) !== null && w <= t) { REGLAS.advance(ensayo, t); hubo = true; } const yo = ensayo.players[me()]; if (ensayo.phase !== "play" || (yo?.cae && t - yo.cae > (maldad() && guys.length > 1 ? 7500 : 2300)) || (guys.length > 1 && yo?.cae && !REGLAS.quedan(ensayo))) { corte(); practica(); } else if (hubo) deLaSala(copia(REGLAS.view(ensayo))); }
   const t = reloj(base, now()); let v = base ? cuenta(t) : null; if (playing() && !v) return; if (v) juega(v, t); if (v && !eco) v = cuenta(t);
   entrada(playing() ? v : null, t); const m = u === null ? -1 : u - E.muestra, mv = m >= 0 && m < MFIN ? guion(m) : null; script(v, t); reune(room.pausedAt ? 0 : dt);
   if (v && !paused()) { if (!ended) { const [w, h] = mv ? [mv, m] : [v, t]; novedades(w, h, ms, mv ? "m" : ""); gente(w, h, ms, dt, Boolean(mv)); } else guys.forEach((g) => g.update(dt)); }
   else if (!v) guys.forEach((g, i) => { g.root.position.set((i - (guys.length - 1) / 2) * Math.min(2.2, (S * 2 - 1.6) / Math.max(1, guys.length - 1)), 0, 0.8); g.root.rotation.y = 0; g.anima("idle"); g.update(dt); for (const o of [g.sombra, g.disco]) { o.visible = true; o.position.x = g.root.position.x; o.position.z = g.root.position.z; } });
-  if (!paused() || sacri.activo()) losMuros(v, t, mv, m, ms, room.pausedAt ? 0 : dt); losPicas(v, t, ms, dt * (room.pausedAt ? 0.3 : 1)); frameCamera(dt, v, t); guia(v, t, ms); mundo.mueve(paused() && !sacri.activo() ? 0 : dt); sacri.pinta(dt); stage.pintar(dt); vivo = true;
+  if (!paused() || sacri.activo()) losMuros(v, t, mv, m, ms, room.pausedAt ? 0 : dt); if (v?.tom && !sacri.activo()) mundo.tomates(v.phase === "play" && !mv ? v.tom : [], t, ms, mano); losPicas(v, t, ms, dt * (room.pausedAt ? 0.3 : 1)); frameCamera(dt, v, t); guia(v, t, ms); mundo.mueve(paused() && !sacri.activo() ? 0 : dt); sacri.pinta(dt); stage.pintar(dt); vivo = true;
 }
 
 // ---------- Arranque ----------
@@ -386,15 +412,15 @@ if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** Todo lo que puede salir se dibuja una vez mientras carga: así nada se traba a media partida. */
 async function calienta() {
-  mundo.llena(); estrella(0, V(0, 1, 0), 0); for (const g of guys) g.root.visible = true; await stage.calienta(crew, [pica, gigante, ...guys], mundo.DIBUJOS); mundo.limpia(); ESTRELLAS[0].visible = false; for (const g of guys) vacia(g); objetivo.visible = false; view = null;
+  mundo.llena(); estrella(0, V(0, 1, 0), 0); for (const g of guys) g.root.visible = true; await stage.calienta(crew, [pica, gigante, ...guys], mundo.DIBUJOS); mundo.limpia(); ESTRELLAS[0].visible = false; embarra(0, V(), 0); for (const g of guys) vacia(g); objetivo.visible = false; view = null;
 }
 
 /** En este aparato, sin internet: las mismas reglas y los demás juegan solos. `ohara.ritmo = 0.2` = cámara lenta para revisar. */
 let ritmo = 1, horaBase = Date.now(), horaVista = Date.now(); const hora = () => { const t = Date.now(); horaBase += (t - horaVista) * ritmo; horaVista = t; return horaBase; };
 function demo() {
-  const own = HASH.has("ver") || HASH.has("bucle") ? -1 : Number(HASH.get("yo") ?? 1) - 1, level = Number(HASH.get("d")) || 2, meta = Number(HASH.get("meta")) || REGLAS.META, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto,@caro,@dani").split(",").slice(0, REGLAS.MAX), m = { t: "s", me: own, level, status: "waiting", error: null, places: null, pausedAt: null, stakes: { berries: [50, 25, 15, 10, 5, 5, 5, 5], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
+  const own = HASH.has("ver") || HASH.has("bucle") ? -1 : Number(HASH.get("yo") ?? 1) - 1, level = Number(HASH.get("d")) || 2, meta = Number(HASH.get("meta")) || REGLAS.META, lag = Number(HASH.get("lag")) || 0, luego = (f) => (lag ? setTimeout(f, lag / 2 + Math.random() * lag * 0.2) : f()), names = (HASH.get("a") ?? "@tu,@roy,@ana,@beto,@caro,@dani").split(",").slice(0, REGLAS.MAX), m = { t: "s", me: own, level, maldad: HASH.get("mal") !== "0", justo: HASH.get("siempre") === "0", status: "waiting", error: null, places: null, pausedAt: null, stakes: { berries: [50, 25, 15, 10, 5, 5, 5, 5], prizes: [] }, seats: names.map((name, i) => ({ name, avatar: null, color: i, here: true })), view: null };
   if (HASH.has("espera")) { m.seats.at(-1).here = false; sala = { jugada() {}, ahora: () => Date.now(), salir() {} }; return estado(m); }
-  const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Math.round(hora()) + 300 - (HASH.has("ya") ? REGLAS.INTRO : 0), { level, meta, sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: copia(R.view(s)), places: R.places(s) }; luego(() => estado(x)); }, entraJ = (i, d) => { if (m.pausedAt || !R.move(s, i, d, Math.round(hora()))) return; const bit = R.ligero(s, i, d); if (bit) { const c = copia(bit); luego(() => pedacito(c)); } else send(); }; globalThis.__s = s;
+  const s = R.create(names.length, Number(HASH.get("seed")) || (Math.random() * 2 ** 32) >>> 0, Math.round(hora()) + 300 - (HASH.has("ya") ? REGLAS.INTRO : 0), { level, meta, siempre: HASH.get("siempre") !== "0", maldad: HASH.get("mal") !== "0", sac: sacDePrueba() }), send = () => { m.status = s.over ? "done" : "playing"; const x = { ...m, view: copia(R.view(s)), places: R.places(s) }; luego(() => estado(x)); }, entraJ = (i, d) => { if (m.pausedAt || !R.move(s, i, d, Math.round(hora()))) return; const bit = R.ligero(s, i, d); if (bit) { const c = copia(bit); luego(() => pedacito(c)); } else send(); }; globalThis.__s = s;
   const solos = crearBots(s.players.map((_, i) => i).filter((i) => i !== own || SOLO)); real = () => m.pausedAt ?? hora(); sala = { jugada: (d) => luego(() => entraJ(own, d)), ahora: hora, salir() {} };
   globalThis.__pausa = () => { if (m.pausedAt) { R.resume(s, Math.round(hora()), m.pausedAt); m.pausedAt = null; } else m.pausedAt = Math.round(hora()); send(); }; globalThis.__manda = send;
   setInterval(() => {

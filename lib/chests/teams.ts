@@ -1,16 +1,18 @@
 import { equipo, puestoDe, reparte } from "@/public/juegos/corte/corte-reglas.js";
 import { reparte as bandos } from "@/public/juegos/futbol/futbol-reglas.js";
+import { reparte as cuerda } from "@/public/juegos/jala/jala-reglas.js";
 import { isBossGame, isTeamGame, type GameKey, type Team } from "@/lib/chests/rules";
 
 /**
  * Los juegos de equipos. Quién va con quién sale del lugar de cada persona en la mesa: en «El corte de Sanji» (dueño 2026-12-28) 1 y 2 son el equipo rojo y 3 y 4 el azul;
- * en «Futbol pirata» (hasta 4 contra 4) se van turnando, para que siempre queden parejos. La cuenta es la MISMA que hace el juego (`reparte`): lo que se ve en Studio es lo que se juega.
+ * en «Futbol pirata» y «La cuerda de Enies Lobby» (hasta 4 contra 4) se van turnando, para que siempre queden parejos. La cuenta es la MISMA que hace el juego (`reparte`): lo que se ve en Studio es lo que se juega.
  */
 
 /** El equipo de cada lugar, en el mismo orden; null = el juego no es de equipos. */
 export function teamsOf(game: GameKey, seats: { color: number }[]): (Team | null)[] {
   if (!isTeamGame(game)) return seats.map(() => null);
   if (game === "futbol") return bandos(seats.length, seats.map((s) => s.color)) as Team[];
+  if (game === "jala") return cuerda(seats.length, seats.map((s) => s.color)) as Team[];
   const spots = reparte(seats.length, seats.map((s) => s.color));
   return seats.map((_, i) => equipo(puestoDe(spots, i)) as Team);
 }

@@ -25,7 +25,7 @@ export function crearKit(stage, P, raiz) {
   const K = {
     P, raiz, VE: [170, 75], toon, color, colorDoble, tinta, matriz, vivos, apunta,
     /** Lo que ya queda muy lejos de la cámara no se dibuja (los contornos, antes). */
-    cerca(x, z) { for (const [m, a, b, d] of ve) m.visible = (a - x) ** 2 + (b - z) ** 2 < d * d; },
+    cerca(x, z, f = 1) { for (const [m, a, b, d] of ve) m.visible = (a - x) ** 2 + (b - z) ** 2 < d * d * f * f; },
     /** Pone una pieza (de `pinta`) en el mapa. `linea` = grueso del contorno (0 = sin). Se junta con las de alrededor. */
     pon(g, mat, { linea = 0.05, tono = null, lejos = false } = {}) {
       const p = mat.elements, key = `${Math.floor(p[12] / CELDA)},${Math.floor(p[14] / CELDA)},${linea},${lejos}`; let c = celdas.get(key); if (!c) celdas.set(key, (c = { linea, lejos, piezas: [], n: 0 })); c.piezas.push({ g, mat, tono: tono ? C(tono) : null }); c.n += g.attributes.position.count;

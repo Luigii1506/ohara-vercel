@@ -159,7 +159,7 @@ function ayuda(w, u, C, dt) {
 /** Choques entre dos: un empujón a los lados; quien pesa igual se reparte. */
 export function empuja(a, b) {
   const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), r = CUERPO * 2; if (d >= r || d < 1e-4 || Math.abs(a.y - b.y) > 1.4 || a.cae > 0 || b.cae > 0 || a.saca > 0 || b.saca > 0 || a.pierre > 0 || b.pierre > 0) return 0;
-  const f = (r - d) / 2, nx = dx / d, nz = dz / d; a.x -= nx * f; a.z -= nz * f; b.x += nx * f; b.z += nz * f; const va = Math.cos(a.a) * nx + Math.sin(a.a) * nz, dv = (a.v - b.v) * va; if (dv > 0) { a.v -= dv * 0.25; b.v += dv * 0.2; } return 1;
+  const f = (r - d) / 2, nx = dx / d, nz = dz / d; a.x -= nx * f; a.z -= nz * f; b.x += nx * f; b.z += nz * f; const ca = Math.cos(a.a) * nx + Math.sin(a.a) * nz, cb = Math.cos(b.a) * nx + Math.sin(b.a) * nz, dv = a.v * ca - b.v * cb; if (dv > 0) { a.v = Math.max(0, a.v - dv * 0.25 * ca); b.v = Math.max(0, b.v + dv * 0.2 * cb); } return 1; // quien alcanza a otro lo empuja y pierde un poco; a quien le pegan por atrás, avanza
 }
 /** Ir pegado atrás de alguien: al rato, turbo. */
 export function rebufo(w, otros, dt) {

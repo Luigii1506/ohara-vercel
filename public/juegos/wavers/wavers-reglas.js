@@ -18,7 +18,7 @@ export const PUNTOS = [10, 8, 6, 5, 4, 3, 2, 1];
 /** La entrada: el vuelo por la pista · Gan Fall · una jugada de muestra. */
 export const TOMAS = { lugar: 5200, gan: 3800, muestra: 6600 }, INTRO = TOMAS.lugar + TOMAS.gan + TOMAS.muestra;
 /** El semáforo · el vuelo por la pista antes de cada carrera de la copa · la tabla al terminar cada una · el final · cada cuánto va todo · lo que se espera al primero en llegar · después de una pausa. */
-export const SEMAFORO = 4300, VUELO = 4200, CORTE = 7500, FIN = 3600, LATIDO = 2500, CIERRA = 30000, SIGUE = 2600, MAXIMO = 420000;
+export const SEMAFORO = 4300, VUELO = 4200, CORTE = 7500, UNICA = 5600, FIN = 2800, LATIDO = 2500, CIERRA = 30000, SIGUE = 2600, MAXIMO = 420000;
 /** Una caja usada tarda esto en volver · el oro · la ruleta. */
 export const CAJA = 1500, ORO = { vuelve: 5000, tope: 10 }, RULETA = 2300;
 /** Sin mandar nada este rato, la computadora maneja por ti hasta que regreses. */
@@ -33,9 +33,9 @@ const hechas = new Map(); export function pistaDe(n, espejo = false) { const k =
 export const pista = (s) => pistaDe(s.pistas[s.carrera], s.espejo);
 /** Qué pistas tocan. Se sabe desde que esperan (`previo`), para que cada teléfono la tenga lista al empezar. */
 export const cuales = (op, seed) => (op?.pista === 4 ? [0, 1, 2] : [op?.pista >= 1 && op.pista <= 3 ? op.pista - 1 : (seed >>> 0) % 3]);
-export const previo = (op, seed) => ({ pistas: cuales(op, seed), espejo: op?.espejo === true, ayuda: op?.ayuda !== false, traes: op?.traes, objetos: op?.objetos, vueltas: op?.vueltas });
+export const previo = (op, seed) => ({ pistas: cuales(op, seed), espejo: op?.espejo === true, ayuda: op?.ayuda !== false, llena: op?.llena !== false, level: op?.level, traes: op?.traes, objetos: op?.objetos, vueltas: op?.vueltas });
 
-const nuevo = (compu) => ({ compu, score: 0, gano: 0, llego: 0, q: 0, c: 0, t: 0, h: 0, auto: false, x: 0, y: 0, z: 0, a: 0, v: 0, i: 0, o: 0, m: 0, e: 0, vu: [], fin: null, oro: 0, obj: [], ru: 0, fr: 0, fk: null, fu: 0, mal: 0, dio: 0, mejor: [], mala: 0 });
+const nuevo = (compu) => ({ compu, score: 0, gano: 0, llego: 0, q: 0, c: 0, t: 0, h: 0, auto: false, x: 0, y: 0, z: 0, a: 0, v: 0, i: 0, o: 0, m: 0, e: 0, vu: [], fin: null, oro: 0, obj: [], ru: 0, fr: 0, fk: null, fu: 0, ch: 0, ip: 0, mal: 0, dio: 0, mejor: [], mala: 0 });
 export function create(count, seed, now, op) {
   const pick = (k, d) => (ESCOGE[k].includes(op?.[k]) ? op[k] : d), total = op?.llena === false ? count : Math.max(count, CUPO);
   const s = { phase: "intro", at: now, until: now + INTRO, over: false, level: NIVEL[op?.level] ? op.level : 2, pistas: cuales(op, seed), carrera: 0, vueltas: pick("vueltas", 2), objetos: pick("objetos", 1), traes: pick("traes", 3), frenesi: op?.frenesi !== false, ayuda: op?.ayuda !== false, espejo: op?.espejo === true, gente: count, sale: 0, wait: 0, foto: 0, cierra: 0, n: 0, cosas: [], cajas: [], oros: [], ult: {}, rng: seed >>> 0, bit: null, players: Array.from({ length: total }, (_, i) => nuevo(i >= count)) };
@@ -44,7 +44,7 @@ export function create(count, seed, now, op) {
 /** Todos a la salida. En la copa, quien va ganando sale hasta atrás. */
 function acomoda(s, now) {
   const P = pista(s); s.cosas = []; s.cajas = P.cajas.map(() => 0); s.oros = P.oros.map(() => 0); s.ult = {}; if (s.carrera) s.grid = s.players.map((_, i) => i).sort((a, b) => s.players[a].score - s.players[b].score || b - a);
-  s.players.forEach((p, i) => { const l = salida(s, i), q = P.en((((P.N - Math.round(l.atras / P.paso)) % P.N) + P.N) % P.N, l.lat); Object.assign(p, { gano: 0, llego: 0, t: now, h: 0, auto: false, x: q.x, y: q.y, z: q.z, a: P.M(q.i).a, v: 0, i: q.i, o: 0, m: 0, e: -l.atras, vu: [], fin: null, oro: 0, obj: [], ru: 0, fr: 0, fk: null, fu: 0, mala: 0 }); p.c++; });
+  s.players.forEach((p, i) => { const l = salida(s, i), q = P.en((((P.N - Math.round(l.atras / P.paso)) % P.N) + P.N) % P.N, l.lat); Object.assign(p, { gano: 0, llego: 0, t: now, h: 0, auto: false, x: q.x, y: q.y, z: q.z, a: P.M(q.i).a, v: 0, i: q.i, o: 0, m: 0, e: -l.atras, vu: [], fin: null, oro: 0, obj: [], ru: 0, fr: 0, fk: null, fu: 0, ch: 0, ip: 0, mala: 0 }); p.c++; });
 }
 /** Dónde sale cada quien: de dos en dos, en zigzag. */
 export function salida(s, i) { const l = s.grid.indexOf(i); return { atras: 5 + l * 3.3, lat: l % 2 ? 2.7 : -2.7 }; }
@@ -81,10 +81,10 @@ function camina(s, P, p, seat, d, t, now) {
   s.bit = bit; recibe(s, bit); if (bit.f !== undefined) llega(s, now); return true;
 }
 function caja(s, P, p, seat, b, now) {
-  const c = P.cajas[b]; if (!c || !s.objetos || p.fin !== null || Math.hypot(c.x - p.x, c.z - p.z) > 45 || (now < s.cajas[b] && now > s.cajas[b] - CAJA + 350)) return false;
+  const c = P.cajas[b]; if (!c || !s.objetos || p.fin !== null || Math.hypot(c.x - p.x, c.z - p.z) > 45 || (now < s.cajas[b] && now > s.cajas[b] - (s.objetos === 2 ? 900 : CAJA) + 350)) return false;
   const bit = { k: "b", i: seat, b, t: now }, caben = s.traes - p.obj.reduce((n, o) => n + (o.k ? 1 : 0), 0); if (now >= p.ru && now >= p.fr && caben > 0) {
     const l = carrera(s), atras = l.length < 2 ? 0 : l.indexOf(seat) / (l.length - 1), h = hora(s, now), obj = [...p.obj], rnd = () => next(s);
-    if (s.frenesi && s.traes === 3 && !p.obj.length && rnd() < FRENETICO.sale * (atras > 0.01 ? 1.3 : 0.4)) { const k = FRENESI[Math.floor(rnd() * FRENESI.length)]; for (let i = 0; i < 3; i++) obj.push({ k, n: 1 }); bit.fk = k; }
+    if (s.frenesi && s.traes === 3 && !p.obj.length && rnd() < FRENETICO.sale * (atras > 0.01 ? 1.3 : 0.4) * (s.objetos === 2 ? 3.5 : 1)) { const k = FRENESI[Math.floor(rnd() * FRENESI.length)]; for (let i = 0; i < 3; i++) obj.push({ k, n: 1 }); bit.fk = k; }
     else for (let i = 0; i < caben; i++) { const k = sortea(rnd, atras, h, s.ult, obj.map((o) => o.k)); if (ESPERA[k]?.[1]) s.ult[k] = h; obj.push({ k, n: k === "tres" ? 3 : 1 }); } bit.o = obj;
   } s.bit = bit; return recibe(s, bit);
 }
@@ -105,15 +105,15 @@ function golpe(s, p, seat, d, now) {
   const o = d.h > 0 ? s.cosas.find((c) => c.id === d.h) : null, de = o ? o.i : d.h < 0 ? -1 - d.h : -1; if ((d.h > 0 && !o) || p.fin !== null || !Number.isInteger(de) || de >= s.players.length) return false;
   const bit = { k: "h", i: seat, j: de, t: now, ...(o ? { id: o.id, o: o.k } : {}) }; if (d.tapa && o && (o.k === "tiburon" || o.k === "bola")) { const u = p.obj.findIndex((q) => q.k === "nube"); if (u >= 0) bit.u = u; } s.bit = bit; return recibe(s, bit);
 }
-/** Lo que cambia con un pedacito. Igual en la sala y en los teléfonos. */
+/** Lo que cambia con un pedacito. Igual en la sala y en los teléfonos. `ya` = ese teléfono ya se lo había descontado. `ch` = hasta cuándo está chiquito · `ip` = cuándo usó su Dial de impacto. */
 export function recibe(s, b) {
   const p = s.players[b.i]; if (!p) return false; if (b.q > p.q) p.q = b.q;
   if (b.k === "p") { Object.assign(p, { t: b.t, x: b.p[0] / 100, y: b.p[1] / 100, z: b.p[2] / 100, a: b.a / 1000, v: b.v / 10, i: b.n, o: b.o / 100, m: b.m, e: b.e }); if (b.w !== undefined && b.w > (p.vu.at(-1) ?? 0)) p.vu.push(b.w); if (b.f !== undefined) { p.fin = b.f; p.obj = []; p.fk = null; } return true; }
   if (b.k === "c") { p.c = b.c; return true; }
   if (b.k === "g") { for (const g of b.l) s.oros[g] = b.t + ORO.vuelve; p.oro = Math.min(ORO.tope, p.oro + b.l.length); return true; }
-  if (b.k === "b") { s.cajas[b.b] = b.t + CAJA; if (b.o) { p.obj = b.o.map((o) => ({ ...o })); p.ru = b.t + RULETA; if (b.fk) { p.fk = b.fk; p.fr = b.t + RULETA + FRENETICO.t; } } return true; }
+  if (b.k === "b") { s.cajas[b.b] = b.t + (s.objetos === 2 ? 900 : CAJA); if (b.o) { p.obj = b.o.map((o) => ({ ...o })); p.ru = b.t + RULETA; if (b.fk) { p.fk = b.fk; p.fr = b.t + RULETA + FRENETICO.t; } } return true; }
   if (b.k === "u") {
-    if (b.u < 0) p.fu = b.t; else { const o = p.obj[b.u]; if (o && --o.n <= 0) p.obj.splice(b.u, 1); } if (b.u < 0 && p.obj.length) p.obj = []; if (b.o === "oro") p.oro = Math.min(ORO.tope, p.oro + 3);
+    if (!b.ya) { if (b.u < 0) p.fu = b.t; else { const o = p.obj[b.u]; if (o && --o.n <= 0) p.obj.splice(b.u, 1); } if (b.u < 0 && p.obj.length) p.obj = []; if (b.o === "oro") p.oro = Math.min(ORO.tope, p.oro + 3); } if (b.o === "impacto") p.ip = b.t; for (const [j, ms] of b.l ?? []) if (s.players[j]) s.players[j].ch = b.t + ms;
     if (b.x) { s.cosas.push(b.x); const l = s.cosas.filter((c) => c.k === "nube"); if (l.length > NUBE.tope) s.cosas.splice(s.cosas.indexOf(l[0]), 1); } if (b.r?.length) s.cosas = s.cosas.filter((c) => !b.r.includes(c.id)); return true;
   }
   if (b.k === "h") { if (b.id && b.o !== "thor") s.cosas = s.cosas.filter((c) => c.id !== b.id); if (b.u !== undefined) { p.obj.splice(b.u, 1); return true; } p.oro = Math.max(0, p.oro - 3); p.mal++; if (b.j >= 0 && b.j !== b.i && s.players[b.j]) s.players[b.j].dio++; return true; }
@@ -132,7 +132,7 @@ function corre(s, now, vuelo) { s.phase = "play"; s.at = now; s.sale = now + vue
 /** Se acabó la carrera: los puntos de cada quien. */
 function corta(s, now) {
   carrera(s).forEach((i, k) => { const p = s.players[i]; p.llego = k + 1; p.gano = PUNTOS[k] ?? 0; p.score += p.gano; p.mejor.push({ p: s.pistas[s.carrera], t: p.fin, v: p.vu.length ? Math.min(...p.vu.map((v, j) => v - (p.vu[j - 1] ?? 0))) : null, l: k + 1 }); });
-  s.cosas = []; s.phase = "corte"; s.at = now; s.until = now + CORTE;
+  s.cosas = []; s.phase = "corte"; s.at = now; s.until = now + (s.pistas.length > 1 ? CORTE : UNICA);
 }
 export function advance(s, now) {
   if (s.over) return; s.bit = null; if (s.phase === "intro") return corre(s, now, 0);
@@ -140,9 +140,11 @@ export function advance(s, now) {
   if (s.phase === "corte") { if (s.carrera + 1 < s.pistas.length) { s.carrera++; acomoda(s, now); return corre(s, now, VUELO); } s.phase = "fin"; s.at = now; s.until = now + FIN; return; }
   s.phase = "over"; s.over = true; s.at = s.until = now;
 }
+/** Practicar mientras esperas: la misma pista, sin nadie más y sin que se acabe. */
+export function ensaya(op, seed, now) { const s = create(1, seed, now, { ...op, pista: cuales(op, seed)[0] + 1, llena: false, frenesi: false }); corre(s, now, -SEMAFORO + 1200); s.vueltas = 999; s.until = now + 36e5; return s; }
 /** Después de una pausa todo sigue donde iba, con 3, 2, 1 (`wait`). */
 export function resume(s, now, pausedAt) {
-  if (s.over) return; const play = s.phase === "play", d = Math.max(0, now - pausedAt) + (play ? SIGUE : 0); for (const q of ["at", "until", "foto", "sale", "cierra"]) if (s[q]) s[q] += d; for (const p of s.players) for (const q of ["t", "h", "ru", "fr", "fu"]) if (p[q]) p[q] += d; for (const c of s.cosas) { c.t += d; if (c.t1) c.t1 += d; } s.cajas = s.cajas.map((v) => (v ? v + d : 0)); s.oros = s.oros.map((v) => (v ? v + d : 0)); if (play) s.wait = now + SIGUE;
+  if (s.over) return; const play = s.phase === "play", d = Math.max(0, now - pausedAt) + (play ? SIGUE : 0); for (const q of ["at", "until", "foto", "sale", "cierra"]) if (s[q]) s[q] += d; for (const p of s.players) for (const q of ["t", "h", "ru", "fr", "fu", "ch", "ip"]) if (p[q]) p[q] += d; for (const c of s.cosas) { c.t += d; if (c.t1) c.t1 += d; } s.cajas = s.cajas.map((v) => (v ? v + d : 0)); s.oros = s.oros.map((v) => (v ? v + d : 0)); if (play) s.wait = now + SIGUE;
 }
 /** Sin el azar ni el último pedacito. */
 export const view = ({ rng, bit, ult, ...s }) => s;

@@ -17,7 +17,7 @@ export function crearBots(lugares) {
   const gente = new Map(); let cual = "", P = null, cosas = null, antes = 0;
   const nace = (s, i) => {
     const [a, b] = FUERZA[s.level] ?? FUERZA[2], k = s.players.length > 1 ? ((i * 5 + s.carrera * 3 + Math.round(s.sale)) % s.players.length) / (s.players.length - 1) : 0.5, habil = a + (b - a) * k, p = s.players[i];
-    const w = retoma(P, p, R.tope(s) * (0.955 + 0.045 * habil)); return { i, habil, w, bot: crearBot((Math.round(s.sale) % 9973) + i * 31 + 3, habil), c: p.c, manda: 0, m: -1, q: p.q, usa: 0, sale: habil > 0.3 ? 0.4 + habil * 0.6 : 0 };
+    const w = retoma(P, p, R.tope(s) * (0.955 + 0.045 * habil)); return { i, habil, w, bot: crearBot((Math.round(s.sale) % 9973) + i * 31 + 3, habil), c: p.c, manda: 0, m: -1, q: p.q, usa: 0, ip: {}, sale: habil > 0.3 ? 0.4 + habil * 0.6 : 0 };
   };
   return (s, t, juega) => {
     if (s.phase !== "play" || t < s.wait) { if (s.phase !== "play") gente.clear(); antes = t; return; }
@@ -30,13 +30,13 @@ export function crearBots(lugares) {
     for (const g of gente.values()) {
       const p = s.players[g.i], w = g.w; if (p.fin !== null) { if (t - s.sale - p.fin > 2500) continue; }
       if (g.c !== p.c) { gente.delete(g.i); continue; }
-      if (g.sale) { M.turbo(w, g.sale, 1.25, 8); g.sale = 0; } w.oro = p.oro;
+      if (g.sale) { M.turbo(w, g.sale, 1.25, 8); g.sale = 0; } w.oro = p.oro; if (p.ch > t && M.entero(w)) w.chico = (p.ch - t) / 1000; else if (p.ch <= t) w.chico = 0;
       for (let k = 0; k < n; k++) { M.avanza(w, g.bot.piensa(w, P, PASO, h - (n - 1 - k) * PASO, tirado), P, PASO); M.rebufo(w, todos, PASO); } for (const o of todos) if (o !== w && !o.m) M.empuja(w, o); w.pasa.length = 0;
       if (p.fin !== null) continue; const di = (d) => juega(g.i, { q: ++g.q, t, c: p.c, bot: 1, ...d }); g.q = Math.max(g.q, p.q);
       // Lo que le pega
       if (M.entero(w)) {
         const o = cosas.toca({ s: g.i, x: w.x, y: w.y, z: w.z, rec: w.recorre }, t); if (o) { const tapa = (o.k === "tiburon" || o.k === "bola") && p.obj.some((q) => q.k === "nube") && t >= p.ru; if (!tapa) { M.golpea(w, o.k === "thor" ? "vuela" : "gira"); } else w.inm = 0.8; di({ h: o.id, ...(tapa ? { tapa: 1 } : {}) }); if (o.k !== "thor") cosas.quita(o.id); }
-        else { const j = todos.findIndex((q, j) => j !== g.i && (q.mantra || q.pierre) && Math.hypot(q.x - w.x, q.z - w.z) < 1.9 && Math.abs(q.y - w.y) < 3); if (j >= 0 && M.golpea(w, "gira")) di({ h: -1 - j }); }
+        else { const j = todos.findIndex((q, j) => j !== g.i && (q.mantra || q.pierre) && Math.hypot(q.x - w.x, q.z - w.z) < 1.9 && Math.abs(q.y - w.y) < 3); if (j >= 0 && M.golpea(w, "gira")) di({ h: -1 - j }); else { const k = leDio(s, g.i, w, todos, t); if (k >= 0 && g.ip[k] !== s.players[k].ip) { g.ip[k] = s.players[k].ip; if (M.golpea(w, "gira")) di({ h: -1 - k }); } } }
       }
       if (t - g.manda >= MANDA || R.banderas(w) !== g.m) { g.manda = t; g.m = R.banderas(w); di(foto(w)); }
       // Cajas y oro
@@ -45,6 +45,8 @@ export function crearBots(lugares) {
     }
   };
 }
+/** ¿Quién acaba de usar su Dial de impacto aquí junto? (−1 = nadie) */
+export const leDio = (s, yo, w, todos, t) => s.players.findIndex((q, k) => k !== yo && q.ip && t >= q.ip && t - q.ip < 450 && Math.hypot(todos[k].x - w.x, todos[k].z - w.z) < IMPACTO.r && Math.abs(todos[k].y - w.y) < 5);
 /** Cuándo usa lo que trae. */
 function objeto(s, P, g, p, w, t, orden, todos, cosas, di) {
   const loco = R.frenetico(p, t); if (t < p.ru || (!p.obj.length && !loco) || w.cae > 0 || w.saca > 0 || w.pierre > 0 || w.golpe > 0) { g.usa = Math.max(g.usa, t + 350); return; } if (t < g.usa) return;

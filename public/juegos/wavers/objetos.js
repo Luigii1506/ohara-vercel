@@ -8,9 +8,9 @@ export const FRENESI = ["dial", "nube", "bola", "tiburon", "impacto"], FRENETICO
 /** Qué sale: [hasta qué tan atrás (0 = primero, 1 = último), pesos]. Adelante, para defenderse; atrás, para remontar. */
 const TABLA = [
   [0.01, { oro: 26, nube: 34, bola: 26, dial: 6, impacto: 8 }],
-  [0.45, { oro: 8, nube: 16, bola: 22, tiburon: 28, dial: 20, impacto: 6 }],
-  [0.76, { dial: 26, tres: 15, tiburon: 24, bola: 10, mantra: 9, thor: 6, raigo: 3, impacto: 7 }],
-  [1.01, { dial: 12, tres: 28, mantra: 19, silbato: 21, tiburon: 10, raigo: 7, thor: 3 }],
+  [0.45, { oro: 8, nube: 16, bola: 22, tiburon: 17, dial: 24, impacto: 6 }],
+  [0.76, { dial: 26, tres: 15, tiburon: 14, bola: 12, mantra: 9, thor: 9, raigo: 4, impacto: 7 }],
+  [1.01, { dial: 12, tres: 28, mantra: 19, silbato: 21, tiburon: 8, raigo: 8, thor: 7 }],
 ];
 /** Antes de estos segundos no salen; y entre dos iguales de toda la carrera tienen que pasar los segundos. */
 export const ESPERA = { thor: [30, 30], raigo: [20, 60], silbato: [25, 0], mantra: [8, 0] };

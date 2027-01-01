@@ -13,6 +13,7 @@ import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { acercar, volar } from "../motor/golpe.js";
+import { abre, completa } from "../motor/abre.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearSacrificio, sacDePrueba } from "../motor/sacrificio.js";
@@ -345,7 +346,7 @@ function toma(v, t) {
   }
   const p = guys[me()].root.position, h = yo && yo.d >= 0 ? hacia(yo.d) : { x: 0, z: 0 }, lim = Math.max(0, isla - 2.4 - k * 1.2), l = Math.hypot(p.x, p.z), c = l > lim ? lim / l : 1; // en la orilla la cámara se queda viendo la arena
   const f = v.f, lejos = f ? Math.hypot(f.x - p.x, f.z - p.z) : 0, jala = f ? Math.min(0.45, 2.2 / Math.max(1, lejos)) : 0; // con el cofre a la vista, la cámara se asoma hacia allá
-  return { x: p.x * mix(1, c, 0.6) + h.x * 0.5 + (f ? (f.x - p.x) * jala * 0.6 : 0), y: 0.5, z: p.z * mix(1, c, 0.6) + h.z * 0.5 + (f ? (f.z - p.z) * jala : 0), w: mix(9, 15.5, k), h: mix(6.4, wide && innerHeight > 560 ? 9.4 : 7.8, k), yaw: 0, tilt: mix(0.96, 0.88, k), dist: 24, e: 6 };
+  return abre({ x: p.x * mix(1, c, 0.6) + h.x * 0.5 + (f ? (f.x - p.x) * jala * 0.6 : 0), y: 0.5, z: p.z * mix(1, c, 0.6) + h.z * 0.5 + (f ? (f.z - p.z) * jala : 0), w: mix(9, 15.5, k), h: mix(6.4, wide && innerHeight > 560 ? 9.4 : 7.8, k), yaw: 0, tilt: mix(0.96, 0.88, k), dist: 24, e: 6 }, completa({ r: isla + 0.5 }), tactil);
 }
 function frameCamera(dt, v, t) {
   const W = innerWidth, H = innerHeight, wide = ancho(), shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), cerca = ended || v?.phase === "gana" || v?.phase === "intro", pad = !wide && !cerca && shown($("pad"));

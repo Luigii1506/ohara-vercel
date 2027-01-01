@@ -5,7 +5,7 @@
 // Palanca (o WASD / flechas) y un solo botón (Espacio): Brincar; otra vez en el aire, lanzarse.
 // `eco` = lo que mandó la sala + lo que todavía no cuenta, contado aquí con la MISMA cuenta (`REGLAS.cuenta`): por eso lo tuyo se ve al instante. Que alguien
 // cayó al mar solo se enseña cuando la sala ya lo dijo o ya pasó `SEGURO`: nadie se cae y luego «regresa».
-// Dos formas de verlo: la tuya (de cerca, en tu piso; los de arriba no se dibujan) y la general (OBS y quien ya cayó: todos los pisos separados y a la vista).
+// Dos formas de verlo: la tuya (como en Fall Guys: la cámara va atrás y arriba de ti y la giras con el ratón o con el dedo derecho; los pisos de arriba no se dibujan) y la general (OBS y quien ya cayó: todos los pisos separados y a la vista).
 import * as THREE from "three";
 import * as REGLAS from "./hielo-reglas.js";
 import * as audio from "./hielo-audio.js";
@@ -112,7 +112,7 @@ function waiting() {
   const line = b.slice(0, 4).map((n, i) => `${i + 1}.º +${n}`).join(" · ") + " Berries", wins = prizes(room.stakes?.prizes);
   if (OBS) { wins.splice(1); if (!wins.length && b.length) wins.push(el("div", { className: "premio", textContent: line })); wins.unshift(el("div", { className: "premio", textContent: "Entra a oharatcg.com\u200b/juegos" })); }
   else if (b.length) { if (wins.length) wins.at(-1).lastChild.append(el("br"), line); else wins.push(el("div", { className: "premio", textContent: line })); }
-  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T("El hielo que pisas se rompe y ya no regresa: gana la última persona que no se cae. Correr gasta más hielo que brincar. Toca otra vez en el aire para lanzarte. Practica mientras empieza.", "The ice you step on breaks and won't come back: last one standing wins. Running breaks more ice than jumping. Tap again in the air to dive. Practice while you wait.") })] : []));
+  wait.replaceChildren(...wins, ...(room.error ? [el("div", { className: "premio", textContent: room.error })] : []), ...(me() >= 0 && !room.error ? [el("div", { className: "premio", textContent: T(`El hielo que pisas se rompe y ya no regresa: gana la última persona que no se cae. Correr gasta más hielo que brincar. Toca otra vez en el aire para lanzarte.${tactil ? " Desliza del lado derecho para girar la cámara." : ""} Practica mientras empieza.`, `The ice you step on breaks and won't come back: last one standing wins. Running breaks more ice than jumping. Tap again in the air to dive.${tactil ? " Swipe on the right side to turn the camera." : ""} Practice while you wait.`) })] : []));
 }
 function podium() {
   const rank = room.places ?? R.places(room.view); if (!rank) return; const n = rank.length, list = el("div", { id: "lista", className: n > 4 ? "muchos" : "" }), won = rank[0], own = rank.find((p) => p.seat === me()), b = room.stakes?.berries ?? [];
@@ -180,7 +180,7 @@ function manda(t, g) { const m = { q: ++qn, t: Math.round(t), d: rumboD, ...(g ?
 /** En cada cuadro: el botón y lo que cambió. Un toque un poco antes de caer (o de pararse) se guarda y sale en cuanto se puede. */
 function juega(v, t) {
   const p = propio() >= 0 ? v?.players[me()] : null; if (!p || v.phase !== "play" || paused() || real() < v.wait || t >= v.until || !esta(p) || ended) { pegaYa = 0; return; } const ms = performance.now();
-  if (pegaYa) { const b = REGLAS.boton(v, p, t); if (b === 1 || b === 2) { pegaYa = 0; return manda(t, b); } if (b === null || ms - pegaYa > 280) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 60)) manda(t, 0);
+  rumbea(); if (pegaYa) { const b = REGLAS.boton(v, p, t); if (b === 1 || b === 2) { pegaYa = 0; return manda(t, b); } if (b === null || ms - pegaYa > 280) pegaYa = 0; } if (rumboD !== p.d && ms - mandado > (rumboD < 0 ? 25 : 60)) manda(t, 0);
 }
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
@@ -192,20 +192,27 @@ function practica() {
 function practican(t) { const v = eco; let hubo = false; if (!v || v.phase !== "play") return false; bots.forEach((b, i) => { const d = b?.(v, t); if (d) hubo = REGLAS.move(ensayo, i, { q: ensayo.players[i].q + 1, t, ...d }, t) || hubo; }); return hubo; }
 let tactil = matchMedia("(pointer: coarse)").matches; const teclas = new Set(), deDedo = new Set();
 const palo = crearPalanca({ nodo: $("palanca"), R: 58, casa: () => { const k = innerHeight < 480 ? 86 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 22)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
-function controles() { const va = propio() >= 0 && !ended && u === null && (!general || Boolean(ensayo)); $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> brincar (dos veces: lanzarte)", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> jump (twice: dive)"); if (va && !palo.puesta) palo.reposo(); }
-/** Hacia dónde apunta el dedo o las teclas. */
+function controles() { const va = propio() >= 0 && !ended && u === null && (!general || Boolean(ensayo)); $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> correr · <kbd>Espacio</kbd> brincar (dos veces: lanzarte)", "<kbd>WASD</kbd> or <kbd>arrows</kbd> run · <kbd>Space</kbd> jump (twice: dive)") + `<span id="usa">${T("Haz clic para mover la cámara con el ratón", "Click to look around with the mouse")}</span><span id="esc">${T("El <kbd>clic</kbd> también brinca · <kbd>Esc</kbd> suelta el ratón", "<kbd>Click</kbd> also jumps · <kbd>Esc</kbd> frees the mouse")}</span>`; if (va && !palo.puesta) palo.reposo(); }
+/** Hacia dónde apunta el dedo o las teclas, visto desde la cámara. */
 function rumbea() {
-  if (palo.puesta) { rumboD = Math.hypot(palo.dx, palo.dy) < 9 ? -1 : REGLAS.rumbo(palo.dx, palo.dy); return; }
-  const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0), x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); rumboD = x || y ? REGLAS.rumbo(x, y) : -1;
+  let x = 0, y = 0; if (palo.puesta) { if (Math.hypot(palo.dx, palo.dy) >= 9) { x = palo.dx; y = palo.dy; } } else { const h = (a, b) => (teclas.has(a) || teclas.has(b) ? 1 : 0); x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"); y = h("KeyS", "ArrowDown") - h("KeyW", "ArrowUp"); }
+  if (!x && !y) return void (rumboD = -1); const c = Math.cos(camara.yaw), s = Math.sin(camara.yaw); rumboD = REGLAS.rumbo(-c * y - s * x, -s * y + c * x);
 }
 const golpea = (on) => { $("pega").classList.toggle("on", on); if (on) pegaYa = performance.now(); };
 /** Ya no hay dedos en la pantalla: el botón no puede seguir apretado. */
-function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); }
+function sinDedos() { if (deDedo.size) golpea(false); deDedo.clear(); voltea = null; }
+/** La cámara se gira con el ratón (el primer clic lo atrapa; ya atrapado, el clic brinca) o, en el teléfono, con el dedo derecho. */
+let voltea = null, sinLock = false; const atrapado = () => Boolean(document.pointerLockElement), sueltaRaton = () => { if (atrapado()) document.exitPointerLock(); }, gira = (dx, dy, k) => { camara.yaw = (camara.yaw + dx * k) % TAU; camara.sube = clamp(camara.sube + dy * k * 0.8, -0.36, 0.7); camara.mano = performance.now(); };
 addEventListener("pointerdown", (e) => {
-  if (e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
-  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } if (!e.target.closest?.("#pega")) return palo.abajo(e); if (me() < 0 || ended) return; deDedo.add(e.pointerId); golpea(true);
+  if (atrapado() || e.target.closest?.("#mute,a,#panel,#load,#sacri,#sonidos") || (e.pointerType === "mouse" && e.button)) return; audio.abrir(); e.preventDefault(); if (e.pointerType === "touch" && !tactil) { tactil = true; controles(); }
+  window.focus(); if (e.isPrimary) { sinDedos(); palo.suelta(); } if (e.target.closest?.("#pega")) { if (me() < 0 || ended) return; deDedo.add(e.pointerId); return golpea(true); }
+  if (me() >= 0 && !ended && e.pointerType === "mouse") { const q = !sinLock && !$("pad").hidden ? document.body.requestPointerLock?.() : null; q?.catch?.(() => (sinLock = true)); return void (voltea = { id: e.pointerId, x: e.clientX, y: e.clientY }); } // si el navegador no deja atraparlo, se arrastra
+  if (me() >= 0 && !ended && e.clientX > innerWidth * 0.56) return void (voltea = { id: e.pointerId, x: e.clientX, y: e.clientY }); palo.abajo(e);
 }, { passive: false });
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (deDedo.delete(e.pointerId)) golpea(false); });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (voltea?.id === e.pointerId) voltea = null; if (deDedo.delete(e.pointerId)) golpea(false); });
+addEventListener("pointermove", (e) => { if (atrapado()) { if (e.pointerType === "mouse") gira(e.movementX, e.movementY, 0.0026); return; } if (voltea?.id !== e.pointerId) return; gira(e.clientX - voltea.x, e.clientY - voltea.y, 0.0075); voltea.x = e.clientX; voltea.y = e.clientY; }, { passive: true });
+addEventListener("mousedown", (e) => { if (atrapado() && !e.button && me() >= 0 && !ended) golpea(true); }); addEventListener("mouseup", (e) => { if (atrapado() && !e.button) golpea(false); });
+document.addEventListener("pointerlockchange", () => { voltea = null; document.body.classList.toggle("raton", atrapado()); if (!atrapado()) golpea(false); });
 const GOLPE = new Set(["Space", "KeyJ", "Enter", "KeyE"]);
 addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) return; const a = GOLPE.has(e.code), m = /^(Key[WASD]|Arrow)/.test(e.code); if (!a && !m) return; if (e.target.closest?.("#sonidos,#sacri,#panel") && (e.code === "Space" || e.code === "Enter")) return; e.preventDefault(); if (e.repeat || me() < 0) return; audio.abrir(); if (a) golpea(true); else { teclas.add(e.code); rumbea(); } });
 addEventListener("keyup", (e) => { if (GOLPE.has(e.code)) golpea(false); if (teclas.delete(e.code)) rumbea(); });
@@ -255,7 +262,7 @@ const LADEA = { 3: 0.52, 4: 0.46, 5: 0.4 }, separados = (v) => { const a = LADEA
 /** ¿Lo veo de cerca (voy jugando, o me acabo de caer) o todos los pisos a la vez? */
 function mirada(v, t) {
   const p = v?.players[propio()], mia = u !== null || !v || Boolean(ensayo) || (Boolean(p) && p.in && (p.out === null || t - p.out < 1750)); if (general === mia && v?.phase !== "fin") { general = !mia; if (vivo) corte(); view = null; lejos(); mundo.limpia(); controles(); }
-  mundo.separa(general && u === null ? separados(v) : 3.2, general && u === null ? 3 : 2.5); const antes = piso; piso = general || !p || u !== null || v.phase === "lista" || v.phase === "empate" ? 0 : p.c && p.c.de >= 0 ? (t - p.c.a > REGLAS.CAE * 0.3 ? pisoDe(v, p) : p.p) : p.out !== null ? pisosDe(v) - 1 : pisoDe(v, p); mundo.desde(piso, piso < antes);
+  mundo.separa(general && u === null ? separados(v) : u === null ? 4.4 : 3.2, general && u === null ? 3 : u === null ? 3.4 : 2.5); const antes = piso; piso = general || !p || u !== null || v.phase === "lista" || v.phase === "empate" ? 0 : p.c && p.c.de >= 0 ? (t - p.c.a > REGLAS.CAE * 0.3 ? pisoDe(v, p) : p.p) : p.out !== null ? pisosDe(v) : pisoDe(v, p); mundo.desde(piso, piso < antes);
 }
 
 // ---------- La gente en cada cuadro ----------
@@ -345,6 +352,18 @@ function toma(v, t) {
   if ((v.phase === "lista" || v.phase === "empate") && t - v.at < 1150) return arriba(v.R);
   const q = v.R > 4 ? 0.72 : 0.66, x = g.ax ?? g.root.position.x, z = g.az ?? g.root.position.z, mar = p.out !== null, y = mar ? mundo.nivel + 0.6 : mundo.alturaDe(p.c && p.c.de >= 0 && t - p.c.a < 90 ? p.p : pisoDe(v, p)) + 0.45; return { x: x * (mar ? 0.9 : q), y, z: z * (mar ? 0.9 : q) - 0.25, w: mix(mar ? 6 : 7.3, 13, k), h: mix(mar ? 6 : 7.4, 7.8, k), tilt: 0.96, dist: 21, e: 6.5 };
 }
+/** La tuya, como en Fall Guys: atrás y arriba de ti (unos 30°), con el horizonte a la vista. `yaw` = hacia dónde ve (0 = este) · `sube` = cuánto la inclinaste · `mano` = cuándo la moviste. Con el ratón atrapado solo la mueves tú; si no, se va acomodando a donde corres. */
+const camara = { yaw: -PI / 2, sube: 0, mano: -9e9, lista: false, pos: V(), ve: V(), alto: 0 };
+function detras(dt, v, t) {
+  const c = camara, i = propio(), g = guys[i], p = v.players[i], x = g.ax ?? g.root.position.x, z = g.az ?? g.root.position.z, y = p.out !== null ? g.root.position.y : p.j ? mundo.alturaDe(p.p) + (g.y - mundo.alturaDe(p.p)) * 0.35 : g.y, ms = performance.now(), alta = innerHeight > innerWidth, tel = !alta && innerHeight < 480, H = hacia(p.f);
+  if (!c.lista) { c.yaw = Math.hypot(x, z) > 0.4 ? Math.atan2(-z, -x) : -PI / 2; c.sube = 0; c.alto = y; }
+  if (!atrapado() && !voltea && v.phase === "play" && p.d >= 0 && p.out === null && ms - c.mano > 1100) { const e = Math.sin(Math.atan2(H.z, H.x) - c.yaw); c.yaw += clamp(e * 1.3, -1, 1) * 1.7 * dt; if (ms - c.mano > 2600) c.sube *= Math.exp(-dt * 1.6); }
+  c.alto = c.lista ? mix(c.alto, y, 1 - Math.exp(-dt * (p.c || p.out !== null ? 10 : 7))) : y; const L = alta ? 9.6 : tel ? 7 : 8.2, in0 = clamp((alta ? 0.6 : 0.54) + c.sube, 0.16, 1.2), D = L * Math.cos(in0), A = L * Math.sin(in0), fx = Math.cos(c.yaw), fz = Math.sin(c.yaw), de = cam.set(x - fx * D, c.alto + 0.9 + A, z - fz * D), ve = at.set(x + fx * 0.9, c.alto + 0.9, z + fz * 0.9);
+  if (!c.lista) { c.pos.copy(de); c.ve.copy(ve); c.lista = true; } else { const k = 1 - Math.exp(-dt * (ms - c.mano < 300 ? 28 : 14)); c.pos.lerp(de, k); c.ve.lerp(ve, k); }
+  // Si Aokiji queda entre la cámara y tú, se quita un momento
+  const A0 = mundo.lugar.position, dx = x - c.pos.x, dz = z - c.pos.z, s = clamp(((A0.x - c.pos.x) * dx + (A0.z - c.pos.z) * dz) / (dx * dx + dz * dz || 1), -0.15, 0.85); c.tapa = Math.hypot(c.pos.x + dx * s - A0.x, c.pos.z + dz * s - A0.z) < 3.3; mundo.lugar.visible = !c.tapa;
+  const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.13; camera.clearViewOffset(); camera.fov = alta ? 64 : 56; camera.aspect = innerWidth / innerHeight; camera.near = 0.2; camera.position.copy(c.pos); camera.position.x += Math.sin(ms / 13) * q; camera.position.y = Math.max(camera.position.y + Math.sin(ms / 17) * q, mundo.nivel + 0.8); camera.lookAt(c.ve); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+}
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {
   if (u === null || u >= E.muestra + MFIN) return null; const libre = entra.libre, k = ancho(), N = mundo.nivel;
@@ -358,7 +377,8 @@ function frameCamera(dt, v, t) {
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")), fila = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fila")) || 64, baja = MIRA && !wide; /* en OBS la lista va abajo: ahí no hay palanca y arriba tapaba a Aokiji */ if (marca) pone(Math.round(wide || baja ? fila + (baja ? 34 : 12) : marca.bottom + 6), wide ? 70 : Math.round(marca.bottom) + 8);
   const free = { top: ended ? 24 : esp ? esp.bottom + 14 : wide ? fila + 4 : baja ? fila + 22 : marca ? marca.bottom + 2 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : wide ? 8 : baja && marca ? H - marca.top + 6 : !$("pad").hidden ? 150 : 20, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
   libre = (H - free.top - free.bottom) / (W - free.left - free.right); const goal = { yaw: 0, ...free, ...toma(v, t) }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
-  shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.13 * (view.dist / 24), ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
+  shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.13 * (view.dist / 24), ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); const mia = Boolean(v) && !p && !ended && !general && u === null && !sacri.activo() && propio() >= 0 && v.phase !== "fin" && (v.phase === "play" || t - v.at >= 1150) && guys[propio()]?.root.visible; if (mia) { detras(dt, v, t); view = null; return void (etiquetas(v, W, H), pintaGlobos()); } camara.lista = false; if (camara.tapa) { camara.tapa = false; if (!ended) mundo.lugar.visible = true; } if (ended || MIRA) sueltaRaton();
+  stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view); camera.near = 0.5; camera.updateProjectionMatrix();
   camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W, H); pintaGlobos();
 }
 

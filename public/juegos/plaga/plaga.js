@@ -14,6 +14,7 @@ import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar, volar } from "../motor/golpe.js";
+import { abre, completa } from "../motor/abre.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -343,7 +344,7 @@ function toma(v, t) {
   if (me() < 0 || !esta(v.players[me()])) { // a todos
     let x0 = 99, x1 = -99, z0 = 99, z1 = -99; guys.forEach((g, i) => { if (!esta(v.players[i])) return; const q = g.root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }); if (x0 > x1) return toda; return { x: (x0 + x1) / 2, y: 0.8, z: (z0 + z1) / 2, w: Math.max(9, x1 - x0 + 3.4), h: Math.max(6.5, (z1 - z0) * 0.8 + 4), tilt: 0.93, dist: 30, e: 2.2 };
   }
-  const p = guys[me()].root.position, q = v.players[me()], h = q.d >= 0 && v.phase === "play" ? hacia(q.d) : { x: 0, z: 0 }; return { x: p.x * 0.95 + h.x * 0.8, y: 0.6, z: p.z * 0.96 + h.z * 0.8 + 0.1, w: mix(8.8, 15, k), h: mix(7, innerHeight > 560 ? 9.2 : 7.8, k), tilt: mix(0.94, 0.86, k), dist: 24, e: 6 };
+  const p = guys[me()].root.position, q = v.players[me()], h = q.d >= 0 && v.phase === "play" ? hacia(q.d) : { x: 0, z: 0 }; return abre({ x: p.x * 0.95 + h.x * 0.8, y: 0.6, z: p.z * 0.96 + h.z * 0.8 + 0.1, w: mix(8.8, 15, k), h: mix(7, innerHeight > 560 ? 9.2 : 7.8, k), tilt: mix(0.94, 0.86, k), dist: 24, e: 6 }, completa({ r: pista + 0.5 }), tactil);
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano() {

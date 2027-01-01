@@ -18,6 +18,7 @@ import { avisoMalo, estilo, malDePrueba, MANO, renglonMalo } from "../motor/mald
 import { TRAJES } from "../motor/ropa.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { crearMundo, CURSOR } from "./mundo.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle"), SOLO = HASH.has("solo");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -135,6 +136,7 @@ for (const type of ["pointerup", "pointercancel"]) addEventListener(type, alza);
 /** Todo regresa a su lugar (el botón B del original). */
 function suelta() { if (visita && puedo()) return sal(); if (!puedo() || !mia.some(Boolean)) return; if (maldad()) for (let k = 0; k < N; k++) if (mia[k * 2] || mia[k * 2 + 1]) pend.add(k); for (const f of dedos.values()) gente[me()].c.agarra(f.k, false); dedos.clear(); mia = CERO(); audio.efecto("limpia"); navigator.vibrate?.(20); manda(true); }
 addEventListener("keydown", (e) => { if (["KeyB", "KeyR", "Backspace", "Escape"].includes(e.code) && !e.repeat) { audio.abrir(); suelta(); } });
+ponTeclas(T, [["#soltar", "R"]]);
 /** Lo tuyo se vuelve a mandar cada segundo (por si se fue la señal) y, al acabarse el tiempo, avisa que esa ya es la última. */
 setInterval(() => { if (!playing() || !puedo() || !toco) return; if (maldad()) falta(); manda(true); }, 1000);
 setInterval(() => { const v = playing(); if (v && v.phase === "jala" && yo() && !SOLO && !paused() && v.players[me()].juega && now() >= v.until) { if (v.maldad) { falta(); mandaCambios(true); } else sala.jugada({ d: mia, f: 1 }); } }, 120);

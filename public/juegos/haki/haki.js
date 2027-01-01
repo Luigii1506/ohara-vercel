@@ -17,6 +17,7 @@ import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { crearBots } from "./haki-bot.js";
 import { crearMundo, templar } from "./mundo.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -160,6 +161,7 @@ addEventListener("pointerdown", (e) => { if (e.target.closest?.("#mute,a,#panel,
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => release(`p${e.pointerId}`, e));
 const KEYS = new Set(["Space", "ArrowUp", "ArrowDown", "KeyH", "Enter", "KeyW", "KeyS"]);
 addEventListener("keydown", (e) => { if (!KEYS.has(e.code)) return; e.preventDefault(); if (!e.repeat) hold(e.code, e); });
+ponTeclas(T, [["#pad .haki", "Espacio", "Space"]]);
 addEventListener("keyup", (e) => { if (KEYS.has(e.code)) release(e.code, e); });
 // Cambió de app o de pestaña: nunca se queda con el haki «pegado».
 const letGo = () => { held.length = 0; lit(); steer(); };

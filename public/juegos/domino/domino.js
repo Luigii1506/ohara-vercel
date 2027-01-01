@@ -16,6 +16,7 @@ import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { crearBots } from "./domino-bot.js";
 import { crearMundo, FRENTE, GAP, H as ALTO, LANES, MAXN, zDe } from "./mundo.js";
+import { conTeclado, ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -149,6 +150,7 @@ const libre = (e) => e.target.closest?.("button,a,#panel");
 addEventListener("pointerdown", (e) => { if (libre(e)) return; e.preventDefault(); if (e.pointerType !== "mouse" || e.button === 0) tap(toque(e.pointerId, e, e.pointerType === "mouse" ? "m" : "t", e.clientX, e.clientY, Math.max(e.width, e.height) * 10)); }, { passive: false });
 document.addEventListener("touchstart", (e) => { if (!libre(e)) e.preventDefault(); }, { passive: false });
 addEventListener("keydown", (e) => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || libre(e) || !/^(Space|Enter|Arrow\w+|Key[A-Z])$/.test(e.code)) return; e.preventDefault(); tap(toque(e.code, e, "k", e.keyCode, 0, 0)); });
+ponTeclas(T, [["#pad .dale", "Espacio", "Space"]]); const DALE = () => (conTeclado ? T("Espacio o cualquier letra, con las dos manos", "Space or any letter, use both hands") : T("Toca donde sea, con los dos pulgares", "Tap anywhere, use both thumbs")); $("pad").querySelector("small").textContent = DALE();
 
 // ---------- Textos ----------
 let said = ""; function say(text, small = "", tu = false) { const k = text + small + tu; if (k === said) return; said = k; $("say").hidden = !text; $("say").classList.toggle("tu", tu); $("say").children[0].textContent = text; $("say").children[1].textContent = small; }
@@ -269,7 +271,7 @@ function etiquetas(v, t) {
   });
 }
 function script(v, t) {
-  const alto = v?.phase === "play" && !paused() ? altoAt(v, t) : null; $("alto").hidden = !alto; $("pad").classList.toggle("alto", Boolean(alto)); if (Boolean(alto) !== wasAlto) { const [b, small] = $("pad").firstElementChild.children; b.textContent = alto ? T("¡ALTO!", "STOP!") : T("¡DALE!", "TAP!"); small.textContent = alto ? T("Si tocas, se te caen carteles", "Tap now and you lose posters") : T("Toca donde sea, con los dos pulgares", "Tap anywhere, use both thumbs"); }
+  const alto = v?.phase === "play" && !paused() ? altoAt(v, t) : null; $("alto").hidden = !alto; $("pad").classList.toggle("alto", Boolean(alto)); if (Boolean(alto) !== wasAlto) { const [b, small] = $("pad").firstElementChild.children; b.textContent = alto ? T("¡ALTO!", "STOP!") : T("¡DALE!", "TAP!"); small.textContent = alto ? T("Si tocas, se te caen carteles", "Tap now and you lose posters") : DALE(); }
   if (alto && !wasAlto) { big(T("¡ALTO!", "STOP!"), (alto.end - alto.at) / 1000, true); audio.efecto("alto"); navigator.vibrate?.([40, 40, 40]); } if (!alto && wasAlto && v?.phase === "play") { big(T("¡Sigue!", "Go on!"), 0.6); audio.efecto("sigue"); } wasAlto = Boolean(alto);
   const clock = $("reloj"); clock.hidden = !v || v.phase !== "play" || ended; if (!v || ended) return; const own = v.players[me()], heat = v.heat ? T(`Desempate ${v.heat}`, `Tiebreak ${v.heat}`) : "";
   if (paused()) { say(room.pausedAt ? T("Pausa", "Paused") : sacri.frase(), heat); $("pad").classList.add("no"); return; }

@@ -17,6 +17,7 @@ import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { crearBots } from "./cuerda-bot.js";
 import { crearMundo, HY, L } from "./mundo.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -137,6 +138,7 @@ addEventListener("pointerdown", (e) => { if (e.target.closest?.("#mute,a,#panel,
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => release(`p${e.pointerId}`));
 const KEYS = new Set(["Space", "ArrowUp", "Enter", "KeyW"]);
 addEventListener("keydown", (e) => { if (!KEYS.has(e.code)) return; e.preventDefault(); if (!e.repeat) hold(e.code); });
+ponTeclas(T, [["#pad button", "Espacio", "Space"]]);
 addEventListener("keyup", (e) => { if (KEYS.has(e.code)) release(e.code); });
 const letGo = () => { held.clear(); lit(); suelta(); }; addEventListener("blur", letGo); document.addEventListener("visibilitychange", () => document.hidden && letGo());
 

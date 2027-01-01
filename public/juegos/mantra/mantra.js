@@ -17,6 +17,7 @@ import { conSacrificio } from "../motor/sacrificio-reglas.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { crearBots } from "./mantra-bot.js";
 import { crearMundo, MARCO } from "./mundo.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -100,6 +101,7 @@ function toco(i) {
   mia = { c: v.i, i, t }; sala.jugada(mia); navigator.vibrate?.(18); audio.efecto("toca"); guys[me()].salto(); nombres(v);
 }
 addEventListener("keydown", (e) => { const i = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code) + 1 || ["KeyA", "KeyB", "KeyC", "KeyD"].indexOf(e.code) + 1; if (i && !e.repeat) { audio.abrir(); toco(i - 1); } });
+ponTeclas(T, botones.map((b, i) => [b, String(i + 1)]));
 /** Si se fue la señal un momento, la sala igual se entera (solo cuenta la primera). */
 setInterval(() => { const v = !DEMO && mia && playing() ? room.view : null; if (v?.phase === "play" && v.i === mia.c && !v.players[me()]?.r && !paused()) sala.jugada(mia); }, 500);
 /** Pinta los cuatro botones: quietos, el que tocaste y, al final, cuál era y quién puso cuál. */

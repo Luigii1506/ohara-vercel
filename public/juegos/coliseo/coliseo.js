@@ -16,6 +16,7 @@ import { crearBots } from "./coliseo-bot.js";
 import { AGUA, crearMundo } from "./mundo.js";
 import { crearBrazo, crearMano } from "./mano.js";
 import { crearCapa } from "./capa.js";
+import { ponTeclas } from "../motor/teclas.js";
 
 const $ = (id) => document.getElementById(id), HASH = new URLSearchParams(location.hash.slice(1)), TOKEN = HASH.get("m"), OBS = HASH.get("obs"), DEMO = !TOKEN, MIRA = Boolean(OBS) || HASH.has("bucle");
 if (DEMO && !HASH.has("prueba") && /oharatcg\.com$/.test(location.hostname)) location.replace("/juegos");
@@ -130,6 +131,7 @@ for (const b of $("pad").children) b.addEventListener("pointerdown", (e) => { if
 for (const b of $("pad").children) b.addEventListener("click", (e) => e.detail === 0 && elige(Number(b.dataset.p)));
 const TECLAS = { Digit1: 0, Digit2: 1, Digit3: 2, KeyA: 0, KeyS: 1, KeyD: 2, ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2 };
 addEventListener("keydown", (e) => { if (e.code in TECLAS && !e.repeat) { audio.abrir(); elige(TECLAS[e.code]); } });
+ponTeclas(T, [0, 1, 2].map((i) => [`#pad [data-p="${i}"]`, String(i + 1)]));
 /** Los dibujos de los botones: la misma mano del juego, retratada una vez. */
 function retratos() {
   const { renderer } = stage, s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1.15, 0.1, 50); s.add(new THREE.HemisphereLight(0xffffff, 0xd8b8c8, 2.3)); const l = new THREE.DirectionalLight(0xfff0d8, 1.8); l.position.set(3, 6, 7); s.add(l); const m = crearMano({ grad: stage.grad, color: "#ffc53a", lado: 1 }); s.add(m.root); renderer.setPixelRatio(1); renderer.setSize(322, 280, false);

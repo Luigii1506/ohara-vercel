@@ -26,8 +26,13 @@ export type Hand = { fixed: number[]; out: number[] };
 export type Sala = {
   open: boolean;
   mesas: PlanMesa[];
-  /** Sus fichas están en espera (dueño 2026-12-29, el ojo de cada renglón): ni salen en el stream ni la fila lo sienta, también en otros lives, hasta que él abra el ojo. */
+  /**
+   * Los ojos de la fila (dueño 2026-12-29), por cliente: `rest` = los cerró él (sus fichas en espera: ni salen en el stream ni la fila lo sienta) · `awake` = abrió las de otros
+   * lives, que están en espera solas (dueño 2027-01-01). Valen para el live `night`; se leen con `eyesOf` (lib/chests/night.ts).
+   */
   rest: number[];
+  awake: number[];
+  night: string | null;
   /** El dueño juega en todas las mesas (dueño 2026-12-31): con qué cliente. Vale hasta que lo apague. null = solo donde él se meta. */
   yo: number | null;
   /** Productos que él prendió o apagó (`givesFicha`). */
@@ -48,7 +53,7 @@ const readMesa = (raw: unknown): PlanMesa[] => {
 function parse(raw: unknown): Sala {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const products = Object.entries((r.products && typeof r.products === "object" ? r.products : {}) as Record<string, unknown>).filter((e): e is [string, boolean] => typeof e[1] === "boolean");
-  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), rest: ids(r.rest, 1000), yo: ids([r.yo])[0] ?? null, products: Object.fromEntries(products) };
+  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), rest: ids(r.rest, 1000), awake: ids(r.awake, 1000), night: typeof r.night === "string" ? r.night : null, yo: ids([r.yo])[0] ?? null, products: Object.fromEntries(products) };
 }
 
 export const readSala = async () => parse((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { sala: true } }))?.sala);
@@ -161,9 +166,9 @@ export const kick = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: h.f
 /** Se unieron dos clientes: lo que estaba a nombre de uno queda a nombre del otro. */
 export async function joinInSala(from: number, into: number) {
   const sala = await readSala();
-  if (![sala.rest, sala.yo ? [sala.yo] : [], ...sala.mesas.flatMap((m) => [m.fixed, m.out, m.own.yo ? [m.own.yo] : []])].some((list) => list.includes(from))) return;
+  if (![sala.rest, sala.awake, sala.yo ? [sala.yo] : [], ...sala.mesas.flatMap((m) => [m.fixed, m.out, m.own.yo ? [m.own.yo] : []])].some((list) => list.includes(from))) return;
   const swap = (list: number[]) => Array.from(new Set(list.map((id) => (id === from ? into : id))));
-  await changeSala((now) => ({ ...now, rest: swap(now.rest), yo: now.yo === from ? into : now.yo, mesas: now.mesas.map((m) => ({ ...m, fixed: swap(m.fixed), out: swap(m.out), own: m.own.yo === from ? { ...m.own, yo: into } : m.own })) }));
+  await changeSala((now) => ({ ...now, rest: swap(now.rest), awake: swap(now.awake), yo: now.yo === from ? into : now.yo, mesas: now.mesas.map((m) => ({ ...m, fixed: swap(m.fixed), out: swap(m.out), own: m.own.yo === from ? { ...m.own, yo: into } : m.own })) }));
 }
 
 export const setProduct = (name: unknown, on: boolean) =>

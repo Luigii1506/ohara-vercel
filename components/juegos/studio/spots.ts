@@ -1,7 +1,7 @@
 import { phoneKey } from "@/components/juegos/useSala";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { GAMES, bossName, cambiaOn, countText, hasCambia, hasEsconde, hasPublico, hasQuietos, hasSiempre, isBossGame, isTableGame, isTeamGame, ladoOf, levelOf, levelsOf, optionsOfMesa, publicoOn, sizesOf, type GameKey, type GameLevel, type MesaOwn, type Team } from "@/lib/chests/rules";
-import type { MesaView, NextMesa, SalaBoard } from "@/lib/chests/sala";
+import type { MesaView, NextMesa, SalaBoard, Turn } from "@/lib/chests/sala";
 
 /**
  * Todas las mesas que se pueden acomodar, con la misma forma (dueño 2026-12-27: «una forma sencilla de mover personas de lobby en lobby»): la que
@@ -149,8 +149,8 @@ export function moves({ act, board }: Pick<SalaState, "act" | "board">) {
         spot.kind === "quick" ? { text: "Juego rápido cancelado. Nadie perdió su ficha." } : { text: `Se quitó la ${spotName(spot)}. Nadie perdió su ficha.`, undo: { op: "mesa_back", mesa, at } },
       );
     },
-    /** El ojo: sus fichas en espera, o de regreso a la fila. */
-    rest: (who: Who, on: boolean) =>
-      act({ op: "rest", customerId: who.customerId, on }, { text: on ? waits(who) : `@${who.name} regresó a la fila de juegos.`, undo: { op: "rest", customerId: who.customerId, on: !on } }),
+    /** El ojo: sus fichas en espera, o de regreso a la fila. Si no lo había cerrado él, lo que se abre son las de otros lives y «Deshacer» deja en espera solo esas. */
+    rest: (who: Who & Partial<Pick<Turn, "shut" | "rest">>, on: boolean) =>
+      act({ op: "rest", customerId: who.customerId, on }, { text: on ? waits(who) : who.rest === false ? `También se usan las fichas de otros lives de @${who.name}.` : `@${who.name} regresó a la fila de juegos.`, undo: { op: "rest", customerId: who.customerId, on: !on, old: !on && who.shut === false } }),
   };
 }

@@ -773,9 +773,11 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     que en «Cambiar»). Sale de la lista: ya no se repite y nadie pierde su ficha. «Saltar mesa» solo la manda al final. En una columna angosta los botones de cada mesa van debajo del nombre.
   - **Gente**: ✕ = sale de ESA mesa · «Agregar» = sentar a cualquiera; si no tiene fichas, se le da 1 · **arrastrar** = pasarla a otra mesa; encima de
     alguien = cambian de lugar; a la fila = quitarla. Tocándola: elegir mesa (llena → «¿Con quién cambia de lugar?») o «Dejar en espera».
-  - **El ojo de cada renglón de «Fila de juegos»** (dueño 2026-12-29: «son fichas que están en espera»; `Sala.rest`, `op: rest`): cerrado = conserva sus fichas, pero no sale en la fila de
-    fichas ni en «Sala en el stream» y ninguna mesa lo toma. Baja a «En espera · N», al final de la fila. Solo el dueño abre el ojo: se queda así en otros lives, al cerrar la sala y si
-    lo pone a mano en una mesa (juega esa y sigue en espera). Al quedarse sin fichas se olvida: si compra otra, entra a la fila normal.
+  - **La fila es de quien compró en ESTE live; lo de otros lives está «En espera» solo** (dueño 2027-01-01: «las fichas compradas en otros lives se mantienen en espera para saber cuáles se compraron este live»;
+    `lib/chests/night.ts`, puro). Es por ficha, no por persona: con 2 de ayer y 1 de hoy, en la fila (y en el stream) sale ×1 y abajo, en «En espera», «2 fichas · de otro live». Se gastan primero las de hoy. Si se cae el
+    live y vuelve en menos de 1 h, es el mismo. Las que da el dueño o se ganan en un sorteo cuentan como de hoy desde que acabó el live anterior. Nadie pierde nada: valen sus 30 días.
+  - **El ojo de cada renglón** (`Sala.rest` = los cerró él, `Sala.awake` = abrió las de otros lives, `op: rest { on, old }`): en «En espera», abrirlo = usar también esas; en la fila, cerrarlo = todas
+    sus fichas en espera, también las de hoy. En espera no salen en el stream ni las toma una mesa, salvo que él ponga a esa persona a mano. Vale para ese live (`Sala.night`): en el que sigue todo vuelve a empezar solo.
   - **El dueño se mete a CUALQUIER mesa** (dueño 2026-12-30: «quiero yo también poder jugar… no me cuenta, pero sí me cuenta para récords y partidas… a cualquier juego»): un botón en la mesa de ahorita, en cada una de
     «Siguen» (junto a «Agregar») y en «Cambiar»: «Yo también juego» · «Lo juego yo» (tren y cofres) · «Yo soy Imu» / «Jugar contra Imu» (`waysIn` de `spots.ts` → `op: quick_me` → `hostIn` de `sala.ts`). Sin ficha, sin Berries y sin
     premio, las veces que quiera; su partida SÍ cuenta en Ganadores, Récords y Partidas. La fila llena los demás lugares; si todos los puso él a mano, se hace un lugar más o avisa que quite a alguien.
@@ -2554,7 +2556,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - **Fila de fichas en el stream** (dueño 2026-12-29: «así como la de compras… ambas filas sin que se interpongan o una prendida y otra apagada; si tengo
   apagada la de compras, la de fichas estará donde mismo»; «En OBS» → Fila de fichas, `queue_view` / `queue_board` con `of: "fichas"`): las MISMAS vistas
   (Mini, Lista, Avatares, Carrusel) y «Toda», con su propio interruptor. Es la fila de juegos de la Sala (`fichaLine` en `lib/chests/sala.ts`: mismo orden que en
-  Studio, un renglón por persona, sin a quien sacaste); en naranja y con cuántas fichas tiene cada quien («×N», también ×1) en TODAS las vistas. Con las dos prendidas la de compras dice «Compras».
+  Studio, un renglón por persona, solo con sus fichas de este live); en naranja y con cuántas fichas tiene cada quien («×N», también ×1) en TODAS las vistas. Con las dos prendidas la de compras dice «Compras».
   - Dónde cae cada una: `lib/live-overlay/queueLanes.ts` (puro; overlay y menú). Sola = el lugar de la de compras · dos columnas = una de cada lado (los contadores,
     por dentro junto a la de fichas) · dos franjas = una debajo de la otra. Si dos columnas no caben (dos listas + contadores, o la tabla de «Adivina la palabra»), la
     de fichas sale como Mini. `side` y `strip` son los mismos para las dos: mover una mueve la otra. Depende de las vistas elegidas, no de si una se vació: nada brinca.

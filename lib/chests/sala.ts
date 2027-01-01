@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { isDeepStrictEqual } from "util";
 import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { berriesToBet } from "@/lib/chests/apuestas";
 import { ChestError } from "@/lib/chests/errors";
 import { dropGiven, giveByHand, goodFicha, issueFichas, takeByHand, voidCancelledPlays } from "@/lib/chests/fichas";
 import { hostKey, openGuests } from "@/lib/chests/guests";
@@ -19,7 +20,7 @@ import { isPullLog, readPulls } from "@/lib/chests/pulls";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { bossesOf, seatBoss, sideOf, teamsOf, turnTeams } from "@/lib/chests/teams";
-import { arm, cancelTable, chiefsIn, dropFree, finishSolo, freePlay, json, newKey, optionsNow, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
+import { CHANGED, arm, cancelTable, chiefsIn, dropFree, entradaDe, finishSolo, freePlay, json, newKey, optionsNow, readSeats, reseat, retell, seatOf, tablePrize, tidy, waiting, whoIs, type Seat } from "@/lib/chests/tables";
 import { liveCustomerId } from "@/lib/customers";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { shortLabelName } from "@/lib/live-stream/orderLabel";
@@ -826,6 +827,8 @@ export type MySala = {
   fichas: number;
   /** Entra aquí ya. `playing` = ya empezó. */
   table: { id: number; game: GameKey; href: string; playing: boolean; /** Es una sala privada: lo invitaron (`guest`) o es la suya (`host`). */ invited: "guest" | "host" | null } | null;
+  /** Su mesa pide entrar con Berries y todavía no lo acepta: mientras, no entra (`table` va en null). `why` = por qué no puede. */
+  bet: { id: number; game: GameKey; amount: number; balance: number; why: "cuenta" | "saldo" | null } | null;
   /** Juego de una persona: es suyo en cuanto Ohara lo empiece. */
   soon: GameKey | null;
   /** `soon` es una invitación a la sala privada: gratis y sin live. */
@@ -858,10 +861,13 @@ export async function mySala(customerId: number, own = false, userId: number | n
   const ahead = line.findIndex((t) => t.customerId === customerId);
   const offer = offerOf(now);
   const waits = waitingOf(now).length;
+  const entrada = mine && !playing && !mine.s.host ? entradaDe(now.options, mine.t) : 0;
+  const asks = mine && entrada && mine.s.bet !== entrada ? { id: mine.t.id, game: gameOf(mine.t.game), amount: entrada, balance: own ? await berriesToBet(customerId) : 0 } : null;
   return {
     open: now.sala.open || now.open.length > 0,
+    bet: asks && { ...asks, why: !own ? "cuenta" : asks.balance < asks.amount ? "saldo" : null },
     fichas: now.line.find((t) => t.customerId === customerId)?.fichas ?? 0,
-    table: mine && !solo ? { id: mine.t.id, game: gameOf(mine.t.game), href: tableHref(gameOf(mine.t.game), roomToken(mine.t.key, mine.s.k, { own })), playing, invited } : play ? { id: mine!.t.id, game: gameOf(mine!.t.game), href: playHref({ game: gameOf(mine!.t.game), code: play.code }), playing: true, invited } : null,
+    table: asks ? null : mine && !solo ? { id: mine.t.id, game: gameOf(mine.t.game), href: tableHref(gameOf(mine.t.game), roomToken(mine.t.key, mine.s.k, { own })), playing, invited } : play ? { id: mine!.t.id, game: gameOf(mine!.t.game), href: playHref({ game: gameOf(mine!.t.game), code: play.code }), playing: true, invited } : null,
     soon: mine && solo && !playing ? gameOf(mine.t.game) : null,
     soonInvited: Boolean(solo && !playing && invited),
     next: now.sala.open && at >= 0 ? { number: now.before + waits + at + 1, game: now.sala.mesas[at].game } : null,
@@ -869,6 +875,25 @@ export async function mySala(customerId: number, own = false, userId: number | n
     rest,
     quick: offer && !mine ? { id: offer.id, game: gameOf(offer.game), size: offer.size, left: offer.size - readSeats(offer.seats).length, free: offer.free } : null,
   };
+}
+
+/** Acepta entrar con sus Berries: solo con su cuenta y por la cantidad que vio. Se cobran hasta que la partida empieza (`beginTable`). */
+export async function acceptBet(tableId: unknown, customerId: number, amount: unknown) {
+  for (let left = 6; ; left -= 1) {
+    const table = await waiting(tableId);
+    const seats = readSeats(table.seats);
+    const entrada = entradaDe(await optionsNow(), table);
+    if (!entrada || entrada !== amount || !seats.some((s) => s.customerId === customerId)) throw new ChestError(CHANGED);
+    if ((await berriesToBet(customerId)) < entrada) throw new ChestError("No te alcanzan los Berries.");
+    const saved = await prisma.gameTable.updateMany({
+      where: { id: table.id, status: "WAITING", seats: { equals: table.seats as Prisma.InputJsonValue } },
+      data: { seats: json(seats.map((s) => (s.customerId === customerId ? { ...s, bet: entrada } : s))) },
+    });
+    if (saved.count) break;
+    if (!left) throw new ChestError(CHANGED); // varios aceptan en el mismo momento
+    await new Promise((done) => setTimeout(done, 40 + Math.random() * 160));
+  }
+  await syncSala();
 }
 
 const KEEP_MS = 3600_000;
@@ -921,7 +946,8 @@ export async function salaBoard() {
     const room = rooms.get(table.id);
     const live = room && room !== "down" ? room : null;
     const game = gameOf(table.game);
-    const berries = Array.isArray(table.berries) ? (table.berries as number[]) : [];
+    const entrada = entradaDe(now.options, table);
+    const berries = !entrada && Array.isArray(table.berries) ? (table.berries as number[]) : [];
     const [teams, bosses] = [teamsOf(game, readSeats(table.seats)), bossesOf(game, readSeats(table.seats), chiefsIn(now.options, table))];
     return {
       id: table.id,
@@ -965,6 +991,8 @@ export async function salaBoard() {
             inside: s.customerId !== null && Boolean(now.presence?.here.has(s.customerId)),
             /** Ya tiene el juego abierto y listo. */
             ready: isTableGame(game) ? (inRoom?.here ?? false) : s.customerId !== null && Boolean(now.presence?.here.has(s.customerId)),
+            /** Póker con apuesta: ya aceptó entrar con sus Berries (null = no hay que aceptar nada). */
+            bet: table.status !== "WAITING" || !entrada || s.host ? null : s.bet === entrada,
             /** Se salió un momento: su lugar lo espera. */
             away: isTableGame(game) ? !inRoom?.here && Boolean(inRoom?.taken) : s.customerId !== null && Boolean(now.presence?.away.has(s.customerId)),
             place: s.place,

@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, randomUUID } from "crypto";
 import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { chargeBets, payBets, refundBets } from "@/lib/chests/apuestas";
 import { newCode } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
 import { keepFichas } from "@/lib/chests/fichas";
@@ -9,7 +10,7 @@ import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, bossesIn, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, ladoOf, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, bossesIn, entradaOf, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, ladoOf, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, sinApuesta, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isLapLog } from "@/lib/chests/laps";
 import { isPullLog } from "@/lib/chests/pulls";
 import { isReactionLog } from "@/lib/chests/reactions";
@@ -31,7 +32,7 @@ import { seatBoss, seatLast } from "@/lib/chests/teams";
  * Cancelar una mesa, o terminarla a media partida, no le cuesta nada a nadie. Ya empezada nadie cambia de lugar.
  */
 
-export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Juega una computadora (solo en la sala privada): no tiene partida ni cliente. */ bot?: true; /** Es el dueño, que también juega: sin ficha, sin Berries y sin premio. */ host?: true; /** El dueño, en los de uno contra todos: juega contra el jefe (lib/chests/teams.ts). */ corre?: true; /** Entró con el link de la sala privada. */ link?: true; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
+export type Seat = { k: string; playId: number | null; customerId: number | null; name: string; avatarUrl: string | null; color: number; place: number | null; score: number; /** Lo puso el dueño a mano: la fila no lo mueve. */ fixed?: boolean; /** Juega una computadora (solo en la sala privada): no tiene partida ni cliente. */ bot?: true; /** Es el dueño, que también juega: sin ficha, sin Berries y sin premio. */ host?: true; /** El dueño, en los de uno contra todos: juega contra el jefe (lib/chests/teams.ts). */ corre?: true; /** Entró con el link de la sala privada. */ link?: true; /** Póker: con cuántos Berries suyos aceptó entrar (lib/chests/apuestas.ts). */ bet?: number; /** Mesa de prueba: cómo tocó (en las de verdad va en su partida, `ChestPlay.log`). */ taps?: unknown };
 export const readSeats = (value: Prisma.JsonValue) => (Array.isArray(value) ? (value as unknown as Seat[]) : []);
 export const json = (value: unknown) => value as Prisma.InputJsonValue;
 /** `host` viaja hasta los teléfonos: el podio no le pone Berries ni premio (public/juegos/motor/sala.js). */
@@ -52,26 +53,32 @@ export function whoIs(c: { name: string; identities: { key: string; label: strin
   return { name: ps?.username ?? accounts[0]?.username ?? c.name.replace(/^@+/, ""), palmstreet: ps ? { userId: ps.userId!, username: ps.username } : null };
 }
 
-async function stakesOf(table: Pick<GameTable, "id" | "berries">) {
+async function stakesOf(table: Pick<GameTable, "id" | "berries"> & Ruled) {
   const prizes = await prisma.gamePrize.findMany({ where: { tableId: table.id }, orderBy: { id: "asc" }, select: { name: true, imageUrl: true } });
-  return { berries: Array.isArray(table.berries) ? (table.berries as number[]) : [], prizes: prizes.map((p) => ({ name: p.name, image: p.imageUrl })) };
+  const entrada = table.game === "poker" ? entradaOf("poker", withOwn(await optionsNow(), table)) : 0;
+  // Con apuesta, lo que se gana lo ponen entre todos: Ohara no da por lugar.
+  return { entrada, berries: !entrada && Array.isArray(table.berries) ? (table.berries as number[]) : [], prizes: prizes.map((p) => ({ name: p.name, image: p.imageUrl })) };
 }
 
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "katakuri" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" || game === "jala" || game === "wavers" ? options[game] : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "katakuri" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" || game === "jala" || game === "wavers" || game === "poker" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
   const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
   return { options: { ...own, lado: ladoOf(game, options), ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
 };
-type Ruled = Pick<GameTable, "game" | "level" | "own">;
+type Ruled = Pick<GameTable, "game" | "level" | "own"> & Partial<Pick<GameTable, "mode" | "test">>;
 /** Las reglas de siempre (Juegos → Reglas). */
 export const optionsNow = async () => readOptions((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { options: true } }))?.options);
 const currentRules = async (table: Ruled) => rulesOf(withOwn(await optionsNow(), table), table.game);
 /** Con lo que se le cambió solo a esta mesa. */
-const withOwn = (options: GameOptions, table: Ruled | null): GameOptions =>
-  table && isGameKey(table.game) ? optionsOfMesa(table.game, options, table.level as GameLevel | null, readOwn(table.game, table.own)) : options;
+const withOwn = (options: GameOptions, table: Ruled | null): GameOptions => {
+  const now = table && isGameKey(table.game) ? optionsOfMesa(table.game, options, table.level as GameLevel | null, readOwn(table.game, table.own)) : options;
+  return table?.test || table?.mode === GUEST_MODE ? sinApuesta(now) : now;
+};
+/** Cuántos Berries pone cada quien para entrar a esa mesa. */
+export const entradaDe = (options: GameOptions, table: Ruled) => entradaOf(gameOf(table.game), withOwn(options, table));
 /** Cuántos van contra los demás en esa mesa: uno o, si así se escogió, dos Kizarus. Mientras espera cuenta para cuántos es; ya jugada, cuántos fueron. */
 export const chiefsIn = (options: GameOptions, table: Ruled & Pick<GameTable, "size" | "status" | "seats">) =>
   bossesIn(gameOf(table.game), withOwn(options, table), table.status === "WAITING" ? table.size : readSeats(table.seats).length);
@@ -161,6 +168,7 @@ async function drop(table: GameTable) {
   const mine = await prisma.gameTable.updateMany({ where: { id: table.id, status: { in: ["WAITING", "PLAYING"] } }, data: { status: "CANCELLED", endedAt: new Date() } });
   if (!mine.count) return;
   await prisma.$transaction(async (tx) => {
+    await refundBets(tx, table.id);
     // Un juego de una persona ya empezado sí se jugó: se queda con lo que llevaba.
     if (isSolo(table)) {
       const running = await tx.chestPlay.findMany({ where: { tableId: table.id, status: "PLAYING" }, select: { id: true } });
@@ -331,7 +339,9 @@ export async function beginTable(id: number, present: string[]) {
       if (!used.count) throw new ChestError(`La compra de @${seat.name} se canceló. Quítalo de la mesa.`);
     }
     if (!solo) await release(tx, { tableId: id, status: "READY" });
-  });
+    const entrada = entradaDe(options, table);
+    if (entrada) await chargeBets(tx, id, seats.filter((s) => !s.bot), entrada);
+  }, { timeout: 15_000 });
 }
 
 /** Terminó: lugares, Berries y premios. Repetirlo no paga dos veces. */
@@ -352,8 +362,10 @@ export async function finishTable(id: number, present: string[], places: RoomPla
       const absent = seats.flatMap((s) => (s.playId && places.some((p) => p.out && present[p.seat] === s.k) ? [s.playId] : []));
       const mine = await tx.gameTable.updateMany({ where: { id, status: "PLAYING" }, data: { status: "DONE", endedAt: now, seats: json(seats) } });
       if (!mine.count) throw new Error("La mesa todavía no empieza");
+      // Lo que le quedó enfrente a cada quien, también a quien no estuvo.
+      const bet = await payBets(tx, id, new Map(seats.flatMap((s) => (s.playId ? [[s.playId, places.find((p) => present[p.seat] === s.k)?.score ?? NaN] as const] : []))));
       if (absent.length) await release(tx, { id: { in: absent }, tableId: id });
-      for (const seat of seats) if (seat.playId && !absent.includes(seat.playId)) await tx.chestPlay.updateMany({ where: { id: seat.playId, tableId: id }, data: { status: "DONE", endedAt: now, seenAt: now, place: seat.place, keys: seat.score } });
+      for (const seat of seats) if (seat.playId && !absent.includes(seat.playId)) await tx.chestPlay.updateMany({ where: { id: seat.playId, tableId: id }, data: { status: "DONE", endedAt: now, seenAt: now, place: seat.place, keys: seat.score, ...(bet ? { berries: 0 } : {}) } }); // con apuesta ya se pagó: Ohara no da por lugar
       // Quien gana conserva su ficha (en los de equipos, todos los que ganaron). Si jugó sin nadie enfrente no ganó a nadie.
       if (!table.test && played.length > 1) await keepFichas(tx, seats.flatMap((s) => (s.playId && s.place === 1 && !s.host ? [s.playId] : [])));
       await givePrizes(tx, id);

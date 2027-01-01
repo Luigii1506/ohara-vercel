@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Chip, FilterToggle } from "@/components/oh";
-import { ESCONDE, MALDADES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, countText, countsOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, kamikazeSeconds, ladoOf, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import { ESCONDE, MALDADES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, countText, countsOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, kamikazeSeconds, ladoOf, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, sinApuesta, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import type { Lang } from "@/lib/i18n/lang";
 
 /**
@@ -14,7 +14,7 @@ const TREN_EN = { clasico: { label: "Classic", hint: "Pick your track before eac
 
 /** Cómo quedó, en un renglón: «Normal · a 2 rondas · con maldad». */
 export const rulesText = (game: GameKey, base: GameOptions, { level, own }: Rules, lang: Lang) => {
-  const options = optionsOfMesa(game, base, level, own);
+  const options = sinApuesta(optionsOfMesa(game, base, level, own));
   const es = lang === "es";
   return [
     game === "tren" ? modeName(options.tren.mode, es) : null,
@@ -39,7 +39,7 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
   const set = (patch: MesaOwn) => onChange({ level, own: { ...own, ...patch } });
   const levels = levelsOf(game, options);
   const now = levelOf(game, options);
-  const counts = countsOf(game, options, lang);
+  const counts = countsOf(game, options, lang).filter((count) => !count.bet);
   const kamikaze = hasKamikaze(game) ? options.kamikaze[game] : null;
   const mal = hasMaldad(game) ? MALDADES[game] : null;
   const lado = { on: ladoOf(game, options), text: lang === "es" ? ladoText(game) : ladoText(game).en };

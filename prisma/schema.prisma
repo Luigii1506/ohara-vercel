@@ -2936,7 +2936,7 @@ model BerryEntry {
   customerId  Int
   /// Con signo: + gana, − gasta o se le quita.
   amount      Int
-  /// purchase | purchase_void | link | address | daily | daily_streak | live | live_streak | redeem | refund | adjust
+  /// purchase | purchase_void | link | address | daily | daily_streak | live | live_streak | redeem | refund | adjust | game | bet | bet_win
   kind        String
   sourceKey   String   @unique
   label       String

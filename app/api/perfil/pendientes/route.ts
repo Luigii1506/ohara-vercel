@@ -7,7 +7,7 @@ import { timeZoneOf } from "@/lib/time/requestZone";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
-/** GET → Berries que la persona ya ganó y le falta reclamar en /perfil (punto dorado del menú, lib/berries/pending.ts). */
+/** GET → lo que la persona tiene (Berries y fichas, para la barra) y los Berries que le falta reclamar en /perfil (punto dorado del menú). lib/berries/pending.ts */
 export async function GET(request: Request) {
   const auth = await getAuthenticatedUser();
   if (!auth.success || !auth.user) return NextResponse.json({ error: "Inicia sesión" }, { status: 401, headers: NO_STORE });

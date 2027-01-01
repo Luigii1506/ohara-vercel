@@ -15,7 +15,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { siDiscord, siFacebook, siInstagram, siTiktok, siYoutube } from "simple-icons/icons";
+import { siDiscord, siFacebook, siInstagram, siTiktok, siWhatsapp, siYoutube } from "simple-icons/icons";
 
 /**
  * Navegación pública (docs/DESIGN_NOIR_ORO.md). En inglés y en español (dueño 2026-12-22): `label` = español,
@@ -104,5 +104,8 @@ export const SOCIAL_LINKS = [
   { href: "https://discord.com/invite/BJYGaAuadB", label: "Discord", path: siDiscord.path },
   { href: "https://www.youtube.com/@oharatcg_op", label: "YouTube", path: siYoutube.path },
 ];
+
+/** El grupo de WhatsApp de Ohara: soporte (dueño 2026-12-31). */
+export const WHATSAPP_GROUP = { href: "https://chat.whatsapp.com/DjdZzPy25uLFKfjyH7AwvC", path: siWhatsapp.path };
 
 export const isActive = (pathname: string, match: string) => pathname === `/${match}` || pathname.startsWith(`/${match}/`);

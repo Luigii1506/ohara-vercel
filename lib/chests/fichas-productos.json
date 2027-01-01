@@ -11,7 +11,8 @@
         { "ids": ["SM2gVpNs8DniLACG7yj7u"], "precio": 850, "fichas": 10 }
       ]
     },
-    { "nombre": "(1 Box) Caja con 24 Sobres", "fichas": 2 },
+    { "nombre": "(1 Box) Caja con 24 Sobres", "fichas": 4 },
+    { "nombre": "Booster Box (24 Sobres)", "fichas": 4 },
     { "nombre": "CrediOhara", "fichas": 1 },
     { "nombre": "(3 Sobres) Sobre de One Piece TCG (Apertura en Vivo)", "fichas": 3 },
     { "nombre": "(Envio Express) Guia de envío por DHL", "fichas": 1 },

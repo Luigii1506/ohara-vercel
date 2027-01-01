@@ -2128,6 +2128,9 @@ sin inventarle nada. En el casino Gran Tesoro, **Ohara chan de Gild Tesoro** rep
 
 - **Se juega** con botones: Retirarse · Pasar / Pagar · Subir (barra, y atajos de medio bote, bote y todo). Siempre dice qué tienes («Par de ochos») y «Qué le gana a qué» está a la mano. Cada palo trae su color (♠ negro ♥ rojo ♦ azul ♣ verde). Si te acabas el tiempo,
   pasa o se retira solo; a quien ya no contesta no se le espera (`AUSENTE`) hasta que toque «Ya regresé».
+- **De quién es el turno se ve de lejos** (dueño 2027-01-01: «no se entiende bien de quién es el turno»): a quien le toca le cae un reflector (`toca`/`haz` en `mundo.js`) y trae «Le toca · 18» con su reloj; arriba sale su nombre con su color y cuántas personas van antes que tú
+  (`antesDeMi`). En TU turno se prende toda la orilla en dorado (`body.metoca`) y dice «¡Te toca!» sobre tus botones; si no, «Todavía no te toca» (`#aviso`): los botones para dejarlo escogido parecían los de tu turno.
+- **Acostado y en computadora tus cartas van al centro, en tu lugar**: en la orilla tapaban a quien se sienta a tu izquierda. No regresarlas ahí.
 - **Lo que tienes enfrente es lo tuyo**: todos entran con lo mismo y salen con lo que les quede. Se acaba cuando alguien se queda con todo o, pasado el tiempo, al terminar esa mano. Botes aparte si alguien va con todo, fichas que sobran y empates: como en un casino.
 - **Dos formas** (`options.poker.entrada`): **0 = sin apostar** (por defecto: 100 monedas de juego y Berries por lugar, como los demás) · **50 · 100 · 200 · 500 Berries de verdad**. Ohara no pone ni se queda con nada: lo que gana uno es lo que pusieron los otros.
 - **La entrada con Berries** (`lib/chests/apuestas.ts`; `entradaOf` / `entradaDe`, `Seat.bet`, `acceptBet`):

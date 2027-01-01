@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { calm } from "../motor/escena.js";
 import { CODIGO, junta } from "../motor/ropa-codigo.js";
-import { golpeado, ANCHO, FONDO, PLANOS, TIPOS } from "./escondites.js";
+import { cajasDe, golpeado, ANCHO, FONDO, PLANOS, TIPOS } from "./escondites.js";
 import { colores, pinta, tinta } from "./armas.js";
 
 const PI = Math.PI, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), azar = (a) => (Math.random() - 0.5) * 2 * a, many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -83,12 +83,14 @@ export function crearMundo(stage) {
   function acomoda(k, d) { plano = k; lejos = d; lados[0].position.z = d / 2; lados[1].position.z = -d / 2; lados.forEach((g) => g.updateMatrixWorld(true)); era = null; for (const l of puestos) l.forEach((P, q) => P.forEach((c) => { c.o.visible = q === k; c.o.scale.set(1, 1, 1); c.o.position.y = 0; c.o.rotation.set(0, 0, 0); pon(c, 0); c.golpe = c.cae = 0; })); for (const l of ruinas) for (const r of l) r.visible = false; for (const h of hoyos) h.visible = false; }
   const pon = (c, d) => { c.dano = d; c.o.geometry = c.o.children[0].geometry = GEO[c.c.k][d]; };
   /** Cómo va cada escondite (lo que dice la sala). Regresa los que se acaban de romper: [[lado, cuál], …]. */
-  function escondites(cub, aguante) { const rotos = []; cub.forEach((l, i) => l.forEach((v, n) => { const c = puestos[i][plano][n], antes = era?.[i]?.[n]; if (v <= 0) { if (antes > 0) { rotos.push([i, n]); rompe(i, n); } else if (era === null) c.o.visible = false; } else if (golpeado(v, aguante) && !c.dano) { pon(c, 1); } })); era = cub.map((l) => [...l]); return rotos; }
+  function escondites(cub, aguante) { const rotos = []; cub.forEach((l, i) => l.forEach((v, n) => { const c = puestos[i][plano][n], antes = era?.[i]?.[n]; if (v <= 0) { if (antes > 0) { rotos.push([i, n]); rompe(i, n); } else if (era === null) c.o.visible = false; } else if (golpeado(v, aguante) && !c.dano) { pon(c, 1); for (const h of hoyos) if (h.de === c && !enPie(h)) h.visible = false; } })); era = cub.map((l) => [...l]); return rotos; }
   function rompe(i, n) { const c = puestos[i][plano][n]; c.cae = 0.001; const p = alMundo(i, c.c.x, 1.3, c.c.z); astillas(p, 22, COLOR[c.c.k], 1.5); for (let k = 0; k < 4; k++) dibujo("humo", p.clone().add(V(azar(0.9), azar(0.8), azar(0.4))), { de: 0.7, a: 2.3, vida: 0.7 + k * 0.1, color: "#f0e4cc", sube: 0.5 }); const r = ruinas[i].find((q) => !q.visible); if (r) { r.position.set(c.c.x, 0, c.c.z); r.rotation.y = n * 1.7; r.visible = true; } for (const h of hoyos) if (h.de === c) h.visible = false; }
-  // Hoyos de bala
+  // Hoyos de bala: van PEGADOS a su escondite (se encogen, se esconden y se caen con él); nunca quedan en el aire (dueño 2026-12-31)
   const hoyoM = new THREE.MeshBasicMaterial({ map: TEX.hoyo(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), hoyos = many(26, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), hoyoM); m.visible = false; scene.add(m); return m; }); let sigH = 0;
+  /** ¿Ahí donde está el hoyo todavía hay escondite? Ya golpeado le falta un pedazo. */
+  const enPie = (h) => { const c = h.de, q = h.position; return cajasDe(c.k, c.n, Boolean(c.dano)).some(([x0, x1, y0, y1, z0, z1]) => q.x > x0 - c.c.x - 0.02 && q.x < x1 - c.c.x + 0.02 && q.y > y0 - 0.02 && q.y < y1 + 0.02 && q.z > z0 - c.c.z - 0.12 && q.z < z1 - c.c.z + 0.12); };
   /** Un tiro que pegó en un escondite: el hoyo, las astillas y el brinco. `dir` = de dónde venía. */
-  function pega(i, n, at, dir) { const c = puestos[i][plano][n]; c.golpe = 1; const h = hoyos[sigH++ % hoyos.length]; h.position.copy(at).addScaledVector(dir, -0.04); h.lookAt(at.x - 0, at.y, at.z - Math.sign(dir.z) * 5); h.rotation.z = Math.random() * 6; h.visible = c.o.visible; h.de = c; astillas(at, 9, COLOR[c.c.k], 0.8, { x: -dir.x, z: -dir.z }); dibujo("humo", at, { de: 0.2, a: 1, vida: 0.4, color: "#f0e4cc" }); }
+  function pega(i, n, at, dir) { const c = puestos[i][plano][n]; c.golpe = 1; /* La bala se ve llegar después de que la sala ya lo contó: si con ese tiro se rompió, no hay dónde dejar el hoyo. */ if (!c.cae && (!era || era[i][n] > 0)) { const h = hoyos[sigH++ % hoyos.length]; scene.add(h); h.scale.setScalar(1); h.position.copy(at).addScaledVector(dir, -0.04); h.lookAt(at.x - 0, at.y, at.z - Math.sign(dir.z) * 5); h.rotation.z = Math.random() * 6; c.o.updateWorldMatrix(true, false); c.o.attach(h); h.de = c; h.visible = enPie(h); } astillas(at, 9, COLOR[c.c.k], 0.8, { x: -dir.x, z: -dir.z }); dibujo("humo", at, { de: 0.2, a: 1, vida: 0.4, color: "#f0e4cc" }); }
 
   // ---------- Destellos y estelas ----------
   const dibujos = Object.fromEntries(Object.entries(TEX).map(([k, f]) => [k, f()])), sp = many(44, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dibujos.flash, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); return { s, t: 0 }; }); let sig = 0;

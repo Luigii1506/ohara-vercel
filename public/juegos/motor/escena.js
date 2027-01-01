@@ -30,9 +30,10 @@ export function crearEscena(canvas) {
    * `free` = { top, bottom, left, right } en pixeles.
    */
   let dpr = Math.min(devicePixelRatio || 1, 2), slow = 0; const from = new THREE.Vector3();
+  /** El dibujo del tamaño de la pantalla (si giran el teléfono o cambia la ventana). `encuadre` ya lo hace; las cámaras que no lo usan lo llaman. */
+  const size = new THREE.Vector2(); function mide() { renderer.getSize(size); if (size.x === innerWidth && size.y === innerHeight && renderer.getPixelRatio() === dpr) return; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); }
   function encuadre({ at, width, height, tilt = 0.17, dist = 15 }, free) {
-    const W = innerWidth, H = innerHeight, w = Math.max(80, W - free.left - free.right), h = Math.max(80, H - free.top - free.bottom), size = renderer.getSize(new THREE.Vector2());
-    if (size.x !== W || size.y !== H || renderer.getPixelRatio() !== dpr) { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
+    const W = innerWidth, H = innerHeight, w = Math.max(80, W - free.left - free.right), h = Math.max(80, H - free.top - free.bottom); mide();
     const tall = Math.max(height, (width * h) / w); camera.aspect = W / H; camera.fov = (2 * Math.atan(((tall / 2 / dist) * H) / h) * 180) / Math.PI;
     camera.position.copy(from.set(at.x, at.y + Math.sin(tilt) * dist, at.z + Math.cos(tilt) * dist)); camera.lookAt(at);
     camera.setViewOffset(W, H, -((free.left - free.right) / 2), -((free.top - free.bottom) / 2), W, H);
@@ -57,5 +58,5 @@ export function crearEscena(canvas) {
     }, muestras = Object.values(dibujos).filter((t) => t?.isTexture).map((map) => new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })));
     try { crew.listo(renderer); if (muestras.length) scene.add(...muestras); ve(scene); renderer.render(scene, camera); } catch (e) { console.warn(e); } finally { for (const [o, v, f] of antes) { o.visible = v; o.frustumCulled = f; } for (const m of muestras) { scene.remove(m); m.material.dispose(); } }
   }
-  return { renderer, scene, camera, grad, time, brillos, encuadre, escenario, calienta, pintar(dt) { time.value += dt; ritmo(dt); moverBrillos(dt); renderer.render(scene, camera); } };
+  return { renderer, scene, camera, grad, time, brillos, encuadre, mide, escenario, calienta, pintar(dt) { time.value += dt; ritmo(dt); moverBrillos(dt); renderer.render(scene, camera); } };
 }

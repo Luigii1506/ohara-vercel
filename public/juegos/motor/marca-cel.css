@@ -1,0 +1,22 @@
+/* Marcador bajito en teléfonos parados: mide como un tercio menos para no tapar a nadie. Va después del <style> de cada juego. */
+@media (max-width: 600px) and (orientation: portrait) {
+  #marca { gap: 3px 4px; }
+  #marca .ficha { min-height: 27px; padding-block: 1px; }
+  #marca .ficha b { font-size: 12px; line-height: 1.02; }
+  #marca .ficha.me b { line-height: 1.35; } /* si no, a «TÚ» se le corta el acento */
+  #marca .ficha b br { display: none; }
+  #marca .ficha span { font-size: 19px; }
+  #marca .ficha .corona { width: 15px; height: 15px; }
+  #marca .ficha::after { height: 3px; }
+  #marca:is(.m5, .m6, .m7, .m8) { gap: 3px 4px; }
+  #marca:is(.m5, .m6, .m7, .m8) .ficha { min-height: 27px; padding-block: 1px; }
+  #marca:is(.m5, .m6) .ficha b { font-size: clamp(9.5px, 2.5vw, 12px); }
+  #marca:is(.m5, .m6) .ficha b br { display: inline; }
+  #marca:is(.m5, .m6, .m7, .m8) .ficha span { font-size: 19px; }
+}
+/* Y los nombres sobre cada quien, angostos: un nombre largo va en dos renglones pegados, sin aire a los lados. */
+@media (max-width: 600px) and (orientation: portrait) {
+  body:not(.sacri, .podio) .tag:not(.me, .mini) { width: min-content; padding-inline: 5px; font-size: 11px; line-height: 1.15; border-radius: 6px; }
+  body:not(.sacri, .podio) .tag:not(.me, .mini, .malo) { box-shadow: 0 0 0 1.5px var(--ink); }
+  body:not(.sacri, .podio) .tag:not(.me, .mini) b.nombre { overflow-wrap: break-word; } /* con «anywhere» se partiría letra por letra */
+}

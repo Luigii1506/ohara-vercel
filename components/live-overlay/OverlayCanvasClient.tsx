@@ -18,6 +18,7 @@ import PollStrip, { pollStripHeight, usePollPhase } from "@/components/live-over
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
 import {
   FICHAS_LOOK,
+  SOBRES_LOOK,
   PURCHASES_LOOK,
   QUEUE_AVATARS_W,
   QUEUE_LIST_W,
@@ -35,7 +36,7 @@ import {
   useShoutouts,
   useQueueBoard,
 } from "@/components/live-overlay/scenes/OrderQueue";
-import { columnsFit, fichasSide, isColumn } from "@/lib/live-overlay/queueLanes";
+import { QUEUE_LANES, isColumn, placeLanes } from "@/lib/live-overlay/queueLanes";
 import FxLayer, { type FxVariant } from "@/components/live-overlay/scenes/FxLayer";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 import { playOverlaySfx, ensureOverlayAudio } from "@/lib/live-overlay/sfx";
@@ -647,7 +648,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
   const breakOn = Boolean(state.colorBreak?.active);
   const breakOnRef = useRef(breakOn);
   breakOnRef.current = breakOn;
-  const boardLane = state.orderQueue?.board?.of === "fichas" ? state.orderQueue.fichas : state.orderQueue;
+  const boardLane = state.orderQueue?.board?.of ? state.orderQueue[state.orderQueue.board.of] : state.orderQueue;
   const queueBoard = useQueueBoard(state.orderQueue?.board, boardLane?.full.length ?? 0);
   const queueAnnounce = useQueueAnnounce(state.orderQueue?.announce, () => {
     if (breakOnRef.current) return; // con el break la fila no se ve
@@ -1023,27 +1024,30 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
     : [];
   const pollStripH = showPoll && poll ? pollStripHeight(poll) : 0;
   const shownCounters = visibleCounters.slice(0, COUNTER_MAX_ON_SCREEN);
-  // Las dos filas (compras y fichas): franja (mini / carrusel) o columna a un lado (nombres o solo avatares), solo si hay alguien.
+  // Las filas (compras, fichas y top de sobres): franja (mini / carrusel) o columna a un lado (nombres o solo avatares), solo si hay alguien.
   // Dónde cae cada una cuando salen juntas: lib/live-overlay/queueLanes.ts.
   const purchases = state.orderQueue;
   const purchasesSide = showWordBoard ? "right" : purchases?.side ?? "right";
-  const fichas = purchases?.fichas ?? null;
-  const twoColumns = isColumn(purchases?.view) && isColumn(fichas?.view);
+  const others = { fichas: purchases?.fichas ?? null, sobres: purchases?.sobres ?? null };
   const columnW = (view: LiveOverlayQueueView | undefined) =>
     isColumn(view) ? (view === "avatars" ? QUEUE_AVATARS_W : QUEUE_LIST_W) + COUNTER_COL_GAP : 0;
   // Con la columna de la fila en un lado, todos los contadores van al OTRO
   // lado (en dos columnas si son más de 4).
-  const splitCounters = shownCounters.length > 4 && [purchases, fichas].some((lane) => lane?.current && isColumn(lane.view));
+  const splitCounters = shownCounters.length > 4 && [purchases, others.fichas, others.sobres].some((lane) => lane?.current && isColumn(lane.view));
   const countersColsW = shownCounters.length ? (splitCounters ? 2 : 1) * (COUNTER_COL_W + COUNTER_COL_GAP) : 0;
-  // Las dos en columna y no caben (tabla de «Adivina la palabra», listas + contadores): la de fichas sale en franja mini.
-  const fichasFit =
-    !twoColumns ||
-    (!showWordBoard &&
-      columnsFit(SAFE_ZONE.width - SHADOW_ROOM - columnW(purchases?.view) - columnW(fichas?.view) - countersColsW));
-  const lanes = [
-    { key: "purchases", lane: purchases, view: purchases?.view, side: purchasesSide, look: fichas && fichas.view !== "off" ? { ...PURCHASES_LOOK, label: "Compras" } : PURCHASES_LOOK },
-    { key: "fichas", lane: fichas, view: fichasFit ? fichas?.view : ("mini" as const), side: fichasSide(purchasesSide, purchases?.view, fichas?.view), look: FICHAS_LOOK },
-  ].flatMap(({ lane, view, side, ...rest }) => (lane?.current && view && view !== "off" ? [{ ...rest, view, queue: { ...lane, side } }] : []));
+  // Dos en columna y no caben (tabla de «Adivina la palabra», listas + contadores): la segunda sale en franja mini.
+  const places = placeLanes(
+    purchasesSide,
+    { purchases: purchases?.view, fichas: others.fichas?.view, sobres: others.sobres?.view },
+    (columns) => (showWordBoard ? 0 : SAFE_ZONE.width - SHADOW_ROOM - columns.reduce((sum, view) => sum + columnW(view), 0) - countersColsW)
+  );
+  const withOthers = [others.fichas, others.sobres].some((lane) => lane && lane.view !== "off");
+  const looks = { purchases: withOthers ? { ...PURCHASES_LOOK, label: "Compras" } : PURCHASES_LOOK, fichas: FICHAS_LOOK, sobres: SOBRES_LOOK };
+  const lanes = QUEUE_LANES.flatMap((key) => {
+    const lane = key === "purchases" ? purchases : others[key];
+    const { view, side } = places[key];
+    return lane?.current && view !== "off" ? [{ key, view, look: looks[key], queue: { ...lane, side } }] : [];
+  });
   const queueMinis = lanes.filter((l) => l.view === "mini");
   // Carrusel: franja hasta arriba de la zona segura (3 fijos + el resto corriendo).
   const queueCarousels = lanes.filter((l) => l.view === "carousel");
@@ -1053,8 +1057,8 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
   const queueWOn = (side: LiveOverlayQueueSide) => queueColumns.reduce((sum, l) => sum + (l.queue.side === side ? columnW(l.view) : 0), 0);
   const queueLeftW = queueWOn("left");
   const queueRightW = queueWOn("right");
-  // Los contadores van del lado contrario a las compras (y si solo está la de fichas, del contrario a esa).
-  const queueOnRight = showQueueList && (twoColumns && fichasFit ? purchasesSide : queueColumns[0].queue.side) === "right";
+  // Los contadores van del lado contrario a la primera columna (las compras, si están).
+  const queueOnRight = showQueueList && purchasesSide === "right";
   const queueStripBottom = purchases?.strip === "bottom";
   const renderMinis = () => queueMinis.map(({ key, queue, look }) => <QueueStrip key={key} queue={queue} look={look} width={SAFE_ZONE.width - SHADOW_ROOM} />);
   // Duelo 1vs1: barra compacta en la columna (no oculta nada más).
@@ -1134,7 +1138,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
   const hasCounters = shownCounters.length > 0;
   // Centro libre entre lo de la izquierda y lo de la derecha (columna de la
   // fila de un lado, contadores del otro; sin fila, contadores en ambos).
-  // Con las dos filas en columna, los contadores van por dentro, pegados a la de fichas.
+  // Con las dos filas en columna, los contadores van por dentro, pegados a la segunda.
   const leftW = showWordBoard
     ? WORD_BOARD_W + COUNTER_COL_GAP
     : queueLeftW + (!showQueueList || queueOnRight ? countersColsW : 0);
@@ -1727,7 +1731,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
             items={boardLane.full}
             total={boardLane.total}
             vipCount={boardLane.vipCount}
-            look={queueBoard.of === "fichas" ? FICHAS_LOOK : PURCHASES_LOOK}
+            look={queueBoard.of ? looks[queueBoard.of] : PURCHASES_LOOK}
             page={queueBoard.page}
             pages={queueBoard.pages}
             className={hudFont.className}

@@ -36,7 +36,8 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  * amarillo, el resto en tinta + lima como el resto del HUD.
  *
  * Las mismas piezas pintan la fila de FICHAS (quién sigue para jugar): cambia su `look` (letrero, color naranja y cuántas
- * fichas tiene cada quien). Dónde cae cada una: lib/live-overlay/queueLanes.ts.
+ * fichas tiene cada quien), y el TOP DE SOBRES (quién lleva más en este live, de mayor a menor, en azul). Dónde cae cada una:
+ * lib/live-overlay/queueLanes.ts.
  */
 
 /** Cómo se presenta cada fila. */
@@ -49,11 +50,20 @@ export type QueueLook = {
   unit: [one: string, many: string];
   /** Cada quien con cuántas tiene (×2, ×3…). */
   counts?: boolean;
+  /** Junto al letrero, en lugar de cuánta gente hay («Top sobres»: con un número parecería cuántos sobres son). */
+  title?: string;
+  /** Cómo se llama el segundo en la franja mini. */
+  then: string;
+  /** Lo que pregunta el tablero completo. */
+  ask: string;
 };
 /** Naranja: lejos del magenta del chroma y distinto de los niveles (rojo, cian, amarillo) y del lima de las compras. */
 const TICKET = "#FF9A1F";
-export const PURCHASES_LOOK: QueueLook = { label: "Fila", accent: PALM.lime, first: "Ahora", unit: ["orden", "órdenes"] };
-export const FICHAS_LOOK: QueueLook = { label: "Fichas", accent: TICKET, first: "Sigue", unit: ["persona", "personas"], counts: true };
+/** Azul: ni el cian del Yonko ni nada que tire a morado. */
+const PACK = "#5AA2FF";
+export const PURCHASES_LOOK: QueueLook = { label: "Fila", accent: PALM.lime, first: "Ahora", unit: ["orden", "órdenes"], then: "sigue", ask: "¿Cuándo me toca?" };
+export const FICHAS_LOOK: QueueLook = { label: "Fichas", accent: TICKET, first: "Sigue", unit: ["persona", "personas"], counts: true, then: "sigue", ask: "¿Cuándo me toca?" };
+export const SOBRES_LOOK: QueueLook = { label: "Top", title: "sobres", accent: PACK, first: "Lleva más", unit: ["persona", "personas"], counts: true, then: "2.º", ask: "¿Quién lleva más?" };
 
 export const QUEUE_STRIP_H = 46;
 export const QUEUE_LIST_W = 172;
@@ -143,7 +153,7 @@ function QueueAvatar({
 
 const handle = (username: string) => (username.startsWith("@") ? username : `@${username}`);
 
-/** «×3»: cuántas fichas tiene. En todas las vistas y también con una (dueño 2026-12-29: «no veo cuántas fichas tiene cada persona»). */
+/** «×3»: cuántas fichas tiene (o cuántos sobres lleva). En todas las vistas y también con una (dueño 2026-12-29: «no veo cuántas fichas tiene cada persona»). */
 function Times({ item, look, size, color, className = "ml-auto" }: { item: LiveOverlayQueueItem; look: QueueLook; size: number; color?: string; className?: string }) {
   if (!look.counts) return null;
   return (
@@ -191,7 +201,7 @@ export function QueueStrip({ queue, width, look = PURCHASES_LOOK }: { queue: Liv
       {following ? (
         <div key={following.orderId} className="flex min-w-0 max-w-[42%] items-center gap-1.5 [animation:overlay-queue-in_0.45s_ease-out]">
           <span className="shrink-0 text-[13px] uppercase leading-none tracking-wide" style={{ color: "rgba(255,255,255,0.55)" }}>
-            sigue
+            {look.then}
           </span>
           <span className="min-w-0 truncate text-[17px] leading-none" style={{ color: tierColor(following) ?? PALM.white }}>
             {tierIcon(following)}
@@ -209,7 +219,7 @@ export function QueueStrip({ queue, width, look = PURCHASES_LOOK }: { queue: Liv
         <span className="text-[11px] uppercase tracking-wide" style={{ color: look.counts ? look.accent : "rgba(255,255,255,0.6)" }}>
           {look.label}
         </span>
-        <span className="text-[17px] tabular-nums">{queue.total}</span>
+        <span className="text-[17px] tabular-nums">{look.title ?? queue.total}</span>
       </span>
     </div>
   );
@@ -267,8 +277,8 @@ export function QueueList({
           {look.label}
         </span>
         <span className="text-[15px] leading-none tabular-nums" style={{ color: "rgba(255,255,255,0.7)" }}>
-          {queue.total}
-          {queue.vipCount ? <span style={{ color: VIP }}> · 👑{queue.vipCount}</span> : null}
+          {look.title ?? queue.total}
+          {queue.vipCount && !look.title ? <span style={{ color: VIP }}> · 👑{queue.vipCount}</span> : null}
         </span>
       </div>
 
@@ -348,7 +358,7 @@ export function QueueAvatars({
 }) {
   const current = queue.current;
   if (!current) return null;
-  const tall = look.label.length > 4;
+  const tall = look.label.length > 4 || Boolean(look.title);
   const headH = tall ? AV_TALL_HEAD_H : AV_HEAD_H;
   const inner = height - AV_PAD * 2 - 8 - headH - AV_CURRENT_H - 6;
   const fitAll = Math.floor(inner / AV_ROW_H);
@@ -370,7 +380,7 @@ export function QueueAvatars({
           {look.label}
         </span>
         <span className="text-[15px] tabular-nums" style={{ color: PALM.white }}>
-          {queue.total}
+          {look.title ?? queue.total}
         </span>
       </div>
 
@@ -470,7 +480,7 @@ export function QueueCarousel({ queue, width, look = PURCHASES_LOOK }: { queue: 
 
   // Ancho de la banda: lo que sobra después del contador y los 3 fijos.
   const inner = width - 8 - 10;
-  const headW = look.label.length > 4 ? CAR_WIDE_HEAD : CAR_HEAD;
+  const headW = look.label.length > 4 || look.title ? CAR_WIDE_HEAD : CAR_HEAD;
   const slotW = look.counts ? CAR_WIDE_SLOT : CAR_SLOT;
   const laneW = Math.max(0, inner - headW - 6 - CAR_STATIC * slotW - 10);
   const copyW = rolling.length * slotW;
@@ -539,8 +549,8 @@ export function QueueCarousel({ queue, width, look = PURCHASES_LOOK }: { queue: 
         <span className="text-[11px] uppercase tracking-wide" style={{ color: look.accent }}>
           {look.label}
         </span>
-        <span className="mt-0.5 text-[18px] tabular-nums" style={{ color: PALM.white }}>
-          {queue.total}
+        <span className={`mt-0.5 tabular-nums ${look.title ? "text-[15px]" : "text-[18px]"}`} style={{ color: PALM.white }}>
+          {look.title ?? queue.total}
         </span>
       </span>
 
@@ -955,10 +965,10 @@ export function QueueBoard({
             className="-skew-x-6 rounded-xl border-[3px] px-2.5 py-1 text-[24px] uppercase leading-none"
             style={{ background: look.accent, color: PALM.ink, borderColor: PALM.white }}
           >
-            {look.label}
+            {[look.label, look.title].filter(Boolean).join(" ")}
           </span>
           <span className="min-w-0 flex-1 truncate text-[22px] leading-none" style={{ color: PALM.white }}>
-            ¿Cuándo me toca?
+            {look.ask}
           </span>
           <span className="shrink-0 text-[18px] leading-none tabular-nums" style={{ color: "rgba(255,255,255,0.75)" }}>
             {total} {look.unit[total === 1 ? 0 : 1]}
@@ -1000,7 +1010,7 @@ export function QueueBoard({
                   {handle(item.username)}
                 </span>
                 <Times item={item} look={look} size={16} color={now ? PALM.ink : undefined} />
-                {now ? (
+                {now && !look.title ? (
                   <span
                     className={`${look.counts ? "" : "ml-auto"} shrink-0 text-[11px] uppercase leading-none tracking-wide`}
                     style={{ color: PALM.ink }}

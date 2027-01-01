@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -547,6 +547,32 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
+                  </p>
+                </>
+              ) : game === "bigmom" ? (
+                <>
+                  <Choice label="¿Con cuántas fiestas se gana?" columns="grid-cols-2 sm:grid-cols-4">
+                    {PARTIES.map((fiestas) => (
+                      <Option
+                        key={fiestas}
+                        active={settings.options.bigmom.fiestas === fiestas}
+                        title={fiestas === 0 ? "Automático" : fiestas === 1 ? "Una sola" : `A ${fiestas} ganadas`}
+                        hint={fiestas === 0 ? "Una sola; con dos personas, a 3." : fiestas === 1 ? "De 1 a 3 minutos." : fiestas === 2 ? "Más o menos el doble." : "Largo: mejor con 2 o 3 personas."}
+                        onClick={() => void save({ options: { ...settings.options, bigmom: { ...settings.options.bigmom, fiestas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  <Choice label="¿Quién escoge el postre malo?" columns="grid-cols-1 sm:grid-cols-2">
+                    {[true, false].map((esconde) => (
+                      <Option key={String(esconde)} active={settings.options.bigmom.esconde === esconde} title={esconde ? "Quien acaba de salir" : "Siempre al azar"} hint={esconde ? ESCONDE.hint : ESCONDE.off} onClick={() => void save({ options: { ...settings.options, bigmom: { ...settings.options.bigmom, esconde } } })} />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Juegan de 2 a 8 personas en la mesa de Big Mom, frente a su castillo de pastel. Por turnos, cada quien toca un postre y se lo avienta a la boca. Si le gusta, se salvó. Si era el malo, Big Mom cuenta 3, 2, 1 y su grito lo manda a volar. Gana quien quede al último.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">El postre malo es secreto:</b> no sale en el stream ni en ningún teléfono, solo en el de quien lo escondió. <b className="font-semibold text-st-text">Si se acaban los buenos:</b> todos se salvan y sirven otra mesa. <b className="font-semibold text-st-text">Si alguien no escoge a tiempo:</b> se avienta uno al azar.
                   </p>
                 </>
               ) : game === "pica" ? (

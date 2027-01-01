@@ -92,9 +92,9 @@ let uTec = 0; const controla = (dt) => {
 };
 
 // Solo en la prueba por WiFi (nunca en internet): guarda qué hizo el dedo en cada carrera, para afinar el manejo con alguien de verdad. Nada más eso: números, sin datos de nadie.
-const PRUEBA_LOCAL = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname); let cinta30 = [], tCinta = 0;
-function apunta(dt) { if (!PRUEBA_LOCAL || SOLO || !carrera || carrera.t < 0 || yo.fin || (tCinta -= dt) > 0) return; tCinta = 1 / 30; const w = yo.w, n = (v, d = 2) => Number(v.toFixed(d)); cinta30.push([n(carrera.t), n(mando.u), mando.toca ? 1 : 0, n(w.x), n(w.z), n(w.a), n(w.om), w.der, w.nivel, n(w.v), n(w.lat), w.i, w.turbo > 0 ? 1 : 0]); }
-function manda(como) { if (!PRUEBA_LOCAL || cinta30.length < 90) return; const q = JSON.stringify({ como, pref, w: innerWidth, h: innerHeight, rango: rango(), cuenta, cinta: cinta30 }); cinta30 = []; fetch("/grabacion", { method: "POST", body: q, keepalive: q.length < 60000 }).catch(() => {}); }
+const PRUEBA_LOCAL = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname); let cinta30 = [], tCinta = 0, corrida = 0;
+function apunta(dt) { if (!PRUEBA_LOCAL || SOLO || !carrera || carrera.t < 0 || yo.fin || (tCinta -= dt) > 0) return; tCinta = 1 / 30; const w = yo.w, n = (v, d = 2) => Number(v.toFixed(d)); cinta30.push([n(carrera.t), n(mando.u), mando.toca ? 1 : 0, n(w.x), n(w.z), n(w.a), n(w.om), w.der, w.nivel, n(w.v), n(w.lat), w.i, w.turbo > 0 ? 1 : 0]); if (cinta30.length >= 240) manda("sigue"); }
+function manda(como) { if (!PRUEBA_LOCAL || cinta30.length < 15) return; const q = JSON.stringify({ corrida, como, pref, w: innerWidth, h: innerHeight, rango: rango(), cuenta, cinta: cinta30 }); cinta30 = []; fetch("/grabacion", { method: "POST", body: q, keepalive: q.length < 60000 }).catch(() => {}); }
 addEventListener("pagehide", () => manda("salió"));
 
 // ---------- La carrera ----------
@@ -102,7 +102,7 @@ let carrera = null, yo = null, salidaToca = null, acum = 0, ultimo = 0, camA = 0
 const grande = (t) => { const b = $("big"); b.textContent = t; b.classList.remove("ve"); void b.offsetWidth; b.classList.add("ve"); }, nota = (t, c = "#fff") => { const b = $("nota"); b.textContent = t; b.style.color = c; b.classList.remove("ve"); void b.offsetWidth; b.classList.add("ve"); }, seg = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`, vibra = (n) => { try { navigator.vibrate?.(n); } catch { /* no hay */ } };
 function empieza() {
   const v = R.NIVEL[pref.nivel] ?? 24; for (const k in cuenta) delete cuenta[k]; corren.forEach((g, i) => { const l = i === 0 ? 4 : i - 1; g.w = R.nueva(P, { atras: 5 + l * 3.4, lat: l % 2 ? 2.6 : -2.6, v: v * (g === yo ? 1 : 0.965 + i * 0.006) }); g.bot = g !== yo || SOLO ? crearBot(i * 11 + Math.floor(Math.random() * 90) + 3, 0.35 + i * 0.13) : null; g.fin = 0; g.vueltas = []; g.antes = null; g.da = 0; });
-  carrera = { t: -3.6, dice: 4, orden: [...corren] }; camA = yo.w.a; camY = yo.w.y; acum = 0; salidaToca = null; objeto = 0; cinta30 = []; $("menu").hidden = true; $("hud").hidden = false; $("tech").hidden = false; $("recto").hidden = pref.modo !== "experto" || !matchMedia("(pointer: coarse)").matches; for (const c of cajas) c.vuelve = 0;
+  carrera = { t: -3.6, dice: 4, orden: [...corren] }; camA = yo.w.a; camY = yo.w.y; acum = 0; salidaToca = null; objeto = 0; cinta30 = []; corrida = Date.now(); $("menu").hidden = true; $("hud").hidden = false; $("tech").hidden = false; $("recto").hidden = pref.modo !== "experto" || !matchMedia("(pointer: coarse)").matches; for (const c of cajas) c.vuelve = 0;
 }
 function paso(dt) {
   const c = carrera; c.t += dt; if (c.t < 0) return;

@@ -235,8 +235,9 @@ export async function personOf(rawId: unknown): Promise<Person> {
 /** Quien no tiene usuario del live se ve con su nombre corto: los demás no deben leer su nombre completo. */
 export async function guestOf(rawId: unknown) {
   const person = await personOf(rawId);
-  const live = await prisma.customerIdentity.count({ where: { customerId: person.customerId, OR: [{ key: { startsWith: "ps:" } }, { key: { startsWith: "tt:" } }] } });
-  return live ? person : { ...person, name: shortLabelName(person.name) ?? person.name };
+  const keys = (await prisma.customerIdentity.findMany({ where: { customerId: person.customerId }, select: { key: true } })).map((i) => i.key);
+  // Sin ninguna cuenta = entró con el link y ese nombre lo escogió: se queda tal cual.
+  return !keys.length || keys.some((key) => key.startsWith("ps:") || key.startsWith("tt:")) ? person : { ...person, name: shortLabelName(person.name) ?? person.name };
 }
 
 /** La primera mesa de la lista empieza a llenarse, y se forma al final: la lista se repite. */

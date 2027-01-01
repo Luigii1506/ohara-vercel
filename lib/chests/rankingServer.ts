@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { livesOf } from "@/lib/chests";
 import { ChestError } from "@/lib/chests/errors";
+import { lapsOf } from "@/lib/chests/laps";
 import { boomsOf, matchesOf, marksOf, playerStats, recordsOf, standings, type GameRecord, type Match, type RankPlay, type Rival, type Sacrifice, type Stand, type Times } from "@/lib/chests/ranking";
 import { GAME_KEYS, GUEST_MODE, gameOf, isGameKey, isTableGame, type GameKey, type GameLevel } from "@/lib/chests/rules";
 import { whoIs } from "@/lib/chests/tables";
@@ -18,7 +19,7 @@ import { shopWeekStart } from "@/lib/time/shopZone";
  * cuentan como las de cualquiera, aunque no gaste ficha (2026-12-30).
  */
 
-type Row = { id: number; who: number; game: string; score: number; place: number | null; table: number | null; at: Date; live: string | null; tableLevel: number | null; mode: string | null; v: string | null; dif: string | null; ruta: string | null; reflex: number | null; unranked: boolean };
+type Row = { id: number; who: number; game: string; score: number; place: number | null; table: number | null; at: Date; live: string | null; tableLevel: number | null; mode: string | null; v: string | null; dif: string | null; ruta: string | null; reflex: number | null; laps: unknown; unranked: boolean };
 type Face = { id: number; name: string; avatarUrl: string | null; /** Puede salir con su nombre en público. */ shown: boolean };
 
 /** Menos que esto no es reaccionar: es atinarle. */
@@ -38,7 +39,8 @@ async function read() {
       SELECT p.id, p."customerId" AS who, p.game, p.keys AS score, p.place, p."tableId" AS "table", coalesce(p."endedAt", p."createdAt") AS at, p."liveId" AS live,
         t.level AS "tableLevel", t.mode, p.setup->>'v' AS v, p.setup->>'dif' AS dif, p.setup->>'level' AS ruta, p."unrankedAt" IS NOT NULL AS unranked,
         CASE WHEN p.game = 'espadas' AND jsonb_typeof(p.log->'t') = 'array'
-          THEN (SELECT min(x::int) FROM jsonb_array_elements_text(p.log->'t') x WHERE x ~ '^[0-9]{1,6}$' AND x::int >= ${REFLEX_MIN}) END AS reflex
+          THEN (SELECT min(x::int) FROM jsonb_array_elements_text(p.log->'t') x WHERE x ~ '^[0-9]{1,6}$' AND x::int >= ${REFLEX_MIN}) END AS reflex,
+        CASE WHEN p.game = 'wavers' THEN p.log END AS laps
       FROM "ChestPlay" p LEFT JOIN "GameTable" t ON t.id = p."tableId"
       WHERE p.status = 'DONE' AND p."voidedAt" IS NULL AND p.source NOT IN ('link', 'tiebreak') AND (t.id IS NULL OR NOT t.test)`,
     prisma.gameSacrifice.findMany({ select: { tableId: true, game: true, liveId: true, guest: true, killerId: true, victimId: true, at: true }, orderBy: { id: "asc" } }),
@@ -46,7 +48,7 @@ async function read() {
   ]);
   const plays = rows.flatMap((r): RankPlay[] =>
     isGameKey(r.game)
-      ? [{ id: r.id, who: r.who, game: r.game, score: r.score, place: r.place, table: r.table, at: r.at.getTime(), live: r.live, level: levelOfRow(r), mode: r.game === "tren" ? (Number(r.v) >= 5 ? "libre" : "clasico") : null, reflex: r.reflex, guest: r.mode === GUEST_MODE, out: r.unranked || (r.game === "tren" && Number(r.v ?? 1) < TREN_FROM) }]
+      ? [{ id: r.id, who: r.who, game: r.game, score: r.score, place: r.place, table: r.table, at: r.at.getTime(), live: r.live, level: levelOfRow(r), mode: r.game === "tren" ? (Number(r.v) >= 5 ? "libre" : "clasico") : null, reflex: r.reflex, laps: lapsOf(r.laps), guest: r.mode === GUEST_MODE, out: r.unranked || (r.game === "tren" && Number(r.v ?? 1) < TREN_FROM) }]
       : [],
   );
   const sacrifices = boom.map((s): Sacrifice => ({ table: s.tableId, game: gameOf(s.game), live: s.liveId, at: s.at.getTime(), guest: s.guest, killer: s.killerId, victim: s.victimId }));

@@ -39,6 +39,8 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
   const [chosen, setChosen] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
+  /** Los que ya estaban al abrirla: quien entre con el link mientras tanto no se pierde al guardar. */
+  const [seen, setSeen] = useState<number[]>([]);
   const search = useRef<HTMLInputElement>(null);
   const which = useRef<HTMLDivElement>(null);
   const { people, ready, failed } = useFindPeople(query, open);
@@ -52,6 +54,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     setPicked((room?.seats ?? []).filter((s) => !s.me && s.customerId !== null).map((s) => ({ key: `c:${s.customerId}`, customerId: s.customerId, name: s.name, label: s.name, avatarUrl: s.avatarUrl })));
     setPlaying(room && isTableGame(room.game) ? room.plays : true);
     setBots((room?.seats ?? []).filter((s) => s.customerId === null).length);
+    setSeen((room?.seats ?? []).flatMap((s) => s.customerId ?? []));
     setChosen([]);
     setQuery("");
     setError(null);
@@ -65,7 +68,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     if (next) setRules(room && next === room.game ? { level: room.level, own: room.own } : { level: levelOf(next, options), own: {} });
     window.requestAnimationFrame(() => which.current?.scrollIntoView({ block: "start" }));
   };
-  const { min, max } = game ? (GAMES[game].table ?? { min: 1, max: 1 }) : { min: 1, max: MOST };
+  const { max } = game ? (GAMES[game].table ?? { max: 1 }) : { max: MOST };
   /** En los de una persona juega solo el invitado. */
   const joins = playing && (!game || isTableGame(game));
   const total = picked.length + (joins ? 1 : 0);
@@ -73,17 +76,14 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
   const spare = game && isTableGame(game) ? Math.max(0, max - total) : 0;
   const compus = Math.min(bots, spare);
   const has = (p: { key: string; customerId: number | null }) => picked.some((x) => x.key === p.key || (p.customerId !== null && x.customerId === p.customerId));
-  const problem = !picked.length && !(joins && compus)
-    ? tx("Elige a quién invitas", "Pick who to invite")
-    : !game
+  // Los que falten entran con el link de la sala.
+  const problem = !game
       ? tx("Elige el juego", "Pick the game")
       : total > max
         ? max === 1
           ? tx("Este juego es para 1: deja a una persona", "This game is for 1: keep one person")
           : tx(`Este juego es para ${max}: quita a alguien`, `This game is for ${max}: remove someone`)
-        : total + compus < min
-          ? tx(`Este juego es para ${min} o más: invita o pon computadoras`, `This game is for ${min} or more: invite people or add computers`)
-          : null;
+        : null;
 
   const crew = [...(joins && me ? [{ key: "yo", label: tx("Yo", "Me") }] : []), ...picked];
   /** Cuántos van contra los demás: uno o, si así lo escogió y son 4 o más, dos Kizarus. */
@@ -100,7 +100,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     try {
       const ids = await Promise.all(picked.map((p) => p.customerId ?? ensurePerson(p)));
       const editing = room && room.status === "WAITING" ? room.id : null;
-      if (await act({ op: "set", id: editing, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids], ...(bosses.length ? { boss: bosses.map((key) => (key === COMPU || key === OTHER ? COMPU : key === "yo" ? me?.customerId : ids[picked.findIndex((p) => p.key === key)])) } : {}) })) onClose();
+      if (await act({ op: "set", id: editing, seen, game, ...rules, bots: compus, people: [...(joins && me ? [me.customerId] : []), ...ids], ...(bosses.length ? { boss: bosses.map((key) => (key === COMPU || key === OTHER ? COMPU : key === "yo" ? me?.customerId : ids[picked.findIndex((p) => p.key === key)])) } : {}) })) onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -113,7 +113,7 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
     <ResponsiveModal
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
-      title={room?.status === "WAITING" ? tx("Cambiar la sala", "Edit the room") : tx("Invitar a jugar", "Invite to play")}
+      title={room?.status === "WAITING" ? tx("Cambiar la sala", "Edit the room") : tx("Crear sala", "Create room")}
       size="lg"
       fullOnMobile
       footer={
@@ -131,7 +131,8 @@ export function InviteModal({ open, room, state, options, onClose }: { open: boo
       }
     >
       <div className="flex flex-col gap-7 pt-1">
-        <Group title={tx("¿A quién invitas?", "Who are you inviting?")}>
+        <Group title={tx("¿Quién juega?", "Who’s playing?")}>
+          <p className="text-sm text-oh-subtle">{tx("No tienes que escoger a nadie: al crear la sala sale un link para mandarlo a todos.", "You don’t have to pick anyone: once the room is ready you get one link to send to everyone.")}</p>
           <SearchField ref={search} value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery("")} placeholder={tx("Buscar @usuario o nombre", "Search @username or name")} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           {query.trim().replace(/^@+/, "").length >= 2 ? (
             <ul className="flex max-h-72 flex-col overflow-y-auto rounded-oh-card border border-oh-border">

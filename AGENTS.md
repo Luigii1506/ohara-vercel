@@ -737,8 +737,13 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
 
 - **Fichas** (`lib/chests/fichas.ts`; por dentro un `ChestPlay` `READY`): 1 por sobre, sola, con cada compra («(3 Sobres)» = 3, `playsPerUnit`). Sirven para
   cualquier juego, **despachar la orden NO las gasta** (solo empezar a jugar), se guardan para otros lives y **vencen a los 30 días** (`FICHA_DAYS`). Compra
-  cancelada = se van (`voidCancelledPlays`). Dan ficha los productos que dicen «sobre» o «ficha» (nunca Mystery Pack); los demás («EB05») se prenden en
-  Personas → «Qué da ficha». Solo compras desde `FICHAS_SINCE`.
+  cancelada = se van (`voidCancelledPlays`). Solo compras desde `FICHAS_SINCE`.
+- **Cuántas fichas da cada producto = una lista fija** (dueño 2026-12-31; `lib/chests/fichas-productos.json`, la lee `fichaProducts.ts`, puro): «Ficha de Juego» da 1, 5 o 10 según la opción. Palmstreet no
+  manda el nombre de la opción, pero cada una tiene su propio `productId`: con ese se sabe (si es nuevo, por el precio). Lo que no está en la lista sigue la regla de antes: los que dicen «sobre» o «ficha»
+  (nunca Mystery Pack). Lo que el dueño prende o apaga en Personas → «Qué da ficha» manda. **Al cambiar la lista, mover `desde`** a la fecha del cambio: si no, a lo ya comprado se le
+  completan las fichas nuevas.
+- **Quien gana su mesa conserva su ficha** (dueño 2026-12-31; `keepFichas`, al terminar en `finishTable`): su partida queda como siempre y se le hace otra ficha igual (`gano:<partida>`: misma compra y mismo
+  vencimiento; si la compra se cancela, también se va). En los de equipos, todos los que ganaron. No aplica al dueño, a los regalos, a los de una persona ni a quien jugó solo.
 - **Una ficha = una partida, siempre** (dueño 2026-12-28: «si la ficha se gastó, que no aparezca en la siguiente mesa… si mando a alguien sin ficha debería de obtenerla»), también
   para quien pone a mano: si no tiene, al ponerlo se le da UNA ficha de verdad (`giveByHand`, da Berries); al jugarla sale de las mesas y, si le queda otra, vuelve en
   su orden, sin quedar fijo. Quitarlo antes (✕ o «Deshacer») se la lleva (`takeByHand`). Con una sola ficha no puede estar en dos mesas: ponerlo en otra lo pasa.
@@ -775,6 +780,8 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
     «Siguen» (junto a «Agregar») y en «Cambiar»: «Yo también juego» · «Lo juego yo» (tren y cofres) · «Yo soy Imu» / «Jugar contra Imu» (`waysIn` de `spots.ts` → `op: quick_me` → `hostIn` de `sala.ts`). Sin ficha, sin Berries y sin
     premio, las veces que quiera; su partida SÍ cuenta en Ganadores, Récords y Partidas. La fila llena los demás lugares; si todos los puso él a mano, se hace un lugar más o avisa que quite a alguien.
     - Se guarda en la mesa (`own.yo` = su cliente) y vale para ESA vuelta, como quien se pone a mano; en los de uno contra todos se queda para siempre (`nextLap` de `plan.ts`). Cambiar de juego no lo saca.
+    - **«Yo también juego» en toda la Sala** (dueño 2026-12-31; interruptor debajo de la mesa de ahorita, `op: sala_me` → `hostAlways`, `Sala.yo`): toma un lugar en la que se llena, en las que siguen y en las
+      que se agreguen, vuelta tras vuelta, hasta que lo apague (`withMe`). La ✕ lo saca solo de esa. En los de uno contra todos entra de jefe. En los de una persona no entra: nadie más podría jugarlos.
     - Los de una persona no tienen sala: «Empezar y jugar» empieza la mesa y luego abre su partida (`useHostGame`).
   - **«Cambiar»** = quién juega, juego, para cuántos, «Los llena la fila | Solo entra quien yo ponga», premio y todas las reglas del juego. Un premio puesto en una que todavía no se llena queda apartado (`HELD` sin `tableId`).
   - **Las reglas que cambia cualquier admin quedan guardadas para siempre y para todos** (dueño 2026-12-31: «cualquier admin que modifique las opciones en juego se quedan guardadas como se quedaron»): da igual si las cambia en Reglas, en «Cambiar» una mesa o
@@ -2488,7 +2495,8 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   `orderLabelsServer.ts` + `POST /api/admin/live-stream/labels` + `components/live-stream/labels/`): @usuario grande, nombre
   CORTO «Juan P.» (dueño 2026-12-24: nombre + inicial del apellido, nunca completo; `shortLabelName` salta «de/la/del» y
   arregla MAYÚSCULAS; se recorta en el servidor) de su dirección de Palmstreet y si no la que nos dejó, también de sus cuentas
-  unidas (~97 % de los compradores lo tienen) y abajo fecha (izq.) y hora (der., hora de la tienda). **Sin lo que compró, precio ni Nº de orden**
+  unidas (~97 % de los compradores lo tienen) y abajo fecha (izq.) y hora (der., hora de la tienda) de la **Compra** y, ya despachada, también del
+  **Despacho** (dueño 2026-12-31). **Sin lo que compró, precio ni Nº de orden**
   (dueño 2026-12-23: «no quiero mostrar el contenido»). Botón «Etiqueta» junto a
   Despachar, 🖨 en cada orden (verde = ya impresa en este navegador, `localStorage["ohara-label-printed"]`) y «Etiquetas ▾»
   (las que faltan / toda la fila / prueba, vista previa = el MISMO documento que se imprime). «Imprimir sola»: No · Al comprar ·
@@ -2497,6 +2505,9 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   la primera vez: ZD421, tamaño 2 × 1 in, márgenes Ninguno, escala 100) o **Zebra directo** (ZPL a Zebra Browser Print en
   127.0.0.1:9100/9101, sin ventana; 203/300 dpi; `×`/`·` van como `x`/`-` porque la fuente de la Zebra es Latin-1). En el
   riel angosto la fila va `compact` (hora y precio dentro del renglón, botones con nombre debajo de los filtros).
+  **Ticket de fichas** (dueño 2026-12-31): cada compra que da fichas saca solo, en cuanto llega, UN ticket: «FICHA» o «5 FICHAS» en una franja negra, su @usuario y la fecha y hora de la compra
+  (`useAutoLabels` en `LiveQueueRail`, también mientras se ve el chat; con el panel abierto). Aparte de «Imprimir sola»; se apaga en «Etiquetas ▾». Por defecto solo en el navegador donde ya se
+  imprimen etiquetas (`printsFichas`). No se repite (`f<orden>` en `ohara-label-printed`); otra vez = ⋯ de la orden.
   **Etiqueta de cualquier cliente, sin compra** (dueño 2026-12-25: «a cualquiera de nuestros clientes poder imprimir»; eligió
   Clientes en vez de una pestaña aparte): 🖨 en cada renglón de Studio → Clientes (lista y tabla) y «Etiqueta ▾» (1 · 2 · 3 · 5)
   en la ficha; «Etiquetas ▾» en la barra de Clientes = prueba + los MISMOS ajustes (sin «Imprimir sola»). `POST

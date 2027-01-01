@@ -1,7 +1,9 @@
 /**
  * Etiqueta de una orden del live (Zebra ZD421, papel 2 × 1 pulgadas; dueño 2026-12-23): SOLO quién la compró
- * (@usuario y su nombre corto si lo tenemos: «Juan P.», dueño 2026-12-24), fecha y hora. Sin lo que compró ni precio (dueño: «no quiero mostrar el contenido»). Puro: lo usan la vista previa, la impresión por la ventana del navegador (HTML a
+ * (@usuario y su nombre corto si lo tenemos: «Juan P.», dueño 2026-12-24), cuándo la compró y, ya despachada, cuándo se despachó (dueño 2026-12-31). Sin lo que compró ni precio (dueño: «no quiero mostrar el contenido»). Puro: lo usan la vista previa, la impresión por la ventana del navegador (HTML a
  * tamaño real) y la impresión directa a la Zebra (ZPL por Zebra Browser Print).
+ *
+ * El ticket de fichas (dueño 2026-12-31) es otra etiqueta del mismo papel: «FICHA» o «5 FICHAS», su @usuario y la fecha y hora de la compra.
  */
 
 export type OrderLabel = {
@@ -9,9 +11,18 @@ export type OrderLabel = {
   username: string;
   /** Nombre corto («Juan P.», de su dirección de Palmstreet o la que nos dejó); null = no lo sabemos. */
   name: string | null;
-  /** ISO de la compra. */
+  /** ISO de la compra; sin compra (Clientes), ahora. */
   createdAt: string;
+  /** Es de una compra: el pie dice «Compra» y «Despacho». */
+  bought?: boolean;
+  /** ISO de cuándo se despachó; null = todavía no. */
+  dispatchedAt?: string | null;
+  /** Cuántas fichas dio esa compra. */
+  fichas?: number;
 };
+
+/** order = la de siempre · ficha = el ticket de sus fichas. */
+export type LabelKind = "order" | "ficha";
 
 export type LabelPrintMode = "dialog" | "zebra";
 export type LabelAuto = "off" | "new" | "dispatch";
@@ -23,9 +34,11 @@ export type LabelSettings = {
   dpi: 203 | 300;
   /** Imprimir sola: nunca, al entrar cada compra o al despachar. */
   auto: LabelAuto;
+  /** Imprimir solo el ticket de cada compra que da fichas. null = sí, en la compu donde ya se imprimen etiquetas (`printsFichas`). */
+  fichas: boolean | null;
 };
 
-export const DEFAULT_LABEL_SETTINGS: LabelSettings = { mode: "dialog", dpi: 203, auto: "off" };
+export const DEFAULT_LABEL_SETTINGS: LabelSettings = { mode: "dialog", dpi: 203, auto: "off", fichas: null };
 
 /** Tamaño del papel. */
 export const LABEL_WIDTH_IN = 2;
@@ -37,8 +50,12 @@ export function parseLabelSettings(raw: unknown): LabelSettings {
     mode: value.mode === "zebra" ? "zebra" : "dialog",
     dpi: value.dpi === 300 ? 300 : 203,
     auto: value.auto === "new" || value.auto === "dispatch" ? value.auto : "off",
+    fichas: typeof value.fichas === "boolean" ? value.fichas : null,
   };
 }
+
+/** ¿Este navegador imprime solo los tickets de fichas? Sin elegirlo, solo donde ya se usó la impresora: que un teléfono no abra ventanas de impresión. */
+export const printsFichas = (settings: LabelSettings, usedBefore: boolean) => settings.fichas ?? (usedBefore || settings.mode === "zebra" || settings.auto !== "off");
 
 // Construidas con RegExp() porque el target de TS no acepta el flag /u literal.
 const PICTO_RE = new RegExp("[\\p{Extended_Pictographic}\\u{FE0F}\\u{200D}\\u{20E3}]", "gu");
@@ -72,10 +89,10 @@ export type LabelContent = {
   user: string;
   /** Nombre corto («Juan P.»); vacío si no lo sabemos (o si es igual al usuario). */
   name: string;
-  /** «23 dic 2026». */
-  date: string;
-  /** «19:42». */
-  time: string;
+  /** «FICHA» o «5 FICHAS», arriba y en grande; vacío en la etiqueta normal. */
+  ficha: string;
+  /** El pie, de arriba a abajo: { title: «Compra», date: «23 dic 2026», time: «19:42» }. Sin título cuando solo es la fecha. */
+  rows: { title: string; date: string; time: string }[];
 };
 
 const NAME_PARTICLES = new Set(["de", "del", "la", "las", "los", "y", "e", "da", "das", "do", "dos", "van", "von", "di", "le"]);
@@ -108,26 +125,32 @@ export function shortLabelName(name: string | null | undefined): string | null {
   return initial ? `${first} ${initial}.` : first;
 }
 
-export function labelContent(label: OrderLabel, timeZone: string): LabelContent {
+export function labelContent(label: OrderLabel, timeZone: string, kind: LabelKind = "order"): LabelContent {
   const username = printable(label.username).replace(/^@+/, "");
   const name = printable(shortLabelName(label.name));
-  const { date, time } = labelDate(label.createdAt, timeZone);
+  const row = (title: string, iso: string) => ({ title, ...labelDate(iso, timeZone) });
+  const count = label.fichas ?? 1;
+  const user = username ? `@${username}` : "@—";
+  if (kind === "ficha") return { user, name: "", ficha: count === 1 ? "FICHA" : `${count} FICHAS`, rows: [row("", label.createdAt)] };
   return {
-    user: username ? `@${username}` : "@—",
+    user,
     // Si el nombre es el mismo usuario, no se repite.
     name: name && name.toLowerCase() !== username.toLowerCase() ? name : "",
-    date,
-    time,
+    ficha: "",
+    rows: label.bought ? [row("Compra", label.createdAt), ...(label.dispatchedAt ? [row("Despacho", label.dispatchedAt)] : [])] : [row("", label.createdAt)],
   };
 }
 
-/** Etiqueta de ejemplo (vista previa y «Imprimir prueba»). */
-export const SAMPLE_LABEL: OrderLabel = {
+/** Etiqueta de ejemplo (vista previa y «Imprimir prueba»): despachada en ese momento, comprada 25 minutos antes. */
+export const sampleLabel = (now: Date, fichas = 1): OrderLabel => ({
   orderId: 0,
   username: "ohara_tcg",
   name: "Juan P.",
-  createdAt: new Date().toISOString(),
-};
+  createdAt: new Date(now.getTime() - 25 * 60_000).toISOString(),
+  bought: true,
+  dispatchedAt: now.toISOString(),
+  fichas,
+});
 
 // ─── HTML a tamaño real (ventana de impresión y vista previa) ──────────────────
 
@@ -136,15 +159,16 @@ const escapeHtml = (text: string) =>
 
 /**
  * Documento con una página de 2 × 1 in por etiqueta. Negro puro y letra gruesa (térmica). @usuario grande en 1 renglón,
- * el nombre en hasta 2 renglones y abajo fecha (izq.) y hora (der.). El script achica cada uno hasta que quepa.
+ * el nombre en hasta 2 renglones y abajo cada fecha (izq.) con su hora (der.). En el ticket de fichas, arriba va «FICHA» en una franja negra. El script achica cada uno hasta que quepa.
  */
 export function labelsHtml(contents: LabelContent[], options?: { preview?: boolean }): string {
   const pages = contents
     .map(
       (c) => `<section class="label">
+  ${c.ficha ? `<div class="ficha">${escapeHtml(c.ficha)}</div>` : ""}
   <div class="user fit" data-max="21" data-min="10">${escapeHtml(c.user)}</div>
   <div class="name" data-max="15" data-min="8">${escapeHtml(c.name)}</div>
-  <div class="foot"><span>${escapeHtml(c.date)}</span><span>${escapeHtml(c.time)}</span></div>
+  <div class="foot${c.rows.length > 1 ? " two" : ""}">${c.rows.map((r) => `${r.title ? `<span class="what">${escapeHtml(r.title)}</span>` : ""}<span>${escapeHtml(r.date)}</span><span class="time">${escapeHtml(r.time)}</span>`).map((row) => `<div>${row}</div>`).join("")}</div>
 </section>`
     )
     .join("\n");
@@ -165,7 +189,12 @@ export function labelsHtml(contents: LabelContent[], options?: { preview?: boole
     padding-bottom: 2pt; border-bottom: 1.4pt solid #000; }
   .name { flex: 1; min-height: 0; font-size: 15pt; font-weight: 700; line-height: 1.12; margin-top: 3pt; overflow: hidden;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-word; }
-  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; gap: 4pt; font-size: 10pt; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+  .ficha { background: #000; color: #fff; margin-bottom: 3pt; padding: 1pt 0 1.5pt; text-align: center; font-size: 19pt; font-weight: 900; line-height: 1; letter-spacing: 0.06em; white-space: nowrap; }
+  .foot { margin-top: auto; padding-top: 2pt; font-size: 10pt; font-weight: 800; line-height: 1.12; white-space: nowrap; }
+  .foot.two { font-size: 9pt; }
+  .foot div { display: flex; align-items: baseline; gap: 4pt; }
+  .foot .what { width: 0.62in; }
+  .foot .time { margin-left: auto; }
   ${options?.preview ? "html, body { overflow: hidden; } .label { break-after: auto; }" : ""}
 </style></head>
 <body>
@@ -187,7 +216,12 @@ ${pages}
   };
   var tall = function (el) {
     var m = linesOf(el);
-    return el.scrollHeight <= m.lines * m.lh + 0.5;
+    // Renglones de verdad: scrollHeight nunca baja del alto de la caja y con espacio de sobra la letra se iba al mínimo.
+    var range = document.createRange(), tops = {};
+    range.selectNodeContents(el);
+    Array.prototype.forEach.call(range.getClientRects(), function (r) { tops[Math.round(r.top)] = 1; });
+    var used = Object.keys(tops).length;
+    return used <= m.lines && used * m.lh <= el.clientHeight + 1;
   };
   document.querySelectorAll(".fit").forEach(function (el) { shrink(el, wide); });
   document.querySelectorAll(".name").forEach(function (el) {
@@ -276,7 +310,7 @@ const zplField = (text: string) => text.replace(/_/g, "_5F").replace(/\^/g, "_5E
 export function labelsZpl(rawContents: LabelContent[], dpi: 203 | 300): string {
   // Solo letras de Latin-1 en la fuente de la Zebra.
   const safe = (text: string) => text.replace(/×/g, "x").replace(/·/g, "-").replace(/…/g, "...");
-  const contents = rawContents.map((c) => ({ user: safe(c.user), name: safe(c.name), date: safe(c.date), time: safe(c.time) }));
+  const contents = rawContents.map((c) => ({ user: safe(c.user), name: safe(c.name), ficha: safe(c.ficha), rows: c.rows.map((r) => ({ title: r.title, date: safe(r.date), time: safe(r.time) })) }));
   const k = dpi / 203;
   const d = (n: number) => Math.round(n * k);
   const W = 406;
@@ -291,14 +325,22 @@ export function labelsZpl(rawContents: LabelContent[], dpi: 203 | 300): string {
         out.push(`^FO${d(x)},${d(y)}^A0N,${d(height)},${d(height)}^FH^FD${zplField(value)}^FS`);
 
       let y = 10;
+      if (c.ficha) {
+        // Franja negra con letra blanca (^FR = al revés de lo que tiene debajo), centrada.
+        const band = 54;
+        out.push(`^FO${d(mx)},${d(y)}^GB${d(inner)},${d(band)},${d(band)}^FS`);
+        out.push(`^FO${d(mx)},${d(y + 7)}^FR^FB${d(inner)},1,0,C^A0N,${d(46)},${d(50)}^FH^FD${zplField(c.ficha)}^FS`);
+        y += band + 10;
+      }
       const user = fitLine(c.user, inner, 62, 30);
       text(mx, y, user.height, user.text);
       y += user.height + 3;
       out.push(`^FO${d(mx)},${d(y)}^GB${d(inner)},${d(3)},${d(3)}^FS`);
       y += 3 + 7;
 
-      const footH = 26;
-      const footY = H - 9 - footH;
+      const footH = c.rows.length > 1 ? 23 : 26;
+      const rowH = footH + 3;
+      const footY = H - 9 - footH - rowH * (c.rows.length - 1);
       if (c.name) {
         // Nombre: el tamaño más grande (42 → 20) en hasta 2 renglones que quepan arriba del pie.
         const room = footY - 4 - y;
@@ -318,9 +360,13 @@ export function labelsZpl(rawContents: LabelContent[], dpi: 203 | 300): string {
         }
       }
 
-      // Pie: fecha a la izquierda, hora a la derecha.
-      text(mx, footY, footH, c.date);
-      out.push(`^FO${d(mx)},${d(footY)}^FB${d(inner)},1,0,R^A0N,${d(footH)},${d(footH)}^FH^FD${zplField(c.time)}^FS`);
+      // Pie: qué fue, la fecha a la izquierda y la hora a la derecha.
+      c.rows.forEach((row, i) => {
+        const at = footY + rowH * i;
+        if (row.title) text(mx, at, footH, row.title);
+        text(row.title ? mx + 104 : mx, at, footH, row.date);
+        out.push(`^FO${d(mx)},${d(at)}^FB${d(inner)},1,0,R^A0N,${d(footH)},${d(footH)}^FH^FD${zplField(row.time)}^FS`);
+      });
 
       out.push("^PQ1", "^XZ");
       return out.join("\n");

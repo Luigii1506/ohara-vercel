@@ -10,7 +10,7 @@ import { useSonidoDeLaSala } from "@/components/juegos/envivo/sonido";
 import { GiveDrawer } from "@/components/juegos/studio/GiveDrawer";
 import { MesaDrawer, PinMark, type MesaOpen } from "@/components/juegos/studio/MesaDrawer";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
-import { BossMark, HOST_HINT, WayIcon } from "@/components/juegos/studio/parts";
+import { BossMark, HOST_HINT, Switch, WayIcon } from "@/components/juegos/studio/parts";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { PrizePicker } from "@/components/juegos/studio/PrizePicker";
 import { QuickDrawer } from "@/components/juegos/studio/QuickDrawer";
@@ -19,6 +19,7 @@ import { LEVELS, chestApi, errorText, fichasLabel, score } from "@/components/ju
 import { canSwap, gameName, keyOf, moves, roomIn, rulesLine, seatName, spotsOf, waysIn, type Spot, type SpotPerson, type Way } from "@/components/juegos/studio/spots";
 import { hostSeat } from "@/components/juegos/studio/useHostGame";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
+import { phoneKey } from "@/components/juegos/useSala";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioAlerts, StudioBadge, StudioBanner, StudioButton, StudioCard, StudioIconButton } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
@@ -99,6 +100,16 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
           )}
         </StudioCard>
       )}
+      {now || board.next.length ? (
+        <StudioCard className={cn("px-4 py-3", board.me && "border-st-gold")}>
+          <Switch
+            label="Yo también juego"
+            hint={board.me ? "Tienes un lugar en todas las mesas. Tu juego se abre aquí al tocar «Empezar»." : "En todas las mesas de la sala, sin gastar ficha. Los demás lugares los llena la fila."}
+            checked={board.me}
+            onChange={(on) => void (busy ? null : act({ op: "sala_me", on, key: phoneKey() }, { text: on ? "Juegas en todas las mesas. Con la ✕ te sales solo de una." : "Ya no juegas. Los demás siguen." }))}
+          />
+        </StudioCard>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">
         <StudioButton size="lg" className="h-11 w-full px-1.5 text-[13px]" onClick={() => setQuick({ who: null })}>
           <Zap className="h-4 w-4 text-st-gold-ink" /> Juego rápido
@@ -500,6 +511,7 @@ function Result({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sal
   const solo = !isTableGame(table.game);
   /** Si ganó el dueño no hay a quién dárselo. */
   const forWhom = solo ? !winner.host : table.seats.some((s) => s.place === 1 && !s.host);
+  const kept = table.seats.filter((s) => s.kept).length;
   const odd = table.seats.filter((s) => s.taps === "maquina" || s.taps === "revisar");
   return (
     <div className="flex flex-col gap-1.5">
@@ -508,7 +520,7 @@ function Result({ table, sala, onPerson, onPrize }: { table: MesaView; sala: Sal
           <Trophy className="h-4 w-4 shrink-0 text-st-gold-ink" />
           <button type="button" disabled={winner.customerId === null} onClick={() => winner.customerId !== null && onPerson(winner.customerId)} className={cn("flex min-w-0 flex-1 flex-col text-left", STUDIO_FOCUS)}>
             <span className={cn("text-[13px] font-semibold text-st-ink", won.length > 1 ? "line-clamp-2" : "truncate")}>{solo ? `${seatName(winner)}: ${score(table.game, winner.score)}` : won.length > 1 ? `Ganaron ${won.map((s) => (s.host ? "tú" : `@${s.name}`)).join(" y ")}` : winner.host ? "Ganaste tú" : `Ganó @${winner.name}`}</span>
-            <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, won.length > 1 ? "" : GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : ""].filter(Boolean).join(" · ")}</span>
+            <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, won.length > 1 ? "" : GAMES[table.game].name.es, winner.berries ? `+${winner.berries} ฿${won.length > 1 ? " cada quien" : ""}` : "", kept ? (kept > 1 ? "conservan su ficha" : "conserva su ficha") : ""].filter(Boolean).join(" · ")}</span>
           </button>
           {table.prizes.length ? <StudioBadge tone="gold">{table.prizes.length > 1 ? `${table.prizes.length} premios` : table.prizes[0].code || table.prizes[0].name}</StudioBadge> : null}
           <StudioIconButton label="Ya no enseñar aquí" onClick={() => setGone(true)}>

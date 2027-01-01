@@ -3,6 +3,7 @@ import type { GameTable, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { newCode } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
+import { keepFichas } from "@/lib/chests/fichas";
 import { mantraDeck } from "@/lib/chests/mantra";
 import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
@@ -349,6 +350,8 @@ export async function finishTable(id: number, present: string[], places: RoomPla
       if (!mine.count) throw new Error("La mesa todavía no empieza");
       if (absent.length) await release(tx, { id: { in: absent }, tableId: id });
       for (const seat of seats) if (seat.playId && !absent.includes(seat.playId)) await tx.chestPlay.updateMany({ where: { id: seat.playId, tableId: id }, data: { status: "DONE", endedAt: now, seenAt: now, place: seat.place, keys: seat.score } });
+      // Quien gana conserva su ficha (en los de equipos, todos los que ganaron). Si jugó sin nadie enfrente no ganó a nadie.
+      if (!table.test && played.length > 1) await keepFichas(tx, seats.flatMap((s) => (s.playId && s.place === 1 && !s.host ? [s.playId] : [])));
       await givePrizes(tx, id);
     }
     return tx.chestPlay.findMany({ where: { tableId: id, status: "DONE" }, select: { id: true } });

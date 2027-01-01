@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, Bug, ChevronLeft, MessageSquare, MoreHorizontal, PanelRightClose, Users } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import { LabelSearch } from "@/components/live-stream/labels/LabelSearch";
-import { LabelPrinterProvider, useLabelPrinterState } from "@/components/live-stream/labels/useLabelPrinter";
+import { LabelPrinterProvider, useAutoLabels, useLabelPrinterState } from "@/components/live-stream/labels/useLabelPrinter";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import { OrdersTab, orderCounts, type Act, type Order, type QueueInfo, type Vip } from "@/components/live-stream/OrdersPanel";
 import { Avatar, EmptyState, timeOf } from "@/components/live-stream/ui";
@@ -419,6 +419,7 @@ export function LiveQueueRail({
   const printer = useLabelPrinterState();
   const { data, error, setError, busy, act, counts, activePoll, setLiveFilter } = stream;
   const live = data?.live ?? null;
+  useAutoLabels(printer, data?.orders ?? null, data?.queue.liveId ?? null, !data?.liveId || !data.queue.liveId || data.liveId === data.queue.liveId);
 
   return (
     <LabelPrinterProvider value={printer}>

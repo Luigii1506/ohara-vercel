@@ -5,7 +5,8 @@ import { newCode } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
 import { takeBackBerries } from "@/lib/chests/pay";
 import { takeBackPrizes } from "@/lib/chests/prizes";
-import { FICHA_DAYS, FICHA_SOURCES, givesFicha, playsPerUnit, productKey, type ChestSource, type GameKey } from "@/lib/chests/rules";
+import { fichasOf, fichasPerUnit, listedProducts } from "@/lib/chests/fichaProducts";
+import { FICHA_DAYS, FICHA_SOURCES, productKey, type ChestSource, type GameKey } from "@/lib/chests/rules";
 import { readSala } from "@/lib/chests/plan";
 import { ensureCustomers, liveCustomerId } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
@@ -13,14 +14,13 @@ import { sandboxLiveId, LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isPlatformVoided } from "@/lib/live-stream/types";
 
 /**
- * Las fichas (dueño 2026-12-27): cada sobre que se compra en Palmstreet da una, sola. Sirve para cualquier juego, no depende de si la orden ya
+ * Las fichas (dueño 2026-12-27): cada sobre que se compra en Palmstreet da una, sola (cuántas da cada producto: lib/chests/fichaProducts.ts). Sirve para cualquier juego, no depende de si la orden ya
  * se despachó, se guarda para otros lives, vence a los 30 días y se gasta al empezar el juego. Una orden cancelada se lleva las suyas.
  * Por dentro es un `ChestPlay` sin jugar.
  */
 
 /** De aquí en adelante; lo comprado antes no trae ficha. */
 const FICHAS_SINCE = new Date("2026-12-27T14:00:00Z");
-const MAX_PER_ORDER = 60;
 
 const cutoff = () => new Date(Date.now() - FICHA_DAYS * 24 * 3600_000);
 /** Una ficha que todavía sirve. */
@@ -41,6 +41,17 @@ export async function createPlay(input: NewPlay) {
   throw new ChestError("No se pudo crear la ficha. Intenta otra vez.");
 }
 
+/**
+ * Quien gana su mesa conserva su ficha (dueño 2026-12-31). La que jugó queda como partida, con su lugar y sus Berries, y se le hace otra igual: de la misma
+ * compra (si se cancela, también se va) y con la misma fecha para vencer. Solo si gastó una de verdad; repetirlo no da dos.
+ */
+const KEPT = "gano:";
+export const isKept = (sourceKey: string) => sourceKey.startsWith(KEPT);
+export async function keepFichas(tx: Prisma.TransactionClient, playIds: number[]) {
+  const won = await tx.chestPlay.findMany({ where: { id: { in: playIds }, source: { in: FICHA_SOURCES }, voidedAt: null }, select: { id: true, customerId: true, name: true, source: true, orderId: true, liveId: true, createdAt: true } });
+  for (const { id, ...play } of won) await tx.chestPlay.createMany({ data: { ...play, game: "cofres", sourceKey: `${KEPT}${id}`, code: newCode() }, skipDuplicates: true });
+}
+
 const ordersWhere = (): Prisma.LiveStreamOrderWhereInput => {
   const since = cutoff();
   return { platform: "palmstreet", createdAt: { gte: since > FICHAS_SINCE ? since : FICHAS_SINCE }, liveId: sandboxLiveId() ?? { not: LIVE_SANDBOX_LIVE_ID } };
@@ -52,13 +63,13 @@ export async function issueFichas() {
     readSala(),
     prisma.liveStreamOrder.findMany({
       where: { ...ordersWhere(), status: { not: "REJECTED" } },
-      select: { id: true, liveId: true, userId: true, username: true, avatarUrl: true, productName: true, quantity: true, createdAt: true, platformStatus: true, paymentStatus: true },
+      select: { id: true, liveId: true, userId: true, username: true, avatarUrl: true, productName: true, productId: true, priceCents: true, quantity: true, createdAt: true, platformStatus: true, paymentStatus: true },
     }),
   ]);
-  const good = orders.filter((o) => givesFicha(o.productName, products) && !isPlatformVoided(o));
+  const good = orders.filter((o) => fichasOf(o, products) > 0 && !isPlatformVoided(o));
   if (!good.length) return 0;
-  const made = new Map((await prisma.chestPlay.groupBy({ by: ["orderId"], where: { orderId: { in: good.map((o) => o.id) } }, _count: { _all: true } })).map((g) => [g.orderId, g._count._all]));
-  const units = (o: (typeof good)[number]) => Math.min(MAX_PER_ORDER, Math.max(1, o.quantity) * playsPerUnit(o.productName));
+  const made = new Map((await prisma.chestPlay.groupBy({ by: ["orderId"], where: { orderId: { in: good.map((o) => o.id) }, NOT: { sourceKey: { startsWith: KEPT } } }, _count: { _all: true } })).map((g) => [g.orderId, g._count._all]));
+  const units = (o: (typeof good)[number]) => fichasOf(o, products);
   const todo = good.filter((o) => (made.get(o.id) ?? 0) < units(o));
   if (!todo.length) return 0;
   const customers = await ensureCustomers(todo.map((o) => ({ key: `ps:${viewerKeyOf(o)}`, label: o.username, avatarUrl: o.avatarUrl })));
@@ -140,19 +151,26 @@ export async function restorePlay(id: number) {
   await prisma.chestPlay.update({ where: { id }, data: { voidedAt: null } });
 }
 
-export type FichaProduct = { key: string; name: string; on: boolean; orders: number; perUnit: number };
-/** Lo que vendiste en los últimos 30 días y si da ficha. */
+export type FichaProduct = { key: string; name: string; on: boolean; orders: number; /** Cuántas da cada unidad; varias = depende de la opción que compren. */ gives: number[] };
+/** Los de la lista y lo que vendiste en los últimos 30 días, y cuántas fichas da cada uno. */
 export async function fichaProducts(): Promise<FichaProduct[]> {
   const [{ products }, sold] = await Promise.all([
     readSala(),
     prisma.liveStreamOrder.groupBy({ by: ["productName"], where: { ...ordersWhere(), createdAt: { gte: cutoff() } }, _count: { _all: true }, _max: { createdAt: true } }),
   ]);
+  // Cómo da de aquí en adelante, no cómo dio antes.
+  const now = new Date();
   const byKey = new Map<string, FichaProduct & { at: number }>();
+  for (const { name, gives } of listedProducts()) {
+    const key = productKey(name);
+    byKey.set(key, { key, name, gives: gives.map((n) => Math.max(1, n)), on: products[key] ?? gives.some((n) => n > 0), orders: 0, at: 0 });
+  }
   for (const row of sold) {
     const key = productKey(row.productName);
     const at = row._max.createdAt?.getTime() ?? 0;
     const before = byKey.get(key);
-    if (!before) byKey.set(key, { key, name: row.productName.trim(), on: givesFicha(row.productName, products), orders: row._count._all, perUnit: playsPerUnit(row.productName), at });
+    const order = { productName: row.productName, quantity: 1, createdAt: now };
+    if (!before) byKey.set(key, { key, name: row.productName.trim(), on: fichasPerUnit(order, products) > 0, orders: row._count._all, gives: [fichasPerUnit(order, { [key]: true })], at });
     else Object.assign(before, { orders: before.orders + row._count._all, ...(at > before.at ? { name: row.productName.trim(), at } : {}) });
   }
   return Array.from(byKey.values()).sort((a, b) => Number(b.on) - Number(a.on) || b.orders - a.orders).map(({ at: _at, ...p }) => p);

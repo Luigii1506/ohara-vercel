@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { GAME_LEVELS, isBossGame, isGameKey, productKey, readOwn, sizesOf, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
+import { GAME_LEVELS, isBossGame, isGameKey, isTableGame, productKey, readOwn, sizesOf, type GameKey, type GameLevel, type MesaOwn } from "@/lib/chests/rules";
 
 /**
  * Lo que el dueño deja listo antes de que entre la gente (dueño 2026-12-27; `ChestGameSettings.sala`): si la sala está abierta y la lista de
@@ -28,6 +28,8 @@ export type Sala = {
   mesas: PlanMesa[];
   /** Sus fichas están en espera (dueño 2026-12-29, el ojo de cada renglón): ni salen en el stream ni la fila lo sienta, también en otros lives, hasta que él abra el ojo. */
   rest: number[];
+  /** El dueño juega en todas las mesas (dueño 2026-12-31): con qué cliente. Vale hasta que lo apague. null = solo donde él se meta. */
+  yo: number | null;
   /** Productos que él prendió o apagó (`givesFicha`). */
   products: Record<string, boolean>;
 };
@@ -46,7 +48,7 @@ const readMesa = (raw: unknown): PlanMesa[] => {
 function parse(raw: unknown): Sala {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const products = Object.entries((r.products && typeof r.products === "object" ? r.products : {}) as Record<string, unknown>).filter((e): e is [string, boolean] => typeof e[1] === "boolean");
-  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), rest: ids(r.rest, 1000), products: Object.fromEntries(products) };
+  return { open: r.open === true, mesas: (Array.isArray(r.mesas) ? r.mesas : []).flatMap(readMesa).slice(0, MAX_MESAS), rest: ids(r.rest, 1000), yo: ids([r.yo])[0] ?? null, products: Object.fromEntries(products) };
 }
 
 export const readSala = async () => parse((await prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { sala: true } }))?.sala);
@@ -65,8 +67,25 @@ export async function changeSala(change: (sala: Sala, tx: Prisma.TransactionClie
 export const editMesa = (id: unknown, change: (mesa: PlanMesa) => PlanMesa) =>
   changeSala((sala) => {
     if (!sala.mesas.some((m) => m.id === id)) throw new ChestError("Esa mesa ya no está en la lista.");
-    return { ...sala, mesas: sala.mesas.map((m) => (m.id === id ? change(m) : m)) };
+    // Con otro juego, el dueño que juega en todas también juega ese.
+    const edit = (m: PlanMesa) => {
+      const next = change(m);
+      return next.game === m.game ? next : withMe(next, sala.yo);
+    };
+    return { ...sala, mesas: sala.mesas.map((m) => (m.id === id ? edit(m) : m)) };
   });
+
+/**
+ * «Yo juego en todas»: el dueño toma un lugar de esa mesa. No en los juegos de una persona (nadie más podría jugarlos) ni donde ya llenó todo a mano y el juego no
+ * acepta a uno más.
+ */
+export const withMe = <T extends Pick<PlanMesa, "game" | "size" | "own" | "fixed">>(m: T, yo: number | null): T => {
+  if (!yo || m.own.yo || !isTableGame(m.game)) return m;
+  const full = m.fixed.filter((id) => id !== yo).length >= m.size;
+  if (full && !sizesOf(m.game).includes(m.size + 1)) return m;
+  return { ...m, size: full ? m.size + 1 : m.size, own: readOwn(m.game, { ...m.own, yo }) };
+};
+export const withoutMe = <T extends Pick<PlanMesa, "game" | "own">>(m: T): T => (m.own.yo ? { ...m, own: readOwn(m.game, { ...m.own, yo: undefined }) } : m);
 
 export const newMesa = (raw: { game?: unknown; size?: unknown; level?: unknown }): PlanMesa => {
   if (!isGameKey(raw.game)) throw new ChestError("Elige el juego.");
@@ -75,7 +94,7 @@ export const newMesa = (raw: { game?: unknown; size?: unknown; level?: unknown }
 export const addMesa = (raw: { game?: unknown; size?: unknown; level?: unknown }) =>
   changeSala((sala) => {
     if (sala.mesas.length >= MAX_MESAS) throw new ChestError(`Máximo ${MAX_MESAS} mesas en la lista.`);
-    return { ...sala, mesas: [...sala.mesas, newMesa(raw)] };
+    return { ...sala, mesas: [...sala.mesas, withMe(newMesa(raw), sala.yo)] };
   });
 /** Cambiar cualquier cosa de una mesa. Con otro juego empieza con las reglas de siempre de ese juego; su gente (también el dueño, si juega) y su premio se quedan. */
 export type MesaChange = { game?: unknown; size?: unknown; level?: unknown; own?: unknown };
@@ -90,8 +109,11 @@ export const changed = <T extends Pick<PlanMesa, "game" | "size" | "level" | "ow
     own: raw.own === undefined ? (same ? m.own : readOwn(game, { manual: m.own.manual, yo: m.own.yo })) : readOwn(game, raw.own),
   };
 };
-/** Lo que se queda para cuando la mesa se repita. Que juegue el dueño vale para una vuelta (la de `before`), menos en los de uno contra todos. */
-export const nextLap = (game: GameKey, own: MesaOwn, before: MesaOwn = {}): MesaOwn => (isBossGame(game) ? own : readOwn(game, { ...own, yo: before.yo }));
+/**
+ * Lo que se queda para cuando la mesa se repita. Que juegue el dueño vale para una vuelta (la de `before`), menos en los de uno contra todos. Si juega en todas
+ * (`always`), salirse de una tampoco lo saca de la vuelta que sigue.
+ */
+export const nextLap = (game: GameKey, own: MesaOwn, before: MesaOwn = {}, always = false): MesaOwn => (isBossGame(game) && (own.yo || !always) ? own : readOwn(game, { ...own, yo: before.yo, corro: before.corro }));
 export const setMesa = (id: unknown, raw: MesaChange) => editMesa(id, (m) => changed(m, raw));
 export const dropMesa = (id: unknown) =>
   changeSala(async (sala, tx) => {
@@ -139,9 +161,9 @@ export const kick = <T extends Hand>(h: T, id: number): T => ({ ...h, fixed: h.f
 /** Se unieron dos clientes: lo que estaba a nombre de uno queda a nombre del otro. */
 export async function joinInSala(from: number, into: number) {
   const sala = await readSala();
-  if (![sala.rest, ...sala.mesas.flatMap((m) => [m.fixed, m.out, m.own.yo ? [m.own.yo] : []])].some((list) => list.includes(from))) return;
+  if (![sala.rest, sala.yo ? [sala.yo] : [], ...sala.mesas.flatMap((m) => [m.fixed, m.out, m.own.yo ? [m.own.yo] : []])].some((list) => list.includes(from))) return;
   const swap = (list: number[]) => Array.from(new Set(list.map((id) => (id === from ? into : id))));
-  await changeSala((now) => ({ ...now, rest: swap(now.rest), mesas: now.mesas.map((m) => ({ ...m, fixed: swap(m.fixed), out: swap(m.out), own: m.own.yo === from ? { ...m.own, yo: into } : m.own })) }));
+  await changeSala((now) => ({ ...now, rest: swap(now.rest), yo: now.yo === from ? into : now.yo, mesas: now.mesas.map((m) => ({ ...m, fixed: swap(m.fixed), out: swap(m.out), own: m.own.yo === from ? { ...m.own, yo: into } : m.own })) }));
 }
 
 export const setProduct = (name: unknown, on: boolean) =>

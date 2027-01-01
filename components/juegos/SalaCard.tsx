@@ -8,7 +8,7 @@ import { useSonidoListo } from "@/components/juegos/envivo/sonido";
 import { Button } from "@/components/oh";
 import { btnInk } from "@/components/shop/kit";
 import type { MySala } from "@/lib/chests/sala";
-import { GAMES } from "@/lib/chests/rules";
+import { GAMES, isTableGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 const box = "flex flex-col gap-4 rounded-oh-card border p-5 shadow-oh-card md:p-6";
@@ -39,7 +39,7 @@ export function SalaCard({ sala }: { sala: MySala }) {
         tx(`«${GAMES[soon].name.es}» se abre aquí solo en cuanto Ohara lo empiece.`, `“${GAMES[soon].name.en}” opens right here as soon as Ohara starts it.`) + (soonInvited ? tx(" Gratis, no usa fichas.", " Free, no tickets needed.") : ""),
       ]
     : next
-      ? [tx(`Te toca en la Mesa ${next.number}`, `You’re at Table ${next.number}`), tx(`«${GAMES[next.game].name.es}». Quédate en esta página: entras solo.`, `“${GAMES[next.game].name.en}”. Stay on this page: you’ll go in automatically.`)]
+      ? [tx(`Te toca en la Mesa ${next.number}`, `You’re at Table ${next.number}`), tx(`«${GAMES[next.game].name.es}». ${isTableGame(next.game) ? "Si ganas, conservas tu ficha. " : ""}Quédate en esta página: entras solo.`, `“${GAMES[next.game].name.en}”. ${isTableGame(next.game) ? "Win and you keep your ticket. " : ""}Stay on this page: you’ll go in automatically.`)]
       : ahead !== null && sala.open
         ? [tx(`Vas en el lugar ${ahead + 1}`, `You’re number ${ahead + 1}`), tx("Quédate en esta página: cuando te toque, entras solo.", "Stay on this page: when it’s your turn, you’ll go in automatically.")]
         : sala.rest && sala.open

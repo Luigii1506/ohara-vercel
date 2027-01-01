@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Check, Heart, Play } from "lucide-react";
-import { useLater } from "@/components/juegos/studio/parts";
+import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -28,6 +28,8 @@ export function RulesView({ game }: { game: GameKey }) {
   const { settings } = setup;
   const dice = settings.options.dice;
   const setDice = (patch: Partial<DiceOptions>) => void save({ options: { ...settings.options, dice: { ...dice, ...patch } } });
+  const alone = settings.options.autos[game] ?? dice.auto;
+  const setAlone = (on: boolean) => void save({ options: { ...settings.options, autos: { ...settings.options.autos, [game]: on } } });
   const level = levelOf(game, settings.options);
   const setLevel = (next: GameLevel) => void save({ options: withLevel(game, settings.options, next) });
   const levels = levelsOf(game, settings.options);
@@ -35,17 +37,10 @@ export function RulesView({ game }: { game: GameKey }) {
 
   const start = (
     <Choice label="¿Cuándo empieza?" columns="grid-cols-1 sm:grid-cols-2">
-      <Option active={!dice.auto} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setDice({ auto: false })} />
-      <Option active={dice.auto} title="Sola" hint="En cuanto ya entraron todos los de la mesa." onClick={() => setDice({ auto: true })} />
+      <Option active={!alone} title="Cuando yo diga" hint="Entran y esperan a que presiones «Empezar»." onClick={() => setAlone(false)} />
+      <Option active={alone} title="Sola" hint="En cuanto ya entraron todos los de la mesa." onClick={() => setAlone(true)} />
     </Choice>
   );
-  const lado = hasLado(game) ? (
-    <Choice label="¿Cómo se ve?" columns="grid-cols-1 sm:grid-cols-2">
-      {[false, true].map((on) => (
-        <Option key={String(on)} active={settings.options[game].lado === on} title={on ? ladoText(game).name : game === "estampida" ? "Según la pantalla" : "Como lo traigan"} hint={on ? ladoText(game).hint : ladoText(game).off} onClick={() => void save({ options: { ...settings.options, [game]: { ...settings.options[game], lado: on } } })} />
-      ))}
-    </Choice>
-  ) : null;
 
   return (
     <>
@@ -53,7 +48,7 @@ export function RulesView({ game }: { game: GameKey }) {
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[18px]">
           <StudioCard>
-            <StudioCardHeader title={game === "tren" ? `Dificultad · ${TREN_MODES.find((m) => m.value === tren.mode)?.label}` : "Dificultad"} description={isTableGame(game) ? "La que usan tus mesas, salvo la que tenga la suya." : "Vale para las partidas que empiecen después."} />
+            <StudioCardHeader title={game === "tren" ? `Dificultad · ${TREN_MODES.find((m) => m.value === tren.mode)?.label}` : "Dificultad"} description={isTableGame(game) ? "La que usan todas tus mesas de este juego." : "Vale para las partidas que empiecen después."} />
             <div className="p-4">
               <Choice label="Qué tan difícil" columns={levels.length > 4 ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"}>
                 {levels.map((option) => (
@@ -145,7 +140,6 @@ export function RulesView({ game }: { game: GameKey }) {
                       />
                     ))}
                   </Choice>
-                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     Los cuatro corren por la misma isla. Cada palada deja un hoyo con una bandera que ven todos: Frío, Tibio, Caliente o ¡Ardiendo! También hay carne (corres más rápido). Quien encuentra la carta destapa el cofre y empieza la batalla: cada quien llena su barra a paladas y se la lleva quien la llene primero. No hay límite de tiempo. La barra nunca baja sola ni con un palazo: solo una bomba te quita un pedazo.
@@ -214,7 +208,6 @@ export function RulesView({ game }: { game: GameKey }) {
                 </>
               ) : game === "saqueo" ? (
                 <>
-                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     El tesoro cae en medio de la isla y cada quien lo lleva a su barco: moneda 1, corona 3, cofre 6. Pueden cargar todo lo que quieran, pero mientras más llevan, más despacio caminan. Si los golpean, lo sueltan todo y es de quien lo agarre. Parándose en el barco de otro le van robando una cosa tras otra mientras sigan ahí. La linterna de Foxy deja lento al rival más cercano. Los últimos 20 segundos todo vale doble. Dura 1 minuto y medio.
@@ -343,7 +336,6 @@ export function RulesView({ game }: { game: GameKey }) {
                       </StudioField>
                     ))}
                   </div>
-                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     Uno es Kizaru y los demás, de 1 a 8, corren hacia él. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Kizaru está en lo alto de Sabaody: arrastra el dedo para apuntar y al soltar dispara; la luz tarda un momento en caer y se ve dónde (o cae al instante, si así lo escoges arriba). Los demás avanzan poco a poco, de refugio en refugio: detrás de uno la luz no les hace nada, y nunca se rompen. Al principio hay muchos y cerca de Kizaru muy pocos. Mientras recarga es cuando conviene cruzar. Con la barrida se adelantan, o sacan a alguien de su escondite.
@@ -361,7 +353,6 @@ export function RulesView({ game }: { game: GameKey }) {
                       </StudioField>
                     ))}
                   </div>
-                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     Uno es Akainu y los demás, de 1 a 8, suben corriendo a rescatar a Ace. <b className="font-semibold">Tú escoges quién es</b> (la corona, en la mesa) y lo es toda la partida. Akainu avienta puños de magma cuesta abajo: arrastra el dedo para apuntar y al soltar lo tira. Escoge entre puño chico (gasta 1, va rápido y se brinca) y puño gigante (gasta 3, es ancho y no se brinca). Los demás corren y brincan; del gigante se salvan rodeándolo, detrás de un muro o metidos en un cráter. Un muro aguanta un puño y se rompe. En el piso se ve por dónde va a pasar cada puño. Cuando se le acaba el magma se le enfría el brazo, y ahí es cuando conviene subir.
@@ -424,7 +415,6 @@ export function RulesView({ game }: { game: GameKey }) {
                       />
                     ))}
                   </Choice>
-                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     Juegan de 2 a 8 personas en un muelle de Alabasta. Luffy avienta carne al río y la manada de dugongos Kung-Fu corre hacia allá: si te agarran, te van llevando hasta que caes al agua. Hay que meterse en los huecos, y si ya te traen, hacerse a un lado para soltarse. También pueden empujar a otro contra la manada. Los gigantes no dejan pasar.
@@ -777,7 +767,6 @@ export function RulesView({ game }: { game: GameKey }) {
                       />
                     ))}
                   </Choice>
-                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     En la plaza de Alubarna, Ohara chan de Sanji contra Ohara chan de Mr. 2; Ohara chan de Vivi presenta el duelo desde su balcón. Dos botones: Brinca y Patada. En el aire, la patada sale en picada; en el piso, te hace para atrás. <b className="font-semibold">Un solo golpe ya es un punto.</b>
@@ -797,7 +786,7 @@ export function RulesView({ game }: { game: GameKey }) {
                   </div>
                   {start}
                   <p className="text-sm text-st-text">
-                    En la isla de los francotiradores, Ohara chan de Sogeking contra Ohara chan de Van Augur, cada quien en su azotea y en primera persona; Ohara chan de Chopper presenta. Con un pulgar caminan y con el otro apuntan: mantener el botón abre la mira y al soltarlo sale el tiro. Después de cada tiro hay que recargar: por eso sirve asomarse y meterse rápido, para que el otro gaste su tiro. En el celular siempre se juega acostado.
+                    En la isla de los francotiradores, Ohara chan de Sogeking contra Ohara chan de Van Augur, cada quien en su azotea y en primera persona. Con un pulgar caminan y con el otro apuntan: mantener el botón abre la mira y al soltarlo sale el tiro. Después de cada tiro hay que recargar: por eso sirve asomarse y meterse rápido, para que el otro gaste su tiro.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si ya estás tapado cuando llega la bala,</b> no te da. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae se ve el golpe y luego la repetición con la bala.
@@ -874,7 +863,6 @@ export function RulesView({ game }: { game: GameKey }) {
                     ))}
                   </Choice>
                   <p className="text-xs text-st-subtle">Si no lo mueves, va con la dificultad: en Difícil y Extremo avientan; en Fácil y Normal, no.</p>
-                  {lado}
                   {start}
                   <p className="text-sm text-st-text">
                     La final de la Copa Grand Line: los Piratas de Luffy contra los Piratas de Buggy, de 1 contra 1 hasta 4 contra 4. Ohara chan de Koby cuida las dos porterías y Ohara chan de Helmeppo pita. Palanca y tres botones de un toque: con el balón, Pase, Tiro y Burlar; sin el balón, Pídela, Quitar y Pique.
@@ -905,6 +893,16 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                 </>
               )}
+            </div>
+          </StudioCard>
+          <StudioCard>
+            <StudioCardHeader title="¿Cómo se ve?" />
+            <div className="p-4">
+              <Choice label="En el teléfono" columns="grid-cols-1 sm:grid-cols-2">
+                {[false, true].map((on) => (
+                  <Option key={String(on)} active={ladoOf(game, settings.options) === on} title={on ? ladoText(game).name : game === "estampida" ? "Según la pantalla" : "Parado, o como lo traigan"} hint={on ? ladoText(game).hint : ladoText(game).off} onClick={() => void save({ options: { ...settings.options, lados: { ...settings.options.lados, [game]: on } } })} />
+                ))}
+              </Choice>
             </div>
           </StudioCard>
           {hasKamikaze(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}
@@ -968,12 +966,11 @@ type Save = (patch: Partial<ChestSettings>) => Promise<void>;
 /** Si el juego tiene el botón «Sacrificio» y a los cuántos segundos se prende (dueño 2026-12-26). */
 function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: ChestSettings; save: Save }) {
   const { on, sec } = settings.options.kamikaze[game];
-  const [draft, setDraft] = useState(String(sec));
   const max = kamikazeMax(game);
-  const seconds = Math.floor(Number(draft));
-  const good = seconds >= 1 && seconds <= max;
   const set = (patch: Partial<Kamikaze>) => void save({ options: { ...settings.options, kamikaze: { ...settings.options.kamikaze, [game]: { on, sec, ...patch } } } });
-  useLater(good ? String(seconds) : String(sec), String(sec), () => set({ sec: seconds }));
+  const fits = (text: string) => Math.floor(Number(text)) >= 1 && Math.floor(Number(text)) <= max;
+  const { shown: draft, type, flush } = useTyping(String(sec), (text) => set({ sec: Math.floor(Number(text)) }), fits);
+  const good = fits(draft);
   return (
     <StudioCard>
       <StudioCardHeader title="Kamikaze" description="El botón «Sacrificio»: agarras a un rival al azar y explotan juntos. Solo sale con más de 2 en pie." />
@@ -984,7 +981,7 @@ function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: 
         </Choice>
         {on ? (
           <StudioField label="¿A los cuántos segundos se activa?" hint={good ? `Antes sale apagado con su cuenta regresiva.${game === "domino" ? " La partida dura 10 segundos." : ""}` : `Pon un número del 1 al ${max}.`}>
-            <StudioInput type="number" inputMode="numeric" min={1} max={max} value={draft} aria-invalid={!good} className="w-28" onChange={(e) => setDraft(e.target.value)} />
+            <StudioInput type="number" inputMode="numeric" min={1} max={max} value={draft} aria-invalid={!good} className="w-28" onChange={(e) => type(e.target.value)} onBlur={flush} />
           </StudioField>
         ) : null}
       </div>
@@ -1010,11 +1007,10 @@ function MaldadCard({ game, settings, save }: { game: MaldadGame; settings: Ches
 }
 
 function Berries({ game, settings, save }: { game: GameKey; settings: ChestSettings; save: Save }) {
-  const [draft, setDraft] = useState(settings.berries[game]);
+  const { shown: draft, type, flush } = useTyping(settings.berries[game], (next) => void save({ berries: { ...settings.berries, [game]: next } }));
   const table = isTableGame(game);
   const labels = table ? berryLabels(game, draft.length) : game === "tren" ? ["Máximo por partida"] : ["Por cada cofre", "Máximo por partida"];
   const how = isTeamGame(game) ? (game === "corte" ? "Ganan los dos de la pareja." : "Ganan todos los del equipo.") : table ? "Por lugar, no por puntos." : game === "tren" ? "Gana los berries que junte (10 monedas = 1), hasta este máximo." : "Por cada cofre que abra, hasta el máximo.";
-  useLater(draft.join(), settings.berries[game].join(), () => void save({ berries: { ...settings.berries, [game]: draft } }));
   return (
     <StudioCard>
       <StudioCardHeader title="Berries" description={`${how} Llegan a su saldo al terminar. 0 = sin Berries.`} />
@@ -1030,8 +1026,9 @@ function Berries({ game, settings, save }: { game: GameKey; settings: ChestSetti
               value={amount}
               onChange={(e) => {
                 const value = Math.min(MAX_BERRIES, Math.max(0, Math.floor(Number(e.target.value)) || 0));
-                setDraft((prev) => prev.map((n, k) => (k === i ? value : n)));
+                type(draft.map((n, k) => (k === i ? value : n)));
               }}
+              onBlur={flush}
             />
           </label>
         ))}

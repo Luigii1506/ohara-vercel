@@ -10,6 +10,7 @@ import * as R from "./tren-reglas.js";
 import * as W from "./mundo.js";
 import { cargar, AVATAR } from "../motor/avatar.js";
 import { nombre } from "../motor/nombre.js";
+import { acuesta } from "../motor/acostado.js";
 import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -280,7 +281,7 @@ function finish() {
 }
 /** Lo que hace falta para arrancar: la partida del código, la que se va a ver, o una de prueba. */
 const source = OBS ? `/api/live-overlay/chests?token=${encodeURIComponent(OBS)}&play=${encodeURIComponent(WATCH)}` : WATCH ? `/api/admin/juegos?play=${encodeURIComponent(WATCH)}` : null;
-async function opening() { game = DEMO ? { status: "READY", name: "", prize: { name: "Carta de muestra", code: "OP00-000", image: "carta.webp" } } : (await (source ? ask(source) : server("open"))).play; return game; }
+async function opening() { game = DEMO ? { status: "READY", name: "", prize: { name: "Carta de muestra", code: "OP00-000", image: "carta.webp" } } : (await (source ? ask(source) : server("open"))).play; if (!DEMO) acuesta(game.lado === true); return game; }
 /** En vivo: pregunta cada segundo y la partida va creciendo. */
 async function follow() {
   live = true; let started = false; const start = () => { started = true; if (game.prize) card(game.prize.image); play(game); }; menu(); if (game.status === "PLAYING") start();

@@ -1,11 +1,12 @@
 import { randomInt, randomUUID } from "crypto";
+import type { ChestGameSettings } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { createPlay, goodFicha } from "@/lib/chests/fichas";
 import { chestsOnAir } from "@/lib/chests/obs";
 import { gamesOnline } from "@/lib/chests/onair";
 import { payPlays, soloBerries } from "@/lib/chests/pay";
-import { readSala } from "@/lib/chests/plan";
+import { changeSala, fitLevel, readSala } from "@/lib/chests/plan";
 import { cardOf } from "@/lib/chests/prizes";
 import { soloDone } from "@/lib/chests/sala";
 import { applyOptions, canStart, liveOfPlay, optionsOfPlay } from "@/lib/chests/tables";
@@ -14,6 +15,7 @@ import { openGuests } from "@/lib/chests/guests";
 import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
 import { isLiveOnline } from "@/lib/live-stream/types";
 import {
+  GAME_KEYS,
   MAX_CHANCES,
   STREAM_TABLES,
   chestCount,
@@ -23,10 +25,13 @@ import {
   fichaEnds,
   gameOf,
   isChestModel,
+  ladoOf,
   isGameKey,
   isPlayingNow,
   isPrizeLevel,
   normalizeCode,
+  notRules,
+  optionsToSave,
   isTableGame,
   rankPlays,
   BERRIES_V,
@@ -43,6 +48,7 @@ import {
   type PrizeCard,
   type PrizeLevel,
   readOptions,
+  readOwn,
 } from "@/lib/chests/rules";
 
 /**
@@ -60,64 +66,62 @@ const MAX_WAIT_S = 999;
 
 export { ChestError };
 
-export const getChestSettings = async () => {
-  const row = await prisma.chestGameSettings.findUnique({ where: { id: 1 } });
-  return {
-    model: (isChestModel(row?.model) ? row!.model : "nueva") as ChestModel,
-    prizeLevel: (isPrizeLevel(row?.prizeLevel) ? row!.prizeLevel : 2) as PrizeLevel,
-    prizeChances: row?.prizeChances ?? 1,
-    berries: readBerries(row?.berries),
-    options: readOptions(row?.options),
-  };
-};
-export type ChestSettings = Awaited<ReturnType<typeof getChestSettings>>;
+const settingsFrom = (row: ChestGameSettings | null) => ({
+  model: (isChestModel(row?.model) ? row!.model : "nueva") as ChestModel,
+  prizeLevel: (isPrizeLevel(row?.prizeLevel) ? row!.prizeLevel : 2) as PrizeLevel,
+  prizeChances: row?.prizeChances ?? 1,
+  berries: readBerries(row?.berries),
+  options: readOptions(row?.options),
+});
+export type ChestSettings = ReturnType<typeof settingsFrom>;
+export const getChestSettings = async () => settingsFrom(await prisma.chestGameSettings.findUnique({ where: { id: 1 } }));
 
-export async function saveChestSettings(input: Record<string, unknown>) {
-  const current = await getChestSettings();
-  const data = {
-    model: isChestModel(input.model) ? input.model : current.model,
-    prizeLevel: isPrizeLevel(input.prizeLevel) ? input.prizeLevel : current.prizeLevel,
-    prizeChances: Number.isInteger(input.prizeChances) ? Math.min(MAX_CHANCES, Math.max(1, input.prizeChances as number)) : current.prizeChances,
-    berries: { v: BERRIES_V, ...readBerries({ ...current.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}), v: BERRIES_V }) },
-    options: readOptions({
-      dice: { ...current.options.dice, ...((input.options as { dice?: object } | undefined)?.dice ?? {}) },
-      tren: { ...current.options.tren, ...((input.options as { tren?: object } | undefined)?.tren ?? {}) },
-      carta: { ...current.options.carta, ...((input.options as { carta?: object } | undefined)?.carta ?? {}) },
-      saqueo: { ...current.options.saqueo, ...((input.options as { saqueo?: object } | undefined)?.saqueo ?? {}) },
-      mantra: { ...current.options.mantra, ...((input.options as { mantra?: object } | undefined)?.mantra ?? {}) },
-      bombas: { ...current.options.bombas, ...((input.options as { bombas?: object } | undefined)?.bombas ?? {}) },
-      puente: { ...current.options.puente, ...((input.options as { puente?: object } | undefined)?.puente ?? {}) },
-      kaido: { ...current.options.kaido, ...((input.options as { kaido?: object } | undefined)?.kaido ?? {}) },
-      mueca: { ...current.options.mueca, ...((input.options as { mueca?: object } | undefined)?.mueca ?? {}) },
-      estampida: { ...current.options.estampida, ...((input.options as { estampida?: object } | undefined)?.estampida ?? {}) },
-      bandera: { ...current.options.bandera, ...((input.options as { bandera?: object } | undefined)?.bandera ?? {}) },
-      buggy: { ...current.options.buggy, ...((input.options as { buggy?: object } | undefined)?.buggy ?? {}) },
-      jaula: { ...current.options.jaula, ...((input.options as { jaula?: object } | undefined)?.jaula ?? {}) },
-      sumo: { ...current.options.sumo, ...((input.options as { sumo?: object } | undefined)?.sumo ?? {}) },
-      pica: { ...current.options.pica, ...((input.options as { pica?: object } | undefined)?.pica ?? {}) },
-      bigmom: { ...current.options.bigmom, ...((input.options as { bigmom?: object } | undefined)?.bigmom ?? {}) },
-      hielo: { ...current.options.hielo, ...((input.options as { hielo?: object } | undefined)?.hielo ?? {}) },
-      impel: { ...current.options.impel, ...((input.options as { impel?: object } | undefined)?.impel ?? {}) },
-      katakuri: { ...current.options.katakuri, ...((input.options as { katakuri?: object } | undefined)?.katakuri ?? {}) },
-      dressrosa: { ...current.options.dressrosa, ...((input.options as { dressrosa?: object } | undefined)?.dressrosa ?? {}) },
-      kizaru: { ...current.options.kizaru, ...((input.options as { kizaru?: object } | undefined)?.kizaru ?? {}) },
-      banaro: { ...current.options.banaro, ...((input.options as { banaro?: object } | undefined)?.banaro ?? {}) },
-      coliseo: { ...current.options.coliseo, ...((input.options as { coliseo?: object } | undefined)?.coliseo ?? {}) },
-      espadas: { ...current.options.espadas, ...((input.options as { espadas?: object } | undefined)?.espadas ?? {}) },
-      devuelvela: { ...current.options.devuelvela, ...((input.options as { devuelvela?: object } | undefined)?.devuelvela ?? {}) },
-      manotas: { ...current.options.manotas, ...((input.options as { manotas?: object } | undefined)?.manotas ?? {}) },
-      boxeo: { ...current.options.boxeo, ...((input.options as { boxeo?: object } | undefined)?.boxeo ?? {}) },
-      patadas: { ...current.options.patadas, ...((input.options as { patadas?: object } | undefined)?.patadas ?? {}) },
-      sogeking: { ...current.options.sogeking, ...((input.options as { sogeking?: object } | undefined)?.sogeking ?? {}) },
-      futbol: { ...current.options.futbol, ...((input.options as { futbol?: object } | undefined)?.futbol ?? {}) },
-      levels: { ...current.options.levels, ...((input.options as { levels?: object } | undefined)?.levels ?? {}) },
-      kamikaze: { ...current.options.kamikaze, ...((input.options as { kamikaze?: object } | undefined)?.kamikaze ?? {}) },
-      maldad: { ...current.options.maldad, ...((input.options as { maldad?: object } | undefined)?.maldad ?? {}) },
-    }),
-  };
-  await prisma.chestGameSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
-  if (input.options) await applyOptions(data.options);
-  return getChestSettings();
+/** Todo lo de un juego en las reglas: sirve para saber a cuáles se les movió algo. */
+const ofGame = ({ berries, options: o }: ChestSettings, game: GameKey) =>
+  JSON.stringify([o.levels[game], o[game as "dice"], o.kamikaze[game as "dice"], o.maldad[game as "kaido"], o.autos[game], o.lados[game], berries[game]]);
+
+/**
+ * Guarda las reglas de siempre, un cambio a la vez: dos admins al mismo tiempo no se borran lo suyo. Las mesas del live de ese juego se quedan sin reglas propias, también
+ * la que se está llenando: así lo que se ve es lo guardado. Las salas privadas no se tocan. `game` = aunque nada haya cambiado.
+ */
+async function changeSettings(change: (now: ChestSettings) => ChestSettings, game?: GameKey) {
+  let saved!: ChestSettings;
+  await changeSala(async (sala, tx) => {
+    const now = settingsFrom(await tx.chestGameSettings.findUnique({ where: { id: 1 } }));
+    const next = (saved = change(now));
+    await tx.chestGameSettings.update({ where: { id: 1 }, data: { ...next, berries: { v: BERRIES_V, ...next.berries } } });
+    const moved = GAME_KEYS.filter((key) => key === game || ofGame(now, key) !== ofGame(next, key));
+    const waiting = await tx.gameTable.findMany({ where: { ...STREAM_TABLES, status: "WAITING", game: { in: moved } } });
+    for (const table of waiting) {
+      const key = gameOf(table.game);
+      // En un juego de una persona, [] = lo de siempre (`soloBerries`).
+      await tx.gameTable.update({ where: { id: table.id }, data: { level: null, own: notRules(key, readOwn(key, table.own)), berries: table.free || !isTableGame(key) ? [] : next.berries[key] } });
+    }
+    return { ...sala, mesas: sala.mesas.map((m) => (moved.includes(m.game) ? { ...m, level: null, own: notRules(m.game, m.own) } : m)) };
+  });
+  await applyOptions(saved.options);
+  return saved;
+}
+
+/** Studio → Juegos → Reglas. Solo cambia lo que trae `input`. */
+export const saveChestSettings = (input: Record<string, unknown>) =>
+  changeSettings((now) => {
+    const put = (input.options && typeof input.options === "object" ? input.options : {}) as Record<string, object | undefined>;
+    return {
+      model: isChestModel(input.model) ? input.model : now.model,
+      prizeLevel: isPrizeLevel(input.prizeLevel) ? input.prizeLevel : now.prizeLevel,
+      prizeChances: Number.isInteger(input.prizeChances) ? Math.min(MAX_CHANCES, Math.max(1, input.prizeChances as number)) : now.prizeChances,
+      berries: readBerries({ ...now.berries, ...(input.berries && typeof input.berries === "object" ? input.berries : {}), v: BERRIES_V }),
+      options: readOptions(Object.fromEntries(Object.entries(now.options).map(([key, value]) => [key, { ...value, ...put[key] }]))),
+    };
+  });
+
+/** Lo que se cambió desde una mesa o un juego rápido: queda para siempre y para todos los admins (dueño 2026-12-31). `own` = solo lo que se movió. */
+export async function saveRules(rawGame: unknown, rawLevel: unknown, rawOwn: unknown) {
+  if (!isGameKey(rawGame)) throw new ChestError("Elige el juego.");
+  const game = rawGame;
+  const own = readOwn(game, rawOwn);
+  await changeSettings((now) => ({ ...now, berries: own.berries ? { ...now.berries, [game]: own.berries } : now.berries, options: optionsToSave(game, now.options, fitLevel(game, rawLevel), own) }), game);
 }
 
 // ─── La persona ───────────────────────────────────────────────────────────
@@ -210,11 +214,12 @@ export async function openPlay(rawCode: unknown) {
   const [play, settings] = await Promise.all([playByCode(rawCode), getChestSettings()]);
   if (!play) return null;
   // Antes de empezar se enseña la dificultad que tendrá; ya empezada, la suya.
-  const level = play.status === "READY" ? (await optionsOfPlay(play)).levels.cofres : chestSetupOf(play).level;
+  const options = await optionsOfPlay(play);
+  const level = play.status === "READY" ? options.levels.cofres : chestSetupOf(play).level;
   // Para decirle al final cuántos Berries le dio: [por cofre, máximo]; null = esta partida no da.
   const list = givesBerries(play.source) ? await soloBerries(play, "cofres") : [];
   const berries = berriesFor("cofres", list, { place: null, keys: 1 }) ? list : null;
-  return { name: play.name, status: play.status, log: fullLog(play), model: settings.model, level, count: chestCount(level), berries, paid: play.berries };
+  return { name: play.name, status: play.status, log: fullLog(play), model: settings.model, level, count: chestCount(level), berries, paid: play.berries, lado: ladoOf("cofres", options) };
 }
 
 /** «Jugar»: desde aquí el código está usado (se puede seguir la partida, no empezar otra). */

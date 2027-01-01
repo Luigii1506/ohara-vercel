@@ -3,6 +3,8 @@
 //   aviso("sin-internet" | "movido" | "ocupado" | "libre" | "viejo" | "sin-lugar" | "no-existe" | null)
 //   sala.camara(llave) = quien solo mira (OBS) ve lo mismo que la persona que escogió el dueño (motor/sigue.js); null = lo de siempre
 //   sala.jugada(datos) · sala.ahora() = la hora de la sala: todos los teléfonos ven lo mismo a la vez
+import { acuesta } from "./acostado.js";
+
 // Qué teléfono es: un lugar está abierto en UNO a la vez. Salirse y volver, también desde otro navegador, siempre deja entrar (dueño
 // 2026-12-26): basta que en el de antes ya no esté abierto.
 const SUELTO = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join(""); // navegador que no guarda nada
@@ -68,7 +70,7 @@ export async function entrar(token, { estado, aviso, ligero }) {
       if (m.t === "v") return ligero?.(m.d);
       if (m.t !== "s") return;
       if (lugar && m.me < 0) { over = true; mine.close(); return aviso(prueba ? "viejo" : "sin-lugar"); } // ese lugar ya tiene otra llave
-      if (best === Infinity) offset = m.now - now; seen = true; const antes = duerme; duerme = Boolean(m.duerme && (m.pausedAt || !["starting", "playing"].includes(m.status))); if (antes && !duerme) afina(); estado(sinHost(m)); // mientras no se juega, la sala duerme: solo le dice «sigo aquí»
+      if (best === Infinity) offset = m.now - now; seen = true; const antes = duerme; duerme = Boolean(m.duerme && (m.pausedAt || !["starting", "playing"].includes(m.status))); if (antes && !duerme) afina(); acuesta(m.lado === true); estado(sinHost(m)); // mientras no se juega, la sala duerme: solo le dice «sigo aquí»
       if (m.status === "cancelled" && lugar && !prueba) setTimeout(regresa, 4000); // si la vuelve a llamar, ahí entra solo
     };
     mine.onclose = (e) => {

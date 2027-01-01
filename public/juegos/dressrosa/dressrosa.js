@@ -10,7 +10,6 @@ import { calm, crearEscena } from "../motor/escena.js";
 import { AVATAR, COLORES, cargar } from "../motor/avatar.js";
 import { TRAJES } from "../motor/ropa.js";
 import { crearMira } from "../motor/mira.js";
-import { acuesta } from "../motor/acostado.js";
 import { avisos, entrar } from "../motor/sala.js";
 import { crearSigue } from "../motor/sigue.js";
 import { botonera } from "../motor/botonera.js";
@@ -30,7 +29,6 @@ if (EN) { document.documentElement.lang = "en"; for (const e of document.querySe
 const tell = (juego) => OBS && parent.postMessage({ juego }, location.origin), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const PI = Math.PI, TAU = PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, corre = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * k; }, dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.4, a.z - b.z), ms = () => performance.now();
 const OJOS = 1.62, DEMORA = 150, MANDA = 90, CONFETI = ["#ffc53a", "#fff6e2", "#6fd3cb", "#ff9c6a"];
-if (!OBS && !HASH.has("parado")) acuesta(true, T);
 
 // ---------- Escena y controles ----------
 const canvas = $("c"), stage = crearEscena(canvas), { scene, camera, renderer } = stage; camera.near = 0.07; scene.add(camera);
@@ -178,6 +176,7 @@ function enMira(max, holgura = 0.16, gente = false) {
 const cam = { d: 4.4, lado: 0.8 }; let latido = 0, tarde = {};
 /** La cámara de atrás, sobre el hombro: se acerca si hay pared. La usan quien se esconde y quien solo mira. */
 function atras(p, giro, alza, { alto, quiere, hombro }, dt, C) {
+  if (camera.aspect < 1 && !OBS) { hombro *= 0.86; quiere *= 1.42; alto += 0.3; } // parado: más lejos y más alto, para verte completo sin taparte la mira
   const s = Math.sin(giro), c = Math.cos(giro), dx = s * Math.cos(alza), dy = -Math.sin(alza) + 0.1, dz = c * Math.cos(alza), l = Math.hypot(dx, dy, dz), libre = (q) => { let m = quiere; for (const [a, b] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.2], [0, -0.2]]) m = Math.min(m, rayo(q.x + c * a, q.y + b, q.z - s * a, dx / l, dy / l, dz / l, quiere + 0.3) - 0.25); return Math.max(0.12, m); };
   const centro = { x: p.x, y: p.y + alto, z: p.z }, lado = Math.max(0, Math.min(hombro, rayo(p.x, p.y + alto, p.z, c, 0, -s, 1.5) - 0.35)) * (libre({ x: p.x + c * C.lado, y: centro.y, z: p.z - s * C.lado }) < 1.1 && libre(centro) > 1.3 ? 0 : 1); C.lado += (lado - C.lado) * (lado < C.lado ? 1 : Math.min(1, dt * 6)); const o = { x: p.x + c * C.lado, y: p.y + alto, z: p.z - s * C.lado }, hay = libre(o); C.d += (Math.min(quiere, hay) - C.d) * (hay < C.d ? 1 : Math.min(1, dt * 5)); C.vista = (C.vista ?? o.y) + (o.y - (C.vista ?? o.y)) * Math.min(1, dt * 14);
   camera.position.set(o.x + (dx / l) * C.d, C.vista + (dy / l) * C.d, o.z + (dz / l) * C.d); camera.lookAt(o.x - dx * 3, C.vista + Math.sin(alza) * 3 + 0.35, o.z - dz * 3); fov(58);
@@ -287,7 +286,7 @@ function podio() {
   if (OBS) setTimeout(() => tell("done"), 11000); if (HASH.has("bucle")) setTimeout(() => location.reload(), 9000);
 }
 function pintaPodio(dt) {
-  for (const a of asientos) a.gente.root.visible = a.juguete.root.visible = false; for (const g of sugars) g.root.visible = false; const ancho = camera.aspect >= 1, s = []; for (const a of podioA) { a.g.root.visible = true; a.g.root.position.set(a.x, a.y, a.z); a.g.root.rotation.y = -PI / 2; a.g.update(dt); s.push({ x: a.x, y: a.y, z: a.z }); } camera.position.set(FUENTE.x - 4.6 - (ancho ? 6.6 : 8.6), 2.5, 0.5); camera.lookAt(FUENTE.x - 4.6, 1.35, 0.5); camera.fov = ancho ? 46 : 52; const r = $("panel").getBoundingClientRect(), W = mira.W, H = mira.H; if (!$("panel").hidden) camera.setViewOffset(W, H, ancho ? r.width / 2 : 0, ancho ? 0 : r.height / 2, W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); tags.forEach((g, i) => { const a = podioA.find((q) => q.i === i), p = a && project(a.x, a.y - (a.k === 1 || a.k === 2 ? 0.72 : 0.05), a.z); if (!p) return (g.hidden = true); const q = enPodio(g, p[0], p[1]); if (q) g.style.setProperty("--at", `translate(${q[0]}px,${q[1]}px) translateX(-50%)`); }); return s;
+  for (const a of asientos) a.gente.root.visible = a.juguete.root.visible = false; for (const g of sugars) g.root.visible = false; const ancho = camera.aspect >= 1, s = []; for (const a of podioA) { a.g.root.visible = true; a.g.root.position.set(a.x, a.y, a.z); a.g.root.rotation.y = -PI / 2; a.g.update(dt); s.push({ x: a.x, y: a.y, z: a.z }); } camera.position.set(FUENTE.x - 4.6 - (ancho ? 6.6 : clamp(5.9 / camera.aspect, 8.6, 13.5)), 2.5, 0.5); camera.lookAt(FUENTE.x - 4.6, 1.35, 0.5); camera.fov = ancho ? 46 : 52; const r = $("panel").getBoundingClientRect(), W = mira.W, H = mira.H; if (!$("panel").hidden) camera.setViewOffset(W, H, ancho ? r.width / 2 : 0, ancho ? 0 : r.height / 2, W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); tags.forEach((g, i) => { const a = podioA.find((q) => q.i === i), p = a && project(a.x, a.y - (a.k === 1 || a.k === 2 ? 0.72 : 0.05), a.z); if (!p) return (g.hidden = true); const q = enPodio(g, p[0], p[1]); if (q) g.style.setProperty("--at", `translate(${q[0]}px,${q[1]}px) translateX(-50%)`); }); return s;
 }
 
 // ---------- Cada cuadro ----------

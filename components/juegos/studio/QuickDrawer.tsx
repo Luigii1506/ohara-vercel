@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Crown, Gamepad2, Megaphone, Plus, X, Zap } from "lucide-react";
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
-import { MesaRules, PrizeField, PrizeView, type Prize, type Rules } from "@/components/juegos/studio/MesaRules";
+import { MesaRules, PrizeField, PrizeView, type Prize } from "@/components/juegos/studio/MesaRules";
 import { GamePick, Group, HOST_HINT, SizePick, Switch, kindLabel } from "@/components/juegos/studio/parts";
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
 import { errorText } from "@/components/juegos/studio/shared";
 import { rulesLine } from "@/components/juegos/studio/spots";
+import { useRules } from "@/components/juegos/studio/useRules";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { ask, phoneKey } from "@/components/juegos/useSala";
 import { Avatar } from "@/components/live-stream/ui";
@@ -20,10 +21,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * Juego rápido (dueño 2026-12-27: «una persona de la mesa 4 ya se quiere ir y me pidió gastar su ficha en un juego de 1»): sale antes que las mesas y no
- * mueve a nadie. Primero el juego; luego, a un lado quién juega —él mismo también si quiere (2026-12-29)— y al otro TODAS las opciones de ese juego.
+ * mueve a nadie. Primero el juego; luego, a un lado quién juega —él mismo también si quiere (2026-12-29)— y al otro TODAS las opciones de ese juego, que
+ * quedan guardadas aunque al final no se juegue (`useRules`).
  */
 type View = "game" | "setup" | "prize";
-const FRESH: Rules = { level: null, own: {} };
 /** En celular las reglas van debajo de la gente: con una fila larga no se verían. */
 const FEW = 6;
 
@@ -31,7 +32,7 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
   const { board, busy, act, error, setError } = sala;
   const [view, setView] = useState<View>("game");
   const [game, setGame] = useState<GameKey>("cofres");
-  const [rules, setRules] = useState<Rules>(FRESH);
+  const { shown: rules, put: putRules, saved: rulesSaved } = useRules(sala, game);
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [how, setHow] = useState<"pick" | "fast">("pick");
   const [size, setSize] = useState(1);
@@ -51,7 +52,6 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
     if (!open) return;
     setError(null);
     setView("game");
-    setRules(FRESH);
     setPrizes([]);
     setQuery("");
     setEveryone(false);
@@ -93,7 +93,6 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
 
   const choose = (next: GameKey) => {
     const top = sizesOf(next).at(-1)!;
-    if (next !== game) setRules(FRESH);
     setGame(next);
     setSize(top);
     setPicked((now) => now.slice(0, top - (play ? 1 : 0)));
@@ -115,8 +114,9 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
   const go = async () => {
     setSaving(true);
     try {
+      if (!(await rulesSaved())) return;
       const ids = pick ? await Promise.all(chosen.map((p) => p.customerId ?? ensurePerson({ key: p.key, customerId: null, name: p.name }))) : [];
-      const done = await act({ op: "quick", game, ...rules, free: !spend, prizes: alone ? [] : prizes.map((p) => p.id), ...(me ? { me, corro: against, key: phoneKey() } : {}), ...(pick ? { people: ids } : { size }), ...(others.length ? { boss: others.map((key) => ids[chosen.findIndex((p) => p.key === key)]) } : {}) });
+      const done = await act({ op: "quick", game, free: !spend, prizes: alone ? [] : prizes.map((p) => p.id), ...(me ? { me, corro: against, key: phoneKey() } : {}), ...(pick ? { people: ids } : { size }), ...(others.length ? { boss: others.map((key) => ids[chosen.findIndex((p) => p.key === key)]) } : {}) });
       if (done) onClose();
     } catch (e) {
       setError(errorText(e));
@@ -176,7 +176,7 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
               <span className="truncate font-medium text-st-ink">{names.length ? sentence(names) : "Todavía nadie"}</span>
               <span className="truncate text-st-subtle">{board ? [rulesLine({ game, ...rules }, board.rules), alone ? "sin gastar ficha" : spend ? "gasta ficha" : "regalo", prizes.length && !alone ? (prizes.length === 1 ? "con premio" : `${prizes.length} premios`) : ""].filter(Boolean).join(" · ") : ""}</span>
             </span>
-            <StudioButton variant="primary" size="lg" className="h-12 w-full text-base md:w-64" disabled={busy || saving || wait !== null} onClick={() => void go()}>
+            <StudioButton variant="primary" size="lg" className="h-12 w-full text-base md:w-64" disabled={saving || wait !== null} onClick={() => void go()}>
               {wait ? null : pick ? <Zap className="h-5 w-5" /> : <Megaphone className="h-5 w-5" />}
               {wait ?? (pick ? "Preparar juego" : "Ofrecerlo en el stream")}
             </StudioButton>
@@ -258,8 +258,7 @@ export function QuickDrawer({ open, who, sala, onClose }: { open: boolean; /** Y
               rules={board.rules}
               free={!spend || alone}
               extra
-              instant
-              onChange={(patch) => setRules((now) => ({ ...now, ...patch }))}
+              onChange={putRules}
               lead={alone ? null : <Switch label="Gasta su ficha" hint={!spend ? "Es un regalo: no gastan ficha y no da Berries." : pick ? "Ganan Berries. A quien no tenga ficha, le das 1." : "Ganan Berries. Solo entra quien tenga ficha."} checked={spend} onChange={setSpend} />}
             >
               {alone ? null : <PrizeField game={game} prizes={prizes} busy={busy} onAdd={() => setView("prize")} onDrop={(id) => setPrizes((now) => now.filter((p) => p.id !== id))} />}

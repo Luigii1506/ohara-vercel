@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Pin, Plus, Shuffle, X } from "lucide-react";
 import { ensurePerson } from "@/components/customers/useFindPeople";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
-import { MesaRules, PrizeField, PrizeView, type Rules } from "@/components/juegos/studio/MesaRules";
+import { MesaRules, PrizeField, PrizeView } from "@/components/juegos/studio/MesaRules";
 import { BossMark, GamePick, Group, HOST_HINT, SizePick, WayIcon } from "@/components/juegos/studio/parts";
 import { PersonOption, nobody, usePeople, type Pick } from "@/components/juegos/studio/people";
 import { NoticeBar } from "@/components/juegos/studio/NoticeBar";
 import { errorText } from "@/components/juegos/studio/shared";
+import { useRules } from "@/components/juegos/studio/useRules";
 import { canSwap, findSpot, gameName, keyOf, moves, roomIn, seatName, spotName, spotsOf, waysIn, type Spot, type SpotKey, type SpotPerson } from "@/components/juegos/studio/spots";
 import type { SalaState } from "@/components/juegos/studio/useSalaBoard";
 import { Avatar } from "@/components/live-stream/ui";
@@ -48,7 +49,7 @@ export function MesaDrawer({ target, sala, onTarget, onPerson, onClose }: { targ
     if (made) onTarget({ key: keyOf(made) });
     else if (after) onClose();
   };
-  const change = (patch: Partial<Draft> & { game?: GameKey }) => act({ op: "mesa_set", ref: spot!.ref, ...patch });
+  const change = (patch: { size?: number; game?: GameKey }) => act({ op: "mesa_set", ref: spot!.ref, ...patch });
   const drop = async () => {
     if (spot && (await moves(sala).drop(spot))) onClose();
   };
@@ -99,7 +100,7 @@ export function MesaDrawer({ target, sala, onTarget, onPerson, onClose }: { targ
         <>
           <Seats spot={spot} sala={sala} onAdd={() => setView("people")} onPerson={onPerson} />
           <div className="h-px shrink-0 bg-st-border-soft" />
-          <HowItPlays key={`${spot.ref}-${spot.game}`} spot={spot} rules={board.rules} busy={busy} onGame={() => setView("game")} onPrize={() => setView("prize")} onDropPrize={(prizeId) => void act({ op: "mesa_prize", ref: spot.ref, prizeId, add: false })} change={change} />
+          <HowItPlays key={`${spot.ref}-${spot.game}`} spot={spot} sala={sala} rules={board.rules} busy={busy} onGame={() => setView("game")} onPrize={() => setView("prize")} onDropPrize={(prizeId) => void act({ op: "mesa_prize", ref: spot.ref, prizeId, add: false })} change={change} />
         </>
       )}
     </DrawerFrame>
@@ -231,17 +232,16 @@ function PeopleView({ spot, spots, sala }: { spot: Spot; spots: Spot[]; sala: Sa
   );
 }
 
-type Draft = Rules & { size: number };
-
-/** El juego y cómo se juega SOLO en esta mesa. Empieza con las reglas de siempre. */
-function HowItPlays({ spot, rules, busy, onGame, onPrize, onDropPrize, change }: { spot: Spot; rules: SalaBoard["rules"]; busy: boolean; onGame: () => void; onPrize: () => void; onDropPrize: (id: number) => void; change: (patch: Partial<Draft>) => Promise<unknown> }) {
+/** El juego, para cuántos es y sus reglas, que son las mismas en todas las mesas de ese juego. */
+function HowItPlays({ spot, sala, rules, busy, onGame, onPrize, onDropPrize, change }: { spot: Spot; sala: SalaState; rules: SalaBoard["rules"]; busy: boolean; onGame: () => void; onPrize: () => void; onDropPrize: (id: number) => void; change: (patch: { size: number }) => Promise<unknown> }) {
   // Lo que se acaba de tocar se ve al instante, aunque el servidor no haya contestado.
-  const [draft, setDraft] = useState<Partial<Draft>>({});
+  const [draft, setDraft] = useState<number | null>(null);
   const { game } = spot;
-  const [size, level, own] = [draft.size ?? spot.size, draft.level !== undefined ? draft.level : spot.level, draft.own ?? spot.own];
-  const put = (patch: Partial<Draft>) => {
-    setDraft((now) => ({ ...now, ...patch }));
-    void change(patch).then(() => setDraft((now) => (Object.entries(patch).every(([k, v]) => now[k as keyof Draft] === v) ? {} : now)));
+  const size = draft ?? spot.size;
+  const { shown, put } = useRules(sala, game, spot);
+  const resize = (next: number) => {
+    setDraft(next);
+    void change({ size: next }).then(() => setDraft((now) => (now === next ? null : now)));
   };
   return (
     <>
@@ -257,8 +257,8 @@ function HowItPlays({ spot, rules, busy, onGame, onPrize, onDropPrize, change }:
           )}
         </div>
       </Group>
-      <SizePick game={game} options={optionsOfMesa(game, rules.options, level, own)} value={size} onChange={(next) => put({ size: next })} />
-      <MesaRules game={game} size={size} level={level} own={own} rules={rules} free={spot.free} disabled={busy} onChange={put}>
+      <SizePick game={game} options={optionsOfMesa(game, rules.options, shown.level, shown.own)} value={size} onChange={resize} />
+      <MesaRules game={game} size={size} {...shown} rules={rules} free={spot.free} onChange={put}>
         {/* Si es de una persona y la juega el dueño, no hay a quién darle premio. */}
         {!spot.prizes.length && !isTableGame(game) && spot.people.some((p) => p.host) ? null : <PrizeField game={game} prizes={spot.prizes} busy={busy} onAdd={onPrize} onDrop={onDropPrize} />}
       </MesaRules>

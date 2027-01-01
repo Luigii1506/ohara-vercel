@@ -177,3 +177,5 @@ export function crearMundo(stage) {
     /** El público se emociona (0–1). */
     grita(k) { animo = Math.max(animo, k); }, calor(k) { uK.value = k; }, limpia() { for (const s of sprites) s.visible = false; ponMano(0, 1, 0); barrido.visible = false; } };
 }
+// El mismo Enies Lobby de «La cuerda de Enies Lobby» (../jala/mundo.js)
+export { bolita, caja, cil, CUMULOS, DIBUJOS, escudo, FIN, junta, lienzo, many, PUERTAS, RUIDO, TORRE };

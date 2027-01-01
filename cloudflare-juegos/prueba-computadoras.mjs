@@ -1,9 +1,9 @@
 // Las computadoras juegan partidas completas, sin sala ni internet y con el reloj acelerado: node prueba-computadoras.mjs [juego] [partidas]
 // Revisa que cada juego empiece, termine y dé lugares, con todas las cantidades de gente y dificultades, y que sus jugadas valgan.
 import { conSacrificio } from "../public/juegos/motor/sacrificio-reglas.js";
-const JUEGOS = ["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "mantra", "puente", "kaido", "caceria", "saqueo", "foto", "hancock", "nieve", "mueca", "colores", "castillo", "banquete", "pajaros", "bandera", "buggy", "jaula", "sumo", "pica", "hielo", "impel", "plaga", "crocodile", "estampida", "libro", "coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "imu", "kizaru", "banaro", "dressrosa"];
+const JUEGOS = ["dice", "domino", "lluvia", "haki", "cuerda", "carta", "bombas", "mantra", "puente", "kaido", "caceria", "saqueo", "foto", "hancock", "nieve", "mueca", "colores", "castillo", "banquete", "pajaros", "bandera", "buggy", "jaula", "sumo", "pica", "hielo", "impel", "plaga", "crocodile", "estampida", "libro", "coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "jala", "imu", "kizaru", "banaro", "dressrosa"];
 /** Los que van sin sacrificio, igual que en src/index.ts. */
-const SIN = ["coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "hancock", "nieve", "mueca", "imu", "kizaru", "banaro", "dressrosa"];
+const SIN = ["coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas", "sogeking", "corte", "futbol", "jala", "hancock", "nieve", "mueca", "imu", "kizaru", "banaro", "dressrosa"];
 const [solo, veces = 1] = process.argv.slice(2), PASO = 16, LOTE = Array.from({ length: 9 }, (_, i) => ({ ok: i % 4, n: ["a", "b", "c", "d"], k: Array(6).fill("k"), llaves: Array(6).fill("k") }));
 let mal = 0;
 for (const juego of solo && solo !== "todos" ? [solo] : JUEGOS) {

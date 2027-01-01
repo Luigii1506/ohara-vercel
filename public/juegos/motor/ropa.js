@@ -421,6 +421,26 @@ export const PIEZAS = [
       path([[-0.1, -0.76], [0.1, -0.76], [0.06, -0.9], [0, -0.99], [-0.06, -0.9]]); g.closePath(); g.fillStyle = ink; g.fill(); for (const s of [-1, 1]) { path([[s * 0.1, -0.78], [s * 0.22, -0.7]]); g.lineWidth = 6; g.stroke(); }
     },
   },
+  // El CP9 (La cuerda de Enies Lobby): Kaku, Jabra y Kalifa
+  { id: "kaku_pelo", ranura: "pelo", es: "Pelo naranja corto", en: "Short orange hair", tipo: "codigo", hueso: "head" },
+  { id: "kaku_gorra", ranura: "cabeza", es: "Gorra negra de Kaku", en: "Kaku's black cap", tipo: "codigo", hueso: "head" },
+  { id: "kaku_nariz", ranura: "nariz", es: "Nariz cuadrada", en: "Square nose", tipo: "codigo", hueso: "head" },
+  { id: "kaku_cuello", ranura: "cuello", es: "Cuello alto con cierre", en: "Zip-up collar", tipo: "codigo", hueso: "chest" },
+  P("kaku_chamarra", "torso", "Chamarra negra", "Black jacket", { malla: "garp_traje", tono: "#57506a" }),
+  { id: "jabra_pelo", ranura: "pelo", es: "Trenza negra hasta las rodillas", en: "Knee-length black braid", tipo: "codigo", partes: [{ id: "jabra_pelo", hueso: "head" }, { id: "jabra_trenza", hueso: "chest" }] },
+  { id: "jabra_bigote", ranura: "nariz", es: "Bigote largo y delgado", en: "Long thin moustache", tipo: "codigo", hueso: "head" },
+  P("jabra_saco", "abrigo", "Saco vino", "Wine coat", { malla: "garp_capa", tono: "#b8455f" }),
+  {
+    id: "jabra_cara", ranura: "cara", es: "Mirada de lobo", en: "Wolf's glare", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round"; const susto = cara === "ouch" || cara === "cry"; g.strokeStyle = ink; g.lineWidth = 11;
+      for (const s of [-1, 1]) { path(susto ? [[s * 0.2, 0.52], [s * 0.44, 0.48], [s * 0.66, 0.36]] : [[s * 0.17, 0.3], [s * 0.4, 0.44], [s * 0.7, 0.58]]); g.stroke(); } path([[0.3, 0.72], [0.4, 0.3], [0.44, -0.12]]); g.strokeStyle = "#b5564a"; g.lineWidth = 7; g.stroke(); // la cicatriz del ojo
+    },
+  },
+  { id: "kalifa_pelo", ranura: "pelo", es: "Pelo rubio largo", en: "Long blonde hair", tipo: "codigo", partes: [{ id: "kalifa_pelo", hueso: "head" }, { id: "kalifa_melena", hueso: "chest" }] },
+  { id: "kalifa_lentes", ranura: "nariz", es: "Lentes de secretaria", en: "Secretary glasses", tipo: "codigo", hueso: "head" },
+  { id: "kalifa_vestido", ranura: "abrigo", es: "Vestido negro", en: "Black dress", tipo: "codigo", hueso: "chest" },
+  { id: "kalifa_falda", ranura: "piernas", es: "Falda negra", en: "Black skirt", tipo: "codigo", hueso: "spine" },
   // Spandam
   { id: "pelo_spandam", ranura: "pelo", es: "Pelo lila despeinado", en: "Messy lilac hair", tipo: "codigo", hueso: "head" },
   { id: "spandam_mascara", ranura: "nariz", es: "Máscara de cuero", en: "Leather face brace", tipo: "codigo", hueso: "head" },
@@ -789,6 +809,9 @@ export const TRAJES = {
   crocodile: { es: "Crocodile", en: "Crocodile", ropa: ["pelo_croc", "croc_cara", "croc_puro", "croc_arete", "croc_chaleco", "croc_abrigo", "croc_piel", "croc_garfio", "garp_cinturon", "croc_pantalon", "zapatos_cafes"] },
   franky: { es: "Franky", en: "Franky", ropa: ["pelo_franky", "franky_lentes", "franky_nariz", "franky_cara", "franky_cadena", "luffy_chaleco", "franky_brazos", "franky_short", "luffy_sandalias"] },
   lucci: { es: "Rob Lucci", en: "Rob Lucci", ropa: ["pelo_lucci", "lucci_sombrero", "lucci_cara", "garp_traje", "lucci_saco", "lucci_corbata", "lucci_hattori", "lucci_pantalon", "botas_negras"] },
+  kaku: { es: "Kaku", en: "Kaku", ropa: ["kaku_pelo", "kaku_gorra", "kaku_nariz", "kaku_chamarra", "kaku_cuello", "garp_cinturon", "lucci_pantalon", "botas_negras"] },
+  jabra: { es: "Jabra", en: "Jabra", ropa: ["jabra_pelo", "jabra_cara", "jabra_bigote", "jabra_saco", "faja_roja", "lucci_pantalon", "botas_negras"] },
+  kalifa: { es: "Kalifa", en: "Kalifa", ropa: ["kalifa_pelo", "kalifa_lentes", "vivi_aretes", "kalifa_vestido", "kalifa_falda", "botas_negras"] },
   spandam: { es: "Spandam", en: "Spandam", ropa: ["pelo_spandam", "spandam_mascara", "garp_traje", "spandam_saco", "garp_cinturon", "spandam_pantalon", "botas_negras"] },
   discipulo: { es: "Discípulo de los dugongos", en: "Kung Fu Dugong disciple", ropa: ["pelo_discipulo", "discipulo_cinta", "samurai_haori", "discipulo_faja", "discipulo_pantalon", "luffy_sandalias"] },
   novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },

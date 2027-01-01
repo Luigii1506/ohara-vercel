@@ -580,6 +580,40 @@ export const CODIGO = {
     pon(at(junta([-1, 1].map((s) => mechon([s * 0.13, 0.2, 0.06], [s * 0.21, 0.08, -0.08], [s * 0.12, -0.02, -0.27], 0.11, 0.4)))), "#dfe5f0", 0.016); pon(at(new THREE.ConeGeometry(0.034, 0.1, 10).rotateX(Math.PI / 2).translate(0, 0.335, 0.22)), "#ffb23a", 0.012);
     pon(at(junta([-1, 1].map((s) => new THREE.SphereGeometry(0.024, 10, 8).translate(s * 0.066, 0.385, 0.172)))), "#17121c", 0); pon(at(junta([new THREE.OctahedronGeometry(0.036).translate(0, 0.235, 0.17), new THREE.ConeGeometry(0.045, 0.14, 4).rotateX(Math.PI).scale(1, 1, 0.5).translate(0, 0.15, 0.2).toNonIndexed()])), "jugador", 0.01);
   },
+  // ---------- El CP9: Kaku, Jabra y Kalifa (La cuerda de Enies Lobby) ----------
+  kaku_pelo(pon) { // naranja y corto: lo que se le ve debajo de la gorra
+    const list = [new THREE.SphereGeometry(1, 30, 16, Math.PI + 0.12, Math.PI - 0.24, 1, 1.15).scale(0.69 * 1.05, 0.6 * 1.05, 0.6 * 1.05).translate(0, HEAD[1], 0)]; for (const [az, w] of [[100, 1], [118, 0], [138, 1], [160, 0], [180, 1], [-160, 0], [-138, 1], [-118, 0], [-100, 1]]) list.push(mechon(enCabeza(az, 2, 0.98), enCabeza(az, -20, 1.16), enCabeza(az + (w ? 7 : -7), -40, 1.1), 0.14, 0.6)); pon(junta(list), "#ff9838", 0.026);
+  },
+  kaku_nariz(pon) { pon(new THREE.BoxGeometry(0.16, 0.15, 0.62, 2, 2, 4).rotateX(0.05).translate(0, 1.03, 0.86), "#fdf6f0", 0.026); }, // larga y cuadrada
+  kaku_gorra(pon) { // negra, con la visera larga y su franja del color de quien juega
+    const t = -0.16, k = 1.12, gira = (g) => g.translate(0, -HEAD[1], 0).rotateX(t).translate(0, HEAD[1], 0), a = 1.3, y = HEAD[1] + Math.cos(a) * 0.56 * k, r = Math.sin(a) * k, N = "#37313f";
+    pon(gira(new THREE.SphereGeometry(1, 40, 22, 0, 6.2832, 0, a).scale(0.69 * k, 0.6 * k, 0.6 * k).translate(0, HEAD[1], 0)), N, 0.03); pon(gira(new THREE.CylinderGeometry(1, 1.02, 0.11, 48, 1, true).scale(0.69 * r, 1, 0.6 * r).translate(0, y + 0.03, 0)), "jugador", 0.02);
+    const v = new THREE.SphereGeometry(1, 34, 10, 0, 6.2832, 0, Math.PI / 2).scale(0.5, 0.1, 0.56).translate(0, y - 0.03, 0.56); pon(gira(v), N, 0.026); pon(gira(new THREE.SphereGeometry(0.05, 12, 8).scale(1, 0.6, 1).translate(0, HEAD[1] + 0.6 * k, 0)), "#ffffff", 0.012); pon(gira(junta([-1, 1].map((s) => new THREE.BoxGeometry(0.05, 0.2, 0.03).rotateX(-0.75).translate(s * 0.07, HEAD[1] + 0.43, 0.475 * k)))), "#ffffff", 0);
+  },
+  kaku_cuello(pon) { // el cuello alto de la chamarra, con su cierre
+    pon(new THREE.CylinderGeometry(0.315, 0.37, 0.2, 44, 1, true).scale(1, 1, 0.92).translate(0, 0.53, 0), "#37313f", 0.024); pon(new THREE.TorusGeometry(0.317, 0.026, 8, 44).rotateX(Math.PI / 2).scale(1, 1, 0.92).translate(0, 0.63, 0), "#ffffff", 0.01);
+    pon(junta([new THREE.BoxGeometry(0.035, 0.5, 0.02).rotateX(-0.16).translate(0, 0.33, 0.375), new THREE.TorusGeometry(0.04, 0.014, 6, 16).translate(0, 0.5, 0.36)]), "#ffd45a", 0.006);
+  },
+  jabra_pelo(pon) { // negro, todo para atrás, con las dos antenitas de la frente
+    const list = [liso(1.05, 0.075, 0.04)]; for (const [az, m, to, el, r] of [[-30, -36, -44, -8, 0.13], [-12, -14, -18, 10, 0.12], [12, 14, 18, 10, 0.12], [30, 36, 44, -8, 0.13]]) list.push(mechon(enCabeza(az, 40, 1), enCabeza(m, 66, 1.16), enCabeza(az + 180 - to, 50 + el, 1.07), r)); for (const s of [-1, 1]) list.push(mechon(enCabeza(s * 9, 52, 1), [s * 0.16, 1.86, 0.62], [s * 0.44, 1.78, 0.86], 0.05, 0.6));
+    pon(junta(list), "#2a2632", 0.028);
+  },
+  jabra_trenza(pon) { // la trenza que le llega a las rodillas
+    const b = [], y0 = 0.86; for (let i = 0; i < 8; i++) { const k = i / 7, r = 0.15 * (1 - k * 0.42); b.push(new THREE.SphereGeometry(1, 16, 12).scale(r * 1.1, r * 0.9, r * 0.85).rotateZ(i % 2 ? 0.5 : -0.5).translate((i % 2 ? 1 : -1) * 0.035, y0 - i * 0.155, -0.62 - Math.sin(k * 3) * 0.06)); } pon(junta(b), "#2a2632", 0.024);
+    pon(new THREE.TorusGeometry(0.085, 0.034, 8, 20).rotateX(Math.PI / 2).translate(0, y0 - 1.17, -0.63), "jugador", 0.014); pon(mechon([0, y0 - 1.16, -0.63], [0.02, y0 - 1.26, -0.66], [0, y0 - 1.42, -0.62], 0.085, 0.8), "#2a2632", 0.018);
+  },
+  jabra_bigote(pon) { pon(junta([-1, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.06, 0.965, 0.625), V(s * 0.2, 0.94, 0.66), V(s * 0.31, 0.8, 0.64), V(s * 0.35, 0.6, 0.62)]), 20, 0.02, 7))), "#2a2632", 0.01); },
+  kalifa_pelo(pon) { // rubio y lacio, con el fleco de lado
+    const list = [liso(1.06, 0.07, 0.045)]; for (const [az, m, to, el, r] of [[14, -6, -24, 24, 0.14], [14, -24, -46, 16, 0.15], [12, -42, -66, 0, 0.15], [20, 36, 50, 18, 0.14], [26, 52, 70, 0, 0.14]]) list.push(mechon(enCabeza(az, 62, 0.99), enCabeza(m, 44, 1.15), enCabeza(to, el, 1.09), r));
+    for (const s of [-1, 1]) list.push(mechon(enCabeza(s * 68, 36, 0.98), enCabeza(s * 76, -8, 1.14), [s * 0.64, 0.4, 0.16], 0.15, 0.6)); pon(junta(list), "#ffdf6e", 0.028);
+  },
+  kalifa_melena(pon) { const list = []; for (const [x, w, l] of [[-0.42, 0.2, 0.08], [-0.22, 0.23, -0.04], [0, 0.25, -0.08], [0.22, 0.23, -0.04], [0.42, 0.2, 0.08]]) list.push(mechon([x * 0.8, 1.02, -0.42], [x * 1.25, 0.5, -0.66], [x * 1.05, -0.12 + l, -0.52], w, 0.6)); pon(junta(list), "#ffdf6e", 0.028); },
+  kalifa_lentes(pon) { // angostos, de secretaria
+    const aro = (s) => { const a = 0.17, b = 0.095, r = 0.05, p = []; for (const [cx, cy, d] of [[a - r, b - r, 0], [-a + r, b - r, 1], [-a + r, -b + r, 2], [a - r, -b + r, 3]]) for (let i = 0; i <= 4; i++) { const q = ((d + i / 4) * Math.PI) / 2; p.push(V(cx + Math.cos(q) * r, cy + Math.sin(q) * r, 0)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, true), 70, 0.02, 7, true).rotateZ(s * 0.1).rotateX(-0.04).rotateY(s * 0.4).translate(s * 0.265, 1.09, 0.61); };
+    pon(junta([aro(-1), aro(1), new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8).rotateZ(Math.PI / 2).translate(0, 1.11, 0.665), ...[-1, 1].map((s) => new THREE.CylinderGeometry(0.017, 0.017, 0.4, 8).rotateX(Math.PI / 2).rotateY(s * -0.36).translate(s * 0.59, 1.12, 0.3))]), "#3a2f4a", 0.008);
+  },
+  kalifa_vestido(pon) { CODIGO.conis_vestido((g, c, l) => pon(g, c === "#ff7f7a" ? "#433b52" : c === "#ffd3dc" ? "#ffffff" : "#ffd45a", l)); },
+  kalifa_falda(pon) { CODIGO.conis_falda((g, c, l) => pon(g, c === "#ff7f7a" ? "#433b52" : "jugador", l)); },
   // ---------- Spandam: la máscara de cuero que le detiene la cara ----------
   pelo_spandam(pon) { CODIGO.pelo_sabo((g, c, l) => pon(g, "#b9a4dc", l)); },
   spandam_mascara(pon) {

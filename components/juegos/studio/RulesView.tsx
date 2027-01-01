@@ -7,7 +7,7 @@ import { useLater } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { BUGGY_CUTS, CAMBIA, DRESSROSA_MAPS, DRESSROSA_SECONDS, PUBLICO, QUIETOS, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, cambiaOn, cambiaTo, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, hasLado, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -829,6 +829,30 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Si acaba empatado,</b> sigue con gol de oro: el primero que meta gol gana. <b className="font-semibold text-st-text">El balón nunca sale:</b> rebota en las paredes. <b className="font-semibold text-st-text">Los equipos</b> se arman turnándose, para que siempre queden parejos; en la Sala, «Cambiar equipos» los arma de otra forma. <b className="font-semibold text-st-text">Con número impar,</b> la computadora completa; también juega por quien se salga. <b className="font-semibold text-st-text">Ganan todos los del equipo:</b> Berries para cada quien y, si pones premios, uno para cada uno. No tiene kamikaze.
+                  </p>
+                </>
+              ) : game === "jala" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("jala", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, jala: { ...settings.options.jala, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  <Choice label="¿Los botones cambian de lugar?" columns="grid-cols-1 sm:grid-cols-2">
+                    {[true, false].map((on) => (
+                      <Option key={String(on)} active={cambiaOn(settings.options) === on} title={on ? "Sí, se revuelven" : "No, siempre fijos"} hint={on ? CAMBIA.hint : CAMBIA.off} onClick={() => void save({ options: { ...settings.options, jala: { ...settings.options.jala, cambia: cambiaTo(settings.options, on) } } })} />
+                    ))}
+                  </Choice>
+                  <p className="text-xs text-st-subtle">Si no lo mueves, va con la dificultad: en Difícil y Extremo cambian; en Fácil y Normal, no.</p>
+                  {lado}
+                  {start}
+                  <p className="text-sm text-st-text">
+                    La banda de Luffy contra el CP9 en Enies Lobby, de 1 contra 1 hasta 4 contra 4, con el vacío en medio. Se prende un botón, lo tocas y jalas; la serie es la misma para todos, así que gana quien es más rápido y se equivoca menos. Cuando suena el silbato hay que dejar apretado: el equipo que más aguanta da un jalón grande. Quien pierde cae al vacío y rebota en la lona del Going Merry.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Al final</b> se ve cuánto jaló cada quien: su parte de la fuerza de su equipo, sus Doriki, aciertos, resbalones y aguante. <b className="font-semibold text-st-text">Si se acaba el tiempo,</b> cae el equipo que tenga la cuerda más lejos. <b className="font-semibold text-st-text">Cuenta el promedio del equipo:</b> dos contra uno es parejo. <b className="font-semibold text-st-text">Picarle a lo loco no sirve:</b> cada error es un resbalón. <b className="font-semibold text-st-text">A quien no toque nada en 7 segundos</b> lo ayuda la computadora hasta que vuelva. <b className="font-semibold text-st-text">¿Alguien usa un programa?</b> Revísalo en Trampas. <b className="font-semibold text-st-text">Ganan todos los del equipo:</b> Berries para cada quien y, si pones premios, uno para cada uno. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "cofres" ? (

@@ -9,11 +9,11 @@ import { STUDIO_FOCUS, STUDIO_TD, STUDIO_TH, STUDIO_TR, StudioBadge, StudioBanne
 import { REACTION_LIMIT, duelRounds, reactionStats, type DuelRound, type Reaction, type ReactionStats } from "@/lib/chests/reactions";
 import { SEAT_COLORS, levelName } from "@/lib/chests/rules";
 import type { TapReport } from "@/lib/chests/taps";
-import type { ReactionRow, ReactionsBoard, TapRow, TapsBoard } from "@/lib/chests/tapsBoard";
+import type { ReactionRow, PullRow, PullsBoard, ReactionsBoard, TapRow, TapsBoard } from "@/lib/chests/tapsBoard";
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 10_000;
-const VERDICT = {
+export const VERDICT = {
   maquina: { tone: "danger", label: "Casi seguro programa" },
   revisar: { tone: "warning", label: "Revisar" },
   normal: { tone: "success", label: "Normal" },
@@ -41,7 +41,7 @@ export function ReactionsView() {
   return <Board<ReactionsBoard> game="espadas" title="Qué tan rápido reaccionó cada quien" empty="Sale aquí en cuanto termine un duelo." tests="Tus últimas pruebas." rows={(rows) => <Reactions rows={rows} />} />;
 }
 
-function Board<B extends TapsBoard | ReactionsBoard>({ game, title, empty, tests, rows }: { game: "domino" | "espadas"; title: string; empty: string; tests: string; rows: (rows: B["rows"]) => ReactNode }) {
+export function Board<B extends TapsBoard | ReactionsBoard | PullsBoard>({ game, title, empty, tests, rows }: { game: "domino" | "espadas" | "jala"; title: string; empty: string; tests: string; rows: (rows: B["rows"]) => ReactNode }) {
   const [board, setBoard] = useState<B | null>(null);
   const [live, setLive] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,11 +92,11 @@ function Board<B extends TapsBoard | ReactionsBoard>({ game, title, empty, tests
   );
 }
 
-const nameOf = (row: Pick<TapRow, "name" | "color">) => (row.color === null ? `@${row.name}` : row.name);
-const Face = ({ row }: { row: Pick<TapRow, "avatarUrl" | "name" | "color"> }) => (row.color === null ? <Avatar url={row.avatarUrl} name={row.name} size={32} /> : <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[row.color] }} />);
+export const nameOf = (row: Pick<TapRow, "name" | "color">) => (row.color === null ? `@${row.name}` : row.name);
+export const Face = ({ row }: { row: Pick<TapRow, "avatarUrl" | "name" | "color"> }) => (row.color === null ? <Avatar url={row.avatarUrl} name={row.name} size={32} /> : <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: SEAT_COLORS[row.color] }} />);
 
 /** Un renglón de la lista: se toca y abre todos sus números, también si salió «Normal». */
-function Line({ row, facts, badge, onOpen, children }: { row: TapRow | ReactionRow; facts: string[]; badge: string; onOpen: () => void; children?: ReactNode }) {
+export function Line({ row, facts, badge, onOpen, children }: { row: TapRow | ReactionRow | PullRow; facts: string[]; badge: string; onOpen: () => void; children?: ReactNode }) {
   return (
     <li>
       <button type="button" onClick={onOpen} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-st-hover", STUDIO_FOCUS)}>
@@ -195,7 +195,7 @@ function ReactionDrawer({ row, rows, onClose }: { row: ReactionRow | null; rows:
               </ul>
             ) : null}
           </div>
-          <StatsTable columns={view.columns} />
+          <StatsTable rows={STATS} columns={view.columns} />
           <RoundsTable rounds={view.rounds} me={nameOf(shown)} rival={view.rival ? nameOf(view.rival) : null} />
           <p className="text-xs text-st-subtle">
             Sale «Revisar» si promedia menos de {REACTION_LIMIT.fast} ms o si 3 toques o más tardan casi lo mismo ({REACTION_LIMIT.spread} ms o menos entre el más rápido y el más lento). Tocar en menos de {REACTION_LIMIT.least} ms cuenta como adelantarse.
@@ -206,7 +206,7 @@ function ReactionDrawer({ row, rows, onClose }: { row: ReactionRow | null; rows:
   );
 }
 
-const ms = (n: number | null) => (n === null ? "—" : `${n} ms`);
+export const ms = (n: number | null) => (n === null ? "—" : `${n} ms`);
 const STATS: [label: string, value: (s: ReactionStats) => string][] = [
   ["Promedio", (s) => ms(s.average)],
   ["Más rápido", (s) => ms(s.best)],
@@ -219,7 +219,7 @@ const STATS: [label: string, value: (s: ReactionStats) => string][] = [
 const TIGHT = "px-1.5 first:pl-3 last:pr-3 sm:px-3.5";
 const NUMBER = cn(STUDIO_TD, TIGHT, "whitespace-nowrap text-right tabular-nums");
 
-function StatsTable({ columns }: { columns: { label: string; stats: ReactionStats }[] }) {
+export function StatsTable<S>({ rows, columns }: { rows: [label: string, value: (stats: S) => string][]; columns: { label: string; stats: S }[] }) {
   return (
     <StudioTable minWidth={0} className="shrink-0">
       <thead>
@@ -233,7 +233,7 @@ function StatsTable({ columns }: { columns: { label: string; stats: ReactionStat
         </tr>
       </thead>
       <tbody>
-        {STATS.map(([label, value]) => (
+        {rows.map(([label, value]) => (
           <tr key={label} className={STUDIO_TR}>
             <th scope="row" className={cn(STUDIO_TD, TIGHT, "whitespace-nowrap font-normal text-st-subtle [tr:last-child>&]:border-b-0")}>
               {label}
@@ -326,8 +326,8 @@ function TapDrawer({ row, onClose }: { row: TapRow | null; onClose: () => void }
   );
 }
 
-const share = (n: number | null) => (n === null ? "—" : `${n}%`);
-function Fact({ label, value }: { label: string; value: string }) {
+export const share = (n: number | null) => (n === null ? "—" : `${n}%`);
+export function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-2">
       <dt className="text-st-subtle">{label}</dt>
@@ -337,7 +337,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /** Dónde tocó, en su pantalla. */
-function Dots({ report }: { report: TapReport }) {
+export function Dots({ report }: { report: Pick<TapReport, "screen" | "dots"> }) {
   const [w, h] = report.screen ?? [390, 760];
   const tall = Math.min(2.2, Math.max(0.5, h / Math.max(1, w)));
   return (

@@ -14,6 +14,7 @@ import { repartir } from "@/lib/chests/reparto";
 import { resultsOnAir, syncResults } from "@/lib/chests/results";
 import { pingLobby, readPresence, readRoom, roomToken, roomsReady, type Presence } from "@/lib/chests/room";
 import { FICHA_SOURCES, GAMES, GUEST_MODE, STREAM_TABLES, bossesIn, gameOf, isBossGame, isGameKey, isTableGame, optionsOfMesa, playHref, readBerries, readOwn, sizesOf, tableHref, type GameKey, type GameLevel, type MesaOwn, type PrizeCard, type RoomOnStream, type RoomPerson } from "@/lib/chests/rules";
+import { isPullLog, readPulls } from "@/lib/chests/pulls";
 import { isReactionLog, readReactions } from "@/lib/chests/reactions";
 import { isTapLog, readTaps } from "@/lib/chests/taps";
 import { bossesOf, seatBoss, sideOf, teamsOf, turnTeams } from "@/lib/chests/teams";
@@ -873,9 +874,9 @@ export async function salaBoard() {
     prisma.chestGameSettings.findUnique({ where: { id: 1 }, select: { berries: true } }),
   ]);
   const prizeOf = (p: (typeof prizes)[number]): PrizeCard & { id: number } => ({ id: p.id, ...cardOf(p) });
-  const logs = last?.game === "domino" || last?.game === "espadas" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
+  const logs = last?.game === "domino" || last?.game === "espadas" || last?.game === "jala" ? await prisma.chestPlay.findMany({ where: { tableId: last.id }, select: { customerId: true, log: true } }) : [];
   /** La que acaba de terminar: a quién conviene revisarle cómo tocó. */
-  const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : isReactionLog(p.log) ? [[p.customerId, readReactions(p.log).verdict] as const] : [])));
+  const odd = new Map(logs.flatMap((p) => (isTapLog(p.log) ? [[p.customerId, readTaps(p.log).verdict] as const] : isReactionLog(p.log) ? [[p.customerId, readReactions(p.log).verdict] as const] : isPullLog(p.log) ? [[p.customerId, readPulls(p.log).verdict] as const] : [])));
   const air = open.some((t) => t.status === "PLAYING" && GAMES[gameOf(t.game)].table?.camera) ? await chestsOnAir() : null;
   const see = (table: GameTable, number: number) => {
     const room = rooms.get(table.id);

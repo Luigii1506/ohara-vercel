@@ -5,7 +5,10 @@ import {
 } from "@/lib/cards/query";
 import type { CardsPage } from "@/lib/cards/types";
 import { mergeFiltersWithSetCode } from "@/lib/cards/types";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/auth-helpers";
+import { linkStatusOf } from "@/lib/profile/link";
+import type { StartInitial } from "@/lib/start/types";
 
 // Carga inicial diferenciada: 60 en desktop, 40 en mobile
 const INITIAL_LIMIT_DESKTOP = 60;
@@ -37,6 +40,19 @@ const toURLSearchParams = (
   return searchParams;
 };
 
+/** En qué paso de «Juega con Ohara» va quien entra, para pintarlo bien desde el principio. Sin sesión no pregunta nada. */
+async function startInitialOf(): Promise<StartInitial> {
+  if (!cookies().getAll().some((cookie) => cookie.name.includes("next-auth.session-token"))) return null;
+  try {
+    const auth = await getAuthenticatedUser();
+    if (!auth.success || !auth.user) return null;
+    return { name: auth.user.name ?? "", status: await linkStatusOf(auth.user.id as number) };
+  } catch (error) {
+    console.error("[card-list] juega con Ohara", error);
+    return null;
+  }
+}
+
 export default async function CardListPage({ searchParams }: PageProps) {
   const params = toURLSearchParams(searchParams);
   const setCode = params.get("setCode");
@@ -51,15 +67,18 @@ export default async function CardListPage({ searchParams }: PageProps) {
 
   const initialLimit = isMobile ? INITIAL_LIMIT_MOBILE : INITIAL_LIMIT_DESKTOP;
 
-  const initialData: CardsPage = await fetchCardsPageFromDb({
-    filters: initialFilters,
-    includeRelations: true,
-    includeAlternates: true,
-    includeCounts: true,
-    limit: initialLimit,
-  });
+  const [initialData, start]: [CardsPage, StartInitial] = await Promise.all([
+    fetchCardsPageFromDb({
+      filters: initialFilters,
+      includeRelations: true,
+      includeAlternates: true,
+      includeCounts: true,
+      limit: initialLimit,
+    }),
+    startInitialOf(),
+  ]);
 
   return (
-    <CardListClient initialData={initialData} initialFilters={initialFilters} />
+    <CardListClient initialData={initialData} initialFilters={initialFilters} start={start} />
   );
 }

@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { addressCheck, dailyState, liveStreakOf, palmstreetAccounts } from "@/lib/berries";
-import { pendingPlaysOf } from "@/lib/chests";
+import { fichasOf } from "@/lib/chests";
 import { ADDRESS_BONUS, DAILY_BERRIES, LINK_BONUS } from "@/lib/berries/rules";
 
 /**
@@ -18,23 +18,25 @@ import { ADDRESS_BONUS, DAILY_BERRIES, LINK_BONUS } from "@/lib/berries/rules";
 
 export type PendingRewardKind = "daily" | "lives" | "link" | "address";
 export type PendingReward = { kind: PendingRewardKind; amount: number; count?: number; until?: string | null };
-/** `chests` = partidas de los juegos sin jugar o a medias (dueño 2026-12-25: avisar en el menú que tiene juego). */
-export type PendingRewards = { linked: boolean; items: PendingReward[]; total: number; linkBonus: number; chests: number };
+/** `balance` = Berries disponibles (el mismo saldo de /perfil) y `fichas` = las de los juegos: los dos siempre a la vista en la barra (dueño 2026-12-31). */
+export type PendingRewards = { linked: boolean; items: PendingReward[]; total: number; linkBonus: number; balance: number; fichas: number };
 
-const NONE: PendingRewards = { linked: false, items: [], total: 0, linkBonus: LINK_BONUS, chests: 0 };
+const NONE: PendingRewards = { linked: false, items: [], total: 0, linkBonus: LINK_BONUS, balance: 0, fichas: 0 };
 
 export async function pendingRewardsFor(userId: number, now = new Date(), timeZone?: string | null): Promise<PendingRewards> {
   const own = await prisma.customerIdentity.findUnique({ where: { key: `u:${userId}` }, select: { customerId: true } });
   if (!own) return NONE;
   const customerId = own.customerId;
-  const [identities, chests] = await Promise.all([
+  const [identities, fichas, available] = await Promise.all([
     prisma.customerIdentity.findMany({
       where: { customerId, key: { startsWith: "ps:" } },
       select: { key: true, label: true },
     }),
-    pendingPlaysOf(customerId).catch(() => 0),
+    fichasOf(customerId),
+    prisma.berryEntry.aggregate({ where: { customerId, availableAt: { lte: now } }, _sum: { amount: true } }),
   ]);
-  if (!identities.length) return { ...NONE, chests };
+  const balance = available._sum.amount ?? 0;
+  if (!identities.length) return { ...NONE, balance, fichas };
   const ps = palmstreetAccounts(identities);
 
   const [daily, claimed, address, lives] = await Promise.all([
@@ -53,5 +55,5 @@ export async function pendingRewardsFor(userId: number, now = new Date(), timeZo
   if (!has("link")) items.push({ kind: "link", amount: LINK_BONUS });
   if (!has("address") && address.complete) items.push({ kind: "address", amount: ADDRESS_BONUS });
 
-  return { linked: true, items, total: items.reduce((sum, item) => sum + item.amount, 0), linkBonus: LINK_BONUS, chests };
+  return { linked: true, items, total: items.reduce((sum, item) => sum + item.amount, 0), linkBonus: LINK_BONUS, balance, fichas };
 }

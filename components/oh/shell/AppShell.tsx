@@ -32,6 +32,7 @@ import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/comp
 import { OharaLogo } from "@/components/oh/OharaLogo";
 import { RewardDot, RewardPill, RewardsCallout, hasRewardsCallout, usePendingRewards } from "@/components/oh/shell/PendingRewards";
 import { GamesButton, GamesTab, GamesTopButton, HideWhenCalled } from "@/components/oh/shell/GameButton";
+import { Wallet, WhatsAppButton } from "@/components/oh/shell/Wallet";
 import { InstallAppMenuRow } from "@/components/pwa/InstallAppButton";
 import { PushMenuRow } from "@/components/push/PushSettings";
 
@@ -48,7 +49,7 @@ function Wordmark({ className, size }: { className?: string; size?: "sm" }) {
   const { tx } = useI18n();
   return (
     <Link href="/card-list" aria-label={tx("Ohara TCG, inicio", "Ohara TCG, home")} className={cn("oh-press flex shrink-0 items-center text-oh-on-bar", className)}>
-      <OharaLogo label={null} className={size === "sm" ? "h-[18px]" : "h-[22px]"} />
+      <OharaLogo label={null} className={size === "sm" ? "h-4" : "h-[18px] lg:h-[22px]"} />
     </Link>
   );
 }
@@ -70,7 +71,8 @@ function Avatar({ size = 36 }: { size?: number }) {
   );
 }
 
-function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
+/** Solo en computadora: en tablet está en el globo y en celular en «Más» (arriba va lo que la persona tiene). */
+function ThemeIconButton() {
   const { mode, toggle, paused } = useTheme();
   const { tx } = useI18n();
   if (paused) return null;
@@ -82,9 +84,8 @@ function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
         const box = event.currentTarget.getBoundingClientRect();
         toggle({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
       }}
-      size={size}
       tone="ghost"
-      className={cn(BAR_CONTROL, "w-10 px-0", size === "sm" && "h-9 w-9")}
+      className={cn(BAR_CONTROL, "w-10 px-0")}
     >
       {mode === "noche" ? <Sun className="h-[18px] w-[18px]" aria-hidden /> : <Moon className="h-[18px] w-[18px]" aria-hidden />}
     </IconButton>
@@ -191,9 +192,9 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
   const pending = usePendingRewards();
 
   return (
-    <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-6 bg-oh-bar px-4 text-oh-on-bar md:flex lg:gap-10 lg:px-10">
+    <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-4 bg-oh-bar px-4 text-oh-on-bar md:flex lg:gap-6 lg:px-8 xl:gap-8">
       <Wordmark />
-      <nav aria-label={tx("Secciones", "Sections")} className="flex h-full items-center gap-4 lg:gap-7">
+      <nav aria-label={tx("Secciones", "Sections")} className="flex h-full items-center gap-2.5 lg:gap-6">
         {items.map((item) => {
           const active = isActive(pathname, item.match);
           return (
@@ -202,7 +203,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex h-full items-center text-[15px] font-semibold transition-colors",
+                "relative flex h-full items-center text-sm lg:text-[15px] font-semibold transition-colors",
                 active ? "text-oh-on-bar" : "text-oh-bar-subtle hover:text-oh-on-bar",
               )}
             >
@@ -211,24 +212,29 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
             </Link>
           );
         })}
-        <GamesButton />
+        <span className="flex items-center gap-2">
+          <GamesButton />
+          <HideWhenCalled>
+            <WhatsAppButton />
+          </HideWhenCalled>
+        </span>
       </nav>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1.5 lg:gap-2">
         <RP.Root>
           <RP.Trigger asChild>
             <button
               type="button"
               aria-label={tx("Idioma, tema y región", "Language, theme and region")}
-              className={cn(BAR_CONTROL, "gap-2 px-3 text-sm font-semibold lg:px-3.5")}
+              className={cn(BAR_CONTROL, "gap-2 px-3 text-sm font-semibold xl:px-3.5")}
             >
               {/* En tablet solo el globo: que «Juegos» quepa siempre. */}
               <Globe className="h-4 w-4" aria-hidden />
-              <span className="hidden font-oh-mono text-xs lg:inline">
+              <span className="hidden font-oh-mono text-xs xl:inline">
                 {selectedRegions.length > 1 ? `${selectedRegions[0]}+${selectedRegions.length - 1}` : selectedRegions[0]}
               </span>
-              <span className="hidden opacity-60 lg:inline">·</span>
-              <span className="hidden font-oh-mono text-xs uppercase lg:inline">{lang}</span>
+              <span className="hidden opacity-60 xl:inline">·</span>
+              <span className="hidden font-oh-mono text-xs uppercase xl:inline">{lang}</span>
             </button>
           </RP.Trigger>
           <RP.Portal>
@@ -239,7 +245,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
         </RP.Root>
 
         {/* En tablet el tema se cambia desde el globo. */}
-        <span className="hidden lg:block">
+        <span className="hidden xl:block">
           <ThemeIconButton />
         </span>
 
@@ -249,11 +255,11 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
               <button
                 type="button"
                 aria-label="Admin"
-                className={cn(BAR_CONTROL, "gap-1.5 px-3 text-sm font-semibold lg:px-3.5")}
+                className={cn(BAR_CONTROL, "gap-1.5 px-3 text-sm font-semibold xl:px-3.5")}
               >
                 <Shield className="h-4 w-4 text-oh-gold" aria-hidden />
-                <span className="hidden lg:inline">Admin</span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
+                <span className="hidden xl:inline">Admin</span>
+                <ChevronDown className="hidden h-3.5 w-3.5 opacity-70 lg:block" aria-hidden />
               </button>
             </RP.Trigger>
             <RP.Portal>
@@ -313,6 +319,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
           </RP.Root>
         ) : null}
 
+        <Wallet />
         {loading ? (
           <span className="h-10 w-10 rounded-full bg-oh-bar-field" />
         ) : userId ? (
@@ -381,11 +388,12 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
   return (
     <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between bg-oh-bar px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] text-oh-on-bar md:hidden">
       <Wordmark size="sm" />
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <GamesTopButton />
         <HideWhenCalled>
-          <ThemeIconButton size="sm" />
+          <WhatsAppButton />
         </HideWhenCalled>
+        <Wallet />
         {loading ? (
           <span className="h-9 w-9 rounded-full bg-oh-bar-field" />
         ) : userId ? (

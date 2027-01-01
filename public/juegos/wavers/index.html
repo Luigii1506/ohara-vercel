@@ -24,9 +24,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #nota{position:fixed;z-index:3;left:0;right:0;top:45%;text-align:center;pointer-events:none;font:400 29px/1 var(--fat)}#nota.ve{animation:nota .95s both}@keyframes nota{0%{transform:scale(.4);opacity:0}18%{transform:scale(1.15);opacity:1}70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-16px)}}
 #dedo{position:fixed;z-index:2;left:0;top:0;width:calc(var(--r)*2 + 52px);height:52px;margin:-26px calc(var(--r)*-1 - 26px);border-radius:30px;background:#0d234040;box-shadow:inset 0 0 0 2.5px #ffffff66;pointer-events:none;transform:translate(var(--x),var(--y));opacity:0;transition:opacity .15s}#dedo.ve{opacity:1}#dedo i{position:absolute;left:50%;top:5px;width:42px;height:42px;margin-left:-21px;border-radius:50%;background:#fff;transform:translateX(var(--d,0));box-shadow:0 2px 7px #0007}
 #dedo.n0 i{background:#e8eef6}#dedo.n1 i{background:#4fd2ff}#dedo.n2 i{background:#ff9a2e}#dedo.n3 i{background:#c66bff}
-#recto{position:fixed;z-index:3;left:50%;bottom:calc(20px + var(--sab));width:92px;height:92px;margin-left:-46px;border-radius:50%;background:#0d2340a6;box-shadow:inset 0 0 0 3px #ffffffa6;display:grid;place-content:center;text-align:center;font:800 13px/1.15 "Plus Jakarta Sans";pointer-events:none}
+#recto{position:fixed;z-index:3;left:50%;bottom:calc(20px + var(--sab));width:92px;height:92px;margin-left:-46px;border-radius:50%;background:#0d2340a6;box-shadow:inset 0 0 0 3px #ffffffa6;display:grid;place-content:center;text-align:center;font:800 17px/1.15 "Plus Jakarta Sans";pointer-events:none}
 @media (orientation:landscape){#recto{left:auto;right:calc(26px + var(--sar,0px));bottom:calc(22px + var(--sab))}}
-#menu{position:fixed;z-index:5;inset:0;display:grid;align-content:end;justify-items:center;background:linear-gradient(#0d234000 20%,#0d2340d9 62%)}
+#menu{position:fixed;z-index:5;inset:0;display:grid;align-content:end;justify-items:center;background:linear-gradient(#0d234040,#0d2340e6 52%)}#menu:not([hidden])~#mudo,#mudo:has(~#menu:not([hidden])){display:none}
 .caja{width:min(460px,100%);max-height:100%;overflow:auto;display:grid;gap:13px;padding:18px 18px calc(20px + var(--sab))}
 h1{margin:0;font:400 36px/1 var(--fat);color:var(--gold);text-align:center}.caja p{margin:0;text-align:center;font-size:15px}.caja h2{margin:0 0 6px;font:800 14px/1.2 "Plus Jakarta Sans"}
 .ops{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px}.ops button{min-height:46px;padding:7px 5px;border-radius:10px;background:#ffffff1c;box-shadow:inset 0 0 0 1.5px #ffffff3d;font-size:15px;line-height:1.15}.ops button small{display:block;font-size:12.5px;font-weight:600;opacity:.9}.ops button.on{background:#fff;color:#102642;box-shadow:inset 0 0 0 3px var(--gold)}
@@ -38,7 +38,7 @@ h1{margin:0;font:400 36px/1 var(--fat);color:var(--gold);text-align:center}.caja
 #mudo{position:fixed;z-index:6;right:14px;top:calc(84px + var(--sat));width:44px;height:44px;border-radius:11px;background:var(--glass);display:grid;place-items:center}#mudo svg{width:21px}#mudo.off .on,#mudo:not(.off) .no{display:none}
 #fps{position:fixed;z-index:6;left:14px;top:calc(76px + var(--sat));font-size:12.500px;text-shadow:0 1px 2px #000;pointer-events:none}
 #load{position:fixed;z-index:9;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#0d2340;transition:opacity .4s;text-align:center;padding:24px}#load.bye{opacity:0;pointer-events:none}
-@media(max-height:480px){.caja{width:min(760px,100%);gap:9px}#como{display:none}h1{font-size:27px}}
+@media(max-height:480px){.caja{width:min(780px,100%);grid-template-columns:1fr 1fr;gap:10px 16px}.caja>h1,.caja>p,.caja>.main,#res,#cifras{grid-column:1/-1}#como{display:none}h1{font-size:27px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -46,14 +46,15 @@ h1{margin:0;font:400 36px/1 var(--fat);color:var(--gold);text-align:center}.caja
 <canvas id="c" aria-hidden="true"></canvas>
 <div id="hud" hidden><div id="lugar" class="borde"></div><div id="tengo"></div><div id="datos"><span id="vuelta" class="borde"></span><small id="tiempo"></small></div></div>
 <div id="big" class="borde" aria-live="polite"></div><div id="nota" class="borde"></div>
-<div id="dedo"><i></i></div><div id="recto" hidden>Vuelta<br>normal</div>
+<div id="dedo"><i></i></div><div id="recto" hidden>Girar</div>
 <div id="tech" hidden>← → dar vuelta · Espacio derrapar · J objeto</div><div id="fps" hidden></div>
 <button id="mudo" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button>
 <div id="menu" hidden><div class="caja">
   <h1 id="titulo">Prueba de manejo</h1><p id="sub">Pista gris, solo para sentir cómo se maneja.</p>
   <div id="res" hidden></div><div id="cifras" hidden></div>
-  <div id="como"><b>A los lados</b><span>dar vuelta. Acelera sola.</span><b>Más rato</b><span>derrapa. Al soltar sale el turbo.</span><b>Un toque</b><span>usar el dial de aire.</span></div>
-  <div><h2>Cómo manejas</h2><div class="ops" data-k="modo"><button data-v="facil">Fácil<small>derrapa sola</small></button><button data-v="experto">Experto<small>derrapas tú</small></button></div></div>
+  <div id="como"></div>
+  <div><h2>Cómo manejas</h2><div class="ops" data-k="modo"><button data-v="auto">Automático<small>derrapa sola</small></button><button data-v="manual">Manual<small>derrapas tú</small></button></div></div>
+  <div><h2>Volante inteligente</h2><div class="ops" data-k="cuida"><button data-v="1">Sí<small>no te deja salirte</small></button><button data-v="0">No<small>te puedes caer</small></button></div></div>
   <div><h2>Qué tan sensible</h2><div class="ops" data-k="sens"><button data-v="suave">Suave</button><button data-v="normal">Normal</button><button data-v="rapida">Rápida</button></div></div>
   <div><h2>Velocidad</h2><div class="ops" data-k="nivel"><button data-v="1">Fácil</button><button data-v="2">Normal</button><button data-v="3">Difícil</button><button data-v="4">Extremo</button></div></div>
   <button id="va" class="main">Correr</button>

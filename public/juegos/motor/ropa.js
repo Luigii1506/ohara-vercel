@@ -864,6 +864,23 @@ export const PIEZAS = [
   P("gala_saco", "abrigo", "Saco blanco", "White jacket", { malla: "garp_capa", tono: "#fffdf6" }),
   P("gala_pantalon", "piernas", "Pantalón blanco", "White pants", { malla: "buggy_pantalon", tono: "#fffdf6", rayas: "#fffdf6" }),
   P("gala_zapatos", "pies", "Zapatos de charol", "Patent shoes", { malla: "zapatos_cafes", tono: "#3a3646" }),
+  // El ocho loco de Law
+  { id: "pelo_law", ranura: "pelo", es: "Pelo negro corto", en: "Short black hair", tipo: "codigo", partes: [{ id: "law_pelo", hueso: "head" }] },
+  { id: "law_gorro", ranura: "cabeza", es: "Gorro con manchas", en: "Spotted hat", tipo: "codigo", hueso: "head" },
+  { id: "law_aretes", ranura: "orejas", es: "Aretes dobles", en: "Double hoop earrings", tipo: "codigo", hueso: "head" },
+  P("law_sudadera", "torso", "Sudadera amarilla", "Yellow hoodie", { malla: "buggy_camisa", tono: "#ffcb35", aros: "#ffcb35" }),
+  P("law_abrigo", "abrigo", "Abrigo largo", "Long coat", { malla: "garp_capa", tono: "#2f3550" }),
+  { id: "law_pecho", ranura: "cuello", es: "Bandera en el pecho", en: "Jolly Roger on the chest", tipo: "codigo", hueso: "chest" },
+  P("law_pantalon", "piernas", "Pantalón con manchas", "Spotted jeans", { malla: "buggy_pantalon", tono: "#6f9bd1", lunares: "#3c5f92" }),
+  { id: "law_kikoku", ranura: "cadera", es: "Kikoku", en: "Kikoku", tipo: "codigo", hueso: "chest" },
+  {
+    id: "law_cara", ranura: "cara", es: "Ojeras y barbita de Law", en: "Law's eye bags and goatee", tipo: "dibujo",
+    dibuja(g, on) { const path = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; g.lineCap = g.lineJoin = "round"; for (const s of [-1, 1]) { path([[s * 0.2, 0.34], [s * 0.4, 0.43], [s * 0.66, 0.38]], "#2b2f42", 14); path([[s * 0.34, -0.1], [s * 0.45, -0.135], [s * 0.57, -0.1]], "#8d90ab", 7); } g.beginPath(); for (const p of [[-0.13, -0.66], [0, -0.62], [0.13, -0.66], [0.07, -0.84], [0, -0.9], [-0.07, -0.84]]) g.lineTo(...on(...p)); g.closePath(); g.fillStyle = "#2b2f42"; g.fill(); },
+  },
+  { id: "corazon_gorra", ranura: "cabeza", es: "Gorra de los Piratas de Corazón", en: "Heart Pirates cap", tipo: "codigo", hueso: "head" },
+  { id: "corazon_pecho", ranura: "cuello", es: "Overol con su bandera", en: "Jolly Roger boiler suit", tipo: "codigo", hueso: "chest" },
+  P("corazon_camisa", "torso", "Overol blanco", "White boiler suit", { malla: "buggy_camisa", tono: "#fffaf0", aros: "#fffaf0" }),
+  P("corazon_pantalon", "piernas", "Pantalón del overol", "Boiler suit pants", { malla: "buggy_pantalon", tono: "#fffaf0", rayas: "#fffaf0" }),
 ];
 export const pieza = (id) => PIEZAS.find((p) => p.id === id);
 
@@ -973,6 +990,8 @@ export const TRAJES = {
   tontatta: { es: "Enanito Tontatta", en: "Tontatta dwarf", ropa: ["tonta_pelo", "tonta_gorro", "tonta_nariz", "buggy_camisa", "luffy_chaleco", "tonta_cola", "garp_cinturon", "luffy_short", "zapatos_cafes"] },
   // Póker en el Gran Tesoro: el dueño del casino, y quienes se sientan a la mesa.
   tesoro: { es: "Gild Tesoro", en: "Gild Tesoro", ropa: ["pelo_tesoro", "tesoro_cara", "tesoro_aretes", "tesoro_camisa", "tesoro_saco", "tesoro_solapa", "tesoro_botones", "tesoro_pantalon", "gala_zapatos"] },
+  law: { es: "Trafalgar Law", en: "Trafalgar Law", ropa: ["pelo_law", "law_gorro", "law_cara", "law_aretes", "law_sudadera", "law_abrigo", "law_pecho", "garp_cinturon", "law_pantalon", "botas_negras", "law_kikoku"] },
+  corazon: { es: "Pirata de Corazón", en: "Heart Pirate", ropa: ["pelo_pintor", "corazon_gorra", "corazon_camisa", "corazon_pecho", "garp_cinturon", "corazon_pantalon", "botas_negras"] },
   hawkins: { es: "Basil Hawkins", en: "Basil Hawkins", ropa: ["pelo_hawkins", "hawkins_cara", "hawkins_camisa", "hawkins_abrigo", "hawkins_paja", "hawkins_pantalon", "botas_negras"] },
   gala: { es: "Traje blanco de gala", en: "White gala suit", ropa: ["pelo_pintor", "gala_sombrero", "gala_camisa", "gala_saco", "gala_mono", "gala_pantalon", "gala_zapatos"] },
   // Las puertas de Enies Lobby: quien se esconde atrás de las puertas, quienes las rompen y los dos gigantes de la reja.

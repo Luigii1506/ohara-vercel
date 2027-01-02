@@ -39,7 +39,7 @@ async function entra(m) {
 const reloj = setInterval(() => { for (const m of mesas) if (m.w?.readyState === 1) m.w.send(m.last?.status === "playing" || !m.last?.duerme ? JSON.stringify({ t: "p", c: Date.now() }) : "p"); }, 3000);
 for (const m of mesas) {
   const seats = [{ k: "yo", name: "@yo", avatar: null, color: 0 }, ...Array.from({ length: m.n - 1 }, (_, i) => ({ k: `b${i}`, name: `Compu ${i + 1}`, avatar: null, color: i + 1, bot: true }))];
-  await fetch(`${BASE}/mesa/${m.key}`, { method: "PUT", headers: H, body: JSON.stringify({ id: m.id, game: m.game, seats, seed: m.id * 7919, hook: `http://127.0.0.1:${PORT}/${m.key}`, options: { level: 2, mode: "normal", lote: LOTE, sac: { on: true, sec: 5 }, dura: 10 }, auto: false }) });
+  await fetch(`${BASE}/mesa/${m.key}`, { method: "PUT", headers: H, body: JSON.stringify({ id: m.id, game: m.game, seats, seed: m.id * 7919, hook: `http://127.0.0.1:${PORT}/${m.key}`, options: { level: 2, mode: "normal", lote: LOTE, sac: { on: true, sec: 5 }, dura: 10, ...(m.game === "ruta" ? { rondas: 4, cortos: 1, entradas: 0 } : {}) }, auto: false }) });
   await entra(m);
 }
 await pausa(1500); await Promise.all(mesas.map((m) => fetch(`${BASE}/mesa/${m.key}/start`, { method: "POST", headers: H, body: "{}" })));

@@ -200,6 +200,11 @@ con el ícono de dónde viene cada uno. Arriba: **Todos · Palmstreet · TikTok*
 - Solo lee. Los comentarios los da Ohara (`GET /api/live/stream/chat`, con la misma llave): cada 1.5 s y al momento en que guarda algo de
   Palmstreet (`chat_ready`). Lo que la tienda pasó de TikTok a Palmstreet no sale dos veces.
 
+## Plegar el cuadro de OBS (v0.16.0)
+
+`ps-obs.js` le pone **Ocultar** al cuadro de OBS que va arriba del chat (`.live-obs-controls`). Plegado queda un renglón con el título y el
+estado de OBS, y el chat ocupa ese espacio. Un toque en el renglón lo regresa; se recuerda. Nunca aprieta los botones de Palmstreet.
+
 ## Servidor
 
 | Pieza | Archivo |

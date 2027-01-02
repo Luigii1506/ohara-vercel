@@ -856,6 +856,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si ya estás tapado cuando llega la bala,</b> no te da. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae se ve el golpe y luego la repetición con la bala.
                   </p>
                 </>
+              ) : game === "memorama" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("memorama", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, memorama: { ...settings.options.memorama, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    El memorama de siempre, de 2 a 8 personas, en una barra de chocolate gigante con una carta de One Piece en cada cuadrito: de 16 a 30 cartas según cuántos jueguen. En tu turno tocas dos: si son par, te las llevas y sigues; si no, se tapan y le toca a otra persona. Gana quien junte más parejas. Cada partida trae otros personajes.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Pudding cambia los recuerdos:</b> cada tanto abre su tercer ojo, marca cartas y las cambia de lugar a la vista de todos; quien las siga con la mirada no pierde la cuenta. En Fácil no lo hace. <b className="font-semibold text-st-text">Nadie puede hacer trampa viendo el stream:</b> dónde está cada carta no sale en ningún teléfono hasta que alguien la voltea. <b className="font-semibold text-st-text">Si empatan en primer lugar,</b> salen 6 cartas más solo entre ellos: la primera pareja gana.
+                  </p>
+                </>
               ) : game === "poker" ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">

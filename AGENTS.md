@@ -996,11 +996,11 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   - Un solo lugar: `options.lados[juego]` (`ladoOf`, `ladoText`; el `lado` que antes guardaba cada juego ya no cuenta). La sala lo manda en cada estado (`lado`) y `motor/sala.js` llama a `acuesta` (`motor/acostado.js`); el tren y los cofres lo reciben de su API. En la prueba, `&lado=1`.
   - **Un juego nuevo no hace nada para tener la opción, solo verse bien de las dos formas**: 390×844 y 360×640 parado, 844×390 y 667×325 acostado (espera, entrada, juego y final). Los de dos pulgares (`motor/mira.js`) traen su acomodo parado en `@media(max-aspect-ratio:9/10)`.
 - **En computadora** (dueño 2027-01-01: «comprobar los demás juegos puedan jugarse bien en computadora»): cada botón dice su tecla (`ponTeclas` de `motor/teclas.js`; solo sin pantalla táctil) y, donde la cámara te sigue, se abre hasta ver el
-  lugar completo si cabe con buen tamaño (`abre` / `completa` de `motor/abre.js`: La bandera, La plaga, Davy Back, La carta). En el teléfono nada de eso cambia. Un juego nuevo con botones usa `ponTeclas`.
-- **Cámara atrás de ti, como en Fall Guys** (dueño 2027-01-01): pieza única `public/juegos/motor/atras.js` (`crearAtras`) en El hielo de Aokiji, Kizaru dispara (los que corren), Akainu en Marineford (los que suben) y La
+  lugar completo si cabe con buen tamaño (`abre` / `completa` de `motor/abre.js`: La bandera, Davy Back, La carta). En el teléfono nada de eso cambia. Un juego nuevo con botones usa `ponTeclas`.
+- **Cámara atrás de ti, como en Fall Guys** (dueño 2027-01-01): pieza única `public/juegos/motor/atras.js` (`crearAtras`) en El hielo de Aokiji, Kizaru dispara (los que corren), Akainu en Marineford (los que suben), La plaga de Queen y La
   carta enterrada. Computadora: el primer clic atrapa el ratón, moverlo la gira y el clic también aprieta el botón (Esc lo suelta). Teléfono: se gira deslizando del lado derecho. En las carreras (`base`) regresa sola a ver la meta; en los demás
   sigue a donde corres. Lo que quede entre la cámara y tú se aplasta (refugios, muros) o se quita (quien viene atrás, `estorban`). Es puro dibujo: a la sala le llega el rumbo de siempre (`mundo`). OBS, quien solo mira y la pantalla de
-  Kizaru / Akainu NO cambian. El puente va más abajo y de cerca, sin girarse. La plaga, Davy Back y Los muros de Pica se quedaron desde arriba: hay que ver a todos.
+  Kizaru / Akainu NO cambian. El puente va más abajo y de cerca, sin girarse. Davy Back y Los muros de Pica se quedaron desde arriba: hay que ver a todos.
 - **Marcador y nombres bajitos en el teléfono** (`motor/marca-cel.css`, después del `<style>` del juego): con 6 u 8 personas tapaban a la gente y al anfitrión. Nombres siempre completos, en dos renglones pegados.
 - **Golpes sin teletransportarse** (dueño 2026-12-28): pieza única `public/juegos/motor/golpe.js` (Davy Back, La carta enterrada, La foto de SE BUSCA, La trampa de colores, La plaga, Las arenas de Crocodile, El libro de Mont-d'Or, La estampida de los dugongos, Castillos en Playa Ángel, Kizaru dispara, La bandera de Barbablanca, Las manos de Buggy, El hielo de Aokiji y Los muros de Pica; un juego nuevo donde se camina usa esa). El golpe se
   sabe un poco tarde por el internet: `volar` = el vuelo sale de donde SE VE y completo; `acercar` = una corrección se camina rápido, no se brinca. En Bombazo quien cae también sale de donde se ve.
@@ -1714,25 +1714,29 @@ una jugada de muestra (da una vuelta y se llena; un rodillazo y donde cae queda 
 
 ### 🧊 La plaga de Queen (`plaga`)
 
-Mesa de **4 a 8** en vivo (dueño 2026-12-28: «pudiera ser que quepan hasta 8 personas para hacerlo más divertido?»; «ok, sabiendo todo, impleméntalo»). Es el primer juego de más de 4. En el concierto de
-**Ohara chan de Queen** en Onigashima, uno trae la plaga y contagia a quien toca; quien cae también persigue. Los sanos llevan sombrero de paja de su color; los infectados, cuernos de hielo, todos azules
-(se distinguen por la FORMA, no solo por el color). Entrada de 13.6 s con jugada de muestra. Cámara desde arriba, NO en primera persona (no se vería a quién empujar).
+Mesa de **4 a 8** en vivo. Rehecho el 2027-01-01 como **escape**: el de antes (un círculo donde solo corrías) al dueño «no le veía tanto sentido»; investigó juegos de infectados y aprobó este («me gusta más la idea de este juego, impleméntalo…
+que se pueda jugar bien en mobile y desktop incluyendo las cámaras, que sea hermoso y profesional»). En el concierto de **Ohara chan de Queen** en Onigashima, ahora entre **pasillos, cuartos y esquinas**. Los sanos llevan sombrero de paja de su
+color; los infectados, cuernos de hielo, todos azules. Entrada de ~16 s con una jugada de muestra (se llena un caldero, uno empuja al otro para salvarse y se abre la puerta).
 
-- **Palanca y un solo botón**: sano = **Empujar** (manda a otro hacia los infectados), infectado = **Lanzarte** (salto; si falla, se resbala). Contagiar es solo tocar.
-- **Siempre 4 rondas de 35 s** (~3 min) y a TODOS les toca empezar infectados una vez (`reparte`: 4 → 1,1,1,1 · 6 → 2,2,1,1 · 8 → 2,2,2,2), para que sea parejo.
-- **Puntos**: +1 a cada sano cada vez que alguien cae, +2 a quien contagia. El marcador de la pantalla ES el resultado. Empate en primer lugar = los demás los persiguen y gana el último sano (30 s; si
-  sobran, quien estuvo sano más tiempo).
-- La pista se congela por la orilla (`radio`) y a veces cae una medicina: cura al infectado que la agarra o protege UNA vez al sano (domo rosa).
-- **El miedo, solo en tu pantalla**: se te congela la orilla del lado de donde viene, baja la música y late el corazón (`asusta`); cuando te agarran, **un segundo en primera persona** con quien te contagió
+- **Misión de los sanos**: preparar la cura de Chopper. Te paras junto a un caldero (`CERCA`) y **se llena solo**, mientras estés quieto: de espaldas y sin ver quién viene. Entre dos, más rápido; lo llenado no se pierde. Hay 4 y bastan 3 (`HACEN`;
+  en Extremo, los 3 justos). Al tercero se abre **una puerta, distinta cada ronda** (`ABRE` 1.5 s después) y quedan `CIERRA` 18 s para salir.
+- **Palanca y un solo botón**: sano = **Empujar** (manda a otro hacia los infectados: esa es la maldad), infectado = **Lanzarte** (si falla, se resbala). Contagiar es solo tocar. Sin poderes, a propósito.
+- **Puntos**: escapar 3 · 2 · 1 (`PREMIO`) · terminar un caldero +1 (a quien más le puso) · contagiar +2. El marcador ES el resultado. Nadie queda fuera: a quien contagian persigue el resto de la ronda.
+- **Siempre 4 rondas** (~3 min) y a TODOS les toca empezar infectados una vez (`reparte`: 4 → 1,1,1,1 · 6 → 2,2,1,1 · 8 → 2,2,2,2).
+- **Empate en primer lugar**: una más con la puerta por abrirse, los empatados en medio y los demás de infectados; gana el primero que sale o el último que quede. Si empatan todos, es pura carrera. Nunca queda empatado.
+- **El mapa** (`plaga-mapa.js`): paredes, calderos, puertas y por dónde se pasa. Lo usan las reglas, los que juegan solos y el dibujo: lo que se ve es lo que choca. Es igual de los dos lados y crece con la gente. A través de una pared no se contagia ni se empuja.
+- **La cámara va atrás de ti** (`motor/atras.js`): se gira deslizando del lado derecho o con el ratón. La pared que te tape se hunde (`mundo.despeja`). Los letreros de los calderos y la puerta se ven a través de las paredes, con flecha si quedan fuera de tu
+  pantalla (`senala`). El mapita gira contigo y **solo enseña a los de tu lado**. OBS, quien mira y el inicio de cada ronda: desde arriba, con las paredes a media altura. El final de cada ronda se ve desde AFUERA de la puerta, con quienes salieron de frente.
+- **El miedo, solo en tu pantalla**: se te congela la orilla del lado de donde viene (abajo = a tu espalda), baja la música y late el corazón (`asusta`); cuando te agarran, **un segundo en primera persona** con quien te contagió
   encima (`susto`, `encima`; nunca en OBS ni con «reducir movimiento»).
 - Un contagio se enseña cuando la sala lo confirmó o ya pasó `SEGURO` 260 ms: nadie se congela y luego «se descongela».
-- **Nadie manda su posición** (`{ q, t, d, g }`), `cuenta()` da lo mismo en la sala y en cada teléfono; lo que viene (`rng`, `orden`, `prox`) NUNCA sale en `view`. ~10 KB/s por teléfono con 8.
+- **Nadie manda su posición** (`{ q, t, d, g }`), `cuenta()` da lo mismo en la sala y en cada teléfono; a quién le toca y qué puerta se abre (`rng`, `orden`, `antes`) NUNCA salen en `view`.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; se ve en una escena aparte con todos en dos filas (`reune`).
-- Reglas en Studio: solo Dificultad (`NIVEL`: quién corre más, medicinas, hielo, y en Extremo la pista resbala). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º (`BY_PLACE_8`).
+- Reglas en Studio: solo Dificultad (`NIVEL`: quién corre más, cuánto tarda un caldero, cuánto dura la ronda y si hay uno de sobra). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º (`BY_PLACE_8`).
 - **Para juegos de más de 4**: `COLORES` (`motor/avatar.js`) y `SEAT_COLORS` (`rules.ts`) tienen 8, los mismos y en el mismo orden (rojo, azul, verde, naranja, turquesa, café, negro, lima; NUNCA morado ni rosa: el overlay va sobre magenta y OBS los borra, dueño 2026-12-29); «Sala en el stream» pone de 5 a 8 en dos columnas; el podio lleva 3 en
   sus tambores y los demás en la grada de atrás, nadie justo detrás de quien ganó.
-- `plaga-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-plaga.mjs`) · `plaga.js` = control, gente, miedo, cámara, podio · `mundo.js` = concierto, pista, hielo, cubo, todo en código ·
-  `plaga-bot.js` · `plaga-audio.js`. Trajes `queen`, `samurai` y `plaga` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
+- `plaga-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-plaga.mjs`) · `plaga.js` = control, gente, miedo, cámara, podio · `mundo.js` = concierto, paredes, puertas, calderos, todo en código ·
+  `plaga-bot.js` (busca su camino por los pasillos) · `plaga-audio.js`. Trajes `queen`, `samurai` y `plaga` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
 - Probar: `/juegos/plaga/index.html#prueba=1&d=2` (6 personas; `&a=@uno,@dos,…` = de 4 a 8 nombres, `&ver=1` = todos solos, `&solo=1`, `&ya=1` = sin entrada, `&lag=160`).
 
 ### 🏜️ Las arenas de Crocodile (`crocodile`)

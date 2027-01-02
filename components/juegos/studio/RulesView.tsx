@@ -271,10 +271,10 @@ export function RulesView({ game }: { game: GameKey }) {
                 <>
                   {start}
                   <p className="text-sm text-st-text">
-                    Juegan de 4 a 8 personas en el concierto de Queen. En cada ronda uno o dos empiezan con la plaga, y a quien tocan también persigue. Los sanos corren y pueden empujar a otro para salvarse; los infectados pueden lanzarse. La pista se va congelando y cada vez hay menos lugar. A veces cae una medicina: cura a quien la agarra, o protege una vez a quien está sano. Son 4 rondas de 35 segundos, unos 3 minutos en total, y a todos les toca una vez empezar infectado.
+                    Juegan de 4 a 8 personas entre los pasillos y cuartos del concierto de Queen. En cada ronda uno o dos empiezan con la plaga, y a quien tocan también persigue. Los sanos preparan la cura de Chopper: basta pararse junto a un caldero y se llena solo; entre dos, más rápido. Con 3 llenos se abre una puerta, en un lugar distinto cada vez, y hay 18 segundos para salir. Los sanos pueden empujar a otro; los infectados pueden lanzarse. Son 4 rondas, unos 3 minutos en total, y a todos les toca una vez empezar infectado.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que cae antes que tú y 2 por cada una que contagias. <b className="font-semibold text-st-text">Nadie queda fuera:</b> al contagiado le toca perseguir, y con el kamikaze los dos regresan en la siguiente ronda. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> los demás los persiguen y gana el último que siga sano.
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> al escapar, 3 al primero, 2 al segundo y 1 a los demás; 1 a quien termina un caldero y 2 por cada persona que contagias. <b className="font-semibold text-st-text">Nadie queda fuera:</b> al contagiado le toca perseguir, y con el kamikaze los dos regresan en la siguiente ronda. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> juegan otra vez solo ellos con la puerta por abrirse y los demás persiguiéndolos; gana el primero que sale o el último que quede.
                   </p>
                 </>
               ) : game === "crocodile" ? (

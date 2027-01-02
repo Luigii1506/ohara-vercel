@@ -157,8 +157,8 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   plaga: {
     name: { es: "La plaga de Queen", en: "Queen's Plague" },
-    hint: { es: "Uno trae la plaga y contagia a quien toca. Corre, y empuja a otro para salvarte. A quien contagian también persigue. Son 4 rondas y a todos les toca una vez.", en: "Someone has the plague and infects whoever they touch. Run, and push someone else to save yourself. Once you're infected, you chase too. 4 rounds, and everyone gets the plague once." },
-    goal: { es: "Se juega entre 4 y 8 personas del live en el concierto de Queen. Gana quien junte más puntos: 1 por cada persona que cae antes que tú y 2 por cada una que contagias.", en: "4 to 8 people from the live play at Queen's concert. Most points wins: 1 for each person who falls before you and 2 for each one you infect." },
+    hint: { es: "Preparen la cura en 3 calderos y corre a la puerta que se abre. Uno trae la plaga y contagia a quien toca: empuja a otro para salvarte. A quien contagian también persigue. Son 4 rondas.", en: "Brew the cure in 3 cauldrons and run to the door that opens. Someone has the plague and infects whoever they touch: push someone else to save yourself. Once you're infected, you chase too. 4 rounds." },
+    goal: { es: "Se juega entre 4 y 8 personas del live, entre los pasillos del concierto de Queen. Gana quien junte más puntos: 3, 2 y 1 por escapar, 1 por terminar un caldero y 2 por cada persona que contagias.", en: "4 to 8 people from the live play in the halls of Queen's concert. Most points wins: 3, 2 and 1 for escaping, 1 for finishing a cauldron and 2 for each person you infect." },
     cover: "/juegos/plaga/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
     table: { min: 4, max: 8 },
@@ -608,10 +608,10 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "Dinosaurios en pareja y rocas del volcán que queman lo pintado (avisan con un círculo)." },
   ],
   plaga: [
-    { value: 1, label: "Fácil", hint: "Los sanos corren un poco más que los infectados y caen dos medicinas por ronda." },
-    { value: 2, label: "Normal", hint: "Todos corren igual. Cae una medicina por ronda." },
-    { value: 3, label: "Difícil", hint: "Los infectados corren más, hay más hielo estorbando y la pista se cierra más." },
-    { value: 4, label: "Extremo", hint: "La pista está congelada y todos se resbalan. Casi no caen medicinas." },
+    { value: 1, label: "Fácil", hint: "Los sanos corren más que los infectados y los calderos se llenan rápido." },
+    { value: 2, label: "Normal", hint: "Todos corren igual. Hay un caldero de sobra por si cuidan uno." },
+    { value: 3, label: "Difícil", hint: "Los infectados corren más y los calderos tardan más en llenarse." },
+    { value: 4, label: "Extremo", hint: "Los infectados corren todavía más y solo hay 3 calderos: hay que llenar todos." },
   ],
   crocodile: [
     { value: 1, label: "Fácil", hint: "Hay tiempo de sobra para llegar y la piedra tarda en hacerse chica." },

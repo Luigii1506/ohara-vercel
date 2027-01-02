@@ -12,7 +12,7 @@ import { readPresence, roomsReady } from "@/lib/chests/room";
 import { GAMES, gameOf, isBossGame, isGameKey, readOwn, type GameKey, type PrizeCard } from "@/lib/chests/rules";
 import { createTable, personOf, syncSala, type Person } from "@/lib/chests/sala";
 import { cancelTable, dropFree, freePlay, json, readSeats, reseat, seatOf, whoIs } from "@/lib/chests/tables";
-import { MAX_PLAYERS, MIN_PLAYERS, canRedo, finalOf, fits, gameNow, hasPlayed, isOver, isReady, membersOf, nextMatch, nextOf, readConfig, realMatches, remake, roundsFor, settle, standings, rollOf, swapPerson, tally, teamPlaces, teamSeat, unitOf, withoutPeople, type RollPerson, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { MAX_PLAYERS, MIN_PLAYERS, aliveOf, canRedo, finalOf, fits, gameNow, hasPlayed, isOver, isReady, membersOf, nextMatch, nextOf, readConfig, realMatches, remake, roundsFor, settle, standings, rollOf, swapPerson, tally, teamPlaces, teamSeat, unitOf, withoutPeople, type RollPerson, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 import { locked, readTorneo, save, type Torneo } from "@/lib/chests/torneo/data";
 import { tellStream } from "@/lib/chests/torneo/envivo";
 import { ensureCustomers } from "@/lib/customers";
@@ -180,10 +180,11 @@ export async function setLive(id: unknown, rawIds: unknown, walkIn?: boolean) {
   const ids = list<unknown>(rawIds).map(String);
   const live = (await torneoLives(await freshFichas())).find((l) => l.ids.some((x) => ids.includes(x))) ?? null;
   const people = await playersOfLive(live?.ids ?? []);
-  await change(id, "DRAFT", async (t) => {
+  await change(id, "DRAFT", async (t, tx) => {
     const mine = t.players.filter((p) => p.extra || p.walk || p.host).map((p) => ({ ...p, fichas: people.find((x) => x.id === p.id)?.fichas ?? 0 }));
     const config = { ...t.config, liveIds: live?.ids ?? [], liveAt: live?.at ?? null, out: [], ...(walkIn === undefined ? {} : { walkIn }) };
     const players = [...mine, ...shuffle(people.filter((p) => !mine.some((x) => x.id === p.id)))].slice(0, MAX_PLAYERS);
+    await freeGone(tx, t, players);
     // El nombre que puso el dueño no se toca.
     return rebuild({ ...t, name: t.name === nameFor(t.config.liveAt) ? nameFor(config.liveAt) : t.name, config, players: await withLevels(config.seeding === "mano" ? players : shuffle(players), config) });
   });
@@ -206,7 +207,12 @@ export async function addPeople(id: unknown, rawIds: unknown, host?: Person) {
   });
 }
 /** Saca a una o a varias (las que no llegaron) y la llave se vuelve a armar con quienes quedan. Se guarda quiénes eran, por si regresan. */
-export const dropPeople = (id: unknown, rawIds: unknown) => change(id, "DRAFT", (t) => rebuild(withoutPeople(t, list<unknown>(rawIds).map(int))));
+export const dropPeople = (id: unknown, rawIds: unknown) =>
+  change(id, "DRAFT", async (t, tx) => {
+    const next = withoutPeople(t, list<unknown>(rawIds).map(int));
+    await freeGone(tx, t, next.players);
+    return rebuild(next);
+  });
 
 // ─── Pasar lista («!torneo») ──────────────────────────────────────────────
 
@@ -266,11 +272,13 @@ export async function callRoll(id: unknown, on: boolean, again = false) {
 }
 /** «Armar con los que están»: salen quienes no confirmaron y la llave se rehace. La lista se quita del stream. */
 export const keepHere = (id: unknown) =>
-  change(id, "DRAFT", (t) => {
+  change(id, "DRAFT", async (t, tx) => {
     if (!t.config.roll) throw new ChestError("Primero pasa lista.");
     const { here, missing } = rollOf(t);
     if (here.length < MIN_PLAYERS) throw new ChestError(here.length ? "Solo ha confirmado una persona: se necesitan al menos 2." : "Todavía no confirma nadie.");
-    return rebuild({ ...withoutPeople({ ...t, config: { ...t.config, roll: { ...t.config.roll, open: false } } }, missing.map((p) => p.id)) });
+    const next = withoutPeople({ ...t, config: { ...t.config, roll: { ...t.config.roll, open: false } } }, missing.map((p) => p.id));
+    await freeGone(tx, t, next.players);
+    return rebuild(next);
   });
 
 /** «Sortear otra vez»: a la gente (quien tiene el mismo nivel cambia de lugar) o los juegos. */
@@ -341,6 +349,11 @@ async function spendFichas(tx: Tx, t: Torneo): Promise<TorneoPlayer[]> {
   const ours = (f: (typeof free)[number]) => Number(t.config.liveIds.includes(orders.get(f.orderId ?? 0) ?? ""));
   const players: TorneoPlayer[] = [];
   for (const p of t.players) {
+    // Ya la había gastado: la llave se rehízo a medio torneo.
+    if (p.ficha) {
+      players.push(p);
+      continue;
+    }
     const mine = free.filter((f) => f.customerId === p.id).sort((a, b) => ours(b) - ours(a) || Number(a.tableId !== null) - Number(b.tableId !== null))[0];
     const used = mine ? await tx.chestPlay.updateMany({ where: { id: mine.id, status: "READY", voidedAt: null }, data: { voidedAt: new Date(), setup: { torneo: t.id } } }) : null;
     players.push(used?.count ? { ...p, ficha: mine!.id } : p);
@@ -356,6 +369,30 @@ async function returnFichas(tx: Tx, t: Torneo) {
   await tx.chestPlay.updateMany({ where: { id: { in: back.map((p) => p.id) } }, data: { voidedAt: null, tableId: null, setup: {} } });
 }
 
+/** Salieron de un borrador que ya había cobrado la entrada (`remakeAlive`): recuperan su ficha. */
+const freeGone = (tx: Tx, t: Torneo, left: TorneoPlayer[]) => returnFichas(tx, { ...t, players: t.players.filter((p) => p.ficha && !left.some((x) => x.id === p.id)) });
+
+/**
+ * Rehacer la llave a medio torneo, solo con quienes siguen (dueño 2027-01-02: «los que ya perdieron no jugarán… nuevos brackets 4v4»). Regresa a armarse con los mismos
+ * ajustes, para revisarla antes de empezar; `team` = de cuántos es cada equipo. Quienes siguen no vuelven a gastar ficha y los que perdieron no la recuperan. Lo ya jugado
+ * sigue contando en el ranking.
+ */
+export async function remakeAlive(id: unknown, rawTeam: unknown) {
+  let tables: number[] = [];
+  await change(id, "ACTIVE", async (t, tx) => {
+    tables = t.matches.flatMap((m) => m.table ?? []);
+    if (tables.length && (await tx.gameTable.count({ where: { id: { in: tables }, status: { in: ["PLAYING", "DONE"] } } }))) throw new ChestError("Espera a que termine la partida que se está jugando.");
+    const alive = aliveOf(t.players, t.matches);
+    if (alive.length < MIN_PLAYERS) throw new ChestError("Ya no queda gente para armar otra llave.");
+    const gone = t.players.filter((p) => !alive.includes(p)).map((p) => p.id);
+    const config = readConfig({ team: int(rawTeam) }, { ...t.config, roll: null, walkIn: false });
+    return rebuild({ ...withoutPeople({ ...t, config }, gone), status: "DRAFT", startedAt: null, matches: [] });
+  });
+  for (const table of tables) await cancelTable(table).catch(() => null);
+  await hideIf(int(id));
+  await syncSala();
+}
+
 /** Un borrador se borra; uno empezado se cancela: nadie gana y cada quien recupera su ficha. */
 export async function cancelTorneo(id: unknown) {
   const t = await locked(async (tx) => {
@@ -363,7 +400,10 @@ export async function cancelTorneo(id: unknown) {
     if (!row || (row.status !== "DRAFT" && row.status !== "ACTIVE")) throw new ChestError("Ese torneo ya terminó.");
     const t = readTorneo(row);
     await freePrizes(tx, t.config.prizes.map((p) => p.id));
-    if (t.status === "DRAFT") await tx.gameTournament.delete({ where: { id: t.id } });
+    if (t.status === "DRAFT") {
+      await returnFichas(tx, t);
+      await tx.gameTournament.delete({ where: { id: t.id } });
+    }
     else {
       await returnFichas(tx, t);
       await save(tx, { ...t, status: "CANCELLED", endedAt: new Date(), players: t.players.map(({ ficha: _ficha, ...p }) => p), matches: t.matches.map((m) => ({ ...m, table: null, calling: undefined })) });

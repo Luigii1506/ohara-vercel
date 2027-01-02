@@ -959,6 +959,8 @@ gente extra… 1 vs 1, todos contra todos de 4 u 8… un juego, al azar o los qu
   (`fits(game, 2, team)`). Los equipos son FIJOS: el que gana pasa completo. 30 personas = 8 equipos (6 de 4 y 2 de 3) y 8 partidas con el tercer lugar; se llevan una persona como mucho y «Por nivel» reparte a los mejores en equipos distintos.
   - En la llave cada equipo es UNA entrada con número negativo (−3 = Equipo 3) y quién va en cuál lo dice `team` de cada persona: siempre `unitOf` / `membersOf`, nunca buscar a alguien por el `id` del lugar. Tocar a dos personas las cambia de equipo.
   - `teamPlaces` dice qué equipo ganó por cómo quedó la mayoría de los suyos: si llegan muy pocos de un lado, el juego pasa a alguien al otro. En una serie cambian de lado cada partida (`teamSeat`).
+  - **«Rehacer con los N que siguen»** (a medio torneo; `remakeAlive`, `aliveOf`): quita a quienes ya perdieron y regresa el MISMO torneo a armarse, en 4 contra 4 si su juego lo permite. Nadie vuelve a gastar ficha (`players[].ficha` se queda); quien sale del
+    borrador o si se borra, la recupera. Los que perdieron no.
   - Se puede cambiar a alguien aunque su equipo ya haya jugado. Las Berries del lugar son para CADA persona del equipo; una carta es de una sola (la segunda de ese lugar, de otra persona).
 - **Cada partida es una mesa normal de la Sala** (`GameTable` con `mesaId: "torneo:<id>:<partida>"`, `own.torneo`): «¡Te toca!», sus teléfonos, OBS, ranking y «Empezar» funcionan igual, sin tocar Cloudflare. Al terminar,
   `tickTorneos` (`index.ts`; lo llaman el aviso de la sala y el panel) apunta cómo quedó, pasa a quien ganó y llama a la que sigue. La fila no sienta en su mesa a quien ya llamaron aquí (`places` en `sala.ts`).

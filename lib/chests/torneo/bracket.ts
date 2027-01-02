@@ -568,6 +568,12 @@ export function standings(matches: TorneoMatch[]): Map<number, number> {
 export const swapPerson = (matches: TorneoMatch[], out: number, into: number) => settle(matches.map((m) => ({ ...m, slots: m.slots.map((s) => (s.id === out ? { ...s, id: into } : s)) })));
 export const hasPlayed = (matches: TorneoMatch[], id: number) => matches.some((m) => m.slots.length > 1 && m.slots.some((s) => s.id === id) && (m.plays.length > 0 || m.by === "mano"));
 
+/** Quienes siguen en el torneo: no han perdido la partida que los saca. Quien todavía no juega también sigue. */
+export function aliveOf<P extends Member>(players: P[], matches: TorneoMatch[]): P[] {
+  const out = new Set(realMatches(matches).flatMap((m) => m.rank?.slice(m.pass) ?? []));
+  return players.filter((p) => !out.has(unitOf(p)));
+}
+
 // ─── Cómo se dice ─────────────────────────────────────────────────────────
 
 const named = (es: string, en: string): Text => ({ es, en });

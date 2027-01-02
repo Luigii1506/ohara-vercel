@@ -4,7 +4,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { ChestError } from "@/lib/chests/errors";
 import { hostOf, meOf } from "@/lib/chests/invita";
-import { addPeople, callMatch, callRoll, cancelTorneo, decideMatch, drawAgain, dropPeople, keepHere, newTorneo, redoMatch, replacePerson, setGame, setLive, setPrize, setTorneo, showBracket, startTorneo, swapPlayers, torneoBoard } from "@/lib/chests/torneo";
+import { addPeople, callMatch, callRoll, cancelTorneo, decideMatch, drawAgain, dropPeople, keepHere, newTorneo, redoMatch, remakeAlive, replacePerson, setGame, setLive, setPrize, setTorneo, showBracket, startTorneo, swapPlayers, torneoBoard } from "@/lib/chests/torneo";
 
 /**
  * Studio → Juegos → Torneos (solo ADMIN, lo cuida middleware.ts; lib/chests/torneo/index.ts). Todo contesta el tablero como quedó.
@@ -18,6 +18,7 @@ import { addPeople, callMatch, callRoll, cancelTorneo, decideMatch, drawAgain, d
  *     game { match | round, index, game }        → el juego de una partida o de toda una ronda
  *     prize { prizeId, place, add }
  *     start | cancel                             → un borrador se borra; uno empezado se cancela y regresa las fichas
+ *     remake { team }                            → la llave de nuevo, a medio torneo, solo con quienes siguen; regresa a armarse
  *     call { match } | decide { match, ids } | redo { match } | replace { customerId, into }
  *     show { on }                                → la llave en el stream
  */
@@ -58,6 +59,7 @@ const OPS: Record<string, (body: Body) => Promise<unknown>> = {
   game: (b) => setGame(b.id, b),
   prize: (b) => setPrize(b.id, b.prizeId, b.place, b.add === true),
   start: (b) => startTorneo(b.id),
+  remake: (b) => remakeAlive(b.id, b.team),
   call: (b) => callMatch(b.id, b.match),
   decide: (b) => decideMatch(b.id, b.match, b.ids),
   redo: (b) => redoMatch(b.id, b.match),

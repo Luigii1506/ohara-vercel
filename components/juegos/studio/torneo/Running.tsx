@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BellRing, Check, MonitorPlay, MonitorX, RotateCcw, Square, UserRoundPen } from "lucide-react";
+import { BellRing, Check, MonitorPlay, MonitorX, RotateCcw, Shuffle, Square, UserRoundPen } from "lucide-react";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { Switch } from "@/components/juegos/studio/parts";
@@ -15,7 +15,7 @@ import { Bracket } from "@/components/juegos/torneo/Bracket";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton } from "@/components/studio/ui";
 import { GAMES } from "@/lib/chests/rules";
-import { canRedo, formatText, gameNow, hasPlayed, inOrder, isReady, matchName, membersOf, realMatches, slotText, tally, teamName, unitOf, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { aliveOf, canRedo, fits, formatText, gameNow, hasPlayed, inOrder, isReady, matchName, membersOf, realMatches, slotText, tally, teamName, unitOf, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 import { viewOf } from "@/lib/chests/torneo/vista";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +27,10 @@ export function Running({ torneos, open }: { torneos: TorneosState; open: Torneo
   const { board, busy, act, set } = torneos;
   const { matches, players } = open;
   const [match, setMatch] = useState<string | null>(null);
-  const [ending, setEnding] = useState(false);
+  const [asking, setAsking] = useState<"end" | "remake" | null>(null);
+  const alive = aliveOf(players, matches).length;
+  // Si su juego es de equipos y caben, de una vez en 4 contra 4: antes de empezar se puede cambiar.
+  const team = open.config.team || (open.config.game && fits(open.config.game, 2, 4) && alive >= 4 ? 4 : 0);
   const active = open.status === "ACTIVE";
   const view = useMemo(() => viewOf(open, open.playing), [open]);
   const shown = board!.shown === open.id;
@@ -55,20 +58,42 @@ export function Running({ torneos, open }: { torneos: TorneosState; open: Torneo
             <StudioButton variant={shown ? "gold" : "secondary"} disabled={busy} title={shown ? "La llave se ve en el stream" : "Se esconde sola mientras se ve una partida y regresa al terminar"} onClick={() => void act("show", { on: !shown })}>
               {shown ? <MonitorX className="h-4 w-4" /> : <MonitorPlay className="h-4 w-4" />} {shown ? "Quitar del stream" : "Poner en el stream"}
             </StudioButton>
-            {active && !ending ? (
-              <StudioButton variant="danger-ghost" disabled={busy} onClick={() => setEnding(true)}>
+            {active && !asking && alive > 2 && done ? (
+              <StudioButton disabled={busy || open.playing.length > 0} title={open.playing.length ? "Espera a que termine la partida que se está jugando" : "Una llave nueva, solo con quienes no han perdido"} onClick={() => setAsking("remake")}>
+                <Shuffle className="h-4 w-4" /> Rehacer con los {alive} que siguen
+              </StudioButton>
+            ) : null}
+            {active && !asking ? (
+              <StudioButton variant="danger-ghost" disabled={busy} onClick={() => setAsking("end")}>
                 <Square className="h-4 w-4" /> Cancelar torneo
               </StudioButton>
             ) : null}
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-4 p-[18px]">
-          {ending ? (
+          {asking === "remake" ? (
             <StudioBanner
               tone="warning"
               action={
                 <span className="flex gap-1.5">
-                  <StudioButton size="sm" onClick={() => setEnding(false)}>
+                  <StudioButton size="sm" onClick={() => setAsking(null)}>
+                    No
+                  </StudioButton>
+                  <StudioButton size="sm" variant="primary" disabled={busy || open.playing.length > 0} onClick={() => void act("remake", { team })}>
+                    Sí, rehacerla
+                  </StudioButton>
+                </span>
+              }
+            >
+              {`Juegan los ${alive} que no han perdido${team ? `, de ${team} contra ${team}` : ""}. Nadie vuelve a gastar ficha. La revisas antes de empezar.`}
+            </StudioBanner>
+          ) : null}
+          {asking === "end" ? (
+            <StudioBanner
+              tone="warning"
+              action={
+                <span className="flex gap-1.5">
+                  <StudioButton size="sm" onClick={() => setAsking(null)}>
                     No
                   </StudioButton>
                   <StudioButton size="sm" variant="danger" disabled={busy} onClick={() => void act("cancel")}>

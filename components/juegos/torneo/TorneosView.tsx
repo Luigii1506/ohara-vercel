@@ -6,7 +6,7 @@ import { ArrowLeft, ChevronRight, Swords, Trophy } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Avatar } from "@/components/juegos/NameEntry";
 import { At, useWhen } from "@/components/juegos/ranking/parts";
-import { Bracket } from "@/components/juegos/torneo/Bracket";
+import { Before, Bracket } from "@/components/juegos/torneo/Bracket";
 import { Button, DisplayTitle, EmptyState, Skeleton } from "@/components/oh";
 import { GAMES } from "@/lib/chests/rules";
 import { formatText } from "@/lib/chests/torneo/bracket";
@@ -105,6 +105,7 @@ function Sheet({ view, me, lead }: { view: TorneoView; me: string | null; lead?:
       </header>
       {mine ? <Mine view={view} match={mine} me={me!} /> : null}
       <Bracket view={view} skin="oh" lang={lang} me={me} />
+      <Before view={view} skin="oh" lang={lang} me={me} />
     </section>
   );
 }
@@ -124,10 +125,11 @@ function Mine({ view, match, me }: { view: TorneoView; match: NonNullable<Return
         <img src={GAMES[match.game].cover} alt="" className="h-14 w-14 shrink-0 rounded-oh-control bg-oh-muted object-cover" />
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13px] text-oh-subtle">{match.state === "llamada" ? tx("¡Te toca!", "You’re up!") : match.state === "jugando" ? tx("Estás jugando", "You’re playing") : tx("Tu siguiente partida", "Your next match")}</span>
+        <span className="text-[13px] text-oh-subtle">{match.state === "llamada" ? tx("¡Te toca!", "You’re up!") : match.state === "jugando" ? tx("Estás jugando", "You’re playing") : match.skipped ? tx("Tu partida quedó pendiente", "Your match is on hold") : tx("Tu siguiente partida", "Your next match")}</span>
         <span className="font-semibold text-oh-heading">{[match.name[lang], match.game ? GAMES[match.game].name[lang] : ""].filter(Boolean).join(" · ")}</span>
         {mates.length ? <span className="text-[14px] text-oh-heading">{tx(`Vas con ${new Intl.ListFormat("es").format(mates)}`, `You’re with ${new Intl.ListFormat("en").format(mates)}`)}</span> : null}
         <span className="text-[14px] text-oh-subtle">{known.length ? tx(`Contra ${new Intl.ListFormat("es").format(known)}`, `Against ${new Intl.ListFormat("en").format(known)}`) : view.team ? tx("El otro equipo sale de la partida que falta", "The other team comes from a match still to be played") : tx("Tu rival sale de la partida que falta", "Your rival comes from a match still to be played")}</span>
+        {match.skipped ? <span className="text-[14px] text-oh-heading">{tx("Faltaba alguien. No cierres esta página: se juega en esta misma ronda.", "Someone was missing. Keep this page open: it’s played in this same round.")}</span> : null}
       </div>
     </div>
   );
@@ -189,7 +191,7 @@ export function TorneoStrip({ me, onOpen }: { me: string | null; onOpen: () => v
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-semibold text-oh-heading">{view.name}</span>
-        <span className="text-[14px] text-oh-subtle">{mine ? tx(`Tu siguiente partida: ${mine.name.es}`, `Your next match: ${mine.name.en}`) : tx(`Se está jugando: ${view.rounds[view.now].name.es}`, `Being played: ${view.rounds[view.now].name[lang]}`)}</span>
+        <span className="text-[14px] text-oh-subtle">{mine?.skipped ? tx("Tu partida quedó pendiente: no te vayas", "Your match is on hold: stay here") : mine ? tx(`Tu siguiente partida: ${mine.name.es}`, `Your next match: ${mine.name.en}`) : tx(`Se está jugando: ${view.rounds[view.now].name.es}`, `Being played: ${view.rounds[view.now].name[lang]}`)}</span>
       </span>
       <span className="shrink-0 text-[14px] font-semibold text-oh-heading underline underline-offset-4">{tx("Ver", "View")}</span>
     </button>

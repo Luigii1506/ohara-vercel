@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const TODOS = { marineford: 4, dice: 4, domino: 4, lluvia: 4, haki: 4, cuerda: 4, carta: 4, bombas: 4, mantra: 4, puente: 8, kaido: 4, caceria: 4, saqueo: 4, foto: 4, hancock: 4, nieve: 4, mueca: 4, colores: 4, castillo: 4, banquete: 6, pajaros: 6, bandera: 6, buggy: 6, jaula: 6, sumo: 6, pica: 6, bigmom: 6, memorama: 6, hielo: 6, impel: 6, katakuri: 6, puertas: 6, plaga: 6, crocodile: 6, estampida: 6, libro: 6, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, boxeo: 2, patadas: 2, sogeking: 2, corte: 4, futbol: 6, jala: 4, imu: 5, kizaru: 5, banaro: 5, dressrosa: 6, wavers: 6, poker: 6, nervioso: 6 };
+const TODOS = { marineford: 4, dice: 4, domino: 4, lluvia: 4, haki: 4, cuerda: 4, carta: 4, bombas: 4, mantra: 4, puente: 8, kaido: 4, caceria: 4, saqueo: 4, foto: 4, hancock: 4, nieve: 4, mueca: 4, colores: 4, castillo: 4, banquete: 6, pajaros: 6, bandera: 6, buggy: 6, jaula: 6, sumo: 6, pica: 6, bigmom: 6, memorama: 6, hielo: 6, impel: 6, katakuri: 6, puertas: 6, plaga: 6, crocodile: 6, estampida: 6, libro: 6, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, boxeo: 2, patadas: 2, sogeking: 2, corte: 4, futbol: 6, jala: 4, imu: 5, kizaru: 5, banaro: 5, dressrosa: 6, wavers: 6, poker: 6, ocho: 6, nervioso: 6, ruta: 4 };
 const JUEGOS = process.argv[2] ? process.argv[2].split(",") : Object.keys(TODOS), CORTE = Number(process.env.REINICIA) || 0, SECRET = "secreto-local", PORT = Number(process.env.PUERTO) || 8798, BASE = CORTE ? "http://127.0.0.1:8789" : process.env.SALA || "http://127.0.0.1:8788";
 // Quien manda pedacitos (`ligero`) los tiene que mandar de verdad: si unas reglas exportan algo que se llame como lo que usa la sala (`toca`, `para`), nadie los recibe y todos se ven a brincos.
 const LIGEROS = Object.fromEntries(await Promise.all(Object.keys(TODOS).map(async (g) => { const R = await import(`../public/juegos/${g}/${g}-reglas.js`); return [g, Boolean(R.ligero && !R.para && g !== "sumo")]; /* en el sumo apuntar es secreto: a propósito no le avisa a nadie */ }))); // con secretos (Imu) puede que a ese lugar no le toque ninguno
@@ -39,7 +39,7 @@ async function entra(m) {
 const reloj = setInterval(() => { for (const m of mesas) if (m.w?.readyState === 1) m.w.send(m.last?.status === "playing" || !m.last?.duerme ? JSON.stringify({ t: "p", c: Date.now() }) : "p"); }, 3000);
 for (const m of mesas) {
   const seats = [{ k: "yo", name: "@yo", avatar: null, color: 0 }, ...Array.from({ length: m.n - 1 }, (_, i) => ({ k: `b${i}`, name: `Compu ${i + 1}`, avatar: null, color: i + 1, bot: true }))];
-  await fetch(`${BASE}/mesa/${m.key}`, { method: "PUT", headers: H, body: JSON.stringify({ id: m.id, game: m.game, seats, seed: m.id * 7919, hook: `http://127.0.0.1:${PORT}/${m.key}`, options: { level: 2, mode: "normal", lote: LOTE, sac: { on: true, sec: 5 }, dura: 10 }, auto: false }) });
+  await fetch(`${BASE}/mesa/${m.key}`, { method: "PUT", headers: H, body: JSON.stringify({ id: m.id, game: m.game, seats, seed: m.id * 7919, hook: `http://127.0.0.1:${PORT}/${m.key}`, options: { level: 2, mode: "normal", lote: LOTE, sac: { on: true, sec: 5 }, dura: 10, ...(m.game === "ruta" ? { rondas: 4, cortos: 1, entradas: 0 } : {}) }, auto: false }) });
   await entra(m);
 }
 await pausa(1500); await Promise.all(mesas.map((m) => fetch(`${BASE}/mesa/${m.key}/start`, { method: "POST", headers: H, body: "{}" })));

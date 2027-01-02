@@ -1,41 +1,42 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BellRing, Check, MonitorPlay, MonitorX, RotateCcw, Shuffle, Square, UserRoundPen } from "lucide-react";
+import { BellRing, Check, MonitorPlay, MonitorX, RotateCcw, Shuffle, SkipForward, Square, UserRoundPen } from "lucide-react";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { Switch } from "@/components/juegos/studio/parts";
 import { MyGame, NowCard } from "@/components/juegos/studio/SalaPanel";
 import { PersonDrawer } from "@/components/juegos/studio/PersonDrawer";
 import { MatchGame } from "@/components/juegos/studio/torneo/Builder";
+import { Reshape } from "@/components/juegos/studio/torneo/Reshape";
 import { PeopleDrawer } from "@/components/juegos/studio/torneo/PeopleDrawer";
 import type { TorneoOpen, TorneosState } from "@/components/juegos/studio/torneo/useTorneos";
 import { useSalaBoard } from "@/components/juegos/studio/useSalaBoard";
-import { Bracket } from "@/components/juegos/torneo/Bracket";
+import { Before, Bracket } from "@/components/juegos/torneo/Bracket";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton } from "@/components/studio/ui";
 import { GAMES } from "@/lib/chests/rules";
-import { aliveOf, canRedo, fits, formatText, gameNow, hasPlayed, inOrder, isReady, matchName, membersOf, realMatches, slotText, tally, teamName, unitOf, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { canRedo, everyoneOf, formatText, gameNow, hasPlayed, isReady, matchName, membersOf, nextMatch, realMatches, roundName, roundNow, slotText, tally, teamName, turnsOf, unitOf, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 import { viewOf } from "@/lib/chests/torneo/vista";
 import { cn } from "@/lib/utils";
 
 /**
  * Un torneo que se está jugando (o ya terminó): la partida de ahorita con UN botón grande y la llave. Tocar una partida abre todo lo que se le puede hacer: llamarla, decir
- * quién pasa, repetirla, cambiar su juego o a alguien.
+ * quién pasa, repetirla, cambiar su juego o a alguien. Si falta alguien se salta y se regresa a esa partida antes de pasar de ronda. «Cambiar la llave» (`Reshape`) = más gente,
+ * equipos u otro juego, sin parar el torneo.
  */
 export function Running({ torneos, open }: { torneos: TorneosState; open: TorneoOpen }) {
   const { board, busy, act, set } = torneos;
   const { matches, players } = open;
   const [match, setMatch] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"end" | "remake" | null>(null);
-  const alive = aliveOf(players, matches).length;
-  // Si su juego es de equipos y caben, de una vez en 4 contra 4: antes de empezar se puede cambiar.
-  const team = open.config.team || (open.config.game && fits(open.config.game, 2, 4) && alive >= 4 ? 4 : 0);
+  const [ending, setEnding] = useState(false);
+  const [changing, setChanging] = useState(false);
   const active = open.status === "ACTIVE";
   const view = useMemo(() => viewOf(open, open.playing), [open]);
   const shown = board!.shown === open.id;
   const real = realMatches(matches);
   const done = real.filter((m) => m.rank).length;
+  if (active && changing) return <Reshape torneos={torneos} open={open} onDone={() => setChanging(false)} />;
   return (
     <div className="grid min-w-0 items-start gap-[18px] xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-[18px]">
@@ -52,48 +53,31 @@ export function Running({ torneos, open }: { torneos: TorneosState; open: Torneo
         <div className="flex flex-col gap-3 border-b border-st-border-soft px-[18px] py-3.5 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[15px] font-semibold text-st-ink">{open.name}</span>
-            <span className="text-[13px] text-st-subtle">{`${formatText(open.config.size, open.config.team).es} · ${players.length} personas · ${done} de ${real.length} listas`}</span>
+            <span className="text-[13px] text-st-subtle">{`${formatText(open.config.size, open.config.team).es} · ${players.length} ${players.length === 1 ? "persona" : "personas"}${everyoneOf(open).length > players.length ? ` de ${everyoneOf(open).length}` : ""} · ${done} de ${real.length} listas`}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StudioButton variant={shown ? "gold" : "secondary"} disabled={busy} title={shown ? "La llave se ve en el stream" : "Se esconde sola mientras se ve una partida y regresa al terminar"} onClick={() => void act("show", { on: !shown })}>
               {shown ? <MonitorX className="h-4 w-4" /> : <MonitorPlay className="h-4 w-4" />} {shown ? "Quitar del stream" : "Poner en el stream"}
             </StudioButton>
-            {active && !asking && alive > 2 && done ? (
-              <StudioButton disabled={busy || open.playing.length > 0} title={open.playing.length ? "Espera a que termine la partida que se está jugando" : "Una llave nueva, solo con quienes no han perdido"} onClick={() => setAsking("remake")}>
-                <Shuffle className="h-4 w-4" /> Rehacer con los {alive} que siguen
+            {active ? (
+              <StudioButton title="Agregar gente, pasar a equipos o a 1 contra 1, u otro juego" onClick={() => setChanging(true)}>
+                <Shuffle className="h-4 w-4" /> Cambiar la llave
               </StudioButton>
             ) : null}
-            {active && !asking ? (
-              <StudioButton variant="danger-ghost" disabled={busy} onClick={() => setAsking("end")}>
+            {active && !ending ? (
+              <StudioButton variant="danger-ghost" disabled={busy} onClick={() => setEnding(true)}>
                 <Square className="h-4 w-4" /> Cancelar torneo
               </StudioButton>
             ) : null}
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-4 p-[18px]">
-          {asking === "remake" ? (
+          {ending ? (
             <StudioBanner
               tone="warning"
               action={
                 <span className="flex gap-1.5">
-                  <StudioButton size="sm" onClick={() => setAsking(null)}>
-                    No
-                  </StudioButton>
-                  <StudioButton size="sm" variant="primary" disabled={busy || open.playing.length > 0} onClick={() => void act("remake", { team })}>
-                    Sí, rehacerla
-                  </StudioButton>
-                </span>
-              }
-            >
-              {`Juegan los ${alive} que no han perdido${team ? `, de ${team} contra ${team}` : ""}. Nadie vuelve a gastar ficha. La revisas antes de empezar.`}
-            </StudioBanner>
-          ) : null}
-          {asking === "end" ? (
-            <StudioBanner
-              tone="warning"
-              action={
-                <span className="flex gap-1.5">
-                  <StudioButton size="sm" onClick={() => setAsking(null)}>
+                  <StudioButton size="sm" onClick={() => setEnding(false)}>
                     No
                   </StudioButton>
                   <StudioButton size="sm" variant="danger" disabled={busy} onClick={() => void act("cancel")}>
@@ -106,6 +90,7 @@ export function Running({ torneos, open }: { torneos: TorneosState; open: Torneo
             </StudioBanner>
           ) : null}
           <Bracket view={view} skin="st" askGame={active} onMatch={active ? setMatch : undefined} />
+          <Before view={view} skin="st" />
         </div>
       </StudioCard>
 
@@ -123,7 +108,7 @@ function Now({ torneos, open, onMatch }: { torneos: TorneosState; open: TorneoOp
   const called = matches.find((m) => m.table !== null) ?? null;
   const table = called && [...(sala.board?.playing ?? []), ...(sala.board?.waiting ?? [])].find((t) => t.id === called.table);
   // La que se puede llamar: también la que el dueño había dejado en espera o a la que le falta su juego.
-  const next = called ? null : (inOrder(matches).find((m) => isReady(m) && !m.held) ?? inOrder(matches).find(isReady) ?? null);
+  const next = called ? null : (nextMatch(matches) ?? turnsOf(matches).find((m) => !m.held) ?? turnsOf(matches)[0] ?? null);
   return (
     <>
       {sala.error ? <StudioBanner tone="danger">{sala.error}</StudioBanner> : null}
@@ -139,6 +124,7 @@ function Now({ torneos, open, onMatch }: { torneos: TorneosState; open: TorneoOp
       {called ? (
         <NoShow key={called.id} match={called} torneos={torneos} open={open} waiting={table?.status === "WAITING"} onMore={() => onMatch(called.id)} />
       ) : null}
+      <Waiting torneos={torneos} open={open} now={called ?? next} />
       <MyGame sala={sala} />
       <PersonDrawer id={person} sala={sala} onClose={() => setPerson(null)} onQuick={() => setPerson(null)} />
 
@@ -200,9 +186,50 @@ function NoShow({ match, torneos, open, waiting, onMore }: { match: TorneoMatch;
           })}
         </div>
       ) : null}
+      <Skip match={match} torneos={torneos} open={open} />
       <StudioButton variant={duel ? "ghost" : "secondary"} size={duel ? "sm" : "md"} className={duel ? "self-center" : "self-start"} onClick={onMore}>
         <UserRoundPen className="h-4 w-4" /> {duel ? "Que entre otra persona o cambiar el juego" : "Decidir quién pasa o que entre otra persona"}
       </StudioButton>
+    </StudioCard>
+  );
+}
+
+/** «Brincar a los siguientes» mientras llega quien falta. En la última que queda de la ronda ya no hay a cuál brincar. */
+function Skip({ match, torneos, open }: { match: TorneoMatch; torneos: TorneosState; open: TorneoOpen }) {
+  const next = turnsOf(open.matches).find((m) => m.id !== match.id);
+  if (!next) return <p className="text-[13px] text-st-subtle">{`Es la única que falta de ${roundName(open.matches, match.round).es}: la otra ronda empieza cuando se juegue.`}</p>;
+  return (
+    <StudioButton size="lg" className="h-12 w-full" disabled={torneos.busy} title="Se juega después de las demás de esta ronda" onClick={() => void torneos.act("skip", { match: match.id })}>
+      <SkipForward className="h-5 w-5 shrink-0" /> <span className="truncate">{`Saltarla por ahora: sigue ${matchName(open.matches, next).es}`}</span>
+    </StudioButton>
+  );
+}
+
+/** Lo que falta de la ronda, en el orden en que toca. Quien llegó tarde se ve aquí: se llama con un toque. */
+function Waiting({ torneos, open, now }: { torneos: TorneosState; open: TorneoOpen; now: TorneoMatch | null }) {
+  const left = turnsOf(open.matches).filter((m) => m.id !== now?.id);
+  if (!left.length) return null;
+  const playing = open.playing.length > 0;
+  return (
+    <StudioCard>
+      <StudioCardHeader title={`Faltan de ${roundName(open.matches, roundNow(open.matches)).es} · ${left.length}`} />
+      <ul className="max-h-[420px] divide-y divide-st-border-soft overflow-y-auto">
+        {left.map((m) => {
+          const people = m.slots.flatMap((s) => membersOf(open.players, s.id));
+          const missing = people.filter((p) => !p.host && !open.inside.includes(p.id));
+          return (
+            <li key={m.id} className="flex items-center gap-3 px-4 py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium text-st-ink">{open.config.team ? m.slots.map((s) => teamName(s.id!).es).join(" contra ") : people.map((p) => `@${p.name}`).join(people.length === 2 ? " contra " : ", ")}</span>
+                <span className={cn("truncate text-xs", missing.length ? "text-st-subtle" : "text-st-ok-ink")}>{[m.skipped ? "La saltaste" : "", !open.presence ? "" : missing.length ? (missing.length > 2 ? `Faltan ${missing.length}` : `${missing.length === 1 ? "Falta" : "Faltan"} ${missing.map((p) => `@${p.name}`).join(" y ")}`) : "Ya están todos"].filter(Boolean).join(" · ") || matchName(open.matches, m).es}</span>
+              </span>
+              <StudioButton size="sm" disabled={torneos.busy || playing || !gameNow(m)} title={playing ? "Espera a que termine la que se está jugando" : undefined} onClick={() => void torneos.act("call", { match: m.id })}>
+                <BellRing className="h-4 w-4" /> Llamar
+              </StudioButton>
+            </li>
+          );
+        })}
+      </ul>
     </StudioCard>
   );
 }
@@ -247,6 +274,7 @@ function NextCard({ match, torneos, open, onMatch }: { match: TorneoMatch; torne
         </StudioButton>
       )}
       {match.plays.length && match.plays.length >= match.games.length ? <p className="text-center text-xs text-st-warn-ink">Van empatados: se juega otra, o decide tú quién pasa.</p> : null}
+      <Skip match={match} torneos={torneos} open={open} />
       <StudioButton variant="ghost" size="sm" className="self-center" onClick={() => onMatch(match.id)}>
         Más opciones
       </StudioButton>
@@ -277,6 +305,8 @@ function MatchDrawer({ id, torneos, open, onClose }: { id: string | null; torneo
   const ready = isReady(m);
   const sum = tally(m);
   const busyElsewhere = open.playing.length > 0 && !playing;
+  const turn = roundNow(open.matches);
+  const early = ready && m.round !== turn;
   const duel = m.slots.length === 2;
   const pick = (who: number) => {
     const next = order.includes(who) ? order.filter((x) => x !== who) : [...order, who];
@@ -368,12 +398,13 @@ function MatchDrawer({ id, torneos, open, onClose }: { id: string | null; torneo
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {ready && m.table === null ? (
+                {ready && !early && m.table === null ? (
                   <StudioButton size="lg" variant="primary" className="h-12" disabled={busy || busyElsewhere || !gameNow(m)} onClick={() => go("call", { match: m.id })}>
                     <BellRing className="h-5 w-5" /> Llamar a la mesa
                   </StudioButton>
                 ) : null}
-                {ready && busyElsewhere && m.table === null ? <p className="text-center text-xs text-st-subtle">Espera a que termine la que se está jugando.</p> : null}
+                {early ? <p className="text-center text-xs text-st-subtle">{`Se juega al terminar ${roundName(open.matches, turn).es}.`}</p> : null}
+                {ready && !early && busyElsewhere && m.table === null ? <p className="text-center text-xs text-st-subtle">Espera a que termine la que se está jugando.</p> : null}
                 {m.rank === null && !playing ? (
                   <StudioButton size="lg" onClick={() => setDoing("game")}>
                     {gameNow(m) ? "Cambiar su juego" : "Elegir su juego"}

@@ -873,6 +873,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si ya estás tapado cuando llega la bala,</b> no te da. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae se ve el golpe y luego la repetición con la bala.
                   </p>
                 </>
+              ) : game === "ruta" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("ruta", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, ruta: { ...settings.options.ruta, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Un tablero de 2 a 8 personas con las islas del Grand Line; recibe Ohara chan de Roger. Cada quien tira el dado en su turno y, al final de cada ronda, todos juegan uno de los juegos de Ohara en versión corta, sin repetir hasta que ya salieron todos: hay 33 para 3 o 4 personas y unos 15 para 5 o más. Ganarlo da oro; con 20 de oro se lee un Poneglyph, que luego aparece en otra isla. Gana quien junte más Poneglyphs y, si empatan, quien tenga más oro.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Es para un rato largo:</b> 4 rondas son entre 10 y 16 minutos, 6 entre 13 y 20, y 10 más de 20. <b className="font-semibold text-st-text">Cómo se friegan:</b> Perona roba oro o Poneglyphs, la bomba de Buggy, el rayo de Foxy, el cambio de lugar de Law y los duelos. <b className="font-semibold text-st-text">Las últimas rondas son el Nuevo Mundo:</b> todo el oro vale doble. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le tira el dado solo para no detener a los demás. <b className="font-semibold text-st-text">Las reglas de cada juego no cambian las tuyas:</b> aquí siempre van cortos y sin kamikaze.
+                  </p>
+                </>
               ) : game === "memorama" ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -908,6 +925,23 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Jugando, nadie ve las cartas de nadie:</b> se enseñan hasta el final de la mano. El stream sí ve las de todos, con lo que tiene cada quien y su porcentaje de ganar; se apaga arriba. <b className="font-semibold text-st-text">Con entrada de Berries:</b> se cobran al empezar y al terminar cada quien se lleva lo que tenga enfrente; si cancelas o terminas la partida antes, se le regresan completos a todos. Solo entra quien acepte en su teléfono, con su cuenta y su Palmstreet vinculado. <b className="font-semibold text-st-text">Si tú juegas,</b> también pones y te llevas Berries de tu saldo. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le pasa o se retira solo hasta que vuelva. No tiene kamikaze.
+                  </p>
+                </>
+              ) : game === "ocho" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("ocho", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, ocho: { ...settings.options.ocho, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    El ocho loco de siempre (tipo UNO), de 2 a 8 personas, en la cubierta del submarino de Ohara chan de Trafalgar Law. En su turno cada quien echa una carta del mismo color o del mismo número que la de arriba; si no tiene, toma una. El +2, el +4, la reversa y «¡Te salto!» son para fregar a los demás, y el 8 loco se echa cuando sea y escoge el color. Gana quien se quede sin cartas.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Con una carta hay que gritar «¡Última!»:</b> si se le pasa, cualquiera lo cacha con un botón y toma 2. <b className="font-semibold text-st-text">Jugando, nadie ve las cartas de nadie;</b> el stream sí ve las de todos y se apaga arriba. <b className="font-semibold text-st-text">A quien se le acaba el tiempo o se le va el internet,</b> se le juega solo para que nadie espere. <b className="font-semibold text-st-text">Mientras espera,</b> cada quien puede tocar una carta para dejarla lista y sale sola en su turno. <b className="font-semibold text-st-text">A los 4 minutos</b> sale la última vuelta y gana quien tenga menos cartas. <b className="font-semibold text-st-text">Si empatan en primer lugar,</b> juegan otra de 3 cartas solo entre ellos. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "wavers" ? (

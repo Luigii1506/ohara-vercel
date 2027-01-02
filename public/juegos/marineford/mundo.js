@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { PISOS } from "./marineford-pelea.js";
 import { TRAJES } from "../motor/ropa.js";
 import { calm } from "../motor/escena.js";
-import { gira } from "./marineford-gente.js";
+import { gira } from "./marineford-anima.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, TAU = PI * 2, INK = "#14110f", EX = V(1), EZ = V(0, 0, 1);
 const caja = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), cono = (r, h, n, x = 0, y = 0, z = 0) => new THREE.ConeGeometry(r, h, n).translate(x, y, z), bola = (r, x = 0, y = 0, z = 0) => new THREE.SphereGeometry(r, 24, 16).translate(x, y, z);

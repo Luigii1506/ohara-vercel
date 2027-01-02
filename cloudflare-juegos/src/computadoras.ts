@@ -37,6 +37,7 @@ import * as marineford from "../../public/juegos/marineford/marineford-bot.js";
 import * as nervioso from "../../public/juegos/nervioso/nervioso-bot.js";
 import * as wavers from "../../public/juegos/wavers/wavers-bot.js";
 import * as poker from "../../public/juegos/poker/poker-bot.js";
+import * as ocho from "../../public/juegos/ocho/ocho-bot.js";
 import * as plaga from "../../public/juegos/plaga/plaga-bot.js";
 import * as crocodile from "../../public/juegos/crocodile/crocodile-bot.js";
 import * as estampida from "../../public/juegos/estampida/estampida-bot.js";
@@ -55,9 +56,13 @@ import * as imu from "../../public/juegos/imu/imu-bot.js";
 import * as dressrosa from "../../public/juegos/dressrosa/dressrosa-bot.js";
 import * as kizaru from "../../public/juegos/kizaru/kizaru-bot.js";
 import * as banaro from "../../public/juegos/banaro/banaro-bot.js";
+import { conBots } from "../../public/juegos/ruta/ruta-bot.js";
+import { relleno } from "../../public/juegos/wavers/wavers-reglas.js";
 
 /** Juega un ratito por todas: `juega(lugar, jugada)` regresa si valió. */
 export type Paso = (state: any, now: number, juega: (seat: number, data: any) => boolean) => void;
 export const COMPUTADORAS: Record<string, (lugares: number[]) => Paso> = Object.fromEntries(
-  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, pica, bigmom, memorama, hielo, impel, katakuri, puertas, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, patadas, sogeking, corte, futbol, jala, imu, kizaru, banaro, dressrosa, wavers, poker, nervioso, marineford }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
+  Object.entries({ dice, domino, lluvia, haki, cuerda, carta, bombas, mantra, puente, kaido, caceria, saqueo, foto, hancock, nieve, mueca, colores, castillo, banquete, pajaros, bandera, buggy, jaula, sumo, pica, bigmom, memorama, hielo, impel, katakuri, puertas, plaga, crocodile, estampida, libro, coliseo, espadas, devuelvela, manotas, boxeo, patadas, sogeking, corte, futbol, jala, imu, kizaru, banaro, dressrosa, wavers, poker, ocho, nervioso, marineford }).map(([game, bot]) => [game, (bot as { crearBots: (lugares: number[]) => Paso }).crearBots]),
 );
+// En el tablero, cada juego de la ronda lo juega la computadora de ese juego.
+COMPUTADORAS.ruta = conBots(COMPUTADORAS, { wavers: { relleno } }) as (lugares: number[]) => Paso;

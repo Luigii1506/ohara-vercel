@@ -9,7 +9,7 @@ import { errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioSearchInput } from "@/components/studio/ui";
 
 /** Buscar a quien sea, haya comprado o no: varias para agregarlas, o una (`one`) para que entre en lugar de alguien. */
-export function PeopleDrawer({ open, title, taken, room, one, onPick, onClose }: { open: boolean; title: string; /** Ya están. */ taken: number[]; room: number; one?: boolean; onPick: (customerIds: number[]) => Promise<void>; onClose: () => void }) {
+export function PeopleDrawer({ open, title, taken, room, one, onPick, onClose }: { open: boolean; title: string; /** Ya están. */ taken: number[]; room: number; one?: boolean; onPick: (customerIds: number[], people: { id: number; name: string; avatarUrl: string | null }[]) => Promise<void>; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Pick[]>([]);
   const [saving, setSaving] = useState(false);
@@ -28,7 +28,8 @@ export function PeopleDrawer({ open, title, taken, room, one, onPick, onClose }:
   const go = async () => {
     setSaving(true);
     try {
-      await onPick(await Promise.all(picked.map((p) => p.customerId ?? ensurePerson({ key: p.key, customerId: null, name: p.name }))));
+      const ids = await Promise.all(picked.map((p) => p.customerId ?? ensurePerson({ key: p.key, customerId: null, name: p.name })));
+      await onPick(ids, picked.map((p, i) => ({ id: ids[i], name: p.name, avatarUrl: p.avatarUrl })));
     } catch (e) {
       setError(errorText(e));
     } finally {

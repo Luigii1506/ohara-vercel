@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Trophy } from "lucide-react";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
 import { GAMES, type Text } from "@/lib/chests/rules";
-import { championsOf, isIn, type TorneoView, type ViewMatch, type ViewPlayer, type ViewSlot } from "@/lib/chests/torneo/vista";
+import { formatText } from "@/lib/chests/torneo/bracket";
+import { championsOf, isIn, matchesOfView, type TorneoView, type ViewMatch, type ViewPlayer, type ViewSlot } from "@/lib/chests/torneo/vista";
 import { cn } from "@/lib/utils";
 
 /**
@@ -72,6 +73,29 @@ export type BracketProps = {
 export function Bracket(props: BracketProps) {
   const desktop = useIsDesktopNow();
   return desktop ? <Tree {...props} /> : <Rounds {...props} />;
+}
+
+/** Lo que se jugó antes de cambiar la llave a medio torneo; lo más nuevo primero. */
+export function Before({ view, skin, lang = "es", me }: Pick<BracketProps, "view" | "skin" | "lang" | "me">) {
+  const s = SKINS[skin];
+  const { t, tx } = words(lang);
+  const old = [...(view.before ?? [])].reverse().filter((v) => matchesOfView(v).length);
+  if (!old.length) return null;
+  return (
+    <section className={cn("flex min-w-0 flex-col gap-5 border-t pt-5", s.line)}>
+      <h3 className={cn("text-[15px] font-semibold", s.ink)}>{tx("Lo que ya se jugó", "Already played")}</h3>
+      {old.map((v, i) => (
+        <div key={i} className="flex flex-col gap-2.5">
+          <p className={cn("text-[13px]", s.subtle)}>{t(formatText(v.size, v.team))}</p>
+          <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {matchesOfView(v).map((m) => (
+              <Match key={m.id} m={m} view={v} skin={skin} lang={lang} me={me} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
 }
 
 const words = (lang: "es" | "en") => ({ t: (text: Text) => text[lang], tx: ((es, en) => (lang === "en" ? en : es)) as Say });
@@ -253,6 +277,8 @@ function Rounds(props: BracketProps) {
 
 // ─── Una partida ──────────────────────────────────────────────────────────
 
+/** Se saltó porque faltaba alguien. */
+const SKIPPED: Text = { es: "Pendiente", en: "On hold" };
 const STATE: Record<"lista" | "llamada" | "jugando", Text> = { lista: { es: "Sigue", en: "Next up" }, llamada: { es: "¡Les toca!", en: "Up now" }, jugando: { es: "Jugando", en: "Playing" } };
 
 function Match({ m, view, skin, lang = "es", me, onMatch, onPerson, picked, askGame, wide }: BracketProps & { m: ViewMatch; wide?: boolean }) {
@@ -276,10 +302,10 @@ function Match({ m, view, skin, lang = "es", me, onMatch, onPerson, picked, askG
           {many && m.state !== "fin" ? ` · ${Math.min(m.played + 1, m.games.length)}/${m.games.length}` : ""}
         </span>
       </span>
-      {m.state === "jugando" || m.state === "llamada" || (m.state === "lista" && m.next) ? (
+      {m.state === "jugando" || m.state === "llamada" || (m.state === "lista" && (m.next || m.skipped)) ? (
         <span className={cn("flex shrink-0 items-center gap-1.5 text-[11px] font-semibold", hot ? s.ink : s.subtle)}>
           {hot ? <i className={cn("h-2 w-2 rounded-full", m.state === "jugando" ? s.live : s.bar)} /> : null}
-          {t(STATE[m.state])}
+          {t(m.skipped && !m.next ? SKIPPED : STATE[m.state])}
         </span>
       ) : null}
     </>

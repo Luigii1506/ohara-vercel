@@ -6,12 +6,14 @@ import { archivo, insiste } from "./carga.js";
  * también en iPhone y aunque el juego se haya abierto solo. Si no, uno propio (`mio`). El prestado NUNCA se pausa aquí: al cerrarse el juego se
  * quedaría pausado para el que sigue; lo cuida la sala.
  */
-let ultimo = null;
+let ultimo = null, suyo = null;
 export function contexto() {
   let s = null; try { if (parent !== window) s = parent.oharaSonido?.() ?? null; } catch { /* otra página */ }
   if (!s) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; const ctx = new AC(); s = { ctx, salida: ctx.destination, mio: true }; }
-  ultimo = s.ctx; return s;
+  ultimo = s.ctx; suyo = s; return s;
 }
+/** El mismo sonido, para el juego que se abre adentro de este (../ruta/). null = todavía no hay. */
+export const prestado = () => suyo;
 /** ¿Ya se oye? (null = todavía no se intenta) */
 export const suena = () => ultimo && ultimo.state === "running";
 /**

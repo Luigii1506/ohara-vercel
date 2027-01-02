@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { isGameKey, type GameKey } from "@/lib/chests/rules";
-import { realMatches } from "@/lib/chests/torneo/bracket";
+import { everyoneOf, realMatches, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 import { readTorneo, type Torneo } from "@/lib/chests/torneo/data";
 import { championsOf, viewOf, type TorneoView } from "@/lib/chests/torneo/vista";
 import { shortLabelName } from "@/lib/live-stream/orderLabel";
@@ -37,12 +37,15 @@ export async function publicFaces(ids: number[]): Promise<Map<number, Face | nul
 export async function publicViews(all: Torneo[]): Promise<TorneoView[]> {
   const tables = all.flatMap((t) => t.matches.flatMap((m) => m.table ?? []));
   const [faces, playing] = await Promise.all([
-    publicFaces(Array.from(new Set(all.flatMap((t) => t.players.map((p) => p.id))))),
+    publicFaces(Array.from(new Set(all.flatMap((t) => everyoneOf(t).map((p) => p.id))))),
     tables.length ? prisma.gameTable.findMany({ where: { id: { in: tables }, status: "PLAYING" }, select: { id: true } }) : [],
   ]);
   return all.map((t) => {
-    const players = t.players.map((p, i) => ({ id: p.id, place: p.place, team: p.team, ...(faces.has(p.id) ? (faces.get(p.id) ?? { name: `Jugador ${i + 1}`, avatarUrl: null }) : { name: p.name, avatarUrl: null }) }));
-    return viewOf({ id: t.id, name: t.name, status: t.status, at: at(t), config: t.config, players, matches: t.matches }, playing.map((x) => x.id));
+    // El mismo número en la llave de ahora y en las de antes.
+    const number = new Map(everyoneOf(t).map((p, i) => [p.id, i + 1]));
+    const shown = (people: TorneoPlayer[]) => people.map((p) => ({ id: p.id, place: p.place, team: p.team, ...(faces.has(p.id) ? (faces.get(p.id) ?? { name: `Jugador ${number.get(p.id)}`, avatarUrl: null }) : { name: p.name, avatarUrl: null }) }));
+    const { size, team, before } = t.config;
+    return viewOf({ id: t.id, name: t.name, status: t.status, at: at(t), config: { size, team, before: before.map((s) => ({ ...s, players: shown(s.players) })) }, players: shown(t.players), matches: t.matches }, playing.map((x) => x.id));
   });
 }
 
@@ -60,7 +63,7 @@ export async function publicTorneos(): Promise<PublicTorneos> {
   return {
     active: now,
     past: old.map((t, i): PastTorneo => {
-      return { id: t.id, name: t.name, at: at(t), people: t.players.length, size: t.config.size, team: t.config.team, games: Array.from(new Set(realMatches(t.matches).flatMap((m) => m.plays.map((p) => p.game)))).filter(isGameKey), champions: championsOf(before[i]).map(({ name, avatarUrl }) => ({ name, avatarUrl })) };
+      return { id: t.id, name: t.name, at: at(t), people: everyoneOf(t).length, size: t.config.size, team: t.config.team, games: Array.from(new Set([...t.config.before.flatMap((s) => s.matches), ...realMatches(t.matches)].flatMap((m) => m.plays.map((p) => p.game)))).filter(isGameKey), champions: championsOf(before[i]).map(({ name, avatarUrl }) => ({ name, avatarUrl })) };
     }),
   };
 }

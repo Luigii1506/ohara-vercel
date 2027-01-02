@@ -8,10 +8,10 @@ export const ISLAS = {
 };
 // La vuelta grande, desde los Cabos Gemelos (abajo) hacia la izquierda.
 const VUELTA = [
-  ["A", "cabo"], ["A", "cabo"], ["R", "cabo"], ["A", "garden"], ["C", "garden"], ["A", "garden"], ["D", "garden"], ["R", "garden"], ["T", "drum"], ["A", "drum"], ["E", "drum"], ["A", "drum"],
-  ["R", "alabasta"], ["A", "alabasta"], ["E", "alabasta"], ["C", "alabasta"], ["A", "alabasta"], ["E", "jaya"], ["R", "jaya"], ["A", "jaya"],
+  ["A", "cabo"], ["A", "cabo"], ["R", "cabo"], ["E", "garden"], ["C", "garden"], ["A", "garden"], ["D", "garden"], ["R", "garden"], ["T", "drum"], ["C", "drum"], ["E", "drum"], ["A", "drum"],
+  ["E", "alabasta"], ["A", "alabasta"], ["R", "alabasta"], ["C", "alabasta"], ["A", "alabasta"], ["E", "jaya"], ["R", "jaya"], ["A", "jaya"],
   ["A", "water"], ["E", "water"], ["A", "water"], ["C", "water"], ["A", "water"], ["P", "thriller"], ["E", "thriller"], ["R", "thriller"], ["D", "thriller"],
-  ["A", "sabaody"], ["A", "sabaody"], ["T", "sabaody"], ["E", "sabaody"], ["A", "sabaody"], ["R", "cabo"], ["C", "cabo"],
+  ["R", "sabaody"], ["A", "sabaody"], ["T", "sabaody"], ["E", "sabaody"], ["A", "sabaody"], ["E", "cabo"], ["C", "cabo"],
 ];
 export const NODOS = VUELTA.map(([t, isla], i) => { const a = (i / VUELTA.length) * 2 * PI, k = 1 + Math.sin(a * 5 + 0.6) * 0.035; return { t, isla, x: -Math.sin(a) * RX * k, y: 0, z: Math.cos(a) * RZ * k, sig: [(i + 1) % VUELTA.length] }; });
 /** Un atajo: sale de `de`, pasa por `l` ([qué hay, x, z, alto]) y llega a `a`. */
@@ -19,9 +19,9 @@ const atajo = (de, a, isla, l) => { let antes = de; for (const [t, x, z, y = 0, 
 /** El camino del cielo: más largo, sin marinos y con la campana de oro. */
 export const CIELO = NODOS.length; atajo(16, 20, "cielo", [["A", -5.6, -18.6, 2.6], ["C", -3, -20.8, 3.7], ["A", 0.3, -21.6, 4], ["E", 3.5, -20.6, 3.7], ["A", 5.7, -18.2, 2.5]]);
 /** Por en medio: mucho más corto, pero con marinos. */
-export const CENTRO = NODOS.length; atajo(11, 29, "marineford", [["R", -10.9, -3.2], ["A", -7.5, -1.3], ["R", -4, 0.2], ["D", -0.5, 1.2], ["R", 3.1, 2], ["C", 6.7, 2.9], ["A", 10.2, 4]]);
+export const CENTRO = NODOS.length; atajo(11, 29, "marineford", [["R", -10.9, -3.2], ["A", -7.5, -1.3], ["E", -4, 0.2], ["D", -0.5, 1.2], ["R", 3.1, 2], ["C", 6.7, 2.9], ["A", 10.2, 4]]);
 /** El tren marino: de Water 7 a Marineford. */
-export const TREN = NODOS.length; atajo(23, CENTRO + 3, "marineford", [["A", 8.9, -8, 0], ["R", 6, -5.2, 0], ["A", 2.8, -2.2, 0]]);
+export const TREN = NODOS.length; atajo(23, CENTRO + 3, "marineford", [["A", 8.9, -8, 0], ["E", 6, -5.2, 0], ["A", 2.8, -2.2, 0]]);
 /** ¿Se pasa sin contar? */
 export const dePaso = (n) => NODOS[n].t === "T" || NODOS[n].t === "P";
 /** Dónde puede estar el Poneglyph: solo en casillas de oro. */

@@ -2240,26 +2240,33 @@ en su waver con alas de Skypiea y su color. **Ohara chan de Gan Fall**, sobre Pi
 ### 🗺️ La ruta del Grand Line (`ruta`)
 
 Tablero de **2 a 8** en vivo (dueño 2027-01-02: pidió juegos «más pesados, como el Smash y el Mario Kart» y «trabajes todo de corrido, tú decide cómo implementar el juego»; es la mecánica de los juegos de tablero con minijuegos). Un
-mapa con 9 islas de la serie; recibe **Ohara chan de Gol D. Roger** y los demás van de capitanes con su color. Entrada de 20 s con tres jugadas de muestra. **Cada ronda**: a cada quien le toca su turno y luego TODOS juegan uno de
-los juegos de Ohara, cortito.
+mapa con 9 islas de la serie; recibe **Ohara chan de Gol D. Roger** y los demás van de capitanes con su color. Entrada de 20 s con tres jugadas de muestra. **Cada ronda**: TODOS tiran y navegan al mismo tiempo y luego juegan uno de los juegos de
+Ohara, cortito.
 
-- **El turno**: «¡Tira!» (dado del 1 al 10; antes se puede usar UN objeto) y lo que haya en la casilla: oro · marinos (pierdes) · cofre (objeto) · cada isla hace lo suyo (Chopper, tormenta de Alabasta, la corriente a Skypiea, Aqua Laguna, la
-  sombra de Moria, la burbuja, la campana) · duelo. De paso: la tienda de **Nami** y **Perona**, que roba oro o un Poneglyph. Dos atajos (Skypiea y el tren marino) y uno por en medio con marinos.
-- **Con 20 de oro lees el Poneglyph** al pasar; luego aparece en otra isla. Desde 5 personas hay dos a la vez (`DOS`). Gana quien tenga más Poneglyphs y, si empatan, más oro: nunca hay empate. El último tercio (máx. 3 rondas) es el
-  **Nuevo Mundo**: todo el oro vale doble. Dentro del juego se dice **oro**, nunca Berries.
+- **Todos a la vez, nunca por turnos** (dueño 2027-01-02, «cambia todo lo que veas necesario», después de medirlo: con turnos, de 8 personas cada una se pasaba 12 de 20 minutos sin hacer nada; ahora, 4 y medio de 14). Cada quien va en su propio momento (`s.t[i]`: tira,
+  camina, escoge, cae… `listo`) mientras `s.phase` es `mar`; `deQuien(s, i)` = la partida vista por esa persona, y así la usan la pantalla y las computadoras.
+- **Navegar**: «¡Tira!» (dado del 1 al 10; antes se puede usar UN objeto) y lo que haya en la casilla: oro · marinos (pierdes) · cofre (objeto) · duelo · cada isla hace lo suyo (`evento`): Dorry y Brogy le cobran a quien va ganando, Chopper, la tormenta de Alabasta, la corriente
+  a Skypiea, la campana, Aqua Laguna (solo a quien esté parado), la sombra de Moria, la burbuja, la guerra de Marineford (se parte el oro a la mitad con quien más trae) y Laboon (tiras otra vez). De paso: la tienda de **Nami** y **Perona**, que roba oro o un Poneglyph.
+- **Con 15 de oro lees el Poneglyph** al pasar. Se queda en su lugar hasta que todos acaban (`leidos` → `muda`): lo lee cualquiera que pase en esa ronda, no gana quien toca primero ni quien tiene mejor internet. Desde 3 personas hay dos (`DOS`). Si te quedas parado junto a uno sin
+  oro y lo ganas en el juego, lo lees al empezar la siguiente ronda. Gana quien tenga más Poneglyphs y, si empatan, más oro: nunca hay empate. El último tercio (máx. 3 rondas) es el **Nuevo Mundo**: todo el oro vale doble. Dentro del juego se dice **oro**, nunca Berries.
+- **Lo que le haces a otro vale aunque vaya caminando**: Room lo detiene donde va y sigue desde allá con los pasos que le quedaban (`detiene`, `lleva`, `p.mov`). El Coup de Burst no se puede usar sin el oro para leer (`sirve`).
+- **Duelos** (uno por ronda): se juegan cuando todos acaban, con una entrada corta (cara a cara y la jugada de muestra), y los demás dicen a quién le van: +3 / −3 (`votos`, `VA`).
 - **Para que no decida la suerte**: ganar el juego de la ronda es lo que más oro da (10), el último lugar escoge a qué se juega (de tres) y al final quien ganó más juegos se lleva un Poneglyph extra.
+- **En pantalla** (`foco`): tu cámara va contigo mientras no acabas; luego, y en OBS, con quien le esté pasando lo más interesante (`INTERES`). De los demás se ve lo que les pasa, pero no suena ni sacude la pantalla, salvo que te lo hagan a ti. Una flecha en la orilla dice hacia dónde
+  queda el Poneglyph y a cuántos pasos (`rumbo`).
 - **El juego de la ronda corre DENTRO de la partida del tablero** (`conJuegos(GAMES)`: `s.juego.s` es el estado completo del otro juego). Nadie cambia de sala. El teléfono abre la página de ese juego en un iframe (`caja`) con el token
   `tablero`: `motor/sala.js` (`desdeElTablero`) habla con la página de afuera (`window.oharaTablero`) en lugar de conectarse. Mientras, el tablero suelta la tarjeta de video (`suelta3d`) para que el teléfono nunca cargue dos mundos a la vez.
   Con `anuncia` se espera a que a todos les cargue (máx. 15 s).
 - **Qué juegos salen**: `ruta-juegos.js`, un renglón por juego (cuántas personas, sus opciones para que dure poco, `largo`, `e` = equipos / jefe / duelo). 33 con 3 o 4 personas, ~15 con 5 o más, 7 solo de duelo. Fuera los muy largos, Kizaru y
   Akainu (ahí nunca gana el jefe) y los que necesitan cartas de la web (Mantra, memorama). No se repite uno hasta que ya salieron los demás. **Un juego nuevo = su renglón ahí** y `node prueba-ruta.mjs --juegos`.
 - A quien no contesta se le tira solo (`aus`: cada vez espera menos); si en toda una ronda nadie toca nada, se acaba.
-- El teléfono manda `{ k, d: 1 }` (tira) · `{ k, u, a, n }` (objeto) · `{ k, o }` (escoge) · `{ l: 1, g }` (ya me cargó) · `{ g, j }` (una jugada del juego de la ronda). El azar (`rng`, `bolsa`) y lo secreto de cada juego NUNCA salen en `view` (`para`
+- El teléfono manda `{ k, d: 1 }` (tira) · `{ k, u, a, n }` (objeto) · `{ k, o }` (escoge), con la `k` de SU momento · `{ l: 1, g }` (ya me cargó) · `{ g, v }` (a quién le va en el duelo) · `{ g, j }` (una jugada del juego de la ronda). El azar (`rng`, `bolsa`) y lo secreto de cada juego NUNCA salen en `view` (`para`
   pasa por el del juego de adentro).
 - Reglas en Studio (`RUTA_OPTIONS`, los mismos valores que `ESCOGE`; salen por `countsOf` en la mesa, Juego rápido e Invitar a jugar): Dificultad (segundos para decidir, y la de los juegos), rondas 4 · **6** · 8 · 10 · 12 · 15, solo los juegos
-  cortos, explicar cada juego la primera vez, el último escoge, Poneglyph extra y duelos. Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. **Sin Kamikaze ni Maldad.** Simulado con 4 personas: 4 rondas ~12 min, 6 ~14 a 19, 10 ~23; con 8, 6 rondas ~19 a 23.
+  cortos, explicar cada juego la primera vez, el último escoge, Poneglyph extra y duelos. Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. **Sin Kamikaze ni Maldad.** A 6 rondas, con computadoras: ~11 min con 2 personas, 12 con 4 y 14 con 8 (más si los juegos salen largos).
   No sale en el sorteo de los torneos (`NOT_DRAWN`).
-- `ruta-mapa.js` (casillas y a dónde llevan: lo que se ve es lo que se camina) · `ruta-reglas.js` · `ruta-juegos.js` · `ruta.js` = turnos, cámara, el juego encima, podio · `mundo.js` = mar, islas, dados, Poneglyphs, todo en código ·
+- **Balance medido** (no mover sin volver a simular; con cada juego de un minuto): acaba sin ningún Poneglyph 1 de cada 6 (antes 1 de cada 3) y, con 4, quien es un poco mejor en los juegos gana ~67 %.
+- `ruta-mapa.js` (casillas y a dónde llevan: lo que se ve es lo que se camina) · `ruta-reglas.js` · `ruta-juegos.js` · `ruta.js` = botones, cámara, el juego encima, podio · `mundo.js` = mar, islas, dados, Poneglyphs, todo en código ·
   `ruta-bot.js` (`conBots`: en el juego de la ronda juega la computadora de ESE juego) · `ruta-audio.js`. Pruebas: `cloudflare-juegos/prueba-ruta.mjs [partidas] [--largo] [--juegos]`. Trajes `roger` y `capitan`.
 - **Cambiar las reglas de CUALQUIER juego cambia también este**: se despliega `ohara-juegos` como siempre. Con una partida en curso, mejor no: puede durar más que los 30 min que Cloudflare espera.
 - Probar: `/juegos/ruta/index.html#prueba=1&d=2&r=6` (`&c=1` = solo cortos, `&e=0` = sin explicar, `&ultimo=0&premio=0&duelos=0`, `&juego=dice` = siempre ese juego, `&a=@uno,@dos,…` = de 2 a 8 nombres, `&yo=2`, `&ver=1` = todos solos, `&solo=1` = tu

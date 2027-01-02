@@ -128,7 +128,7 @@ export function crearMundo(stage) {
 
   // ---------- El dado ----------
   const CARA = many(11, (n) => lienzo(160, 160, (x) => { const g = x.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, n ? "#fff8e6" : "#ffd65a"); g.addColorStop(1, n ? "#ffe2a4" : "#f5a91e"); x.fillStyle = g; x.fillRect(0, 0, 160, 160); x.strokeStyle = "#b4740c"; x.lineWidth = 14; x.strokeRect(7, 7, 146, 146); x.fillStyle = n ? "#c8322a" : "#7a4304"; x.strokeStyle = INK; x.lineWidth = 9; x.font = `400 ${n > 9 ? 92 : 112}px "Lilita One","Arial Black",sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; const t = n ? String(n) : "?"; x.strokeText(t, 80, 88); x.fillText(t, 80, 88); }));
-  const dados = many(2, () => { const geo = new THREE.BoxGeometry(1, 1, 1), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: CARA[0] })); m.add(new THREE.Mesh(geo.clone().scale(1.09, 1.09, 1.09), new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }))); m.visible = false; scene.add(m); return m; });
+  const dados = many(16, () => { const geo = new THREE.BoxGeometry(1, 1, 1), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: CARA[0] })); m.add(new THREE.Mesh(geo.clone().scale(1.09, 1.09, 1.09), new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }))); m.visible = false; scene.add(m); return m; });
   const ponDado = (k, at, n, { giro = 0, esc = 0.8, lado = 0 } = {}) => { const d = dados[k]; d.visible = true; d.position.copy(at); d.rotation.set(0.32, giro, lado); d.scale.setScalar(esc); if (d.material.map !== CARA[n]) d.material.map = CARA[n]; };
 
   // ---------- El oro que vuela ----------

@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { readPresence } from "@/lib/chests/room";
-import { gameNow, matchName, nextMatch, rollOf, tally, verdict } from "@/lib/chests/torneo/bracket";
+import { gameNow, matchName, membersOf, nextMatch, rollOf, tally, teamName, verdict } from "@/lib/chests/torneo/bracket";
 import { readTorneo, type Torneo } from "@/lib/chests/torneo/data";
 import { publicFaces } from "@/lib/chests/torneo/publico";
 import type { StreamPerson, TorneoOnStream } from "@/lib/chests/torneo/vista";
@@ -46,8 +46,10 @@ async function duelOf(t: Torneo, fresh: boolean): Promise<TorneoOnStream | null>
   if (called && (await prisma.gameTable.count({ where: { id: called.table!, status: { not: "WAITING" } } }))) return null;
   const m = called ?? t.matches.find((x) => x.calling) ?? nextMatch(t.matches);
   if (!m) return null;
-  const ids = m.slots.flatMap((s) => s.id ?? []);
-  const [faces, presence] = await Promise.all([publicFaces(ids), Promise.race([readPresence(fresh), new Promise<null>((done) => setTimeout(() => done(null), PRESENCE_MS))])]);
+  const { team } = t.config;
+  const units = m.slots.flatMap((s) => s.id ?? []);
+  const who = units.flatMap((unit, side) => membersOf(t.players, unit).map((p) => ({ p, unit, side })));
+  const [faces, presence] = await Promise.all([publicFaces(who.map(({ p }) => p.id)), Promise.race([readPresence(fresh), new Promise<null>((done) => setTimeout(() => done(null), PRESENCE_MS))])]);
   const sum = tally(m);
   const long = m.games.length > 1 || m.plays.length > 0;
   return {
@@ -58,10 +60,13 @@ async function duelOf(t: Torneo, fresh: boolean): Promise<TorneoOnStream | null>
     of: m.id,
     game: gameNow(m),
     part: !long ? "" : verdict(m).tie ? "Desempate" : m.games.length > 1 ? `Partida ${m.plays.length + 1} de ${m.games.length}` : "",
-    people: ids.map((id, i) => {
-      const who = t.players.find((p) => p.id === id);
-      return { ...(faces.get(id) ?? { name: `Jugador ${i + 1}`, avatarUrl: null }), here: who?.host ? true : presence ? presence.here.has(id) : null, score: m.plays.length ? (sum.get(id)?.points ?? 0) : null };
-    }),
+    people: who.map(({ p, unit, side }, i) => ({
+      ...(faces.get(p.id) ?? { name: `Jugador ${i + 1}`, avatarUrl: null }),
+      here: p.host ? true : presence ? presence.here.has(p.id) : null,
+      score: m.plays.length && !team ? (sum.get(unit)?.points ?? 0) : null,
+      ...(team ? { side } : {}),
+    })),
+    ...(team ? { teams: units.map((unit) => ({ name: teamName(unit).es, score: m.plays.length ? (sum.get(unit)?.points ?? 0) : null })) } : {}),
   };
 }
 

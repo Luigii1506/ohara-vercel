@@ -1,8 +1,9 @@
 /** La llave de los torneos, sin base ni servidor: npx tsx scripts/prueba-torneo.ts */
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, SIZES, THIRD, buildMatches, canRedo, dealGames, finalOf, fits, gameNow, gamesFor, groupRounds, inOrder, isOver, nextMatch, readConfig, realMatches, remake, roundName, roundsFor, roundsOf, settle, slotText, standings, verdict, withoutPeople, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "../lib/chests/torneo/bracket";
+import { DEFAULT_CONFIG, SIZES, THIRD, buildMatches, canRedo, dealGames, finalOf, fits, gameNow, gamesFor, groupRounds, inOrder, isOver, nextMatch, readConfig, realMatches, remake, roundName, roundsFor, roundsOf, settle, slotText, standings, verdict, withoutPeople, TEAM_SIZES, hasPlayed, membersOf, teamCount, teamPlaces, teamSeat, teamsText, unitOf, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "../lib/chests/torneo/bracket";
 import { GAMES, GAME_KEYS } from "../lib/chests/rules";
-import { viewOf } from "../lib/chests/torneo/vista";
+import { championsOf, viewOf } from "../lib/chests/torneo/vista";
+import { teamsOf } from "../lib/chests/teams";
 import { levelsFor } from "../lib/chests/torneo/nivel";
 
 const rand = (n: number) => Math.floor(Math.random() * n);
@@ -201,3 +202,73 @@ assert.ok(level.get(1)!.level > level.get(3)!.level && level.get(3)!.level > lev
 
 console.log("9 de a 4 →", JSON.stringify(groupRounds(9, { size: 4, pass: null })));
 console.log(`${checked} torneos jugados completos: todo bien`);
+
+// ─── En equipos (4 contra 4) ──────────────────────────────────────────────
+{
+  const folk = (n: number): TorneoPlayer[] => ids(n).map((id) => ({ id, name: `p${id}`, avatarUrl: null, fichas: 1, level: 1000 + rand(300), games: rand(3) }));
+  const four = (n: number, patch: Partial<TorneoConfig> = {}) => remake({ config: set({ team: 4, game: "jala", ...patch }), players: folk(n), matches: [] as TorneoMatch[] }, rand);
+  // El caso del dueño: 30 personas en La cuerda.
+  const t30 = four(30);
+  assert.equal(teamsText(30, 4), "8 equipos: 6 de 4 y 2 de 3");
+  assert.deepEqual(roundsOf(t30.matches).map((r) => r.length), [4, 2, 1]);
+  assert.ok(t30.matches.every((m) => m.games.every((g) => g === "jala")));
+  for (const team of TEAM_SIZES)
+    for (let n = 2; n <= 64; n += 1)
+      for (const seeding of ["nivel", "azar", "mano"] as const) {
+        const t = four(n, { team, seeding, finalSeries: 3 });
+        const sizes = new Map<number, number>();
+        for (const p of t.players) sizes.set(p.team!, (sizes.get(p.team!) ?? 0) + 1);
+        const all = Array.from(sizes.values());
+        assert.equal(all.length, teamCount(n, team));
+        assert.equal(all.reduce((a, b) => a + b, 0), n);
+        assert.ok(Math.max(...all) - Math.min(...all) <= 1 && Math.max(...all) <= team, "equipos disparejos");
+        byesOk(t.matches);
+        // Un color por persona, y el juego las ve en su equipo.
+        const m = realMatches(t.matches)[0];
+        for (const game of gamesFor([2], team)) {
+          for (const turn of [0, 1]) {
+            const seats = m.slots.flatMap((s, i) => membersOf(t.players, s.id).map((p, k) => ({ unit: s.id, side: (i + turn) % 2, color: teamSeat(game, (i + turn) % 2, k) }))).sort((a, b) => a.color - b.color);
+            assert.equal(new Set(seats.map((s) => s.color)).size, seats.length);
+            assert.ok(seats.every((s) => s.color < team * 2));
+            assert.deepEqual(teamsOf(game, seats), seats.map((s) => s.side), `${game} ${n} de ${team}`);
+          }
+        }
+        const { all: done } = play(t.matches, false, 0.1);
+        assert.ok(isOver(done));
+        const places = standings(done);
+        const end = { ...t, matches: done, players: t.players.map((p) => ({ ...p, place: places.get(unitOf(p)) })), id: 1, name: "x", status: "DONE", at: "" };
+        assert.ok(end.players.every((p) => p.place), "alguien sin lugar");
+        const won = championsOf(viewOf(end));
+        assert.equal(won.length, sizes.get(-finalOf(done)!.rank![0]));
+      }
+  // El mejor equipo no se lleva a todos los buenos.
+  const even = remake({ config: set({ team: 4, game: "jala", seeding: "nivel" }), players: ids(32).map((id): TorneoPlayer => ({ id, name: `p${id}`, avatarUrl: null, fichas: 1, level: 2000 - id, games: 1 })), matches: [] as TorneoMatch[] }, rand);
+  const sums = ids(8).map((k) => membersOf(even.players, -k).reduce((a, p) => a + p.level, 0));
+  assert.equal(Math.max(...sums), Math.min(...sums));
+  // Quién ganó, según los lugares de la mesa.
+  const P = ids(8).map((id) => ({ id, team: id <= 4 ? 1 : 2 }));
+  const seat = (customerId: number, place: number | null) => ({ customerId, place, score: 10 });
+  assert.deepEqual(teamPlaces([-1, -2], P, P.map((p) => seat(p.id, p.team === 2 ? 1 : 2))).map((x) => x.place), [2, 1]);
+  // Llegaron 4 contra 2: el juego pasa a la persona 4 al otro equipo. Cuenta su equipo de verdad.
+  assert.deepEqual(teamPlaces([-1, -2], P, [1, 2, 3].map((x) => seat(x, 1)).concat([4, 5, 6].map((x) => seat(x, 2)))).map((x) => x.place), [1, 2]);
+  assert.deepEqual(teamPlaces([-1, -2], P, [1, 2, 3].map((x) => seat(x, 2)).concat([4, 5, 6].map((x) => seat(x, 1)))).map((x) => x.place), [2, 1]);
+  // Nadie de un equipo.
+  assert.deepEqual(teamPlaces([-1, -2], P, [seat(1, 1), seat(2, 1), seat(3, 2), seat(4, 2)]).map((x) => x.place), [1, null]);
+  // Cambiar a alguien de equipo, sacar gente y regresar a 1 contra 1.
+  const hand = { ...t30, config: { ...t30.config, seeding: "mano" as const }, players: [...t30.players] };
+  const other = hand.players.findIndex((p) => p.team !== hand.players[0].team);
+  [hand.players[0], hand.players[other]] = [hand.players[other], hand.players[0]];
+  const moved = remake(hand, rand);
+  assert.equal(moved.players[0].team, t30.players[0].team);
+  assert.equal(moved.players.filter((p, i) => p.id !== t30.players[i].id).length, 2);
+  assert.equal(new Set(remake(withoutPeople(t30, [1, 2, 3, 4, 5, 6]), rand).players.map((p) => p.team)).size, 6);
+  const solo = remake({ ...t30, config: readConfig({ fair: true, team: 0 }, t30.config) }, rand);
+  assert.ok(solo.players.every((p) => !("team" in p)) && solo.matches.flatMap((m) => m.slots).every((s) => s.id === null || s.id > 0));
+  assert.ok(!hasPlayed(t30.matches, -1));
+  // Un juego que no es de equipos se cambia solo; «El corte» es de dos.
+  assert.ok(["futbol", "jala"].includes(four(16, { game: "espadas" }).config.game!));
+  assert.ok(!gamesFor([2], 4).includes("corte") && gamesFor([2], 2).includes("corte"));
+  // Lo guardado antes de los equipos se lee igual.
+  assert.equal(readConfig({ fair: true, size: 4 }).team, 0);
+  console.log("equipos ✓");
+}

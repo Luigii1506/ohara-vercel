@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { PALM } from "@/components/live-overlay/overlayTheme";
 import { GRAY, Name, Photo, SOFT, StageCard, useLastSeen } from "@/components/live-overlay/scenes/SalaRoom";
 import { GAMES } from "@/lib/chests/rules";
-import { BRACKET_SCENE_ID, championOf, readBracket, type TorneoView, type ViewMatch } from "@/lib/chests/torneo/vista";
+import { BRACKET_SCENE_ID, championsOf, readBracket, type TorneoView, type ViewMatch } from "@/lib/chests/torneo/vista";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 
 /**
@@ -28,7 +28,8 @@ export default function BracketScene({ scenes, hidden, className, onShowing }: {
 
 type Page = { title: string; matches: ViewMatch[]; of: string };
 /** Cuántas caben: de dos en dos columnas si son duelos; los grupos, según cuánta gente traen. */
-const fit = (matches: ViewMatch[]) => {
+const fit = (matches: ViewMatch[], team: boolean) => {
+  if (team) return 2;
   const tall = Math.max(...matches.map((m) => m.slots.length));
   return tall === 2 ? 8 : tall > 4 ? 2 : 4;
 };
@@ -36,7 +37,7 @@ function pagesOf(view: TorneoView): Page[] {
   return view.rounds.flatMap((round, i) => {
     const matches = [...round.matches.filter((m) => m.state !== "pase"), ...(i === view.rounds.length - 1 && view.third ? [view.third] : [])];
     if (!matches.length) return [];
-    const size = fit(matches);
+    const size = fit(matches, Boolean(view.team));
     const count = Math.ceil(matches.length / size);
     return Array.from({ length: count }, (_, k) => ({ title: round.name.es, matches: matches.slice(k * size, k * size + size), of: count > 1 ? `${k + 1} de ${count}` : "" }));
   });
@@ -44,7 +45,7 @@ function pagesOf(view: TorneoView): Page[] {
 
 function Pages({ view }: { view: TorneoView }) {
   const all = pagesOf(view);
-  const champion = championOf(view);
+  const champion = championsOf(view).length > 0;
   // Primero la ronda que se juega y las que siguen; las que ya pasaron, al final.
   const first = Math.max(0, all.findIndex((p) => p.matches.some((m) => m.state !== "fin")));
   const order = champion ? [] : [...all.slice(first), ...all.slice(0, first)];
@@ -66,7 +67,7 @@ function Pages({ view }: { view: TorneoView }) {
         </div>
         {page?.of ? <div style={{ flexShrink: 0, fontSize: 20, lineHeight: 1, padding: "8px 12px 9px", borderRadius: 12, background: PALM.white, border: `3px solid ${PALM.ink}` }}>{page.of}</div> : null}
       </div>
-      {champion ? <Champion view={view} /> : page ? <Round page={page} view={view} /> : null}
+      {champion ? view.team ? <TeamChampion view={view} /> : <Champion view={view} /> : page ? <Round page={page} view={view} /> : null}
     </>
   );
 }
@@ -95,7 +96,7 @@ function Match({ m, view, wide }: { m: ViewMatch; view: TorneoView; wide: boolea
         <Name text={m.game ? GAMES[m.game].name.es : m.name.es} size={wide ? 16 : 20} width={width - (state ? (wide ? 96 : 130) : 24)} />
         {state ? <span style={{ marginLeft: "auto", flexShrink: 0, fontSize: wide ? 14 : 18, lineHeight: 1, color: hot ? PALM.ink : GRAY }}>{state}</span> : null}
       </div>
-      {m.slots.map((slot, i) => {
+      {view.team ? <TeamRows m={m} view={view} /> : m.slots.map((slot, i) => {
         const who = slot.who === null ? null : view.players[slot.who];
         const out = m.state === "fin" && !slot.through;
         return (
@@ -107,6 +108,46 @@ function Match({ m, view, wide }: { m: ViewMatch; view: TorneoView; wide: boolea
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Los dos equipos lado a lado, con el nombre de cada quien. */
+function TeamRows({ m, view }: { m: ViewMatch; view: TorneoView }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
+      {m.slots.map((slot, i) => {
+        const out = m.state === "fin" && !slot.through;
+        return (
+          <div key={i} style={{ minWidth: 0, padding: "5px 9px 6px", borderLeft: i ? `2px solid ${PALM.ink}` : undefined, background: slot.through ? "#FFF3C4" : undefined }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, lineHeight: 1.2, color: out || !slot.team ? GRAY : PALM.ink }}>
+              <span>{slot.team ? `Equipo ${slot.team.n}` : (slot.from?.es ?? "")}</span>
+              {slot.score !== null ? <span>{slot.score}</span> : null}
+            </div>
+            {(slot.team?.members ?? []).map((who) => (
+              <div key={who} style={{ display: "flex", alignItems: "center", gap: 7, height: 31 }}>
+                <Photo who={view.players[who]} size={25} ring={slot.through ? GOLD : PALM.ink} dim={out} />
+                <Name text={`@${view.players[who].name}`} size={18} width={188} color={out ? GRAY : PALM.ink} />
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** El equipo que ganó, completo. */
+function TeamChampion({ view }: { view: TorneoView }) {
+  return (
+    <div style={{ padding: "12px 16px 14px" }}>
+      <span style={{ display: "inline-block", fontSize: 21, lineHeight: 1, padding: "5px 10px 6px", borderRadius: 9, background: PALM.lime, border: `3px solid ${PALM.ink}`, marginBottom: 6 }}>¡Ganaron!</span>
+      {championsOf(view).map((p) => (
+        <div key={p.name} style={{ display: "flex", alignItems: "center", gap: 14, height: 66 }}>
+          <Photo who={p} size={56} ring={GOLD} />
+          <Name text={`@${p.name}`} size={32} width={410} />
+        </div>
+      ))}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import { isGameKey, type GameKey } from "@/lib/chests/rules";
 import { realMatches } from "@/lib/chests/torneo/bracket";
 import { readTorneo, type Torneo } from "@/lib/chests/torneo/data";
-import { championIn, viewOf, type TorneoView } from "@/lib/chests/torneo/vista";
+import { championsOf, viewOf, type TorneoView } from "@/lib/chests/torneo/vista";
 import { shortLabelName } from "@/lib/live-stream/orderLabel";
 import { optOutKeys } from "@/lib/live-assistant/chat";
 import { whoIs } from "@/lib/chests/tables";
@@ -41,12 +41,12 @@ export async function publicViews(all: Torneo[]): Promise<TorneoView[]> {
     tables.length ? prisma.gameTable.findMany({ where: { id: { in: tables }, status: "PLAYING" }, select: { id: true } }) : [],
   ]);
   return all.map((t) => {
-    const players = t.players.map((p, i) => ({ id: p.id, place: p.place, ...(faces.has(p.id) ? (faces.get(p.id) ?? { name: `Jugador ${i + 1}`, avatarUrl: null }) : { name: p.name, avatarUrl: null }) }));
+    const players = t.players.map((p, i) => ({ id: p.id, place: p.place, team: p.team, ...(faces.has(p.id) ? (faces.get(p.id) ?? { name: `Jugador ${i + 1}`, avatarUrl: null }) : { name: p.name, avatarUrl: null }) }));
     return viewOf({ id: t.id, name: t.name, status: t.status, at: at(t), config: t.config, players, matches: t.matches }, playing.map((x) => x.id));
   });
 }
 
-export type PastTorneo = { id: number; name: string; at: string; people: number; size: number; games: GameKey[]; champion: { name: string; avatarUrl: string | null } | null };
+export type PastTorneo = { id: number; name: string; at: string; people: number; size: number; team: number; games: GameKey[]; /** Quien ganó, o todos los del equipo. */ champions: { name: string; avatarUrl: string | null }[] };
 export type PublicTorneos = { active: TorneoView[]; past: PastTorneo[] };
 
 /** Los que se están jugando, completos, y los que ya pasaron con quién ganó. */
@@ -60,9 +60,7 @@ export async function publicTorneos(): Promise<PublicTorneos> {
   return {
     active: now,
     past: old.map((t, i): PastTorneo => {
-      const winner = championIn(t);
-      const face = winner ? before[i].players[t.players.findIndex((p) => p.id === winner.id)] : null;
-      return { id: t.id, name: t.name, at: at(t), people: t.players.length, size: t.config.size, games: Array.from(new Set(realMatches(t.matches).flatMap((m) => m.plays.map((p) => p.game)))).filter(isGameKey), champion: face ? { name: face.name, avatarUrl: face.avatarUrl } : null };
+      return { id: t.id, name: t.name, at: at(t), people: t.players.length, size: t.config.size, team: t.config.team, games: Array.from(new Set(realMatches(t.matches).flatMap((m) => m.plays.map((p) => p.game)))).filter(isGameKey), champions: championsOf(before[i]).map(({ name, avatarUrl }) => ({ name, avatarUrl })) };
     }),
   };
 }

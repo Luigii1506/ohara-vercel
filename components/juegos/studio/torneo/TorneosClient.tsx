@@ -85,9 +85,9 @@ function Past({ torneos, onOpen }: { torneos: TorneosState; onOpen: (id: number)
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-semibold text-st-ink">{t.name}</span>
-                  <span className="truncate text-[13px] text-st-subtle">{`${dayLabel(t.at)} · ${t.people} personas · ${formatText(t.size).es}`}</span>
+                  <span className="truncate text-[13px] text-st-subtle">{`${dayLabel(t.at)} · ${t.people} personas · ${formatText(t.size, t.team).es}`}</span>
                 </span>
-                {t.champion ? <StudioBadge tone="gold">@{t.champion}</StudioBadge> : null}
+                {t.champions.length ? <StudioBadge tone="gold" title={t.champions.map((name) => `@${name}`).join(", ")}>{t.champions.length > 1 ? `@${t.champions[0]} y ${t.champions.length - 1} más` : `@${t.champions[0]}`}</StudioBadge> : null}
               </button>
             </li>
           ))}

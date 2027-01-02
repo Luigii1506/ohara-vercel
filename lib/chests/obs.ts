@@ -2,9 +2,9 @@ import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
 import { roomToken } from "@/lib/chests/room";
-import { CHESTS_SCENE_ID, GAMES, GUEST_MODE, OBS_GUESTS, STREAM_TABLES, camIn, fitGameBox, gameOf, isPlayingNow, isTableGame, readOnAir, readOwn, type ChestsOnAir, type ObsCam } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, DEFAULT_GAME_BOX, GAMES, GUEST_MODE, OBS_GUESTS, STREAM_TABLES, camIn, fitGameBox, obsHref, gameOf, isPlayingNow, isTableGame, readOnAir, readOwn, type ChestsOnAir, type GameKey, type ObsCam, type StagePreview } from "@/lib/chests/rules";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
-import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { getLiveOverlayPreviewToken, getLiveOverlayToken } from "@/lib/live-overlay/token";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 
@@ -44,6 +44,24 @@ export async function chestsOnAir() {
   const { onAir, visible } = await readScene(overlay);
   const on = visible && !onAir.hold;
   return { follow: onAir.follow, sound: onAir.sound, box: onAir.box, playId: on ? onAir.playId : null, tableId: on ? onAir.tableId : null, name: on ? onAir.name : "", cam: onAir.cam, camTable: onAir.camTable };
+}
+
+/**
+ * «Ver en OBS» de /juegos (solo ADMIN): dónde y de qué tamaño salen hoy, y los juegos de una persona, que no se juegan solos: su última partida, repetida tal
+ * como sale en OBS (con el token de la vista previa, nunca el de OBS). Si algo falla se ve con la medida de siempre.
+ */
+export async function previewOnAir(): Promise<StagePreview> {
+  const preview = getLiveOverlayPreviewToken();
+  const last = async (game: GameKey) => {
+    const play = preview && (await prisma.chestPlay.findFirst({ where: { game, status: "DONE", voidedAt: null, keys: { gt: 0 } }, orderBy: { id: "desc" }, select: { id: true } }));
+    return play ? obsHref(preview, { game, playId: play.id, tableId: null, watch: null, sound: true }) : null;
+  };
+  try {
+    const [onAir, tren, cofres] = await Promise.all([chestsOnAir(), last("tren"), last("cofres")]);
+    return { box: onAir?.box ?? DEFAULT_GAME_BOX, replays: { tren, cofres } };
+  } catch {
+    return { box: DEFAULT_GAME_BOX, replays: {} };
+  }
 }
 
 /** `change` regresa lo nuevo o null si, al volver a leer, ya no aplica (otro cambio se adelantó). */

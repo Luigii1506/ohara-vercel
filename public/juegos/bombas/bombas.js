@@ -189,7 +189,7 @@ function practica() {
 
 // ---------- Controles ----------
 const deDedo = new Map(), teclas = []; let tactil = matchMedia("(pointer: coarse)").matches;
-const palo = crearPalanca({ nodo: $("palanca"), R: 54, sigue: 1, casa: () => { const k = innerHeight < 480 ? 80 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 18)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
+const palo = crearPalanca({ nodo: $("palanca"), R: 54, casa: () => { const k = innerHeight < 480 ? 80 : 92; return [k, innerHeight - k - (innerHeight < 480 ? 4 : 18)]; }, sirve: () => me() >= 0 && !ended, cambia: () => { rumbea(); if (!palo.puesta) controles(); }, suelto: () => sinDedos() });
 function controles() { const va = me() >= 0 && !MIRA && !ended && !HASH.has("ver"); $("pad").hidden = !va; $("palanca").hidden = !va || (!tactil && !palo.puesta); $("teclas").hidden = !va || tactil; if (!tactil && !$("teclas").firstChild) $("teclas").innerHTML = T("<kbd>WASD</kbd> o <kbd>flechas</kbd> caminar · <kbd>Espacio</kbd> bomba · <kbd>J</kbd> lanzar", "<kbd>WASD</kbd> or <kbd>arrows</kbd> walk · <kbd>Space</kbd> bomb · <kbd>J</kbd> throw"); if (va && !palo.puesta) palo.reposo(); }
 /** Cuatro direcciones. Para cambiar de eje hay que pasarse tantito: el dedo chueco no hace zigzag. */
 function rumbea() {

@@ -1309,7 +1309,7 @@ const readMemorama = (raw: Record<string, unknown>) => Object.fromEntries((Objec
 
 /**
  * «El ocho loco de Law» (dueño 2027-01-02: «Color o número, +2, +4, reversa y «te salto»… el mejor para fregar a los demás»): cuántas rondas, con cuántas cartas se empieza
- * (0 = automático: 7 hasta con 4 personas, 5 desde 5), si los +2 y +4 se juntan, si el 7 cambia manos y si el stream ve las cartas de todos. Los mismos valores que en ocho-reglas.js.
+ * (0 = automático: 7 si son dos, 5 de 3 a 5 personas, 4 desde 6), si los +2 y +4 se juntan, si el 7 cambia manos y si el stream ve las cartas de todos. Los mismos valores que en ocho-reglas.js.
  */
 export const OCHO_OPTIONS = { rondas: [1, 2, 3], cartas: [0, 5, 7, 10], acumula: [1, 0], siete: [0, 1], vistas: [1, 0] } as const;
 export type OchoKey = keyof typeof OCHO_OPTIONS;
@@ -1678,7 +1678,7 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
     },
   ],
   ocho: [
-    { own: "rondas", values: OCHO_OPTIONS.rondas, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como 2 minutos. Con más de una se suman puntos: 3, 2 y 1.", en: "Each round takes about 2 minutes. With more than one, points add up: 3, 2 and 1." } },
+    { own: "rondas", values: OCHO_OPTIONS.rondas, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como 3 minutos. Con más de una se suman puntos: 3, 2 y 1.", en: "Each round takes about 3 minutes. With more than one, points add up: 3, 2 and 1." } },
     {
       own: "cartas",
       values: OCHO_OPTIONS.cartas,
@@ -1686,7 +1686,7 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
       one: { es: "carta", en: "card" },
       many: { es: "cartas", en: "cards" },
       none: { button: { es: "Automático", en: "Automatic" }, text: { es: "", en: "" } },
-      hint: { es: "Automático: 7 hasta con 4 personas y 5 si son más, para que no se haga eterno.", en: "Automatic: 7 with up to 4 people and 5 with more, so it doesn’t drag on." },
+      hint: { es: "Automático: 7 si son dos, 5 de tres a cinco personas y 4 si son más, para que no se haga eterno.", en: "Automatic: 7 for two people, 5 for three to five and 4 for more, so it doesn’t drag on." },
     },
     { own: "acumula", values: OCHO_OPTIONS.acumula, label: { es: "Los +2 y +4 se juntan", en: "+2 and +4 stack" }, one: { es: "", en: "" }, many: { es: "", en: "" }, quiet: true, names: YES_NO, hint: { es: "A quien le cae un +2 puede contestar con otro +2 o con un +4: se suman y se los come quien ya no pueda.", en: "If you’re hit with a +2 you can answer with another +2 or a +4: they add up until someone can’t." } },
     { own: "siete", values: OCHO_OPTIONS.siete, label: { es: "El 7 cambia manos", en: "7 swaps hands" }, one: { es: "", en: "" }, many: { es: "", en: "" }, names: { 0: { button: { es: "No", en: "No" } }, 1: { button: { es: "Sí", en: "Yes" }, text: { es: "el 7 cambia manos", en: "7 swaps hands" } } }, hint: { es: "Quien echa un 7 escoge a alguien y se cambian todas sus cartas. ¡Shambles!", en: "Play a 7, pick someone and swap all your cards. Shambles!" } },

@@ -29,7 +29,9 @@ export const GRACIA = 450, AUSENTE = 1100, PIENSA = 4500;
 /** ¡Última!: cuánto tiene de ventaja para gritarlo antes de que lo puedan cachar · hasta cuándo lo pueden cachar · cuántas se come. */
 export const VENTAJA = 1100, CACHAR = 5200, CASTIGO = 2;
 /** Lo más que dura una ronda: de ahí en adelante, una vuelta más y gana quien tenga menos. */
-export const TOPE = 300_000;
+export const TOPE = 240_000;
+/** Si NADIE toca nada en este rato, se fueron todos: se acaba. Un solo turno perdido nunca termina la partida. */
+export const QUIETOS = 60_000;
 export const GESTOS = 6, CADA_GESTO = 1800;
 
 // Una carta = color × 16 + valor. Colores 0 rojo · 1 azul · 2 verde · 3 amarillo · 4 los locos.
@@ -56,16 +58,16 @@ export function queda(s, c) {
   return loco(c) || col(c) === s.color || (!loco(arriba(s)) && val(c) === val(arriba(s)));
 }
 /** Con cuántas empieza cada quien. */
-export const reparto = (s, n) => (s.duelo ? DUELO : s.cartas || (n > 4 ? 5 : 7));
+export const reparto = (s, n) => (s.duelo ? DUELO : s.cartas || (n > 5 ? 4 : n > 2 ? 5 : 7));
 export const puntos = (lugar, cuantos) => (lugar === 1 ? 3 : lugar >= cuantos ? 0 : Math.max(0, 4 - lugar));
 
-// p = { in, m: sus cartas, n: cuántas, score, pts: lo de esta ronda, lugar, gano: rondas ganadas, carga: con cuántas acabó, dijo: ya gritó, debe: desde cuándo se le pasó gritar, tomo: cuántas ha comido, dio: cuántas hizo comer, aus, e: su último gesto }
+// p = { in, m: sus cartas, n: cuántas, score, pts: lo de esta ronda, lugar, gano: rondas ganadas, carga: con cuántas acabó, dijo: ya gritó, debe: desde cuándo se le pasó gritar, tomo: cuántas ha comido, dio: cuántas hizo comer, tarde: cuántos turnos seguidos se le pasaron, aus: ya no se le espera (desde el segundo), e: su último gesto }
 export function create(count, _seed, now, options = {}) {
   const level = NIVEL[options.level] ? options.level : 2;
   return {
     phase: "intro", at: now, until: now + INTRO, wait: 0, level, rondas: RONDAS.includes(options.rondas) ? options.rondas : RONDA, cartas: CARTAS.includes(options.cartas) ? options.cartas : 0, acumula: options.acumula !== 0, siete: options.siete === 1, vistas: options.vistas !== 0,
-    ronda: 0, duelo: null, gana: -1, mejor: -1, ini: 0, sola: 0, ultima: 0,
-    players: Array.from({ length: count }, () => ({ in: true, m: [], score: 0, pts: 0, lugar: 0, gano: 0, carga: 0, dijo: false, debe: null, tomo: 0, dio: 0, aus: false, e: null })),
+    ronda: 0, duelo: null, gana: -1, mejor: -1, ini: 0, sola: 0, toque: now + INTRO, ultima: 0,
+    players: Array.from({ length: count }, () => ({ in: true, m: [], score: 0, pts: 0, lugar: 0, gano: 0, carga: 0, dijo: false, debe: null, tomo: 0, dio: 0, tarde: 0, aus: false, e: null })),
     mazo: [], pila: [], color: 0, dir: 1, turno: -1, tn: 0, pend: 0, pend4: false, de: -1, saco: null, paso: "", desde: now, sig: now + INTRO, hasta: 0, luego: null, hechos: [], hn: 0, over: false,
     ...(options.mazos ? { mazos: options.mazos, empieza: options.empieza ?? 0 } : {}), // solo las pruebas y la mano de muestra
   };
@@ -86,9 +88,10 @@ function saca(s, t) { if (!s.mazo.length && s.pila.length > 1) { const top = s.p
 /** Toma `n` cartas del mazo. Regresa cuántas había de verdad. */
 function toma(s, i, n, t, por) { const p = s.players[i]; let q = 0; for (; q < n; q++) { const c = saca(s, t); if (c === undefined) break; p.m.push(c); } p.tomo += q; p.dijo = false; p.debe = null; di(s, t, { h: "toma", i, n: q, por }); return q; }
 
-/** Le toca a `i`. Con un castigo encima y sin con qué contestarlo, se lo come de una vez. */
+const despierta = (s, p, t) => { p.aus = false; p.tarde = 0; s.sola = 0; s.toque = t; };
+/** Le toca a `i`. Con un castigo encima y sin con qué contestarlo, se lo come de una vez. En la última vuelta cada quien juega una vez, y lo que traiga encima se lo come antes de contar. */
 function turno(s, i, t) {
-  if (s.ultima && --s.ultima <= 0) return acaba(s, t, -1); if (!s.ultima && t - s.ini > TOPE) { s.ultima = vivos(s).length + 1; di(s, t, { h: "vuelta" }); }
+  if (s.ultima && --s.ultima <= 0) { if (!s.pend) return acaba(s, t, -1); s.ultima = 1; s.turno = i; s.tn++; return come(s, i, t); } if (!s.ultima && t - s.ini > TOPE) { s.ultima = vivos(s).length; di(s, t, { h: "vuelta" }); }
   const p = s.players[i]; s.turno = i; s.tn++; s.saco = null; p.dijo = false; if (s.pend && !p.m.some((c) => queda(s, c))) return come(s, i, t);
   s.paso = "turno"; s.desde = t; s.hasta = t + (p.aus ? AUSENTE : NIVEL[s.level].turno); s.sig = s.hasta + (p.aus ? 0 : GRACIA);
 }
@@ -98,21 +101,24 @@ function come(s, i, t) { const n = toma(s, i, s.pend, t, s.pend4 ? 4 : 2); if (s
 function echa(s, i, c, d, t) {
   const p = s.players[i], v = val(c), dos = vivos(s).length === 2; p.m.splice(p.m.indexOf(c), 1); s.pila.push(c); s.color = loco(c) ? d.o : col(c); s.saco = null; s.sola = 0; di(s, t, { h: "echa", i, c, o: s.color }); let ms = VA;
   for (const q of s.players) if (q !== p) q.debe = null; // ya jugó alguien más: a quien no cacharon, se salvó
-  if (!p.m.length) { s.mejor = i; if (v === MAS2 || c === LOCO4) { s.pend += c === LOCO4 ? 4 : 2; const a = sigue(s, i), n = toma(s, a, s.pend, t + 300, c === LOCO4 ? 4 : 2); p.dio += n; s.pend = 0; ms = 900; } s.luego = null; s.turno = -1; return pon(s, t, "va", ms + 300); }
+  if (!p.m.length) { p.debe = null; s.mejor = i; if (v === MAS2 || c === LOCO4) { s.pend += c === LOCO4 ? 4 : 2; const a = sigue(s, i), n = toma(s, a, s.pend, t + 300, c === LOCO4 ? 4 : 2); p.dio += n; s.pend = 0; ms = 900; } s.luego = null; s.turno = -1; return pon(s, t, "va", ms + 300); }
   if (p.m.length === 1 && !p.dijo) p.debe = t; let a = sigue(s, i);
   if (v === MAS2 || c === LOCO4) { s.pend += c === LOCO4 ? 4 : 2; s.pend4 = c === LOCO4; s.de = i; ms = EFECTO; }
   else if (v === SALTO && !loco(c)) { di(s, t, { h: "salta", i: a, de: i }); a = sigue(s, i, 2); ms = EFECTO; }
   else if (v === REVERSA && !loco(c)) { s.dir = -s.dir; di(s, t, { h: "gira", i, d: s.dir }); a = dos ? i : sigue(s, i); ms = EFECTO; }
   else if (c === LOCO) ms = EFECTO;
   else if (s.siete && v === 7) { const q = s.players[d.q]; [p.m, q.m] = [q.m, p.m]; p.debe = q.debe = null; di(s, t, { h: "cambia", i, a: d.q }); ms = CAMBIA; }
+  if (a === i && p.debe !== null) ms = Math.max(ms, VENTAJA + 1300); // vuelve a tirar (reversa o salto entre dos) sin haber gritado: que dé tiempo de cacharlo
   s.luego = a; s.turno = -1; pon(s, t, "va", ms);
 }
+/** ¿Ya no hay nadie? Dos vueltas completas sin que nadie toque nada, y además un buen rato. */
+const duermen = (s, t) => s.sola >= vivos(s).length * 2 && t - s.toque >= QUIETOS;
 /** Se acabó la ronda: gana quien ya no trae, o quien tiene menos. Con las mismas: las que pesan menos, y luego quien seguía. */
 function acaba(s, t, gana) {
   const l = vivos(s), desde = Math.max(0, gana >= 0 ? gana : s.turno), lejos = (i) => (i - desde + s.players.length) % s.players.length, pesa = (i) => s.players[i].m.reduce((a, c) => a + peso(c), 0);
   l.sort((a, b) => Number(b === gana) - Number(a === gana) || s.players[a].m.length - s.players[b].m.length || pesa(a) - pesa(b) || lejos(a) - lejos(b)); s.mejor = l[0]; s.turno = -1; s.pend = 0; s.saco = null; s.luego = null;
   l.forEach((i, k) => { const p = s.players[i]; p.lugar = k + 1; p.pts = s.duelo ? 0 : puntos(k + 1, l.length); p.score += p.pts; p.carga += p.m.length; p.debe = null; }); s.players[l[0]].gano++; di(s, t, { h: "gana", i: l[0] });
-  const dormidos = s.sola >= l.length * 2; if (s.duelo) s.gana = l[0]; else if (s.ronda >= s.rondas || dormidos) { const top = Math.max(...s.players.map((p) => p.score)), van = s.players.flatMap((p, i) => (p.score === top ? [i] : [])); if (van.length === 1 || dormidos) s.gana = orden_(s, van)[0]; else s.duelo = van; }
+  const dormidos = duermen(s, t); if (s.duelo) s.gana = l[0]; else if (s.ronda >= s.rondas || dormidos) { const top = Math.max(...s.players.map((p) => p.score)), van = s.players.flatMap((p, i) => (p.score === top ? [i] : [])); if (van.length === 1 || dormidos) s.gana = orden_(s, van)[0]; else s.duelo = van; }
   fase(s, "fin", t, s.gana >= 0 ? FINAL : FIN);
 }
 
@@ -126,45 +132,45 @@ export function advance(s, now) {
   if (s.paso === "va") return s.luego === null ? acaba(s, t, s.mejor) : turno(s, s.luego, t);
   if (s.paso === "come") return turno(s, s.luego, t);
   if (s.paso === "turno") { // se le acabó el tiempo: toma una y pasa (o se come lo que traía encima)
-    const i = s.turno, p = s.players[i]; if (!p.aus || s.saco === null) s.sola++; if (s.saco === null) p.aus = true; if (s.sola >= vivos(s).length * 2) return acaba(s, t, -1); if (s.pend) return come(s, i, t);
+    const i = s.turno, p = s.players[i]; if (!p.aus || s.saco === null) s.sola++; if (s.saco === null && ++p.tarde > 1) p.aus = true; if (duermen(s, t)) return acaba(s, t, -1); if (s.pend) return come(s, i, t);
     for (const q of s.players) if (q !== p) q.debe = null; if (s.saco === null) toma(s, i, 1, t, 0); s.saco = null; s.luego = sigue(s, i); return pon(s, t, "come", TOMA);
   }
 }
 export const wakeAt = (s) => (s.over ? null : s.sig);
 
 /** ¿A esa persona la pueden cachar a esa hora? */
-export const seLePaso = (p, t) => p.debe !== null && t >= p.debe + VENTAJA && t < p.debe + CACHAR;
+export const seLePaso = (p, t) => p.debe !== null && (p.n ?? p.m.length) === 1 && t >= p.debe + VENTAJA && t < p.debe + CACHAR;
 export function move(s, i, d, now) {
   const p = s.players[i]; if (!p || !d || typeof d !== "object" || now < s.wait) return false;
-  if (d.e !== undefined) { if (s.phase === "intro" || !Number.isInteger(d.e) || d.e < 0 || d.e >= GESTOS || (p.e && now - p.e.t < CADA_GESTO)) return false; p.e = { g: d.e, t: now }; return true; }
+  if (d.e !== undefined) { if (s.phase === "intro" || !Number.isInteger(d.e) || d.e < 0 || d.e >= GESTOS || (p.e && now - p.e.t < CADA_GESTO)) return false; p.e = { g: d.e, t: now }; p.tarde = 0; s.toque = now; return true; }
+  if (d.v) { if (!p.aus) return false; despierta(s, p, now); if (s.phase === "play" && s.paso === "turno" && s.turno === i) { s.hasta = now + NIVEL[s.level].turno; s.sig = s.hasta + GRACIA; } return true; }
   if (s.phase !== "play" || !p.in) return false;
-  if (d.v) { if (!p.aus) return false; p.aus = false; s.sola = 0; if (s.paso === "turno" && s.turno === i) { s.hasta = now + NIVEL[s.level].turno; s.sig = s.hasta + GRACIA; } return true; }
   if (d.u) { // ¡Última!: al echar la penúltima, o antes de que te cachen
     if (p.debe !== null && p.m.length === 1) { p.debe = null; p.dijo = true; di(s, now, { h: "ultima", i }); return true; }
     if (s.paso === "turno" && s.turno === i && p.m.length === 2 && !p.dijo && p.m.some((c) => queda(s, c))) { p.dijo = true; di(s, now, { h: "ultima", i }); return true; } return false;
   }
-  if (d.z !== undefined) { const q = s.players[d.z]; if (!q || q === p || !q.in || !seLePaso(q, now)) return false; p.dio += toma(s, d.z, CASTIGO, now, 1); s.hechos.at(-1).de = i; return true; }
+  if (d.z !== undefined) { const q = Number.isInteger(d.z) ? s.players[d.z] : null; if (!q || q === p || !q.in || !seLePaso(q, now)) return false; p.dio += toma(s, d.z, CASTIGO, now, 1); s.hechos.at(-1).de = i; return true; }
   if (s.paso !== "turno" || s.turno !== i || d.k !== s.tn || now > s.sig) return false; const t = Math.max(s.desde, Math.min(now, s.hasta));
   if (d.j === "t") {
-    if (s.saco !== null) return false; p.aus = false; s.sola = 0; if (s.pend) { come(s, i, t); return true; } for (const q of s.players) if (q !== p) q.debe = null;
+    if (s.saco !== null) return false; despierta(s, p, now); if (s.pend) { come(s, i, t); return true; } for (const q of s.players) if (q !== p) q.debe = null;
     const n = toma(s, i, 1, t, 0), c = p.m.at(-1); if (n && queda(s, c)) { s.saco = c; s.hasta = Math.max(s.hasta, t + PIENSA); s.sig = s.hasta + GRACIA; return true; } s.luego = sigue(s, i); pon(s, t, "come", TOMA); return true;
   }
-  if (d.j === "p") { if (s.saco === null) return false; s.saco = null; s.luego = sigue(s, i); pon(s, t, "come", 120); return true; }
+  if (d.j === "p") { if (s.saco === null) return false; despierta(s, p, now); s.saco = null; s.luego = sigue(s, i); pon(s, t, "come", 120); return true; }
   if (d.j !== "c" || !p.m.includes(d.c) || !queda(s, d.c)) return false; if (loco(d.c) && !(Number.isInteger(d.o) && d.o >= 0 && d.o < 4)) return false;
-  if (s.siete && val(d.c) === 7 && p.m.length > 1 && !(d.q !== i && s.players[d.q]?.in)) return false;
-  p.aus = false; echa(s, i, d.c, d, t); return true;
+  if (s.siete && val(d.c) === 7 && p.m.length > 1 && !(Number.isInteger(d.q) && d.q !== i && s.players[d.q]?.in)) return false;
+  despierta(s, p, now); echa(s, i, d.c, d, t); return true;
 }
 /** Un gesto no cambia nada más: basta mandar eso. */
 export const ligero = (s, i, d) => (d?.e !== undefined ? { e: [i, s.players[i].e.g, s.players[i].e.t] } : null);
 
 export function resume(s, now, pausedAt) {
-  const mas = now - pausedAt + 3200; s.wait = now + 3200; for (const k of ["at", "until", "sig", "desde", "hasta", "ini"]) if (s[k] !== null) s[k] += mas; for (const p of s.players) { if (p.debe !== null) p.debe += mas; if (p.e) p.e.t += mas; } for (const h of s.hechos) h.t += mas;
+  const mas = now - pausedAt + 3200; s.wait = now + 3200; for (const k of ["at", "until", "sig", "desde", "hasta", "ini", "toque"]) if (s[k] !== null) s[k] += mas; for (const p of s.players) { if (p.debe !== null) p.debe += mas; if (p.e) p.e.t += mas; } for (const h of s.hechos) h.t += mas;
 }
 
 /** Lo que se manda. `sec` = las cartas de cada quien: `para` se las quita a los demás SIEMPRE antes de que salga de la sala. El mazo no sale nunca; al acabar la ronda se ve con qué se quedó cada quien. */
-export function view(s) { const { mazo, mazos, empieza, pila, sola, ...v } = s, ve = s.phase === "fin" || s.phase === "over"; return { ...v, mazo: mazo.length, pila: pila.slice(-7), van: pila.length, sec: s.players.map((p) => p.m), players: s.players.map(({ m, ...p }) => ({ ...p, n: m.length, c: ve ? m : null })) }; }
+export function view(s) { const { mazo, mazos, empieza, pila, sola, toque, ...v } = s, ve = s.phase === "fin" || s.phase === "over"; return { ...v, mazo: mazo.length, pila: pila.slice(-7), van: pila.length, sec: s.players.map((p) => p.m), players: s.players.map(({ m, ...p }) => ({ ...p, n: m.length, c: ve ? m : null })) }; }
 /** `i` = ese lugar; −1 = quien solo mira; `TODAS` = OBS (`todas` = las cartas de cada lugar). */
-export function para(v, i) { const { sec, saco, ...resto } = v; return { ...resto, saco: i === v.turno || i === TODAS ? saco : null, mias: (i >= 0 && sec?.[i]) || [], ...(i === TODAS && v.vistas ? { todas: sec } : {}) }; }
+export function para(v, i) { const { sec, saco, ...resto } = v; return { ...resto, saco: i === v.turno || (i === TODAS && v.vistas) ? saco : null, mias: (i >= 0 && sec?.[i]) || [], ...(i === TODAS && v.vistas ? { todas: sec } : {}) }; }
 
 /** El orden final: quien ganó, puntos, rondas ganadas, menos cartas al acabar y quien comió menos. */
 function orden_(s, l = s.players.map((_, i) => i)) { return [...l].sort((a, b) => { const p = s.players[a], q = s.players[b]; return Number(b === s.gana) - Number(a === s.gana) || q.score - p.score || q.gano - p.gano || p.carga - q.carga || p.lugar - q.lugar || p.tomo - q.tomo || a - b; }); }

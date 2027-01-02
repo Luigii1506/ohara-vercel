@@ -910,6 +910,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Jugando, nadie ve las cartas de nadie:</b> se enseñan hasta el final de la mano. El stream sí ve las de todos, con lo que tiene cada quien y su porcentaje de ganar; se apaga arriba. <b className="font-semibold text-st-text">Con entrada de Berries:</b> se cobran al empezar y al terminar cada quien se lleva lo que tenga enfrente; si cancelas o terminas la partida antes, se le regresan completos a todos. Solo entra quien acepte en su teléfono, con su cuenta y su Palmstreet vinculado. <b className="font-semibold text-st-text">Si tú juegas,</b> también pones y te llevas Berries de tu saldo. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le pasa o se retira solo hasta que vuelva. No tiene kamikaze.
                   </p>
                 </>
+              ) : game === "ocho" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("ocho", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, ocho: { ...settings.options.ocho, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    El ocho loco de siempre (tipo UNO), de 2 a 8 personas, en la cubierta del submarino de Ohara chan de Trafalgar Law. En su turno cada quien echa una carta del mismo color o del mismo número que la de arriba; si no tiene, toma una. El +2, el +4, la reversa y «¡Te salto!» son para fregar a los demás, y el 8 loco se echa cuando sea y escoge el color. Gana quien se quede sin cartas.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Con una carta hay que gritar «¡Última!»:</b> si se le pasa, cualquiera lo cacha con un botón y toma 2. <b className="font-semibold text-st-text">Jugando, nadie ve las cartas de nadie;</b> el stream sí ve las de todos y se apaga arriba. <b className="font-semibold text-st-text">A quien se le acaba el tiempo o se le va el internet,</b> se le juega solo para que nadie espere. <b className="font-semibold text-st-text">A los 5 minutos</b> sale la última vuelta y gana quien tenga menos cartas. <b className="font-semibold text-st-text">Si empatan en primer lugar,</b> juegan otra de 3 cartas solo entre ellos. No tiene kamikaze.
+                  </p>
+                </>
               ) : game === "wavers" ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">

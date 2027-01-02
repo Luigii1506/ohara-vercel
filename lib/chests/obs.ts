@@ -89,7 +89,7 @@ const NOTHING = { visible: false, hold: false, playId: null, tableId: null, watc
 function showOf(table: { id: number; key: string; game: string; seats: unknown }): Show | null {
   const game = gameOf(table.game);
   // En el póker el stream ve las cartas de todos (dueño 2027-01-01). Esa llave solo va en la escena de OBS: con ella se ven todas.
-  if (isTableGame(game)) return { playId: null, tableId: table.id, watch: roomToken(table.key, "", game === "poker" ? { eye: SEES_ALL } : {}), game, name: "" };
+  if (isTableGame(game)) return { playId: null, tableId: table.id, watch: roomToken(table.key, "", game === "poker" || game === "ocho" ? { eye: SEES_ALL } : {}), game, name: "" };
   const [seat] = (Array.isArray(table.seats) ? table.seats : []) as { playId: number | null; name: string }[];
   return seat?.playId ? { playId: seat.playId, tableId: null, watch: null, game, name: seat.name } : null;
 }

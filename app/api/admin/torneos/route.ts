@@ -4,16 +4,17 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { ChestError } from "@/lib/chests/errors";
 import { hostOf, meOf } from "@/lib/chests/invita";
-import { addPeople, callMatch, cancelTorneo, decideMatch, drawAgain, dropPeople, newTorneo, redoMatch, replacePerson, setGame, setLive, setPrize, setTorneo, showBracket, startTorneo, swapPlayers, torneoBoard } from "@/lib/chests/torneo";
+import { addPeople, callMatch, callRoll, cancelTorneo, decideMatch, drawAgain, dropPeople, keepHere, newTorneo, redoMatch, replacePerson, setGame, setLive, setPrize, setTorneo, showBracket, startTorneo, swapPlayers, torneoBoard } from "@/lib/chests/torneo";
 
 /**
  * Studio → Juegos → Torneos (solo ADMIN, lo cuida middleware.ts; lib/chests/torneo/index.ts). Todo contesta el tablero como quedó.
  *   GET ?id=      → el tablero; sin id, el que se juega o el borrador más nuevo
  *   POST { op, id, … }:
- *     new                                        → un borrador con la gente del último live
+ *     new { open }                               → un borrador con la gente del último live; open = vacío, entra quien escriba «!torneo» y tenga ficha
  *     set { name, config }                       → los ajustes que cambiaron
- *     live { liveIds }                           → la gente de otro live (los que puso el dueño se quedan)
+ *     live { liveIds, open }                        → la gente de otro live (los que puso el dueño se quedan)
  *     add { customerIds } | me { key } | drop { customerIds } | swap { a, b } | draw { what: "gente" | "juegos" }
+ *     roll { on, again } | keep                  → pasar lista («!torneo» en el stream) | la llave solo con quienes confirmaron
  *     game { match | round, index, game }        → el juego de una partida o de toda una ronda
  *     prize { prizeId, place, add }
  *     start | cancel                             → un borrador se borra; uno empezado se cancela y regresa las fichas
@@ -46,10 +47,12 @@ async function addMe(body: Body) {
 }
 const OPS: Record<string, (body: Body) => Promise<unknown>> = {
   set: (b) => setTorneo(b.id, b),
-  live: (b) => setLive(b.id, b.liveIds),
+  live: (b) => setLive(b.id, b.liveIds, typeof b.open === "boolean" ? b.open : undefined),
   add: (b) => addPeople(b.id, b.customerIds),
   me: addMe,
   drop: (b) => dropPeople(b.id, b.customerIds),
+  roll: (b) => callRoll(b.id, b.on === true, b.again === true),
+  keep: (b) => keepHere(b.id),
   swap: (b) => swapPlayers(b.id, b.a, b.b),
   draw: (b) => drawAgain(b.id, b.what),
   game: (b) => setGame(b.id, b),
@@ -65,15 +68,15 @@ const OPS: Record<string, (body: Body) => Promise<unknown>> = {
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => ({}))) as Body;
-    if (body.op === "new") return json(await torneoBoard(await newTorneo()));
+    if (body.op === "new") return json(await torneoBoard(await newTorneo(body.open === true), true));
     if (body.op === "cancel") {
       await cancelTorneo(body.id);
-      return json(await torneoBoard(null));
+      return json(await torneoBoard(null, true));
     }
     const run = OPS[String(body.op)];
     if (!run) return json({ error: "Operación desconocida" }, 400);
     await run(body);
-    return json(await torneoBoard(body.id));
+    return json(await torneoBoard(body.id, true));
   } catch (error) {
     return fail(error);
   }

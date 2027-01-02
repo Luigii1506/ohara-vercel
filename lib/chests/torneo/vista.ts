@@ -78,6 +78,20 @@ export const championIn = (t: { matches: TorneoMatch[]; players: Pick<TorneoPlay
 
 // ─── En el stream ─────────────────────────────────────────────────────────
 
+export type StreamPerson = { name: string; avatarUrl: string | null };
+/**
+ * Lo que sale solo en el stream (lib/chests/torneo/envivo.ts; scenes/Torneo.tsx), aparte de la llave:
+ *   lista → «Escribe !torneo» con quién ya confirmó (el más nuevo primero) y quién falta
+ *   duelo → a quién le toca, y quién no ha entrado a la sala (`here` null = no se sabe)
+ */
+export type TorneoOnStream =
+  | { kind: "lista"; id: number; name: string; total: number; count: number; people: StreamPerson[]; missing: StreamPerson[]; /** Entra quien tenga ficha, aunque no esté en la lista. */ open: boolean }
+  | { kind: "duelo"; id: number; name: string; match: string; of: string; game: GameKey | null; /** «Partida 2 de 3». */ part: string; people: (StreamPerson & { here: boolean | null; score: number | null })[] };
+export const normalizeTorneoOnStream = (raw: unknown): TorneoOnStream | null => {
+  const t = raw as TorneoOnStream | null | undefined;
+  return t && typeof t === "object" && (t.kind === "lista" || t.kind === "duelo") && Array.isArray(t.people) ? t : null;
+};
+
 export const BRACKET_SCENE_ID = "gamebracket";
 export type BracketOnAir = { view: TorneoView | null };
 /** Lo guarda y lo lee solo Ohara. */

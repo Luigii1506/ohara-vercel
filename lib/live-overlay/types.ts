@@ -1,6 +1,7 @@
 import { normalizeColorBreakSnapshot, type LiveOverlayColorBreak } from "./colorBreak";
 import { normalizeMysterySnapshot, type LiveOverlayMystery } from "./mystery";
 import { normalizeDuelSnapshot, type LiveOverlayDuel } from "./duel";
+import { normalizeTorneoOnStream, type TorneoOnStream } from "@/lib/chests/torneo/vista";
 import { normalizeGiveawaySnapshot, type LiveOverlayGiveaway } from "@/lib/giveaway/rules";
 import { normalizeWordGameSnapshot, type LiveOverlayWordGame } from "./wordGame";
 
@@ -802,6 +803,8 @@ export type LiveOverlayState = {
   mystery: LiveOverlayMystery | null;
   /** Giveaway de fichas abierto, o sus ganadores mientras se enseñan (o null). Ver lib/giveaway. */
   giveaway: LiveOverlayGiveaway | null;
+  /** «Escribe !torneo» o a quién le toca en el torneo (o null). Ver lib/chests/torneo/envivo. */
+  torneo: TorneoOnStream | null;
   updatedAt: string;
 };
 
@@ -848,6 +851,7 @@ export const normalizeLiveOverlayState = (
     wordGame: normalizeWordGameSnapshot(s?.wordGame),
     mystery: normalizeMysterySnapshot(s?.mystery),
     giveaway: normalizeGiveawaySnapshot(s?.giveaway),
+    torneo: normalizeTorneoOnStream(s?.torneo),
     updatedAt:
       typeof s?.updatedAt === "string"
         ? s!.updatedAt!

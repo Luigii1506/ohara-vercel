@@ -83,8 +83,9 @@
     .marco{position:relative;flex:1;min-height:0}
     .lista{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;display:flex;flex-direction:column;font-size:var(--letra);line-height:1.32;scrollbar-color:#4a505d transparent;scrollbar-width:thin}
     .lista>:first-child{margin-top:auto}
-    .r{padding:.32em 0;overflow-wrap:anywhere}
-    .q{display:flex;align-items:center;gap:.5em;margin-bottom:.12em}
+    .r{padding:.5em 0;overflow-wrap:anywhere}
+    .q{display:flex;align-items:center;gap:.5em;margin-bottom:.08em}
+    .t{padding-left:2em} /* la foto (1.5) + su espacio (.5): empieza justo debajo del @ */
     .foto{position:relative;flex:none;width:1.5em;height:1.5em}
     .foto img,.foto b{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#3a3f4a;color:#fff;font-size:.8em}
     .foto b{font-size:inherit}.foto b span{font-size:.8em;font-weight:700}
@@ -94,7 +95,7 @@
     .palmstreet .u,.palmstreet .de{color:#c3e84f}.tiktok .u{color:#5fe3ea}.tiktok .de{color:#fff}
     .vip{flex:none;padding:.1em .38em;border-radius:.3em;background:#e9b83f;color:#15171c;font-size:.68em;font-weight:800}
     .n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-variant-numeric:tabular-nums}
-    .ev{margin:.2em 0;padding:.5em .6em;border-radius:.5em;background:#1f232b;border-left:.22em solid var(--tono)}
+    .ev{margin:.4em 0;padding:.5em .6em;border-radius:.5em;background:#1f232b;border-left:.22em solid var(--tono)}
     .ev .que{display:block;color:var(--tono);font-weight:700}.ev .mas{color:#aab0bd;font-weight:500}
     .ev time{flex:none;margin-left:auto;color:#aab0bd;font-size:max(.72em,11px);line-height:1.9;font-variant-numeric:tabular-nums;white-space:nowrap}
     .compra{--tono:#7cc4ff}.giveaway{--tono:#ff8f8f}.propina{--tono:#7ee08a}.suscriptor{--tono:#f4cc62}.regalo{--tono:#ff9d5c}
@@ -184,7 +185,7 @@
       face.append(img);
     } else face.append(initial(item.user));
     face.append(el("span", { className: "de", title: item.p === "tiktok" ? "TikTok" : "Palmstreet" }, icon(item.p)));
-    // Arriba la foto y quién; abajo lo que dijo, desde la orilla (dueño 2027-01-01: «por debajo, no de lado»).
+    // Arriba la foto y quién; abajo lo que dijo, empezando debajo del @ (dueño 2027-01-01).
     const who = el("div", { className: "q" }, face, el("span", { className: "u", textContent: `@${item.user}` }));
     const text = el("div", { className: "t" });
     if (item.vip) who.append(el("span", { className: "vip", textContent: "VIP" }));

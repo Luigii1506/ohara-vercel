@@ -7,7 +7,7 @@ import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -550,6 +550,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
                   </p>
                 </>
+              ) : game === "puertas" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-2 sm:grid-cols-4">
+                    {DOOR_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.puertas.rondas === rondas}
+                        title={rondas === 1 ? "1 ronda" : `${rondas} rondas`}
+                        hint={rondas === 1 ? "Rápida: como 1 minuto." : rondas === 2 ? "Como minuto y medio." : rondas === 3 ? "La normal: como 2 minutos." : "Larga: como 3 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, puertas: { rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Corren de 2 a 8 personas por el pueblo de Enies Lobby hasta la Torre de la Justicia. Son siete filas de puertas iguales: <b className="font-semibold">unas se rompen y otras son pared</b>, y solo se sabe corriendo contra una. Quien se adelanta se puede estampar, y de paso les enseña el camino a los demás. Atrás de alguna está Blueno, que le suelta un puñetazo a quien la abre, y a medio camino los gigantes Oimo y Kashii pegan con su garrote: se ve la sombra antes. Nadie queda fuera: lo que pega, tumba.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Puntos:</b> los primeros en llegar ganan 3, 2 y 1, y siempre alguien se queda sin nada. En cada ronda las puertas buenas son otras. <b className="font-semibold text-st-text">Si empatan en primer lugar</b>, corren otra vez solo ellos, desde la mitad. Nadie puede saber antes cuál se rompe: ni el teléfono lo sabe, y ver el stream no sirve para hacer trampa. <b className="font-semibold text-st-text">Para comentar:</b> en cada pared se queda pintada la silueta de quien se estampó, y al final sale quién fregó más a los demás.
+                  </p>
+                </>
               ) : game === "katakuri" ? (
                 <>
                   <Choice label="¿Cuántas rondas?" columns="grid-cols-2 sm:grid-cols-4">
@@ -1065,7 +1086,7 @@ function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: 
   );
 }
 
-/** Una forma de fregar a los demás en juegos que no la traían (dueño 2026-12-28). Viene apagada, menos en La subida de Katakuri y Los muros de Pica. */
+/** Una forma de fregar a los demás en juegos que no la traían (dueño 2026-12-28). Viene apagada, menos en La subida de Katakuri, Los muros de Pica y Las puertas de Enies Lobby. */
 function MaldadCard({ game, settings, save }: { game: MaldadGame; settings: ChestSettings; save: Save }) {
   const on = settings.options.maldad[game];
   const set = (value: boolean) => void save({ options: { ...settings.options, maldad: { ...settings.options.maldad, [game]: value } } });

@@ -1,5 +1,5 @@
 import { isGameKey, type GameKey, type Text } from "@/lib/chests/rules";
-import { THIRD, finalOf, gameNow, inOrder, isReady, matchName, roundName, roundsOf, slotText, tally, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { THIRD, gameNow, inOrder, isReady, matchName, membersOf, roundName, roundsOf, slotText, tally, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 
 /**
  * La llave lista para dibujarse. Puro: la misma para Studio, /juegos → Bracket y el stream. La gente va por su número en `players` (nunca el id de cliente).
@@ -9,6 +9,8 @@ export type ViewPlayer = { name: string; avatarUrl: string | null; place: number
 export type ViewSlot = {
   /** Quién, por su número en `players`; null = todavía no se sabe. */
   who: number | null;
+  /** En equipos: cuál es (Equipo 3) y quiénes van, por su número en `players`. `who` es el primero. */
+  team?: { n: number; members: number[] };
   /** «Gana Semifinal 1», mientras no se sepa. */
   from: Text | null;
   /** Partidas ganadas (o puntos, en grupo) cuando la llave es a varias. */
@@ -23,9 +25,9 @@ export type ViewState = "falta" | "lista" | "llamada" | "jugando" | "fin" | "pas
 export type ViewMatch = { id: string; name: Text; state: ViewState; /** El que toca ahorita (o el último que se jugó). */ game: GameKey | null; games: (GameKey | null)[]; played: number; slots: ViewSlot[]; pass: number; byHand: boolean; third: boolean; /** Es la que sigue. */ next: boolean; /** De cuáles de la ronda anterior sale su gente, por su lugar en la ronda. */ feeds: number[] };
 export type ViewRound = { name: Text; matches: ViewMatch[] };
 export type TorneoStatus = "DRAFT" | "ACTIVE" | "DONE";
-export type TorneoView = { id: number; name: string; status: TorneoStatus; /** Cuándo empezó o terminó. */ at: string; size: number; players: ViewPlayer[]; rounds: ViewRound[]; third: ViewMatch | null; /** Qué ronda se está jugando. */ now: number; /** Solo pasa uno de cada partida: se dibuja con líneas. */ tree: boolean };
+export type TorneoView = { id: number; name: string; status: TorneoStatus; /** Cuándo empezó o terminó. */ at: string; size: number; /** De cuántos es cada equipo; sin él, cada quien por su cuenta. */ team?: number; players: ViewPlayer[]; rounds: ViewRound[]; third: ViewMatch | null; /** Qué ronda se está jugando. */ now: number; /** Solo pasa uno de cada partida: se dibuja con líneas. */ tree: boolean };
 
-type Source = { id: number; name: string; status: string; at: string; config: Pick<TorneoConfig, "size">; players: Pick<TorneoPlayer, "id" | "name" | "avatarUrl" | "place">[]; matches: TorneoMatch[] };
+type Source = { id: number; name: string; status: string; at: string; config: Pick<TorneoConfig, "size" | "team">; players: Pick<TorneoPlayer, "id" | "name" | "avatarUrl" | "place" | "team">[]; matches: TorneoMatch[] };
 
 /** `playing` = las mesas que ya empezaron (las demás esperan a su gente). */
 export function viewOf(t: Source, playing: number[] = []): TorneoView {
@@ -51,7 +53,8 @@ export function viewOf(t: Source, playing: number[] = []): TorneoView {
       // En un grupo que ya terminó, del primero al último; entre dos, cada quien se queda en su lugar de la llave.
       slots: m.slots.map((s): ViewSlot => {
         const rank = s.id !== null && m.rank ? m.rank.indexOf(s.id) + 1 : 0;
-        return { who: s.id === null ? null : (index.get(s.id) ?? null), from: s.id === null ? slotText(all, s) : null, score: long && m.plays.length && s.id !== null ? (sum.get(s.id)?.points ?? 0) : null, rank: rank || null, through: m.slots.length > 1 && rank > 0 && rank <= m.pass };
+        const members = membersOf(t.players, s.id).map((p) => index.get(p.id)!);
+        return { who: members[0] ?? null, ...(t.config.team && s.id !== null ? { team: { n: -s.id, members } } : {}), from: s.id === null ? slotText(all, s) : null, score: long && m.plays.length && s.id !== null ? (sum.get(s.id)?.points ?? 0) : null, rank: rank || null, through: m.slots.length > 1 && rank > 0 && rank <= m.pass };
       }).sort((a, b) => (m.slots.length > 2 ? (a.rank ?? 99) - (b.rank ?? 99) : 0)),
     };
   };
@@ -64,6 +67,7 @@ export function viewOf(t: Source, playing: number[] = []): TorneoView {
     status: t.status as TorneoStatus,
     at: t.at,
     size: t.config.size,
+    ...(t.config.team ? { team: t.config.team } : {}),
     players: t.players.map((p) => ({ name: p.name, avatarUrl: p.avatarUrl, place: p.place ?? null })),
     rounds,
     third: third ? draw(third) : null,
@@ -72,9 +76,10 @@ export function viewOf(t: Source, playing: number[] = []): TorneoView {
   };
 }
 export const matchesOfView = (v: TorneoView) => [...v.rounds.flatMap((r) => r.matches), ...(v.third ? [v.third] : [])];
-/** Quien ganó el torneo. */
-export const championOf = (v: TorneoView) => v.players.find((p) => p.place === 1) ?? null;
-export const championIn = (t: { matches: TorneoMatch[]; players: Pick<TorneoPlayer, "id" | "name" | "avatarUrl">[] }) => t.players.find((p) => p.id === finalOf(t.matches)?.rank?.[0]) ?? null;
+/** Quien ganó el torneo; en equipos, todos los de ese equipo. */
+export const championsOf = (v: Pick<TorneoView, "players">) => v.players.filter((p) => p.place === 1);
+/** ¿Esa persona va en ese lugar? */
+export const isIn = (slot: ViewSlot, who: number) => slot.who === who || Boolean(slot.team?.members.includes(who));
 
 // ─── En el stream ─────────────────────────────────────────────────────────
 
@@ -86,7 +91,7 @@ export type StreamPerson = { name: string; avatarUrl: string | null };
  */
 export type TorneoOnStream =
   | { kind: "lista"; id: number; name: string; total: number; count: number; people: StreamPerson[]; missing: StreamPerson[]; /** Entra quien tenga ficha, aunque no esté en la lista. */ open: boolean }
-  | { kind: "duelo"; id: number; name: string; match: string; of: string; game: GameKey | null; /** «Partida 2 de 3». */ part: string; people: (StreamPerson & { here: boolean | null; score: number | null })[] };
+  | { kind: "duelo"; id: number; name: string; match: string; of: string; game: GameKey | null; /** «Partida 2 de 3». */ part: string; people: (StreamPerson & { here: boolean | null; score: number | null; /** De qué lado va, en equipos. */ side?: number })[]; /** Los dos equipos. */ teams?: { name: string; score: number | null }[] };
 export const normalizeTorneoOnStream = (raw: unknown): TorneoOnStream | null => {
   const t = raw as TorneoOnStream | null | undefined;
   return t && typeof t === "object" && (t.kind === "lista" || t.kind === "duelo") && Array.isArray(t.people) ? t : null;

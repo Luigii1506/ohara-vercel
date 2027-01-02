@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Swords, Trophy } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -11,7 +11,7 @@ import { Button, DisplayTitle, EmptyState, Skeleton } from "@/components/oh";
 import { GAMES } from "@/lib/chests/rules";
 import { formatText } from "@/lib/chests/torneo/bracket";
 import type { PastTorneo, PublicTorneos } from "@/lib/chests/torneo/publico";
-import { matchesOfView, type TorneoView } from "@/lib/chests/torneo/vista";
+import { isIn, matchesOfView, type TorneoView } from "@/lib/chests/torneo/vista";
 import { cn } from "@/lib/utils";
 
 /** /juegos → Bracket (dueño 2027-01-01): la llave del torneo que se está jugando, al momento, y los de antes con quién ganó. `?torneo=<id>` abre uno de antes. */
@@ -35,7 +35,7 @@ export const useTorneosPublic = (fast: boolean) =>
 /** La partida que le toca a esa persona (o la que sigue), mientras siga en el torneo. */
 export function myMatch(view: TorneoView, me: string | null) {
   const who = me ? view.players.findIndex((p) => p.name.toLowerCase() === me.toLowerCase()) : -1;
-  return who < 0 ? null : (matchesOfView(view).find((m) => m.state !== "fin" && m.state !== "pase" && m.slots.some((s) => s.who === who)) ?? null);
+  return who < 0 ? null : (matchesOfView(view).find((m) => m.state !== "fin" && m.state !== "pase" && m.slots.some((s) => isIn(s, who))) ?? null);
 }
 
 export function TorneosView({ me }: { me: string | null }) {
@@ -100,7 +100,7 @@ function Sheet({ view, me, lead }: { view: TorneoView; me: string | null; lead?:
         </DisplayTitle>
         <p className="flex items-baseline gap-2 text-[15px] text-oh-subtle">
           {live ? <span className="oh-live-dot h-2 w-2 shrink-0 rounded-full bg-oh-live" aria-hidden /> : null}
-          {[live ? tx("Se está jugando", "Being played now") : group(view.at), formatText(view.size)[lang], tx(`${view.players.length} personas`, `${view.players.length} players`)].join(" · ")}
+          {[live ? tx("Se está jugando", "Being played now") : group(view.at), formatText(view.size, view.team)[lang], tx(`${view.players.length} personas`, `${view.players.length} players`)].join(" · ")}
         </p>
       </header>
       {mine ? <Mine view={view} match={mine} me={me!} /> : null}
@@ -112,7 +112,10 @@ function Sheet({ view, me, lead }: { view: TorneoView; me: string | null; lead?:
 /** «Tu siguiente partida»: contra quién y a qué. */
 function Mine({ view, match, me }: { view: TorneoView; match: NonNullable<ReturnType<typeof myMatch>>; me: string }) {
   const { tx, lang } = useI18n();
-  const rivals = match.slots.filter((s) => s.who === null || view.players[s.who].name.toLowerCase() !== me.toLowerCase()).map((s) => (s.who === null ? null : `@${view.players[s.who].name}`));
+  const mine = view.players.findIndex((p) => p.name.toLowerCase() === me.toLowerCase());
+  const at = (who: number) => `@${view.players[who].name}`;
+  const mates = (match.slots.find((s) => isIn(s, mine))?.team?.members ?? []).filter((who) => who !== mine).map(at);
+  const rivals = match.slots.filter((s) => !isIn(s, mine)).flatMap((s): (string | null)[] => (s.who === null ? [null] : (s.team?.members ?? [s.who]).map(at)));
   const known = rivals.filter((r): r is string => r !== null);
   return (
     <div className="flex items-center gap-3.5 rounded-oh-card border border-oh-gold bg-oh-surface p-4 shadow-oh-card">
@@ -123,7 +126,8 @@ function Mine({ view, match, me }: { view: TorneoView; match: NonNullable<Return
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="text-[13px] text-oh-subtle">{match.state === "llamada" ? tx("¡Te toca!", "You’re up!") : match.state === "jugando" ? tx("Estás jugando", "You’re playing") : tx("Tu siguiente partida", "Your next match")}</span>
         <span className="font-semibold text-oh-heading">{[match.name[lang], match.game ? GAMES[match.game].name[lang] : ""].filter(Boolean).join(" · ")}</span>
-        <span className="text-[14px] text-oh-subtle">{known.length ? tx(`Contra ${new Intl.ListFormat("es").format(known)}`, `Against ${new Intl.ListFormat("en").format(known)}`) : tx("Tu rival sale de la partida que falta", "Your rival comes from a match still to be played")}</span>
+        {mates.length ? <span className="text-[14px] text-oh-heading">{tx(`Vas con ${new Intl.ListFormat("es").format(mates)}`, `You’re with ${new Intl.ListFormat("en").format(mates)}`)}</span> : null}
+        <span className="text-[14px] text-oh-subtle">{known.length ? tx(`Contra ${new Intl.ListFormat("es").format(known)}`, `Against ${new Intl.ListFormat("en").format(known)}`) : view.team ? tx("El otro equipo sale de la partida que falta", "The other team comes from a match still to be played") : tx("Tu rival sale de la partida que falta", "Your rival comes from a match still to be played")}</span>
       </div>
     </div>
   );
@@ -150,7 +154,9 @@ function One({ id, me, onBack }: { id: number; me: string | null; onBack: () => 
 function Past({ torneo, onOpen }: { torneo: PastTorneo; onOpen: () => void }) {
   const { tx, lang } = useI18n();
   const { day } = useWhen();
-  const { champion, games } = torneo;
+  // `?? []`: lo guardado en el teléfono antes de los torneos en equipos no lo trae.
+  const { champions = [], games } = torneo as Partial<Pick<PastTorneo, "champions">> & PastTorneo;
+  const [champion] = champions;
   return (
     <button type="button" onClick={onOpen} className="flex h-full w-full items-center gap-3.5 rounded-oh-card border border-oh-border bg-oh-surface p-4 text-left shadow-oh-card outline-none transition-colors hover:border-oh-border-strong focus-visible:ring-2 focus-visible:ring-oh-gold">
       <span className="relative shrink-0">
@@ -161,8 +167,8 @@ function Past({ torneo, onOpen }: { torneo: PastTorneo; onOpen: () => void }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[13px] text-oh-subtle">{`${torneo.name} · ${day(torneo.at)}`}</span>
-        <span className={cn("text-[17px] font-bold leading-snug text-oh-heading")}>{champion ? <At name={champion.name} /> : tx("Sin ganador", "No winner")}</span>
-        <span className="truncate text-[13px] text-oh-subtle">{[formatText(torneo.size)[lang], tx(`${torneo.people} personas`, `${torneo.people} players`), games.length === 1 ? GAMES[games[0]].name[lang] : games.length ? tx(`${games.length} juegos`, `${games.length} games`) : ""].filter(Boolean).join(" · ")}</span>
+        <span className={cn("text-[17px] font-bold leading-snug text-oh-heading")}>{champions.length ? champions.map((c, i) => <Fragment key={c.name}>{i ? ", " : ""}<At name={c.name} /></Fragment>) : tx("Sin ganador", "No winner")}</span>
+        <span className="truncate text-[13px] text-oh-subtle">{[formatText(torneo.size, torneo.team)[lang], tx(`${torneo.people} personas`, `${torneo.people} players`), games.length === 1 ? GAMES[games[0]].name[lang] : games.length ? tx(`${games.length} juegos`, `${games.length} games`) : ""].filter(Boolean).join(" · ")}</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-oh-subtle" aria-hidden />
     </button>

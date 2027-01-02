@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Trophy } from "lucide-react";
 import { useIsDesktopNow } from "@/components/oh/useMedia";
 import { GAMES, type Text } from "@/lib/chests/rules";
-import { championOf, type TorneoView, type ViewMatch, type ViewPlayer, type ViewSlot } from "@/lib/chests/torneo/vista";
+import { championsOf, isIn, type TorneoView, type ViewMatch, type ViewPlayer, type ViewSlot } from "@/lib/chests/torneo/vista";
 import { cn } from "@/lib/utils";
 
 /**
@@ -179,7 +179,11 @@ function Bye({ m, view, skin, lang = "es", onPerson, picked }: BracketProps & { 
     <div className={cn("overflow-hidden rounded-lg border border-dashed", s.line)}>
       <p className={cn("px-2.5 pt-1.5 text-[12px] leading-tight", s.subtle)}>{tx("Pasa directo", "Goes straight through")}</p>
       <ul>
-        <Slot slot={{ ...slot, rank: null, through: false }} who={who} group={false} done={false} s={s} lang={lang} mine={false} on={picked !== null && picked !== undefined && picked === slot.who} onPick={onPerson && slot.who !== null ? () => onPerson(slot.who!) : undefined} />
+        {slot.team ? (
+          <TeamSlot slot={{ ...slot, rank: null, through: false }} view={view} done={false} s={s} lang={lang} mine={false} picked={picked} onPerson={onPerson} />
+        ) : (
+          <Slot slot={{ ...slot, rank: null, through: false }} who={who} group={false} done={false} s={s} lang={lang} mine={false} on={picked !== null && picked !== undefined && picked === slot.who} onPick={onPerson && slot.who !== null ? () => onPerson(slot.who!) : undefined} />
+        )}
       </ul>
     </div>
   );
@@ -189,10 +193,11 @@ function Bye({ m, view, skin, lang = "es", onPerson, picked }: BracketProps & { 
 function Last(props: BracketProps & { m: ViewMatch; inbound: boolean }) {
   const { view, m, inbound, lang = "es" } = props;
   const s = SKINS[props.skin];
-  const champion = championOf(view);
+  const won = championsOf(view);
+  const champion = won.length > 0;
   return (
     <div className={cn("grid", COL, champion || view.third ? "grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "content-center")}>
-      {champion || view.third ? <div className="flex min-h-[118px] flex-col items-center justify-end gap-1.5 pb-4 text-center">{champion ? <Champion who={champion} s={s} label={lang === "en" ? "Champion" : "Ganó el torneo"} /> : null}</div> : null}
+      {champion || view.third ? <div className="flex min-h-[118px] flex-col items-center justify-end gap-1.5 pb-4 text-center">{champion ? <Champion who={won} s={s} lang={lang} /> : null}</div> : null}
       <div className="relative">
         {inbound ? <Stub s={s} on={ready(view, view.rounds.length - 1, m)} /> : null}
         <Match {...props} m={m} />
@@ -212,15 +217,15 @@ function Rounds(props: BracketProps) {
   // Al pasar de ronda, se va con ella.
   useEffect(() => setAt(null), [view.now, view.id]);
   const round = Math.min(at ?? view.now, view.rounds.length - 1);
-  const champion = championOf(view);
+  const won = championsOf(view);
   if (!view.rounds[round]) return null;
   const real = view.rounds[round].matches.filter((m) => m.state !== "pase");
-  const byes = view.rounds[round].matches.flatMap((m) => (m.state === "pase" ? [m.slots[0].who === null ? (m.slots[0].from?.[lang] ?? "") : `@${view.players[m.slots[0].who].name}`] : []));
+  const byes = view.rounds[round].matches.flatMap((m) => (m.state === "pase" ? [m.slots[0].who === null ? (m.slots[0].from?.[lang] ?? "") : m.slots[0].team ? tx(`Equipo ${m.slots[0].team.n}`, `Team ${m.slots[0].team.n}`) : `@${view.players[m.slots[0].who].name}`] : []));
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {champion ? (
+      {won.length ? (
         <div className="flex flex-col items-center gap-1.5 text-center">
-          <Champion who={champion} s={s} label={tx("Ganó el torneo", "Champion")} />
+          <Champion who={won} s={s} lang={lang} />
         </div>
       ) : null}
       <div role="tablist" aria-label={tx("Rondas", "Rounds")} className={cn("flex gap-5 overflow-x-auto border-b", s.line)}>
@@ -255,6 +260,7 @@ function Match({ m, view, skin, lang = "es", me, onMatch, onPerson, picked, askG
   const { t, tx } = words(lang);
   const hot = m.state === "llamada" || m.state === "jugando";
   const many = m.games.length > 1;
+  const meAt = me ? view.players.findIndex((p) => p.name.toLowerCase() === me.toLowerCase()) : -1;
   const title = (
     <>
       {m.game ? (
@@ -289,8 +295,10 @@ function Match({ m, view, skin, lang = "es", me, onMatch, onPerson, picked, askG
         <div className={head}>{title}</div>
       )}
       <ul className={cn("divide-y border-t", s.rule)}>
-        {m.slots.map((slot, i) => (
-          <Slot key={i} slot={slot} who={slot.who === null ? null : view.players[slot.who]} group={m.slots.length > 2} done={m.state === "fin"} s={s} lang={lang} wide={wide} mine={Boolean(me && slot.who !== null && view.players[slot.who].name.toLowerCase() === me.toLowerCase())} on={picked !== null && picked !== undefined && picked === slot.who} onPick={onPerson && slot.who !== null ? () => onPerson(slot.who!) : undefined} />
+        {m.slots.map((slot, i) => slot.team ? (
+          <TeamSlot key={i} slot={slot} view={view} done={m.state === "fin"} s={s} lang={lang} wide={wide} mine={meAt >= 0 && isIn(slot, meAt)} me={meAt} picked={picked} onPerson={onPerson} />
+        ) : (
+          <Slot key={i} slot={slot} who={slot.who === null ? null : view.players[slot.who]} group={m.slots.length > 2} done={m.state === "fin"} s={s} lang={lang} wide={wide} mine={meAt >= 0 && slot.who === meAt} on={picked !== null && picked !== undefined && picked === slot.who} onPick={onPerson && slot.who !== null ? () => onPerson(slot.who!) : undefined} />
         ))}
       </ul>
       {m.byHand ? <p className={cn("border-t px-2.5 py-1 text-[11px]", s.rule, s.subtle)}>{tx("Lo decidió Ohara", "Decided by Ohara")}</p> : null}
@@ -327,6 +335,51 @@ function Slot({ slot, who, group, done, s, lang, wide, mine, on, onPick }: { slo
   );
 }
 
+/** Un equipo: su número y TODOS los que van, cada quien con su foto. */
+function TeamSlot({ slot, view, done, s, lang, wide, mine, me = -1, picked, onPerson }: { slot: ViewSlot; view: TorneoView; done: boolean; s: Skin; lang: "es" | "en"; wide?: boolean; mine: boolean; me?: number; picked?: number | null; onPerson?: (who: number) => void }) {
+  const out = done && !slot.through;
+  const { n, members } = slot.team!;
+  return (
+    <li className={cn("px-2.5 pb-2 pt-1.5", mine && s.me)}>
+      <div className="flex h-6 items-center gap-2">
+        <b className={cn("min-w-0 flex-1 truncate text-[13px] font-semibold", out ? s.subtle : s.ink)}>{lang === "en" ? `Team ${n}` : `Equipo ${n}`}</b>
+        {slot.score !== null ? <b className={cn("shrink-0 text-[13px] tabular-nums", slot.through ? s.ink : s.subtle)}>{slot.score}</b> : null}
+        {slot.through ? (
+          <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full", s.won)}>
+            <Check className="h-3.5 w-3.5" aria-label={lang === "en" ? "Advances" : "Pasa"} />
+          </span>
+        ) : null}
+      </div>
+      <ul className="grid grid-cols-2 gap-x-1.5">
+        {members.map((who) => {
+          const p = view.players[who];
+          const on = picked === who;
+          const row = (
+            <>
+              <Face who={p} s={s} dim={out} size={18} />
+              <span title={`@${p.name}`} className={cn("min-w-0 flex-1 truncate text-left text-[12px]", out ? s.subtle : s.ink, who === me && "font-bold")}>
+                @{p.name}
+              </span>
+            </>
+          );
+          const box = cn("flex w-full min-w-0 items-center gap-1.5 rounded", wide || onPerson ? "h-9" : "h-6");
+          return (
+            <li key={who} className="min-w-0">
+              {onPerson ? (
+                <button type="button" aria-pressed={on} onClick={() => onPerson(who)} className={cn(box, "px-1 hover:brightness-[0.97]", s.focus, on && cn(s.won, "font-semibold"))}>
+                  {row}
+                </button>
+              ) : (
+                <span className={box}>{row}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </li>
+  );
+}
+
 function Face({ who, s, dim, size = 24 }: { who: ViewPlayer; s: Skin; dim?: boolean; size?: number }) {
   const [broken, setBroken] = useState<string | null>(null);
   const style = { width: size, height: size };
@@ -340,7 +393,23 @@ function Face({ who, s, dim, size = 24 }: { who: ViewPlayer; s: Skin; dim?: bool
   );
 }
 
-function Champion({ who, s, label }: { who: ViewPlayer; s: Skin; label: string }) {
+function Champion({ who: all, s, lang }: { who: ViewPlayer[]; s: Skin; lang: "es" | "en" }) {
+  const [who] = all;
+  const label = all.length > 1 ? (lang === "en" ? "Champions" : "Ganaron el torneo") : lang === "en" ? "Champion" : "Ganó el torneo";
+  if (all.length > 1)
+    return (
+      <>
+        <span className="flex -space-x-2">
+          {all.map((p) => (
+            <Face key={p.name} who={p} s={s} size={44} />
+          ))}
+        </span>
+        <span className="flex max-w-full flex-col">
+          <span className={cn("text-xs", s.subtle)}>{label}</span>
+          <span className={cn("text-balance text-sm font-bold leading-snug [overflow-wrap:anywhere]", s.ink)}>{all.map((p) => `@${p.name}`).join(", ")}</span>
+        </span>
+      </>
+    );
   return (
     <>
       <span className="relative">

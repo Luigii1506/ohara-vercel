@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         suggestions: suggestions.map((item) => ({
-          // El id de nuestro set principal: el servidor lo expande a todo su set de TCGplayer (`setIdsForSearchSet`).
+          // El id de nuestro set principal: el servidor lo expande a todo su set de TCGplayer (`searchSetGroup`).
           id: item.primarySetId,
           value: item.code ? `${item.code} ${item.name}` : item.name,
           label: item.name,

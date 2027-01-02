@@ -304,7 +304,13 @@ inicio, «Release Event Cards» (pre-release) y UNA bolsa de promos (OP-PR), cad
 - Búsqueda (`rankTcgSetSuggestions`): el código manda («op18» = OP18 y luego su pre-release; números EXACTOS, nunca
   OP10 por error de dedo); «op1» = OP10–OP18; palabras buscan en el nombre de TCGplayer («romance», «luffy», «promo»).
 - Elegir uno manda el id del set principal como `searchSetId` y el servidor lo expande a TODOS los sets del grupo
-  (`setIdsForSearchSet` en `enrichFiltersWithResolvedSearchSet`, `lib/cards/query.ts`).
+  (`searchSetGroup` en `enrichFiltersWithResolvedSearchSet`, `lib/cards/query.ts`).
+- **Set + lo que sea** (dueño 2027-01-01: «eb05 sp debería mostrarme solo las SP de EB05»; `splitSetQuery` en `lib/cards/setQuery.ts`, puro): el
+  código (o el set elegido de la lista) escoge el SET y lo demás se busca DENTRO de él: «eb05 sp», «op05 luffy», «eb05 roja lider», «op10 pre
+  release». Antes se ignoraba todo lo que iba después del set.
+  - Del set = lo que salió en ese set, aunque traiga código de otro (la SP OP01-016 Nami salió en EB05). Si ahí no hay nada («op01 sp»), salen las
+    que tienen ese código. «op05 119» = la carta OP05-119. «eb05» solo sigue siendo por código.
+  - La página NO vuelve a filtrar esas búsquedas (`clientSearchOf`): escondería las de otro código. Una lista nueva que filtre en el navegador usa eso.
 
 ## 🎭 Cameos (`/master-sets`, público)
 

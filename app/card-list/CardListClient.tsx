@@ -53,6 +53,7 @@ import {
   matchesCardCode,
   cardMatchesActiveFilters,
 } from "@/lib/cardFilters";
+import { clientSearchOf } from "@/lib/cards/setQuery";
 import LazyImage from "@/components/LazyImage";
 import {
   Button as OhButton,
@@ -820,15 +821,17 @@ const CardListClient = ({
     [filters]
   );
 
+  // El texto que dejó el set elegido. Mientras siga al principio, lo que se escriba después busca DENTRO de ese set.
+  const searchSetLabelRef = useRef(selectedSearchSetId !== null ? search.trim() : "");
   const handleSearchInputChange = useCallback((value: string) => {
-    setSelectedSearchSetId((current) => {
-      if (current === null) return current;
-      return value.trim() === search.trim() ? current : null;
-    });
-  }, [search]);
+    const label = searchSetLabelRef.current;
+    const keepsSet = Boolean(label) && (value.trim() === label || value.startsWith(`${label} `));
+    if (!keepsSet) setSelectedSearchSetId(null);
+  }, []);
 
   const handleSearchSuggestionSelect = useCallback(
-    (suggestionId: number | string) => {
+    (suggestionId: number | string, label: string) => {
+      searchSetLabelRef.current = label.trim();
       const numericId =
         typeof suggestionId === "number"
           ? suggestionId
@@ -1024,7 +1027,7 @@ const CardListClient = ({
 
   const filteredCards = useMemo(() => {
     if (!dataSource?.length) return [];
-    const clientSearch = selectedSearchSetId ? "" : search;
+    const clientSearch = selectedSearchSetId ? "" : clientSearchOf(search, selectedAltArts.length > 0);
 
     const normalizedCards = dataSource.map((card) => {
       let nextCard = card;
@@ -1271,7 +1274,7 @@ const CardListClient = ({
 
     let globalIndex = 0;
     const cardsToProcess = filteredCards.slice(0, visibleCount);
-    const clientSearch = selectedSearchSetId ? "" : search;
+    const clientSearch = selectedSearchSetId ? "" : clientSearchOf(search, selectedAltArts.length > 0);
 
     cardsToProcess.forEach((card, index) => {
       const filteredAlts = showOnlyBaseCards
@@ -1727,7 +1730,7 @@ const CardListClient = ({
                 setSearch={setSearch}
                 placeholder={`${t("cardList.search.placeholderPrefix")} ${dynamicPlaceholder}`}
                 suggestionsEndpoint="/api/cards/search-suggestions"
-                onSuggestionSelect={(suggestion) => handleSearchSuggestionSelect(suggestion.id)}
+                onSuggestionSelect={(suggestion) => handleSearchSuggestionSelect(suggestion.id, suggestion.value)}
                 onSearchInputChange={(value) => {
                   handleSearchInputChange(value);
                   if (value.trim()) hideStart();

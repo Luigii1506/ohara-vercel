@@ -65,6 +65,7 @@ import {
   getFilteredAlternates,
   cardMatchesActiveFilters,
 } from "@/lib/cardFilters";
+import { clientSearchOf } from "@/lib/cards/setQuery";
 import { UserList } from "@/types";
 
 const oswald = Oswald({
@@ -1666,14 +1667,14 @@ function AddCardsModal({
 
         const matchesSearch =
           cardMatchesActiveFilters(card, {
-            search,
+            search: clientSearchOf(search, selectedAltArts.length > 0),
             selectedSets,
             selectedCodes,
             selectedAltArts,
           }) ||
           (card.alternates ?? []).some((alt) =>
             cardMatchesActiveFilters(alt, {
-              search,
+              search: clientSearchOf(search, selectedAltArts.length > 0),
               selectedSets,
               selectedCodes,
               selectedAltArts,

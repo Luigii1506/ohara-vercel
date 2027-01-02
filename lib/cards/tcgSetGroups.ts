@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { isOneEditAway, normalizeSetSearchText } from "@/lib/cards/setSearch";
+import { codeKeys } from "@/lib/cards/setQuery";
 
 /**
  * Sets «como TCGplayer» (dueño 2026-12-22: al escribir «op18» salían OP10/OP11/OP12 Release Event y montones de promos
@@ -10,7 +11,7 @@ import { isOneEditAway, normalizeSetSearchText } from "@/lib/cards/setSearch";
  * Cada set nuestro cae en el set de TCGplayer al que pertenece la MAYORÍA de sus cartas US ligadas a un producto
  * (`TcgCatalogProduct.metadata.groupId`, del espejo diario de tcgcsv). Sin listas a mano: un set nuevo entra solo cuando
  * el catálogo se sincroniza y sus cartas se ligan. Elegir uno = filtrar por TODOS nuestros sets de ese grupo
- * (`setIdsForSearchSet`, en `lib/cards/query.ts`).
+ * (`searchSetGroup`, en `lib/cards/query.ts`).
  */
 
 export type TcgSetKind = "booster" | "prerelease" | "starter" | "extra" | "premium" | "promo" | "other";
@@ -147,26 +148,18 @@ export async function getTcgSetGroups(forceRefresh = false) {
 }
 
 /** El set elegido en el buscador → TODOS nuestros sets de su set de TCGplayer (si no cae en ninguno, solo ese). */
-export async function setIdsForSearchSet(setId: number): Promise<number[]> {
+export async function searchSetGroup(setId: number): Promise<{ ids: number[]; group: TcgSetGroup | null }> {
   try {
     const { bySetId } = await getTcgSetGroups();
-    return bySetId.get(setId)?.setIds ?? [setId];
+    const group = bySetId.get(setId) ?? null;
+    return { ids: group?.setIds ?? [setId], group };
   } catch (error) {
     console.error("tcgSetGroups: no se pudo agrupar el set", error);
-    return [setId];
+    return { ids: [setId], group: null };
   }
 }
 
 const alnum = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-/** «op18», «op-18», «st01», «st-01», «eb04» (de OP14-EB04)… */
-function codeKeys(code: string): string[] {
-  if (!code) return [];
-  const keys = [alnum(code)];
-  const twoCodes = code.match(/^([A-Z]+\d+)-([A-Z]+\d+)$/);
-  if (twoCodes) keys.push(alnum(twoCodes[1]), alnum(twoCodes[2]));
-  return keys;
-}
 
 function wordMatches(token: string, words: string[]) {
   if (/^\d+$/.test(token)) return words.includes(token);

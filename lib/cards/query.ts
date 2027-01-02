@@ -12,9 +12,12 @@ import { DEFAULT_REGION } from "@/lib/regions";
 import { parseSearchTokens, hasStructuredSearchSignals } from "./searchTokens";
 import {
   resolveSearchSetMatch,
+  SET_SEARCH_MARKERS,
   shouldForceEmptyForUnresolvedSetSearch,
+  tokenizeSetSearchText,
 } from "./setSearch";
-import { setIdsForSearchSet } from "@/lib/cards/tcgSetGroups";
+import { clientSearchOf, isCodeInTwoWords, splitSetQuery } from "./setQuery";
+import { getTcgSetGroups, searchSetGroup } from "@/lib/cards/tcgSetGroups";
 
 type AlternateRelation = {
   id: number;
@@ -259,7 +262,7 @@ const buildContainsAllCondition = (
   };
 };
 
-type SearchScope = "broad" | "name-first";
+type SearchScope = "broad" | "name-first" | "in-set";
 
 const hasSpecificStructuredSearch = (filters: CardsFilters) => {
   if (!filters.search) return false;
@@ -280,6 +283,18 @@ const buildTokenSearchCondition = (
   search: string,
   scope: SearchScope = "broad"
 ): Prisma.CardWhereInput => {
+  if (scope === "in-set") {
+    // Dentro de un set ya elegido: todo lo de la carta, menos el nombre del set (todas lo cumplirían).
+    return {
+      OR: [
+        { name: { contains: search, mode: "insensitive" } },
+        { code: { contains: search, mode: "insensitive" } },
+        { types: { some: { type: { contains: search, mode: "insensitive" } } } },
+        { effects: { some: { effect: { contains: search, mode: "insensitive" } } } },
+      ],
+    };
+  }
+
   const baseConditions: Prisma.CardWhereInput[] =
     scope === "name-first"
       ? [
@@ -343,39 +358,80 @@ const hasAltArtSearch = (filters: CardsFilters) => {
   return parsed.altArts.length > 0 || parsed.illustratorTokens.length > 0;
 };
 
-const enrichFiltersWithResolvedSearchSet = async (filters: CardsFilters) => {
+type EnrichedSearch = { enrichedFilters: CardsFilters; forceEmpty: boolean };
+
+/** El set ya elegido + lo demás que se escribió, buscado dentro de él. */
+const withinSet = (filters: CardsFilters, ids: number[], rest: string): CardsFilters => ({
+  ...filters,
+  search: rest || undefined,
+  searchSetIds: ids,
+  searchSetOnly: !rest,
+  searchSetAnyRegion: true,
+  searchInSet: Boolean(rest),
+  searchResolved: true,
+});
+
+/** «op18 god», «eb05 booster»: lo que sobra es parte del nombre del set, no algo que buscar. */
+const isSetNameRest = (rest: string, groupName: string) => {
+  const nameWords = tokenizeSetSearchText(groupName);
+  return tokenizeSetSearchText(rest).every(
+    (word) => SET_SEARCH_MARKERS.has(word) || nameWords.some((nameWord) => nameWord.startsWith(word))
+  );
+};
+
+/** «eb05 sp», «op05 luffy rojo»: un código de set y algo más (también «eb05» con el filtro SP prendido). */
+const resolveSetPlusSearch = async (filters: CardsFilters): Promise<CardsFilters | null> => {
+  const search = filters.search?.trim();
+  if (!search || (!/\s/.test(search) && !filters.altArts?.length)) return null;
+
+  const { groups } = await getTcgSetGroups();
+  const split = splitSetQuery(search, groups);
+  if (!split) return null;
+
+  const { group, rest } = split;
+  const byCode: CardsFilters = { ...filters, searchResolved: true };
+  if (isCodeInTwoWords(rest)) return byCode;
+
+  const inSet = withinSet(filters, group.setIds, rest);
+  if (!rest && !filters.altArts?.length) return inSet;
+  if ((await prisma.card.count({ where: buildDirectWhere(inSet) })) > 0) return inSet;
+
+  if (rest && isSetNameRest(rest, group.name)) return withinSet(filters, group.setIds, "");
+  // «op01 sp»: en OP01 no salió ninguna SP; se enseñan las SP con código OP01 (salieron en otros sets).
+  return byCode;
+};
+
+const enrichFiltersWithResolvedSearchSet = async (filters: CardsFilters): Promise<EnrichedSearch> => {
+  if (filters.searchResolved) return { enrichedFilters: filters, forceEmpty: false };
+
   if (typeof filters.searchSetId === "number" && Number.isInteger(filters.searchSetId)) {
     // El set elegido en el buscador = todo su set de TCGplayer (p. ej. «OP10 Pre-release» junta sus sets de evento).
-    const ids = await setIdsForSearchSet(filters.searchSetId);
-    return {
-      resolvedSearchSet: { ids, exclusive: true },
-      enrichedFilters: {
-        ...filters,
-        searchSetIds: ids,
-        searchSetOnly: true,
-        searchSetAnyRegion: true,
-      },
-      forceEmpty: false,
-    };
+    const { ids, group } = await searchSetGroup(filters.searchSetId);
+    const rest = group && filters.search ? splitSetQuery(filters.search, [group])?.rest ?? "" : "";
+    return { enrichedFilters: withinSet(filters, ids, rest), forceEmpty: false };
   }
+
+  const setPlusSearch = await resolveSetPlusSearch(filters).catch((error) => {
+    console.error("cards: no se pudo separar el set de la búsqueda", error);
+    return null;
+  });
+  if (setPlusSearch) return { enrichedFilters: setPlusSearch, forceEmpty: false };
 
   const resolvedSearchSet = await resolveSearchSetMatch(filters.search);
   const forceEmpty =
     !resolvedSearchSet &&
     shouldForceEmptyForUnresolvedSetSearch(filters.search);
 
-  const enrichedFilters = resolvedSearchSet?.ids?.length
-    ? {
-        ...filters,
-        searchSetIds: resolvedSearchSet.ids,
-        searchSetOnly: resolvedSearchSet.exclusive,
-        searchSetAnyRegion: resolvedSearchSet.exclusive,
-      }
-    : filters;
-
   return {
-    resolvedSearchSet,
-    enrichedFilters,
+    enrichedFilters: resolvedSearchSet?.ids?.length
+      ? {
+          ...filters,
+          searchSetIds: resolvedSearchSet.ids,
+          searchSetOnly: resolvedSearchSet.exclusive,
+          searchSetAnyRegion: resolvedSearchSet.exclusive,
+          searchResolved: true,
+        }
+      : { ...filters, searchResolved: true },
     forceEmpty,
   };
 };
@@ -427,9 +483,11 @@ const buildWhere = (
     if (search.length) {
       const parsed = parseSearchTokens(search);
       if (!shouldSkipSearchTokenConditions(filters)) {
-        const tokenSearchScope: SearchScope = hasStructuredSearchSignals(parsed)
-          ? "name-first"
-          : "broad";
+        const tokenSearchScope: SearchScope = filters.searchInSet
+          ? "in-set"
+          : hasStructuredSearchSignals(parsed)
+            ? "name-first"
+            : "broad";
 
         parsed.textTokens.forEach((token) => {
           andConditions.push({
@@ -1283,6 +1341,8 @@ async function mergeCrossRegionExclusiveAlternates(
   const onlyRegions = normalizeRegions(filters.region);
   if (onlyRegions.length !== 1 || onlyRegions[0] !== DEFAULT_REGION) return;
   if (filters.searchSetId || filters.searchSetIds?.length) return;
+  // «eb05 sp»: el servidor ya trae justo lo pedido, sin agregar otras versiones.
+  if (filters.search && !clientSearchOf(filters.search, Boolean(filters.altArts?.length))) return;
   if (!items.length) return;
 
   const codes = Array.from(
@@ -1609,9 +1669,11 @@ export const buildDirectWhere = (filters: CardsFilters): Prisma.CardWhereInput =
     if (search.length) {
       const parsed = parseSearchTokens(search);
       if (!shouldSkipSearchTokenConditions(filters)) {
-        const tokenSearchScope: SearchScope = hasStructuredSearchSignals(parsed)
-          ? "name-first"
-          : "broad";
+        const tokenSearchScope: SearchScope = filters.searchInSet
+          ? "in-set"
+          : hasStructuredSearchSignals(parsed)
+            ? "name-first"
+            : "broad";
 
         parsed.textTokens.forEach((token) => {
           andConditions.push(buildTokenSearchCondition(token, tokenSearchScope));
@@ -1863,7 +1925,8 @@ export const countCardsByFilters = async (
   // cartas base únicas (como se ven las tiles del grid); sin baseOnly,
   // contar cada fila que matchea directo (bases + alternas), para que el
   // contador y el valor total siempre describan la misma población.
-  const shouldCountBaseOnly = Boolean(enrichedFilters.baseOnly);
+  // Dentro de un set la lista ya va carta por carta (buildDirectWhere), también con baseOnly.
+  const shouldCountBaseOnly = Boolean(enrichedFilters.baseOnly) && !enrichedFilters.searchSetIds?.length;
 
   const where = shouldCountBaseOnly
     ? buildWhere(enrichedFilters, false)
@@ -1883,7 +1946,7 @@ export const sumCardsValueByFilters = async (
   if (forceEmpty) {
     return { value: 0, withPrice: 0 };
   }
-  const shouldCountBaseOnly = Boolean(filters.baseOnly);
+  const shouldCountBaseOnly = Boolean(filters.baseOnly) && !enrichedFilters.searchSetIds?.length;
   const where = shouldCountBaseOnly
     ? buildWhere(enrichedFilters, false)
     : buildDirectWhere(enrichedFilters);

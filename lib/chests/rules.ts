@@ -1084,9 +1084,9 @@ const CUERDA_PARADA: typeof ACOSTADO = {
 /** La batalla de Marineford es la única que viene acostada: así se probó y así gustó su manejo (dueño 2027-01-01), con un pulgar de cada lado, como Flash Party. */
 const PELEA_ACOSTADA: typeof ACOSTADO = {
   ...ACOSTADO,
-  hint: "Giran el celular para pelear: un pulgar de cada lado y se ve mejor el escenario. En OBS y en computadora se ve igual que siempre.",
-  off: "Cada quien la juega como traiga su celular. Parado, los peleadores se ven más chicos.",
-  en: { name: "Sideways on phones", hint: "Phones have to be turned sideways to play: one thumb on each side and a better view of the stage.", off: "Everyone plays however they hold their phone. Upright, the fighters look smaller." },
+  hint: "Con la app instalada empieza acostado; en el navegador, como traigan su celular. Cada quien lo cambia con el botón de girar. En OBS y en computadora se ve igual que siempre.",
+  off: "Empieza como cada quien traiga su celular y lo cambia con el botón de girar. Parado, los peleadores se ven más chicos.",
+  en: { name: "Sideways on phones", hint: "It starts sideways in the installed app, and however they hold their phone in the browser. Everyone can switch with the turn button.", off: "It starts however they hold their phone, and everyone can switch with the turn button. Upright, the fighters look smaller." },
 };
 export const ladoText = (game: GameKey) => (game === "marineford" ? PELEA_ACOSTADA : game === "jala" ? CUERDA_PARADA : game === "estampida" ? DE_LADO : game === "kizaru" || game === "banaro" ? MEJOR_PARADO : ACOSTADO);
 export const ladoOf = (game: GameKey, options: GameOptions) => options.lados[game] ?? game === "marineford";

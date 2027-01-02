@@ -20,15 +20,39 @@ const TURNED = {
   "--gf-top": "0px",
   "--gf-chat": "48vw",
 } as React.CSSProperties;
+/** Al revés: el teléfono está acostado y esta persona lo quiere parado. `OTHER` = lo acostó para el otro lado. */
+const UPRIGHT = {
+  width: "100dvh",
+  height: "calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right))",
+  transform: "translate(env(safe-area-inset-left), 100dvh) rotate(-90deg)",
+  "--gf-top": "0px",
+  "--gf-chat": "48vw",
+} as React.CSSProperties;
+const OTHER = { ...UPRIGHT, transform: "translate(calc(100vw - env(safe-area-inset-right)), 0px) rotate(90deg)" } as React.CSSProperties;
+
+/**
+ * Juegos donde el chat y la voz del live se pueden ocultar para tener más espacio (dueño 2027-01-02, por ahora solo Marineford). El juego trae el botón (public/juegos/motor/pantalla.js). Con el
+ * teléfono acostado empiezan ocultos; parado y en computadora, a la vista. Lo que cada quien escoge se recuerda aparte para cada posición.
+ */
+const CHAT_OPTIONAL = /^\/juegos\/(marineford)\//;
+const CHAT_PREF = "ohara-vivo-chat";
+type ChatPref = { acostado?: boolean; parado?: boolean };
+const readChatPref = (): ChatPref => {
+  try {
+    return (JSON.parse(localStorage.getItem(CHAT_PREF) ?? "{}") as ChatPref | null) ?? {};
+  } catch {
+    return {};
+  }
+};
 
 /**
  * El juego abierto DENTRO de /juegos (dueño 2026-12-26): así no se sale de la sala, y con el live (`live`) sigue oyendo y leyendo. Si fuera otra página, la voz de Ohara se cortaría al entrar y el
  * teléfono pediría otro toque. La barra del live tiene su propio espacio arriba (en computadora, una columna a la derecha): nunca tapa el
- * juego ni le quita toques. Los últimos comentarios se ven SIEMPRE; tocarlos abre el chat completo encima.
+ * juego ni le quita toques. Los últimos comentarios se ven siempre (en `CHAT_OPTIONAL` cada quien los puede ocultar); tocarlos abre el chat completo encima.
  *
- * El juego no sabe que está adentro, salvo seis cosas: el sonido que ya se prendió en la sala (./sonido.ts), `--sat` (la orilla de arriba ya la cuida la barra), «habla» (baja su música,
- * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js), «acuesta» (se juega acostado: ver `TURNED`) y `oharaVoz` (prender o callar la voz desde su botón de sonido,
- * public/juegos/motor/botonera.js).
+ * El juego no sabe que está adentro, salvo siete cosas: el sonido que ya se prendió en la sala (./sonido.ts), `--sat` (la orilla de arriba ya la cuida la barra), «habla» (baja su música,
+ * public/juegos/motor/habla.js), «salir» (public/juegos/motor/sala.js), «acuesta» (se juega acostado o parado: ver `TURNED` y `UPRIGHT`), `oharaVoz` (prender o
+ * callar la voz desde su botón de sonido, public/juegos/motor/botonera.js) y `oharaChat` (ver u ocultar la barra del live, public/juegos/motor/pantalla.js).
  */
 export function GameFrame({ href, live: onAir, watching, waiting = false, link = null, onClose }: { href: string; live: boolean; /** Solo la está viendo (la sala privada del admin): lleva su propia barra para salirse, que el juego no trae. */ watching: boolean; /** Su mesa todavía no empieza: puede salirse a ver lo demás y su lugar lo espera. */ waiting?: boolean; /** Es la sala privada de quien la ve: su link y su QR, siempre a la vista. */ link?: string | null; /** `entra` = que entre solo a la mesa que tenga ahora. */ onClose: (entra: boolean) => void }) {
   const { tx } = useI18n();
@@ -38,24 +62,48 @@ export function GameFrame({ href, live: onAir, watching, waiting = false, link =
   const close = useRef(onClose);
   close.current = onClose;
   const talking = habla && oigo === "si";
-  const voice = useRef({ on: talking, voz: listening });
-  voice.current = { on: talking, voz: listening };
+  // Se juega acostado y el teléfono está parado: se gira todo, también la barra del live.
+  const [side, setSide] = useState<"sideways" | "upright" | null>(null);
+  useEffect(() => setSide(null), [href]); // otra mesa puede ser otro juego
+  const upright = useMediaQuery("(orientation: portrait)");
+  const [other, setOther] = useState(false);
+  useEffect(() => {
+    const look = () => setOther(window.screen.orientation?.angle === 270);
+    look();
+    window.screen.orientation?.addEventListener?.("change", look);
+    return () => window.screen.orientation?.removeEventListener?.("change", look);
+  }, []);
+  const turn = side === "sideways" && upright ? TURNED : side === "upright" && !upright ? (other ? OTHER : UPRIGHT) : undefined;
+  const turned = turn !== undefined;
+
+  const optional = onAir && !watching && CHAT_OPTIONAL.test(href);
+  const pose = useMediaQuery("(pointer: coarse)") && (turned ? side === "sideways" : !upright) ? "acostado" : "parado";
+  const [chatPref, setChatPref] = useState(readChatPref);
+  const chatOn = chatPref[pose] ?? pose === "parado";
+  const showLive = onAir && (!optional || chatOn);
+  const voice = useRef<{ on: boolean; voz: boolean; chat: boolean | null }>({ on: talking, voz: listening, chat: null });
+  voice.current = { on: talking, voz: listening, chat: optional ? chatOn : null };
 
   const tellGame = useCallback(() => frame.current?.contentWindow?.postMessage({ ohara: "habla", ...voice.current }, window.location.origin), []);
-  useEffect(tellGame, [talking, listening, tellGame]);
+  useEffect(tellGame, [talking, listening, optional, chatOn, tellGame]);
+  const showChat = useRef((on: boolean) => void on);
+  showChat.current = (on) => {
+    const next = { ...chatPref, [pose]: on };
+    setChatPref(next);
+    try {
+      localStorage.setItem(CHAT_PREF, JSON.stringify(next));
+    } catch {
+      // Navegador que no guarda nada.
+    }
+  };
   useEffect(() => callaJuego, []);
   /** Tocó algo de afuera: el teclado regresa al juego. */
   const focusGame = useCallback(() => frame.current?.contentWindow?.focus(), []);
 
-  // Se juega acostado y el teléfono está parado: se gira todo, también la barra del live.
-  const [sideways, setSideways] = useState(false);
-  useEffect(() => setSideways(false), [href]); // otra mesa puede ser otro juego
-  const upright = useMediaQuery("(orientation: portrait)");
-  const turned = sideways && upright;
   /** La orilla de arriba ya la cuidamos aquí: el juego no la vuelve a sumar. */
-  const bar = watching || ((link !== null || waiting) && !onAir);
+  const bar = watching || ((link !== null || waiting) && !showLive);
   const leave = watching || waiting;
-  const covered = onAir || bar || turned;
+  const covered = showLive || bar || turned;
   const trimGame = useCallback(() => {
     const style = frame.current?.contentDocument?.documentElement?.style;
     if (covered) style?.setProperty("--sat", "0px");
@@ -75,7 +123,7 @@ export function GameFrame({ href, live: onAir, watching, waiting = false, link =
     const message = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
       if (event.data?.ohara === "salir") close.current(event.data.entra === true);
-      if (event.data?.ohara === "acuesta") setSideways(event.data.on === true);
+      if (event.data?.ohara === "acuesta") setSide(event.data.on === true ? "sideways" : event.data.parado === true ? "upright" : null);
     };
     window.addEventListener("popstate", back);
     window.addEventListener("message", message);
@@ -108,17 +156,18 @@ export function GameFrame({ href, live: onAir, watching, waiting = false, link =
     for (const kind of ["pointerup", "touchend", "click"]) page.document.addEventListener(kind, () => live.prepara(), { passive: true, capture: true });
     // Directo (no por mensaje): el iPhone solo deja sonar lo que pasa en el mismo toque.
     (page as Window & { oharaVoz?: (on: boolean) => void }).oharaVoz = (on) => (on ? live.oir(true) : live.callar());
+    (page as Window & { oharaChat?: (on: boolean) => void }).oharaChat = (on) => showChat.current(on);
     page.focus();
     tellGame();
   };
 
   return createPortal(
     <div className="fixed inset-0 z-[9000] h-[100dvh] overflow-hidden bg-[#0d2340] font-oh-sans text-white" role="dialog" aria-modal="true" aria-label={tx("Juego", "Game")}>
-      <div className={cn("flex flex-col lg:flex-row-reverse", turned ? "absolute left-0 top-0 origin-top-left" : "h-full")} style={turned ? TURNED : undefined}>
-        {onAir ? <LiveBar link={watching ? null : link} onDone={focusGame} onLeave={waiting && !watching ? () => close.current(false) : null} /> : null}
+      <div className={cn("flex flex-col lg:flex-row-reverse", turned ? "absolute left-0 top-0 origin-top-left" : "h-full")} style={turn}>
+        {showLive ? <LiveBar link={watching ? null : link} onDone={focusGame} onLeave={waiting && !watching ? () => close.current(false) : null} /> : null}
         <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
           {bar ? (
-            <div className={cn("shrink-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]", !onAir && "pt-[var(--gf-top,env(safe-area-inset-top))]")}>
+            <div className={cn("shrink-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]", !showLive && "pt-[var(--gf-top,env(safe-area-inset-top))]")}>
               <div className="flex h-[54px] items-center justify-between gap-3">
                 <span className={cn("min-w-0 flex-1 truncate text-[15px] font-semibold", watching && link && "max-sm:hidden")}>{watching ? tx("Viendo la partida", "Watching the game") : link ? tx("Tu sala privada", "Your private room") : tx("Esperando a que empiece", "Waiting to start")}</span>
                 {link ? <LinkActions link={link} onBar size="sm" onDone={focusGame} /> : null}
@@ -126,7 +175,7 @@ export function GameFrame({ href, live: onAir, watching, waiting = false, link =
               </div>
             </div>
           ) : null}
-          <iframe ref={frame} src={href} title={tx("Juego de Ohara chan", "Ohara chan’s game")} allow="autoplay; fullscreen; screen-wake-lock; vibrate" onLoad={loaded} className="min-h-0 w-full min-w-0 flex-1 border-0" />
+          <iframe data-gira="" ref={frame} src={href} title={tx("Juego de Ohara chan", "Ohara chan’s game")} allow="autoplay; fullscreen; screen-wake-lock; vibrate" onLoad={loaded} className="min-h-0 w-full min-w-0 flex-1 border-0" />
         </div>
       </div>
     </div>,

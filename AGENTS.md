@@ -993,7 +993,7 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   prende en la SALA con cualquier toque (`components/juegos/envivo/sonido.ts`) y el juego que se abre adentro usa ese mismo (`contexto()` de `motor/sonido.js`), también
   en iPhone y aunque se abra solo; quien espera sin haber tocado nada ve «Activar el sonido del juego» (`SoundAsk`). El juego nunca pausa ese sonido prestado: al
   cerrarse dejaría mudo al que sigue. Con un link directo suena al primer toque («Toca para oír» junto al botón). Un juego nuevo usa `crearSonido` o `contexto()`, nunca su propio `AudioContext`. Los
-  comentarios de la barra NO se pueden quitar.
+  comentarios de la barra NO se pueden quitar (en Marineford sí, dueño 2027-01-02: ver «Cada quien acomoda su pantalla»).
 - **En cada juego**: la música pasa por `bajaMusica` (`motor/habla.js`): baja a 22 % mientras él habla, los efectos no. La orilla de arriba es
   `var(--sat, env(safe-area-inset-top))`: la barra del live ya la cuida.
 
@@ -1063,6 +1063,12 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   Katakuri y Sogeking ya no van acostados a fuerza) y todos traen «Acostado en el teléfono» en Studio → Juegos → Reglas → «¿Cómo se ve?», «Cambiar», Juego rápido, Invitar a jugar y contra la computadora. OBS y la computadora no cambian (solo La estampida, que se ve de lado en todas). Única excepción: **La batalla de Marineford viene acostada** si nadie la cambia (`ladoOf`), porque así probó y aprobó su manejo.
   - Un solo lugar: `options.lados[juego]` (`ladoOf`, `ladoText`; el `lado` que antes guardaba cada juego ya no cuenta). La sala lo manda en cada estado (`lado`) y `motor/sala.js` llama a `acuesta` (`motor/acostado.js`); el tren y los cofres lo reciben de su API. En la prueba, `&lado=1`.
   - **Un juego nuevo no hace nada para tener la opción, solo verse bien de las dos formas**: 390×844 y 360×640 parado, 844×390 y 667×325 acostado (espera, entrada, juego y final). Los de dos pulgares (`motor/mira.js`) traen su acomodo parado en `@media(max-aspect-ratio:9/10)`.
+- **Cada quien acomoda su pantalla** (dueño 2027-01-02, por ahora SOLO en La batalla de Marineford; `motor/pantalla.js`): dos botones siempre a la vista, también a media pelea.
+  - **Girar** (solo teléfono): de parado a acostado y al revés, sin volver a cargar el juego. Lo recuerda ese teléfono, aparte por juego, y le gana a la regla de Studio. Mientras no escoja, «Acostado» vale solo en la **app instalada**;
+    en el navegador empieza como traiga el teléfono (sus barras se comen la pantalla acostada). Solo se sabe si se ABRIÓ como app, no si la tiene instalada y entró por el navegador.
+  - **Chat** (solo durante el live): quita o regresa la barra con los comentarios y la voz. En el teléfono acostado empieza oculta; parado y en computadora, a la vista. Se recuerda aparte para cada posición. La voz se sigue oyendo.
+  - Otro juego: su nombre en `LIBRES` de `motor/acostado.js`, en `motor/arranque.js` y en `CHAT_OPTIONAL` de `GameFrame`, y dónde van sus botones (`#pantalla`). En La estampida «Siempre de lado» también mueve la cámara (`deLado`): ahí hay que
+    respetar a quien lo pida parado.
 - **En computadora** (dueño 2027-01-01: «comprobar los demás juegos puedan jugarse bien en computadora»): cada botón dice su tecla (`ponTeclas` de `motor/teclas.js`; solo sin pantalla táctil) y, donde la cámara te sigue, se abre hasta ver el
   lugar completo si cabe con buen tamaño (`abre` / `completa` de `motor/abre.js`: La bandera, Davy Back, La carta). En el teléfono nada de eso cambia. Un juego nuevo con botones usa `ponTeclas`.
 - **Cámara atrás de ti, como en Fall Guys** (dueño 2027-01-01): pieza única `public/juegos/motor/atras.js` (`crearAtras`) en El hielo de Aokiji, Kizaru dispara (los que corren), Akainu en Marineford (los que suben), La plaga de Queen y La
@@ -1370,7 +1376,7 @@ patíbulo, la ola congelada y el Moby Dick, **Ohara chan de Sengoku** (Buda giga
 - **Lo difícil: que se sienta al instante con internet.** El motor va en cuadros de 1/60 s y saca SIEMPRE lo mismo. El teléfono manda lo que tocó y en qué cuadro (`{ q, n, x, y, h, k, d, c }`); la sala lo reparte en chiquito (`ligero`) y manda la pelea completa cada `LATIDO` 500 ms. Cada teléfono dibuja lo
   suyo de una vez y, cuando llega lo de otro, regresa a una foto y vuelve a contar (`crearEspejo`). Nada de `Math.sin` ni azar del navegador en lo que se cuenta.
 - Reglas en Studio (`MARINEFORD_OPTIONS`, los mismos valores que `ESCOGIBLE`; salen por `countsOf` en la mesa, Juego rápido e Invitar a jugar): Dificultad (`NIVEL`: qué tanto avientan los golpes y qué tan buenas son las computadoras), **vidas** 1 · 2 · **3** · 5 y **cuánto dura** 2 · 3 · **4** · 6 minutos.
-  Viene **acostado en el teléfono** (se puede apagar). Berries 50 / 25 / 15 / 10. **Sin Kamikaze ni Maldad.** Con 3 vidas en Normal, ~3 minutos más la entrada.
+  Viene **acostado** en la app instalada y como traiga el teléfono en el navegador; cada quien lo cambia ahí mismo y también oculta el chat del live («Cada quien acomoda su pantalla»). Berries 50 / 25 / 15 / 10. **Sin Kamikaze ni Maldad.** Con 3 vidas en Normal, ~3 minutos más la entrada.
 - **Música = `musica.mp3`**, la canción que escogió el dueño (2027-01-02): empieza desde el principio en «¡Pelea!», suena completa y luego repite del segundo 42 al 95 sin que se note (ese corte ya va hecho en el archivo); va un poco más rápida cuando a alguien le queda una vida. Si no baja, suena la tonada
   hecha con código. Otra canción en otro juego = `crearCancion` (`motor/sonido.js`) y su mp3 junto al `index.html`: se calla sola al cerrar el juego.
 - `marineford-reglas.js` (contrato de la sala; `cloudflare-juegos/prueba-marineford.mjs [peleas]`) · `marineford-pelea.js` = el motor · `marineford-peleadores.js` = los números y golpes de cada quien · `marineford-gente.js` = cómo se dibuja cada golpe · `mundo.js` = Marineford, todo en código · `marineford.js` = control,

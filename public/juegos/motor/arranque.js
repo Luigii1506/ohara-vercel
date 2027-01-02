@@ -1,6 +1,8 @@
 // Que el juego SIEMPRE abra (dueño 2027-01-01). Va en cada index.html ANTES del juego y no depende de nada: si algo no bajó, vuelve a intentar solo; si de plano no se puede, deja un botón.
 // Es un <script> normal, no un módulo: tiene que correr aunque lo demás falle. Al publicar, scripts/juegos-build.mjs lo mete dentro de la página.
 (() => {
+  // Link directo en un teléfono, en los juegos que cada quien puede girar (`LIBRES` de ./acostado.js): se abre adentro de acostado.html, que lo gira sin volver a cargarlo.
+  if (/^\/juegos\/(marineford)\//.test(location.pathname) && parent === window && matchMedia("(pointer: coarse)").matches && !/[#&](obs|ver)=/.test(location.hash)) return location.replace(`/juegos/motor/acostado.html#${location.pathname}${location.hash}`);
   const obs = /[#&]obs=/.test(location.hash), es = (/(?:^|; )ohara-lang=(es|en)/.exec(document.cookie)?.[1] ?? navigator.language ?? "es").toLowerCase().startsWith("es"), T = (a, b) => (obs || es ? a : b);
   const LLAVE = "ohara-juego-intentos", VECES = 3, $ = (id) => document.getElementById(id);
   let listo = false, yendo = false;

@@ -22,5 +22,5 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function GamesPage({ searchParams }: Props) {
   const sign = await gameSign().catch(() => ({ on: false, online: false, game: null, guests: false }));
-  return <ChestsClient initial={sign} initialTab={searchParams.ver === "ranking" ? "ranking" : "jugar"} link={isRoomLink(searchParams.sala) ? searchParams.sala : null} />;
+  return <ChestsClient initial={sign} initialTab={searchParams.ver === "ranking" || searchParams.ver === "bracket" ? searchParams.ver : "jugar"} link={isRoomLink(searchParams.sala) ? searchParams.sala : null} />;
 }

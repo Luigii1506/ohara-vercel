@@ -33,7 +33,8 @@ import { cn } from "@/lib/utils";
  *   · Ya en una mesa, el juego NO se abre al llegar (dueño 2027-01-01): sale `TableCard` hasta arriba, entra y sale cuando quiera, y mientras ve la página su lugar cuenta como
  *     adentro (`useSeat`). En cuanto empieza, se le abre solo.
  *   · Un ADMIN juega todo cuando quiera (`GameShowcase`) e invita a quien quiera a su sala privada, con o sin live (`GuestRoomCard`).
- *   · El ranking es otra pestaña de ESTA página (?ver=ranking), no otra página: quien lo ve sigue adentro y, al empezar, su juego se le abre igual.
+ *   · El ranking y el bracket de los torneos son otras pestañas de ESTA página (?ver=ranking · ?ver=bracket), no otra página: quien las ve sigue adentro y, al empezar, su juego se
+ *     le abre igual.
  *   · Con `?sala=<link>` llega alguien invitado a una sala privada: pone su nombre y entra, sin cuenta (`LinkRoomCard`).
  * `#vivo` = probar la voz sin live · `#ir=<juego>` = viene del control de arriba, directo a ese juego (ya se está jugando) · `#entra` = la sala lo regresó.
  */
@@ -41,14 +42,16 @@ const POLL_MS = 15_000;
 /** Lo regresó la sala (le cambiaron el lugar): en cuánto tiempo se le vuelve a abrir solo. */
 const BACK_MS = 6000;
 const RankingView = dynamic(() => import("@/components/juegos/ranking/RankingView").then((m) => m.RankingView), { ssr: false, loading: () => <Skeleton className="h-96 w-full rounded-oh-card" /> });
-export type GamesTab = "jugar" | "ranking";
+const TorneosView = dynamic(() => import("@/components/juegos/torneo/TorneosView").then((m) => m.TorneosView), { ssr: false, loading: () => <Skeleton className="h-96 w-full rounded-oh-card" /> });
+const TorneoStrip = dynamic(() => import("@/components/juegos/torneo/TorneosView").then((m) => m.TorneoStrip), { ssr: false });
+export type GamesTab = "jugar" | "ranking" | "bracket";
 
 export default function ChestsClient({ initial, initialTab, link }: { initial: GameSign; initialTab: GamesTab; /** El link de una sala privada. */ link: string | null }) {
   const { tx } = useI18n();
   const [tab, setTab] = useState<GamesTab>(initialTab);
   const changeTab = (next: GamesTab) => {
     setTab(next);
-    window.history.replaceState(null, "", `/juegos${next === "ranking" ? "?ver=ranking" : ""}${link ? `${next === "ranking" ? "&" : "?"}sala=${link}` : ""}`);
+    window.history.replaceState(null, "", `/juegos${next === "jugar" ? "" : `?ver=${next}`}${link ? `${next === "jugar" ? "?" : "&"}sala=${link}` : ""}`);
   };
   const queryClient = useQueryClient();
   const sign = useSign(true, initial) ?? initial;
@@ -213,10 +216,12 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
             )
           }
           description={
-            link && !invite.room?.mine && tab !== "ranking" ? (
+            link && !invite.room?.mine && tab === "jugar" ? (
               tx("Entra con tu nombre y juega. No necesitas cuenta.", "Type your name and play. No account needed.")
             ) : tab === "ranking"
               ? tx("Ganadores, récords, sacrificios y partidas.", "Winners, records, sacrifices and matches.")
+              : tab === "bracket"
+              ? tx("Quién va contra quién en los torneos del live.", "Who plays who in the live tournaments.")
               : tx("Cada sobre que compras en el live te da una ficha para jugar con Ohara chan.", "Every pack you buy in the live gives you a ticket to play with Ohara chan.")
           }
         >
@@ -227,20 +232,24 @@ export default function ChestsClient({ initial, initialTab, link }: { initial: G
             options={[
               { value: "jugar", label: tx("Jugar", "Play") },
               { value: "ranking", label: "Ranking" },
+              { value: "bracket", label: "Bracket" },
             ]}
           />
         </PageBand>
-        {tab === "ranking" ? (
+        {tab !== "jugar" ? (
           <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-28 pt-2 md:px-8 md:pt-4">
-            {/* Aunque esté viendo el ranking, si ya le toca no se le pasa. */}
+            {/* Aunque esté viendo otra cosa, si ya le toca no se le pasa. */}
             {table ? <TableCard table={table} /> : null}
             {quickCard}
               {sala && !table && (sala.bet || sala.soon || sala.next) ? <SalaCard sala={sala} onChange={refresh} /> : null}
-            <RankingView me={who?.name ?? null} />
+            {tab === "ranking" ? <RankingView me={who?.name ?? null} /> : <TorneosView me={who?.name ?? null} />}
           </main>
         ) : (
           <main className="mx-auto grid w-full max-w-7xl gap-10 px-4 pb-28 pt-2 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start">
             {table ? <TableCard table={table} className="lg:col-span-2" /> : null}
+            <div className="empty:hidden lg:col-span-2">
+              <TorneoStrip me={who?.name ?? null} onOpen={() => changeTab("bracket")} />
+            </div>
             <div className="flex min-w-0 flex-col gap-6 lg:order-2">
               {admin ? <GuestRoomCard state={own} options={admin.options} openTable={playing?.table ?? null} onOpen={go} onShut={() => setPlaying(null)} onChange={refresh} onLinkSeen={setLinkSeen} /> : null}
               {/* Llegó con el link: primero esa sala. Ya con mesa, lo dice `TableCard`. */}

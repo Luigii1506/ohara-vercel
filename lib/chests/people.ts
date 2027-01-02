@@ -96,8 +96,8 @@ export type PersonFicha = {
   /** De dónde salió: lo que compró, el giveaway o que ganó y la conservó; null = se la dio el dueño. */
   product: string | null;
   source: ChestSource;
-  /** Sin usar · en una mesa que espera · jugando · usada · vencida · la quitó el dueño (se puede regresar) · compra cancelada */
-  state: "free" | "table" | "playing" | "used" | "expired" | "removed" | "cancelled";
+  /** Sin usar · en una mesa que espera · jugando · usada · vencida · la quitó el dueño (se puede regresar) · compra cancelada · con ella entró a un torneo */
+  state: "free" | "table" | "playing" | "used" | "expired" | "removed" | "cancelled" | "torneo";
   game: GameKey | null;
   score: number;
   place: number | null;
@@ -113,7 +113,7 @@ export async function personBoard(rawId: number) {
   const id = await liveCustomerId(rawId);
   if (!id) throw new ChestError("Esa persona ya no está en Clientes.");
   await issueFichas().catch((error) => console.error("[juegos] fichas", error));
-  const all = await prisma.chestPlay.findMany({ where: { customerId: id }, orderBy: { id: "desc" }, take: 200, select: { ...PLAY, game: true, keys: true, tableId: true, orderId: true, voidedAt: true, sourceKey: true } });
+  const all = await prisma.chestPlay.findMany({ where: { customerId: id }, orderBy: { id: "desc" }, take: 200, select: { ...PLAY, game: true, keys: true, tableId: true, orderId: true, voidedAt: true, sourceKey: true, setup: true } });
   const [orders, prizes, [person], sacrifices] = await Promise.all([
     prisma.liveStreamOrder.findMany({ where: { id: { in: all.flatMap((p) => p.orderId ?? []) } }, select: { id: true, productName: true, platformStatus: true, paymentStatus: true } }),
     prisma.gamePrize.findMany({ where: { status: "WON", playId: { in: all.map((p) => p.id) } } }),
@@ -131,7 +131,7 @@ export async function personBoard(rawId: number) {
       .map((p): PersonFicha => {
         const order = orderOf.get(p.orderId ?? 0);
         const unused = p.status === "READY";
-        const state = p.voidedAt ? (unused && !(order && isPlatformVoided(order)) ? "removed" : "cancelled") : p.status === "DONE" ? "used" : p.status === "PLAYING" ? "playing" : p.tableId !== null ? "table" : isGood(p) ? "free" : "expired";
+        const state = p.voidedAt && (p.setup as { torneo?: number } | null)?.torneo ? "torneo" : p.voidedAt ? (unused && !(order && isPlatformVoided(order)) ? "removed" : "cancelled") : p.status === "DONE" ? "used" : p.status === "PLAYING" ? "playing" : p.tableId !== null ? "table" : isGood(p) ? "free" : "expired";
         return {
           id: p.id,
           product: isKept(p.sourceKey) ? "La conservó por ganar" : order?.productName ?? (p.sourceKey.startsWith("sorteo:") ? "La ganó en el giveaway" : null),

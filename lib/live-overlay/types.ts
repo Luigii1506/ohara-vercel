@@ -152,6 +152,8 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "gameroom",
   // Cómo quedó una mesa, o todas las de ese día (lib/chests/results.ts); props = ResultsOnAir.
   "gameresults",
+  // La llave de un torneo (lib/chests/torneo/stream.ts); props = BracketOnAir.
+  "gamebracket",
 ] as const;
 
 export type LiveOverlaySceneType = (typeof LIVE_OVERLAY_SCENE_TYPES)[number];

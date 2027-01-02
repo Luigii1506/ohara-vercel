@@ -15,7 +15,7 @@ export const coverSet = (cover: string, w = "(min-width:768px) 600px, 62vw") => 
 export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "pajaros" | "bandera" | "buggy" | "jaula" | "sumo" | "pica" | "bigmom" | "memorama" | "hielo" | "impel" | "katakuri" | "puertas" | "nervioso" | "dressrosa" | "imu" | "kizaru" | "banaro" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "boxeo" | "patadas" | "sogeking" | "corte" | "futbol" | "jala" | "wavers" | "poker" | "tren" | "cofres";
 export const isGameKey = (value: unknown): value is GameKey => value === "memorama" || value === "wavers" || value === "poker" || value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "pajaros" || value === "bandera" || value === "buggy" || value === "jaula" || value === "sumo" || value === "pica" || value === "bigmom" || value === "hielo" || value === "impel" || value === "katakuri" || value === "puertas" || value === "nervioso" || value === "dressrosa" || value === "imu" || value === "kizaru" || value === "banaro" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "boxeo" || value === "patadas" || value === "sogeking" || value === "corte" || value === "futbol" || value === "jala" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
-type Text = { es: string; en: string };
+export type Text = { es: string; en: string };
 /** Juegos en 3D donde OBS va atrás de alguien (dueño 2026-12-30): `auto` = a quién sigue solo · `top` = también se puede ver todo desde arriba · `secret` = ver a alguien que se esconde enseña dónde está. */
 /** `una` = este juego puede ir con dos cámaras a la vez o con una sola (Reglas), y qué enseña si es una. */
 export type GameCamera = { auto: Text; hint: Text; una?: Text; top?: Text; secret?: true };
@@ -1508,6 +1508,8 @@ export type MesaOwn = {
   yo?: number;
   /** …o juega contra el jefe, con los demás: el jefe es el primero de la fila. */
   corro?: true;
+  /** Es la partida de un torneo (lib/chests/torneo): nunca se juega con Berries de entrada. "limpio" = además, sin Kamikaze ni Maldad. */
+  torneo?: "limpio" | "normal";
 };
 const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? value : undefined);
 /**
@@ -1724,6 +1726,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     obs: r.obs === true ? true : undefined,
     link: isRoomLink(r.link) ? r.link : undefined,
     yo: Number.isInteger(r.yo) && (r.yo as number) > 0 ? (r.yo as number) : undefined,
+    torneo: r.torneo === "limpio" || r.torneo === "normal" ? r.torneo : undefined,
   };
   if (own.yo && isBossGame(game) && r.corro === true) own.corro = true;
   return Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)) as MesaOwn;
@@ -1732,7 +1735,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
 export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel | null, own: MesaOwn): GameOptions {
   const mode = own.mode ? { ...base, tren: { ...base.tren, mode: own.mode } } : base;
   const options = level === null ? mode : withLevel(game, mode, level);
-  return {
+  return forTorneo(game, own.torneo, {
     ...options,
     dice: { ...options.dice, lives: own.lives ?? options.dice.lives, auto: own.auto ?? options.autos[game] ?? options.dice.auto },
     carta: { cartas: (game === "carta" && three(own.cartas)) || options.carta.cartas },
@@ -1773,7 +1776,14 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     maldad: own.maldad !== undefined && hasMaldad(game) ? { ...options.maldad, [game]: own.maldad } : options.maldad,
     unaCamara: own.unaCamara === undefined ? options.unaCamara : { ...options.unaCamara, [game]: own.unaCamara },
     lados: own.lado === undefined ? options.lados : { ...options.lados, [game]: own.lado },
-  };
+  });
+}
+/** En un torneo manda quien juega mejor: sin apuesta y, si así se escogió, sin Kamikaze ni Maldad, aunque las reglas de siempre los tengan prendidos. */
+function forTorneo(game: GameKey, torneo: MesaOwn["torneo"], options: GameOptions): GameOptions {
+  if (!torneo) return options;
+  const now = sinApuesta(options);
+  if (torneo === "normal") return now;
+  return { ...now, ...(hasKamikaze(game) ? { kamikaze: { ...now.kamikaze, [game]: { ...now.kamikaze[game], on: false } } } : {}), ...(hasMaldad(game) ? { maldad: { ...now.maldad, [game]: false } } : {}) };
 }
 /**
  * Las reglas de siempre después de cambiarle algo a un juego desde una mesa o un juego rápido (dueño 2026-12-31: «todas las opciones que se modifiquen… que se queden
@@ -1784,7 +1794,7 @@ export function optionsToSave(game: GameKey, base: GameOptions, level: GameLevel
   return { ...next, dice: { ...next.dice, auto: base.dice.auto }, autos: auto === undefined ? base.autos : { ...base.autos, [game]: auto } };
 }
 /** Lo de una mesa que no son reglas: quién la llena y si juega el dueño. */
-export const notRules = (game: GameKey, own: MesaOwn) => readOwn(game, { manual: own.manual, yo: own.yo, corro: own.corro, obs: own.obs });
+export const notRules = (game: GameKey, own: MesaOwn) => readOwn(game, { manual: own.manual, yo: own.yo, corro: own.corro, obs: own.obs, torneo: own.torneo });
 /** Un color por lugar de la mesa (los mismos de public/juegos/motor/avatar.js). Nada de morado ni rosa: OBS recorta el magenta del overlay y se los lleva. */
 export const SEAT_COLORS = ["#e23b32", "#2f7fe0", "#1fa35c", "#e08a00", "#0f9ea3", "#8f5a34", "#4c4a5c", "#83ad14"] as const;
 /** El jefe, en los de uno contra todos. */

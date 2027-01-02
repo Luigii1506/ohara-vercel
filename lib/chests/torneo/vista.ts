@@ -1,0 +1,85 @@
+import { isGameKey, type GameKey, type Text } from "@/lib/chests/rules";
+import { THIRD, finalOf, gameNow, inOrder, isReady, matchName, roundName, roundsOf, slotText, tally, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+
+/**
+ * La llave lista para dibujarse. Puro: la misma para Studio, /juegos → Bracket y el stream. La gente va por su número en `players` (nunca el id de cliente).
+ */
+
+export type ViewPlayer = { name: string; avatarUrl: string | null; place: number | null };
+export type ViewSlot = {
+  /** Quién, por su número en `players`; null = todavía no se sabe. */
+  who: number | null;
+  /** «Gana Semifinal 1», mientras no se sepa. */
+  from: Text | null;
+  /** Partidas ganadas (o puntos, en grupo) cuando la llave es a varias. */
+  score: number | null;
+  /** Cómo quedó en esa partida. */
+  rank: number | null;
+  /** Pasó a la que sigue (en la final: ganó el torneo). */
+  through: boolean;
+};
+/** falta = todavía no se sabe quiénes · lista = se puede jugar · llamada = su mesa los espera · jugando · fin · pase = pasó directo. */
+export type ViewState = "falta" | "lista" | "llamada" | "jugando" | "fin" | "pase";
+export type ViewMatch = { id: string; name: Text; state: ViewState; /** El que toca ahorita (o el último que se jugó). */ game: GameKey | null; games: (GameKey | null)[]; played: number; slots: ViewSlot[]; pass: number; byHand: boolean; third: boolean; /** Es la que sigue. */ next: boolean };
+export type ViewRound = { name: Text; matches: ViewMatch[] };
+export type TorneoStatus = "DRAFT" | "ACTIVE" | "DONE";
+export type TorneoView = { id: number; name: string; status: TorneoStatus; /** Cuándo empezó o terminó. */ at: string; size: number; players: ViewPlayer[]; rounds: ViewRound[]; third: ViewMatch | null; /** Qué ronda se está jugando. */ now: number };
+
+type Source = { id: number; name: string; status: string; at: string; config: Pick<TorneoConfig, "size">; players: Pick<TorneoPlayer, "id" | "name" | "avatarUrl" | "place">[]; matches: TorneoMatch[] };
+
+/** `playing` = las mesas que ya empezaron (las demás esperan a su gente). */
+export function viewOf(t: Source, playing: number[] = []): TorneoView {
+  const index = new Map(t.players.map((p, i) => [p.id, i]));
+  const all = t.matches;
+  const next = inOrder(all).find((m) => isReady(m) && m.table === null)?.id;
+  const draw = (m: TorneoMatch): ViewMatch => {
+    const sum = tally(m);
+    const long = m.games.length > 1 || m.plays.length > 1;
+    const state: ViewState = m.slots.length === 1 ? "pase" : m.rank ? "fin" : m.table !== null ? (playing.includes(m.table) ? "jugando" : "llamada") : isReady(m) ? "lista" : "falta";
+    return {
+      id: m.id,
+      name: matchName(all, m),
+      state,
+      game: m.rank && m.plays.length ? m.plays.at(-1)!.game : gameNow(m),
+      games: m.games,
+      played: m.plays.length,
+      pass: m.pass,
+      byHand: m.by === "mano",
+      third: m.id === THIRD,
+      next: m.id === next && t.status === "ACTIVE",
+      // En un grupo que ya terminó, del primero al último; entre dos, cada quien se queda en su lugar de la llave.
+      slots: m.slots.map((s): ViewSlot => {
+        const rank = s.id !== null && m.rank ? m.rank.indexOf(s.id) + 1 : 0;
+        return { who: s.id === null ? null : (index.get(s.id) ?? null), from: s.id === null ? slotText(all, s) : null, score: long && m.plays.length && s.id !== null ? (sum.get(s.id)?.points ?? 0) : null, rank: rank || null, through: m.slots.length > 1 && rank > 0 && rank <= m.pass };
+      }).sort((a, b) => (m.slots.length > 2 ? (a.rank ?? 99) - (b.rank ?? 99) : 0)),
+    };
+  };
+  const rounds = roundsOf(all).map((matches, i): ViewRound => ({ name: roundName(all, i + 1), matches: matches.map(draw) }));
+  const third = all.find((m) => m.id === THIRD);
+  const now = rounds.findIndex((r) => r.matches.some((m) => m.state !== "fin" && m.state !== "pase"));
+  return {
+    id: t.id,
+    name: t.name,
+    status: t.status as TorneoStatus,
+    at: t.at,
+    size: t.config.size,
+    players: t.players.map((p) => ({ name: p.name, avatarUrl: p.avatarUrl, place: p.place ?? null })),
+    rounds,
+    third: third ? draw(third) : null,
+    now: now < 0 ? Math.max(0, rounds.length - 1) : now,
+  };
+}
+export const matchesOfView = (v: TorneoView) => [...v.rounds.flatMap((r) => r.matches), ...(v.third ? [v.third] : [])];
+/** Quien ganó el torneo. */
+export const championOf = (v: TorneoView) => v.players.find((p) => p.place === 1) ?? null;
+export const championIn = (t: { matches: TorneoMatch[]; players: Pick<TorneoPlayer, "id" | "name" | "avatarUrl">[] }) => t.players.find((p) => p.id === finalOf(t.matches)?.rank?.[0]) ?? null;
+
+// ─── En el stream ─────────────────────────────────────────────────────────
+
+export const BRACKET_SCENE_ID = "gamebracket";
+export type BracketOnAir = { view: TorneoView | null };
+/** Lo guarda y lo lee solo Ohara. */
+export function readBracket(raw: unknown): BracketOnAir {
+  const view = (raw && typeof raw === "object" ? (raw as Partial<BracketOnAir>).view : null) ?? null;
+  return { view: view && Array.isArray(view.rounds) && Array.isArray(view.players) && view.rounds.every((r) => r.matches.every((m) => m.game === null || isGameKey(m.game))) ? view : null };
+}

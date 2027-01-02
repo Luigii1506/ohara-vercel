@@ -887,8 +887,9 @@ y monstruos sí son los de la serie. Modelos con Meshy (`ohara-juego-prototipo/m
   quitarlo. Sin salas privadas, de prueba, Berries ni dinero.
 - **`syncSala` pone todo al día** (compras, worker, cada cosa que hace el dueño y su pantalla): mesa, gente, teléfonos (`pingLobby`) y OBS (`syncObs`: sale
   al empezar y se quita al terminar). Al terminar el live se cierra sola; quien esperaba conserva su ficha.
-- **En Studio**: En vivo → columna **Sala**, junto a Despacho (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 5 pestañas: **Sala** (lo
+- **En Studio**: En vivo → columna **Sala**, junto a Despacho (`SalaPanel`, `SalaStrip`; en celular, otra pestaña) y Studio → **Juegos** con 6 pestañas: **Sala** (lo
   mismo en grande) · **Juegos** (`/studio/juegos/todos?juego=&ver=`: cada juego con Reglas, Resultados, Premios, En el stream, Probar con teléfonos o Links) ·
+  **Torneos** (abajo) ·
   **Personas** (fichas, vencimiento, qué pasó con cada una, − / +) · **Ranking** (abajo) · **Sacrificios** (el récord). Tocar a alguien = `PersonDrawer`: juego rápido, cambiarlo o quitarlo de su mesa.
 - API: `GET/POST /api/admin/juegos` (la lista de `op` está en su encabezado). Público: `/api/juegos/yo` (yo y mi mesa), `/api/juegos/abierto` (CDN 15 s).
 - **«Juegos» siempre a la vista** (dueño 2026-12-27: mucha gente entra por los juegos; `components/oh/shell/GameButton.tsx`): botón dorado en la barra de
@@ -926,6 +927,28 @@ el ranking de compras (Rey / Yonko): aquí se cuenta lo que se JUEGA.
   quita Berries ni premios. En Dominó, una marca rara dice «Revisa cómo tocó».
 - La dificultad se anota al empezar (`beginTable` → `GameTable.level`); las partidas de antes del 29 dic pueden no traerla.
 - `lib/chests/rankingServer.ts`: UNA lectura de todas las partidas guardada 20 s (3 s en Studio), y el CDN contesta `GET /api/juegos/ranking`.
+
+### 🏆 Torneos (Studio → Juegos → Torneos + `/juegos?ver=bracket`)
+
+Dueño 2027-01-01: «crear torneos de N jugadores… elegir un stream pasado o actual y crear un bracket con las fichas que se compraron en ese stream… agregar
+gente extra… 1 vs 1, todos contra todos de 4 u 8… un juego, al azar o los que yo elija… súper customizable… justo para un torneo real y competitivo».
+
+- **Armarlo** (`components/juegos/studio/torneo/`): se escoge el live (sale quién compró fichas ahí; un live que se cayó y volvió cuenta como uno) o ninguno, «Agregar» a cualquiera y «Yo también
+  juego». Todo se guarda solo y la llave se vuelve a armar al momento; tocar a dos personas las cambia de lugar, tocar una partida escoge su juego.
+- **Opciones** (`TorneoConfig` en `lib/chests/torneo/bracket.ts`): 1 contra 1 o grupos de 3 a 8 y cuántos pasan · a cuántas partidas es cada llave y la final (en grupos los puntos se suman) · tercer lugar · un juego, al azar
+  (de todos o de los que escoja; el mismo para la ronda o no) o a mano por partida · cómo se acomodan (Por nivel · Al azar · A mano) · «Sin Kamikaze ni Maldad» · gasta ficha · «Llamar sola a la que sigue» · Berries del
+  1.º al 4.º y premios.
+- **Justo** (`bracket.ts`, puro): los mejores van en lados opuestos y solo se topan al final; los pases directos les tocan a ellos; los grupos salen parejos (serpentina) y quienes venían juntos se reparten. «Por nivel»
+  = `nivel.ts` (tipo Elo, con las partidas ya jugadas). El sorteo no usa Big Mom (pura suerte) ni el póker (muy largo) salvo que el dueño los marque (`NOT_DRAWN`). Empate en una serie = otra partida, o decide el dueño.
+- **Cada partida es una mesa normal de la Sala** (`GameTable` con `mesaId: "torneo:<id>:<partida>"`, `own.torneo`): «¡Te toca!», sus teléfonos, OBS, ranking y «Empezar» funcionan igual, sin tocar Cloudflare. Al terminar,
+  `tickTorneos` (`index.ts`; lo llaman el aviso de la sala y el panel) apunta cómo quedó, pasa a quien ganó y llama a la que sigue. La fila no sienta en su mesa a quien ya llamaron aquí (`places` en `sala.ts`).
+- **Una ficha por persona para TODO el torneo** (a quien tenga; primero las de ese live): queda usada con `setup.torneo`; cancelar el torneo la regresa. Berries y premios se dan una sola vez, al terminar
+  (`torneo:<id>:<cliente>`); el dueño no gana nada.
+- **Si algo sale mal**: tocar la partida: que entre alguien en lugar de otra persona (también con la mesa ya llamada), cambiar el juego, «Decidir quién pasa sin jugarla» y «Repetir la última partida» (mientras la que sigue no se haya jugado). Una partida terminada a la mitad no cuenta.
+- **Público** (`/juegos` → Bracket, `components/juegos/torneo/`, `GET /api/juegos/torneos`): el que se está jugando y los pasados con quién ganó. Solo el @ y su foto (mismas reglas que el ranking: `publico.ts`).
+  `Bracket.tsx` es UNA pieza para Studio y la web; en celular, ronda por ronda.
+- **En el stream**: escena `gamebracket` (`scenes/Bracket.tsx`), la ronda de ahorita; botón en el torneo o «En OBS» → «Bracket del torneo». Se pone al día sola, se esconde con una partida en pantalla y regresa.
+- Tabla `GameTournament` (JSON); se lee y se guarda con candado (`data.ts`). Pruebas: `npx tsx scripts/prueba-torneo.ts`. **Antes de subir a producción** hay que crear la tabla (`npm run prisma:push`).
 
 ### 📻 El live dentro de los juegos (voz + comentarios)
 

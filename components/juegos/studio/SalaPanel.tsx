@@ -195,8 +195,7 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
         </div>
         <Carried />
       </DndContext>
-      {[...board.playing, ...board.waiting].some(hostSeat) ? <Sound /> : null}
-      {sala.mine.game ? <GameFrame key={sala.mine.game.href} href={sala.mine.game.href} live={false} watching={false} onClose={sala.mine.close} /> : null}
+      <MyGame sala={sala} />
       {/* Flota: si empujara la página, el siguiente toque caería en otro botón. */}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-30 flex justify-center md:bottom-6">
         <div className="pointer-events-auto w-full max-w-xl rounded-st shadow-st-pop empty:hidden">{mesa || person || quick || give || results ? null : <NoticeBar sala={sala} />}</div>
@@ -235,6 +234,17 @@ export function SalaPanel({ sala, wide = false }: { sala: SalaState; wide?: bool
           void act({ op: "mesa_prize", ref: table.ref, prizeId, add: true }, { text: table.status === "DONE" ? "Listo: ya está en Pedidos → Empaque a su nombre." : "Premio puesto." });
         }}
       />
+    </>
+  );
+}
+
+/** Su propio juego, abierto aquí mismo cuando también juega. */
+export function MyGame({ sala }: { sala: SalaState }) {
+  const { board, mine } = sala;
+  return (
+    <>
+      {board && [...board.playing, ...board.waiting].some(hostSeat) ? <Sound /> : null}
+      {mine.game ? <GameFrame key={mine.game.href} href={mine.game.href} live={false} watching={false} onClose={mine.close} /> : null}
     </>
   );
 }
@@ -290,8 +300,8 @@ const OVER = "outline outline-2 -outline-offset-1 outline-st-gold";
 /** Cuántos pueden empezar: quien ya entró y el dueño, que entra al tocar «Empezar». */
 const readyOf = (table: MesaView) => table.seats.filter((s) => s.ready || (s.host && table.status === "WAITING")).length;
 
-/** La mesa de ahorita: quién está listo y el botón grande. `spot` = se puede acomodar (todavía no empieza). */
-function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { table: MesaView; spot: Spot | null; rules: SalaBoard["rules"]; sala: SalaState; onPerson: (id: number) => void; onOpen: (view?: "people") => void; onPrize: () => void }) {
+/** La mesa de ahorita: quién está listo y el botón grande. `spot` = se puede acomodar (todavía no empieza); en un torneo no: su gente la dice la llave (`torneo` = qué partida es). */
+export function NowCard({ table, spot, rules, sala, torneo, onPerson, onOpen, onPrize }: { table: MesaView; torneo?: string; spot: Spot | null; rules: SalaBoard["rules"]; sala: SalaState; onPerson: (id: number) => void; onOpen: (view?: "people") => void; onPrize: () => void }) {
   const { act, mine } = sala;
   const busy = sala.busy || mine.starting;
   const area = useDroppable({ id: `mesa:${table.ref}`, data: { spot } satisfies { spot: Spot | null }, disabled: !spot });
@@ -323,7 +333,9 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
           : late.length
             ? late.every((s) => s.inside && s.bet === false)
               ? `${names(late)} ${late.length > 1 ? "tienen" : "tiene"} que aceptar la entrada con Berries en su teléfono. Si empiezas sin ${late.length > 1 ? "ellos, conservan su ficha" : "esa persona, conserva su ficha"}.`
-              : `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
+              : table.own.torneo
+                ? `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "quedan" : "queda"} hasta abajo en esta partida.`
+                : `${names(late)} no ${late.length > 1 ? "están" : "está"}: si empiezas, ${late.length > 1 ? "conservan su ficha" : "conserva su ficha"}.`
             : teams && (ready % 2 || (ready < 4 && game.table?.max === 4))
               ? game.table?.max === 4
                 ? "Si empiezas así, la computadora completa las parejas."
@@ -341,7 +353,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={game.cover} alt="" className="h-12 w-12 shrink-0 rounded-st bg-st-muted object-cover" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-xs text-st-subtle">{[`Mesa ${table.number}`, table.mode === "fila" ? "" : table.free ? "Regalo" : "Juego rápido"].filter(Boolean).join(" · ")}</span>
+          <span className="truncate text-xs text-st-subtle">{table.own.torneo ? ["Torneo", torneo].filter(Boolean).join(" · ") : [`Mesa ${table.number}`, table.mode === "fila" ? "" : table.free ? "Regalo" : "Juego rápido"].filter(Boolean).join(" · ")}</span>
           <span className="truncate text-lg font-semibold leading-tight text-st-ink">{game.name.es}</span>
           <span className="truncate text-xs text-st-subtle">{rulesLine(table, rules)}</span>
         </div>
@@ -403,7 +415,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               </span>
             }
           >
-            {mesa ? "Nadie gana y cada quien conserva su ficha." : "Se queda con lo que llevaba."}
+            {table.own.torneo ? "Esa partida no cuenta: se vuelve a jugar." : mesa ? "Nadie gana y cada quien conserva su ficha." : "Se queda con lo que llevaba."}
           </StudioBanner>
         ) : playing && mesa ? (
           <StudioButton variant="primary" className={BIG} disabled={busy} onClick={() => void act({ op: "table_pause", id: table.id, stop: !table.paused })}>
@@ -444,7 +456,7 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               <Eye className="h-3.5 w-3.5" /> Ver
             </a>
           ) : null}
-          {table.prizes.length || (me && !mesa) ? null : (
+          {table.prizes.length || table.own.torneo || (me && !mesa) ? null : (
             <StudioButton size="sm" variant="ghost" disabled={busy} onClick={onPrize}>
               <Gift className="h-3.5 w-3.5" /> {teams ? "Premio al equipo" : mesa ? "Premio al 1.º" : "Darle un premio"}
             </StudioButton>
@@ -454,8 +466,8 @@ function NowCard({ table, spot, rules, sala, onPerson, onOpen, onPrize }: { tabl
               <Square className="h-3.5 w-3.5" /> Terminar
             </StudioButton>
           ) : (
-            <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void act({ op: "table_end", id: table.id }, { text: table.mode === "fila" ? "Mesa saltada: queda al final y su gente pasa a la que sigue." : "Juego rápido cancelado. Nadie perdió su ficha." })}>
-              {table.mode === "fila" ? <SkipForward className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} {table.mode === "fila" ? "Saltar mesa" : "Cancelar"}
+            <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void act({ op: "table_end", id: table.id }, { text: table.mode === "fila" ? "Mesa saltada: queda al final y su gente pasa a la que sigue." : table.own.torneo ? "Mesa cancelada. Vuelve a llamarla desde Torneos." : "Juego rápido cancelado. Nadie perdió su ficha." })}>
+              {table.mode === "fila" ? <SkipForward className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} {table.mode === "fila" ? "Saltar mesa" : table.own.torneo ? "Quitar mesa" : "Cancelar"}
             </StudioButton>
           )}
           {spot?.kind === "now" ? (

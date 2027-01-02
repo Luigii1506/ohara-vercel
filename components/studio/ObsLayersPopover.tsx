@@ -21,6 +21,7 @@ import {
   Vote,
   X,
   MessagesSquare,
+  Network,
   Trophy,
   Users,
 } from "lucide-react";
@@ -212,6 +213,8 @@ export default function ObsLayersPopover({
   onToggleGameRoom,
   gameResults = false,
   onToggleGameResults,
+  gameBracket = false,
+  onToggleGameBracket,
   giveaway = null,
   onToggleGiveaway,
   queue,
@@ -251,6 +254,9 @@ export default function ObsLayersPopover({
   /** Los resultados de las mesas de hoy (o de una) en el stream. */
   gameResults?: boolean;
   onToggleGameResults?: () => void;
+  /** La llave del torneo que se juega (o del último). */
+  gameBracket?: boolean;
+  onToggleGameBracket?: () => void;
   /** Giveaway de fichas abierto (Studio → Giveaway); null = no hay. */
   giveaway?: { shown: boolean; total: number } | null;
   onToggleGiveaway?: () => void;
@@ -286,6 +292,7 @@ export default function ObsLayersPopover({
     (gameNotice ? 1 : 0) +
     (gameRoom ? 1 : 0) +
     (gameResults ? 1 : 0) +
+    (gameBracket ? 1 : 0) +
     (giveaway?.shown ? 1 : 0);
 
   const side = queue?.side ?? "right";
@@ -588,6 +595,16 @@ export default function ObsLayersPopover({
               checked={gameResults}
               disabled={actionLoading === "game-results"}
               onToggle={onToggleGameResults}
+            />
+          ) : null}
+          {onToggleGameBracket ? (
+            <SwitchRow
+              icon={Network}
+              label="Bracket del torneo"
+              sub={gameBracket ? "Se pone al día solo con cada partida" : "El que se está jugando o el último"}
+              checked={gameBracket}
+              disabled={actionLoading === "game-bracket"}
+              onToggle={onToggleGameBracket}
             />
           ) : null}
         </div>

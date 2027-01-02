@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bot, Play, SlidersHorizontal, User, Users } from "lucide-react";
+import { Bot, MonitorPlay, Play, SlidersHorizontal, User, Users } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { GameRules, Pick, type Rules } from "@/components/juegos/GameRules";
+import { ObsPreview } from "@/components/juegos/ObsPreview";
 import { Badge, Button, ResponsiveModal, Segmented } from "@/components/oh";
-import { btnInk } from "@/components/shop/kit";
+import { btnGhost, btnInk } from "@/components/shop/kit";
 import {
   GAME_KEYS,
   GAMES,
@@ -27,6 +28,7 @@ import {
   type GameKey,
   type GameOptions,
   type PrizeLevel,
+  type StagePreview,
   coverSet,
 } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
@@ -37,7 +39,7 @@ import { cn } from "@/lib/utils";
  * dificultad que elija: son las pruebas (no guardan nada ni cuentan en la tabla) y los de mesa van contra la computadora.
  */
 
-export type AdminDemo = { model: ChestModel; prizeLevel: PrizeLevel; options: GameOptions };
+export type AdminDemo = { model: ChestModel; prizeLevel: PrizeLevel; options: GameOptions; stage: StagePreview | null };
 
 export function GameShowcase({ now, admin }: { /** El que se está jugando ahorita. */ now: GameKey | null; admin: AdminDemo | null }) {
   const { tx } = useI18n();
@@ -108,6 +110,7 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
   const { tx, lang } = useI18n();
   const [rules, setRules] = useState<Rules>({ level: null, own: {} });
   const [more, setMore] = useState(false);
+  const [onStage, setOnStage] = useState(false);
   /** Uno contra todos: de qué lado juega y cuántos van contra el jefe. */
   const [role, setRole] = useState<DemoRole>({ boss: true, against: 5 });
   const boss = isBossGame(game) ? bossName(game) : null;
@@ -174,6 +177,11 @@ function AdminPlay({ game, admin }: { game: GameKey; admin: AdminDemo }) {
         {icon}
         {label}
       </a>
+      <button type="button" onClick={() => setOnStage(true)} className={cn(btnGhost, "h-11 w-full")}>
+        <MonitorPlay className="h-4 w-4" aria-hidden />
+        {tx("Ver en OBS", "See it in OBS")}
+      </button>
+      {onStage ? <ObsPreview game={game} options={options} stage={admin.stage} onClose={() => setOnStage(false)} /> : null}
       <ResponsiveModal
         open={more}
         onOpenChange={setMore}

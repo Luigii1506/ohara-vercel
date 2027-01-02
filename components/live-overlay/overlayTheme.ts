@@ -56,3 +56,13 @@ export const outlinedText = (width = 3, drop = 5): CSSProperties => {
     ].join(", "),
   };
 };
+
+/** La ventana de un juego en OBS (scenes/Chests.tsx y «Ver en OBS» de /juegos): de orilla a orilla no lleva marco. */
+export const gameFrame = (fromEdgeToEdge: boolean): CSSProperties => ({
+  boxSizing: "border-box",
+  borderRadius: fromEdgeToEdge ? 0 : 20,
+  border: fromEdgeToEdge ? 0 : `5px solid ${PALM.ink}`,
+  background: PALM.ink,
+  boxShadow: fromEdgeToEdge ? undefined : stickerShadow(7),
+  overflow: "hidden",
+});

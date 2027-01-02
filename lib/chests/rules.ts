@@ -1802,6 +1802,25 @@ export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false
   (hasSiempre(game) && !options[game].siempre ? "&siempre=0" : "") +
   (ladoOf(game, options) ? "&lado=1" : "") +
   (role && isBossGame(game) ? roleHash(game, options, role) : "");
+/** «Ver en OBS» de /juegos: a quiénes se ve jugar. El primero trae un nombre largo a propósito: así se ve si cabe. */
+const STAGE_NAMES = ["@capitan_del_norte_99", "@luna", "@roy", "@anita_colecciona", "@beto", "@max", "@sofi", "@leo", "@nico"];
+/** Sus pruebas siempre son de 4. */
+const ALWAYS_FOUR: GameKey[] = ["dice", "domino", "cuerda", "haki", "lluvia"];
+/** Estos 1 contra 1 reciben los nombres en `a` y `b`. */
+const NAMES_APART: GameKey[] = ["coliseo", "espadas", "devuelvela", "manotas", "boxeo", "patadas"];
+/** Su prueba no se puede empezar sin la entrada. */
+const ALWAYS_INTRO: GameKey[] = [...ALWAYS_FOUR, "carta", "bombas"];
+export const canSkipIntro = (game: GameKey) => isTableGame(game) && !ALWAYS_INTRO.includes(game);
+/** Con cuánta gente se puede ver (una sola opción = no se escoge). */
+export const stageSizes = (game: GameKey, options: GameOptions) => (ALWAYS_FOUR.includes(game) ? [4] : sizesOf(game).filter((n) => demoBosses(game, options) < 2 || n >= FOR_TWO));
+export const stageNames = (n: number) => STAGE_NAMES.slice(0, n);
+/** La misma partida que sale en OBS, jugada por computadoras y en bucle. `obs` = sin botones, en español y solo con efectos, como en el stream. */
+export const stageHref = (game: GameKey, options: GameOptions, people: number, intro: boolean) => {
+  const names = stageNames(people);
+  const all = `&a=${encodeURIComponent(names.join())}`;
+  const who = ALWAYS_FOUR.includes(game) ? "" : game === "carta" || game === "bombas" ? `${all}&n=${people}` : NAMES_APART.includes(game) ? `&a=${encodeURIComponent(names[0])}&b=${encodeURIComponent(names[1])}` : all;
+  return `${tableDemoHref(game, options, true)}&obs=muestra&s=1${who}${intro || !canSkipIntro(game) ? "" : "&ya=1"}`;
+};
 /** Probar sin guardar un juego de una persona; `route` = qué tan difícil es la vía dorada del tren. */
 export const demoHref = (game: GameKey, model: ChestModel, route: PrizeLevel, options: GameOptions) =>
   `${page(game)}#prueba=1&d=${levelOf(game, options)}${game === "tren" ? `&n=${route}&modo=${options.tren.mode}` : game === "cofres" ? `&m=${model}` : ""}${ladoOf(game, options) ? "&lado=1" : ""}`;
@@ -1900,12 +1919,12 @@ export const OVERLAY_SIZE = { width: 710, height: 1265 } as const;
 export type GameBox = { x: number; y: number; width: number; height: number };
 export const GAME_BOX_MIN = { width: 260, height: 200 } as const;
 export const DEFAULT_GAME_BOX: GameBox = { x: 82, y: 240, width: 526, height: 402 };
-export const GAME_BOXES: { label: string; box: GameBox }[] = [
-  { label: "Zona segura", box: DEFAULT_GAME_BOX },
-  { label: "Más grande", box: { x: 20, y: 200, width: 664, height: 560 } },
-  { label: "Vertical", box: { x: 105, y: 190, width: 500, height: 800 } },
-  { label: "Abajo", box: { x: 82, y: 700, width: 526, height: 402 } },
-  { label: "Completa", box: { x: 0, y: 0, width: 710, height: 1265 } },
+export const GAME_BOXES: { label: string; en: string; box: GameBox }[] = [
+  { label: "Zona segura", en: "Safe area", box: DEFAULT_GAME_BOX },
+  { label: "Más grande", en: "Bigger", box: { x: 20, y: 200, width: 664, height: 560 } },
+  { label: "Vertical", en: "Tall", box: { x: 105, y: 190, width: 500, height: 800 } },
+  { label: "Abajo", en: "Lower", box: { x: 82, y: 700, width: 526, height: 402 } },
+  { label: "Completa", en: "Full screen", box: { x: 0, y: 0, width: 710, height: 1265 } },
 ];
 export function fitGameBox(raw: unknown): GameBox {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -1914,6 +1933,8 @@ export function fitGameBox(raw: unknown): GameBox {
   const height = Math.min(OVERLAY_SIZE.height, Math.max(GAME_BOX_MIN.height, read("height")));
   return { width, height, x: Math.min(OVERLAY_SIZE.width - width, Math.max(0, read("x"))), y: Math.min(OVERLAY_SIZE.height - height, Math.max(0, read("y"))) };
 }
+/** Con qué se arma «Ver en OBS» (lib/chests/obs.ts). `replays`: los de una persona, su última partida. */
+export type StagePreview = { box: GameBox; replays: Partial<Record<GameKey, string | null>> };
 /** Lo que guarda la escena "chests" del overlay (`visible` = hay una partida puesta). */
 export type ChestsOnAir = {
   /** Sigue a la sala: el juego sale solo al empezar y se quita al terminar. */

@@ -2444,6 +2444,10 @@ live**; empate en primer lugar = partida de desempate.
   y opciones) SOLO si `User.role === "ADMIN"`; cada tarjeta trae su dificultad y «Jugar» = las pruebas (`demoHref`; no guardan nada ni
   cuentan en la tabla) y los de mesa «Jugar contra la computadora» (`tableDemoHref`, los demás juegan solos), con «Todas las reglas» (`GameRules`).
   En los de uno contra todos (Kizaru, Imu) escoge ahí mismo de qué lado: «Soy Kizaru | Contra Kizaru» y cuántos corren (`DemoRole`, `roleHash`; dueño 2026-12-29: «jugar contra las computadoras no siendo Kizaru»).
+- **«Ver en OBS»** (dueño 2027-01-01: «que me permita ver cómo se vería en el OBS una partida, para ver si necesito hacer cambio de cámaras»; solo ADMIN, en cada tarjeta; `components/juegos/ObsPreview.tsx`): la
+  partida como sale en el stream, con las reglas de la tarjeta y jugada por computadoras (`stageHref` en `rules.ts` = la prueba con `&ver=1&bucle=1&obs=muestra`: el modo OBS de verdad), en el mismo marco y la misma medida que el overlay (`gameFrame`). Se prueba ahí:
+  cámara (juegos con `table.camera`), cuánta gente, tamaño de la ventana, con o sin la entrada, y «Solo el juego | Toda la pantalla». **No cambia nada del stream** (eso es Studio → Juegos → En el stream). El tren y los cofres no se
+  juegan solos: repiten su última partida (`previewOnAir` en `lib/chests/obs.ts`, `admin.stage` de `/api/juegos`). Un juego nuevo sale solo si su prueba entiende `&ver=1&bucle=1`, `&obs=`, `&a=` y `&ya=1`.
 - **El servidor decide la llave DESPUÉS de elegir** (`pickChest`, `crypto.randomInt(2)`): el navegador nunca la sabe antes. La misma
   ronda pedida dos veces regresa lo mismo (sin internet se reintenta sin perder la partida); recargar = «Seguir jugando».
 - **Ver en vivo / Repetición**: el registro `log: [{ i, side, wait }]` vuelve a armar la partida exacta en el mismo juego

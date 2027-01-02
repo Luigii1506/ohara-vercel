@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
+import { SAFE_ZONE, gameFrame } from "@/components/live-overlay/overlayTheme";
 import { CHESTS_SCENE_ID, OVERLAY_SIZE, camIn, obsHref, readOnAir, type GameBox, type ObsCam } from "@/lib/chests/rules";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 
@@ -12,7 +12,6 @@ import type { LiveOverlayScene } from "@/lib/live-overlay/types";
  */
 
 const ENTER = "chests-enter";
-const BORDER = 5;
 /** Si el juego no carga en este tiempo, se salta: no puede dejar parada la fila. */
 const LOAD_LIMIT_MS = 30_000;
 
@@ -97,13 +96,11 @@ function GameWindow({ src, box, cam, camKey, hidden, onShowing, onDone }: { src:
     onShowing(covers);
     return () => onShowing(false);
   }, [covers, onShowing]);
-  // De orilla a orilla no lleva marco.
-  const full = box.width >= OVERLAY_SIZE.width;
   return (
     <div
       style={{
+        ...gameFrame(box.width >= OVERLAY_SIZE.width),
         position: "absolute",
-        boxSizing: "border-box",
         left: box.x,
         top: box.y,
         width: box.width,
@@ -112,11 +109,6 @@ function GameWindow({ src, box, cam, camKey, hidden, onShowing, onDone }: { src:
         zIndex: 15,
         pointerEvents: "none",
         opacity: visible ? 1 : 0,
-        borderRadius: full ? 0 : 20,
-        border: full ? 0 : `${BORDER}px solid ${PALM.ink}`,
-        background: PALM.ink,
-        boxShadow: full ? undefined : stickerShadow(7),
-        overflow: "hidden",
         animation: ready ? `${ENTER} 0.6s cubic-bezier(0.22, 1.3, 0.36, 1)` : undefined,
       }}
     >

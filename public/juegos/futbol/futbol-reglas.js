@@ -54,8 +54,9 @@ export const NIVEL = {
   4: { vel: 5.9, por: [3, 6.9, 92, 0.42], boca: 0.94 },
 };
 /** Media cancha de largo y de ancho, y media portería, según cuántos van por equipo. Crece PAREJO con la gente (dueño 2027-01-01: «que la pista crezca proporcional»): cada quien tiene los mismos ~57 m² que en
- *  1 contra 1. Antes en 4 contra 4 tocaban 35 y era un amontonadero. La portería se abre un poco para que sigan cayendo goles. */
-export const CANCHA = [null, [6.6, 4.3, 1.5], [9.4, 6.1, 1.75], [11.5, 7.4, 2], [13.3, 8.5, 2.2]];
+ *  1 contra 1. Antes en 4 contra 4 tocaban 35 y era un amontonadero. En 3 contra 3 y 4 contra 4 todavía más (~76 m²; lo
+ *  pidió después de verla). La portería se abre un poco para que sigan cayendo goles. */
+export const CANCHA = [null, [6.6, 4.3, 1.5], [9.4, 6.1, 1.75], [13.3, 8.5, 2.2], [15.5, 9.9, 2.5]];
 
 const TAU = Math.PI * 2, DT = PASO / 1000, corta = (n) => Math.round(n * 1000) / 1000, sube = (t) => Math.ceil(t / PASO) * PASO, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

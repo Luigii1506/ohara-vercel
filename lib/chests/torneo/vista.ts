@@ -20,10 +20,10 @@ export type ViewSlot = {
 };
 /** falta = todavía no se sabe quiénes · lista = se puede jugar · llamada = su mesa los espera · jugando · fin · pase = pasó directo. */
 export type ViewState = "falta" | "lista" | "llamada" | "jugando" | "fin" | "pase";
-export type ViewMatch = { id: string; name: Text; state: ViewState; /** El que toca ahorita (o el último que se jugó). */ game: GameKey | null; games: (GameKey | null)[]; played: number; slots: ViewSlot[]; pass: number; byHand: boolean; third: boolean; /** Es la que sigue. */ next: boolean };
+export type ViewMatch = { id: string; name: Text; state: ViewState; /** El que toca ahorita (o el último que se jugó). */ game: GameKey | null; games: (GameKey | null)[]; played: number; slots: ViewSlot[]; pass: number; byHand: boolean; third: boolean; /** Es la que sigue. */ next: boolean; /** De cuáles de la ronda anterior sale su gente, por su lugar en la ronda. */ feeds: number[] };
 export type ViewRound = { name: Text; matches: ViewMatch[] };
 export type TorneoStatus = "DRAFT" | "ACTIVE" | "DONE";
-export type TorneoView = { id: number; name: string; status: TorneoStatus; /** Cuándo empezó o terminó. */ at: string; size: number; players: ViewPlayer[]; rounds: ViewRound[]; third: ViewMatch | null; /** Qué ronda se está jugando. */ now: number };
+export type TorneoView = { id: number; name: string; status: TorneoStatus; /** Cuándo empezó o terminó. */ at: string; size: number; players: ViewPlayer[]; rounds: ViewRound[]; third: ViewMatch | null; /** Qué ronda se está jugando. */ now: number; /** Solo pasa uno de cada partida: se dibuja con líneas. */ tree: boolean };
 
 type Source = { id: number; name: string; status: string; at: string; config: Pick<TorneoConfig, "size">; players: Pick<TorneoPlayer, "id" | "name" | "avatarUrl" | "place">[]; matches: TorneoMatch[] };
 
@@ -44,6 +44,7 @@ export function viewOf(t: Source, playing: number[] = []): TorneoView {
       games: m.games,
       played: m.plays.length,
       pass: m.pass,
+      feeds: Array.from(new Set(m.slots.flatMap((s) => (s.from && m.id !== THIRD ? [roundsOf(all)[m.round - 2].findIndex((x) => x.id === s.from!.match)] : [])))),
       byHand: m.by === "mano",
       third: m.id === THIRD,
       next: m.id === next && t.status === "ACTIVE",
@@ -66,6 +67,7 @@ export function viewOf(t: Source, playing: number[] = []): TorneoView {
     players: t.players.map((p) => ({ name: p.name, avatarUrl: p.avatarUrl, place: p.place ?? null })),
     rounds,
     third: third ? draw(third) : null,
+    tree: all.every((m) => m.pass === 1),
     now: now < 0 ? Math.max(0, rounds.length - 1) : now,
   };
 }

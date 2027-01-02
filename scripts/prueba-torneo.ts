@@ -1,11 +1,13 @@
 /** La llave de los torneos, sin base ni servidor: npx tsx scripts/prueba-torneo.ts */
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, THIRD, buildMatches, canRedo, dealGames, finalOf, fits, gameNow, gamesFor, groupRounds, inOrder, isOver, nextMatch, readConfig, realMatches, roundsOf, seedOrder, settle, standings, verdict, type TorneoConfig, type TorneoMatch } from "../lib/chests/torneo/bracket";
+import { DEFAULT_CONFIG, SIZES, THIRD, buildMatches, canRedo, dealGames, finalOf, fits, gameNow, gamesFor, groupRounds, inOrder, isOver, nextMatch, readConfig, realMatches, remake, roundName, roundsFor, roundsOf, settle, slotText, standings, verdict, withoutPeople, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "../lib/chests/torneo/bracket";
+import { GAMES, GAME_KEYS } from "../lib/chests/rules";
+import { viewOf } from "../lib/chests/torneo/vista";
 import { levelsFor } from "../lib/chests/torneo/nivel";
 
 const rand = (n: number) => Math.floor(Math.random() * n);
 const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
-const set = (patch: Partial<TorneoConfig>) => readConfig({ ...DEFAULT_CONFIG, ...patch });
+const set = (patch: Partial<TorneoConfig>) => readConfig({ ...DEFAULT_CONFIG, fair: false, ...patch });
 
 /** Juega todo. `strong` = gana siempre el mejor sembrado; si no, al azar. */
 function play(matches: TorneoMatch[], strong: boolean, ties = 0) {
@@ -23,8 +25,36 @@ function play(matches: TorneoMatch[], strong: boolean, ties = 0) {
   return { all, games };
 }
 
-assert.deepEqual(seedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
 
+/** Pasa directo uno por ronda como mucho, solo si son impares en 1 contra 1, y nunca la misma persona dos veces. */
+function byesOk(matches: TorneoMatch[]) {
+  /** Cuántas veces pudo pasar directo alguien que llegue ahí. */
+  const eased = new Map<string, number>();
+  for (const round of roundsOf(matches)) {
+    const byes = round.filter((m) => m.slots.length === 1);
+    assert.ok(byes.length <= 1, "más de uno pasa directo");
+    for (const m of byes) {
+      assert.ok(round.every((x) => x === m || x.slots.length === 2));
+    }
+    for (const m of round) eased.set(m.id, Math.max(...m.slots.map((s) => (s.from ? eased.get(s.from.match)! : 0))) + Number(m.slots.length === 1));
+  }
+}
+const mostByes = (n: number) => {
+  const all = buildMatches(ids(n), set({}));
+  const by = new Map(all.map((m) => [m.id, m]));
+  const walk = (m: TorneoMatch): number => Number(m.slots.length === 1) + Math.max(...m.slots.map((s) => (s.from ? walk(by.get(s.from.match)!) : 0)));
+  return walk(finalOf(all)!);
+};
+/** Las líneas de la llave: cada partida alimenta a una sola, en orden. */
+function drawOk(matches: TorneoMatch[], config: TorneoConfig, n: number) {
+  const view = viewOf({ id: 1, name: "", status: "DRAFT", at: "", config, players: ids(n).map((id) => ({ id, name: `${id}`, avatarUrl: null })), matches });
+  view.rounds.forEach((round, i) => {
+    if (i && view.tree) assert.deepEqual(round.matches.flatMap((m) => m.feeds), view.rounds[i - 1].matches.map((_, k) => k), "líneas cruzadas");
+    round.matches.forEach((m) => m.slots.forEach((s) => assert.ok(s.who !== null || (s.from && !/definir|undefined/.test(s.from.es)))));
+  });
+}
+
+for (const n of ids(64).slice(1)) assert.ok(mostByes(n) <= 1, `con ${n}, alguien podría pasar directo ${mostByes(n)} veces`);
 let checked = 0;
 for (let n = 2; n <= 64; n += 1)
   for (const size of [2, 3, 4, 5, 6, 7, 8])
@@ -43,12 +73,7 @@ for (let n = 2; n <= 64; n += 1)
           assert.ok(m.slots.length > m.pass, "alguien se tiene que ir");
           for (const g of m.games) assert.ok(g && fits(g, m.slots.length), `${g} no sirve para ${m.slots.length}`);
         }
-        if (size === 2) {
-          // Los pases directos son de los primeros, y nadie pasa directo dos veces.
-          const byes = first.filter((m) => m.slots.length === 1).map((m) => m.slots[0].id!);
-          assert.deepEqual([...byes].sort((a, b) => a - b), ids(byes.length));
-          assert.ok(matches.every((m) => m.round === 1 || m.slots.length === 2));
-        }
+        byesOk(matches);
         for (const strong of [true, false]) {
           const { all } = play(matches, strong, strong ? 0 : 0.1);
           assert.ok(isOver(all), `no acabó: ${n} personas, de ${size}`);
@@ -57,12 +82,74 @@ for (let n = 2; n <= 64; n += 1)
           assert.equal([...places.values()].filter((p) => p === 1).length, 1, "un solo campeón");
           if (strong) {
             assert.equal(places.get(1), 1);
-            if (n > 1) assert.equal(places.get(2), 2, `el 2 no llegó a la final (${n} de ${size}, pasan ${pass})`);
-            if (size === 2 && n >= 4) assert.deepEqual([places.get(3), places.get(4)], [3, 4]);
+            // Si en la semifinal son tres, pasa directo quien no lo ha hecho: ahí el 1 y el 2 se pueden topar.
+            if (n > 1 && !(size === 2 && matches.some((m) => m.round > 1 && m.slots.length === 1))) assert.equal(places.get(2), 2, `el 2 no llegó a la final (${n} de ${size}, pasan ${pass})`);
+            if (size === 2 && [4, 8, 16, 32, 64].includes(n)) assert.deepEqual([places.get(3), places.get(4)], [3, 4]);
           }
           checked += 1;
         }
       }
+
+// «Más justa»: con cualquier juego y cualquier cantidad de gente que alcance, todos juegan la primera ronda y se llega a una final.
+for (const game of GAME_KEYS.filter((g) => SIZES.some((n) => fits(g, n))))
+  for (let n = 2; n <= 64; n += 1) {
+    const config = set({ fair: true, game });
+    const rounds = roundsFor(n, config);
+    if (!rounds) {
+      assert.ok(n < GAMES[game].table!.min, `${game} con ${n}: no encontró cómo`);
+      continue;
+    }
+    const matches = dealGames(buildMatches(ids(n), config), config, rand);
+    const first = matches.filter((m) => m.round === 1);
+    assert.deepEqual(first.flatMap((m) => m.slots.map((s) => s.id)).sort((a, b) => a! - b!), ids(n));
+    assert.ok(first.filter((m) => m.slots.length === 1).length <= (fits(game, 3) || fits(game, 5) ? 0 : n % 2), `${game} con ${n}: alguien empieza sin jugar`);
+    for (const m of realMatches(matches)) for (const g of m.games) assert.equal(g, game);
+    byesOk(matches);
+    drawOk(matches, config, n);
+    for (const strong of [true, false]) {
+      const { all } = play(matches, strong, strong ? 0 : 0.1);
+      assert.ok(isOver(all));
+      assert.equal(standings(all).size, n);
+      if (strong) assert.equal(standings(all).get(1), 1);
+      checked += 1;
+    }
+  }
+
+// Sacar y regresar gente antes de empezar: la llave siempre queda completa, con quienes están y nadie más.
+const person = (id: number): TorneoPlayer => ({ id, name: `p${id}`, avatarUrl: null, fichas: 1, level: 1000 + ((id * 37) % 200) - 100, games: id % 3 ? id : 0 });
+for (let k = 0; k < 300; k += 1) {
+  const pick = (["uno", "azar", "elige"] as const)[k % 3];
+  let t = remake({ config: set({ fair: k % 4 !== 3, pick, game: "caceria", size: 2 + rand(5), seeding: (["nivel", "azar", "mano"] as const)[rand(3)] }), players: ids(40).map(person), matches: [] as TorneoMatch[] }, rand);
+  while (t.players.length > 2) {
+    t = remake(withoutPeople(t, t.players.filter(() => Math.random() < 0.15).map((p) => p.id).slice(0, t.players.length - 2)), rand);
+    const inside = t.matches.filter((m) => m.round === 1).flatMap((m) => m.slots.map((s) => s.id!));
+    assert.deepEqual([...inside].sort((a, b) => a - b), t.players.map((p) => p.id).sort((a, b) => a - b));
+    assert.equal(t.config.out.length + t.players.length, 40);
+    if (pick !== "elige") assert.ok(t.matches.every((m) => m.slots.length < 2 || m.games.every(Boolean)));
+    // Quien nunca ha jugado no pasa directo si alguien sí.
+    const bye = t.matches.find((m) => m.round === 1 && m.slots.length === 1);
+    if (bye && t.config.seeding === "nivel") assert.ok(t.players.find((p) => p.id === bye.slots[0].id)!.games > 0 || t.players.every((p) => !p.games));
+    checked += 1;
+  }
+}
+// El juego que el dueño ya le puso a la primera ronda no se pierde si todavía se puede.
+const chosen = remake({ config: set({ fair: true, pick: "elige" }), players: ids(40).map(person), matches: [] as TorneoMatch[] }, rand);
+const withGame = { ...chosen, matches: chosen.matches.map((m) => (m.round === 1 ? { ...m, games: m.games.map(() => "sumo" as const) } : m)) };
+for (const gone of [1, 3, 8, 15]) assert.ok(remake(withoutPeople(withGame, ids(gone)), rand).matches.filter((m) => m.round === 1).every((m) => m.games[0] === "sumo"));
+
+// Pasó directo una ronda: repetir su partida solo si no ha jugado la que sigue DESPUÉS del pase, y se dice de dónde sale.
+const five = dealGames(buildMatches(ids(5), set({ third: false })), set({ third: false }), rand);
+const jump = roundsOf(five)[1].find((m) => m.slots.length === 1)!;
+assert.match(slotText(five, finalOf(five)!.slots.find((s) => s.from!.match === jump.id)!).es, /^Gana Ronda 1 [AB]$/);
+const origin = jump.slots[0].from!.match;
+const win = (all: TorneoMatch[], id: string) => settle(all.map((m) => (m.id === id ? { ...m, plays: m.games.map(() => ({ game: "espadas" as const, table: null, places: m.slots.map((s, i) => ({ id: s.id!, place: i + 1, score: 0 })) })) } : m)));
+let step = five;
+for (const m of inOrder(five).filter((m) => m.id !== finalOf(five)!.id)) step = win(step, m.id);
+assert.ok(canRedo(step, origin));
+assert.ok(!canRedo(win(step, finalOf(five)!.id), origin));
+
+assert.deepEqual([40, 32, 16, 8, 6].map((n) => roundName(buildMatches(ids(n), set({})), 1).es), ["Ronda 1", "Dieciseisavos", "Octavos", "Cuartos", "Ronda 1"]);
+console.log("40 personas →", JSON.stringify(["espadas", "caceria", "sumo"].map((game) => [game, roundsFor(40, set({ fair: true, game: game as "sumo" }))!.map((r) => `${r.sizes.length}x${r.sizes[0]}>${r.pass}`).join(" ")])));
 
 // Quienes ya jugaron juntos se reparten lo más posible en los grupos de la ronda que sigue.
 for (let n = 5; n <= 64; n += 1)

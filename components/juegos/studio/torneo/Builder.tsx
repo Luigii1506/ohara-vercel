@@ -1,20 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Dices, Gamepad2, Gift, Play, Shuffle, Trash2, UserPlus, X } from "lucide-react";
+import { Dices, Gamepad2, Gift, Play, Shuffle, Trash2, X } from "lucide-react";
 import { PrizeView } from "@/components/juegos/studio/MesaRules";
 import { DrawerFrame } from "@/components/juegos/studio/DrawerFrame";
 import { PrizeThumb } from "@/components/juegos/studio/PrizePicker";
-import { GamePick, Group, HOST_HINT, Switch, useTyping } from "@/components/juegos/studio/parts";
+import { GamePick, Group, Switch, useTyping } from "@/components/juegos/studio/parts";
+import { Roster } from "@/components/juegos/studio/torneo/Roster";
 import { PeopleDrawer } from "@/components/juegos/studio/torneo/PeopleDrawer";
 import type { TorneoOpen, TorneosState } from "@/components/juegos/studio/torneo/useTorneos";
 import { Bracket } from "@/components/juegos/torneo/Bracket";
-import { phoneKey } from "@/components/juegos/useSala";
-import { Avatar } from "@/components/live-stream/ui";
-import { STUDIO_FOCUS, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioEmpty, StudioField, StudioIconButton, StudioInput, StudioSegmented, StudioSelect } from "@/components/studio/ui";
-import { GAMES, MAX_BERRIES, type GameKey } from "@/lib/chests/rules";
+import { StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioIconButton, StudioInput, StudioSegmented, StudioSelect } from "@/components/studio/ui";
+import { GAMES, GAME_KEYS, MAX_BERRIES, type GameKey } from "@/lib/chests/rules";
 import type { TorneoLive } from "@/lib/chests/torneo";
-import { MAX_PLAYERS, SIZES, drawable, fits, formatText, gamesFor, groupRounds, matchName, realMatches, roundName, seriesOf, type GamePick as Picks, type Seeding, type TorneoConfig, type TorneoMatch } from "@/lib/chests/torneo/bracket";
+import { MAX_PLAYERS, SIZES, drawable, fairText, finalOf, fits, formatText, gamesFor, matchName, realMatches, roundName, roundsFor, seriesOf, type GamePick as Picks, type Round, type Seeding, type TorneoConfig, type TorneoMatch } from "@/lib/chests/torneo/bracket";
 import { viewOf } from "@/lib/chests/torneo/vista";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 import { cn } from "@/lib/utils";
@@ -23,6 +22,7 @@ import { cn } from "@/lib/utils";
  * Armar un torneo: a la izquierda quién juega y cómo; a la derecha la llave, que se vuelve a armar con cada cambio. Ahí mismo se toca a dos personas para cambiarlas de
  * lugar, o una partida para escoger su juego.
  */
+type Shape = "justa" | "duelo" | "grupo";
 type Asking = { kind: "people" } | { kind: "one" } | { kind: "pool" } | { kind: "match"; id: string; index: number } | { kind: "round"; round: number } | { kind: "prize"; place: number };
 const PICKS: { value: Picks; label: string; hint: string }[] = [
   { value: "uno", label: "Uno solo", hint: "Todo el torneo es del mismo juego." },
@@ -30,21 +30,41 @@ const PICKS: { value: Picks; label: string; hint: string }[] = [
   { value: "elige", label: "Yo los elijo", hint: "Ronda por ronda, o toca una partida en la llave para darle el suyo." },
 ];
 const SEEDS: { value: Seeding; label: string; hint: string }[] = [
-  { value: "nivel", label: "Por nivel", hint: "Con lo que ha ganado cada quien en los juegos. Los mejores quedan separados y se encuentran hasta el final; si no son 4, 8 o 16, pasan directo los primeros." },
+  { value: "nivel", label: "Por nivel", hint: "Con lo que ha ganado cada quien en los juegos. Los mejores quedan separados y se encuentran hasta el final." },
   { value: "azar", label: "Al azar", hint: "Sorteo: cualquiera puede tocarle a cualquiera." },
   { value: "mano", label: "A mi modo", hint: "Toca a dos personas en la llave y cambian de lugar." },
 ];
 const liveName = (live: TorneoLive) => `${new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: SHOP_TZ }).format(new Date(live.at)).replace(/\./g, "")}${live.online ? " · al aire" : ""} · ${live.people} ${live.people === 1 ? "persona" : "personas"}, ${live.fichas} ${live.fichas === 1 ? "ficha" : "fichas"}`;
-/** «Ronda 1: 3 grupos, pasan 2 de cada uno». */
-function planText(n: number, config: TorneoConfig, matches: TorneoMatch[]) {
-  if (n < 2) return "";
-  if (config.size === 2) {
-    const byes = 2 ** Math.ceil(Math.log2(n)) - n;
-    return byes ? `${byes} ${byes === 1 ? "pasa" : "pasan"} directo a la segunda ronda.` : "Nadie pasa directo: la llave está completa.";
-  }
-  return groupRounds(n, config)
-    .map((r, i, all) => (i === all.length - 1 ? `Final de ${r.sizes[0]}` : `${roundName(matches, i + 1).es}: ${r.sizes.length} grupos de ${Array.from(new Set(r.sizes)).join(" y ")}, ${r.pass === 1 ? "pasa 1" : `pasan ${r.pass}`}`))
-    .join(" · ");
+const people = (n: number) => (n === 1 ? "1 persona" : `${n} personas`);
+/** «8 grupos de 5 · pasan 2», «1 de 4 y 2 de 3 · pasan 2», «10 partidas de 1 contra 1». */
+function roundText({ sizes, pass }: Round, last: boolean) {
+  const real = sizes.filter((n) => n > 1);
+  if (last) return real[0] === 2 ? "1 contra 1" : `${real[0]} personas`;
+  const bye = real.length < sizes.length ? " · 1 pasa directo" : "";
+  const duels = (n: number) => `${n} ${n === 1 ? "partida" : "partidas"} de 1 contra 1`;
+  const kinds = Array.from(new Set(real)).map((size) => ({ size, count: real.filter((n) => n === size).length }));
+  if (kinds.length === 1 && kinds[0].size === 2) return `${duels(kinds[0].count)}${bye}`;
+  const text = kinds.length === 1 ? `${kinds[0].count} grupos de ${kinds[0].size}` : kinds.map((k) => (k.size === 2 ? duels(k.count) : `${k.count} de ${k.size}`)).join(" y ");
+  return `${text} · ${pass === 1 ? "pasa 1" : `pasan ${pass}`}`;
+}
+
+/** Cómo va a ser con la gente que hay ahorita, ronda por ronda. */
+function Plan({ n, rounds, matches }: { n: number; rounds: Round[]; matches: TorneoMatch[] }) {
+  if (!rounds.length) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-st bg-st-muted px-3.5 py-3">
+      <p className="text-[13px] font-semibold text-st-ink">Con {people(n)}</p>
+      <ol className="flex flex-col gap-1">
+        {rounds.map((r, i) => (
+          <li key={i} className="grid grid-cols-[104px_minmax(0,1fr)] gap-2 text-[13px] leading-snug">
+            <span className="text-st-subtle">{roundName(matches, i + 1).es}</span>
+            <span className="text-st-ink">{roundText(r, i === rounds.length - 1)}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs leading-snug text-st-subtle">{fairText(rounds)}</p>
+    </div>
+  );
 }
 
 export function Builder({ torneos, open }: { torneos: TorneosState; open: TorneoOpen }) {
@@ -52,20 +72,23 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
   const { config, players, matches } = open;
   const [asking, setAsking] = useState<Asking | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
-  const [all, setAll] = useState(false);
   const [erase, setErase] = useState(false);
   const name = useTyping(open.name, (next) => void act("set", { name: next }), (next) => Boolean(next.trim()));
   const view = useMemo(() => viewOf(open), [open]);
   const real = realMatches(matches);
   const sizes = real.map((m) => m.slots.length);
-  const good = gamesFor(sizes.length ? sizes : [config.size]);
+  const rounds = useMemo(() => roundsFor(players.length, config, matches) ?? [], [players.length, config, matches]);
+  // Con «Más justa» la llave se acomoda al juego: sirven todos los que alcancen para esta gente.
+  const good = useMemo(() => (config.fair ? GAME_KEYS.filter((g) => SIZES.some((n) => fits(g, n))).filter((g) => players.length < 2 || roundsFor(players.length, { ...config, pick: "uno", game: g }) !== null) : gamesFor(sizes.length ? sizes : [config.size])), [config, players.length, matches]); // eslint-disable-line react-hooks/exhaustive-deps
+  const duels = sizes.every((n) => n === 2);
+  const end = finalOf(matches);
   const missing = real.filter((m) => m.games.some((g) => g === null)).length;
   const plays = real.reduce((sum, m) => sum + m.games.length, 0);
   const live = board!.lives.find((l) => l.ids.some((id) => config.liveIds.includes(id)));
   const seed = SEEDS.find((s) => s.value === config.seeding)!;
   const pick = PICKS.find((p) => p.value === config.pick)!;
   const halves = Math.max(1, Math.floor(config.size / 2));
-  const shown = all ? players : players.slice(0, 8);
+  const late = open.presence ? players.filter((p) => !p.host && !open.inside.includes(p.id)).length : 0;
   const close = () => setAsking(null);
 
   const tapPerson = (who: number) => {
@@ -73,7 +96,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
     void act("swap", { a: players[picked]?.id, b: players[who].id });
     setPicked(null);
   };
-  const rounds = Array.from({ length: view.rounds.length }, (_, i) => ({ round: i + 1, matches: real.filter((m) => m.round === i + 1) })).filter((r) => r.matches.length);
+  const byRound = Array.from({ length: view.rounds.length }, (_, i) => ({ round: i + 1, matches: real.filter((m) => m.round === i + 1) })).filter((r) => r.matches.length);
 
   return (
     <div className="grid min-w-0 items-start gap-[18px] xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
@@ -102,66 +125,29 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
           </StudioField>
         </StudioCard>
 
-        <StudioCard>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-st-border-soft px-[18px] py-3">
-            <h2 className="text-[15px] font-semibold text-st-ink">{players.length === 1 ? "1 persona" : `${players.length} personas`}</h2>
-            <div className="flex items-center gap-1.5">
-                {players.some((p) => p.host) ? null : (
-                  <StudioButton size="sm" title={HOST_HINT} disabled={busy} onClick={() => void act("me", { key: phoneKey() })}>
-                    <Gamepad2 className="h-3.5 w-3.5" /> Yo también juego
-                  </StudioButton>
-                )}
-                <StudioButton size="sm" disabled={players.length >= MAX_PLAYERS} onClick={() => setAsking({ kind: "people" })}>
-                  <UserPlus className="h-3.5 w-3.5" /> Agregar
-                </StudioButton>
-            </div>
-          </div>
-          {players.length ? (
-            <ul className="divide-y divide-st-border-soft">
-              {shown.map((p, i) => (
-                <li key={p.id} className="flex items-center gap-3 py-2 pl-[18px] pr-2">
-                  <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-st-subtle">{i + 1}</span>
-                  <Avatar url={p.avatarUrl} name={p.name} size={30} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-medium text-st-ink">@{p.name}</span>
-                    <span className="truncate text-xs text-st-subtle">{[p.host ? "Eres tú" : p.fichas ? (p.fichas === 1 ? "compró 1 ficha" : `compró ${p.fichas} fichas`) : "la pusiste tú", p.games ? `${p.games} ${p.games === 1 ? "partida" : "partidas"}` : "sin partidas todavía"].join(" · ")}</span>
-                  </span>
-                  <StudioIconButton label={`Quitar a @${p.name}`} disabled={busy} onClick={() => void act("drop", { customerId: p.id })}>
-                    <X className="h-4 w-4" />
-                  </StudioIconButton>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <StudioEmpty icon={UserPlus} title="Todavía no hay nadie" description="Elige un live o agrega a la gente tú." />
-          )}
-          {players.length > 8 ? (
-            <button type="button" onClick={() => setAll(!all)} className={cn("h-11 w-full border-t border-st-border-soft text-[13px] font-semibold text-st-ink hover:bg-st-hover", STUDIO_FOCUS)}>
-              {all ? "Ver menos" : `Ver a las ${players.length}`}
-            </button>
-          ) : null}
-        </StudioCard>
+        <Roster torneos={torneos} open={open} onAdd={() => setAsking({ kind: "people" })} />
 
         <StudioCard>
           <StudioCardHeader title="Cómo es" />
           <div className="flex flex-col gap-5 p-[18px]">
             <Group label="Cada partida">
-              <StudioSegmented fullWidth value={config.size === 2 ? 2 : 4} onChange={(size) => void set({ size })} options={[{ value: 2, label: "1 contra 1" }, { value: 4, label: "Todos contra todos" }]} />
-              {config.size > 2 ? <StudioChips label="De cuántas personas" className="pt-1" value={config.size} onChange={(size) => void set({ size })} options={SIZES.slice(1).map((n) => ({ value: n as number, label: `De ${n}` }))} /> : null}
-              <p className="text-xs text-st-subtle">{planText(players.length, config, matches)}</p>
+              <StudioSegmented<Shape> fullWidth value={config.fair ? "justa" : config.size === 2 ? "duelo" : "grupo"} onChange={(next) => void set(next === "justa" ? { fair: true } : { fair: false, size: next === "duelo" ? 2 : Math.max(4, config.size) })} options={[{ value: "justa", label: "Más justa" }, { value: "duelo", label: "1 contra 1" }, { value: "grupo", label: "En grupo" }]} />
+              {config.fair ? <p className="text-xs text-st-subtle">De cuántos es cada partida sale solo, según la gente y el juego. Si sacas o agregas a alguien, se vuelve a armar.</p> : null}
+              {!config.fair && config.size > 2 ? <StudioChips label="De cuántas personas" className="pt-1" value={config.size} onChange={(size) => void set({ size })} options={SIZES.slice(1).map((n) => ({ value: n as number, label: `De ${n}` }))} /> : null}
+              <Plan n={players.length} rounds={rounds} matches={matches} />
             </Group>
-            {config.size > 2 ? (
+            {!config.fair && config.size > 2 ? (
               <Group label="Cuántos pasan de cada grupo">
                 <StudioChips label="Cuántos pasan" value={config.pass ?? halves} onChange={(pass) => void set({ pass: pass === halves ? null : pass })} options={Array.from({ length: config.size - 1 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
               </Group>
             ) : null}
-            <Group label={config.size === 2 ? "A cuántas partidas" : "Partidas por grupo"}>
-              <StudioSegmented fullWidth value={config.series} onChange={(series) => void set({ series })} options={seriesOf(config.size).map((n) => ({ value: n, label: n === 1 ? "1" : config.size === 2 ? `Al mejor de ${n}` : `${n}, se suman` }))} />
+            <Group label={duels ? "A cuántas partidas" : "Partidas por grupo"}>
+              <StudioSegmented fullWidth value={config.series} onChange={(series) => void set({ series })} options={seriesOf(config.size).map((n) => ({ value: n, label: n === 1 ? "1" : duels ? `Al mejor de ${n}` : `${n}, se suman` }))} />
             </Group>
             <Group label="La final">
-              <StudioSegmented fullWidth value={config.finalSeries} onChange={(finalSeries) => void set({ finalSeries })} options={seriesOf(config.size).map((n) => ({ value: n, label: n === 1 ? "1" : config.size === 2 ? `Al mejor de ${n}` : `${n}, se suman` }))} />
+              <StudioSegmented fullWidth value={config.finalSeries} onChange={(finalSeries) => void set({ finalSeries })} options={seriesOf(config.size).map((n) => ({ value: n, label: n === 1 ? "1" : end?.slots.length === 2 ? `Al mejor de ${n}` : `${n}, se suman` }))} />
             </Group>
-            {config.size === 2 ? <Switch label="Partida por el tercer lugar" checked={config.third} onChange={(third) => void set({ third })} /> : null}
+            {end?.slots.length === 2 && end.slots.every((s) => s.from && matches.find((m) => m.id === s.from!.match)!.slots.length > 1) ? <Switch label="Partida por el tercer lugar" checked={config.third} onChange={(third) => void set({ third })} /> : null}
           </div>
         </StudioCard>
 
@@ -185,7 +171,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
               </>
             ) : null}
             {config.pick === "elige"
-              ? rounds.map(({ round, matches: mine }) => {
+              ? byRound.map(({ round, matches: mine }) => {
                   const games = Array.from(new Set(mine.flatMap((m) => m.games)));
                   return <GameRow key={round} title={roundName(matches, round).es} game={games.length === 1 ? games[0] : null} several={games.length > 1} missing={games.length > 1 && games.includes(null)} onPick={() => setAsking({ kind: "round", round })} />;
                 })
@@ -238,8 +224,8 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
       <div className="flex min-w-0 flex-col gap-[18px] xl:sticky xl:top-4">
         <StudioCard className="flex flex-col gap-3 p-[18px] sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[15px] font-semibold text-st-ink">{formatText(config.size).es}</span>
-            <span className="text-[13px] text-st-subtle">{open.problems[0] ?? [`${players.length} personas`, config.series > 1 || config.finalSeries > 1 ? `hasta ${plays} partidas` : `${plays} partidas`, missing ? `${missing === 1 ? "falta" : "faltan"} ${missing} por darle juego` : ""].filter(Boolean).join(" · ")}</span>
+            <span className="text-[15px] font-semibold text-st-ink">{people(players.length)}</span>
+            <span className="text-[13px] text-st-subtle">{open.problems[0] ?? [formatText(config.size).es, config.series > 1 || config.finalSeries > 1 ? `hasta ${plays} partidas` : `${plays} partidas`, missing ? `${missing === 1 ? "falta" : "faltan"} ${missing} por darle juego` : "", late ? `${late} no ${late === 1 ? "ha" : "han"} entrado` : ""].filter(Boolean).join(" · ")}</span>
           </div>
           <div className="flex items-center gap-2">
             <StudioButton size="lg" variant={erase ? "danger" : "danger-ghost"} disabled={busy} onBlur={() => setErase(false)} onClick={() => (erase ? void act("cancel") : setErase(true))}>

@@ -180,6 +180,7 @@ async function flush() {
     });
     persistQueueSoon();
     if (queue.length) scheduleFlush(0);
+    chatReady(batch.liveId).catch(() => {});
     return;
   }
 
@@ -198,6 +199,13 @@ async function flush() {
   }
   await setStatus({ lastErrorAt: Date.now(), lastError: result.error });
   scheduleFlush(retryAt - Date.now());
+}
+
+/** Ohara ya guardó lo nuevo de este live: el chat junto (ps-chat.js) lo pide en ese momento, sin esperar su vuelta. */
+async function chatReady(liveId) {
+  for (const tab of await broadcastTabs()) {
+    if (liveIdFromUrl(tab.url) === liveId) chrome.tabs.sendMessage(tab.id, { type: "chat_ready", liveId }).catch(() => {});
+  }
 }
 
 // ── Pestañas del broadcast y latido ──────────────────────────────────────
@@ -263,7 +271,7 @@ async function reinjectOpenTabs() {
   for (const tab of await broadcastTabs()) {
     try {
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["inject.js"], world: "MAIN" });
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js", "ps-relay.js"] });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js", "ps-relay.js", "ps-chat.js"] });
     } catch (_) {
       // pestaña dormida o sin permiso: se engancha al recargarla
     }
@@ -865,6 +873,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           await saveRelayUrl(json.relayUrl);
           relayEnsure().catch(() => {});
         }
+      } catch (_) {
+        sendResponse({ ok: false });
+      }
+    });
+    return true; // respuesta asíncrona
+  }
+  // El chat junto de ps-chat.js (la llave se queda aquí, nunca pasa a la página).
+  if (message.type === "chat_read" && sender.url && sender.url.startsWith("https://seller.palmstreet.com/seller/broadcast")) {
+    getConfig().then(async (cfg) => {
+      if (!cfg.baseUrl || !cfg.key) return sendResponse({ ok: false, off: true });
+      try {
+        const query = new URLSearchParams({ liveId: String(message.liveId || ""), after: String(Number(message.after) || 0) });
+        const res = await fetch(`${String(cfg.baseUrl).replace(/\/+$/, "")}/api/live/stream/chat?${query}`, {
+          headers: { Authorization: `Bearer ${cfg.key}` },
+          signal: AbortSignal.timeout(10_000),
+        });
+        sendResponse({ ok: res.ok, status: res.status, json: await res.json().catch(() => ({})) });
       } catch (_) {
         sendResponse({ ok: false });
       }

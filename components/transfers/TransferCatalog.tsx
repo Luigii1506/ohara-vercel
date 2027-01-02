@@ -40,7 +40,8 @@ const PAGE_SIZE = 60;
 type SortOption = { value: string; label: string; labelEn: string; description: string };
 
 const SORT_OPTIONS: SortOption[] = [
-  { value: "", label: "Como la colección", labelEn: "Collection order", description: "OP → EB → ST → promos" },
+  { value: "", label: "Más nuevas", labelEn: "Newest", description: "El set más nuevo primero; promos al final" },
+  { value: "collection", label: "Como la colección", labelEn: "Collection order", description: "OP → EB → ST → promos" },
   { value: "code_asc", label: "Código ↑", labelEn: "Code ↑", description: "OP01-001 → …" },
   { value: "code_desc", label: "Código ↓", labelEn: "Code ↓", description: "… → OP01-001" },
   { value: "name_asc", label: "Nombre A-Z", labelEn: "Name A-Z", description: "Por nombre" },
@@ -104,7 +105,8 @@ export default function TransferCatalog({
   }, [search]);
 
   const filters = useMemo<CardsFilters>(() => {
-    const sortBy = selectedSort ? (selectedSort as CardsFilters["sortBy"]) : undefined;
+    // Sin elegir nada = las más nuevas primero (dueño 2027-01-01).
+    const sortBy = (selectedSort || "newest") as CardsFilters["sortBy"];
     return {
       search: debounced || undefined,
       sets: selectedSets.length ? selectedSets : undefined,
@@ -113,7 +115,8 @@ export default function TransferCatalog({
       colorsAll: colorsAll && selectedColors.length > 1 ? true : undefined,
       rarities: selectedRarities.length ? selectedRarities : undefined,
       categories: selectedCategories.length ? selectedCategories : undefined,
-      excludeCategories: sortBy && !selectedCategories.length ? ["DON"] : undefined,
+      excludeCategories:
+        sortBy !== "newest" && sortBy !== "collection" && !selectedCategories.length ? ["DON"] : undefined,
       costs: selectedCosts.length ? selectedCosts : undefined,
       power: selectedPower.length ? selectedPower : undefined,
       attributes: selectedAttributes.length ? selectedAttributes : undefined,
@@ -159,7 +162,7 @@ export default function TransferCatalog({
       if (selectedAltArts.length) return selectedAltArts.includes((card.alternateArt as string) ?? "");
       return true;
     };
-    const base = selectedSort ? cards : [...cards].sort(sortByCollectionOrder);
+    const base = selectedSort === "collection" ? [...cards].sort(sortByCollectionOrder) : cards;
     const out: CatalogTile[] = [];
     for (const card of base) {
       if (matches(card)) out.push(toTile(card, card));

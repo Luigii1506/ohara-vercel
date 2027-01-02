@@ -186,6 +186,14 @@ const buildBaseRegionCondition = (
   return { OR: conditions };
 };
 
+/** «Más nuevas primero»: por set y, dentro de cada set, por código. */
+const NEWEST_ORDER: Prisma.CardOrderByWithRelationInput[] = [
+  { releaseRank: "desc" },
+  { collectionOrder: "asc" },
+  { code: "asc" },
+  { id: "asc" },
+];
+
 const VALID_SORT_VALUES = [
   "price_high",
   "price_low",
@@ -193,6 +201,7 @@ const VALID_SORT_VALUES = [
   "code_desc",
   "name_asc",
   "name_desc",
+  "newest",
   "collection",
 ] as const;
 
@@ -1223,6 +1232,9 @@ const fetchCardsPageWithAlternates = async (
     case "name_desc":
       orderBy.push({ name: "desc" }, { id: "asc" });
       break;
+    case "newest":
+      orderBy.push(...NEWEST_ORDER);
+      break;
     default:
       orderBy.push({ collectionOrder: "asc" }, { code: "asc" }, { id: "asc" });
       break;
@@ -1469,6 +1481,9 @@ const fetchCardsPageFromDbCore = async (
       break;
     case "name_desc":
       orderBy.push({ name: "desc" }, { id: "desc" });
+      break;
+    case "newest":
+      orderBy.push(...NEWEST_ORDER);
       break;
     case "collection":
     default:

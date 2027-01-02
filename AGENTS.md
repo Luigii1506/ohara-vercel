@@ -312,6 +312,21 @@ inicio, «Release Event Cards» (pre-release) y UNA bolsa de promos (OP-PR), cad
     que tienen ese código. «op05 119» = la carta OP05-119. «eb05» solo sigue siendo por código.
   - La página NO vuelve a filtrar esas búsquedas (`clientSearchOf`): escondería las de otro código. Una lista nueva que filtre en el navegador usa eso.
 
+### Orden de las cartas: «Más nuevas» primero
+
+Dueño 2027-01-01: «del más nuevo al más viejo, las promos y todo lo demás hasta el final». Es el orden por defecto en /card-list, /proxies,
+/intercambios y Studio → En vivo → Cartas; «Colección» (el de antes: OP → EB → ST → promos) quedó como opción en «Ordenar». Lo demás (carpetas,
+deckbuilder, colección, buylist, Empaque) sigue con `collectionOrder`.
+
+- `lib/cards/releaseOrder.ts` (puro): fecha en que salió cada set en inglés, de la página de sets de Limitless (`SET_RELEASES`, de respaldo). **No usar
+  `Set.release_date`**: trae fechas falsas. Cuenta el set del CÓDIGO de la carta. Los mazos de inicio van mezclados por su fecha; el mismo día: OP → EB → PRB → ST.
+  Un set nuevo sin fecha (OP19) va hasta arriba; promos (P-), DON!! y lo demás = 0, al final.
+- `Card.releaseRank` guarda el resultado (con índice) y `sortBy=newest` lo usa (`NEWEST_ORDER` en `lib/cards/query.ts`). Lo llena
+  `syncReleaseOrder` (`lib/cards/releaseOrderSync.ts`): cron `/api/cron/release-order` cada hora, o `npm run sync:release-order [-- --dry-run]`. Una carta
+  recién agregada sale al final hasta la siguiente corrida.
+- **El buscador de En vivo es el de /card-list**: el mismo `DropdownSearch` (`look="studio"`), `useSearchSet` (el set elegido), `usePaginatedCards`
+  (misma consulta) y `cardMatchesActiveFilters`. No volver a hacerle una búsqueda propia.
+
 ## 🎭 Cameos (`/master-sets`, público)
 
 Cada personaje con todas las cartas donde aparece (cameo en el arte, sus cartas, menciones). Público (sin login):
@@ -2891,6 +2906,12 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   arriba) hasta reconectar, mandando `pushedUntil` = hora del último mensaje que le llegó por el worker: Ohara solo toma
   comentarios posteriores (no repite lo empujado, que no deja fila `relay`) y el worker tira lo que tenía esperando turno
   al irse la última extensión (eso lo recoge Ohara). Cambiar el filtro/formato = cambiarlo en los dos (`relay.ts` y el worker).
+- **Chat junto dentro de la página de Palmstreet** (dueño 2027-01-02: «insertar en esta parte de la página nuestro chat custom donde puedo ver TikTok y la
+  palmerita y cambiar el tamaño de la letra… o un modal flotante»; extensión 0.15.0, `integrations/chrome-extension/ps-chat.js`): en la página del live del
+  Seller Hub tapa la lista del chat de Palmstreet con los comentarios de las dos plataformas (Todos · Palmstreet · TikTok, letra 12–40, «Flotar» = ventana que
+  se mueve y se estira, «Original» = el chat de ellos). Su cuadro para escribir se queda; solo se lee. Datos: `GET /api/live/stream/chat?liveId&after`
+  (`lib/live-stream/pluginChat.ts`, llave del plugin; sin el eco de la tienda), cada 1.5 s + aviso `chat_ready` en cuanto Ohara guarda lo de Palmstreet. Va en un
+  shadow DOM y nunca cambia lo de ellos; si no encuentra `.host-console-chat-viewport`, sale flotando.
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

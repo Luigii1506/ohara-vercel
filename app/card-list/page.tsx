@@ -58,7 +58,10 @@ export default async function CardListPage({ searchParams }: PageProps) {
   const setCode = params.get("setCode");
 
   // Se ven TODAS; «Solo legales» (o `?standardLegal=true`) deja solo lo que se juega en Standard (dueño 2026-12-21).
-  const initialFilters = mergeFiltersWithSetCode(buildFiltersFromSearchParams(params), setCode);
+  // El orden elegido viaja en la página como `sort`; sin elegir nada, las más nuevas primero (dueño 2027-01-01).
+  if (!params.has("sortBy")) params.set("sortBy", params.get("sort") ?? "newest");
+  const urlFilters = buildFiltersFromSearchParams(params);
+  const initialFilters = mergeFiltersWithSetCode({ ...urlFilters, sortBy: urlFilters.sortBy ?? "newest" }, setCode);
 
   // Detectar dispositivo móvil desde headers
   const headersList = headers();

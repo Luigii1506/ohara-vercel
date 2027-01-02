@@ -8,8 +8,8 @@ const INITIAL_LIMIT_DESKTOP = 60;
 const INITIAL_LIMIT_MOBILE = 40;
 
 export default async function ProxiesPage() {
-  // Filtros iniciales: sin exclusión de DON (solo se excluyen al aplicar sort)
-  const initialFilters: CardsFilters = {};
+  // Las más nuevas primero (dueño 2027-01-01), DON!! incluidos (solo se quitan al ordenar por código o nombre)
+  const initialFilters: CardsFilters = { sortBy: "newest" };
 
   // Detectar dispositivo móvil desde headers
   const headersList = headers();

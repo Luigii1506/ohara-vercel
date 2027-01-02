@@ -197,13 +197,12 @@ const ProxiesBuilder = ({
 
   // Build filters for the paginated API
   const filters = useMemo<CardsFilters>(() => {
-    // Map selectedSort to backend sortBy format
-    const sortBy = selectedSort
-      ? (selectedSort as CardsFilters["sortBy"])
-      : undefined;
+    // Sin elegir nada = las más nuevas primero (dueño 2027-01-01).
+    const sortBy = (selectedSort || "newest") as CardsFilters["sortBy"];
 
-    // Exclude DON cards when sorting is applied (unless user explicitly filters by DON category)
-    const shouldExcludeDON = sortBy && selectedCategories.length === 0;
+    // Por código o nombre no salen los DON!! (salvo que los pida); en los otros órdenes van al final.
+    const shouldExcludeDON =
+      sortBy !== "newest" && sortBy !== "collection" && selectedCategories.length === 0;
 
     return {
       search: search.trim() || undefined,
@@ -302,13 +301,8 @@ const ProxiesBuilder = ({
       : matchesInitialFilters
         ? (initialData?.items ?? [])
         : [];
-    // Respaldo en cliente cuando se usa el orden de colección por default
-    // (selectedSort === "" → sortBy: undefined, server ordena por
-    // collectionOrder) — mismo self-healing que ya hace CardListClient para
-    // cartas con collectionOrder vacío ("" ordena primero en Postgres, así
-    // que sin este resort esas cartas aparecían arriba en vez de al final).
-    // Los sorts explícitos (code/name asc/desc) no lo necesitan.
-    return selectedSort ? base : [...base].sort(sortByCollectionOrder);
+    // Respaldo del orden «Colección»: una carta con collectionOrder vacío sale primero en Postgres y aquí se va al final.
+    return selectedSort === "collection" ? [...base].sort(sortByCollectionOrder) : base;
   }, [paginatedCards, initialData, matchesInitialFilters, selectedSort]);
 
   // Drawer states
@@ -794,7 +788,7 @@ const ProxiesBuilder = ({
                 filtersLabel={tx("Más filtros", "More filters")}
                 sort={
                   <SortButton
-                    options={[{ value: "default", label: tx("Colección", "Collection") }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
+                    options={[{ value: "default", label: tx("Más nuevas", "Newest") }, { value: "collection", label: tx("Colección", "Collection") }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
                     value={selectedSort || "default"}
                     defaultValue="default"
                     onChange={(value) => setSelectedSort(value === "default" ? "" : value)}

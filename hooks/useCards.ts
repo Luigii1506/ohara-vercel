@@ -376,6 +376,8 @@ type PaginatedOptions = {
     pageParams: (number | null)[];
   };
   enabled?: boolean;
+  /** Deja a la vista lo anterior mientras llega lo nuevo. */
+  keepPrevious?: boolean;
 };
 
 export const usePaginatedCards = (
@@ -405,6 +407,7 @@ export const usePaginatedCards = (
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
     initialData: options?.initialData,
+    placeholderData: options?.keepPrevious ? (previous) => previous : undefined,
     enabled,
   });
 

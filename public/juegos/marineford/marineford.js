@@ -10,6 +10,7 @@ import * as audio from "./marineford-audio.js";
 import { crearBot, crearBots } from "./marineford-bot.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { botonera } from "../motor/botonera.js";
+import { pantalla } from "../motor/pantalla.js";
 import { crearEntrada } from "../motor/entrada.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { corto, enPodio, nombre } from "../motor/nombre.js";
@@ -311,6 +312,7 @@ function loop(now) {
 
 // ---------- Arranque ----------
 function stop(text) { ended = true; $("load").classList.remove("bye"); $("bar").hidden = true; $("lt").textContent = text; $("back").hidden = Boolean(OBS); }
+if (!MIRA) pantalla({ T, caja: $("pantalla") });
 if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }); else if (HASH.has("s")) audio.abrir(); else audio.callar(true);
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** En este aparato, sin internet: las mismas reglas de la sala y los demás juegan solos. `ohara.ritmo = 0.2` = cámara lenta para revisar. */

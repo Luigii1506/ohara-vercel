@@ -56,7 +56,8 @@ export function botonera({ T, abrir, efectos }) {
   const pide = () => {
     if (suena() || (!va.musica && !va.efectos) || !boton.offsetParent && getComputedStyle(boton).position !== "fixed") return; if (!boton.getBoundingClientRect().width) return;
     const aviso = document.createElement("div"); aviso.id = "oye"; aviso.textContent = T("Toca para oír", "Tap for sound"); document.body.append(aviso);
-    const junto = () => { const r = boton.getBoundingClientRect(), izq = r.left + r.width / 2 < innerWidth / 2; aviso.style.top = `${r.top + (r.height - aviso.offsetHeight) / 2}px`; aviso.style[izq ? "left" : "right"] = `${izq ? r.right + 8 : innerWidth - r.left + 8}px`; }; junto(); // el botón puede cambiar de lugar cuando sale el marcador
+    const junto = () => { const r = boton.getBoundingClientRect(), izq = r.left + r.width / 2 < innerWidth / 2; aviso.style.top = `${r.top + (r.height - aviso.offsetHeight) / 2}px`; aviso.style[izq ? "left" : "right"] = `${izq ? r.right + 8 : innerWidth - r.left + 8}px`;
+      const q = document.getElementById("pantalla")?.getBoundingClientRect(), v = aviso.getBoundingClientRect(); if (q?.width && v.left < q.right && v.right > q.left && v.top < q.bottom && v.bottom > q.top) { aviso.style.right = `${innerWidth - q.left + 8}px`; aviso.style.maxWidth = `${q.left - 16}px`; aviso.style.textAlign = "center"; } }; junto(); // el botón puede cambiar de lugar cuando sale el marcador
     const fin = Date.now() + 9000, reloj = setInterval(() => { if (suena() || Date.now() > fin) { clearInterval(reloj); aviso.remove(); } else junto(); }, 150);
   };
   aplica(); despierta(abrir); setTimeout(pide, 1200); return { aplica };

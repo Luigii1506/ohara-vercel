@@ -2187,6 +2187,9 @@ sin inventarle nada. En el casino Gran Tesoro, **Ohara chan de Gild Tesoro** rep
 - El teléfono manda `{ k: turno, j: "f" | "c" | "r", n }`, `{ e }` (un gesto), `{ v: 1 }` (aquí estoy) o `{ m: 1 }` (enseño mis cartas).
 - `poker-reglas.js` (mismo contrato + `para`; `cloudflare-juegos/prueba-poker.mjs [partidas]` revisa que la suma siempre sea la misma y que nada se escape) · `poker-manos.js` = qué mano es y quién gana · `poker.js` = control, cámara, gente, podio · `mundo.js` = casino, mesa, cartas, monedas,
   hacerse de oro, todo en código · `poker-bot.js` (juega solo con lo que ve una persona) · `poker-audio.js`. Trajes `tesoro` y `gala` en `motor/ropa-codigo.js` / `motor/ropa.js`. No pide cambios en la base.
+- **Materiales de verdad (PBR)**, el primer juego que los usa (dueño 2027-01-02: «implementalo en póker… y ver si nos conviene hacerlo para los demás»): oro, mármol, caoba barnizada, paño y terciopelo que reflejan el casino, y estatuas de
+  oro macizo. **Ohara chan se queda de caricatura, con su contorno negro**; solo cambian el lugar y los objetos. Pieza `public/juegos/motor/pbr.js` (`crearPbr`): `luces` = lo que se refleja (no se dibuja). La cámara ve desde arriba, así que
+  lo que está parado refleja el PISO de enfrente: sin luces ahí, el oro se ve café. Las cartas casi no reciben luz (`parejo`, `emissiveMap`) para que sus colores se lean igual que antes.
 - Probar: `/juegos/poker/index.html#prueba=1&d=2&dura=10` (`&obs=muestra&ver=1` = como sale en el stream, `&vistas=0` = ahí con las cartas tapadas, `&e=50` = como se ve con Berries, sin cobrar nada; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = esperando a alguien, `&lag=160`, `&lado=1`).
 
 ### 🍩 La subida de Katakuri (`katakuri`)

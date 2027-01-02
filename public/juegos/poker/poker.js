@@ -372,7 +372,7 @@ function stop(text) { ended = true; cierra(); $("abajo").hidden = true; $("load"
 if (!OBS) botonera({ T, abrir: audio.abrir, efectos: (on) => audio.callar(!on) }); else if (HASH.has("s")) audio.abrir(); else audio.callar(true);
 const progress = (p) => ($("bar").firstChild.style.width = `${p}%`);
 /** Todo lo que puede salir se sube a la tarjeta de video mientras carga: así nada se traba a media partida. */
-const calienta = async () => { await stage.calienta(crew, [tesoro, ...guys], mundo.dibujos); view = null; };
+const calienta = async () => { await stage.calienta(crew, [tesoro, ...guys], mundo.dibujos); mundo.listo(camera); view = null; };
 
 /** En este aparato, sin internet: las mismas reglas y los demás juegan solos. `ohara.ritmo = 4` = más rápido para revisar. */
 let ritmo = Number(HASH.get("ritmo")) || 1, horaBase = Date.now(), horaVista = Date.now(); const hora = () => { const t = Date.now(); horaBase += (t - horaVista) * ritmo; horaVista = t; return horaBase; };

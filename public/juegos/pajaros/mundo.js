@@ -273,10 +273,11 @@ export function crearMundo(stage, { corrales = [], colores = [] } = {}) {
   const islote = new THREE.Group(); islote.position.copy(ISLOTE); islote.visible = false; scene.add(islote); pon(islote, new THREE.CylinderGeometry(7.4, 8.8, 1.6, 60).translate(0, -0.86, 0), "#f6e2ae"); pon(islote, new THREE.CylinderGeometry(6.2, 6.5, 0.1, 60).translate(0, -0.05, 0), "#78c43e"); for (const [x, z, h] of [[-5.6, -2.4, 3.6], [5.7, -2.2, 4]]) { pon(islote, cil(0.14, 0.22, h, x, h / 2, z, 10), "#b98a55", 0.03); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, g = bola(0.3, 0, 0, 1, 0.9, 0.16, 3.4, 10).rotateX(0.34).rotateY(a).translate(x, h + 0.1, z); pon(islote, g, i % 2 ? "#4fae3c" : "#7ccc48", 0.03); } }
 
   /** Quita (con un fundido) el árbol o la bandera que quede entre la cámara y cualquiera de esos puntos. `todo` = que regresen todos. */
+  /** Lo que tapa a quien se ve se desvanece. Con dos cámaras (el stream): `cam` = [[cámara, puntos], …]. */
   function despeja(cam, puntos, dt) {
-    const oc = U.oc.value; for (const e of estorban) {
-      const f = e.r / e.a, ax = cam.x - e.x, ay = (cam.y - e.y) * f, az = cam.z - e.z, R = e.r + 0.25; let tapa = false;
-      for (const p of puntos) { const bx = p.x - cam.x, by = (p.y - cam.y) * f, bz = p.z - cam.z, l = bx * bx + by * by + bz * bz, k = clamp(-(ax * bx + ay * by + az * bz) / l, 0, 0.97), x = ax + bx * k, y = ay + by * k, z = az + bz * k; if (x * x + y * y + z * z < R * R) { tapa = true; break; } if (e.tr) { const q = clamp(-(ax * bx + az * bz) / (bx * bx + bz * bz), 0, 0.97), u = ax + bx * q, w = az + bz * q; if (u * u + w * w < (e.tr + 0.55) ** 2) { tapa = true; break; } } } if (e.tr && puntos.length && ax * ax + az * az < 11) tapa = true;
+    const oc = U.oc.value, lista = Array.isArray(cam) ? cam : [[cam, puntos]]; for (const e of estorban) {
+      let tapa = false; for (const [cam, puntos] of lista) { const f = e.r / e.a, ax = cam.x - e.x, ay = (cam.y - e.y) * f, az = cam.z - e.z, R = e.r + 0.25;
+      for (const p of puntos) { const bx = p.x - cam.x, by = (p.y - cam.y) * f, bz = p.z - cam.z, l = bx * bx + by * by + bz * bz, k = clamp(-(ax * bx + ay * by + az * bz) / l, 0, 0.97), x = ax + bx * k, y = ay + by * k, z = az + bz * k; if (x * x + y * y + z * z < R * R) { tapa = true; break; } if (e.tr) { const q = clamp(-(ax * bx + az * bz) / (bx * bx + bz * bz), 0, 0.97), u = ax + bx * q, w = az + bz * q; if (u * u + w * w < (e.tr + 0.55) ** 2) { tapa = true; break; } } } if (e.tr && puntos.length && ax * ax + az * az < 11) tapa = true; if (tapa) break; }
       oc[e.i] = clamp(oc[e.i] + (tapa ? dt * 6 : -dt * 3)); if (e.i > 14) banderas[e.i - 15].visible = oc[e.i] < 0.5;
     }
   }

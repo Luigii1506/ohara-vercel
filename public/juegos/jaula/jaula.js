@@ -79,7 +79,7 @@ function seats() {
 /** La plaza se arma con su tamaño (crece con cuánta gente juega). Si cambia cuántos son mientras esperan, se quita la anterior. */
 let armada = "", base0 = null;
 function arma(n) {
-  const r = REGLAS.tamano(n), k = `${r}`; if (k === armada) return; if (armada) { for (const o of [...scene.children]) if (!base0.has(o) && !o.userData.fijo) scene.remove(o); seats.key = ""; } else base0 = new Set(scene.children); armada = k; pista = r; talla = MIRA ? 0.5 + r * 0.045 : 0.7; mundo = crearMundo(stage, r); encuadra();
+  const r = REGLAS.tamano(n), k = `${r}`; if (k === armada) return; if (armada) { for (const o of [...scene.children]) if (!base0.has(o) && !o.userData.fijo) scene.remove(o); seats.key = ""; } else base0 = new Set(scene.children); armada = k; pista = r; talla = MIRA ? 0.6 + r * 0.055 : 0.7; mundo = crearMundo(stage, r); encuadra();
   jefe = crew.crear({ color: COLORES[0], ropa: TRAJES.doflamingo_coral.ropa }); jefe.root.scale.setScalar(GRANDE * mundo.K); jefe.root.position.copy(mundo.doffy); scene.add(jefe.root); const s = mundo.sombra(mundo.K); s.position.copy(mundo.doffy).setY(mundo.doffy.y + 0.02); scene.add(s); hebrasJefe = [0, 1, 2, 3].map(() => mundo.crearHebra(0.02));
   mio = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.53, 44).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: "#14213d", transparent: true, opacity: 0.85, depthWrite: false })); mio.renderOrder = 4; mio.visible = false; scene.add(mio);
   flecha = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52).rotateX(-PI / 2).rotateY(PI), new THREE.MeshBasicMaterial({ map: mundo.flecha(), transparent: true, depthWrite: false })); flecha.renderOrder = 6; flecha.visible = false; scene.add(flecha);

@@ -11,6 +11,7 @@ import { crearBots } from "./carta-bot.js";
 import { AVATAR, cargar, COLORES } from "../motor/avatar.js";
 import { cuida, enPodio, nombre } from "../motor/nombre.js";
 import { botonera } from "../motor/botonera.js";
+import { agranda, aTodos } from "../motor/director.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { acercar, volar } from "../motor/golpe.js";
 import { ayudaRaton, crearAtras, enPantalla } from "../motor/atras.js";
@@ -341,6 +342,7 @@ function toma(v, t) {
     if (e < 3.7) { const p = mundo.trono; return { x: p.x + 0.1, y: 1.75, z: p.z, w: 3.5 - (e - 1.7) * 0.2, h: 3.6 - (e - 1.7) * 0.2, yaw: -0.5 + (e - 1.7) * 0.09, tilt: 0.14, dist: 13, e: e < 1.76 ? 99 : 9 }; }
   }
   const listos = v?.phase === "listos" || (v?.phase === "intro" && t - v.at < REGLAS.INTRO - 1100);
+  if (me() < 0 && v && !listos) { const a = isla * 1.72 + 3; return aTodos({ x: 0, y: 0.5, z: 0, w: a, h: isla * 1.72 * 0.78 + 3.2, yaw: 0, tilt: 0.92, dist: 34, e: 2.4 }, guys.flatMap((g, i) => (vivo(v.players[i]) ? [g.root.position] : [])).concat(v.f ? { x: v.f.x, z: v.f.z } : []), { min: v.f ? 0.55 : 0.72 }); } // en el stream: todos adentro, buscando o en la batalla
   if (me() < 0 || listos || !v || !vivo(v.players[me()])) { // a todos (o la isla entera)
     let x0 = 99, x1 = -99, z0 = 99, z1 = -99; if (v && !listos) guys.forEach((g, i) => { const p = v.players[i]; if (!vivo(p)) return; const q = g.root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }); else { x0 = z0 = -isla * 0.86; x1 = z1 = isla * 0.86; }
     if (v?.f && !listos) { // la batalla: el cofre y quienes andan cerca
@@ -351,6 +353,7 @@ function toma(v, t) {
   return { atras: { x: p.x, y: 0, z: p.z, nace: Math.hypot(p.x, p.z) > 0.5 ? Math.atan2(-p.z, -p.x) : -Math.PI / 2, corre: h ? Math.atan2(h.z, h.x) : null, L: alta ? 9.4 : tel ? 7.2 : 8.6, inclina: alta ? 0.66 : 0.58, mira: 0.12, fov: alta ? 64 : 56 } };
 }
 function frameCamera(dt, v, t) {
+  if (MIRA && !ended) agranda(guys, SIZE, 1.5, v?.phase === "play" && !sacri.activo(), dt);
   const W = innerWidth, H = innerHeight, wide = ancho(), shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), cerca = ended || v?.phase === "gana" || v?.phase === "intro", pad = !wide && !cerca && shown($("pad"));
   const esp = shown($("espera")), free = { top: esp ? (wide ? 8 : esp.bottom + 6) : ended ? 20 : wide ? 8 : 104, bottom: pnl && !wide ? H - pnl.top + 30 : pad ? 110 : wide ? 8 : 30, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 }, g = toma(v, t); if (g.atras) { shake = Math.max(0, shake - dt * 3); stage.mide(); atras.pon(dt, { ...g.atras, tiembla: shake * shake * 0.14 }); mundo.despeja(atras.centro, camera.position); view = null; return void etiquetas(v, W, H); } atras.fuera(); if (ended || MIRA) atras.suelta(); const goal = { ...g, ...free }; delete goal.e; if (!view) view = { ...goal }; const e = 1 - Math.exp(-(calm ? Math.max(20, g.e) : g.e) * dt);
   for (const key in goal) view[key] = key === "yaw" ? corre(view.yaw, goal.yaw, e) : view[key] + (goal[key] - view[key]) * e;
@@ -365,7 +368,7 @@ const techo = (rects, x, w) => rects.reduce((y, b) => (b.left < x + w / 2 + 4 &&
 function etiquetas(v, W, H) {
   const cine = v?.phase === "intro" && now() - v.at < 3900, puestos = [], arriba = cine || ended ? [] : letreros();
   tags.map((g, i) => {
-    const w = guys[i], p = v?.players[i]; g.hidden = cine || !w.root.visible || Boolean(p && !vivo(p) && !p.in && v.sac && (i === v.sac.a || i === v.sac.b)); if (g.hidden) return null; const at = w.root.position, alto = v?.phase === "gana" && festejo?.i === i ? -0.02 : p?.b && v.phase === "play" ? 2.02 : 1.52, [x, y] = project(cam.set(at.x, Math.max(0, at.y) + alto, at.z));
+    const w = guys[i], p = v?.players[i]; g.hidden = cine || !w.root.visible || Boolean(p && !vivo(p) && !p.in && v.sac && (i === v.sac.a || i === v.sac.b)); if (g.hidden) return null; const at = w.root.position, alto = v?.phase === "gana" && festejo?.i === i ? -0.02 : (p?.b && v.phase === "play" ? 2.02 : 1.52) * (w.tam ?? 1), [x, y] = project(cam.set(at.x, Math.max(0, at.y) + alto, at.z));
     if (ended) { const pies = Math.hypot(at.x - lugar(v).x, at.z - lugar(v).z) < 1.6, q = enPodio(g, x, pies ? project(cam.set(at.x, -0.04, at.z))[1] + 3 : y - g.offsetHeight); // junto al cofre, a los pies; los de las orillas, arriba: así no se enciman
       return q && { g, x: q[0], y: q[1], w: g.offsetWidth, h: g.offsetHeight, podio: true }; }
     const a = g.offsetWidth, pal = g.firstChild.hidden ? 0 : g.firstChild.offsetHeight + 6, h = g.offsetHeight + pal; if (x < -a / 2 || x > W + a / 2 || y < -10 || y > H + 60) { g.hidden = true; return null; } return { g, own: i === me(), x: clamp(x, a / 2 + 4, W - a / 2 - 4), y: alto < 0 ? y + 4 : y - g.offsetHeight, w: pal ? Math.max(a, g.firstChild.offsetWidth) : a, h, pal };

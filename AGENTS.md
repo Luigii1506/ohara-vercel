@@ -2190,6 +2190,9 @@ sin inventarle nada. En el casino Gran Tesoro, **Ohara chan de Gild Tesoro** rep
 - **Materiales de verdad (PBR)**, el primer juego que los usa (dueño 2027-01-02: «implementalo en póker… y ver si nos conviene hacerlo para los demás»): oro, mármol, caoba barnizada, paño y terciopelo que reflejan el casino, y estatuas de
   oro macizo. **Ohara chan se queda de caricatura, con su contorno negro**; solo cambian el lugar y los objetos. Pieza `public/juegos/motor/pbr.js` (`crearPbr`): `luces` = lo que se refleja (no se dibuja). La cámara ve desde arriba, así que
   lo que está parado refleja el PISO de enfrente: sin luces ahí, el oro se ve café. Las cartas casi no reciben luz (`parejo`, `emissiveMap`) para que sus colores se lean igual que antes.
+  - **En el teléfono va la versión ligera** (dueño 2027-01-01: «si pierdo jugabilidad porque se vea más bonito en un teléfono no tan poderoso no sé hasta qué punto valga la pena»): la caricatura de siempre con su contorno, que cuesta casi lo mismo que antes
+    (la otra, ~15 % más por cuadro en computadora). Computadora, tableta y OBS llevan la bonita; si al cargar un cuadro tarda más de `ALCANZA` o a media partida se atrasa (`stage.alivia`, antes de bajar la definición), cambia sola y lo recuerda un
+    día. OBS solo se mide al cargar: ahí 30 cuadros por segundo es lo normal. Cada `hecho(…)` dice cómo es su versión ligera (`simple`). A fuerza: `#ligero=1` o `0`.
 - Probar: `/juegos/poker/index.html#prueba=1&d=2&dura=10` (`&obs=muestra&ver=1` = como sale en el stream, `&vistas=0` = ahí con las cartas tapadas, `&e=50` = como se ve con Berries, sin cobrar nada; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = esperando a alguien, `&lag=160`, `&lado=1`).
 
 ### 🍩 La subida de Katakuri (`katakuri`)

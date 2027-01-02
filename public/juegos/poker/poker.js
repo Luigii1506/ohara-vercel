@@ -389,7 +389,7 @@ function demo() {
   try {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(70); await document.fonts?.load('60px "Lilita One"').catch(() => {}); mundo = crearMundo(stage); tesoro = c.crear({ color: "#ffcf4a", ropa: TRAJES.tesoro.ropa }); scene.add(tesoro.root); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, ligero: pedacito, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
-    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
+    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { mundo.mide(stage.camera); $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.ohara = { get room() { return room; }, get base() { return base; }, get guys() { return guys; }, get L() { return L; }, stage, project, R, hora: () => pintado, get mundo() { return mundo; }, get tesoro() { return tesoro; }, get u() { return u; }, get subo() { return subo; }, set ritmo(k) { hora(); ritmo = k; } };

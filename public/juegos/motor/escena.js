@@ -39,8 +39,8 @@ export function crearEscena(canvas) {
     camera.position.copy(from.set(at.x, at.y + Math.sin(tilt) * dist, at.z + Math.cos(tilt) * dist)); camera.lookAt(at);
     camera.setViewOffset(W, H, -((free.left - free.right) / 2), -((free.top - free.bottom) / 2), W, H);
   }
-  /** Si el teléfono no alcanza, baja la definición poco a poco. */
-  const ritmo = (dt) => { slow += dt > 0.024 ? 1 : -0.6; if (slow < 0) slow = 0; if (slow > 70 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slow = 0; } };
+  /** Si el teléfono no alcanza, primero deja los materiales caros (`alivia`, motor/pbr.js: nunca lo que hay que leer) y luego baja la definición poco a poco. */
+  const ritmo = (dt) => { slow += dt > 0.024 ? 1 : -0.6; if (slow < 0) slow = 0; if (slow > 70 && stage.alivia?.()) slow = 0; else if (slow > 70 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slow = 0; } };
 
   async function escenario(name, base) { // un modelo de Blender con su luz ya pintada
     const [g, t] = await Promise.all([insiste(() => new GLTFLoader().loadAsync(archivo(`${base}${name}.glb`))), insiste(() => new THREE.TextureLoader().loadAsync(archivo(`${base}${name}.webp`)))]); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -59,5 +59,5 @@ export function crearEscena(canvas) {
     }, muestras = Object.values(dibujos).filter((t) => t?.isTexture).map((map) => new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })));
     try { crew.listo(renderer); if (muestras.length) scene.add(...muestras); ve(scene); renderer.render(scene, camera); } catch (e) { console.warn(e); } finally { for (const [o, v, f] of antes) { o.visible = v; o.frustumCulled = f; } for (const m of muestras) { scene.remove(m); m.material.dispose(); } }
   }
-  return { renderer, scene, camera, grad, time, brillos, encuadre, mide, escenario, calienta, /** `vistas` = varias cámaras en el mismo cuadro (motor/director.js): cada función deja lista la suya. */ pintar(dt, vistas = null, luego = null) { time.value += dt; ritmo(dt); moverBrillos(dt); if (!vistas) return renderer.render(scene, camera); vistas.forEach((pon, k) => { if (k) luego?.(); const alto = pon(); if (alto) scale.value = (alto * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); renderer.render(scene, camera); }); } };
+  const stage = { renderer, scene, camera, grad, time, brillos, encuadre, mide, escenario, calienta, /** `vistas` = varias cámaras en el mismo cuadro (motor/director.js): cada función deja lista la suya. */ pintar(dt, vistas = null, luego = null) { time.value += dt; ritmo(dt); moverBrillos(dt); if (!vistas) return renderer.render(scene, camera); vistas.forEach((pon, k) => { if (k) luego?.(); const alto = pon(); if (alto) scale.value = (alto * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); renderer.render(scene, camera); }); } }; return stage;
 }

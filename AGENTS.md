@@ -2891,6 +2891,12 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   arriba) hasta reconectar, mandando `pushedUntil` = hora del último mensaje que le llegó por el worker: Ohara solo toma
   comentarios posteriores (no repite lo empujado, que no deja fila `relay`) y el worker tira lo que tenía esperando turno
   al irse la última extensión (eso lo recoge Ohara). Cambiar el filtro/formato = cambiarlo en los dos (`relay.ts` y el worker).
+- **Chat junto dentro de la página de Palmstreet** (dueño 2027-01-02: «insertar en esta parte de la página nuestro chat custom donde puedo ver TikTok y la
+  palmerita y cambiar el tamaño de la letra… o un modal flotante»; extensión 0.15.0, `integrations/chrome-extension/ps-chat.js`): en la página del live del
+  Seller Hub tapa la lista del chat de Palmstreet con los comentarios de las dos plataformas (Todos · Palmstreet · TikTok, letra 12–40, «Flotar» = ventana que
+  se mueve y se estira, «Original» = el chat de ellos). Su cuadro para escribir se queda; solo se lee. Datos: `GET /api/live/stream/chat?liveId&after`
+  (`lib/live-stream/pluginChat.ts`, llave del plugin; sin el eco de la tienda), cada 1.5 s + aviso `chat_ready` en cuanto Ohara guarda lo de Palmstreet. Va en un
+  shadow DOM y nunca cambia lo de ellos; si no encuentra `.host-console-chat-viewport`, sale flotando.
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

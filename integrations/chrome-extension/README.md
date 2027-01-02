@@ -188,6 +188,18 @@ qué comentario de TikTok toca y lo **escribe y envía** en el chat del live des
   el comentario (~1 s) y la pestaña lo escribe aunque esté en segundo plano. Con el aviso conectado la pestaña ya no le
   pregunta a Ohara; si se cae, vuelve sola a preguntar cada ~1.5 s y reconecta (espera hasta 30 s entre intentos).
 
+## Chat junto en la página del live (v0.15.0)
+
+`ps-chat.js` pone en la página del live (`/seller/broadcast…?live_id=…`) los comentarios de Palmstreet y de TikTok en una sola lista,
+con el ícono de dónde viene cada uno. Arriba: **Todos · Palmstreet · TikTok**, el tamaño de la letra (**A− / A+**, 12 a 40), **Flotar** y **Original**.
+
+- **En su lugar** (así empieza): tapa la lista del chat de Palmstreet; su cuadro para escribir sigue abajo.
+- **Flotar**: ventana que se mueve (de la barra) y se estira (de la esquina). **Fijar** la regresa.
+- **Original**: el chat de ellos, para silenciar o borrar; el botón dorado «Chat Ohara» regresa al tuyo.
+- Recuerda todo. Si Palmstreet cambia su página y ya no está ese lugar (`.host-console-chat-viewport`), sale flotando.
+- Solo lee. Los comentarios los da Ohara (`GET /api/live/stream/chat`, con la misma llave): cada 1.5 s y al momento en que guarda algo de
+  Palmstreet (`chat_ready`). Lo que la tienda pasó de TikTok a Palmstreet no sale dos veces.
+
 ## Servidor
 
 | Pieza | Archivo |

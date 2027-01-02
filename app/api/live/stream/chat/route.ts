@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * El chat junto (Palmstreet + TikTok) para el plugin de Chrome: `GET ?liveId=<id>&after=<id del último que ya tiene>` →
- * `{ items }`. Misma llave que el ingest (`Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`).
+ * `{ items, events }` (`events` = compras, giveaways ganados, propinas, suscriptores y regalos de TikTok). Misma llave que el ingest (`Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`).
  */
 export async function GET(request: NextRequest) {
   const denied = authorizeLiveStreamIngest(request);
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Pedido inválido" }, { status: 400 });
   }
   try {
-    return NextResponse.json({ items: await readPluginChat(liveId, after) }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(await readPluginChat(liveId, after), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[plugin-chat] falló", String(error));
     return NextResponse.json({ error: "No se pudo leer el chat" }, { status: 500 });

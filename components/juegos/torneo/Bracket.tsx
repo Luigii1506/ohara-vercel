@@ -85,12 +85,18 @@ const COL = "min-w-0 max-w-[280px] flex-1 basis-0";
 const GAP = "gap-9";
 /** Mitad del espacio entre rondas: cada línea llega hasta ahí. */
 const HALF = "w-[18px]";
+/** Cuántos lugares de alto ocupa cada partida: los de las que van a ella. Así cada una queda en medio de las suyas. */
+function spansOf(view: TorneoView): number[][] {
+  const spans: number[][] = [];
+  view.rounds.forEach((round, i) => spans.push(round.matches.map((m) => (i && m.feeds.length ? m.feeds.reduce((sum, n) => sum + spans[i - 1][n], 0) : 1))));
+  return spans;
+}
 
 function Tree(props: BracketProps) {
   const { view, lang = "es" } = props;
   const s = SKINS[props.skin];
   const { t } = words(lang);
-  const duel = view.size === 2;
+  const spans = spansOf(view);
   // Si no cabe completa: se va desvaneciendo del lado donde sigue, y arranca en la ronda que se juega.
   const box = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -124,8 +130,8 @@ function Tree(props: BracketProps) {
         </div>
         <div className={cn("flex items-stretch", GAP)}>
           {view.rounds.map((round, i) => {
-            if (i === view.rounds.length - 1) return <Last key={i} {...props} m={round.matches[0]} inbound={duel && i > 0} />;
-            if (!duel)
+            if (i === view.rounds.length - 1) return <Last key={i} {...props} m={round.matches[0]} inbound={view.tree && i > 0} />;
+            if (!view.tree)
               return (
                 <div key={i} className={cn("flex flex-col justify-center gap-4", COL)}>
                   {round.matches.map((m) => (
@@ -133,20 +139,20 @@ function Tree(props: BracketProps) {
                   ))}
                 </div>
               );
-            // De dos en dos: cada pareja mide lo mismo que la partida a la que va. Si uno de los dos pasó directo, la otra queda en medio, con su línea derecha.
             return (
-              <div key={i} className={cn("grid auto-rows-fr", COL)}>
-                {Array.from({ length: round.matches.length / 2 }, (_, n) => {
-                  const pair = round.matches.slice(n * 2, n * 2 + 2).filter((m) => m.state !== "pase");
+              <div key={i} className={cn("grid grid-cols-[minmax(0,1fr)]", COL)} style={{ gridTemplateRows: spans[i].map((n) => `${n}fr`).join(" ") }}>
+                {round.matches.map((m, n) => {
+                  const mates = view.rounds[i + 1].matches.find((x) => x.feeds.includes(n))!.feeds;
+                  const at = mates.indexOf(n);
+                  const color = m.state === "fin" || (m.state === "pase" && m.slots[0].who !== null) ? s.lineOn : s.line;
                   return (
-                    <div key={n} className="grid auto-rows-fr">
-                      {pair.map((m, k) => (
-                        <div key={m.id} className="relative flex flex-col justify-center py-1.5">
-                          {i > 0 && before(view, i, round.matches.indexOf(m)).length ? <Stub s={s} on={before(view, i, round.matches.indexOf(m)).every((x) => x.state === "fin")} /> : null}
-                          <Match {...props} m={m} />
-                          <span aria-hidden className={cn("pointer-events-none absolute left-full", HALF, m.state === "fin" ? s.lineOn : s.line, pair.length === 1 ? "top-1/2 border-t-2" : k ? "bottom-1/2 h-1/2 rounded-br-md border-b-2 border-r-2" : "top-1/2 h-1/2 rounded-tr-md border-r-2 border-t-2")} />
-                        </div>
-                      ))}
+                    <div key={m.id} className="relative flex flex-col justify-center py-1.5">
+                      {i > 0 ? <Stub s={s} on={ready(view, i, m)} /> : null}
+                      {m.state === "pase" ? <Bye m={m} {...props} /> : <Match {...props} m={m} />}
+                      {/* Hasta la mitad del espacio y, de ahí, hacia sus compañeras: juntas forman la línea que llega a la que sigue. */}
+                      <span aria-hidden className={cn("pointer-events-none absolute left-full top-1/2 border-t-2", HALF, color)} />
+                      {at > 0 ? <span aria-hidden className={cn("pointer-events-none absolute bottom-1/2 left-full top-0 border-r-2", HALF, color)} /> : null}
+                      {at < mates.length - 1 ? <span aria-hidden className={cn("pointer-events-none absolute bottom-0 left-full top-1/2 border-r-2", HALF, color)} /> : null}
                     </div>
                   );
                 })}
@@ -160,8 +166,24 @@ function Tree(props: BracketProps) {
 }
 /** La línea que llega a una partida. */
 const Stub = ({ s, on }: { s: Skin; on: boolean }) => <span aria-hidden className={cn("pointer-events-none absolute right-full top-1/2 border-t-2", HALF, on ? s.lineOn : s.line)} />;
-/** Las dos de antes que se juntan en esta. */
-const before = (view: TorneoView, round: number, n: number) => view.rounds[round - 1].matches.slice(n * 2, n * 2 + 2).filter((x) => x.state !== "pase");
+/** ¿Ya acabaron las que llegan a esta? */
+const ready = (view: TorneoView, round: number, m: ViewMatch) => m.feeds.every((n) => { const x = view.rounds[round - 1].matches[n]; return x.state === "fin" || (x.state === "pase" && x.slots[0].who !== null); });
+
+/** Pasó directo: se ve quién, para que nadie se pregunte por qué no juega esa ronda. */
+function Bye({ m, view, skin, lang = "es", onPerson, picked }: BracketProps & { m: ViewMatch }) {
+  const s = SKINS[skin];
+  const { tx } = words(lang);
+  const [slot] = m.slots;
+  const who = slot.who === null ? null : view.players[slot.who];
+  return (
+    <div className={cn("overflow-hidden rounded-lg border border-dashed", s.line)}>
+      <p className={cn("px-2.5 pt-1.5 text-[12px] leading-tight", s.subtle)}>{tx("Pasa directo", "Goes straight through")}</p>
+      <ul>
+        <Slot slot={{ ...slot, rank: null, through: false }} who={who} group={false} done={false} s={s} lang={lang} mine={false} on={picked !== null && picked !== undefined && picked === slot.who} onPick={onPerson && slot.who !== null ? () => onPerson(slot.who!) : undefined} />
+      </ul>
+    </div>
+  );
+}
 
 /** La final: arriba quien ganó y abajo el tercer lugar. Los dos espacios miden lo mismo, para que la final quede justo en medio. */
 function Last(props: BracketProps & { m: ViewMatch; inbound: boolean }) {
@@ -172,7 +194,7 @@ function Last(props: BracketProps & { m: ViewMatch; inbound: boolean }) {
     <div className={cn("grid", COL, champion || view.third ? "grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "content-center")}>
       {champion || view.third ? <div className="flex min-h-[118px] flex-col items-center justify-end gap-1.5 pb-4 text-center">{champion ? <Champion who={champion} s={s} label={lang === "en" ? "Champion" : "Ganó el torneo"} /> : null}</div> : null}
       <div className="relative">
-        {inbound ? <Stub s={s} on={before(view, view.rounds.length - 1, 0).every((x) => x.state === "fin")} /> : null}
+        {inbound ? <Stub s={s} on={ready(view, view.rounds.length - 1, m)} /> : null}
         <Match {...props} m={m} />
       </div>
       {champion || view.third ? <div className="flex flex-col pt-4">{view.third ? <Match {...props} m={view.third} /> : null}</div> : null}
@@ -193,7 +215,7 @@ function Rounds(props: BracketProps) {
   const champion = championOf(view);
   if (!view.rounds[round]) return null;
   const real = view.rounds[round].matches.filter((m) => m.state !== "pase");
-  const byes = view.rounds[round].matches.filter((m) => m.state === "pase").flatMap((m) => m.slots.flatMap((x) => (x.who === null ? [] : [view.players[x.who]])));
+  const byes = view.rounds[round].matches.flatMap((m) => (m.state === "pase" ? [m.slots[0].who === null ? (m.slots[0].from?.[lang] ?? "") : `@${view.players[m.slots[0].who].name}`] : []));
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {champion ? (
@@ -216,8 +238,8 @@ function Rounds(props: BracketProps) {
       </div>
       {byes.length ? (
         <p className={cn("text-[13px]", s.subtle)}>
-          {tx("Pasan directo: ", "Through to the next round: ")}
-          {byes.map((p) => `@${p.name}`).join(", ")}
+          {byes.length === 1 ? tx("Son impares, pasa directo: ", "Odd number, goes straight through: ") : tx("Pasan directo: ", "Through to the next round: ")}
+          {byes.join(", ")}
         </p>
       ) : null}
     </div>

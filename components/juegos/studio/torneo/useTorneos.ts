@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText } from "@/components/juegos/studio/shared";
 import type { TorneoBoard, TorneoOpen } from "@/lib/chests/torneo";
-import type { TorneoConfig } from "@/lib/chests/torneo/bracket";
+import { remake, withoutPeople, type TorneoConfig } from "@/lib/chests/torneo/bracket";
 
 type Body = Record<string, unknown>;
 const BUSY_MS = 2000;
@@ -25,6 +25,8 @@ export function useTorneos() {
   const wanted = useRef<number | null>(null);
   const turn = useRef(0);
   const line = useRef<Promise<unknown>>(Promise.resolve());
+  /** Cuántos cambios faltan de guardarse: solo el último dice cómo quedó, para que lo que se acaba de quitar no regrese un momento. */
+  const left = useRef(0);
 
   const load = useCallback(async () => {
     const mine = turn.current;
@@ -53,13 +55,14 @@ export function useTorneos() {
   /** true = quedó. */
   const act = useCallback((op: string, body: Body = {}) => {
     turn.current += 1;
+    left.current += 1;
     setPending((n) => n + 1);
     const run = line.current.then(async () => {
       try {
         const next = await api("", { op, id: wanted.current, ...body });
         turn.current += 1;
         wanted.current = next.open?.id ?? null;
-        setBoard(next);
+        if (left.current === 1) setBoard(next);
         setError(null);
         return true;
       } catch (e) {
@@ -68,6 +71,7 @@ export function useTorneos() {
         void load();
         return false;
       } finally {
+        left.current -= 1;
         setPending((n) => n - 1);
       }
     });
@@ -88,6 +92,14 @@ export function useTorneos() {
     },
     [act],
   );
+  /** Sacar gente: la llave se ve rehecha desde que se toca, también si se toca a varias seguidas. */
+  const drop = useCallback(
+    (ids: number[]) => {
+      setBoard((now) => (now?.open ? { ...now, open: remake(withoutPeople(now.open, ids), (n) => Math.floor(Math.random() * n)) } : now));
+      return act("drop", { customerIds: ids });
+    },
+    [act],
+  );
   const view = useCallback(
     (id: number | null) => {
       turn.current += 1;
@@ -96,7 +108,7 @@ export function useTorneos() {
     },
     [load],
   );
-  return { board, error, setError, busy: pending > 0, act, set, view };
+  return { board, error, setError, busy: pending > 0, act, set, drop, view };
 }
 export type TorneosState = ReturnType<typeof useTorneos>;
 export type { TorneoOpen };

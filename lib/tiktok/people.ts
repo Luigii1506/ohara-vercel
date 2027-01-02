@@ -7,6 +7,7 @@
  */
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { ensureCustomers } from "@/lib/customers";
 import { TIKTOK } from "./liveLog";
 
 /** Identidad de Clientes de un userId de TikTok. */
@@ -17,12 +18,46 @@ export function tiktokUserIdsOf(identities: { key: string }[]): string[] {
   return identities.filter((i) => i.key.startsWith("tt:")).map((i) => i.key.slice(3));
 }
 
+/** Un regalo guardado (`kind: "gift"`): cuántos mandó de una vez y cuántas monedas de TikTok suman. */
+export function readGift(payload: unknown): { gift: string; count: number; coins: number } {
+  const gift = (payload ?? {}) as { giftName?: string | null; diamondCount?: number; repeatCount?: number };
+  const count = Math.max(1, Math.round(Number(gift.repeatCount) || 1));
+  return { gift: gift.giftName || "Regalo", count, coins: Math.max(0, Math.round(Number(gift.diamondCount) || 0)) * count };
+}
+
+// Por instancia: a quién ya se guardó y cómo se llama (no dos consultas por comentario).
+const registered = new Map<string, string>();
+
+/**
+ * Quien comenta o regala en TikTok ya es cliente en ese momento, con su @ de hoy (igual que Palmstreet; antes su ficha nacía hasta abrir
+ * Clientes). El nombre que puso el dueño a mano se queda.
+ */
+export async function registerTikTokPerson(seen: { userId: unknown; username: string; avatarUrl?: string | null; streamer?: string | null }): Promise<void> {
+  const userId = seen.userId == null ? "" : String(seen.userId).trim();
+  const name = seen.username.trim().replace(/^@+/, "").slice(0, 120);
+  if (!userId || userId === "0" || !name || name.toLowerCase() === seen.streamer?.trim().replace(/^@+/, "").toLowerCase()) return;
+  if (registered.get(userId) === name) return;
+  const key = tiktokIdentityKey(userId);
+  const known = await prisma.customerIdentity.findUnique({ where: { key }, select: { label: true, customerId: true } });
+  if (!known) await ensureCustomers([{ key, label: name, avatarUrl: seen.avatarUrl || null }]);
+  else if (known.label !== name) {
+    await prisma.$transaction([
+      prisma.customerIdentity.update({ where: { key }, data: { label: name } }),
+      prisma.customer.updateMany({ where: { id: known.customerId, name: known.label }, data: { name } }),
+    ]);
+  }
+  if (registered.size > 5000) registered.clear();
+  registered.set(userId, name);
+}
+
 export type TikTokPerson = {
   userId: string;
   username: string;
   avatarUrl: string | null;
   messages: number;
   gifts: number;
+  /** Monedas de TikTok de todos sus regalos. */
+  coins: number;
   lives: number;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -34,6 +69,7 @@ type PersonRow = {
   avatarUrl: string | null;
   messages: bigint;
   gifts: bigint;
+  coins: bigint;
   lives: bigint;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -50,7 +86,8 @@ export async function tiktokPeople(userIds?: string[]): Promise<TikTokPerson[]> 
       (array_agg(username ORDER BY id DESC) FILTER (WHERE username IS NOT NULL))[1] AS username,
       (array_agg("avatarUrl" ORDER BY id DESC) FILTER (WHERE "avatarUrl" IS NOT NULL))[1] AS "avatarUrl",
       COUNT(*) FILTER (WHERE kind = 'chat') AS messages,
-      COUNT(*) FILTER (WHERE kind = 'gift') AS gifts,
+      COALESCE(SUM(GREATEST(1, COALESCE((payload->>'repeatCount')::numeric, 1))) FILTER (WHERE kind = 'gift'), 0)::bigint AS gifts,
+      COALESCE(SUM(COALESCE((payload->>'diamondCount')::numeric, 0) * GREATEST(1, COALESCE((payload->>'repeatCount')::numeric, 1))) FILTER (WHERE kind = 'gift'), 0)::bigint AS coins,
       COUNT(DISTINCT "liveId") AS lives,
       MIN("createdAt") AS "firstSeenAt",
       MAX("createdAt") AS "lastSeenAt"
@@ -64,6 +101,7 @@ export async function tiktokPeople(userIds?: string[]): Promise<TikTokPerson[]> 
     avatarUrl: row.avatarUrl,
     messages: Number(row.messages),
     gifts: Number(row.gifts),
+    coins: Number(row.coins),
     lives: Number(row.lives),
     firstSeenAt: row.firstSeenAt,
     lastSeenAt: row.lastSeenAt,

@@ -9,6 +9,9 @@
  *  - "no": el chat de ellos, con un botón «Chat Ohara» para regresar.
  * Si Palmstreet cambia su página y no aparece ese lugar, sale flotando.
  *
+ * Pestaña «Eventos» (0.17.0; dueño 2027-01-01): compras, giveaways ganados (los de Palmstreet y el nuestro de fichas), propinas y
+ * suscriptores nuevos de Palmstreet y regalos de TikTok, con su hora. Si llega uno mientras ves el chat, la pestaña lo cuenta.
+ *
  * Solo lee: los comentarios los da Ohara (GET /api/live/stream/chat, por background.js, que tiene la llave). Pregunta cada 1.5 s y
  * al momento en que Ohara guarda algo nuevo de Palmstreet (`chat_ready`). Todo va en un shadow DOM: sus estilos no nos tocan.
  */
@@ -60,7 +63,9 @@
     :host{all:initial}
     *{box-sizing:border-box}
     [hidden]{display:none!important}
-    .caja{display:flex;flex-direction:column;min-height:0;background:#15171c;color:#f4f5f7;font:500 14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+    .ic{display:none}
+    @container (max-width:450px){.ic{display:block}.w,.barra:has(.n:not([hidden])) .px{display:none}.barra{gap:4px;padding:7px 6px}.barra button{min-width:26px;padding:0 5px}}
+    .caja{container-type:inline-size;display:flex;flex-direction:column;min-height:0;background:#15171c;color:#f4f5f7;font:500 14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
     .pagina{position:absolute;inset:0;z-index:5}
     .flota{position:fixed;z-index:2147483000;border:1px solid #3a3f4a;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
     .barra{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 8px;border-bottom:1px solid #2b2f38;background:#1b1e25;flex:none}
@@ -78,16 +83,21 @@
     .marco{position:relative;flex:1;min-height:0}
     .lista{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;display:flex;flex-direction:column;font-size:var(--letra);line-height:1.32;scrollbar-color:#4a505d transparent;scrollbar-width:thin}
     .lista>:first-child{margin-top:auto}
-    .r{display:flex;gap:.5em;padding:.24em 0;overflow-wrap:anywhere}
-    .foto{position:relative;flex:none;width:1.75em;height:1.75em;margin-top:.04em}
+    .r{padding:.32em 0;overflow-wrap:anywhere}
+    .q{display:flex;align-items:center;gap:.5em;margin-bottom:.12em}
+    .foto{position:relative;flex:none;width:1.5em;height:1.5em}
     .foto img,.foto b{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#3a3f4a;color:#fff;font-size:.8em}
     .foto b{font-size:inherit}.foto b span{font-size:.8em;font-weight:700}
     .de{position:absolute;right:-.28em;bottom:-.22em;width:.98em;height:.98em;padding:.14em;border-radius:50%;background:#15171c;display:grid;place-items:center}
     .de svg{width:100%;height:100%}
-    .t{min-width:0}
-    .u{font-weight:700;margin-right:.35em}
+    .u{min-width:0;font-weight:700}
     .palmstreet .u,.palmstreet .de{color:#c3e84f}.tiktok .u{color:#5fe3ea}.tiktok .de{color:#fff}
-    .vip{display:inline-block;margin-right:.35em;padding:.1em .38em;border-radius:.3em;background:#e9b83f;color:#15171c;font-size:.68em;font-weight:800;vertical-align:.14em}
+    .vip{flex:none;padding:.1em .38em;border-radius:.3em;background:#e9b83f;color:#15171c;font-size:.68em;font-weight:800}
+    .n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-variant-numeric:tabular-nums}
+    .ev{margin:.2em 0;padding:.5em .6em;border-radius:.5em;background:#1f232b;border-left:.22em solid var(--tono)}
+    .ev .que{display:block;color:var(--tono);font-weight:700}.ev .mas{color:#aab0bd;font-weight:500}
+    .ev time{flex:none;margin-left:auto;color:#aab0bd;font-size:max(.72em,11px);line-height:1.9;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .compra{--tono:#7cc4ff}.giveaway{--tono:#ff8f8f}.propina{--tono:#7ee08a}.suscriptor{--tono:#f4cc62}.regalo{--tono:#ff9d5c}
     .aviso{margin:auto;padding:16px;text-align:center;color:#aab0bd;font-size:15px;line-height:1.45;text-wrap:balance}
     .franja{flex:none;padding:6px 12px;background:#5b3410;color:#ffe2b8;font-size:13px}
     .nuevos{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);height:32px;padding:0 14px;border-radius:16px;background:#e9b83f;color:#15171c;box-shadow:0 4px 14px rgba(0,0,0,.5)}.nuevos:hover{background:#f4cc62;color:#15171c}
@@ -107,16 +117,26 @@
     b.setAttribute("aria-label", title);
     return b;
   };
+  const globo = el("span", { className: "n", hidden: true }); // eventos que llegaron mientras veías el chat
   const filters = [
     ["todos", "Ver las dos", ["Todos"]],
     ["palmstreet", "Solo Palmstreet", [icon("palmstreet")]],
     ["tiktok", "Solo TikTok", [icon("tiktok")]],
+    ["eventos", "Compras, giveaways ganados, propinas, suscriptores nuevos y regalos de TikTok", ["Eventos", globo]],
   ].map(([key, title, kids]) => [key, button(title, kids, () => set({ ver: key }))]);
   const menos = button("Letra más chica", ["A−"], () => size(-2));
   const mas = button("Letra más grande", ["A+"], () => size(2));
   const px = el("span", { className: "px", title: "Tamaño de la letra" });
-  const mover = button("", [], () => set({ donde: cfg.donde === "flota" ? "pagina" : "flota" }), "suelto");
-  const cerrar = button("Ver el chat original de Palmstreet", ["Original"], () => set({ donde: "no" }), "suelto");
+  // En la columna angosta los botones van solo con su ícono, para que la barra quede en un renglón.
+  const palabra = (text) => el("span", { className: "w", textContent: text });
+  const dibujo = (...path) => {
+    const s = svg(path, true);
+    s.setAttribute("class", "ic");
+    return s;
+  };
+  const moverText = palabra("");
+  const mover = button("", [dibujo("M14 4h6v6", "M20 4l-9 9", "M10 5H5v14h14v-5"), moverText], () => set({ donde: cfg.donde === "flota" ? "pagina" : "flota" }), "suelto");
+  const cerrar = button("Ver el chat original de Palmstreet", [dibujo("M18 6 6 18", "M6 6l12 12"), palabra("Original")], () => set({ donde: "no" }), "suelto");
   const barra = el("div", { className: "barra" }, el("div", { className: "grupo" }, ...filters.map(([, b]) => b)), el("div", { className: "grupo" }, menos, px, mas), el("span", { className: "hueco" }), mover, cerrar);
   const franja = el("div", { className: "franja", hidden: true });
   const lista = el("div", { className: "lista" });
@@ -129,14 +149,32 @@
 
   // ── La lista ──────────────────────────────────────────────────────────────
   let liveId = null;
-  let items = []; // en orden de llegada
+  let items = []; // comentarios, en orden de llegada
+  let events = []; // compras, giveaways, propinas… (traen `ev`)
+  let missed = 0;
   let ids = new Set();
   let atBottom = true;
   let unseen = 0;
   let loaded = false;
   let problem = "";
 
-  const wanted = (item) => cfg.ver === "todos" || item.p === cfg.ver;
+  const wanted = (item) => (item.ev ? cfg.ver === "eventos" : cfg.ver === "todos" || item.p === cfg.ver);
+  const inView = () => (cfg.ver === "eventos" ? events : items).filter(wanted);
+  const count = (n) => {
+    missed = n;
+    globo.textContent = n > 99 ? "99+" : String(n);
+    globo.hidden = !n;
+  };
+  const hour = (at) => new Date(at).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+  const num = (n) => Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2, minimumFractionDigits: n % 1 ? 2 : 0 });
+  /** [lo que hizo, lo demás] */
+  function what(item) {
+    if (item.ev === "propina") return [`Propina de $${num(item.amount)}`, ""];
+    if (item.ev === "compra") return [item.total ? `Compra de $${num(item.total)}` : "Compra", `${item.quantity > 1 ? `${num(item.quantity)}× ` : ""}${item.product}${item.first ? " · Primera compra" : ""}`];
+    if (item.ev === "giveaway") return ["Ganó un giveaway", item.product ?? "Ficha de juego · sorteo de Ohara"];
+    if (item.ev === "suscriptor") return ["Nuevo suscriptor", item.plan ?? ""];
+    return [`Regalo: ${item.gift}${item.count > 1 ? ` ×${num(item.count)}` : ""}`, item.coins ? `${num(item.coins)} ${item.coins === 1 ? "moneda" : "monedas"}` : ""];
+  }
   const initial = (user) => el("b", {}, el("span", { textContent: (user[0] || "?").toUpperCase() }));
   function row(item) {
     const face = el("span", { className: "foto" });
@@ -146,11 +184,19 @@
       face.append(img);
     } else face.append(initial(item.user));
     face.append(el("span", { className: "de", title: item.p === "tiktok" ? "TikTok" : "Palmstreet" }, icon(item.p)));
-    const text = el("span", { className: "t" }, el("span", { className: "u", textContent: `@${item.user}` }));
-    if (item.vip) text.append(el("span", { className: "vip", textContent: "VIP" }));
+    // Arriba la foto y quién; abajo lo que dijo, desde la orilla (dueño 2027-01-01: «por debajo, no de lado»).
+    const who = el("div", { className: "q" }, face, el("span", { className: "u", textContent: `@${item.user}` }));
+    const text = el("div", { className: "t" });
+    if (item.vip) who.append(el("span", { className: "vip", textContent: "VIP" }));
+    if (item.ev) {
+      const [main, more] = what(item);
+      text.append(el("span", { className: "que", textContent: main }));
+      if (more) text.append(el("span", { className: "mas", textContent: more }));
+      who.append(el("time", { textContent: hour(item.at) }));
+      return el("div", { className: `r ev ${item.p} ${item.ev}` }, who, text);
+    }
     text.append(document.createTextNode(item.text)); // siempre como texto: nunca HTML de un comentario
-    const r = el("div", { className: `r ${item.p}`, title: new Date(item.at).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" }) }, face, text);
-    return r;
+    return el("div", { className: `r ${item.p}`, title: hour(item.at) }, who, text);
   }
   function bottom() {
     lista.scrollTop = lista.scrollHeight;
@@ -174,24 +220,27 @@
   new ResizeObserver(() => atBottom && bottom()).observe(lista);
 
   function paint() {
-    const shown = items.filter(wanted);
-    const empty = problem && !items.length ? problem : !loaded ? "Cargando comentarios…" : cfg.ver === "tiktok" ? "Todavía no hay comentarios de TikTok en este live." : "Todavía no hay comentarios en este live.";
+    if (cfg.ver === "eventos") count(0);
+    const shown = inView();
+    const empty = problem && !items.length && !events.length ? problem : !loaded ? "Cargando…" : cfg.ver === "eventos" ? "Todavía no hay eventos en este live. Aquí salen las compras, los giveaways ganados, las propinas, los suscriptores nuevos y los regalos de TikTok." : cfg.ver === "tiktok" ? "Todavía no hay comentarios de TikTok en este live." : "Todavía no hay comentarios en este live.";
     lista.replaceChildren(...(shown.length ? shown.map(row) : [el("div", { className: "aviso", textContent: empty })]));
     bottom();
   }
-  function add(list) {
+  function add(list, first) {
     const fresh = list.filter((item) => item && Number.isSafeInteger(item.id) && !ids.has(item.id));
     if (!fresh.length) return;
     for (const item of fresh) {
       ids.add(item.id);
-      items.push(item);
+      (item.ev ? events : items).push(item);
     }
+    if (!first && cfg.ver !== "eventos") count(missed + fresh.filter((item) => item.ev).length);
     const before = lista.scrollHeight;
-    if (items.length > MAX_ROWS) {
-      const gone = items.splice(0, items.length - MAX_ROWS).filter(wanted).length;
+    const old = [items, events].flatMap((all) => all.splice(0, Math.max(0, all.length - MAX_ROWS)));
+    if (old.length) {
+      const gone = old.filter(wanted).length;
       for (let i = 0; i < gone; i += 1) lista.firstElementChild?.remove();
       if (!atBottom) lista.scrollTop -= before - lista.scrollHeight; // leyendo arriba: no se mueve lo que lees
-      ids = new Set(items.map((item) => item.id));
+      ids = new Set([...[...items, ...events].map((item) => item.id), ...[...ids].filter((id) => id < 0)]); // los negativos (nuestro giveaway) Ohara los repite
     }
     const shown = fresh.filter(wanted);
     if (!shown.length) return;
@@ -226,7 +275,7 @@
     nextAt = Date.now() + POLL_MS;
     const of = liveId;
     // Se pide un poquito de atrás: dos comentarios a la vez pueden guardarse en desorden (los repetidos se quitan aquí).
-    const last = items.length ? Math.max(...items.slice(-50).map((item) => item.id)) : 0;
+    const last = Math.max(0, ...[...items.slice(-50), ...events.slice(-50)].map((item) => item.id));
     const res = await ask({ type: "chat_read", liveId: of, after: Math.max(0, last - 30) });
     asking = false;
     if (of !== liveId) return pull();
@@ -235,12 +284,12 @@
       loaded = true;
       problem = "";
       franja.hidden = true;
-      add(res.json.items);
-      if (first && !items.filter(wanted).length) paint();
+      add([...res.json.items, ...(Array.isArray(res.json.events) ? res.json.events : [])], first);
+      if (first && !inView().length) paint();
     } else {
       problem = res?.off ? "Falta la URL o la llave de Ohara: ábrelas en el ícono del plugin." : res?.status === 401 ? "La llave del plugin no es la correcta. Revísala en el ícono del plugin." : "Ohara no contesta. Sigo intentando…";
       nextAt = Date.now() + 6000;
-      if (items.length) {
+      if (items.length || events.length) {
         franja.textContent = problem;
         franja.hidden = false;
       } else paint();
@@ -287,8 +336,8 @@
     } else caja.removeAttribute("style");
     caja.style.setProperty("--letra", `${cfg.letra}px`);
     const label = mode === "flota" ? ["Ponerlo en el lugar del chat de Palmstreet", "Fijar"] : ["Sacarlo a una ventana que puedes mover", "Flotar"];
-    if (mover.textContent !== label[1]) {
-      mover.textContent = label[1];
+    if (moverText.textContent !== label[1]) {
+      moverText.textContent = label[1];
       mover.title = label[0];
       mover.setAttribute("aria-label", label[0]);
     }
@@ -353,6 +402,8 @@
       since = Date.now();
       found = false;
       items = [];
+      events = [];
+      count(0);
       ids = new Set();
       loaded = false;
       problem = "";
@@ -367,7 +418,7 @@
   chrome.storage.local.get(KEY, (got) => {
     const old = got?.[KEY] ?? {};
     if (["pagina", "flota", "no"].includes(old.donde)) cfg.donde = old.donde;
-    if (["todos", "palmstreet", "tiktok"].includes(old.ver)) cfg.ver = old.ver;
+    if (filters.some(([key]) => key === old.ver)) cfg.ver = old.ver;
     if (Number.isFinite(old.letra)) cfg.letra = clamp(Math.round(old.letra), MIN_PX, MAX_PX);
     for (const k of ["x", "y", "w", "h"]) if (Number.isFinite(old[k])) cfg[k] = old[k];
     timer = setInterval(tick, 400);

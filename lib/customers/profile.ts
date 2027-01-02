@@ -11,6 +11,7 @@ import { platformBuyerKeys, platformHistoryOf } from "@/lib/palmstreet/orderExpo
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { customerFacts, notSameKeys, type WebAccount } from "./facts";
 import { handTypedOnly } from "./handTyped";
+import { supportOf, tipTotals, type SupportTotals } from "./support";
 import { areNotSame, cluesBetween, NO_FACTS, weightOf, type Clue, type CustomerFacts } from "./matching";
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
 import { TIKTOK } from "@/lib/tiktok/liveLog";
@@ -79,6 +80,8 @@ export type CustomerListItem = {
   avatarUrl: string | null;
   identities: { key: string; label: string; kind: IdentityKind }[];
   stats: CustomerStats;
+  /** Propinas de Palmstreet y regalos de TikTok (lib/customers/support.ts). */
+  support: SupportTotals;
   /** Ha comprado algo: en Ohara o en el historial de Palmstreet (lo de antes del 5 dic). */
   bought: boolean;
   vip: boolean;
@@ -128,6 +131,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
   const customers = everyone.filter((c) => !typed.has(c.id));
   const [{ facts }, notSame] = await Promise.all([customerFacts(customers), notSameKeys()]);
   const viewerBy = new Map(viewers.map((v) => [v.viewerKey, v]));
+  const support: SupportTotals = { tips: 0, tipsMxn: 0, gifts: 0, coins: 0 };
   const emptyStats: CustomerStats = { salesCount: 0, totalMxn: 0, toPack: 0, toShip: 0, lastSaleAt: null };
   return {
     notSame,
@@ -150,6 +154,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
         avatarUrl,
         identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
         stats: emptyStats,
+        support,
         bought: false,
         vip: false,
         hasAddress: false,
@@ -174,7 +179,7 @@ export async function searchCustomersList(): Promise<{ customers: CustomerListIt
  * en Clientes), así que una persona que solo platica también tiene ficha.
  */
 export async function listCustomers(): Promise<{ customers: CustomerListItem[]; vips: CustomerVip[]; web: WebAccount[]; notSame: string[] }> {
-  const [{ sales }, vips, addresses, viewers, tiktok, historyKeys] = await Promise.all([
+  const [{ sales }, vips, addresses, viewers, tiktok, historyKeys, tips] = await Promise.all([
     loadSales(null, { includeShipping: false }),
     listVips(),
     prisma.shippingAddress.findMany({ where: { platform: PALMSTREET }, select: { buyerKey: true } }),
@@ -195,6 +200,7 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
     }),
     tiktokPeople(),
     platformBuyerKeys(),
+    tipTotals(),
   ]);
   await ensureCustomers([
     ...viewers.map((row) => ({ key: `ps:${row.viewerKey}`, label: row.username, avatarUrl: row.avatarUrl })),
@@ -274,6 +280,12 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
         avatarUrl: customer.avatarUrl ?? seenAt.find((row) => row.avatarUrl)?.avatarUrl ?? null,
         identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
         stats,
+        support: {
+          tips: ps.userIds.reduce((sum, id) => sum + (tips.get(id)?.tips ?? 0), 0),
+          tipsMxn: ps.userIds.reduce((sum, id) => sum + (tips.get(id)?.tipsMxn ?? 0), 0),
+          gifts: onTiktok.reduce((sum, row) => sum + row.gifts, 0),
+          coins: onTiktok.reduce((sum, row) => sum + row.coins, 0),
+        },
         bought: stats.salesCount > 0 || ps.viewerKeys.some((key) => historyKeys.has(key)),
         vip: isVip,
         hasAddress: ps.viewerKeys.some((key) => withAddress.has(key)),
@@ -422,6 +434,8 @@ export async function customerProfile(id: number) {
   const berries = await berryStatement(customer.id, new Date(), 6).catch(() => null);
   // Lo que debe (lib/debts): solo para ver; precio y pagada van en Studio → Pedidos → Deudas.
   const debts = await debtsOfCustomer(customer.id);
+  // Propinas y regalos en los lives, de todas sus cuentas.
+  const support = await supportOf(ps.userIds, tiktokIds);
   // Historial completo de Palmstreet (export de órdenes): desde antes de que Ohara leyera el live.
   const platformHistory = await platformHistoryOf(ps);
   const liveIdsOf = (platform: string) =>
@@ -461,6 +475,7 @@ export async function customerProfile(id: number) {
     createdAt: customer.createdAt.toISOString(),
     berries: berries ? { balance: berries.balance, pending: berries.pending, earned: berries.earned, moves: berries.moves } : null,
     debts,
+    support,
     birthday:
       customer.birthMonth && customer.birthDay
         ? {

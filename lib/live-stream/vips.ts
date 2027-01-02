@@ -227,7 +227,7 @@ export async function recordVipSubscription(sub: VipSubscription) {
 // ─── Propinas ─────────────────────────────────────────────────────────────
 
 /** Tope de propina que se anuncia (por si alguien manda un monto absurdo). */
-const TIP_MAX = 100_000;
+export const TIP_MAX = 100_000;
 
 export type LiveTip = { userId: string | null; username: string; avatarUrl: string | null; amount: number };
 

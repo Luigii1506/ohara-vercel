@@ -838,6 +838,16 @@ export const PIEZAS = [
     id: "tesoro_cara", ranura: "cara", es: "Sonrisa de dueño del casino", en: "Casino owner's smirk", tipo: "dibujo",
     dibuja(g, on) { const path = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; g.lineCap = g.lineJoin = "round"; for (const s of [-1, 1]) path([[s * 0.17, 0.33], [s * 0.38, 0.45], [s * 0.66, 0.44]], "#3f8a5c", 13); },
   },
+  // El Nervioso de Hawkins
+  { id: "pelo_hawkins", ranura: "pelo", es: "Pelo rubio larguísimo", en: "Very long blond hair", tipo: "codigo", partes: [{ id: "hawkins_pelo", hueso: "head" }, { id: "hawkins_melena", hueso: "chest" }] },
+  { id: "hawkins_paja", ranura: "cuello", es: "Hombros de paja y cruz", en: "Straw shoulders and cross", tipo: "codigo", hueso: "chest" },
+  P("hawkins_camisa", "torso", "Camisa oscura", "Dark shirt", { malla: "buggy_camisa", tono: "#4a4360", aros: "#4a4360" }),
+  P("hawkins_abrigo", "abrigo", "Abrigo claro", "Pale coat", { malla: "garp_capa", tono: "#f7f1e2" }),
+  P("hawkins_pantalon", "piernas", "Pantalón oscuro", "Dark pants", { malla: "garp_pantalon", tono: "#5a5070" }),
+  {
+    id: "hawkins_cara", ranura: "cara", es: "Marcas de Hawkins", en: "Hawkins's marks", tipo: "dibujo",
+    dibuja(g, on) { for (const s of [-1, 1]) for (const [x, y, h] of [[0.2, 0.29, 0.12], [0.36, 0.33, 0.13], [0.52, 0.3, 0.12]]) { g.beginPath(); for (const p of [[s * (x - 0.06), y], [s * (x + 0.06), y], [s * (x + 0.01), y + h]]) g.lineTo(...on(...p)); g.closePath(); g.fillStyle = "#3b3550"; g.fill(); } },
+  },
   { id: "gala_sombrero", ranura: "cabeza", es: "Sombrero blanco de gala", en: "White gala hat", tipo: "codigo", hueso: "head" },
   { id: "gala_mono", ranura: "cuello", es: "Moño de gala", en: "Gala bow tie", tipo: "codigo", hueso: "chest" },
   P("gala_camisa", "torso", "Camisa de gala", "Gala shirt", { malla: "buggy_camisa", tono: "jugador", aros: "jugador" }),
@@ -949,6 +959,7 @@ export const TRAJES = {
   tontatta: { es: "Enanito Tontatta", en: "Tontatta dwarf", ropa: ["tonta_pelo", "tonta_gorro", "tonta_nariz", "buggy_camisa", "luffy_chaleco", "tonta_cola", "garp_cinturon", "luffy_short", "zapatos_cafes"] },
   // Póker en el Gran Tesoro: el dueño del casino, y quienes se sientan a la mesa.
   tesoro: { es: "Gild Tesoro", en: "Gild Tesoro", ropa: ["pelo_tesoro", "tesoro_cara", "tesoro_aretes", "tesoro_camisa", "tesoro_saco", "tesoro_solapa", "tesoro_botones", "tesoro_pantalon", "gala_zapatos"] },
+  hawkins: { es: "Basil Hawkins", en: "Basil Hawkins", ropa: ["pelo_hawkins", "hawkins_cara", "hawkins_camisa", "hawkins_abrigo", "hawkins_paja", "hawkins_pantalon", "botas_negras"] },
   gala: { es: "Traje blanco de gala", en: "White gala suit", ropa: ["pelo_pintor", "gala_sombrero", "gala_camisa", "gala_saco", "gala_mono", "gala_pantalon", "gala_zapatos"] },
   // Las puertas de Enies Lobby: quien se esconde atrás de las puertas, quienes las rompen y los dos gigantes de la reja.
   blueno: { es: "Blueno", en: "Blueno", ropa: ["pelo_blueno", "blueno_cara", "garp_traje", "lucci_saco", "lucci_corbata", "blueno_guantes", "garp_cinturon", "lucci_pantalon", "botas_negras"] },

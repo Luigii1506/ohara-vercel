@@ -74,8 +74,8 @@ const cambia = (texto, que, por) => { if (!texto.includes(que)) throw new Error(
 let total = 0;
 for (const j of juegos) {
   const js = entrada(j), [salida] = Object.entries(salidas).find(([, o]) => o.entryPoint && resolve(RAIZ, o.entryPoint) === js), todo = [...cadena(salida)], usa = new Set(todo.flatMap(fuentes)), fuente = readFileSync(js, "utf8");
-  // Sus modelos e imágenes (menos la portada, que es de la web).
-  const propios = Object.fromEntries(readdirSync(join(DE, j)).filter((f) => /\.(glb|webp|png)$/.test(f) && !f.startsWith("portada")).map((f) => [f, pon(join(DE, j, f))]));
+  // Sus modelos, imágenes y canciones (menos la portada, que es de la web).
+  const propios = Object.fromEntries(readdirSync(join(DE, j)).filter((f) => /\.(glb|webp|png|mp3)$/.test(f) && !f.startsWith("portada")).map((f) => [f, pon(join(DE, j, f))]));
   const avatar = usa.has(join(MOTOR, "avatar.js")) ? AVATARES[/\bAVATAR\b/.test(fuente) ? 0 : 1][1] : null;
   const pide = [
     ...todo.map((r) => `<link rel="modulepreload" href="${URL_A}${basename(r)}">`),

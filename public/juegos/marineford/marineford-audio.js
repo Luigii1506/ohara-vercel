@@ -1,8 +1,8 @@
-// «La batalla de Marineford»: una marcha de guerra en re menor con tambores y metales, que se apura cuando a alguien le queda una vida. Todo con código.
-import { crearSonido } from "../motor/sonido.js";
+// «La batalla de Marineford»: la canción que escogió el dueño (musica.mp3, 2027-01-02), que se apura cuando a alguien le queda una vida; los efectos, con código.
+import { crearCancion, crearSonido } from "../motor/sonido.js";
 const s = crearSonido(), { hz, nota, soplo } = s;
 export const abrir = s.abrir, callar = s.callar, volumen = s.volumen;
-// Tonada propia (8 corcheas por compás, 16 compases)
+// Mientras baja la canción, o si no se pudo: tonada propia, una marcha en re menor (8 corcheas por compás, 16 compases)
 const CANTO = [
   [74, 0, 74, 74, 77, 0, 74, 0], [81, 0, 79, 77, 76, 0, 72, 0], [74, 0, 74, 74, 77, 0, 81, 0], [84, 0, 82, 81, 79, 0, 76, 0],
   [82, 0, 82, 81, 79, 0, 77, 0], [81, 0, 79, 77, 74, 0, 0, 0], [76, 0, 77, 79, 76, 0, 73, 0], [74, 0, 0, 69, 74, 0, 0, 0],
@@ -10,10 +10,13 @@ const CANTO = [
   [74, 77, 81, 0, 86, 0, 81, 0], [82, 81, 79, 0, 84, 0, 79, 0], [81, 79, 77, 76, 77, 79, 81, 85], [86, 0, 81, 0, 86, 0, 0, 0],
 ];
 const BAJO = [38, 36, 38, 36, 34, 38, 33, 38, 38, 36, 34, 33, 38, 36, 33, 38], ACORDE = { 38: [62, 65, 69], 36: [60, 64, 67], 34: [58, 62, 65], 33: [57, 61, 64] };
-let beat = 0, modo = "calma";
+const cancion = crearCancion("musica.mp3", { de: 42.01, fin: 95.664 });
+let beat = 0, modo = "calma", primera = 0;
 /** "calma" (esperando, escogiendo, podio) | "juego" | "casi" (a alguien le queda una vida) | "nada". */
 export const ponte = (m) => (modo = m);
 s.melodia((at) => {
+  // Pelea = empieza desde el principio. Los primeros segundos se espera a que baje, para no cambiar de tonada a media entrada.
+  primera ||= at; if (cancion(at, s.musica, { on: modo !== "nada", fuerza: modo === "calma" ? 0.7 : 1, vel: modo === "casi" ? 1.06 : 1, desde: modo === "calma" ? 0 : 1 }) || at - primera < 5) return 0.25;
   if (modo === "nada") return 0.1; const m = s.musica, i = beat++, c = Math.floor(i / 8) % 16, p = i % 8, calma = modo === "calma", casi = modo === "casi", d = casi ? 0.158 : calma ? 0.23 : 0.182, b = BAJO[c], n = CANTO[c][p];
   if (!calma || p % 4 === 0) { const f = hz(b + (p % 4 === 3 ? 12 : 0)); nota(f, at, d * 0.95, 0.15, "sawtooth", m); nota(f, at, d * 1.1, 0.24, "triangle", m); }
   if (p === 0 || p === 3 || p === 6) ACORDE[b].forEach((x) => { nota(hz(x), at, d * (calma ? 2.6 : 1.3), 0.03, "sawtooth", m); nota(hz(x + 12), at, d, 0.012, "square", m); });

@@ -17,6 +17,7 @@ import { rankOut, studioMatches, studioRanking } from "@/lib/chests/rankingServe
 import { sacrificeBoard } from "@/lib/chests/sacrifices";
 import { pullsBoard, reactionsBoard, tapsBoard } from "@/lib/chests/tapsBoard";
 import { cancelTable, freeSeat, nameSeat, newSeatLink, pauseTable, startTable, testTable } from "@/lib/chests/tables";
+import { tickTorneos } from "@/lib/chests/torneo";
 
 /**
  * Studio → Juegos y la Sala de En vivo (solo ADMIN, lo cuida middleware.ts).
@@ -78,6 +79,7 @@ export async function GET(request: NextRequest) {
     if (params.has("links")) return json({ links: await gameLinks() });
     if (params.has("setup")) return json({ settings: await getChestSettings(), onAir: await chestsOnAir() });
     if (params.has("game")) return json(await chestBoard(params.get("live"), params.get("game")));
+    await tickTorneos(); // por si la sala de una partida de torneo no alcanzó a avisar
     return json({ sala: await salaBoard() });
   } catch (error) {
     return fail(error);

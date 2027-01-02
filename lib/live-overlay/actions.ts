@@ -92,6 +92,7 @@ import {
 } from "@/lib/live-overlay/rouletteServer";
 import { setNotice } from "@/lib/chests/notice";
 import { showResults } from "@/lib/chests/results";
+import { showBracket } from "@/lib/chests/torneo";
 import { showGiveaway } from "@/lib/giveaway";
 import { showSala } from "@/lib/chests/sala";
 import { setChestsOnAir } from "@/lib/chests/obs";
@@ -357,6 +358,8 @@ export type OverlayAction =
   | { action: "game_room"; token: string; show: boolean }
   // Los resultados de las mesas de ese día (lib/chests/results.ts).
   | { action: "game_results"; token: string; show: boolean }
+  // La llave del torneo (lib/chests/torneo).
+  | { action: "game_bracket"; token: string; show: boolean }
   // El anuncio del giveaway de fichas (lib/giveaway).
   | { action: "giveaway_show"; token: string; show: boolean }
   // Chat de Palmstreet + TikTok en pantalla (lib/live-overlay/unifiedChatServer.ts).
@@ -382,7 +385,7 @@ export type OverlayAction =
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
   // La ruleta tiene sus acciones (roulette_*): trigger_scene le borraría las opciones.
-  if (["roulette", "gallery", "chat", "chests", "gamecall", "gameroom"].includes(normalized)) return null;
+  if (["roulette", "gallery", "chat", "chests", "gamecall", "gameroom", "gameresults", "gamebracket"].includes(normalized)) return null;
   return LIVE_OVERLAY_SCENE_TYPES.includes(normalized) ? normalized : null;
 };
 
@@ -944,6 +947,10 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       break;
     case "game_results":
       await showResults(body.show === true ? "all" : null);
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    case "game_bracket":
+      await showBracket(null, body.show === true);
       nextState = await getLiveOverlayState(overlayToken);
       break;
     case "giveaway_show":

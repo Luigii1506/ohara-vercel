@@ -133,35 +133,49 @@ function entrada(v, t) {
 }
 
 // ---------- Cada cuadro: las cartas ----------
-/** Cómo queda en la pila la carta número `j` (contando desde abajo): chueca, pero siempre igual. */
-const deja = (j) => ({ x: (azarDe(j) - 0.5) * 0.5, z: (azarDe(j + 50) - 0.5) * 0.34, rz: (azarDe(j + 90) - 0.5) * 0.9 });
+/** Cómo queda en la pila la carta número `j` (contando desde abajo): chueca, pero siempre igual. `x`, `y` = sobre la pila, a lo ancho y a lo alto de la carta. */
+const deja = (j) => ({ x: (azarDe(j) - 0.5) * 0.5, y: (0.5 - azarDe(j + 50)) * 0.34, rz: (azarDe(j + 90) - 0.5) * 0.9 });
+/** Cuánto se separa cada carta de la de abajo (hacia la cámara, derecho desde la carta). */
+const GRUESO = 0.03;
+/** La pila va recargada hacia la cámara: todo se acomoda sobre ESE plano, nunca sobre la mesa. Antes lo chueco se movía en el piso y una carta vieja quedaba delante de la nueva.
+ *  `en(x, y, h)` = un punto: a lo ancho, a lo alto y cuánto sale hacia la cámara. `libra(at, rx, s, h)` = si esa carta pasa por la pila, la saca lo justo para que vaya por delante de las demás. */
+function plano() {
+  const lean = Math.min(PI / 2, L.tilt + 0.28), s = TAM(), sn = Math.sin(lean), cs = Math.cos(lean), sube = cs * (0.15 * s + 0.17), C = centro(), y0 = C.y + 0.03 + cs * 0.7 * s + sube, z0 = C.z + sube / Math.tan(L.tilt);
+  const en = (x, y, h) => V(C.x + x, y0 + cs * y + sn * h, z0 - sn * y + cs * h);
+  const libra = (at, rx, s2, h) => { const dy = at.y - y0, dz = at.z - z0, lejos = Math.hypot(at.x - C.x, cs * dy - sn * dz), cerca = 1 - suave((lejos - 0.8 * s) / (0.7 * s)), falta = h + 0.86 * s2 * Math.abs(Math.sin(rx + lean)) - (sn * dy + cs * dz); return falta > 0 && cerca > 0 ? at.add(V(0, sn, cs).multiplyScalar(falta * cerca)) : at; };
+  return { lean, s, en, libra };
+}
 function cartas(v, t, dt) {
-  const lean = Math.min(PI / 2, L.tilt + 0.28), s = TAM(), C = centro(), corta = v.corta, pone = (c, j, alto, o = {}) => { const d = deja(j); mundo.naipe(c, corta, V(C.x + d.x, ALTO + 0.03 + Math.cos(lean) * 0.7 * s + alto * 0.022, C.z + d.z), { rx: -lean, rz: d.rz, s, cara: 1, ...o }); };
+  const { lean, s, en, libra } = plano(), corta = v.corta, pone = (c, j, alto, o = {}) => { const d = deja(j); mundo.naipe(c, corta, en(d.x, d.y, alto * GRUESO), { rx: -lean, rz: d.rz, s, cara: 1, ...o }); };
   guys.forEach((g, i) => { const p = v.players[i], m = g.sit.mazo; let n = v.practica || !p ? 0 : p.m; if (v.paso === "golpe" && v.res?.i === i) n -= Math.round(v.res.n * (1 - suave((t - v.at - 1250) / 800))); if (v.paso === "tira" && v.carta?.de === i && t < v.carta.at - R.VISTA) n++; mundo.monton(i, m.x, m.z, v.phase === "play" || v.phase === "fin" ? n : v.phase === "lista" ? Math.round(n * suave((t - v.at - 300) / 1200)) : 0, (i === me() ? 0.62 : 0.56) * (i === me() ? 1 : g.sit.s), i === me() ? 0 : g.sit.ry * 0.5, dt); });
   if (v.phase !== "play") return; const e = t - v.at;
   if (v.paso === "golpe") { // la pila: se queda, o sale volando con quien la perdió
-    const l = v.res.tapa ?? [], n0 = (v.res.n || v.pila) - l.length; l.forEach((c, j) => { const k = v.res.i < 0 ? 0 : clamp((e - 1150 - (l.length - 1 - j) * 55) / 420); if (k >= 1) return; if (!k) return pone(c, n0 + j, j, { marco: j === l.length - 1 && v.res.por > 0 && v.res.tipo !== "falla" }); const d = deja(n0 + j), m = guys[v.res.i].sit.mazo, w = suave(k); mundo.naipe(c, corta, V(C.x + d.x + (m.x - C.x - d.x) * w, ALTO + 0.5 + Math.sin(PI * w) * 1.5, C.z + d.z + (m.z - C.z - d.z) * w), { rx: -lean * (1 - w) - (PI / 2) * w, rz: d.rz + w * 7 + j, s: s * (1 - w * 0.55), cara: 1 - w }); }); return;
+    const l = v.res.tapa ?? [], n0 = (v.res.n || v.pila) - l.length; l.forEach((c, j) => { const k = v.res.i < 0 ? 0 : clamp((e - 1150 - (l.length - 1 - j) * 55) / 420); if (k >= 1) return; if (!k) return pone(c, n0 + j, j, { marco: j === l.length - 1 && v.res.por > 0 && v.res.tipo !== "falla" }); const d = deja(n0 + j), m = guys[v.res.i].sit.mazo, w = suave(k), rx = -lean * (1 - w) - (PI / 2) * w, s2 = s * (1 - w * 0.55), at = en(d.x, d.y, j * GRUESO).lerp(V(m.x, ALTO + 0.3, m.z), w).add(V(0, Math.sin(PI * w) * 1.5, 0)); mundo.naipe(c, corta, libra(at, rx, s2, j * GRUESO), { rx, rz: d.rz + w * 7, s: s2, cara: 1 - w }); }); return;
   }
   const l = v.tapa ?? [], n0 = v.pila - l.length, c = v.carta; l.forEach((x, j) => pone(x, n0 + j, j)); if (!c) return;
-  const h = t - c.at, d = deja(v.pila), de = c.de >= 0 ? V(guys[c.de].sit.mazo.x, ALTO + mundo.altoMonton(c.de) + 0.1, guys[c.de].sit.mazo.z) : L.host.clone().add(V(0.5, 1.1, 0.5)), a = V(C.x + d.x, ALTO + 0.03 + Math.cos(lean) * 0.7 * s + l.length * 0.022, C.z + d.z), w = suave((h + R.VISTA) / (R.VISTA + 40)); if (h < -R.VISTA) return;
-  // Sale tapada y se voltea justo a su hora: nadie la ve antes.
-  const at = de.lerp(a, w).add(V(0, Math.sin(PI * w) * 0.7, 0)); mundo.naipe(h > -45 ? c.c : null, corta, at, { rx: -(PI / 2) * (1 - w) - lean * w, rz: d.rz * w + (1 - w) * 1.4, s: s * (0.42 + 0.58 * w) * (h > 0 && h < 140 ? 1 + 0.1 * Math.sin((h / 140) * PI) : 1), cara: clamp((h + 45) / 90) });
+  const h = t - c.at, d = deja(v.pila), de = c.de >= 0 ? V(guys[c.de].sit.mazo.x, ALTO + mundo.altoMonton(c.de) + 0.1, guys[c.de].sit.mazo.z) : L.host.clone().add(V(0.5, 1.1, 0.5)), w = suave((h + R.VISTA) / (R.VISTA + 40)); if (h < -R.VISTA) return;
+  // Sale tapada y se voltea justo a su hora: nadie la ve antes. Llega siempre por delante de la pila.
+  const alto = l.length * GRUESO, rx = -(PI / 2) * (1 - w) - lean * w, s2 = s * (0.42 + 0.58 * w) * (h > 0 && h < 140 ? 1 + 0.1 * Math.sin((h / 140) * PI) : 1), cara = clamp((h + 45) / 90), at = de.lerp(en(d.x, d.y, alto), w).add(V(0, Math.sin(PI * w) * 0.7, 0));
+  mundo.naipe(h > -45 ? c.c : null, corta, libra(at, rx, s2, alto + 0.5 * s2 * Math.sin(PI * cara)), { rx, rz: d.rz * w + (1 - w) * 1.4, s: s2, cara });
 }
 
 // ---------- Cada cuadro: las manos ----------
-const meta = { p: V(), rx: 0, s: 1 }, hombro = V(), muneca = V(), hacia = V();
+const meta = { p: V(), rx: 0, s: 1, q: 0 }, hombro = V(), muneca = V(), hacia = V(), dedos = V(), palma = V(), cruz = V(), BASE = new THREE.Matrix4(), ENCIMA = new THREE.Quaternion();
 /** A dónde va la mano de alguien: junto a sus cartas, lista; o encima de la pila. En el resultado se apilan en orden: la de hasta arriba es la del último. */
 function manos(v, t, ms, dt) {
-  const C = centro(), play = v && v.phase === "play" && !ended; guys.forEach((g, i) => {
+  const C = centro(), { lean, en } = plano(), cuantas = v ? Math.min(9, v.paso === "golpe" ? (v.res?.tapa?.length ?? 0) : (v.pila ?? 0) + 1) : 0, play = v && v.phase === "play" && !ended; guys.forEach((g, i) => {
     const own = i === me(), q = g.sit, p = v?.players[i], ve = Boolean(v) && (v.phase === "play" || v.phase === "fin" || v.phase === "lista") && !ended && p && R.juega(p) && !(u !== null && u < E.muestra), M = g.m; M.root.visible = M.brazo.root.visible = ve; if (!ve) { g.h = null; return; }
     const ox = own ? 0 : q.x, oz = own ? L.B + 0.5 : q.z, dx = C.x - ox, dz = C.z - oz, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, yaw = Math.atan2(ux, uz), grande = own ? 1.0 : 0.82 * q.s, golpe = play && v.paso === "golpe" ? t - v.at : -1, res = v.res;
     const le = play && v.carta ? v.g.findIndex(([j]) => j === i) : -1, fa = play && v.f.some(([j]) => j === i), pegada = (v.paso === "tira" && (le >= 0 || fa || (g.k === v.carta?.k && ms - g.pega < 2600))) || (golpe >= 0 && golpe < 760 && (res.orden.some(([j]) => j === i) || res.i === i)), am = ms - g.amago;
     let orden = le >= 0 ? le : v.g.length; if (golpe >= 0) { const k = res.orden.findIndex(([j]) => j === i); orden = res.i === i ? res.orden.length : k; }
     let rate = 9; if (pegada || (am >= 0 && am < 330)) { // la palma cae sobre la carta
-      const lejos = 0.98 * grande + 0.12 * (orden % 3), alto = pegada ? 0.24 + orden * 0.15 : 0.95 + clamp((am - 120) / 200) * 0.5; meta.p.set(C.x - ux * lejos + uz * (((i * 37) % 7) / 7 - 0.5) * 0.3, ALTO + alto + 0.06 * (L.ancho ? 1 : 1.3), C.z - uz * lejos - ux * (((i * 37) % 7) / 7 - 0.5) * 0.3); meta.rx = PI / 2 - (pegada ? 0.06 : 0.3); meta.s = grande; rate = am < 330 && !pegada ? 20 : own ? 46 : 32;
-    } else { const k = own ? (L.ancho ? 0.2 : 0.3) : clamp(0.95 / d, 0.24, 0.42), nervio = play && v.paso === "tira" && v.carta ? Math.sin(ms / 46 + i * 2) * 0.012 : 0; meta.p.set(ox + dx * k + nervio + (own ? (L.ancho ? -1.5 : -0.35) : 0), ALTO + (own ? 0.34 : 0.42) + Math.sin(ms / 420 + i) * 0.03, oz + dz * k); meta.rx = PI / 2 - 0.62; meta.s = grande * (own ? 0.86 : 0.72); }
-    if (!g.h) g.h = { p: meta.p.clone(), rx: meta.rx, s: meta.s, sobre: false }; const h = g.h, k = 1 - Math.exp(-rate * dt); h.p.lerp(meta.p, k); h.rx += (meta.rx - h.rx) * k; h.s += (meta.s - h.s) * k; if (pegada && !h.sobre && h.p.distanceTo(meta.p) < 0.3) { h.sobre = true; cae(g, v, own, golpe >= 0); } if (!pegada) h.sobre = false;
-    M.root.position.copy(h.p); M.root.rotation.set(h.rx, yaw, 0); M.root.scale.setScalar(h.s); hacia.set(ux * Math.sin(h.rx), Math.cos(h.rx), uz * Math.sin(h.rx)); muneca.copy(h.p).addScaledVector(hacia, -0.5 * h.s); if (own) hombro.set(L.ancho ? -0.9 : -0.7, ALTO - 0.1, L.B + 1.5); else hombro.set(q.x, BANCO + 0.56 * TALLA * q.s, q.z).add(V(ux * 0.3, 0, uz * 0.3)); M.brazo.mueve(hombro, muneca, hacia, { r0: own ? 0.26 : 0.1, r1: 0.25 * h.s, cae: -0.25 });
+      // Sobre la pila, no sobre la mesa: los dedos van por el plano de las cartas y la palma cae en la de hasta arriba.
+      const lejos = 0.98 * grande + 0.12 * (orden % 3), lado = (((i * 37) % 7) / 7 - 0.5) * 0.3, fx = ux, fy = -uz * Math.sin(lean), n = Math.hypot(fx, fy) || 1, x = fx / n, y = fy / n, alto = cuantas * GRUESO + (pegada ? 0.17 + orden * 0.15 : 0.85 + clamp((am - 120) / 200) * 0.5); meta.p.copy(en(-x * lejos - y * lado, -y * lejos + x * lado, alto)); meta.rx = PI / 2; meta.q = 1; meta.s = grande; rate = am < 330 && !pegada ? 20 : own ? 46 : 32;
+      g.dx = x; g.dy = y;
+    } else { const k = own ? (L.ancho ? 0.2 : 0.3) : clamp(0.95 / d, 0.24, 0.42), nervio = play && v.paso === "tira" && v.carta ? Math.sin(ms / 46 + i * 2) * 0.012 : 0; meta.p.set(ox + dx * k + nervio + (own ? (L.ancho ? -1.5 : -0.35) : 0), ALTO + (own ? 0.34 : 0.42) + Math.sin(ms / 420 + i) * 0.03, oz + dz * k); meta.rx = PI / 2 - 0.62; meta.q = 0; meta.s = grande * (own ? 0.86 : 0.72); }
+    if (!g.h) g.h = { p: meta.p.clone(), rx: meta.rx, s: meta.s, q: 0, sobre: false }; const h = g.h, k = 1 - Math.exp(-rate * dt); h.p.lerp(meta.p, k); h.rx += (meta.rx - h.rx) * k; h.s += (meta.s - h.s) * k; h.q += (meta.q - h.q) * k; if (pegada && !h.sobre && h.p.distanceTo(meta.p) < 0.3) { h.sobre = true; cae(g, v, own, golpe >= 0); } if (!pegada) h.sobre = false;
+    M.root.position.copy(h.p); M.root.rotation.set(h.rx, yaw, 0); M.root.scale.setScalar(h.s);
+    if (h.q > 0.01) { dedos.set(g.dx, g.dy * Math.cos(lean), -g.dy * Math.sin(lean)); palma.set(0, -Math.sin(lean), -Math.cos(lean)); cruz.crossVectors(dedos, palma); M.root.quaternion.slerp(ENCIMA.setFromRotationMatrix(BASE.makeBasis(cruz, dedos, palma)), h.q); } hacia.set(0, 1, 0).applyQuaternion(M.root.quaternion); muneca.copy(h.p).addScaledVector(hacia, -0.5 * h.s); if (own) hombro.set(L.ancho ? -0.9 : -0.7, ALTO - 0.1, L.B + 1.5); else hombro.set(q.x, BANCO + 0.56 * TALLA * q.s, q.z).add(V(ux * 0.3, 0, uz * 0.3)); M.brazo.mueve(hombro, muneca, hacia, { r0: own ? 0.26 : 0.1, r1: 0.25 * h.s, cae: -0.25 });
   });
 }
 /** La mano llegó a la pila: golpe, polvo y sonido. */

@@ -1,0 +1,80 @@
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+import { NextRequest, NextResponse } from "next/server";
+import { ChestError } from "@/lib/chests/errors";
+import { hostOf, meOf } from "@/lib/chests/invita";
+import { addPeople, callMatch, cancelTorneo, decideMatch, drawAgain, dropPerson, newTorneo, redoMatch, replacePerson, setGame, setLive, setPrize, setTorneo, showBracket, startTorneo, swapPlayers, torneoBoard } from "@/lib/chests/torneo";
+
+/**
+ * Studio → Juegos → Torneos (solo ADMIN, lo cuida middleware.ts; lib/chests/torneo/index.ts). Todo contesta el tablero como quedó.
+ *   GET ?id=      → el tablero; sin id, el que se juega o el borrador más nuevo
+ *   POST { op, id, … }:
+ *     new                                        → un borrador con la gente del último live
+ *     set { name, config }                       → los ajustes que cambiaron
+ *     live { liveIds }                           → la gente de otro live (los que puso el dueño se quedan)
+ *     add { customerIds } | me { key } | drop { customerId } | swap { a, b } | draw { what: "gente" | "juegos" }
+ *     game { match | round, index, game }        → el juego de una partida o de toda una ronda
+ *     prize { prizeId, place, add }
+ *     start | cancel                             → un borrador se borra; uno empezado se cancela y regresa las fichas
+ *     call { match } | decide { match, ids } | redo { match } | replace { customerId, into }
+ *     show { on }                                → la llave en el stream
+ */
+
+const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const fail = (error: unknown) => {
+  if (error instanceof ChestError) return json({ error: error.message }, 409);
+  console.error("[admin/torneos]", error);
+  return json({ error: "Algo falló" }, 500);
+};
+
+export async function GET(request: NextRequest) {
+  try {
+    return json(await torneoBoard(request.nextUrl.searchParams.get("id")));
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+type Body = Record<string, unknown>;
+/** Con qué cliente juega el dueño. */
+async function addMe(body: Body) {
+  const host = await hostOf(body.key);
+  if (!host) throw new ChestError("No encontramos tu cuenta.");
+  const { id: customerId, name, avatarUrl } = await meOf(host);
+  return addPeople(body.id, [], { customerId, name, avatarUrl });
+}
+const OPS: Record<string, (body: Body) => Promise<unknown>> = {
+  set: (b) => setTorneo(b.id, b),
+  live: (b) => setLive(b.id, b.liveIds),
+  add: (b) => addPeople(b.id, b.customerIds),
+  me: addMe,
+  drop: (b) => dropPerson(b.id, b.customerId),
+  swap: (b) => swapPlayers(b.id, b.a, b.b),
+  draw: (b) => drawAgain(b.id, b.what),
+  game: (b) => setGame(b.id, b),
+  prize: (b) => setPrize(b.id, b.prizeId, b.place, b.add === true),
+  start: (b) => startTorneo(b.id),
+  call: (b) => callMatch(b.id, b.match),
+  decide: (b) => decideMatch(b.id, b.match, b.ids),
+  redo: (b) => redoMatch(b.id, b.match),
+  replace: (b) => replacePerson(b.id, b.customerId, b.into),
+  show: (b) => showBracket(b.id, b.on === true),
+};
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json().catch(() => ({}))) as Body;
+    if (body.op === "new") return json(await torneoBoard(await newTorneo()));
+    if (body.op === "cancel") {
+      await cancelTorneo(body.id);
+      return json(await torneoBoard(null));
+    }
+    const run = OPS[String(body.op)];
+    if (!run) return json({ error: "Operación desconocida" }, 400);
+    await run(body);
+    return json(await torneoBoard(body.id));
+  } catch (error) {
+    return fail(error);
+  }
+}

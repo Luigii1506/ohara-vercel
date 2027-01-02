@@ -29,20 +29,23 @@ export const kindLabel = (game: GameKey) => {
   return kind === "four" || kind === "party" ? `${sizes[0]} a ${sizes.at(-1)}` : KINDS.find((k) => k.value === kind)!.label;
 };
 
-/** Los juegos con su portada: tocar uno lo elige. */
-export function GamePick({ value, disabled, onChange }: { value: GameKey | null; disabled?: boolean; onChange: (game: GameKey) => void }) {
-  const [kind, setKind] = useState<Kind | null>(null);
+/** Los juegos con su portada: tocar uno lo elige. Con una lista en `value` se marcan varios; `only` = de cuáles (los que sirven en un torneo). */
+export function GamePick({ value, only = GAME_KEYS, disabled, onChange }: { value: GameKey | GameKey[] | null; only?: GameKey[]; disabled?: boolean; onChange: (game: GameKey) => void }) {
+  const [asked, setKind] = useState<Kind | null>(null);
+  const many = Array.isArray(value);
+  const kinds = KINDS.filter((k) => only.some((g) => kindOf(g) === k.value));
+  const kind = kinds.some((k) => k.value === asked) ? asked : null;
   return (
     <div className="flex flex-col gap-4">
-      <StudioChips label="Para cuántas personas" value={kind} onChange={setKind} options={[{ value: null, label: "Todos", count: GAME_KEYS.length }, ...KINDS.map((k) => ({ ...k, count: GAME_KEYS.filter((g) => kindOf(g) === k.value).length }))]} />
-      <div role="radiogroup" aria-label="Juego" className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:gap-3">
-        {GAME_KEYS.filter((game) => !kind || kindOf(game) === kind).map((game) => {
-          const on = value === game;
+      {kinds.length > 1 ? <StudioChips label="Para cuántas personas" value={kind} onChange={setKind} options={[{ value: null, label: "Todos", count: only.length }, ...kinds.map((k) => ({ ...k, count: only.filter((g) => kindOf(g) === k.value).length }))]} /> : null}
+      <div role={many ? "group" : "radiogroup"} aria-label={many ? "Juegos" : "Juego"} className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:gap-3">
+        {only.filter((game) => !kind || kindOf(game) === kind).map((game) => {
+          const on = many ? value.includes(game) : value === game;
           return (
             <button
               key={game}
               type="button"
-              role="radio"
+              role={many ? "checkbox" : "radio"}
               aria-checked={on}
               disabled={disabled}
               onClick={() => onChange(game)}

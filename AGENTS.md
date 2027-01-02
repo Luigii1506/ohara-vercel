@@ -312,6 +312,21 @@ inicio, «Release Event Cards» (pre-release) y UNA bolsa de promos (OP-PR), cad
     que tienen ese código. «op05 119» = la carta OP05-119. «eb05» solo sigue siendo por código.
   - La página NO vuelve a filtrar esas búsquedas (`clientSearchOf`): escondería las de otro código. Una lista nueva que filtre en el navegador usa eso.
 
+### Orden de las cartas: «Más nuevas» primero
+
+Dueño 2027-01-01: «del más nuevo al más viejo, las promos y todo lo demás hasta el final». Es el orden por defecto en /card-list, /proxies,
+/intercambios y Studio → En vivo → Cartas; «Colección» (el de antes: OP → EB → ST → promos) quedó como opción en «Ordenar». Lo demás (carpetas,
+deckbuilder, colección, buylist, Empaque) sigue con `collectionOrder`.
+
+- `lib/cards/releaseOrder.ts` (puro): fecha en que salió cada set en inglés, de la página de sets de Limitless (`SET_RELEASES`, de respaldo). **No usar
+  `Set.release_date`**: trae fechas falsas. Cuenta el set del CÓDIGO de la carta. Los mazos de inicio van mezclados por su fecha; el mismo día: OP → EB → PRB → ST.
+  Un set nuevo sin fecha (OP19) va hasta arriba; promos (P-), DON!! y lo demás = 0, al final.
+- `Card.releaseRank` guarda el resultado (con índice) y `sortBy=newest` lo usa (`NEWEST_ORDER` en `lib/cards/query.ts`). Lo llena
+  `syncReleaseOrder` (`lib/cards/releaseOrderSync.ts`): cron `/api/cron/release-order` cada hora, o `npm run sync:release-order [-- --dry-run]`. Una carta
+  recién agregada sale al final hasta la siguiente corrida.
+- **El buscador de En vivo es el de /card-list**: el mismo `DropdownSearch` (`look="studio"`), `useSearchSet` (el set elegido), `usePaginatedCards`
+  (misma consulta) y `cardMatchesActiveFilters`. No volver a hacerle una búsqueda propia.
+
 ## 🎭 Cameos (`/master-sets`, público)
 
 Cada personaje con todas las cartas donde aparece (cameo en el arte, sus cartas, menciones). Público (sin login):

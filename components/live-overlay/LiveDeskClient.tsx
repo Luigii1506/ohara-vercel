@@ -26,7 +26,6 @@ import {
   StudioBadge,
   StudioButton,
   StudioIconButton,
-  StudioSearchInput,
   StudioSegmented,
   StudioSelect,
   studioControlClass,
@@ -78,7 +77,13 @@ import {
   categoryOptions,
   altArtOptions,
 } from "@/helpers/constants";
-import { sortCards } from "@/lib/cards/sort";
+import DropdownSearch from "@/components/DropdownSearch";
+import { usePaginatedCards } from "@/hooks/useCards";
+import { useSearchSet } from "@/hooks/useSearchSet";
+import { cardMatchesActiveFilters } from "@/lib/cardFilters";
+import { releaseRankOfSet } from "@/lib/cards/releaseOrder";
+import { clientSearchOf } from "@/lib/cards/setQuery";
+import type { CardsFilters } from "@/lib/cards/types";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 
 type LiveDeskClientProps = {
@@ -483,6 +488,24 @@ export default function LiveDeskClient({
   focusPoll = null,
 }: LiveDeskClientProps) {
   const { data: setsList } = useSetsQuery();
+  // Un renglón por set (cada región trae el suyo), del más nuevo al más viejo; los que no tienen código, al final.
+  const setChoices = useMemo(() => {
+    const byValue = new Map<string, { value: string; label: string; rank: number }>();
+    for (const set of setsList ?? []) {
+      const value = set.code || set.title;
+      if (!value) continue;
+      // El mismo set viene una vez por región: se queda el nombre en inglés (ni chino, japonés, coreano ni el francés con <br>).
+      const shown = byValue.get(value);
+      const readable = (title: string) => !/[<\u3040-\u9fff\uac00-\ud7af]/.test(title);
+      if (shown && (readable(shown.label) || !readable(set.title))) continue;
+      byValue.set(value, {
+        value,
+        label: set.code ? `${set.code} · ${set.title}` : set.title,
+        rank: releaseRankOfSet(set.code ?? ""),
+      });
+    }
+    return Array.from(byValue.values()).sort((a, b) => b.rank - a.rank);
+  }, [setsList]);
   const deskTabs = DESK_TABS.filter((tab) => {
     if (embedded && tab.key === "orders") return false;
     if (!pollsPanel && tab.key === "polls") return false;
@@ -496,10 +519,9 @@ export default function LiveDeskClient({
   const { region } = useRegion();
   const [origin, setOrigin] = useState("");
   const [search, setSearch] = useState("");
+  const { searchSetId, onSearchInputChange, onSuggestionSelect } = useSearchSet();
   const [searchMode, setSearchMode] = useState<"cards" | "products">("cards");
-  const [results, setResults] = useState<FlattenedCardResult[]>([]);
   const [productResults, setProductResults] = useState<LiveDeskProductResult[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
   const [productLoading, setProductLoading] = useState(false);
   // Filtros del buscador (como /card-list).
   const [fSetCode, setFSetCode] = useState("");
@@ -508,22 +530,8 @@ export default function LiveDeskClient({
   const [fCategories, setFCategories] = useState<string[]>([]);
   const [fAltArts, setFAltArts] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
-  const [searchLimit, setSearchLimit] = useState(60);
-  const [resultBaseCount, setResultBaseCount] = useState(0);
-  const [totalCount, setTotalCount] = useState<number | null>(null);
   const [productPage, setProductPage] = useState(1);
   const [productTotalCount, setProductTotalCount] = useState<number | null>(null);
-  const filtersKey = useMemo(
-    () =>
-      [
-        fSetCode,
-        fColors.join(","),
-        fRarities.join(","),
-        fCategories.join(","),
-        fAltArts.join(","),
-      ].join("|"),
-    [fSetCode, fColors, fRarities, fCategories, fAltArts]
-  );
   const anyFilter =
     Boolean(fSetCode) ||
     fColors.length + fRarities.length + fCategories.length + fAltArts.length > 0;
@@ -724,97 +732,43 @@ export default function LiveDeskClient({
     }
   }, [state.battle]);
 
-  useEffect(() => {
-    if (!overlayToken) return;
-
-    if (searchMode !== "cards") {
-      setResults([]);
-      setResultBaseCount(0);
-      setTotalCount(null);
-      setSearchLoading(false);
-      return;
-    }
-
-    const q = search.trim();
-    const controller = new AbortController();
-    const timeout = window.setTimeout(async () => {
-      setSearchLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (q) params.set("search", q);
-        if (fSetCode) params.set("setCode", fSetCode);
-        if (fColors.length) params.set("colors", fColors.join(","));
-        if (fRarities.length) params.set("rarities", fRarities.join(","));
-        if (fCategories.length) params.set("categories", fCategories.join(","));
-        if (fAltArts.length) params.set("altArts", fAltArts.join(","));
-        params.set("region", region || "US");
-        params.set("includeRelations", "true");
-        params.set("includeAlternates", "true");
-        params.set("limit", String(searchLimit));
-
-        const response = await fetch(`/api/cards/full?${params.toString()}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("Failed to search cards");
-        const data = await response.json();
-        const rawItems = Array.isArray(data?.items) ? data.items : [];
-        // Mismo orden que /card-list (por collectionOrder / prefijo+código).
-        const items = sortCards(rawItems as CardWithCollectionData[]);
-
-        const flattened: FlattenedCardResult[] = items.flatMap(
-          (card: CardWithCollectionData) => {
-            const base: FlattenedCardResult = {
-              ...toOverlayCard(card),
-              baseId: String(card.id),
-              itemType: "card",
-              tcgUrl: getCardTcgUrl(card),
-            };
-            const alternates: FlattenedCardResult[] = (
-              card.alternates ?? []
-            ).map((alternate) => ({
-              ...toOverlayCard(alternate),
-              baseId: String(card.id),
-              itemType: "card",
-              tcgUrl: getCardTcgUrl(alternate),
-            }));
-          return [base, ...alternates];
-          }
-        );
-
-        setResults(flattened);
-        setResultBaseCount(items.length);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        console.error("[live-desk] search failed:", error);
-        setResults([]);
-      } finally {
-        if (!controller.signal.aborted) setSearchLoading(false);
-      }
-    }, 220);
-
-    return () => {
-      controller.abort();
-      window.clearTimeout(timeout);
+  // Las cartas salen de lo mismo que /card-list: mismo buscador, misma consulta y mismo orden (las más nuevas primero).
+  const cardFilters = useMemo<CardsFilters>(
+    () => ({
+      search: search.trim() || undefined,
+      searchSetId: searchSetId ?? undefined,
+      sets: fSetCode ? [fSetCode] : undefined,
+      colors: fColors.length ? fColors : undefined,
+      rarities: fRarities.length ? fRarities : undefined,
+      categories: fCategories.length ? fCategories : undefined,
+      altArts: fAltArts.length ? fAltArts : undefined,
+      region: region || "US",
+      sortBy: "newest",
+    }),
+    [search, searchSetId, fSetCode, fColors, fRarities, fCategories, fAltArts, region]
+  );
+  const cardsQuery = usePaginatedCards(cardFilters, {
+    enabled: Boolean(overlayToken) && searchMode === "cards",
+    keepPrevious: true,
+  });
+  const foundCards = cardsQuery.cards;
+  const results = useMemo<FlattenedCardResult[]>(() => {
+    const active = {
+      search: searchSetId ? "" : clientSearchOf(search, fAltArts.length > 0),
+      selectedSets: fSetCode ? [fSetCode] : [],
+      selectedAltArts: fAltArts,
     };
-  }, [
-    overlayToken,
-    searchMode,
-    region,
-    search,
-    filtersKey,
-    searchLimit,
-    anyFilter,
-    fColors,
-    fRarities,
-    fCategories,
-    fAltArts,
-  ]);
-
-  // Reinicia el límite al cambiar búsqueda o filtros.
-  useEffect(() => {
-    setSearchLimit(60);
-  }, [search, filtersKey]);
+    return foundCards.flatMap((card) =>
+      [card, ...(card.alternates ?? [])]
+        .filter((version) => cardsQuery.isPlaceholderData || cardMatchesActiveFilters(version, active))
+        .map((version) => ({
+          ...toOverlayCard(version),
+          baseId: String(card.id),
+          itemType: "card" as const,
+          tcgUrl: getCardTcgUrl(version),
+        }))
+    );
+  }, [foundCards, cardsQuery.isPlaceholderData, search, searchSetId, fSetCode, fAltArts]);
 
   useEffect(() => {
     setProductPage(1);
@@ -2354,17 +2308,19 @@ export default function LiveDeskClient({
 
   const renderedResults =
     searchMode === "cards" ? results : productResults;
-  const isResultsLoading = searchMode === "cards" ? searchLoading : productLoading;
+  const isResultsLoading = searchMode === "cards" ? cardsQuery.isFetching : productLoading;
   const visibleCount =
-    searchMode === "cards" ? resultBaseCount : productResults.length;
-  const visibleTotalCount =
-    searchMode === "cards" ? totalCount : productTotalCount;
+    searchMode === "cards" ? results.length : productResults.length;
 
   // v2.1: la carta ES la tarjeta (sin caja alrededor). Precio sobre la imagen; abajo nombre y «código · versión».
   const fmtPrice = (value: number, currency?: string | null) =>
     new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   const resultsGrid = (
-    <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-[repeat(auto-fill,minmax(max(100px,15%),1fr))]">
+    <div
+      className={`grid grid-cols-3 gap-x-3 gap-y-4 transition-opacity sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-[repeat(auto-fill,minmax(max(100px,15%),1fr))] ${
+        searchMode === "cards" && cardsQuery.isPlaceholderData ? "opacity-50" : ""
+      }`}
+    >
       {renderedResults.map((item) => {
         const isLive = liveCardId === item.id;
         const busy =
@@ -2444,6 +2400,7 @@ export default function LiveDeskClient({
 
   const clearSearch = () => {
     setSearch("");
+    onSearchInputChange("");
     setFSetCode("");
     setFColors([]);
     setFRarities([]);
@@ -2452,15 +2409,18 @@ export default function LiveDeskClient({
   };
 
   const searchInput = (
-    <StudioSearchInput
-      value={search}
-      onChange={setSearch}
+    <DropdownSearch
+      look="studio"
+      search={search}
+      setSearch={setSearch}
       placeholder={
         searchMode === "cards"
-          ? "Busca por nombre o código…"
+          ? "Busca por nombre, código o set…"
           : "Busca productos por nombre…"
       }
-      containerClassName="w-full"
+      suggestionsEndpoint={searchMode === "cards" ? "/api/cards/search-suggestions" : undefined}
+      onSuggestionSelect={onSuggestionSelect}
+      onSearchInputChange={onSearchInputChange}
     />
   );
 
@@ -2565,17 +2525,17 @@ export default function LiveDeskClient({
             : `producto${visibleCount === 1 ? "" : "s"}`}
         </span>
         {searchMode === "cards" ? (
-          resultBaseCount >= searchLimit ? (
+          cardsQuery.hasNextPage ? (
             <StudioButton
               variant="primary"
               size="sm"
-              onClick={() => setSearchLimit((l) => l + 60)}
-              disabled={searchLoading}
+              onClick={() => void cardsQuery.fetchNextPage()}
+              disabled={cardsQuery.isFetching}
             >
-              {searchLoading ? "Cargando…" : "Mostrar más"}
+              {cardsQuery.isFetching ? "Cargando…" : "Mostrar más"}
             </StudioButton>
           ) : null
-        ) : visibleTotalCount != null && productResults.length < visibleTotalCount ? (
+        ) : productTotalCount != null && productResults.length < productTotalCount ? (
           <StudioButton
             variant="primary"
             size="sm"
@@ -2595,7 +2555,9 @@ export default function LiveDeskClient({
   ) : (
     <div className="rounded-xl border border-dashed border-st-border bg-st-surface px-4 py-12 text-center text-sm text-st-subtle">
       {searchMode === "cards"
-        ? "No encontramos cartas con esos filtros."
+        ? cardsQuery.isError
+          ? "No se pudieron cargar las cartas. Intenta de nuevo."
+          : "No encontramos cartas con esos filtros."
         : "No encontramos productos con esos criterios."}
     </div>
   );
@@ -2604,7 +2566,7 @@ export default function LiveDeskClient({
   const searchBody = (
     <>
       <div className="mb-3">{searchFilters}</div>
-      {results.length > 0 ? (
+      {renderedResults.length > 0 ? (
         <>
           {resultsGrid}
           {resultsFooter}
@@ -2827,9 +2789,9 @@ export default function LiveDeskClient({
                       className="w-auto max-w-[200px] text-xs"
                     >
                       <option value="">Todos los sets</option>
-                      {(setsList ?? []).map((s) => (
-                        <option key={s.id} value={s.code ?? s.title}>
-                          {s.code ? `${s.code} · ${s.title}` : s.title}
+                      {setChoices.map((set) => (
+                        <option key={set.value} value={set.value}>
+                          {set.label}
                         </option>
                       ))}
                     </StudioSelect>

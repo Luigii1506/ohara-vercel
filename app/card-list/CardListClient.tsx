@@ -98,6 +98,7 @@ import {
   Plus,
 } from "lucide-react";
 import { sortByCollectionOrder } from "@/lib/cards/sort";
+import { useSearchSet } from "@/hooks/useSearchSet";
 import { DON_CATEGORY } from "@/helpers/constants";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { useRegion } from "@/components/region/RegionProvider";
@@ -397,10 +398,15 @@ const CardListClient = ({
   const [search, setSearch] = useState(
     searchParams.get("search") ?? initialFilters.search ?? ""
   );
-  const [selectedSearchSetId, setSelectedSearchSetId] = useState<number | null>(
+  const {
+    searchSetId: selectedSearchSetId,
+    onSearchInputChange: handleSearchInputChange,
+    onSuggestionSelect: handleSearchSuggestionSelect,
+  } = useSearchSet(
     searchParams.get("searchSetId")
       ? Number.parseInt(searchParams.get("searchSetId") as string, 10)
-      : initialFilters.searchSetId ?? null
+      : initialFilters.searchSetId ?? null,
+    search
   );
   const [showSearchTips, setShowSearchTips] = useState(false);
   const [showSearchHelp, setShowSearchHelp] = useState(false);
@@ -667,13 +673,13 @@ const CardListClient = ({
 
   const handleSearchExample = useCallback(
     (value: string) => {
-      setSelectedSearchSetId(null);
+      handleSearchInputChange("");
       setSearch(value);
       setShowSearchHelp(false);
       setShowSearchTips(false);
       markSearchTipsSeen();
     },
-    [markSearchTipsSeen, setSearch]
+    [handleSearchInputChange, markSearchTipsSeen, setSearch]
   );
 
   const handleCloseSearchModal = useCallback(
@@ -754,9 +760,10 @@ const CardListClient = ({
       selectedSort === "code_asc" ||
       selectedSort === "code_desc" ||
       selectedSort === "name_asc" ||
-      selectedSort === "name_desc"
+      selectedSort === "name_desc" ||
+      selectedSort === "collection"
         ? (selectedSort as CardsFilters["sortBy"])
-        : undefined;
+        : "newest";
 
     return {
       search: search.trim() || undefined,
@@ -819,26 +826,6 @@ const CardListClient = ({
   const filtersSignature = useMemo(
     () => serializeFiltersForKey(filters),
     [filters]
-  );
-
-  // El texto que dejó el set elegido. Mientras siga al principio, lo que se escriba después busca DENTRO de ese set.
-  const searchSetLabelRef = useRef(selectedSearchSetId !== null ? search.trim() : "");
-  const handleSearchInputChange = useCallback((value: string) => {
-    const label = searchSetLabelRef.current;
-    const keepsSet = Boolean(label) && (value.trim() === label || value.startsWith(`${label} `));
-    if (!keepsSet) setSelectedSearchSetId(null);
-  }, []);
-
-  const handleSearchSuggestionSelect = useCallback(
-    (suggestionId: number | string, label: string) => {
-      searchSetLabelRef.current = label.trim();
-      const numericId =
-        typeof suggestionId === "number"
-          ? suggestionId
-          : Number.parseInt(String(suggestionId), 10);
-      setSelectedSearchSetId(Number.isInteger(numericId) ? numericId : null);
-    },
-    []
   );
 
   const initialFiltersSignatureRef = useRef<string | null>(null);
@@ -1095,9 +1082,10 @@ const CardListClient = ({
       sortedCards.sort((a, b) => a.name.localeCompare(b.name));
     } else if (selectedSort === "name_desc") {
       sortedCards.sort((a, b) => b.name.localeCompare(a.name));
-    } else {
+    } else if (selectedSort === "collection") {
       sortedCards.sort(sortByCollectionOrder);
     }
+    // Sin elegir nada = «Más nuevas»: ya vienen ordenadas del servidor.
 
     return sortedCards;
   }, [
@@ -1575,7 +1563,8 @@ const CardListClient = ({
   };
   const cardQuick = useCardQuick();
   const sortChoices = [
-    { value: "default", label: tx("Colección", "Collection") },
+    { value: "default", label: tx("Más nuevas", "Newest") },
+    { value: "collection", label: tx("Colección", "Collection") },
     ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
   ];
   const activeFilterChips: ActiveFilterChip[] = [
@@ -1730,7 +1719,7 @@ const CardListClient = ({
                 setSearch={setSearch}
                 placeholder={`${t("cardList.search.placeholderPrefix")} ${dynamicPlaceholder}`}
                 suggestionsEndpoint="/api/cards/search-suggestions"
-                onSuggestionSelect={(suggestion) => handleSearchSuggestionSelect(suggestion.id, suggestion.value)}
+                onSuggestionSelect={handleSearchSuggestionSelect}
                 onSearchInputChange={(value) => {
                   handleSearchInputChange(value);
                   if (value.trim()) hideStart();

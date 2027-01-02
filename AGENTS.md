@@ -935,10 +935,17 @@ gente extra… 1 vs 1, todos contra todos de 4 u 8… un juego, al azar o los qu
 
 - **Armarlo** (`components/juegos/studio/torneo/`): se escoge el live (sale quién compró fichas ahí; un live que se cayó y volvió cuenta como uno) o ninguno, «Agregar» a cualquiera y «Yo también
   juego». Todo se guarda solo y la llave se vuelve a armar al momento; tocar a dos personas las cambia de lugar, tocar una partida escoge su juego.
-- **Opciones** (`TorneoConfig` en `lib/chests/torneo/bracket.ts`): 1 contra 1 o grupos de 3 a 8 y cuántos pasan · a cuántas partidas es cada llave y la final (en grupos los puntos se suman) · tercer lugar · un juego, al azar
+- **Todos empiezan igual** (dueño 2027-01-01, con 40 personas en 1 contra 1, 24 pasaban directo a la segunda ronda: «todos debería de empezar igual» y «tú siempre busca la manera más justa… tomando en cuenta el número de
+  integrantes»): **«Más justa»** (`config.fair`, prendida; `fairRounds`) prueba todas las formas de llegar a una final con esa gente y ese juego y se queda con la más pareja: nadie pasa sin jugar y los grupos son iguales;
+  luego, que pase como la mitad y que no sean demasiadas partidas. «Cómo es» lo dice ronda por ronda (`Plan`, `fairText`).
+  - En 1 contra 1 con número impar alguien tiene que pasar directo: uno por ronda como mucho, **nunca la misma persona dos veces** (`assemble`, `gather`) y, en la primera, nunca alguien sin partidas si hay quien sí tiene. NO volver a la
+    llave clásica que los adelanta a todos al principio.
+- **Sacar a quien no llegó** (`Roster.tsx`, solo antes de empezar): punto verde = tiene abierto /juegos; «No han entrado» → «Sacar a los N que faltan»; «Sacar» en cada quien. La llave se rehace al instante en la pantalla y en el servidor con la
+  MISMA función (`remake`); «Deshacer» 10 s (regresa a todos los que se sacaron seguidos) y «Sacaste a N» con «Regresar» (`config.out`). El aviso flota: si empuja la lista, el siguiente toque saca a otra persona.
+- **Opciones** (`TorneoConfig` en `lib/chests/torneo/bracket.ts`): Más justa, 1 contra 1, o grupos de 3 a 8 y cuántos pasan · a cuántas partidas es cada llave y la final (en grupos los puntos se suman) · tercer lugar · un juego, al azar
   (de todos o de los que escoja; el mismo para la ronda o no) o a mano por partida · cómo se acomodan (Por nivel · Al azar · A mano) · «Sin Kamikaze ni Maldad» · gasta ficha · «Llamar sola a la que sigue» · Berries del
   1.º al 4.º y premios.
-- **Justo** (`bracket.ts`, puro): los mejores van en lados opuestos y solo se topan al final; los pases directos les tocan a ellos; los grupos salen parejos (serpentina) y quienes venían juntos se reparten. «Por nivel»
+- **Justo** (`bracket.ts`, puro): los mejores van en lados opuestos y solo se topan al final; los grupos salen parejos (serpentina) y quienes venían juntos se reparten. «Por nivel»
   = `nivel.ts` (tipo Elo, con las partidas ya jugadas). El sorteo no usa Big Mom (pura suerte) ni el póker (muy largo) salvo que el dueño los marque (`NOT_DRAWN`). Empate en una serie = otra partida, o decide el dueño.
 - **Cada partida es una mesa normal de la Sala** (`GameTable` con `mesaId: "torneo:<id>:<partida>"`, `own.torneo`): «¡Te toca!», sus teléfonos, OBS, ranking y «Empezar» funcionan igual, sin tocar Cloudflare. Al terminar,
   `tickTorneos` (`index.ts`; lo llaman el aviso de la sala y el panel) apunta cómo quedó, pasa a quien ganó y llama a la que sigue. La fila no sienta en su mesa a quien ya llamaron aquí (`places` en `sala.ts`).

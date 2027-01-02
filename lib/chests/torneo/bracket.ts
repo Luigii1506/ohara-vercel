@@ -4,9 +4,11 @@ import { GAMES, GAME_KEYS, MAX_BERRIES, isBossGame, isGameKey, isTableGame, isTe
  * La llave de un torneo (dueño 2027-01-01: «que el bracket inicial tú lo puedas crear de una forma inteligente y justa»). Puro: lo usan el servidor, Studio, /juegos y el
  * overlay, y se prueba sin base (scripts/prueba-torneo.ts).
  *
- *   · 1 contra 1: llave de eliminación con siembra clásica (1 contra el último, 1 y 2 solo se ven en la final). Si no son 4, 8, 16…, los primeros pasan directo.
- *   · Todos contra todos (3 a 8 por partida): grupos parejos (nunca se llevan más de uno), repartidos en zigzag; pasan los mejores de cada uno y, en la ronda que sigue, quienes
- *     ya jugaron juntos quedan en grupos distintos mientras se pueda.
+ *   · Todos empiezan igual: en la primera ronda juegan TODOS (dueño 2027-01-01, con 40 personas 24 pasaban directo: «todos debería de empezar igual»). Solo si es 1 contra 1 y
+ *     son impares alguien pasa directo: uno por ronda y nunca el mismo dos veces.
+ *   · «Más justa» (`fairRounds`): con la gente que haya, prueba todas las formas de llegar a una final con juegos que sirvan y se queda con la más pareja.
+ *   · Grupos parejos (nunca se llevan más de uno), repartidos en zigzag: los mejores se encuentran lo más tarde posible. Pasan los mejores de cada uno y, en la ronda que
+ *     sigue, quienes ya jugaron juntos quedan en grupos distintos mientras se pueda.
  *   · Cada llave puede ser a una o a varias partidas: entre dos gana quien junte la mayoría; en grupo se suman puntos por lugar.
  *   · Un empate nunca lo decide la suerte: se juega otra, o el dueño dice quién pasa.
  */
@@ -22,7 +24,9 @@ export type TorneoConfig = {
   /** De qué live salió la gente (si se cayó y volvió, son varios); vacío = solo quien puso el dueño. */
   liveIds: string[];
   liveAt: string | null;
-  /** Cuántos por partida: 2 = 1 contra 1. */
+  /** El sistema escoge de cuántos es cada partida y cuántos pasan, según cuánta gente haya; apagado, lo dicen `size` y `pass`. */
+  fair: boolean;
+  /** Cuántos por partida: 2 = 1 contra 1. Con `fair`, la más grande que salió. */
   size: number;
   /** Cuántos pasan de cada grupo; null = la mitad. */
   pass: number | null;
@@ -48,6 +52,8 @@ export type TorneoConfig = {
   /** Berries del 1.º al 4.º lugar. */
   berries: number[];
   prizes: { id: number; place: number }[];
+  /** A quiénes sacó el dueño al armarlo, por si regresan. */
+  out: { id: number; name: string; avatarUrl: string | null }[];
 };
 
 export type TorneoPlayer = {
@@ -99,20 +105,21 @@ export const THIRD = "t";
 
 // ─── Ajustes ──────────────────────────────────────────────────────────────
 
-export const DEFAULT_CONFIG: TorneoConfig = { liveIds: [], liveAt: null, size: 2, pass: null, series: 1, finalSeries: 3, third: true, pick: "uno", game: "espadas", pool: [], sameRound: true, seeding: "nivel", clean: true, spend: true, auto: true, berries: [50, 25, 15, 10], prizes: [] };
+export const DEFAULT_CONFIG: TorneoConfig = { liveIds: [], liveAt: null, fair: true, size: 2, pass: null, series: 1, finalSeries: 3, third: true, pick: "uno", game: "espadas", pool: [], sameRound: true, seeding: "nivel", clean: true, spend: true, auto: true, berries: [50, 25, 15, 10], prizes: [], out: [] };
 /** A cuántas partidas: entre dos siempre impar. */
 export const seriesOf = (size: number) => (size === 2 ? [1, 3, 5] : [1, 2, 3]);
 const near = (list: readonly number[], raw: unknown, base: number) => (list.includes(raw as number) ? (raw as number) : list.includes(base) ? base : list[0]);
 
 export function readConfig(raw: unknown, base: TorneoConfig = DEFAULT_CONFIG): TorneoConfig {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const flag = (key: "third" | "sameRound" | "clean" | "spend" | "auto") => (typeof r[key] === "boolean" ? (r[key] as boolean) : base[key]);
+  const flag = (key: "fair" | "third" | "sameRound" | "clean" | "spend" | "auto") => (typeof r[key] === "boolean" ? (r[key] as boolean) : base[key]);
   const size = near(SIZES, r.size, base.size);
   const pass = r.pass === null ? null : Number.isInteger(r.pass) ? (r.pass as number) : base.pass;
   const games = (value: unknown) => (Array.isArray(value) ? GAME_KEYS.filter((g) => value.includes(g)) : null);
   return {
     liveIds: Array.isArray(r.liveIds) ? r.liveIds.filter((id): id is string => typeof id === "string").slice(0, 10) : base.liveIds,
     liveAt: typeof r.liveAt === "string" || r.liveAt === null ? (r.liveAt as string | null) : base.liveAt,
+    fair: flag("fair"),
     size,
     pass: pass === null || pass < 1 || pass >= size ? null : pass,
     series: near(seriesOf(size), r.series, base.series),
@@ -131,6 +138,7 @@ export function readConfig(raw: unknown, base: TorneoConfig = DEFAULT_CONFIG): T
       return Number.isFinite(n) ? Math.min(MAX_BERRIES, Math.max(0, Math.trunc(n))) : (base.berries[i] ?? 0);
     }),
     prizes: Array.isArray(r.prizes) ? (r.prizes as { id: number; place: number }[]).filter((p) => Number.isInteger(p?.id) && p.place >= 1 && p.place <= 4).slice(0, 20) : base.prizes,
+    out: Array.isArray(r.out) ? (r.out as TorneoConfig["out"]).filter((p) => Number.isInteger(p?.id) && typeof p.name === "string") : base.out,
   };
 }
 
@@ -153,19 +161,16 @@ export const drawable = (sizes: number[], pool: GameKey[]) => gamesFor(sizes).fi
 
 // ─── Armarla ──────────────────────────────────────────────────────────────
 
-/** Dónde va cada sembrado en una llave de `size` (4 → 1, 4, 2, 3): los mejores se encuentran lo más tarde posible. */
-export function seedOrder(size: number): number[] {
-  let order = [1];
-  while (order.length < size) order = order.flatMap((s) => [s, order.length * 2 + 1 - s]);
-  return order;
-}
+export type Round = { sizes: number[]; pass: number };
+/** `n` personas en `count` partidas, lo más parejo que se puede: las más grandes primero. */
+const share = (n: number, count: number) => Array.from({ length: count }, (_, i) => Math.floor(n / count) + (i < n % count ? 1 : 0));
 
 /** Cuánta gente hay en cada grupo y cuántos pasan, ronda por ronda. La última es la final. */
-export function groupRounds(n: number, { size, pass }: Pick<TorneoConfig, "size" | "pass">): { sizes: number[]; pass: number }[] {
-  const rounds: { sizes: number[]; pass: number }[] = [];
+export function groupRounds(n: number, { size, pass }: Pick<TorneoConfig, "size" | "pass">): Round[] {
+  const rounds: Round[] = [];
   for (let left = n; ; ) {
     const count = Math.ceil(left / size);
-    const sizes = Array.from({ length: count }, (_, i) => Math.floor(left / count) + (i < left % count ? 1 : 0));
+    const sizes = share(left, count);
     if (count === 1) return [...rounds, { sizes, pass: 1 }];
     // Del grupo más chico siempre se va alguien: así pasar cuesta casi lo mismo en todos.
     const through = Math.max(1, Math.min(pass ?? Math.floor(size / 2), sizes.at(-1)! - 1));
@@ -174,21 +179,56 @@ export function groupRounds(n: number, { size, pass }: Pick<TorneoConfig, "size"
   }
 }
 
+/**
+ * La forma más justa de llegar a una final con `n` personas. Prueba todas: en cuántas partidas se reparte cada ronda y cuántos pasan. Lo que más pesa, en orden:
+ *   1. que a nadie le toque más fácil: nadie pasa sin jugar y los grupos son iguales; cuenta más mientras más gente siga (en la primera ronda, todos);
+ *   2. que una mala partida no saque a casi todos: que pase como la mitad;
+ *   3. que no sean demasiadas partidas.
+ * `ok` = hay un juego para esas partidas en esa ronda. null = con esos juegos no se puede.
+ */
+export function fairRounds(n: number, ok: (sizes: number[], round: number) => boolean): Round[] | null {
+  type Plan = { cost: number; rounds: Round[] };
+  const memo = new Map<string, Plan | null>();
+  const best = (left: number, round: number): Plan | null => {
+    const key = `${left}-${round}`;
+    if (memo.has(key)) return memo.get(key)!;
+    let top: Plan | null = null;
+    const offer = (cost: number, rounds: Round[]) => {
+      if (!top || cost < top.cost - 1e-9) top = { cost, rounds };
+    };
+    if (left <= 8 && ok([left], round)) offer(0.06 + Math.max(0, left - 4) * 0.06 + (round === 1 && left > 3 ? 0.3 : 0), [{ sizes: [left], pass: 1 }]);
+    for (let count = 2; count <= Math.ceil(left / 2); count += 1) {
+      const sizes = share(left, count);
+      const [big, small] = [sizes[0], sizes.at(-1)!];
+      if (big > 8 || !ok(Array.from(new Set(sizes)).filter((s) => s > 1), round)) continue;
+      const uneven = big === small ? 0 : small === 1 ? 2 : 1 / big;
+      for (let pass = 1; pass <= Math.max(1, small - 1); pass += 1) {
+        const after = best(count * pass, round + 1);
+        if (!after) continue;
+        const [alive, chance] = [left / n, (pass * count) / left];
+        offer(alive * uneven * 3 + alive * Math.max(0, 0.5 - chance) * 1.6 + (count / n) * 0.9 + 0.05 + after.cost, [{ sizes, pass }, ...after.rounds]);
+      }
+    }
+    memo.set(key, top);
+    return top;
+  };
+  return best(n, 1)?.rounds ?? null;
+}
+
+/** Cómo va a ser, ronda por ronda. null = con ese juego (o esos) no se puede con esta gente. `old` = la llave de antes: los juegos que el dueño ya le puso a una ronda mandan. */
+export function roundsFor(n: number, config: TorneoConfig, old: TorneoMatch[] = []): Round[] | null {
+  if (n < MIN_PLAYERS) return [];
+  if (!config.fair) return groupRounds(n, config);
+  const { pick, game, pool, sameRound } = config;
+  if (pick === "uno") return fairRounds(n, (sizes) => Boolean(game) && sizes.every((s) => fits(game!, s)));
+  if (pick === "azar") return fairRounds(n, (sizes) => (sameRound ? drawable(sizes, pool).length > 0 : sizes.every((s) => drawable([s], pool).length > 0)));
+  const chosen = new Map<number, GameKey[]>();
+  for (const m of old) if (m.id !== THIRD && m.slots.length > 1) chosen.set(m.round, [...(chosen.get(m.round) ?? []), ...m.games.filter((g): g is GameKey => g !== null)]);
+  return fairRounds(n, (sizes, round) => sizes.every((s) => (chosen.get(round) ?? []).every((g) => fits(g, s)))) ?? fairRounds(n, (sizes) => gamesFor(sizes).length > 0);
+}
+
 const blank = (id: string, round: number, n: number, slots: Slot[], pass = 1): TorneoMatch => ({ id, round, n, slots, games: [], plays: [], table: null, pass, rank: null });
 const idOf = (round: number, n: number) => `r${round}m${n}`;
-
-function duels(ids: number[], third: boolean): TorneoMatch[] {
-  const rounds = Math.ceil(Math.log2(ids.length));
-  const order = seedOrder(2 ** rounds);
-  const all: TorneoMatch[] = [];
-  for (let i = 0; i < order.length; i += 2) all.push(blank(idOf(1, i / 2 + 1), 1, i / 2 + 1, [order[i], order[i + 1]].flatMap((seed) => (seed <= ids.length ? [{ id: ids[seed - 1] }] : []))));
-  for (let round = 2; round <= rounds; round += 1)
-    for (let n = 1; n <= 2 ** (rounds - round); n += 1) all.push(blank(idOf(round, n), round, n, [2 * n - 1, 2 * n].map((m) => ({ id: null, from: { match: idOf(round - 1, m), place: 1 } }))));
-  const semis = all.filter((m) => m.round === rounds - 1);
-  // Con 3 personas uno de los dos pasó directo: quien perdió la otra ya es tercer lugar.
-  if (third && semis.length === 2 && semis.every((m) => m.slots.length === 2)) all.push(blank(THIRD, rounds, 2, semis.map((m) => ({ id: null, from: { match: m.id, place: 2 } }))));
-  return all;
-}
 
 /** Si aun así quedaron dos que ya jugaron juntos, se cambian por alguien del mismo lugar de otro grupo. */
 function spread(made: Slot[][]) {
@@ -208,34 +248,94 @@ function spread(made: Slot[][]) {
   }
 }
 
-function groups(ids: number[], config: TorneoConfig): TorneoMatch[] {
-  const all: TorneoMatch[] = [];
-  /** Quién entra a la ronda, del mejor al peor sembrado; `from` = de qué grupo viene. */
+/** `gather` = quienes ya pasaron directo juegan entre ellos: solo si hace falta para que nadie pase así dos veces. */
+function assemble(ids: number[], rounds: Round[], third: boolean, gather = false): TorneoMatch[] {
+  let all: TorneoMatch[] = [];
+  /** Quién entra a la ronda, del mejor al peor sembrado; `from` = de qué partida viene. */
   let coming: Slot[] = ids.map((id) => ({ id }));
-  groupRounds(ids.length, config).forEach(({ sizes, pass }, i) => {
+  /** Cuántas veces pudo haber pasado directo quien salga de ahí, contando todo su camino. */
+  const eased = new Map<string, number>();
+  const easedOf = (s: Slot) => (s.from ? (eased.get(s.from.match) ?? 0) : 0);
+  rounds.forEach(({ sizes, pass }, i) => {
     const round = i + 1;
     const made = sizes.map((_, n): Slot[] => (void n, []));
-    coming.forEach((slot, k) => {
-      // En zigzag: el 1 al primer grupo, el 2 al segundo… y de regreso.
-      const [row, col] = [Math.floor(k / sizes.length), k % sizes.length];
-      const turn = row % 2 ? sizes.length - 1 - col : col;
-      const best = made
-        .map((group, n) => ({ n, room: group.length < sizes[n], met: slot.from ? group.filter((s) => s.from?.match === slot.from!.match).length : 0, full: group.length, off: Math.abs(n - turn) }))
-        .filter((g) => g.room)
-        .sort((a, b) => a.met - b.met || a.full - b.full || a.off - b.off)[0];
-      made[best.n].push(slot);
-    });
+    // Impares en 1 contra 1: pasa directo quien menos veces haya podido pasar así y, entre ellos, el mejor sembrado.
+    const bye = sizes.at(-1) === 1 && sizes.length > 1 ? [...coming].sort((a, b) => easedOf(a) - easedOf(b))[0] : null;
+    if (bye) made[sizes.length - 1].push(bye);
+    let rest = coming.filter((s) => s !== bye);
+    let pairs = 0;
+    if (gather && sizes[0] === 2) {
+      const lucky = rest.filter((s) => easedOf(s) > 0);
+      for (; pairs * 2 + 1 < lucky.length; pairs += 1) made[sizes.length - 1 - Number(Boolean(bye)) - pairs].push(lucky[pairs * 2], lucky[pairs * 2 + 1]);
+      rest = rest.filter((s) => lucky.indexOf(s) < 0 || lucky.indexOf(s) >= pairs * 2);
+    }
+    const open = sizes.length - Number(Boolean(bye)) - pairs;
+    rest
+      .forEach((slot, k) => {
+        // En zigzag: el 1 al primer grupo, el 2 al segundo… y de regreso.
+        const [row, col] = [Math.floor(k / open), k % open];
+        const turn = row % 2 ? open - 1 - col : col;
+        const best = made
+          .map((group, n) => ({ n, room: group.length < sizes[n], met: slot.from ? group.filter((s) => s.from?.match === slot.from!.match).length : 0, full: group.length, off: Math.abs(n - turn) }))
+          .filter((g) => g.room)
+          .sort((a, b) => a.met - b.met || a.full - b.full || a.off - b.off)[0];
+        made[best.n].push(slot);
+      });
     spread(made);
-    const matches = made.map((slots, n) => blank(idOf(round, n + 1), round, n + 1, slots, pass));
+    const matches = made.map((slots, n) => blank(idOf(round, n + 1), round, n + 1, slots, slots.length === 1 ? 1 : pass));
+    for (const m of matches) eased.set(m.id, Math.max(...m.slots.map(easedOf)) + Number(m.slots.length === 1));
     all.push(...matches);
-    // Primero todos los primeros lugares, luego los segundos…
-    coming = Array.from({ length: pass }, (_, p) => matches.map((m): Slot => ({ id: null, from: { match: m.id, place: p + 1 } }))).flat();
+    // Primero todos los primeros lugares, luego los segundos… Quien pasó directo va en su lugar de siembra, no al final.
+    const order = bye ? [matches.at(-1)!, ...matches.slice(0, -1)] : matches;
+    coming = Array.from({ length: pass }, (_, p) => order.filter((m) => p < m.pass).map((m): Slot => ({ id: null, from: { match: m.id, place: p + 1 } }))).flat();
   });
+  if (!gather && Math.max(...Array.from(eased.values())) > 1) return assemble(ids, rounds, third, true);
+  if (all.every((m) => m.pass === 1)) all = untangle(all);
+  const end = all.at(-1);
+  const semis = all.filter((m) => m.round === rounds.length - 1);
+  // Si uno de los finalistas pasó directo, quien perdió la otra semifinal ya es tercer lugar.
+  if (third && end?.slots.length === 2 && semis.length === 2 && semis.every((m) => m.slots.length > 1 && m.pass === 1)) all.push(blank(THIRD, rounds.length, 2, semis.map((m) => ({ id: null, from: { match: m.id, place: 2 } }))));
   return all;
 }
 
-/** `ids` = la gente en orden de siembra. Todavía sin juegos (`dealGames`). */
-export const buildMatches = (ids: number[], config: TorneoConfig): TorneoMatch[] => (ids.length < MIN_PLAYERS ? [] : settle(config.size === 2 ? duels(ids, config.third) : groups(ids, config)));
+/** Cuando solo pasa uno de cada partida es un árbol: se acomoda para que sus líneas no se crucen. */
+function untangle(matches: TorneoMatch[]): TorneoMatch[] {
+  const by = new Map(matches.map((m) => [m.id, m]));
+  const rounds: TorneoMatch[][] = [];
+  for (let level = matches.slice(-1); level.length; level = level.flatMap((m) => m.slots.flatMap((s) => (s.from ? [by.get(s.from.match)!] : [])))) rounds.unshift(level);
+  const names = new Map(rounds.flatMap((round, i) => round.map((m, n) => [m.id, idOf(i + 1, n + 1)] as const)));
+  return rounds.flatMap((round) => round.map((m, n) => ({ ...m, id: names.get(m.id)!, n: n + 1, slots: m.slots.map((s) => (s.from ? { ...s, from: { ...s.from, match: names.get(s.from.match)! } } : s)) })));
+}
+
+/** `ids` = la gente en orden de siembra. Todavía sin juegos (`dealGames`). Vacía = no se puede (`roundsFor`). */
+export const buildMatches = (ids: number[], config: TorneoConfig, old: TorneoMatch[] = []): TorneoMatch[] => settle(assemble(ids, roundsFor(ids.length, config, old) ?? [], config.third));
+
+/**
+ * La llave de nuevo, con lo que haya cambiado (gente, ajustes). Lo que ya se había elegido o sorteado se queda si todavía sirve. `fresh` = volver a sortear los juegos.
+ * La usan el servidor y Studio, para que se vea cambiada desde que se toca.
+ */
+export function remake<T extends { config: TorneoConfig; players: TorneoPlayer[]; matches: TorneoMatch[] }>(t: T, rand: (n: number) => number, fresh = false): T {
+  let players = t.players;
+  if (t.config.seeding === "nivel") {
+    players = [...players].sort((a, b) => b.level - a.level);
+    // Si alguien tiene que pasar directo, que no sea quien nunca ha jugado.
+    const first = players.find((p) => p.games > 0);
+    if (first) players = [first, ...players.filter((p) => p !== first)];
+  }
+  const bare = buildMatches(players.map((p) => p.id), t.config, t.matches);
+  const sizes = realMatches(bare).map((m) => m.slots.length);
+  let { config } = t;
+  if (config.fair) config = readConfig({ size: Math.max(2, ...sizes) }, config);
+  // Cambió de cuántos es: si su juego ya no sirve, el primero que sí.
+  else if (config.pick === "uno" && sizes.length && !(config.game && sizes.every((n) => fits(config.game!, n)))) config = { ...config, game: gamesFor(sizes)[0] ?? null };
+  return { ...t, config, players, matches: dealGames(bare, config, rand, fresh ? [] : t.matches) };
+}
+
+/** Sin esas personas; quedan anotadas en `out`. */
+export const withoutPeople = <T extends { config: TorneoConfig; players: TorneoPlayer[] }>(t: T, ids: number[]): T => {
+  const gone = t.players.filter((p) => ids.includes(p.id));
+  return { ...t, players: t.players.filter((p) => !ids.includes(p.id)), config: { ...t.config, out: [...t.config.out.filter((p) => !ids.includes(p.id)), ...gone.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }))] } };
+};
 
 export const lastRound = (matches: TorneoMatch[]) => Math.max(0, ...matches.map((m) => m.round));
 export const finalOf = (matches: TorneoMatch[]) => matches.find((m) => m.round === lastRound(matches) && m.id !== THIRD) ?? null;
@@ -270,7 +370,9 @@ export function dealGames(matches: TorneoMatch[], config: TorneoConfig, rand: (n
   const shared = new Map<string, GameKey | null>();
   return matches.map((m) => {
     if (m.slots.length < 2) return { ...m, games: [] };
-    const count = m.id === end ? config.finalSeries : config.series;
+    // Entre dos siempre impar: a 2 partidas quedarían 1 y 1.
+    const long = m.id === end ? config.finalSeries : config.series;
+    const count = m.slots.length === 2 && long % 2 === 0 ? long + 1 : long;
     const kept = before.get(m.id) ?? [];
     const games: (GameKey | null)[] = [];
     for (let i = 0; i < count; i += 1) {
@@ -345,7 +447,7 @@ export function settle(matches: TorneoMatch[]): TorneoMatch[] {
   for (const old of [...matches].sort((a, b) => a.round - b.round)) {
     const slots = old.slots.map((s) => (s.from ? { ...s, id: done.get(s.from.match)?.rank?.[s.from.place - 1] ?? null } : s));
     let m: TorneoMatch = { ...old, slots };
-    if (slots.length === 1) m = { ...m, rank: [slots[0].id!], by: "pase" };
+    if (slots.length === 1) m = { ...m, rank: slots[0].id === null ? null : [slots[0].id], by: "pase" };
     else if (m.by !== "mano") m = { ...m, rank: slots.every((s) => s.id !== null) && m.plays.length ? verdict(m).rank : null };
     done.set(m.id, m);
   }
@@ -359,8 +461,10 @@ export const isReady = (m: TorneoMatch) => m.slots.length > 1 && m.rank === null
 export const inOrder = (matches: TorneoMatch[]) => [...realMatches(matches)].sort((a, b) => a.round - b.round || Number(b.id === THIRD) - Number(a.id === THIRD) || a.n - b.n);
 /** La que sigue: la primera con su gente completa y su juego elegido. */
 export const nextMatch = (matches: TorneoMatch[]) => inOrder(matches).find((m) => isReady(m) && !m.held && gameNow(m)) ?? null;
+/** A dónde van los que salen de aquí; si pasan directo una ronda, a la que sí juegan. */
+export const nextOf = (matches: TorneoMatch[], id: string): TorneoMatch[] => matches.filter((m) => m.slots.some((s) => s.from?.match === id)).flatMap((m) => (m.slots.length === 1 ? nextOf(matches, m.id) : [m]));
 /** ¿Alguien que sale de aquí ya jugó la que sigue? Entonces ya no se puede repetir. */
-export const canRedo = (matches: TorneoMatch[], id: string) => matches.every((m) => !m.slots.some((s) => s.from?.match === id) || (!m.plays.length && m.table === null && !m.calling && m.by !== "mano"));
+export const canRedo = (matches: TorneoMatch[], id: string) => nextOf(matches, id).every((m) => !m.plays.length && m.table === null && !m.calling && m.by !== "mano");
 export const isOver = (matches: TorneoMatch[]) => matches.length > 0 && matches.every((m) => m.rank !== null);
 
 /** En qué lugar va (o quedó) cada quien: quien llegó más lejos, antes. Los que cayeron en la misma ronda comparten lugar. */
@@ -382,12 +486,18 @@ export const hasPlayed = (matches: TorneoMatch[], id: number) => matches.some((m
 
 // ─── Cómo se dice ─────────────────────────────────────────────────────────
 
-const DUEL_ROUNDS: Text[] = [{ es: "Final", en: "Final" }, { es: "Semifinal", en: "Semifinal" }, { es: "Cuartos", en: "Quarterfinals" }, { es: "Octavos", en: "Round of 16" }, { es: "Dieciseisavos", en: "Round of 32" }, { es: "Ronda de 64", en: "Round of 64" }];
-/** «Final», «Semifinal», «Cuartos»…; en grupos, «Ronda 1» hasta llegar a la semifinal. */
+const named = (es: string, en: string): Text => ({ es, en });
+const FINAL = named("Final", "Final");
+const SEMIFINAL = named("Semifinal", "Semifinal");
+/** En 1 contra 1, por cuánta gente llega. */
+const DUEL_ROUNDS: Record<number, Text> = { 8: named("Cuartos", "Quarterfinals"), 16: named("Octavos", "Round of 16"), 32: named("Dieciseisavos", "Round of 32"), 64: named("Ronda de 64", "Round of 64") };
+/** «Final», «Semifinal», «Cuartos»… si llegan 8, 16 o 32 a jugar 1 contra 1; si no, «Ronda 1», «Ronda 2»… */
 export function roundName(matches: TorneoMatch[], round: number): Text {
   const left = lastRound(matches) - round;
-  const duel = matches.every((m) => m.slots.length <= 2);
-  return duel ? (DUEL_ROUNDS[left] ?? { es: `Ronda ${round}`, en: `Round ${round}` }) : left < 2 && round > 0 ? DUEL_ROUNDS[left] : { es: `Ronda ${round}`, en: `Round ${round}` };
+  if (left < 2) return left === 1 ? SEMIFINAL : FINAL;
+  const mine = matches.filter((m) => m.round === round);
+  const duel = mine.every((m) => m.slots.length === 2);
+  return (duel ? DUEL_ROUNDS[mine.length * 2] : undefined) ?? named(`Ronda ${round}`, `Round ${round}`);
 }
 export function matchName(matches: TorneoMatch[], m: TorneoMatch): Text {
   if (m.id === THIRD) return { es: "Tercer lugar", en: "Third place" };
@@ -396,17 +506,30 @@ export function matchName(matches: TorneoMatch[], m: TorneoMatch): Text {
   const peers = matches.filter((x) => x.round === m.round && x.id !== THIRD && x.slots.length > 1);
   if (peers.length < 2) return name;
   const n = peers.findIndex((x) => x.id === m.id) + 1;
-  // Los grupos van con letra: «Ronda 1 A».
-  return matches.some((x) => x.slots.length > 2) ? { es: `${name.es} ${String.fromCharCode(64 + n)}`, en: `${name.en} ${String.fromCharCode(64 + n)}` } : { es: `${name.es} ${n}`, en: `${name.en.replace(/s$/, "")} #${n}` };
+  // «Cuartos 2»; los grupos y las rondas con número van con letra: «Ronda 1 A».
+  const plain = !/\d$/.test(name.es) && m.slots.length === 2;
+  const mark = plain ? `${n}` : peers.length > 26 ? `· ${n}` : String.fromCharCode(64 + n);
+  return { es: `${name.es} ${mark}`, en: plain ? `${name.en.replace(/s$/, "")} #${n}` : `${name.en} ${mark}` };
 }
 const ORDINAL = ["", "1st", "2nd", "3rd"];
 /** De dónde va a salir quien falta: «Gana Cuartos 2», «2.º de Ronda 1 C». */
 export function slotText(matches: TorneoMatch[], slot: Slot): Text {
   const m = matches.find((x) => x.id === slot.from?.match);
   if (!m) return { es: "Por definir", en: "To be decided" };
+  // Pasó directo: viene de una antes.
+  if (m.slots.length === 1) return slotText(matches, m.slots[0]);
   const name = matchName(matches, m);
   if (m.slots.length <= 2) return slot.from!.place === 1 ? { es: `Gana ${name.es}`, en: `Winner of ${name.en}` } : { es: `Pierde ${name.es}`, en: `Loser of ${name.en}` };
   return { es: `${slot.from!.place}.º de ${name.es}`, en: `${ORDINAL[slot.from!.place] ?? `${slot.from!.place}th`} in ${name.en}` };
 }
-/** «1 contra 1» o «Todos contra todos, de 4». */
-export const formatText = (size: number): Text => (size === 2 ? { es: "1 contra 1", en: "1 vs 1" } : { es: `Todos contra todos, de ${size}`, en: `Free-for-all, ${size} players` });
+/** «1 contra 1» o «Todos contra todos, de hasta 4». */
+export const formatText = (size: number): Text => (size === 2 ? { es: "1 contra 1", en: "1 vs 1" } : { es: `Todos contra todos, de hasta ${size}`, en: `Free-for-all, up to ${size} players` });
+
+/** Qué tan pareja quedó, en una línea. */
+export function fairText(rounds: Round[]): string {
+  const bye = rounds.findIndex((r) => r.sizes.length > 1 && r.sizes.at(-1) === 1);
+  if (bye >= 0) return `${bye ? "Todos juegan desde la primera ronda. Después quedan" : "Son"} impares y es 1 contra 1: ${rounds.filter((r) => r.sizes.length > 1 && r.sizes.at(-1) === 1).length === 1 ? "una vez" : "en algunas rondas"} alguien pasa directo, nunca la misma persona.`;
+  const even = (r: Round) => r.sizes[0] === r.sizes.at(-1);
+  if (rounds.every(even)) return rounds.length > 1 ? "Todos juegan desde la primera ronda y en cada ronda los grupos son iguales." : "Todos juegan juntos.";
+  return even(rounds[0]) ? "Todos empiezan igual. Más adelante, unos grupos llevan una persona más." : "Todos juegan desde la primera ronda. Por cuántos son, unos grupos llevan una persona más.";
+}

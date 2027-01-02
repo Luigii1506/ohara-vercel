@@ -4,7 +4,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { ChestError } from "@/lib/chests/errors";
 import { hostOf, meOf } from "@/lib/chests/invita";
-import { addPeople, callMatch, cancelTorneo, decideMatch, drawAgain, dropPerson, newTorneo, redoMatch, replacePerson, setGame, setLive, setPrize, setTorneo, showBracket, startTorneo, swapPlayers, torneoBoard } from "@/lib/chests/torneo";
+import { addPeople, callMatch, cancelTorneo, decideMatch, drawAgain, dropPeople, newTorneo, redoMatch, replacePerson, setGame, setLive, setPrize, setTorneo, showBracket, startTorneo, swapPlayers, torneoBoard } from "@/lib/chests/torneo";
 
 /**
  * Studio → Juegos → Torneos (solo ADMIN, lo cuida middleware.ts; lib/chests/torneo/index.ts). Todo contesta el tablero como quedó.
@@ -13,7 +13,7 @@ import { addPeople, callMatch, cancelTorneo, decideMatch, drawAgain, dropPerson,
  *     new                                        → un borrador con la gente del último live
  *     set { name, config }                       → los ajustes que cambiaron
  *     live { liveIds }                           → la gente de otro live (los que puso el dueño se quedan)
- *     add { customerIds } | me { key } | drop { customerId } | swap { a, b } | draw { what: "gente" | "juegos" }
+ *     add { customerIds } | me { key } | drop { customerIds } | swap { a, b } | draw { what: "gente" | "juegos" }
  *     game { match | round, index, game }        → el juego de una partida o de toda una ronda
  *     prize { prizeId, place, add }
  *     start | cancel                             → un borrador se borra; uno empezado se cancela y regresa las fichas
@@ -49,7 +49,7 @@ const OPS: Record<string, (body: Body) => Promise<unknown>> = {
   live: (b) => setLive(b.id, b.liveIds),
   add: (b) => addPeople(b.id, b.customerIds),
   me: addMe,
-  drop: (b) => dropPerson(b.id, b.customerId),
+  drop: (b) => dropPeople(b.id, b.customerIds),
   swap: (b) => swapPlayers(b.id, b.a, b.b),
   draw: (b) => drawAgain(b.id, b.what),
   game: (b) => setGame(b.id, b),

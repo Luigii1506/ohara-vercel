@@ -8,7 +8,7 @@ import { ObsCamera } from "@/components/juegos/ObsCamera";
 import { callaJuego } from "@/components/juegos/envivo/sonido";
 import { SAFE_ZONE, gameFrame } from "@/components/live-overlay/overlayTheme";
 import { Button, ResponsiveModal, Segmented } from "@/components/oh";
-import { DEFAULT_GAME_BOX, GAMES, GAME_BOXES, OVERLAY_SIZE, canSkipIntro, isTableGame, stageHref, stageNames, stageSizes, type GameBox, type GameKey, type GameOptions, type ObsCam, type StagePreview } from "@/lib/chests/rules";
+import { DEFAULT_GAME_BOX, GAMES, GAME_BOXES, OVERLAY_SIZE, camMessage, camerasOf, canSkipIntro, hasCameras, isTableGame, stageHref, stageNames, stageSizes, type GameBox, type GameKey, type GameOptions, type ObsCam, type StagePreview } from "@/lib/chests/rules";
 
 /**
  * «Ver en OBS» (dueño 2027-01-01: «que me permita ver cómo se vería en el OBS una partida, para ver si necesito hacer cambio de cámaras»): solo ADMIN, en cada juego de
@@ -24,11 +24,13 @@ export function ObsPreview({ game, options, stage, onClose }: { game: GameKey; o
   const today = stage?.box ?? DEFAULT_GAME_BOX;
   const table = isTableGame(game);
   const sizes = table ? stageSizes(game, options) : [1];
+  /** Como dicen las reglas de la tarjeta. */
+  const solo: ObsCam = hasCameras(game) ? (camerasOf(game, options) === 1 ? "una" : "dos") : "auto";
   const [whole, setWhole] = useState(false);
   const [box, setBox] = useState(today);
   const [people, setPeople] = useState(() => sizes.reduce((best, n) => (n <= 6 ? n : best), sizes[0]));
   const [intro, setIntro] = useState(true);
-  const [cam, setCam] = useState<ObsCam>("auto");
+  const [cam, setCam] = useState<ObsCam>(solo);
   const [round, setRound] = useState(0);
   const href = table ? stageHref(game, options, people, intro) : (stage?.replays[game] ?? null);
 
@@ -56,7 +58,7 @@ export function ObsPreview({ game, options, stage, onClose }: { game: GameKey; o
             <Stage key={`${href}:${round}`} href={href} box={box} whole={whole} cam={cam} title={GAMES[game].name[lang]} onDone={table ? null : again} />
           </div>
           <div className="flex flex-col gap-6">
-            <ObsCamera game={game} seats={stageNames(people).map((name, color) => ({ name, color }))} cam={cam} onChange={async (next) => setCam(next)} />
+            <ObsCamera live={false} game={game} seats={stageNames(people).map((name, color) => ({ name, color }))} cam={cam} onChange={async (next) => setCam(next)} />
             {sizes.length > 1 ? (
               <Pick
                 title={tx("¿Cuántos juegan?", "How many play?")}
@@ -64,7 +66,7 @@ export function ObsPreview({ game, options, stage, onClose }: { game: GameKey; o
                 options={sizes.map((n) => ({ value: n, label: String(n) }))}
                 onChange={(n) => {
                   setPeople(n);
-                  setCam("auto"); // esa persona puede ya no estar
+                  setCam(solo); // esa persona puede ya no estar
                 }}
               />
             ) : null}
@@ -136,7 +138,7 @@ function Stage({ href, box, whole, cam, title, onDone }: { href: string; box: Ga
   }, []);
   // Igual que en el overlay. Se repite porque la prueba no avisa cuándo ya cargó.
   useEffect(() => {
-    const tell = () => frame.current?.contentWindow?.postMessage({ camara: cam, llave: null }, window.location.origin);
+    const tell = () => frame.current?.contentWindow?.postMessage(camMessage(cam, 2, null), window.location.origin);
     tell();
     const timer = window.setInterval(tell, 1000);
     return () => window.clearInterval(timer);

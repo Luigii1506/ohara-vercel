@@ -7,7 +7,7 @@ import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { CAMERAS, cameraHint, camerasOf, hasCameras, SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -852,7 +852,7 @@ export function RulesView({ game }: { game: GameKey }) {
                     Texas Hold’em de verdad, de 2 a 8 personas, en el casino flotante de Ohara chan de Gild Tesoro. A cada quien le dan 2 cartas que solo ve en su teléfono y en la mesa van saliendo 5. En su turno cada quien pasa, paga, sube o se retira. A quien se queda sin nada, Tesoro lo vuelve estatua de oro.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Nadie ve las cartas de nadie,</b> tampoco en el stream: se enseñan hasta el final de la mano. Cuando todos van con todo salen boca arriba, con el porcentaje de ganar de cada quien. <b className="font-semibold text-st-text">Con entrada de Berries:</b> se cobran al empezar y al terminar cada quien se lleva lo que tenga enfrente; si cancelas o terminas la partida antes, se le regresan completos a todos. Solo entra quien acepte en su teléfono, con su cuenta y su Palmstreet vinculado. <b className="font-semibold text-st-text">Si tú juegas,</b> también pones y te llevas Berries de tu saldo. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le pasa o se retira solo hasta que vuelva. No tiene kamikaze.
+                    <b className="font-semibold text-st-text">Jugando, nadie ve las cartas de nadie:</b> se enseñan hasta el final de la mano. El stream sí ve las de todos, con lo que tiene cada quien y su porcentaje de ganar; se apaga arriba. <b className="font-semibold text-st-text">Con entrada de Berries:</b> se cobran al empezar y al terminar cada quien se lleva lo que tenga enfrente; si cancelas o terminas la partida antes, se le regresan completos a todos. Solo entra quien acepte en su teléfono, con su cuenta y su Palmstreet vinculado. <b className="font-semibold text-st-text">Si tú juegas,</b> también pones y te llevas Berries de tu saldo. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le pasa o se retira solo hasta que vuelva. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "wavers" ? (
@@ -1000,6 +1000,15 @@ export function RulesView({ game }: { game: GameKey }) {
                   <Option key={String(on)} active={ladoOf(game, settings.options) === on} title={on ? ladoText(game).name : game === "estampida" ? "Según la pantalla" : "Parado, o como lo traigan"} hint={on ? ladoText(game).hint : ladoText(game).off} onClick={() => void save({ options: { ...settings.options, lados: { ...settings.options.lados, [game]: on } } })} />
                 ))}
               </Choice>
+              {hasCameras(game) ? (
+                <div className="mt-5">
+                  <Choice label="En el stream" columns="grid-cols-1 sm:grid-cols-2">
+                    {CAMERAS.options.map((o) => (
+                      <Option key={o.value} active={camerasOf(game, settings.options) === o.value} title={o.label.es} hint={cameraHint(game, o.value)?.es ?? ""} onClick={() => void save({ options: { ...settings.options, unaCamara: { ...settings.options.unaCamara, [game]: o.value === 1 } } })} />
+                    ))}
+                  </Choice>
+                </div>
+              ) : null}
             </div>
           </StudioCard>
           {hasKamikaze(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}

@@ -1197,6 +1197,9 @@ Shanks** de testigo. Entrada de ~17 s: el lago, llega cada quien con su nombre y
 - **Zoro lleva su bandana** (dueño 2026-12-27: ningún pelo de picos le gustó; `zoro_bandana`, la misma tela `panoleta` del explorador) y **Shanks va sin
   patillas** (las mejillas libres; solo Mihawk las trae). La bandana y sus tres espadas van en código (`motor/ropa-codigo.js`, `espada.js`): los de Meshy se veían mal y se borraron. Al presumirla, Enma se
   gira para verse de plano (`d.pose === "arribaZ"`).
+- **Materiales de verdad (PBR)** como en el póker (dueño 2027-01-01: «hazlo para el de espadas para ver la diferencia»; `motor/pbr.js`): hojas de acero que reflejan la luna, los faroles y los torii, guardas de oro, torii laqueados, piedra, cerezos con flores
+  una por una y lago con ondas finas. Ellas siguen de caricatura y **el cuadro rojo de la señal es el mismo** (`real` en `mundo.js` = material + tinta; en la hoja, `negra: "hoja"` = blanca). Lo que se refleja gira con el paisaje (`luzGira`). En el teléfono, la
+  versión ligera = la de siempre. **Nunca cambia de versión mientras esperan la señal** (`quieto`): un tirón ahí costaría el duelo. ~18 % más por cuadro en computadora; la ligera, ~5 %.
 - Probar: `/juegos/espadas/index.html#prueba=1&d=2&g=3` (`&ver=1` = las dos solas, `&ya=1` = sin entrada, `&a=@uno&b=@dos` = nombres).
 
 ### 👊 ¡Devuélvela! (`devuelvela`)

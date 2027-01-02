@@ -337,7 +337,7 @@ let alza = 0;
 function loop(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000) * ritmo; last = ms; requestAnimationFrame(loop); if (!room || !crew || !duelo.length) return; k = suave((innerWidth / innerHeight - 0.62) / 0.85); const v = playing() ? room.view : null, dp = paused() ? 0.0001 : dt;
   if (pintada && vio === null) vio = ms; // el cuadro de la señal ya se vio: desde aquí cuenta tu reacción
-  if (!v) espera(ms); else if (!ended) ({ intro, ronda, guardia: guarda, corte: choca })[v.phase]?.(v, now() - v.at, ms); else { const w = duelo[(room.places ?? R.places(room.view))[0].seat]; w.gx = 0; w.y = 0; w.anim = "dance"; posa(w, "arribaZ", 8); }
+  mundo.quieto = v?.phase === "guardia"; if (!v) espera(ms); else if (!ended) ({ intro, ronda, guardia: guarda, corte: choca })[v.phase]?.(v, now() - v.at, ms); else { const w = duelo[(room.places ?? R.places(room.view))[0].seat]; w.gx = 0; w.y = 0; w.anim = "dance"; posa(w, "arribaZ", 8); }
   mueve(dp); camara(dt); letras(); mundo.mueve(dp, ms); stage.pintar(dp);
 }
 
@@ -372,7 +372,7 @@ function demo() {
     progress(20); const c = await cargar(stage.grad, AVATAR); progress(60); mundo = crearMundo(stage); c.listo(stage.renderer); await document.fonts?.load?.('400 80px "Lilita One"').catch(() => {});
     shanks = c.crear({ color: "#c8433c", ropa: TRAJES.shanks.ropa }); shanks.anima("sit"); shanks.cara("happy"); mundo.testigo.add(shanks.root); await shanks.lista; viste(shanks); copa = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.09, 0], [0.09, 0.03], [0.2, 0.1], [0.215, 0.1], [0.12, 0.02]].map((q) => new THREE.Vector2(...q)), 24), mundo.toon("#e0372e", { side: THREE.DoubleSide })); scene.add(copa); progress(80);
     if (!DEMO) { sala = await entrar(TOKEN, { estado, aviso: avisos({ T, stop, fuera: OBS ? () => tell("done") : null }) }); if (!sala) return; real = () => room?.pausedAt ?? sala.ahora(); while (!room) await new Promise((f) => setTimeout(f, 50)); }
-    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.race([Promise.all(duelo.map((d) => d.g.lista)), new Promise((f) => setTimeout(f, 6000))]); calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { $("load").classList.add("bye"); tell("ready"); }, 250);
+    crew = c; document.body.classList.toggle("ver", MIRA); if (DEMO) demo(); else estado(room); await Promise.race([Promise.all(duelo.map((d) => d.g.lista)), new Promise((f) => setTimeout(f, 6000))]); calienta(); requestAnimationFrame(loop); progress(100); setTimeout(() => { mundo.mide(camera); $("load").classList.add("bye"); tell("ready"); }, 250);
   } catch (e) { const ya = noCargo(e, { T, stop }); if (ya && OBS) tell("done"); }
 })();
 if (DEMO || location.hostname === "localhost") globalThis.__espadas = { get room() { return room; }, get duelo() { return duelo; }, stage, toco, get mundo() { return mundo; }, get toma() { return corte; }, set ritmo(r) { hora(); ritmo = r; }, get ritmo() { return ritmo; }, demo, POSES, get mia() { return mia; }, t: () => room.view && now() - room.view.at };

@@ -7,7 +7,8 @@
 //   pbr.hecho({ color, metalness, roughness, … }, { ruido, charco, parejo, extra })   un material · pbr.grano(…) = textura · pbr.charco = dónde cae la luz de la mesa
 import * as THREE from "three";
 
-const RUIDO = "float hP(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nP(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hP(i),hP(i+vec2(1,0)),f.x),mix(hP(i+vec2(0,1)),hP(i+1.),f.x),f.y);}";
+const RUIDO = "float hP(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nP(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hP(i),hP(i+vec2(1,0)),f.x),mix(hP(i+vec2(0,1)),hP(i+1.),f.x),f.y);}" +
+  /* `bulto(normal, -vViewPosition, h)` = relieve sin textura: `h` dice qué tanto sale cada punto */ "float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 a=i.xy+i.z*vec2(37.,17.),b=a+vec2(37.,17.);return mix(mix(mix(hP(a),hP(a+vec2(1,0)),f.x),mix(hP(a+vec2(0,1)),hP(a+1.),f.x),f.y),mix(mix(hP(b),hP(b+vec2(1,0)),f.x),mix(hP(b+vec2(0,1)),hP(b+1.),f.x),f.y),f.z);}vec3 bulto(vec3 N,vec3 p,float h){vec3 a=dFdx(p),b=dFdy(p),r=cross(b,N),s=cross(N,a);float d=dot(a,r);vec3 g=sign(d)*(dFdx(h)*r+dFdy(h)*s);return normalize(abs(d)*N-g);}";
 
 const LLAVE = "ohara-juegos-ligero", DIA = 864e5, HASH = new URLSearchParams(location.hash.slice(1)), A_FUERZA = HASH.get("ligero");
 const recuerda = () => { try { return Date.now() - Number(localStorage.getItem(LLAVE) || 0) < DIA; } catch { return false; } }, apunta = () => { try { localStorage.setItem(LLAVE, String(Date.now())); } catch { /* sin memoria: se vuelve a medir */ } };
@@ -29,18 +30,18 @@ export function crearPbr(stage, { luces, paredes = "#1a2238", piso = "#3a1a16", 
   // ---------- Un material ----------
   /** x, z del centro y qué tan grande (ancho, fondo) es el charco de luz de la mesa; z de lo más oscuro. */
   const charco = { value: new THREE.Vector4(0, 0, 6, 6) }, luz = THREE.ShaderChunk.lights_fragment_begin.replace(/getHemisphereLightIrradiance\( hemisphereLights\[ i \], geometryNormal \)/, `getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ) * ${cielo.toFixed(2)}`);
-  /** `ruido` = qué tan disparejo es el brillo (huellas, desgaste) · `brillo` = cuánto refleja del lugar (sin decirlo, `fuerza`) · `charco` = lo de lejos se apaga (0–1) · `parejo` = sin doblar lo brillante (lo que se tiene que leer: cartas) · `extra` = { fragmento: código } para lo propio de un juego · `simple` = cómo es en la versión ligera: lo que cambia del material de caricatura (`extra` también se vale), o una función que lo hace completo. */
+  /** `ruido` = qué tan disparejo es el brillo (huellas, desgaste) · `brillo` = cuánto refleja del lugar (sin decirlo, `fuerza`) · `charco` = lo de lejos se apaga (0–1) · `parejo` = sin doblar lo brillante (lo que se tiene que leer: cartas) · `extra` = { fragmento: código } para lo propio de un juego (`vMundo` = dónde está el punto, `vSitio` = dónde en su pieza) · `simple` = cómo es en la versión ligera: lo que cambia del material de caricatura (`extra` también se vale), o una función que lo hace completo. */
   function hecho(params, { ruido = 0, charco: lejos = 0, parejo = false, fisico = false, brillo = null, extra = {}, uniforms = {}, vertice = "", simple = {} } = {}) {
     let b = null; const barato = () => (b ??= typeof simple === "function" ? simple() : caricatura(params, simple, uniforms)); if (ligero) return barato();
     const m = new (fisico ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ metalness: 0, ...(brillo === null ? {} : { envMap: env, envMapIntensity: brillo }), ...params });
     m.onBeforeCompile = (s) => {
       s.uniforms.uCharco = charco; Object.assign(s.uniforms, uniforms);
-      s.vertexShader = `varying vec3 vMundo;\n${s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>\n { vec4 q = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n q = instanceMatrix * q;\n#endif\n vMundo = (modelMatrix * q).xyz; }${vertice}`)}`;
+      s.vertexShader = `varying vec3 vMundo, vSitio;\n${s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>\n vSitio = position; { vec4 q = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n q = instanceMatrix * q;\n#endif\n vMundo = (modelMatrix * q).xyz; }${vertice}`)}`;
       let f = s.fragmentShader.replace("#include <lights_fragment_begin>", luz);
       if (ruido) f = f.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n { float q = nP(vMundo.xz * 2.3 + vMundo.y * 1.7) * .6 + nP(vMundo.xy * 6.1 + vMundo.z * 4.) * .4; roughnessFactor = clamp(roughnessFactor + (q - .45) * ${ruido.toFixed(3)}, .05, 1.); }`);
       for (const [k, v] of Object.entries(extra)) f = f.replace(`#include <${k}>`, `#include <${k}>\n${v}`);
       // Hombro suave: hasta .6 queda igual; de ahí en adelante se acerca al blanco sin llegar de golpe.
-      s.fragmentShader = `varying vec3 vMundo; uniform vec4 uCharco;\n${RUIDO}\n${f.replace("#include <opaque_fragment>", `${lejos ? `outgoingLight *= mix(${(1 - lejos).toFixed(2)}, 1., smoothstep(1.75, .55, length((vMundo.xz - uCharco.xy) / uCharco.zw)));` : ""} ${parejo ? "" : "{ float q = max(0., min(outgoingLight.r, outgoingLight.g) - 1.); outgoingLight.b += min(q * .1, .3); } outgoingLight = mix(outgoingLight, .6 + .4 * (1. - exp(-(outgoingLight - .6) / .4)), step(.6, outgoingLight));"}\n#include <opaque_fragment>`)}`;
+      s.fragmentShader = `varying vec3 vMundo, vSitio; uniform vec4 uCharco;\n${RUIDO}\n${f.replace("#include <opaque_fragment>", `${lejos ? `outgoingLight *= mix(${(1 - lejos).toFixed(2)}, 1., smoothstep(1.75, .55, length((vMundo.xz - uCharco.xy) / uCharco.zw)));` : ""} ${parejo ? "" : "{ float q = max(0., min(outgoingLight.r, outgoingLight.g) - 1.); outgoingLight.b += min(q * .1, .3); } outgoingLight = mix(outgoingLight, .6 + .4 * (1. - exp(-(outgoingLight - .6) / .4)), step(.6, outgoingLight));"}\n#include <opaque_fragment>`)}`;
     };
     m.customProgramCacheKey = () => `pbr${ruido}|${lejos}|${parejo}|${JSON.stringify(extra)}${vertice}`; baratos.set(m, barato); return m;
   }

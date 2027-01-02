@@ -41,7 +41,8 @@
   }, 500);
   // El teléfono le quitó el 3D al juego (pasa al regresar de otra app): casi siempre vuelve solo; si no, se abre de nuevo en lugar de quedarse en negro.
   let perdido = 0;
-  document.addEventListener("webglcontextlost", () => { clearTimeout(perdido); const ve = () => { perdido = setTimeout(() => (document.hidden ? ve() : otraVez()), 4000); }; ve(); }, true);
+  document.addEventListener("webglcontextlost", () => { clearTimeout(perdido); if (globalThis.arranque.descansa) return; // lo soltó a propósito (el tablero de La ruta, mientras se juega otro juego encima)
+    const ve = () => { perdido = setTimeout(() => (document.hidden ? ve() : otraVez()), 4000); }; ve(); }, true);
   document.addEventListener("webglcontextrestored", () => clearTimeout(perdido), true);
   globalThis.arranque = { otraVez, boton };
 })();

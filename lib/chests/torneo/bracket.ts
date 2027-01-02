@@ -198,7 +198,7 @@ export function fits(game: GameKey, n: number, team = 0) {
 export const gamesFor = (sizes: number[], team = 0) => GAME_KEYS.filter((game) => sizes.every((n) => fits(game, n, team)));
 
 /** No salen en el sorteo si el dueño no los marca: uno es pura suerte y el otro dura mucho. Escogidos a mano, sí. */
-const NOT_DRAWN: GameKey[] = ["bigmom", "poker"];
+const NOT_DRAWN: GameKey[] = ["bigmom", "poker", "ruta"];
 export const drawable = (sizes: number[], pool: GameKey[], team = 0) => gamesFor(sizes, team).filter((g) => (pool.length ? pool.includes(g) : !NOT_DRAWN.includes(g)));
 
 // ─── Equipos ──────────────────────────────────────────────────────────────

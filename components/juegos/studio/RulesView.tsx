@@ -873,6 +873,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si ya estás tapado cuando llega la bala,</b> no te da. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae se ve el golpe y luego la repetición con la bala.
                   </p>
                 </>
+              ) : game === "ruta" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("ruta", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, ruta: { ...settings.options.ruta, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Un tablero de 2 a 8 personas con las islas del Grand Line; recibe Ohara chan de Roger. Cada quien tira el dado en su turno y, al final de cada ronda, todos juegan uno de los juegos de Ohara en versión corta, sin repetir hasta que ya salieron todos: hay 33 para 3 o 4 personas y unos 15 para 5 o más. Ganarlo da oro; con 20 de oro se lee un Poneglyph, que luego aparece en otra isla. Gana quien junte más Poneglyphs y, si empatan, quien tenga más oro.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Es para un rato largo:</b> 4 rondas son entre 10 y 16 minutos, 6 entre 13 y 20, y 10 más de 20. <b className="font-semibold text-st-text">Cómo se friegan:</b> Perona roba oro o Poneglyphs, la bomba de Buggy, el rayo de Foxy, el cambio de lugar de Law y los duelos. <b className="font-semibold text-st-text">Las últimas rondas son el Nuevo Mundo:</b> todo el oro vale doble. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le tira el dado solo para no detener a los demás. <b className="font-semibold text-st-text">Las reglas de cada juego no cambian las tuyas:</b> aquí siempre van cortos y sin kamikaze.
+                  </p>
+                </>
               ) : game === "memorama" ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">

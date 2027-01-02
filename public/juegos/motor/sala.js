@@ -45,6 +45,7 @@ const sinHost = (m) => {
 
 /** `ligero(d)` = llegó solo un pedacito (alguien caminó): lo usan los juegos cuyas reglas traen `ligero`. */
 export async function entrar(token, { estado, aviso, ligero }) {
+  if (token === "tablero") return desdeElTablero({ estado, ligero });
   let base = null, ws = null, offset = 0, best = Infinity, tries = 0, duerme = false, seen = false, over = false, oido = 0, nacio = 0, ojo = null; const cola = []; // cola = lo que tocaste mientras no había conexión
   while (!base) { try { base = (await (await fetch("/api/juegos/sala", { cache: "no-store" })).json()).url; if (!base) return aviso("no-existe"); } catch { aviso("sin-internet"); await wait(2000); } }
   let room, prueba, lugar; try { ({ r: room, p: prueba, k: lugar } = JSON.parse(atob(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")))); } catch { return aviso("no-existe"); }
@@ -88,4 +89,14 @@ export async function entrar(token, { estado, aviso, ligero }) {
   addEventListener("pagehide", () => { over = true; ws?.close(); });
   addEventListener("pageshow", (e) => e.persisted && location.reload());
   return { jugada, camara, ahora: () => Date.now() + offset, salir: () => { over = true; ws?.close(); } };
+}
+
+/**
+ * El juego abierto adentro de «La ruta del Grand Line» (../ruta/ruta.js): la conexión es la del tablero y este juego solo habla con esa página, que le pasa la partida como si fuera una mesa.
+ * Va en texto: cada página tiene su propia copia y ninguna le cambia nada a la otra. Al terminar no se queda su podio: la clase `tablero` quita «Volver a Ohara», porque sigue el tablero.
+ */
+function desdeElTablero({ estado, ligero }) {
+  const T = parent.oharaTablero; document.documentElement.classList.add("tablero"); const css = document.createElement("style"); css.textContent = "html.tablero :is(#panel .main,#panel a,#back,#voltea,#chat){display:none!important}"; document.head.append(css);
+  T.entra((texto) => { const m = JSON.parse(texto); m.t === "v" ? ligero?.(m.d) : estado(m); });
+  return { jugada: (d) => T.jugada(JSON.stringify(d)), camara: () => {}, ahora: () => T.ahora(), salir: () => {} };
 }

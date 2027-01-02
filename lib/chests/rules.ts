@@ -310,7 +310,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
   },
   marineford: {
     name: { es: "La batalla de Marineford", en: "Battle of Marineford" },
-    hint: { es: "Pelea de 2 a 4 en la plaza de Marineford. Escoge a Luffy, Ace, Mihawk o Crocodile: cada golpe sube el % del otro y, mientras más %, más lejos vuela. Desliza Ataque para el golpe fuerte y sácalo del escenario. ¿Te caíste? Regresa con Brinco y Especial para arriba.", en: "A 2 to 4 player brawl in Marineford's plaza. Pick Luffy, Ace, Mihawk or Crocodile: every hit raises your rival's %, and the higher it gets the farther they fly. Slide Attack for a smash and launch them off the stage. Falling? Get back with Jump and Special up." },
+    hint: { es: "Pelea de 2 a 4 en la plaza de Marineford. Escoge a uno de 8 peleadores: cada golpe sube el % del otro y, mientras más %, más lejos vuela. Desliza Ataque para el golpe fuerte y sácalo del escenario. ¿Te caíste? Regresa con Brinco y Especial para arriba.", en: "A 2 to 4 player brawl in Marineford's plaza. Pick one of 8 fighters: every hit raises your rival's %, and the higher it gets the farther they fly. Slide Attack for a smash and launch them off the stage. Falling? Get back with Jump and Special up." },
     goal: { es: "Cada quien tiene 3 vidas y pierde una cuando lo sacan del escenario. Gana el último que quede. Si se acaba el tiempo y van iguales, muerte súbita.", en: "Everyone has 3 lives and loses one when launched off the stage. Last one standing wins. If time runs out in a tie, it's sudden death." },
     cover: "/juegos/marineford/portada-chica.webp",
     score: (n) => ({ es: `sacó a ${n}`, en: `${n} ${n === 1 ? "KO" : "KOs"}` }),

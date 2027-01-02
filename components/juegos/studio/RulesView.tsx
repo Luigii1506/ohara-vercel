@@ -850,7 +850,7 @@ export function RulesView({ game }: { game: GameKey }) {
                   </div>
                   {start}
                   <p className="text-sm text-st-text">
-                    Pelean de 2 a 4 personas en la plaza rota de Marineford, todos contra todos. Antes de empezar cada quien escoge en su teléfono a Luffy, Ace, Mihawk o Crocodile (se vale repetir). Cada golpe le sube el % al otro y, mientras más %, más lejos sale volando. Al que sacan del escenario pierde una vida y regresa con las llamas de Marco.
+                    Pelean de 2 a 4 personas en la plaza rota de Marineford, todos contra todos. Antes de empezar cada quien escoge en su teléfono a Luffy, Ace, Mihawk, Crocodile, Kizaru, Hancock, Buggy o Barbablanca (se vale repetir). Cada golpe le sube el % al otro y, mientras más %, más lejos sale volando. Al que sacan del escenario pierde una vida y regresa con las llamas de Marco.
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">Gana el último que quede con vidas.</b> Si se acaba el tiempo, quien tenga más; si van iguales, muerte súbita solo entre ellos. Nunca hay empate. <b className="font-semibold text-st-text">Los cuatro son parejos:</b> cada uno pega distinto, y todos pueden regresar si se caen. <b className="font-semibold text-st-text">Nada al azar:</b> no salen objetos ni ayudas. <b className="font-semibold text-st-text">En el celular</b> viene acostado, porque así se pelea mejor; se puede cambiar aquí mismo.

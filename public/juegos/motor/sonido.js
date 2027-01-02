@@ -1,5 +1,6 @@
 // Lo básico para hacer música y efectos con código. Cada juego pone su melodía y sus efectos encima.
-import { bajaMusica } from "./habla.js";
+import { bajaMusica, hayMusica } from "./habla.js";
+import { archivo, insiste } from "./carga.js";
 /**
  * De dónde sale el sonido: abierto dentro de /juegos usa el que la gente ya prendió en la sala (components/juegos/envivo/sonido.ts): así suena
  * también en iPhone y aunque el juego se haya abierto solo. Si no, uno propio (`mio`). El prestado NUNCA se pausa aquí: al cerrarse el juego se
@@ -46,4 +47,24 @@ export function crearSonido() {
     soplo(at, len, vol, from, to, out = master) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = "bandpass"; f.Q.value = 0.8; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.4, len); },
   };
   return me;
+}
+/**
+ * Una canción de verdad (un mp3 junto al index.html) que se repite sin que se note: suena completa y luego regresa de `fin` a `de` (segundos).
+ * `toca(hora, bus, { on, fuerza, vel, desde })` se llama a cada rato, desde la `melodia` del juego; regresa false mientras baja (para tocar otra cosa). Cambiar `desde` = empieza otra vez.
+ */
+export function crearCancion(nombre, { de, fin }) {
+  let pista = null, pide = false, src = null, g = null, vivo = null, ya; const nueva = (c) => c.createGain();
+  const calla = (c) => { if (!src) return; const s = src; g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.12); try { s.stop(c.currentTime + 0.7); } catch { /* ya paró */ } src = null; };
+  // El sonido es prestado de la sala: si el juego se cierra, la canción se tiene que ir con él.
+  addEventListener("pagehide", () => { try { src?.stop(); } catch { /* ya paró */ } src = null; });
+  return (at, bus, { on = true, fuerza = 1, vel = 1, desde = 0 } = {}) => {
+    const c = bus.context;
+    if (!pide && hayMusica()) { pide = true; insiste(() => fetch(archivo(nombre)).then((r) => { if (!r.ok) throw Object.assign(new Error(nombre), { response: r }); return r.arrayBuffer(); })).then((b) => new Promise((si, no) => c.decodeAudioData(b, si, no))).then((b) => (pista = b)).catch((e) => console.warn("sin canción", e)); }
+    if (!pista) return false; if (!on) { calla(c); ya = undefined; return true; }
+    if (src && ya !== desde) calla(c);
+    if (!src) { ya = desde; src = c.createBufferSource(); src.buffer = pista; src.loop = true; src.loopStart = de; src.loopEnd = fin; g = nueva(c); vivo = nueva(c); g.gain.value = fuerza; src.connect(g).connect(vivo).connect(bus); src.start(at); }
+    src.playbackRate.setTargetAtTime(vel, at, 0.25); g.gain.setTargetAtTime(fuerza, at, 0.25);
+    vivo.gain.cancelScheduledValues(c.currentTime); vivo.gain.setValueAtTime(1, c.currentTime); vivo.gain.setTargetAtTime(0, c.currentTime + 3, 0.2); // si ya nadie llama (se quitó el juego de golpe), se apaga sola
+    return true;
+  };
 }

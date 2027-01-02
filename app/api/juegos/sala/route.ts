@@ -7,6 +7,7 @@ import { isFromRoom, roomsSocketUrl, type RoomPlace } from "@/lib/chests/room";
 import { saveSacrifices } from "@/lib/chests/sacrifices";
 import { syncSala } from "@/lib/chests/sala";
 import { beginTable, finishTable, saveTaps } from "@/lib/chests/tables";
+import { tickTorneos } from "@/lib/chests/torneo";
 
 /**
  * Las salas de los juegos de mesa (cloudflare-juegos/).
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
     }
     else if (body.op !== "gente") return json({ error: "Operación desconocida" }, 400);
     await syncSala();
+    await tickTorneos(); // si era de un torneo: quién pasa y la partida que sigue
     // Es un récord: si no se guardó, la sala insiste. Repetir lo demás no hace nada dos veces.
     return kept ? json({ ok: true }) : json({ error: "No se guardaron los sacrificios" }, 500);
   } catch (error) {

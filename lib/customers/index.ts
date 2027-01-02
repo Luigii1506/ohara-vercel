@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { joinInSala } from "@/lib/chests/plan";
+import { joinInTorneos } from "@/lib/chests/torneo/data";
 import prisma from "@/lib/prisma";
 
 /**
@@ -170,6 +171,7 @@ export async function mergeCustomers(fromRaw: number, intoRaw: number) {
     prisma.customer.update({ where: { id: fromId }, data: { mergedIntoId: intoId } }),
   ]);
   await joinInSala(fromId, intoId).catch((error) => console.error("[clientes] sala de juegos", error));
+  await joinInTorneos(fromId, intoId).catch((error) => console.error("[clientes] torneos", error));
   return intoId;
 }
 

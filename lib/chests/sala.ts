@@ -189,7 +189,9 @@ function places(now: Now, change: { fixed?: number[]; out?: number[] } = {}) {
   // Las que están en espera solo cuentan donde él lo puso a mano.
   const placed = [fixed, ...sala.mesas.map((m) => m.fixed)];
   const owned = line.flatMap((t) => Array.from({ length: Math.min(t.fichas, Math.max(inLine(t), placed.filter((ids) => ids.includes(t.customerId)).length)) }, () => t.customerId));
-  const first = current ? [{ size: lineSize({ size: current.size, own }), now: lineNow(current, now.seats), fixed, out: alsoMe({ own }, change.out ?? current.skipped), solo: own.manual }] : [];
+  // A quien ya llamaron a su partida del torneo, la fila no lo sienta también aquí: pasa a la que sigue.
+  const called = now.open.filter((t) => t.id !== current?.id && ownOf(t).torneo).flatMap((t) => readSeats(t.seats).flatMap((s) => s.customerId ?? []));
+  const first = current ? [{ size: lineSize({ size: current.size, own }), now: lineNow(current, now.seats), fixed, out: alsoMe({ own }, [...(change.out ?? current.skipped), ...called]), solo: own.manual }] : [];
   const all = repartir([...first, ...sala.mesas.map((m) => ({ size: lineSize(m), fixed: notMe(m, m.fixed), out: alsoMe(m, m.out), solo: m.own.manual }))], turns, owned);
   return { current: current ? all[0] : [], next: current ? all.slice(1) : all };
 }

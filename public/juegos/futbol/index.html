@@ -34,6 +34,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .eq{display:flex;align-items:center;gap:9px;padding:3px 13px;background:var(--c)}.e0{--c:#d4362e}.e1{--c:#2a6fc9;flex-direction:row-reverse}.eq b{font:400 17px/1 var(--fat)}.eq span{min-width:.7em;text-align:center;font:400 34px/1.1 var(--fat);font-variant-numeric:tabular-nums}.eq span.sube{animation:sube .5s}.eq.mio b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:var(--gold)}
 @keyframes sube{35%{transform:scale(1.7);color:var(--gold)}}
 #reloj{display:grid;place-items:center;min-width:74px;padding:2px 12px;background:#0d1b2e;font:400 24px/1 var(--fat);font-variant-numeric:tabular-nums}#reloj.ya{background:#ffc53a;color:#3a1c03}#reloj.oro{background:#ffc53a;color:#3a1c03;font-size:16px;max-width:92px;text-align:center}
+/* La pelota quedó fuera de tu pantalla: de qué lado está */
+#pelota{position:fixed;z-index:2;left:0;top:0;width:54px;height:54px;pointer-events:none;transform:var(--at);border-radius:50%;background:#fff8e6;box-shadow:0 0 0 4px var(--c,#fff),0 0 0 6.5px var(--ink),0 5px 12px #0006;display:grid;place-items:center}#pelota svg{position:relative;width:44px}
+#pelota i{position:absolute;inset:0;transform:rotate(var(--g))}#pelota i::after{content:"";position:absolute;left:calc(100% + 1px);top:50%;margin-top:-13px;border:13px solid #0000;border-left:17px solid var(--c,#fff);border-right:0;filter:drop-shadow(0 0 1.5px var(--ink)) drop-shadow(0 0 1.5px var(--ink))}
 /* Lo que dicen */
 .globo{position:fixed;z-index:2;left:0;top:0;transform:var(--at);max-width:210px;padding:6px 11px;border-radius:13px;background:#fff8e6;color:#160d1a;font:800 14px/1.18 "Plus Jakarta Sans",sans-serif;text-align:center;text-wrap:balance;box-shadow:0 0 0 2.5px var(--ink);pointer-events:none}.globo.grande{font-size:17px;padding:9px 15px;max-width:270px}
 .globo>*{display:block;animation:sale .24s cubic-bezier(.2,1.7,.4,1) both}@keyframes sale{0%{transform:scale(.2);opacity:0}}
@@ -84,6 +87,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="big" hidden></div>
 <div id="marca" hidden><div class="eq e0"><b>Luffy</b><span>0</span></div><div id="reloj">2:00</div><div class="eq e1"><b>Buggy</b><span>0</span></div></div>
 <div id="globos"></div>
+<div id="pelota" hidden aria-hidden="true"><i></i><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" fill="#fff" stroke="#12263a" stroke-width="2.5"/><path d="m24 16 7.5 5.5-2.9 8.8h-9.2L16.5 21.5z" fill="#12263a"/><path d="M24 16V7.5m7.5 14 8-2.7M28.6 30.3l5 6.7m-14.2-6.7-5 6.7m2.1-15.5-8-2.7" stroke="#12263a" stroke-width="2.5"/></svg></div>
 <div id="palanca" hidden><i></i></div>
 <div id="teclas" hidden></div>
 <div id="pad" hidden>

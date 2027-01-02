@@ -32,7 +32,8 @@ const ofTable = (t: MesaView): Spot => ({
   people: t.seats.flatMap((s) => (s.customerId === null ? [] : [{ customerId: s.customerId, name: s.name, avatarUrl: s.avatarUrl, fixed: s.fixed, inside: s.inside, ready: s.ready, bet: s.bet, away: s.away, host: s.host, team: s.team, boss: s.boss }])),
 });
 const ofNext = (m: NextMesa): Spot => ({ ...m, kind: "next", free: false, people: m.people.map((p) => ({ ...p, ready: false, away: false })) });
-export const spotsOf = (board: SalaBoard | null): Spot[] => (board ? [...board.waiting.map(ofTable), ...board.next.map(ofNext)] : []);
+/** Las de un torneo no: su gente la dice la llave (Juegos → Torneos). */
+export const spotsOf = (board: SalaBoard | null): Spot[] => (board ? [...board.waiting.filter((t) => !t.own.torneo).map(ofTable), ...board.next.map(ofNext)] : []);
 
 /** Cuál está abierta: al empezar la de antes, la misma mesa cambia de `ref` pero no de número. */
 export type SpotKey = { ref: string; mesaId: string | null; number: number };

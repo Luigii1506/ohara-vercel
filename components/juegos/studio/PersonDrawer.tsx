@@ -277,7 +277,7 @@ function Fact({ label, value }: { label: string; value: number }) {
   );
 }
 
-const STATE = { free: "Sin usar", table: "Apartada en su mesa", playing: "Jugando", expired: "Venció sin usarse", removed: "Se la quitaste", cancelled: "Compra cancelada" } as const;
+const STATE = { free: "Sin usar", table: "Apartada en su mesa", playing: "Jugando", expired: "Venció sin usarse", removed: "Se la quitaste", cancelled: "Compra cancelada", torneo: "Entró a un torneo" } as const;
 const FROM = { purchase: "Compra", extra: "Se la diste tú", gift: "Juego regalado", tiebreak: "Desempate", link: "Link" } as const;
 
 function FichaRow({ ficha, busy, onBack }: { ficha: PersonFicha; busy: boolean; onBack: () => void }) {

@@ -3263,6 +3263,27 @@ model GamePrize {
   @@index([tableId])
 }
 
+/// Torneo de los juegos (dueño 2027-01-01): la llave completa. Cada partida es una `GameTable` normal (mesaId "torneo:<id>:<partida>"). Ver lib/chests/torneo.
+model GameTournament {
+  id        Int       @id @default(autoincrement())
+  name      String
+  /// "DRAFT" (armándose, solo se ve en Studio) | "ACTIVE" | "DONE" | "CANCELLED"
+  status    String    @default("DRAFT")
+  /// Cómo se juega: TorneoConfig (lib/chests/torneo/bracket.ts).
+  config    Json      @default("{}")
+  /// Quién participa, en orden de siembra: TorneoPlayer[].
+  players   Json      @default("[]")
+  /// La llave: TorneoMatch[].
+  matches   Json      @default("[]")
+  createdAt DateTime  @default(now())
+  startedAt DateTime?
+  endedAt   DateTime?
+  /// Cuándo se dieron sus Berries y premios; null con status DONE = falta (se vuelve a intentar).
+  paidAt    DateTime?
+
+  @@index([status, endedAt])
+}
+
 /// Giveaway de fichas (dueño 2026-12-30): «!ficha» en el chat = entra. Ver lib/giveaway.
 model FichaGiveaway {
   id            Int       @id @default(autoincrement())

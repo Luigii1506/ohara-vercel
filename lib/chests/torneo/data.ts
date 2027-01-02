@@ -24,6 +24,12 @@ export const save = (tx: Prisma.TransactionClient, t: Torneo) => tx.gameTourname
 export async function joinInTorneos(from: number, into: number) {
   await locked(async (tx) => {
     for (const t of (await tx.gameTournament.findMany()).map(readTorneo)) {
+      // Confirmó con una cuenta y juega con la otra: al unirlas queda en verde.
+      const said = t.config.roll?.people ?? [];
+      if (t.config.roll && said.some((p) => p.id === from)) {
+        t.config.roll.people = said.some((p) => p.id === into) ? said.filter((p) => p.id !== from) : said.map((p) => (p.id === from ? { ...p, id: into } : p));
+        await save(tx, t);
+      }
       if (!t.players.some((p) => p.id === from) || t.players.some((p) => p.id === into)) continue;
       const id = (x: number) => (x === from ? into : x);
       await save(tx, {

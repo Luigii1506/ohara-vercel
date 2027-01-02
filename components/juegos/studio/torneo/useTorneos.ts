@@ -40,7 +40,8 @@ export function useTorneos() {
     }
   }, []);
 
-  const live = board?.open?.status === "ACTIVE";
+  // Jugándose o pasando lista: cada rato llega alguien.
+  const live = board?.open?.status === "ACTIVE" || Boolean(board?.open?.status === "DRAFT" && board.open.config.roll?.open);
   useEffect(() => {
     const again = () => document.visibilityState === "visible" && void load();
     again();

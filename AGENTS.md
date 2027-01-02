@@ -942,6 +942,14 @@ gente extra… 1 vs 1, todos contra todos de 4 u 8… un juego, al azar o los qu
     llave clásica que los adelanta a todos al principio.
 - **Sacar a quien no llegó** (`Roster.tsx`, solo antes de empezar): punto verde = tiene abierto /juegos; «No han entrado» → «Sacar a los N que faltan»; «Sacar» en cada quien. La llave se rehace al instante en la pantalla y en el servidor con la
   MISMA función (`remake`); «Deshacer» 10 s (regresa a todos los que se sacaron seguidos) y «Sacaste a N» con «Regresar» (`config.out`). El aviso flota: si empuja la lista, el siguiente toque saca a otra persona.
+- **Pasar lista: «!torneo»** (dueño 2027-01-01: «se pondrá verde para indicar que sí está la persona… ya con los verdes hacer el verdadero bracket»; `TorneoConfig.roll`, `checkIn` / `callRoll` / `keepHere`): «Pasar lista» pone en el
+  stream «Escribe !torneo» con quién ya está y quién falta. Quien lo escribe (Palmstreet o TikTok) o tiene abierto /juegos queda en verde; «Armar con los N que están» saca a los demás y rehace la llave. Cuenta hasta que empieza el
+  torneo, aunque se quite del stream. Quien escribe sin estar en la lista sale en «Quieren entrar». Una lista a la vez; los mensajes de antes no cuentan.
+  - **Torneo abierto** (mismo día: «crear un torneo de 0… la gente que escriba !torneo y tenga ficha entrará»; `walkIn`, botón «Torneo abierto»): empieza vacío y, mientras se pasa lista, quien escriba y tenga una ficha libre entra
+    solo. Sin ficha queda aparte y entra al comprarla (al leer Studio o si vuelve a escribir). A quien el dueño sacó no regresa solo. También se prende en uno armado con un live.
+- **A quién le toca, en el stream** (mismo día: «que salga en pantalla las personas que pelearán y tienen que entrar a la sala»): sale solo al empezar y entre partidas, con «Ya entró» / «Falta»; se quita al empezar la partida
+  (interruptor `stream`). En Studio, «¿No llega alguien? Elige quién gana» decide a dos toques, con cuánto llevan esperando (`since`).
+  - La lista y esto NO son escenas guardadas: `torneoOnStream` (`lib/chests/torneo/envivo.ts`) los arma al leer el overlay (`state.torneo`, `scenes/Torneo.tsx`), para que dos cambios a la vez no se borren. Con la llave también puesta, se turnan.
 - **Opciones** (`TorneoConfig` en `lib/chests/torneo/bracket.ts`): Más justa, 1 contra 1, o grupos de 3 a 8 y cuántos pasan · a cuántas partidas es cada llave y la final (en grupos los puntos se suman) · tercer lugar · un juego, al azar
   (de todos o de los que escoja; el mismo para la ronda o no) o a mano por partida · cómo se acomodan (Por nivel · Al azar · A mano) · «Sin Kamikaze ni Maldad» · gasta ficha · «Llamar sola a la que sigue» · Berries del
   1.º al 4.º y premios.

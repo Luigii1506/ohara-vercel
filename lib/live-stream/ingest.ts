@@ -29,6 +29,8 @@ import { parseDebtCommand } from "@/lib/debts/command";
 import { saveDebtFromChat } from "@/lib/debts";
 import { isGiveawayCommand } from "@/lib/giveaway/rules";
 import { enterGiveaway } from "@/lib/giveaway";
+import { checkIn } from "@/lib/chests/torneo";
+import { isTorneoCommand } from "@/lib/chests/torneo/bracket";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { saveBirthdaysFromChat, type BirthdayMessage } from "@/lib/customers/birthdays";
 import { registerPalmstreetPeople, type SeenPerson } from "@/lib/customers/palmstreetNames";
@@ -101,6 +103,8 @@ export type IngestResult = {
   debts?: number;
   /** Entraron al giveaway con «!ficha». */
   giveaway?: number;
+  /** Confirmaron que están para el torneo con «!torneo». */
+  torneo?: number;
   /** Momentos del ranking (Rey / Yonko compró o entró) que salieron en el overlay. */
   rankMoments?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
@@ -483,6 +487,19 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         }
       } catch (error) {
         console.error("[live-stream] giveaway command failed:", error);
+      }
+    }
+
+    // ── Procesador: «!torneo» = está para el torneo, si se está pasando lista (lib/chests/torneo) ─
+    if (event.kind === "chat" && event.username && event.userId !== PALMSTREET_SELLER_ID && liveId !== LIVE_SANDBOX_LIVE_ID && isTorneoCommand(event.text)) {
+      try {
+        const identityKey = `ps:${viewerKeyOf({ userId: event.userId ?? null, username: event.username })}`;
+        if (await checkIn({ identityKey, username: event.username, avatarUrl: clip(event.avatarUrl, 1000) }, new Date(Math.min(event.at ?? Date.now(), Date.now())))) {
+          result.torneo = (result.torneo ?? 0) + 1;
+          overlayTrades = true;
+        }
+      } catch (error) {
+        console.error("[live-stream] torneo command failed:", error);
       }
     }
 

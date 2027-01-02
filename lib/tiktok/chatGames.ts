@@ -7,6 +7,8 @@ import { parseDebtCommand } from "@/lib/debts/command";
 import { saveDebtFromChat } from "@/lib/debts";
 import { isGiveawayCommand } from "@/lib/giveaway/rules";
 import { enterGiveaway } from "@/lib/giveaway";
+import { checkIn } from "@/lib/chests/torneo";
+import { isTorneoCommand } from "@/lib/chests/torneo/bracket";
 import { DEFAULT_TIKTOK_USERNAME } from "./defaultAccount";
 
 /**
@@ -20,6 +22,8 @@ import { DEFAULT_TIKTOK_USERNAME } from "./defaultAccount";
  * «!debo una caja» queda como deuda de su cuenta de TikTok (lib/debts), igual que en Palmstreet.
  *
  * «!ficha» entra al giveaway de fichas (lib/giveaway) si esa persona ya tiene unidas su cuenta de TikTok, la de Palmstreet y la de Ohara.
+ *
+ * «!torneo» confirma que está para el torneo del que se está pasando lista (lib/chests/torneo).
  *
  * También «!olvidame» / «!recuerdame» (Muse lee el chat de TikTok): se guarda en LiveViewer con plataforma "tiktok".
  */
@@ -80,6 +84,14 @@ export async function applyTikTokChat(token: string, input: TikTokChatInput): Pr
     if (!userId) return false;
     return enterGiveaway({ identityKey: `${TIKTOK_KEY_PREFIX}${userId}`, username: user, avatarUrl }, new Date()).catch((error) => {
       console.error("[tiktok-chat] !ficha falló", String(error));
+      return false;
+    });
+  }
+
+  if (isTorneoCommand(text)) {
+    if (!userId) return false;
+    return checkIn({ identityKey: `${TIKTOK_KEY_PREFIX}${userId}`, username: user, avatarUrl }, new Date()).catch((error) => {
+      console.error("[tiktok-chat] !torneo falló", String(error));
       return false;
     });
   }

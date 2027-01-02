@@ -14,16 +14,14 @@ import { whoIs } from "@/lib/chests/tables";
 
 const at = (t: Torneo) => (t.endedAt ?? t.startedAt ?? t.createdAt).toISOString();
 
-/** La llave con la gente como se ve en público. */
-export async function publicViews(all: Torneo[]): Promise<TorneoView[]> {
-  const ids = Array.from(new Set(all.flatMap((t) => t.players.map((p) => p.id))));
-  const tables = all.flatMap((t) => t.matches.flatMap((m) => m.table ?? []));
-  const [customers, hidden, playing] = await Promise.all([
+type Face = { name: string; avatarUrl: string | null };
+/** Nombre y foto en público; null = pidió que lo olvidáramos. */
+export async function publicFaces(ids: number[]): Promise<Map<number, Face | null>> {
+  const [customers, hidden] = await Promise.all([
     prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } } }),
     optOutKeys("palmstreet"),
-    tables.length ? prisma.gameTable.findMany({ where: { id: { in: tables }, status: "PLAYING" }, select: { id: true } }) : [],
   ]);
-  const faces = new Map(
+  return new Map(
     customers.map((c) => {
       const keys = c.identities.map((i) => i.key);
       const gone = keys.some((k) => hidden.has(k.startsWith("ps:") ? k.slice(3) : k));
@@ -33,6 +31,15 @@ export async function publicViews(all: Torneo[]): Promise<TorneoView[]> {
       return [c.id, gone ? null : { name: live || !keys.length ? name : (shortLabelName(name) ?? name), avatarUrl: live ? c.avatarUrl : null }] as const;
     }),
   );
+}
+
+/** La llave con la gente como se ve en público. */
+export async function publicViews(all: Torneo[]): Promise<TorneoView[]> {
+  const tables = all.flatMap((t) => t.matches.flatMap((m) => m.table ?? []));
+  const [faces, playing] = await Promise.all([
+    publicFaces(Array.from(new Set(all.flatMap((t) => t.players.map((p) => p.id))))),
+    tables.length ? prisma.gameTable.findMany({ where: { id: { in: tables }, status: "PLAYING" }, select: { id: true } }) : [],
+  ]);
   return all.map((t) => {
     const players = t.players.map((p, i) => ({ id: p.id, place: p.place, ...(faces.has(p.id) ? (faces.get(p.id) ?? { name: `Jugador ${i + 1}`, avatarUrl: null }) : { name: p.name, avatarUrl: null }) }));
     return viewOf({ id: t.id, name: t.name, status: t.status, at: at(t), config: t.config, players, matches: t.matches }, playing.map((x) => x.id));

@@ -13,7 +13,7 @@ import { Bracket } from "@/components/juegos/torneo/Bracket";
 import { StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioIconButton, StudioInput, StudioSegmented, StudioSelect } from "@/components/studio/ui";
 import { GAMES, GAME_KEYS, MAX_BERRIES, type GameKey } from "@/lib/chests/rules";
 import type { TorneoLive } from "@/lib/chests/torneo";
-import { MAX_PLAYERS, SIZES, drawable, fairText, finalOf, fits, formatText, gamesFor, matchName, realMatches, roundName, roundsFor, seriesOf, type GamePick as Picks, type Round, type Seeding, type TorneoConfig, type TorneoMatch } from "@/lib/chests/torneo/bracket";
+import { TORNEO_COMMAND, MAX_PLAYERS, SIZES, drawable, fairText, finalOf, fits, formatText, gamesFor, matchName, realMatches, roundName, roundsFor, seriesOf, type GamePick as Picks, type Round, type Seeding, type TorneoConfig, type TorneoMatch } from "@/lib/chests/torneo/bracket";
 import { viewOf } from "@/lib/chests/torneo/vista";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 import { cn } from "@/lib/utils";
@@ -85,6 +85,8 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
   const missing = real.filter((m) => m.games.some((g) => g === null)).length;
   const plays = real.reduce((sum, m) => sum + m.games.length, 0);
   const live = board!.lives.find((l) => l.ids.some((id) => config.liveIds.includes(id)));
+  /** Sin live: empieza vacío y se llena con «!torneo». */
+  const open4all = config.walkIn && !config.liveIds.length;
   const seed = SEEDS.find((s) => s.value === config.seeding)!;
   const pick = PICKS.find((p) => p.value === config.pick)!;
   const halves = Math.max(1, Math.floor(config.size / 2));
@@ -105,6 +107,15 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
           <StudioField label="Nombre del torneo">
             <StudioInput value={name.shown} maxLength={60} onChange={(e) => name.type(e.target.value)} onBlur={name.flush} />
           </StudioField>
+          <StudioField label="Quiénes juegan">
+            <StudioSegmented<"live" | "abierto"> fullWidth value={open4all ? "abierto" : "live"} onChange={(next) => next !== (open4all ? "abierto" : "live") && void (next === "abierto" ? act("live", { liveIds: [], open: true }) : act("live", { liveIds: board!.lives[0]?.ids ?? [], open: false }))} options={[{ value: "live", label: "Gente de un live" }, { value: "abierto", label: `Abierto con ${TORNEO_COMMAND}` }]} />
+          </StudioField>
+          {open4all ? (
+            <p className="text-[13px] text-st-subtle">
+              Empieza vacío. Toca «Pasar lista»: quien escriba <b className="text-st-ink">{TORNEO_COMMAND}</b> en el chat y tenga ficha entra solo.
+            </p>
+          ) : null}
+          {open4all ? null : (
           <StudioField label="La gente que compró fichas en">
             <StudioSelect
               className="w-full"
@@ -123,6 +134,8 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
               ))}
             </StudioSelect>
           </StudioField>
+          )}
+          {open4all ? null : <Switch label={`También entra quien escriba ${TORNEO_COMMAND} y tenga ficha`} hint="Mientras pasas lista, aunque no haya comprado en ese live. Apagado, tú decides si lo agregas." checked={config.walkIn} onChange={(walkIn) => void set({ walkIn })} />}
         </StudioCard>
 
         <Roster torneos={torneos} open={open} onAdd={() => setAsking({ kind: "people" })} />

@@ -12,8 +12,10 @@ import { readPresence, roomsReady } from "@/lib/chests/room";
 import { GAMES, gameOf, isBossGame, isGameKey, readOwn, type GameKey, type PrizeCard } from "@/lib/chests/rules";
 import { createTable, personOf, syncSala, type Person } from "@/lib/chests/sala";
 import { cancelTable, dropFree, freePlay, json, readSeats, reseat, seatOf, whoIs } from "@/lib/chests/tables";
-import { MAX_PLAYERS, MIN_PLAYERS, canRedo, finalOf, fits, gameNow, hasPlayed, isOver, isReady, nextMatch, nextOf, readConfig, realMatches, remake, roundsFor, settle, standings, swapPerson, tally, withoutPeople, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { MAX_PLAYERS, MIN_PLAYERS, canRedo, finalOf, fits, gameNow, hasPlayed, isOver, isReady, nextMatch, nextOf, readConfig, realMatches, remake, roundsFor, settle, standings, rollOf, swapPerson, tally, withoutPeople, type RollPerson, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 import { locked, readTorneo, save, type Torneo } from "@/lib/chests/torneo/data";
+import { tellStream } from "@/lib/chests/torneo/envivo";
+import { ensureCustomers } from "@/lib/customers";
 import { levelsFor, START, type OldMatch } from "@/lib/chests/torneo/nivel";
 import { publicTorneo } from "@/lib/chests/torneo/publico";
 import { bracketShown, putBracket } from "@/lib/chests/torneo/stream";
@@ -105,7 +107,14 @@ async function torneoLives(bought: Bought[]): Promise<TorneoLive[]> {
 }
 
 /** Lo jugado de verdad, del más viejo al más nuevo, para saber quién es bueno. En los de uno contra todos no se compara a nadie. */
-async function oldMatches(): Promise<OldMatch[]> {
+let old: { at: number; value: Promise<OldMatch[]> } | null = null;
+/** Se guarda un momento: pasando lista entran varios seguidos. */
+function oldMatches(): Promise<OldMatch[]> {
+  if (!old || Date.now() - old.at > 30_000) old = { at: Date.now(), value: readOldMatches() };
+  old.value.catch(() => (old = null));
+  return old.value;
+}
+async function readOldMatches(): Promise<OldMatch[]> {
   const rows = await prisma.gameTable.findMany({ where: { status: "DONE", test: false }, orderBy: { id: "desc" }, take: 3000, select: { game: true, seats: true } });
   return rows.reverse().flatMap(({ game, seats }): OldMatch[] => {
     if (!isGameKey(game) || isBossGame(game)) return [];
@@ -138,11 +147,11 @@ const mixIn = (players: TorneoPlayer[], added: TorneoPlayer[], config: TorneoCon
 
 const nameFor = (at: string | null) => `Torneo del ${new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", timeZone: SHOP_TZ }).format(at ? new Date(at) : new Date())}`;
 
-/** Un torneo nuevo con la gente del live de ahorita (o del último con fichas). Empieza con los ajustes del anterior. */
-export async function newTorneo(): Promise<number> {
+/** Un torneo nuevo con la gente del live de ahorita (o del último con fichas). `empty` = abierto: sin nadie, entra quien escriba «!torneo» y tenga ficha. Empieza con los ajustes del anterior. */
+export async function newTorneo(empty = false): Promise<number> {
   const [lives, last] = await Promise.all([freshFichas().then(torneoLives), prisma.gameTournament.findFirst({ orderBy: { id: "desc" }, select: { config: true } })]);
-  const live = lives[0] ?? null;
-  const config = { ...readConfig(last?.config), liveIds: live?.ids ?? [], liveAt: live?.at ?? null, prizes: [], out: [], seeding: readConfig(last?.config).seeding === "azar" ? ("azar" as const) : ("nivel" as const) };
+  const live = empty ? null : (lives[0] ?? null);
+  const config = { ...readConfig(last?.config), liveIds: live?.ids ?? [], liveAt: live?.at ?? null, prizes: [], out: [], roll: null, walkIn: empty, seeding: readConfig(last?.config).seeding === "azar" ? ("azar" as const) : ("nivel" as const) };
   const players = (await withLevels(shuffle(await playersOfLive(config.liveIds)), config)).slice(0, MAX_PLAYERS);
   const row = await prisma.gameTournament.create({ data: { name: nameFor(config.liveAt), config: json(config), players: json(players) } });
   await change(row.id, "DRAFT", (t) => rebuild(t));
@@ -154,8 +163,8 @@ export async function setTorneo(id: unknown, raw: { name?: unknown; config?: unk
   await change(id, "any", async (t) => {
     const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim().slice(0, 60) : t.name;
     // Ya empezado, lo que arma la llave no se mueve.
-    const { prizes: _prizes, liveIds: _ids, liveAt: _at, out: _out, ...free } = asked;
-    if (t.status === "ACTIVE") return { ...t, name, config: readConfig({ auto: free.auto, berries: free.berries }, t.config) };
+    const { prizes: _prizes, liveIds: _ids, liveAt: _at, out: _out, roll: _roll, ...free } = asked;
+    if (t.status === "ACTIVE") return { ...t, name, config: readConfig({ auto: free.auto, berries: free.berries, stream: free.stream }, t.config) };
     let config = readConfig(free, t.config);
     // 1 contra 1 a 3 no es lo mismo que en grupo: al cambiar empieza con lo normal.
     if (!config.fair && config.size !== t.config.size) config = readConfig(free, { ...config, pass: null, ...((config.size === 2) !== (t.config.size === 2) ? { series: 1, finalSeries: config.size === 2 ? 3 : 1 } : {}) });
@@ -167,13 +176,13 @@ export async function setTorneo(id: unknown, raw: { name?: unknown; config?: unk
 }
 
 /** La gente de otro live. Quien puso el dueño a mano se queda. */
-export async function setLive(id: unknown, rawIds: unknown) {
+export async function setLive(id: unknown, rawIds: unknown, walkIn?: boolean) {
   const ids = list<unknown>(rawIds).map(String);
   const live = (await torneoLives(await freshFichas())).find((l) => l.ids.some((x) => ids.includes(x))) ?? null;
   const people = await playersOfLive(live?.ids ?? []);
   await change(id, "DRAFT", async (t) => {
-    const mine = t.players.filter((p) => p.extra || p.host).map((p) => ({ ...p, fichas: people.find((x) => x.id === p.id)?.fichas ?? 0 }));
-    const config = { ...t.config, liveIds: live?.ids ?? [], liveAt: live?.at ?? null, out: [] };
+    const mine = t.players.filter((p) => p.extra || p.walk || p.host).map((p) => ({ ...p, fichas: people.find((x) => x.id === p.id)?.fichas ?? 0 }));
+    const config = { ...t.config, liveIds: live?.ids ?? [], liveAt: live?.at ?? null, out: [], ...(walkIn === undefined ? {} : { walkIn }) };
     const players = [...mine, ...shuffle(people.filter((p) => !mine.some((x) => x.id === p.id)))].slice(0, MAX_PLAYERS);
     // El nombre que puso el dueño no se toca.
     return rebuild({ ...t, name: t.name === nameFor(t.config.liveAt) ? nameFor(config.liveAt) : t.name, config, players: await withLevels(config.seeding === "mano" ? players : shuffle(players), config) });
@@ -198,6 +207,71 @@ export async function addPeople(id: unknown, rawIds: unknown, host?: Person) {
 }
 /** Saca a una o a varias (las que no llegaron) y la llave se vuelve a armar con quienes quedan. Se guarda quiénes eran, por si regresan. */
 export const dropPeople = (id: unknown, rawIds: unknown) => change(id, "DRAFT", (t) => rebuild(withoutPeople(t, list<unknown>(rawIds).map(int))));
+
+// ─── Pasar lista («!torneo») ──────────────────────────────────────────────
+
+/** El reloj de quien manda el chat puede ir un poco distinto. */
+const CLOCK_SLACK_MS = 3_000;
+const rolling = async () => (await prisma.gameTournament.findMany({ where: { status: "DRAFT" }, orderBy: { id: "desc" }, take: 20 })).map(readTorneo).find((t) => t.config.roll) ?? null;
+
+/** Alguien escribió «!torneo» (Palmstreet o TikTok). Cuenta mientras el torneo no empiece, aunque ya no se vea en el stream. Regresa true si es nuevo. */
+export async function checkIn(author: { identityKey: string; username: string; avatarUrl: string | null }, at: Date): Promise<boolean> {
+  const t = await rolling();
+  if (!t || at.getTime() < Date.parse(t.config.roll!.at) - CLOCK_SLACK_MS) return false;
+  const id = (await ensureCustomers([{ key: author.identityKey, label: author.username, avatarUrl: author.avatarUrl }])).get(author.identityKey);
+  if (!id || (t.config.roll!.people.some((p) => p.id === id) && !canWalk(t, id))) return false;
+  const face = (await facesOf([id])).get(id);
+  return markHere(t, [{ id, name: face?.name ?? author.username, avatarUrl: face?.avatarUrl ?? author.avatarUrl, ...(author.identityKey.startsWith("tt:") ? { tt: true as const } : {}) }]);
+}
+/** ¿Entraría solo si tiene ficha? No si el dueño lo sacó después de confirmar. */
+const canWalk = (t: Torneo, id: number) =>
+  Boolean(t.config.walkIn && t.config.roll?.open) && t.players.length < MAX_PLAYERS && !t.players.some((p) => p.id === id) && !(t.config.out.some((p) => p.id === id) && t.config.roll!.people.some((p) => p.id === id));
+/** De estas personas, quiénes tienen una ficha libre (la de la mesa que se está llenando también sirve: así se gasta al empezar). */
+async function withFicha(ids: number[]): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  const rows = await prisma.chestPlay.findMany({ where: { ...goodFicha(), customerId: { in: ids }, OR: [{ tableId: null }, { tableId: { in: await filaTables(prisma) } }] }, select: { customerId: true } });
+  return new Set(rows.map((r) => r.customerId));
+}
+const filaTables = async (tx: Tx) => (await tx.gameTable.findMany({ where: { status: "WAITING", mode: "fila", test: false }, select: { id: true } })).map((f) => f.id);
+
+/** Los pone en verde y, si es abierto y tienen ficha, los mete al torneo. Regresa si cambió algo; si el torneo empezó justo en ese momento, no. */
+async function markHere(seen: Torneo, people: RollPerson[]): Promise<boolean> {
+  const { id } = seen;
+  const could = people.filter((p) => canWalk(seen, p.id));
+  const ready = await withFicha(could.map((p) => p.id));
+  const walkers = await withLevels(could.filter((p) => ready.has(p.id)).map((p): TorneoPlayer => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl, fichas: 0, walk: true, level: START, games: 0 })), seen.config);
+  return locked(async (tx) => {
+    const row = await tx.gameTournament.findUnique({ where: { id } });
+    const t = row?.status === "DRAFT" ? readTorneo(row) : null;
+    const roll = t?.config.roll;
+    const fresh = roll ? people.filter((p) => !roll.people.some((x) => x.id === p.id)) : [];
+    const added = t ? walkers.filter((p) => canWalk(t, p.id)).slice(0, MAX_PLAYERS - t.players.length) : [];
+    if (!t || !roll || (!fresh.length && !added.length)) return false;
+    const next: Torneo = { ...t, config: { ...t.config, roll: { ...roll, people: [...roll.people, ...fresh] } } };
+    await save(tx, added.length ? rebuild({ ...next, config: { ...next.config, out: next.config.out.filter((p) => !added.some((x) => x.id === p.id)) }, players: mixIn(t.players, added, t.config) }) : next);
+    return true;
+  });
+}
+
+/** «Pasar lista»: sale en el stream. `again` = borrar quién había confirmado y empezar de cero. */
+export async function callRoll(id: unknown, on: boolean, again = false) {
+  await change(id, "DRAFT", async (t, tx) => {
+    // Una a la vez: un «!torneo» es de un solo torneo.
+    if (on)
+      for (const other of (await tx.gameTournament.findMany({ where: { status: "DRAFT", id: { not: t.id } } })).map(readTorneo))
+        if (other.config.roll) await save(tx, { ...other, config: { ...other.config, roll: null } });
+    const roll = t.config.roll && !again ? { ...t.config.roll, open: on } : on ? { open: true, at: new Date().toISOString(), people: [] } : null;
+    return { ...t, config: { ...t.config, roll } };
+  });
+}
+/** «Armar con los que están»: salen quienes no confirmaron y la llave se rehace. La lista se quita del stream. */
+export const keepHere = (id: unknown) =>
+  change(id, "DRAFT", (t) => {
+    if (!t.config.roll) throw new ChestError("Primero pasa lista.");
+    const { here, missing } = rollOf(t);
+    if (here.length < MIN_PLAYERS) throw new ChestError(here.length ? "Solo ha confirmado una persona: se necesitan al menos 2." : "Todavía no confirma nadie.");
+    return rebuild({ ...withoutPeople({ ...t, config: { ...t.config, roll: { ...t.config.roll, open: false } } }, missing.map((p) => p.id)) });
+  });
 
 /** «Sortear otra vez»: a la gente (quien tiene el mismo nivel cambia de lugar) o los juegos. */
 export const drawAgain = (id: unknown, what: unknown) => change(id, "DRAFT", (t) => (what === "juegos" ? rebuild(t, true) : rebuild({ ...t, config: t.config.seeding === "mano" ? { ...t.config, seeding: "azar" } : t.config, players: shuffle(t.players) })));
@@ -261,8 +335,8 @@ export async function startTorneo(id: unknown) {
 
 /** Una ficha por persona, para todo el torneo: primero de las de ese live. Quien ya no tiene entra igual (lo puso el dueño, o ya la jugó). */
 async function spendFichas(tx: Tx, t: Torneo): Promise<TorneoPlayer[]> {
-  const fila = await tx.gameTable.findMany({ where: { status: "WAITING", mode: "fila", test: false }, select: { id: true } });
-  const free = await tx.chestPlay.findMany({ where: { ...goodFicha(), customerId: { in: t.players.filter((p) => !p.host).map((p) => p.id) }, OR: [{ tableId: null }, { tableId: { in: fila.map((f) => f.id) } }] }, orderBy: { createdAt: "asc" }, select: { id: true, customerId: true, orderId: true, tableId: true } });
+  const fila = await filaTables(tx);
+  const free = await tx.chestPlay.findMany({ where: { ...goodFicha(), customerId: { in: t.players.filter((p) => !p.host).map((p) => p.id) }, OR: [{ tableId: null }, { tableId: { in: fila } }] }, orderBy: { createdAt: "asc" }, select: { id: true, customerId: true, orderId: true, tableId: true } });
   const orders = new Map((await tx.liveStreamOrder.findMany({ where: { id: { in: free.flatMap((f) => f.orderId ?? []) } }, select: { id: true, liveId: true } })).map((o) => [o.id, o.liveId]));
   const ours = (f: (typeof free)[number]) => Number(t.config.liveIds.includes(orders.get(f.orderId ?? 0) ?? ""));
   const players: TorneoPlayer[] = [];
@@ -339,7 +413,7 @@ export async function callMatch(id: unknown, matchId: unknown) {
     const table = await createTable(prisma, { game, size: people.length, level: null, own: readOwn(game, { torneo: t.config.clean ? "limpio" : "normal" }), mode: "elige", free: true, liveId, mesaId: `torneo:${t.id}:${m.id}` });
     tableId = table.id;
     await reseat(table, seats.sort((a, b) => a.color - b.color));
-    await change(t.id, "ACTIVE", (now) => ({ ...now, matches: patch(now.matches, m.id, { table: tableId, calling: undefined }) }));
+    await change(t.id, "ACTIVE", (now) => ({ ...now, matches: patch(now.matches, m.id, { table: tableId, calling: undefined, since: Date.now() }) }));
   } catch (error) {
     if (tableId !== null) await cancelTable(tableId).catch(() => null);
     await dropFree(plays);
@@ -425,6 +499,7 @@ export async function tickTorneos() {
       if (next) await callMatch(t.id, next.id).catch((error) => error instanceof ChestError || console.error("[torneos] llamar", error));
     }
     await syncBracket();
+    await tellStream();
   } catch (error) {
     console.error("[torneos]", error);
   }
@@ -502,7 +577,7 @@ const PAST = 40;
 /** Quién va en cada partida: para saber si la llave guardada es la que tocaría. */
 const shapeOf = (matches: TorneoMatch[]) => JSON.stringify(matches.map((m) => [m.id, m.pass, m.slots.map((s) => s.id ?? [s.from?.match, s.from?.place])]));
 /** Studio → Juegos → Torneos. `open` = el que se está viendo; sin eso, el que se juega o el borrador más nuevo. */
-export async function torneoBoard(rawOpen: unknown) {
+export async function torneoBoard(rawOpen: unknown, changed = false) {
   await tickTorneos();
   const rows = await prisma.gameTournament.findMany({ where: { status: { not: "CANCELLED" } }, orderBy: { id: "desc" }, take: PAST });
   const wanted = int(rawOpen);
@@ -510,6 +585,19 @@ export async function torneoBoard(rawOpen: unknown) {
   let torneo = open && open.status !== "CANCELLED" ? readTorneo(open) : null;
   // Un borrador de antes de «Más justa»: se arma con las reglas de ahora.
   if (torneo?.status === "DRAFT" && shapeOf(rebuild(torneo).matches) !== shapeOf(torneo.matches)) torneo = await change(torneo.id, "DRAFT", (t) => rebuild(t)).catch(() => torneo);
+  // Quien ya tiene abierto /juegos está: también en verde, sin escribir nada.
+  if (torneo?.status === "DRAFT" && torneo.config.roll) {
+    const inside = await readPresence();
+    const t = torneo;
+    const now = rollOf(t);
+    const came = now.missing.filter((p) => inside?.here.has(p.id));
+    // Escribió sin ficha y ya la compró: entra sin volver a escribir.
+    const bought = await withFicha(now.asking.filter((p) => canWalk(t, p.id)).map((p) => p.id));
+    const all: RollPerson[] = [...came.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl })), ...now.asking.filter((p) => bought.has(p.id))];
+    if (all.length && (await markHere(t, all)))
+      torneo = readTorneo((await prisma.gameTournament.findUnique({ where: { id: torneo.id } }))!);
+  }
+  if (changed || torneo?.status === "DRAFT") await tellStream(changed);
   const tables = torneo?.matches.flatMap((m) => m.table ?? []) ?? [];
   const [presence, prizes, lives, shown, playing] = await Promise.all([
     torneo && torneo.status !== "DONE" ? readPresence() : null,
@@ -541,6 +629,8 @@ export async function torneoBoard(rawOpen: unknown) {
       /** Quién está adentro de la sala ahorita. */
       presence: presence !== null,
       inside: presence ? torneo.players.flatMap((p) => (presence.here.has(p.id) ? [p.id] : [])) : [],
+      /** De quienes quieren entrar sin estar en la lista, quién sí tiene ficha. */
+      withFicha: torneo.status === "DRAFT" ? Array.from(await withFicha(rollOf(torneo).asking.map((p) => p.id))) : [],
       prizes: torneo.config.prizes.flatMap((p): (PrizeCard & { id: number; place: number })[] => {
         const row = prizes.find((x) => x.id === p.id);
         return row ? [{ ...cardOf(row), id: p.id, place: p.place }] : [];

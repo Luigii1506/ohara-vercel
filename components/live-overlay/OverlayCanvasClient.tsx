@@ -49,9 +49,11 @@ import RouletteScene from "@/components/live-overlay/scenes/Roulette";
 import ChestsScene from "@/components/live-overlay/scenes/Chests";
 import GameNoticeScene from "@/components/live-overlay/scenes/GameNotice";
 import BracketScene from "@/components/live-overlay/scenes/Bracket";
+import TorneoScene, { useTurns } from "@/components/live-overlay/scenes/Torneo";
 import GameResultsScene from "@/components/live-overlay/scenes/GameResults";
 import SalaRoomScene from "@/components/live-overlay/scenes/SalaRoom";
 import { GIVEAWAY_STRIP_H, GiveawayStrip, GiveawayWinnersScene, useGiveaway } from "@/components/live-overlay/scenes/Giveaway";
+import { BRACKET_SCENE_ID } from "@/lib/chests/torneo/vista";
 import { CHESTS_SCENE_ID, OVERLAY_SIZE, readOnAir } from "@/lib/chests/rules";
 import GalleryScene from "@/components/live-overlay/scenes/Gallery";
 import UnifiedChatScene from "@/components/live-overlay/scenes/UnifiedChat";
@@ -383,6 +385,7 @@ const EMPTY_STATE: LiveOverlayState = {
   wordGame: null,
   mystery: null,
   giveaway: null,
+  torneo: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -1085,13 +1088,18 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
   const [salaShowing, setSalaShowing] = useState(false);
   const [resultsShowing, setResultsShowing] = useState(false);
   const [bracketShowing, setBracketShowing] = useState(false);
+  // Torneo: la lista («Escribe !torneo») va por encima de la llave; a quién le toca se turna con ella.
+  const [torneoShowing, setTorneoShowing] = useState(false);
+  const bracketOn = state.scenes.some((s) => s.id === BRACKET_SCENE_ID && s.visible);
+  const bracketTurn = useTurns(bracketOn && state.torneo?.kind === "duelo");
+  const torneoOn = state.torneo !== null && !bracketTurn;
   const [winnersShowing, setWinnersShowing] = useState(false);
   // Giveaway: su franja va hasta arriba del HUD. Si el HUD está escondido por una partida, la sala o el break, sale debajo de eso, y con una partida o el
   // break en pantalla ahí mismo salen los ganadores.
   const giveawayAway = chestsShowing || breakOn;
   const giveawayFloats =
     state.giveaway !== null &&
-    (giveawayAway ? giveawayPhase !== "none" : (salaShowing || resultsShowing || bracketShowing) && (giveawayPhase === "open" || giveawayPhase === "drawing")) &&
+    (giveawayAway ? giveawayPhase !== "none" : (salaShowing || resultsShowing || bracketShowing || torneoShowing) && (giveawayPhase === "open" || giveawayPhase === "drawing")) &&
     !(mysteryPlaying || hitPlaying || rankMoment || rouletteShowing);
   const giveawayInHud = state.giveaway !== null && !giveawayFloats && (giveawayPhase === "open" || giveawayPhase === "drawing");
   const gameBox = chestsShowing ? readOnAir(state.scenes.find((s) => s.id === CHESTS_SCENE_ID)?.props).box : null;
@@ -1464,7 +1472,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
             // Mientras se revela un mystery pack, la escena usa toda la zona segura.
             // (y mientras sale un ¡HIT! del escáner).
             // (y mientras sale una escena de «Adivina la palabra»).
-            opacity: mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || chestsShowing || salaShowing || resultsShowing || bracketShowing || winnersShowing || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
+            opacity: mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || chestsShowing || salaShowing || resultsShowing || bracketShowing || torneoShowing || winnersShowing || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
             transition: "opacity 250ms ease",
           }}
         >
@@ -1768,11 +1776,11 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
           onShowing={setChestsShowing}
         />
         {/* «¡Les toca! @a @b…» o la invitación a jugar (Studio → Juegos → Aviso en el stream) */}
-        <GameNoticeScene scenes={state.scenes} hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || salaShowing || resultsShowing || bracketShowing || winnersShowing || giveawayFloats} className={hudFont.className} />
+        <GameNoticeScene scenes={state.scenes} hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || salaShowing || resultsShowing || bracketShowing || torneoShowing || winnersShowing || giveawayFloats} className={hudFont.className} />
         {/* La sala: quién está en la mesa que sigue y quién falta (En vivo → Sala → «Sala en el stream»); con una partida en pantalla se esconde */}
         <SalaRoomScene
           scenes={state.scenes}
-          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || chestsShowing || resultsShowing || bracketShowing || winnersShowing}
+          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || chestsShowing || resultsShowing || bracketShowing || torneoShowing || winnersShowing}
           className={hudFont.className}
           onShowing={setSalaShowing}
         />
@@ -1786,9 +1794,16 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
         {/* La llave de un torneo (Juegos → Torneos → «Poner en el stream»): por encima de la sala; si pones unos resultados, regresa al quitarlos */}
         <BracketScene
           scenes={state.scenes}
-          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || chestsShowing || resultsShowing || winnersShowing}
+          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment) || rouletteShowing || chestsShowing || resultsShowing || winnersShowing || torneoOn}
           className={hudFont.className}
           onShowing={setBracketShowing}
+        />
+        {/* Pasar lista («!torneo») y a quién le toca (Juegos → Torneos): salen solos; con una partida en pantalla se esconden */}
+        <TorneoScene
+          torneo={state.torneo}
+          visible={torneoOn && !(mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || chestsShowing || resultsShowing || winnersShowing)}
+          className={hudFont.className}
+          onShowing={setTorneoShowing}
         />
 
         {/* Giveaway de fichas (Studio → Giveaway): quién ganó; y su franja cuando algo más ocupa la zona segura */}

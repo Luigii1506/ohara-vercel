@@ -161,6 +161,7 @@ const EMPTY_STATE: LiveOverlayState = {
   wordGame: null,
   mystery: null,
   giveaway: null,
+  torneo: null,
   updatedAt: new Date(0).toISOString(),
 };
 

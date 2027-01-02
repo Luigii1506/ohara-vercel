@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Los recuerdos de Pudding · Ohara TCG</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#3a1a12">
+<link rel="icon" href="/favicon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="../motor/fuentes/fuentes.css">
+<style>
+:root{--ink:#1c0f16;--night:#3a1a12;--glass:#3a1a12ec;--gold:#ffc53a;--deep:#a8650c;--cream:#fff4e0;--red:#d8362f;--fat:"Lilita One","Arial Black",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#3a1a12;overscroll-behavior:none}
+body{font:700 16px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* Arriba: lo que dice y el sonido */
+#top{position:fixed;z-index:3;inset:0 0 auto;padding:0 12px;margin-top:calc(10px + var(--sat,env(safe-area-inset-top)));pointer-events:none;display:grid;grid-template-columns:auto 1fr 44px;align-items:start;gap:10px}
+#say{position:relative;grid-column:1/3;grid-row:1;margin-left:44px;justify-self:center;max-width:100%;padding:9px 18px;border-radius:12px;background:var(--glass);font:400 19px/1.1 var(--fat);text-align:center;text-wrap:balance;display:grid;gap:3px}
+#say small{font:800 14px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--gold)}#say small:empty{display:none}
+#mute{grid-column:3;grid-row:1;pointer-events:auto;width:44px;height:44px;border-radius:12px;background:var(--glass);display:grid;place-items:center}#mute svg{width:21px}#mute.off .on,#mute:not(.off) .no{display:none}
+/* El nombre, a sus pies */
+.tag{position:fixed;z-index:1;left:0;top:0;max-width:130px;pointer-events:none;transform:var(--at);display:flex;align-items:center;gap:4px;padding:1px 9px;border-radius:7px;background:var(--c);color:#fff;font:800 clamp(12px,1.2vw,17px)/1.45 "Plus Jakarta Sans",sans-serif;box-shadow:0 0 0 2px var(--ink)}
+.tag b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag.me{z-index:2;box-shadow:0 0 0 2px #fff;font-size:clamp(14px,1.4vw,19px)}
+.tag em{font:400 1.1em/1 var(--fat);color:var(--gold)}.tag em:empty{display:none}.tag.out{background:#5a4a4c;color:#e6d8d4}
+.tag.mini{max-width:78px;padding-inline:4px;font-size:clamp(10px,1.05vw,15px);line-height:1.1}
+#big{position:fixed;z-index:3;inset:30% 8px auto;text-align:center;pointer-events:none;font:400 clamp(44px,min(15vw,16vh),104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-wrap:balance}
+#big.mal{color:#ff6a66}#big.show{animation:big var(--t,1.300s) both}@keyframes big{0%{transform:scale(.3);opacity:0}14%{transform:scale(1.1);opacity:1}24%,78%{transform:none;opacity:1}100%{opacity:0}}
+.tag{max-width:min(var(--an,130px),150px)}.tag.turno{box-shadow:0 0 0 3px #ffc53a,0 0 14px 4px #ffc53a99;z-index:2}.tag .gana{position:absolute;right:-7px;top:-13px;min-width:1.35em;padding:0 3px;border-radius:7px;background:#fff6e6;box-shadow:0 0 0 2px var(--ink);text-align:center;font:400 clamp(14px,1.35vw,21px)/1.25 var(--fat);color:#3a1a12}.tag.penado{filter:saturate(.35) brightness(.8)}.tag .gana:empty{display:none}
+/* Cuánto queda para escoger */
+#reloj{height:9px;margin-top:3px;min-width:170px;border-radius:8px;background:#ffffff26;overflow:hidden}#reloj i{display:block;height:100%;transform-origin:0 50%;background:var(--gold)}#reloj.ya i{background:#ff5a3c}
+#teclas{position:fixed;z-index:2;right:14px;top:calc(74px + var(--sat,env(safe-area-inset-top)));padding:8px 13px;border-radius:11px;background:var(--glass);font-size:14px;pointer-events:none}#teclas kbd{font:800 13px/1 "Plus Jakarta Sans",sans-serif;padding:3px 7px;border-radius:6px;background:#ffffff2b}
+/* Lo que dicen */
+.globo{position:fixed;z-index:2;left:0;top:0;transform:var(--at);max-width:210px;padding:6px 11px;border-radius:13px;background:#fff8e6;color:#160d1a;font:800 14px/1.18 "Plus Jakarta Sans",sans-serif;text-align:center;text-wrap:balance;box-shadow:0 0 0 2.5px var(--ink);pointer-events:none}.globo.grande{font-size:17px;padding:9px 15px;max-width:270px}
+.globo>*{display:block;animation:sale .24s cubic-bezier(.2,1.7,.4,1) both}@keyframes sale{0%{transform:scale(.2);opacity:0}}
+
+#big.medio{inset:22% 8px auto;font-size:clamp(34px,min(11vw,12vh),80px)}#big.cuenta{inset:20% 8px auto;font-size:clamp(120px,min(44vw,40vh),300px);color:#ff4a36}
+.pop{position:fixed;z-index:3;left:0;top:0;pointer-events:none;font:400 30px/1 var(--fat);color:var(--c,#fff);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;animation:pop .85s ease-out forwards;white-space:nowrap}.pop.yo{font-size:44px;color:#fff}.pop.oro{font-size:64px;color:var(--gold)}.pop.malo{font-size:52px;color:#ff6a66}.pop.chico{font-size:19px;opacity:.9}.pop.seg{font-size:27px;color:var(--gold)}.pop.seg.yo{font-size:40px;color:var(--gold)}.pop.ole{font-size:34px;color:#ffe25a}
+@keyframes pop{0%{transform:translate(var(--x),var(--y)) translate(-50%,-50%) scale(.4);opacity:0}15%{transform:translate(var(--x),var(--y)) translate(-50%,-70%) scale(1.15);opacity:1}65%{opacity:1}100%{transform:translate(var(--x),var(--y)) translate(-50%,-180%);opacity:0}}
+/* Resultado */
+#panel{position:fixed;z-index:2;left:50%;bottom:0;transform:translateX(-50%);width:min(480px,100%);display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#3a1a12f7}
+#panel h2{margin:0 0 2px;font:400 29px/1.05 var(--fat);color:var(--gold);text-align:center;text-wrap:balance;overflow-wrap:anywhere}#panel p{margin:0;text-align:center;font-size:15px;text-wrap:balance}
+#lista.muchos{gap:3px}#lista.muchos .row{grid-template-columns:26px 26px 1fr auto;padding:3px 10px 3px 6px;border-radius:9px}#lista.muchos .row em{font-size:19px}#lista.muchos :is(img,span.a){width:26px;height:26px;border-width:2px;font-size:13px}#lista.muchos .row b{font-size:14px;line-height:1.1}#lista.muchos .row small{font-size:13px}
+#lista{display:grid;gap:6px}.row{display:grid;grid-template-columns:30px 36px 1fr auto;align-items:center;gap:9px;padding:7px 13px 7px 8px;border-radius:12px;background:#ffffff12}.row.me{background:#ffc53a2e}
+.row em{font:400 23px/1 var(--fat);text-align:center;color:var(--gold)}.row img,.row span.a{width:36px;height:36px;border-radius:50%;border:3px solid var(--c);background:var(--c);object-fit:cover;display:grid;place-items:center;font:400 16px/1 var(--fat)}.row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row small{font-size:14px;font-weight:800;color:var(--gold)}
+.premio{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;border-radius:12px;background:#ffc53a26;font-size:15px}.premio img{height:58px;border-radius:5px}
+.malvado{display:flex;align-items:baseline;justify-content:center;gap:8px;font-size:14px;flex-wrap:wrap}.malvado b{color:var(--gold)}
+.main{display:block;width:100%;min-height:56px;padding:13px 18px;border-radius:15px;background:linear-gradient(#ffdc7a,#ffb52a);color:#3a1c03;font:400 24px/1.2 var(--fat);box-shadow:inset 0 2px 0 #fff3c4,0 5px 0 #a8650c;text-align:center;text-decoration:none}
+#espera{position:fixed;z-index:1;left:12px;right:12px;top:calc(76px + var(--sat,env(safe-area-inset-top)));display:grid;gap:8px;justify-items:center;pointer-events:none}#espera .premio{background:var(--glass);padding:7px 14px;font-size:14px;line-height:1.35;text-align:center;max-width:520px;text-wrap:balance}#espera img{height:40px}
+#net{position:fixed;z-index:5;left:50%;top:calc(76px + var(--sat,env(safe-area-inset-top)));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:var(--red);white-space:nowrap}
+#load{position:fixed;z-index:6;inset:0;display:grid;place-items:center;align-content:center;gap:18px;background:radial-gradient(circle at 50% 38%,#e8718a,#4a2014 74%);transition:opacity .5s;padding:24px;text-align:center}
+#load.bye{opacity:0;pointer-events:none}#load h1{margin:0;font:400 clamp(42px,12.5vw,78px)/.9 var(--fat);color:var(--gold);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-wrap:balance}#load p{margin:0;font-size:18px;max-width:30ch;text-wrap:balance}#bar{width:210px;height:12px;border-radius:9px;background:#ffffff26;overflow:hidden}#bar i{display:block;height:100%;width:6%;background:var(--gold);transition:width .3s}#load .main{max-width:280px}
+#pausa{position:fixed;z-index:4;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#3a1a12b8;text-align:center;pointer-events:none}#pausa b{font:400 clamp(54px,15vw,104px)/.95 var(--fat);color:var(--gold);-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill}#pausa span{font-size:18px}
+.ver #mute{display:none}.ver #say{margin-left:0;grid-column:1/4}
+@media(min-aspect-ratio:27/20){#say{justify-self:start;margin-left:0;max-width:min(27vw,330px)}#reloj{min-width:0}#espera{right:auto;width:27vw;justify-items:start;top:calc(84px + var(--sat,env(safe-area-inset-top)))}}
+@media(min-aspect-ratio:1/1){#panel{left:auto;right:0;transform:none;width:min(400px,44vw);max-height:100%;border-radius:22px 0 0 0}}
+@media(max-width:600px){body:has(#oye) #say{margin-top:50px}body:has(#oye) #espera{top:calc(128px + var(--sat,env(safe-area-inset-top)))}}
+@media(max-width:560px),(max-height:480px){#teclas{display:none}}
+@media(max-height:480px){#top{margin-top:5px}#say{font-size:16px;padding:6px 14px}#say small{font-size:12.5px}#espera{top:58px;gap:5px;right:auto;width:25vw;justify-items:start}#espera .premio{padding:4px 12px;font-size:13px}.row{padding:3px 10px 3px 4px}#lista{gap:4px}#panel{gap:6px;padding-top:9px}#panel h2{font-size:21px}.main{min-height:46px;padding:8px;font-size:20px}.premio img{height:40px}}
+@media(max-height:700px) and (max-aspect-ratio:1/1){#panel{padding:9px 14px 10px;gap:5px}#panel h2{font-size:23px}#lista.muchos .row{padding-block:1px}#lista.muchos .row b{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.pop,.globo>*{animation:none}}
+</style>
+<script src="../motor/arranque.js"></script>
+<script type="importmap">{"imports":{"three":"/juegos/motor/three/three.module.min.js","three/addons/":"/juegos/motor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="top"><div id="say" aria-live="polite" hidden><span></span><small></small><div id="reloj" hidden><i></i></div></div><button id="mute" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M17 8.500a5 5 0 0 1 0 7"/><path class="no" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
+<div id="espera" hidden></div>
+<div id="tags"></div>
+<div id="pops"></div>
+<div id="big" hidden></div>
+<div id="globos"></div>
+<div id="teclas" hidden></div>
+<section id="panel" hidden></section>
+<div id="pausa" hidden><b data-en="Paused">Pausa</b><span data-en="Ohara will be right back">Ohara ya casi sigue</span></div>
+<div id="net" hidden></div>
+<div id="load"><h1 data-en="Pudding’s Memories">Los recuerdos de Pudding</h1><div id="bar"><i></i></div><p id="lt" data-en="Shuffling the cards…">Revolviendo las cartas…</p><a class="main" id="back" href="/juegos" hidden data-en="Back to Ohara">Volver a Ohara</a></div>
+<script type="module" src="memorama.js"></script>
+</body>
+</html>

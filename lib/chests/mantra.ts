@@ -25,8 +25,9 @@ const ALIAS: Record<string, string> = {
   "Kurozumi Kanjuro": "Kanjuro", "One-Legged Toy Soldier": "Kyros", "Amatsuki Toki": "Kouzuki Toki", "Tenguyama Hitetsu": "Kozuki Sukiyaki", Lola: "Charlotte Lola", "General Franky": "Franky",
 };
 /** Grupos, animales sin nombre propio y disfraces donde el dibujo no dice quién es. */
-const FUERA = /&|^S-|^Lucy$|^Girl$|Crew|Sisters|Performers|Elders|Warriors?$|Neptunian|Brothers|Brother Marine|Soldier|Pirates|Troops|Generals|Decuplets|Doctors|Prisoner|Dancers|Family|Gang$|Humandrill|Pacifista|Sheepshead|Ice Oni|Clone|Fighting Fish|Sea Cat|Building Snake|Wolves|Dragon Number|Vega Force/i;
-const quien = (name: string) => {
+export const FUERA = /&|^S-|^Lucy$|^Girl$|Crew|Sisters|Performers|Elders|Warriors?$|Neptunian|Brothers|Brother Marine|Soldier|Pirates|Troops|Generals|Decuplets|Doctors|Prisoner|Dancers|Family|Gang$|Humandrill|Pacifista|Sheepshead|Ice Oni|Clone|Fighting Fish|Sea Cat|Building Snake|Wolves|Dragon Number|Vega Force/i;
+/** El personaje, sin importar con qué nombre salga en la carta. */
+export const quien = (name: string) => {
   const plain = name.replace(/\s*\([^)]*\)\s*/g, "").trim();
   return ALIAS[plain] ?? plain;
 };

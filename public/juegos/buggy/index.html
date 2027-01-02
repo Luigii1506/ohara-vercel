@@ -44,7 +44,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .globo{position:fixed;z-index:2;left:0;top:0;transform:var(--at);max-width:210px;padding:6px 11px;border-radius:13px;background:#fff8e6;color:#160d1a;font:800 14px/1.18 "Plus Jakarta Sans",sans-serif;text-align:center;text-wrap:balance;box-shadow:0 0 0 2.5px var(--ink);pointer-events:none}.globo.cuenta{background:none;box-shadow:none;padding:0;color:#ff6a5a;font:400 40px/1 var(--fat);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill}.globo.grande{font-size:17px;padding:9px 15px;max-width:270px}
 .globo>*{display:block;animation:sale .24s cubic-bezier(.2,1.7,.4,1) both}@keyframes sale{0%{transform:scale(.2);opacity:0}}
 
-/* El control: palanca donde pongas el dedo izquierdo y dos botones: Aventar (grande) y Cuchillazo */
+/* El control: palanca fija y dos botones: Aventar (grande) y Cuchillazo */
 #pad{position:fixed;z-index:3;right:calc(14px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:204px;height:196px;pointer-events:none}
 .boton{position:absolute;display:grid;place-content:center;justify-items:center;gap:1px;border-radius:50%;pointer-events:auto;color:#fff;transition:transform .05s,opacity .15s,filter .15s}.boton svg{display:block}.boton b{font-weight:400;font-family:var(--fat);line-height:1}
 .boton::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000a calc(var(--k,0)*1turn),#0000 0)}.boton.on{transform:translateY(5px) scale(.97)}.boton.no{opacity:.36;filter:grayscale(1)}.boton.nel{animation:nel .28s}@keyframes nel{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}

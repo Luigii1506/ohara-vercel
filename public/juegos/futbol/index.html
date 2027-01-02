@@ -38,7 +38,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .globo{position:fixed;z-index:2;left:0;top:0;transform:var(--at);max-width:210px;padding:6px 11px;border-radius:13px;background:#fff8e6;color:#160d1a;font:800 14px/1.18 "Plus Jakarta Sans",sans-serif;text-align:center;text-wrap:balance;box-shadow:0 0 0 2.5px var(--ink);pointer-events:none}.globo.grande{font-size:17px;padding:9px 15px;max-width:270px}
 .globo>*{display:block;animation:sale .24s cubic-bezier(.2,1.7,.4,1) both}@keyframes sale{0%{transform:scale(.2);opacity:0}}
 
-/* El control: palanca donde pongas el dedo izquierdo y tres botones de un toque; el rojo es el grande, siempre en el mismo lugar */
+/* El control: palanca fija y tres botones de un toque; el rojo es el grande, siempre en el mismo lugar */
 #pad{--g:118px;--c:92px;position:fixed;z-index:3;right:calc(14px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:calc(var(--g) + var(--c) + 12px);height:calc(var(--g) + var(--c) + 2px);pointer-events:none}
 .bt{position:absolute;display:grid;place-content:center;justify-items:center;width:var(--c);height:var(--c);border-radius:50%;pointer-events:auto;color:#fff;background:radial-gradient(circle at 38% 26%,var(--a),var(--b) 52%,var(--d));box-shadow:inset 0 3px 0 #ffffff80,inset 0 -4px 0 #0000003d,0 5px 0 var(--e),0 10px 18px #0006;transition:opacity .15s}
 #b1{--a:#ffb0a0;--b:#ee4636;--d:#b81f22;--e:#570c10;right:0;bottom:0;width:var(--g);height:var(--g)}#b2{--a:#b5e2ff;--b:#2f8be0;--d:#1a5fae;--e:#0c2f5c;right:calc(var(--g) + 8px);bottom:0}#b3{--a:#ffeaa0;--b:#f5a81c;--d:#c97708;--e:#5e3503;right:6px;bottom:calc(var(--g) + 10px)}

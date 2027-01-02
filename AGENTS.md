@@ -988,9 +988,11 @@ esperan y mientras juegan. SOLO oír y leer: nadie escribe desde Ohara (decisió
   - Ser malo **no da puntos**: cada quien lleva su cuenta (`mal`) y en el podio sale «😈 El más malo» (`renglonMalo`). Mientras esperan, avisa que se vale (`avisoMalo`; la sala manda `maldad` desde la espera).
   - Pieza única `public/juegos/motor/maldad.js`: el botón (`botonMalo`), el aviso, el renglón del final y `&mal=1` en la prueba. Darle maldad a otro juego = su renglón en `MALDADES` + `options.maldad` en sus reglas + esa
     pieza + su apartado «maldad» en `prueba-<juego>.mjs`. Nieve, Corte, Hancock y Mantra NO están aprobados.
-- **Palanca** (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): pieza única `public/juegos/motor/palanca.js` (La carta enterrada y Bombazo; un juego nuevo
-  donde se camina usa esa). Un dedo que se fue sin avisar ya no la traba, sirve en cualquier parte que no sea un botón, tocar su orilla ya camina y, si se suelta a medias,
-  se vuelve a tomar al mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
+- **Palanca: SIEMPRE en el mismo lugar, en todos los juegos** (dueño 2027-01-01: «necesito que siempre en todos los juegos el joystick sea estático y no se mueva de lugar»; antes nacía donde ponías el dedo y lo
+  perseguía: no volver a eso). Pieza única `public/juegos/motor/palanca.js` (un juego nuevo donde se camina usa esa) y `motor/mira.js` en Dressrosa y Sogeking. El rumbo es del centro de la palanca al dedo; se toma
+  desde 3 veces su tamaño (no hay que atinarle) y más lejos no hace nada, solo brinca tantito para decir dónde está.
+  - Para que no se trabe (dueño 2026-12-28, en un live: «a veces no les sirve el joystick»): un dedo que se fue sin avisar no la deja ocupada, tocar su orilla ya camina y, si se suelta a medias, se vuelve a tomar al
+    mover el dedo. Perder el foco solo suelta las teclas, nunca los dedos.
 - **Acostado en el teléfono** (dueño 2026-12-31: «todos los juegos por default parados y todos con la opción de jugarse acostados»): TODOS los juegos, también el tren y los cofres, se juegan parados si nadie cambia nada (Dressrosa, Los pájaros, La subida de
   Katakuri y Sogeking ya no van acostados a fuerza) y todos traen «Acostado en el teléfono» en Studio → Juegos → Reglas → «¿Cómo se ve?», «Cambiar», Juego rápido, Invitar a jugar y contra la computadora. OBS y la computadora no cambian (solo La estampida, que se ve de lado en todas).
   - Un solo lugar: `options.lados[juego]` (`ladoOf`, `ladoText`; el `lado` que antes guardaba cada juego ya no cuenta). La sala lo manda en cada estado (`lado`) y `motor/sala.js` llama a `acuesta` (`motor/acostado.js`); el tren y los cofres lo reciben de su API. En la prueba, `&lado=1`.
@@ -1406,7 +1408,7 @@ Mesa de 4 en vivo (dueño 2026-12-27: «4 jugadores en un área para buscar la c
 molestar a su enemigo… profesional, hermosa, premium»). En una isla con las ruinas de Shandora y su campana de oro, **Ohara chan de Robin** en su
 Poneglyph avisa que hay una carta enterrada; los cuatro van de exploradores (pañuelo con calavera de su color) y con pala.
 
-- **Se camina** (palanca donde pongas el dedo; también WASD/flechas) y hay botones: **Escarbar** (Espacio), **Golpear** (J) y, si traes una, **Bomba** (K). Cada hoyo es
+- **Se camina** (palanca; también WASD/flechas) y hay botones: **Escarbar** (Espacio), **Golpear** (J) y, si traes una, **Bomba** (K). Cada hoyo es
   **UNA palada** (dueño 2026-12-27: probó con dos y regresó a una) y deja una bandera que ven TODOS: Frío · Tibio · Caliente · ¡Ardiendo! El palazo manda volando al rival (cerca de la
   orilla, al agua: tarda más en volver).
 - **Quien le atina destapa el cofre y empieza la batalla campal**: cada quien llena SU barra a paladas (12–20; `co` 0–100) y quien la llena se la lleva.
@@ -1938,7 +1940,7 @@ Doflamingo** (de color coral: con su rosa, el recorte de OBS lo borraba) cierra 
 hueco y el que no alcanza queda colgado).
 
 - **Un solo control, como slither.io** (dueño 2026-12-30: con dos botones de izquierda y derecha «están raros los controles»; no volver a ellos): apuntas y tu personaje da la vuelta hacia allá lo más rápido que puede (`giro`, `NIVEL.w`). Palanca
-  donde pongas el dedo (`motor/palanca.js`), ratón (hacia donde está, sin apretar) o flechas / WASD; al soltar sigues para allá. **Nadie puede dejar de caminar** y cada quien va dejando un hilo de su color. Quien toque un hilo (también el suyo) o la jaula
+  (`motor/palanca.js`), ratón (hacia donde está, sin apretar) o flechas / WASD; al soltar sigues para allá. **Nadie puede dejar de caminar** y cada quien va dejando un hilo de su color. Quien toque un hilo (también el suyo) o la jaula
   queda fuera de esa ronda: los hilos lo levantan y mira colgado como marioneta. Si dos chocan de frente, caen los dos.
 - **Cada hilo trae un hueco a cada rato** (`PERIODO`), siempre igual y entre dos agujas doradas: por ahí sí se pasa.
 - **Nada al azar y sin poderes, a propósito**: gana quien maneja mejor y sabe cerrarles el paso a los demás. No agregar poderes.
@@ -1963,7 +1965,7 @@ Mesa de **2 a 8** en vivo (dueño 2026-12-31: pidió juegos «competitivos, que 
 (el yokozuna que se enfrenta a Luffy en Wano) presenta desde su tarima. Los demás van de luchadores de sumo con el mawashi y la cinta de su color. Entrada de 15.3 s con una jugada de muestra (el rojo saca al azul de un empujón y el
 verde se cae con la orilla).
 
-- **Todos apuntan en secreto y salen a la vez.** Un solo control: jalas el dedo (`motor/palanca.js`) y la flecha sale de tu personaje; mientras más lejos, más fuerte. Con ratón, clic en el piso donde quieres llegar; con teclas, flechas o
+- **Todos apuntan en secreto y salen a la vez.** Un solo control: jalas la palanca (`motor/palanca.js`) y la flecha sale de tu personaje; mientras más lejos, más fuerte. Con ratón, clic en el piso donde quieres llegar; con teclas, flechas o
   WASD. **La punta de la flecha es exactamente donde te detendrías** si no chocas con nadie; en rojo = ahí te caes. Se puede cambiar hasta el final; sin apuntar te quedas parado.
 - Al acabarse el tiempo se ven todas las flechas `ENSEÑA` 1 s y salen. **El golpe se pasa completo** (`REBOTE`): quien va más fuerte manda a volar al otro y él se frena ahí. Quien sale del ring queda fuera de esa ronda. Después se cae la
   **orilla roja** (`encoge`), con quien esté parado ahí: ninguna ronda dura para siempre.

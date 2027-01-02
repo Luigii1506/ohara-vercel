@@ -7,7 +7,7 @@ import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -259,22 +259,33 @@ export function RulesView({ game }: { game: GameKey }) {
                 </>
               ) : game === "nieve" ? (
                 <>
+                  <Choice label="¿Cuántos golpes aguanta cada soldado?" columns="grid-cols-2 sm:grid-cols-4">
+                    {SOLDIER_LIVES.map((vidas) => (
+                      <Option
+                        key={vidas}
+                        active={settings.options.nieve.vidas === vidas}
+                        title={!vidas ? "No se congelan" : vidas === 1 ? "1 golpe" : `${vidas} golpes`}
+                        hint={!vidas ? "Solo se caen un momento." : vidas === 1 ? "Como el original: caen rápido y Wapol se queda solo." : vidas === 2 ? "El más parejo: al primero se cae, al segundo se congela." : "Más ayuda para Wapol."}
+                        onClick={() => void save({ options: { ...settings.options, nieve: { ...settings.options.nieve, vidas } } })}
+                      />
+                    ))}
+                  </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Por turnos de 30 segundos, uno es Wapol con sus soldados contra los demás. Se mantiene el botón para hacer una bola de nieve y se suelta para aventarla hacia donde uno va caminando. Un golpe y quedas congelado el resto del turno. Si dos bolas chocan, se deshacen. Wapol tiene que congelar a todos; a los demás les basta darle a él. Sus soldados avientan solos y lo que congelan cuenta para él; si les pegan, se caen un momento. Con 4 personas dura unos 2 minutos.
+                    Por turnos de 30 segundos, uno es Wapol con sus soldados contra los demás. Se mantiene el botón para hacer una bola de nieve y se suelta para aventarla hacia donde uno va caminando. Un golpe y quedas congelado el resto del turno. Si dos bolas chocan, se deshacen. Wapol tiene que congelar a todos; a los demás les basta darle a él. Sus soldados avientan solos y lo que congelan cuenta para él; también se congelan, según los golpes que escojas arriba. <b className="font-semibold">Los que van contra Wapol pueden cargar a un compañero congelado y llevarlo de escudo</b>: tapa lo que viene de frente, pero caminan más lento y no pueden aventar hasta bajarlo. Con 4 personas dura unos 2 minutos.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Gana quien congele a más</b> cuando le toque ser Wapol. <b className="font-semibold text-st-text">Si empatan:</b> quien lo hizo más rápido; si nadie congeló a nadie, el Wapol que más aguantó. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los congelados regresan en el siguiente turno. Con 2 o 3 personas, cada quien es Wapol dos veces y tiene menos soldados. No tiene kamikaze.
+                    <b className="font-semibold text-st-text">Gana quien congele a más</b> cuando le toque ser Wapol. <b className="font-semibold text-st-text">Si empatan:</b> quien lo hizo más rápido; si nadie congeló a nadie, el Wapol que más aguantó y luego quien le dio más veces a Wapol. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los congelados regresan en el siguiente turno. Con 2 o 3 personas, cada quien es Wapol dos veces y tiene menos soldados. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "plaga" ? (
                 <>
                   {start}
                   <p className="text-sm text-st-text">
-                    Juegan de 4 a 8 personas en el concierto de Queen. En cada ronda uno o dos empiezan con la plaga, y a quien tocan también persigue. Los sanos corren y pueden empujar a otro para salvarse; los infectados pueden lanzarse. La pista se va congelando y cada vez hay menos lugar. A veces cae una medicina: cura a quien la agarra, o protege una vez a quien está sano. Son 4 rondas de 35 segundos, unos 3 minutos en total, y a todos les toca una vez empezar infectado.
+                    Juegan de 4 a 8 personas entre los pasillos y cuartos del concierto de Queen. En cada ronda uno o dos empiezan con la plaga, y a quien tocan también persigue. Los sanos preparan la cura de Chopper: basta pararse junto a un caldero y se llena solo; entre dos, más rápido. Con 3 llenos se abre una puerta, en un lugar distinto cada vez, y hay 18 segundos para salir. Los sanos pueden empujar a otro; los infectados pueden lanzarse. Son 4 rondas, unos 3 minutos en total, y a todos les toca una vez empezar infectado.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> 1 por cada persona que cae antes que tú y 2 por cada una que contagias. <b className="font-semibold text-st-text">Nadie queda fuera:</b> al contagiado le toca perseguir, y con el kamikaze los dos regresan en la siguiente ronda. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> los demás los persiguen y gana el último que siga sano.
+                    <b className="font-semibold text-st-text">Gana quien junte más puntos:</b> al escapar, 3 al primero, 2 al segundo y 1 a los demás; 1 a quien termina un caldero y 2 por cada persona que contagias. <b className="font-semibold text-st-text">Nadie queda fuera:</b> al contagiado le toca perseguir, y con el kamikaze los dos regresan en la siguiente ronda. <b className="font-semibold text-st-text">Si empatan en primer lugar:</b> juegan otra vez solo ellos con la puerta por abrirse y los demás persiguiéndolos; gana el primero que sale o el último que quede.
                   </p>
                 </>
               ) : game === "crocodile" ? (
@@ -537,6 +548,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
+                  </p>
+                </>
+              ) : game === "puertas" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-2 sm:grid-cols-4">
+                    {DOOR_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.puertas.rondas === rondas}
+                        title={rondas === 1 ? "1 ronda" : `${rondas} rondas`}
+                        hint={rondas === 1 ? "Rápida: como 1 minuto." : rondas === 2 ? "Como minuto y medio." : rondas === 3 ? "La normal: como 2 minutos." : "Larga: como 3 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, puertas: { rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Corren de 2 a 8 personas por el pueblo de Enies Lobby hasta la Torre de la Justicia. Son siete filas de puertas iguales: <b className="font-semibold">unas se rompen y otras son pared</b>, y solo se sabe corriendo contra una. Quien se adelanta se puede estampar, y de paso les enseña el camino a los demás. Atrás de alguna está Blueno, que le suelta un puñetazo a quien la abre, y a medio camino los gigantes Oimo y Kashii pegan con su garrote: se ve la sombra antes. Nadie queda fuera: lo que pega, tumba.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Puntos:</b> los primeros en llegar ganan 3, 2 y 1, y siempre alguien se queda sin nada. En cada ronda las puertas buenas son otras. <b className="font-semibold text-st-text">Si empatan en primer lugar</b>, corren otra vez solo ellos, desde la mitad. Nadie puede saber antes cuál se rompe: ni el teléfono lo sabe, y ver el stream no sirve para hacer trampa. <b className="font-semibold text-st-text">Para comentar:</b> en cada pared se queda pintada la silueta de quien se estampó, y al final sale quién fregó más a los demás.
                   </p>
                 </>
               ) : game === "katakuri" ? (
@@ -1054,7 +1086,7 @@ function KamikazeCard({ game, settings, save }: { game: KamikazeGame; settings: 
   );
 }
 
-/** Una forma de fregar a los demás en juegos que no la traían (dueño 2026-12-28). Viene apagada, menos en La subida de Katakuri y Los muros de Pica. */
+/** Una forma de fregar a los demás en juegos que no la traían (dueño 2026-12-28). Viene apagada, menos en La subida de Katakuri, Los muros de Pica y Las puertas de Enies Lobby. */
 function MaldadCard({ game, settings, save }: { game: MaldadGame; settings: ChestSettings; save: Save }) {
   const on = settings.options.maldad[game];
   const set = (value: boolean) => void save({ options: { ...settings.options, maldad: { ...settings.options.maldad, [game]: value } } });

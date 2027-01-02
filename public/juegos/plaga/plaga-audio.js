@@ -32,9 +32,9 @@ export function efecto(name, v = 1) {
   if (name === "rompe") { soplo(t, 0.16, 0.4 * v, 7600, 2400); vidrio(0, 8); nota(140, t, 0.12, 0.26 * v, "sine", undefined, 60); }
   if (name === "punto") up([84, 91], 0.055, 0.15, 0.1, "square");
   if (name === "contagias") up([69, 72, 76, 81, 88], 0.05, 0.22, 0.13, "square");
-  if (name === "medicina") { nota(1500, t, 1.2, 0.03 * v, "sine", undefined, 700); up([79, 83, 86], 0.12, 0.3, 0.06); }
-  if (name === "cura") { up([72, 76, 79, 84, 88, 91], 0.05, 0.34, 0.12); soplo(t, 0.3, 0.12 * v, 1200, 5200); }
-  if (name === "protege") { nota(620, t, 0.3, 0.2 * v, "sine", undefined, 1500); soplo(t, 0.1, 0.3 * v, 3600, 900); up([88, 95], 0.05, 0.2, 0.09); }
+  if (name === "olla") { up([72, 76, 79, 84, 88, 91], 0.05, 0.34, 0.12); soplo(t, 0.4, 0.14 * v, 900, 5200); nota(160, t, 0.3, 0.2 * v, "sine", undefined, 420); }
+  if (name === "puerta") { for (let i = 0; i < 4; i++) { nota(620, t + i * 0.34, 0.17, 0.15 * v, "sawtooth", undefined, 640); nota(880, t + i * 0.34 + 0.17, 0.17, 0.15 * v, "sawtooth", undefined, 860); } soplo(t, 1.5, 0.3 * v, 260, 90); nota(58, t, 1.4, 0.4 * v, "sine", undefined, 38); }
+  if (name === "sale") { up([76, 81, 85, 88, 93], 0.055, 0.3, 0.13, "square"); soplo(t, 0.3, 0.16 * v, 1200, 5200); }
   if (name === "dispara") { soplo(t, 0.1, 0.5 * v, 5200, 900); nota(170, t, 0.2, 0.4 * v, "square", undefined, 60); nota(900, t + 0.04, 0.5, 0.06 * v, "sine", undefined, 1700); }
   if (name === "risa") for (let i = 0; i < 6; i++) { nota(250 - (i % 2) * 34, t + i * 0.15, 0.12, 0.15, "sawtooth", undefined, 190); nota(500 - (i % 2) * 60, t + i * 0.15, 0.1, 0.06, "square", undefined, 400); }
   if (name === "grito") { soplo(t, 1.5, 0.16, 900, 2400); soplo(t + 0.2, 1.4, 0.13, 1700, 1000); for (let i = 0; i < 6; i++) nota(560 + ((i * 97) % 300), t + i * 0.07, 0.9, 0.018, "sawtooth", undefined, 700 + ((i * 61) % 240)); }
@@ -43,3 +43,5 @@ export function efecto(name, v = 1) {
   if (name === "fin") { for (let i = 0; i < 3; i++) nota(880, t + i * 0.2, 0.16, 0.18, "square"); nota(1100, t + 0.6, 0.6, 0.16, "square"); }
   if (name === "gana") { up([69, 72, 76, 81, 0, 76, 81, 84, 88, 93], 0.11, 0.7, 0.16); for (let i = 0; i < 18; i++) nota(hz(93 + [0, 3, 7, 12][i % 4]), t + 1.05 + i * 0.06, 0.3, 0.05); }
 }
+/** Cada burbuja del caldero que estás llenando (`k` = 0–1 de lleno). */
+export function burbuja(k) { if (!s.listo) return; const t = s.hora; nota(260 + k * 320 + Math.random() * 60, t, 0.09, 0.13, "sine", undefined, 520 + k * 560); nota(210 + k * 300, t + 0.07, 0.07, 0.07, "sine", undefined, 430 + k * 500); }

@@ -758,6 +758,25 @@ export const PIEZAS = [
   { id: "pica_pelo", ranura: "pelo", es: "Pelo largo de Pica", en: "Pica's long hair", tipo: "codigo", hueso: "head" },
   { id: "pica_casco", ranura: "cabeza", es: "Yelmo dorado de Pica", en: "Pica's golden helmet", tipo: "codigo", hueso: "head" },
   { id: "pica_pecho", ranura: "torso", es: "Costillas doradas de Pica", en: "Pica's golden ribs", tipo: "codigo", hueso: "chest" },
+  // Las puertas de Enies Lobby
+  { id: "pelo_blueno", ranura: "pelo", es: "Cuernos de Blueno", en: "Blueno's horned hair", tipo: "codigo", hueso: "head" },
+  { id: "blueno_guantes", ranura: "cadera", es: "Guantes negros", en: "Black gloves", tipo: "codigo", partes: [{ id: "blueno_guante", hueso: "foreL" }, { id: "blueno_guante_d", hueso: "foreR" }] },
+  {
+    id: "blueno_cara", ranura: "cara", es: "Cara de Blueno", en: "Blueno's face", tipo: "dibujo",
+    dibuja(g, on, cara) {
+      const path = (pts) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); }; g.lineCap = g.lineJoin = "round"; const susto = cara === "ouch" || cara === "cry";
+      for (const s of [-1, 1]) { path(susto ? [[s * 0.2, 0.5], [s * 0.42, 0.46], [s * 0.62, 0.34]] : [[s * 0.18, 0.36], [s * 0.4, 0.42], [s * 0.64, 0.38]]); g.strokeStyle = ink; g.lineWidth = 15; g.stroke(); }
+      path([[-0.09, -0.74], [0, -0.78], [0.09, -0.74]]); g.strokeStyle = ink; g.lineWidth = 9; g.stroke();
+    },
+  },
+  { id: "ariete_casco", ranura: "cabeza", es: "Casco de ariete", en: "Battering helmet", tipo: "codigo", hueso: "head" },
+  { id: "ariete_hombros", ranura: "cadera", es: "Hombreras de hierro", en: "Iron shoulder pads", tipo: "codigo", partes: [{ id: "ariete_hombro", hueso: "upperL" }, { id: "ariete_hombro_d", hueso: "upperR" }] },
+  P("ariete_pantalon", "piernas", "Pantalón de trabajo", "Work pants", { malla: "garp_pantalon", tono: "#8fa3c8" }),
+  { id: "oimo_gorra", ranura: "cabeza", es: "Gorro de Oimo", en: "Oimo's cap", tipo: "codigo", hueso: "head" },
+  { id: "oimo_barba", ranura: "nariz", es: "Barba de Oimo", en: "Oimo's beard", tipo: "codigo", hueso: "head" },
+  { id: "kashii_casco", ranura: "cabeza", es: "Casco de Kashii", en: "Kashii's helmet", tipo: "codigo", hueso: "head" },
+  { id: "kashii_barba", ranura: "nariz", es: "Barba de Kashii", en: "Kashii's beard", tipo: "codigo", hueso: "head" },
+  { id: "gigante_piel", ranura: "cuello", es: "Cuello de piel", en: "Fur collar", tipo: "codigo", hueso: "chest" },
   { id: "pica_brazos", ranura: "abrigo", es: "Hombros y guantes de Pica", en: "Pica's shoulders and gloves", tipo: "codigo", partes: [{ id: "pica_hombro", hueso: "upperL" }, { id: "pica_hombro_d", hueso: "upperR" }, { id: "pica_guante", hueso: "foreL" }, { id: "pica_guante_d", hueso: "foreR" }] },
   P("pica_short", "piernas", "Short azul noche", "Midnight blue shorts", { malla: "luffy_short", tono: "#2b3a6b" }),
   { id: "pica_botas", ranura: "pies", es: "Grebas doradas", en: "Golden greaves", tipo: "codigo", partes: [{ id: "pica_bota", hueso: "footL" }, { id: "pica_bota_d", hueso: "footR" }] },
@@ -931,6 +950,11 @@ export const TRAJES = {
   // Póker en el Gran Tesoro: el dueño del casino, y quienes se sientan a la mesa.
   tesoro: { es: "Gild Tesoro", en: "Gild Tesoro", ropa: ["pelo_tesoro", "tesoro_cara", "tesoro_aretes", "tesoro_camisa", "tesoro_saco", "tesoro_solapa", "tesoro_botones", "tesoro_pantalon", "gala_zapatos"] },
   gala: { es: "Traje blanco de gala", en: "White gala suit", ropa: ["pelo_pintor", "gala_sombrero", "gala_camisa", "gala_saco", "gala_mono", "gala_pantalon", "gala_zapatos"] },
+  // Las puertas de Enies Lobby: quien se esconde atrás de las puertas, quienes las rompen y los dos gigantes de la reja.
+  blueno: { es: "Blueno", en: "Blueno", ropa: ["pelo_blueno", "blueno_cara", "garp_traje", "lucci_saco", "lucci_corbata", "blueno_guantes", "garp_cinturon", "lucci_pantalon", "botas_negras"] },
+  ariete: { es: "Familia Franky", en: "Franky Family", ropa: ["ariete_casco", "buggy_camisa", "luffy_chaleco", "ariete_hombros", "garp_cinturon", "ariete_pantalon", "botas_negras"] },
+  oimo: { es: "Oimo", en: "Oimo", ropa: ["oimo_gorra", "oimo_barba", "buggy_camisa", "luffy_chaleco", "gigante_piel", "garp_cinturon", "luffy_short", "botas_negras"] },
+  kashii: { es: "Kashii", en: "Kashii", ropa: ["kashii_casco", "kashii_barba", "buggy_camisa", "luffy_chaleco", "gigante_piel", "garp_cinturon", "luffy_short", "botas_negras"] },
   // De una sola persona: lo lleva en TODOS los juegos (lib/chests/trajes.ts). Con algo del color de quien juega, para saber quién es.
   verdusaurio: { es: "Verdusaurio", en: "Veggiesaur", ropa: ["verdu_casco", "verdu_mono", "verdu_panza", "verdu_bufanda", "verdu_pantalon", "verdu_garras", "verdu_espalda"] },
   cabra: { es: "Cabra demonio", en: "Demon goat", ropa: ["cabra_pelo", "cabra_cuernos", "cabra_llama", "cabra_cara", "cabra_barba", "cabra_mono", "cabra_capa", "cabra_cuello", "cabra_pantalon", "cabra_pezunas", "cabra_alas"] },

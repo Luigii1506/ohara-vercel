@@ -26,6 +26,9 @@ export function efecto(name, v = 1) {
   if (name === "choca") { soplo(t, 0.16, 0.6 * v, 5200, 700); nota(300, t, 0.12, 0.26 * v, "square", undefined, 90); up([91, 96, 103], 0.03, 0.22, 0.09, "sine"); }
   if (name === "sol") { nota(620, t, 0.07, 0.2 * v, "square", undefined, 250); nota(240, t + 0.05, 0.3, 0.1 * v, "triangle", undefined, 700); soplo(t, 0.12, 0.4 * v, 2600, 420); }
   if (name === "hielo") { [84, 88, 91, 95, 98, 103, 107].forEach((n, i) => nota(hz(n), t + i * 0.028, 0.42 - i * 0.02, 0.1 * v, "sine")); soplo(t, 0.28, 0.26 * v, 8000, 2600); nota(2100, t + 0.2, 0.03, 0.16 * v, "square"); nota(1500, t + 0.25, 0.03, 0.12 * v, "square"); }
+  if (name === "carga") { soplo(t, 0.16, 0.24 * v, 1200, 3600); nota(150, t, 0.16, 0.24 * v, "sine", undefined, 250); up([84, 91], 0.07, 0.2, 0.1, "sine"); } // lo levanta
+  if (name === "baja") { nota(170, t, 0.16, 0.34 * v, "sine", undefined, 60); soplo(t, 0.14, 0.34 * v, 2200, 500); }
+  if (name === "escudo") { [96, 103, 91].forEach((n, i) => nota(hz(n), t + i * 0.03, 0.3, 0.12 * v, "sine")); nota(1700, t, 0.04, 0.2 * v, "square"); soplo(t, 0.12, 0.4 * v, 5200, 900); }
   if (name === "rompe") { for (let i = 0; i < 9; i++) nota(1400 + ((i * 577) % 1900), t + i * 0.022, 0.08, 0.07 * v, "square"); soplo(t, 0.24, 0.34 * v, 7000, 1600); }
   if (name === "wapol") { up([55, 55, 55, 51, 58, 55], 0.13, 0.32, 0.17, "sawtooth"); up([67, 67, 67, 63, 70, 67], 0.13, 0.3, 0.07, "square"); nota(75, t, 0.5, 0.4 * v, "sine", undefined, 40); } // la fanfarria del rey
   if (name === "trota") { for (let i = 0; i < 8; i++) { nota(115, t + i * 0.17, 0.1, 0.2 * v, "sine", undefined, 55); soplo(t + i * 0.17, 0.06, 0.12 * v, 1600, 500); } }

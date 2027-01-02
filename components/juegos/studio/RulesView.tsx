@@ -839,6 +839,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Quien falla queda vendido</b> un momento: ahí es cuando se le pega. <b className="font-semibold text-st-text">Si se acaban los 15 segundos,</b> el punto es de quien esté más cerca de la raya de en medio; así, esconderse no sirve. <b className="font-semibold text-st-text">Es parejo:</b> no hay nada al azar y cuenta cuándo tocó cada quien en su teléfono, no quién tiene mejor internet.
                   </p>
                 </>
+              ) : game === "marineford" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("marineford", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, marineford: { ...settings.options.marineford, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Pelean de 2 a 4 personas en la plaza rota de Marineford, todos contra todos. Antes de empezar cada quien escoge en su teléfono a Luffy, Ace, Mihawk o Crocodile (se vale repetir). Cada golpe le sube el % al otro y, mientras más %, más lejos sale volando. Al que sacan del escenario pierde una vida y regresa con las llamas de Marco.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Gana el último que quede con vidas.</b> Si se acaba el tiempo, quien tenga más; si van iguales, muerte súbita solo entre ellos. Nunca hay empate. <b className="font-semibold text-st-text">Los cuatro son parejos:</b> cada uno pega distinto, y todos pueden regresar si se caen. <b className="font-semibold text-st-text">Nada al azar:</b> no salen objetos ni ayudas. <b className="font-semibold text-st-text">En el celular</b> viene acostado, porque así se pelea mejor; se puede cambiar aquí mismo.
+                  </p>
+                </>
               ) : game === "sogeking" ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">

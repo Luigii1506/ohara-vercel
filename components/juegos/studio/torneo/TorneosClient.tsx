@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Swords, Trophy } from "lucide-react";
+import { DoorOpen, Plus, Swords, Trophy } from "lucide-react";
 import { Builder } from "@/components/juegos/studio/torneo/Builder";
 import { Running } from "@/components/juegos/studio/torneo/Running";
 import { useTorneos, type TorneosState } from "@/components/juegos/studio/torneo/useTorneos";
@@ -22,7 +22,7 @@ export default function TorneosClient() {
   const { open } = board;
   const now = board.list.filter((t) => t.status !== "DONE" || t.id === open?.id);
   const done = board.list.filter((t) => t.status === "DONE");
-  const create = () => void act("new").then((ok) => ok && setPast(false));
+  const create = (open: boolean) => void act("new", { open }).then((ok) => ok && setPast(false));
   const tab = past || !open ? "past" : open.id;
   return (
     <StudioPage>
@@ -42,9 +42,14 @@ export default function TorneosClient() {
           ) : null
         }
         right={
-          <StudioButton variant={open?.status === "DRAFT" || open?.status === "ACTIVE" ? "secondary" : "primary"} disabled={busy} onClick={create}>
-            <Plus className="h-4 w-4" /> Nuevo torneo
-          </StudioButton>
+          <span className="flex flex-wrap gap-2">
+            <StudioButton disabled={busy} title="Empieza vacío: entra quien escriba !torneo en el chat y tenga ficha" onClick={() => create(true)}>
+              <DoorOpen className="h-4 w-4" /> Torneo abierto
+            </StudioButton>
+            <StudioButton variant={open?.status === "DRAFT" || open?.status === "ACTIVE" ? "secondary" : "primary"} disabled={busy} title="Con la gente que compró fichas en el último live" onClick={() => create(false)}>
+              <Plus className="h-4 w-4" /> Nuevo torneo
+            </StudioButton>
+          </span>
         }
       />
       {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
@@ -88,7 +93,7 @@ function Past({ torneos, onOpen }: { torneos: TorneosState; onOpen: (id: number)
           ))}
         </ul>
       ) : (
-        <StudioEmpty icon={Swords} title="Todavía no hay torneos" description="Crea uno con «Nuevo torneo»: la gente que compró fichas en el live ya viene puesta." />
+        <StudioEmpty icon={Swords} title="Todavía no hay torneos" description="Crea uno con «Nuevo torneo»: la gente que compró fichas en el live ya viene puesta. Con «Torneo abierto» empieza vacío y entran con !torneo." />
       )}
     </StudioCard>
   );

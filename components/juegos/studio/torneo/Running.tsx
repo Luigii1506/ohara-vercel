@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BellRing, Check, MonitorPlay, MonitorX, RotateCcw, Square, UserRoundPen } from "lucide-react";
 import { DrawerFrame, useLast } from "@/components/juegos/studio/DrawerFrame";
 import { PrizeThumb } from "@/components/juegos/studio/PrizePicker";
@@ -38,7 +38,8 @@ export function Running({ torneos, open }: { torneos: TorneosState; open: Torneo
       <div className="flex min-w-0 flex-col gap-[18px]">
         {active ? <Now torneos={torneos} open={open} onMatch={setMatch} /> : <Podium open={open} />}
         {active ? (
-          <StudioCard className="p-[18px]">
+          <StudioCard className="flex flex-col gap-5 p-[18px]">
+            <Switch label="Enseñar en el stream a quién le toca" hint="Salen quiénes van a pelear y quién no ha entrado a la sala. Se quita al empezar la partida." checked={open.config.stream} onChange={(stream) => void set({ stream })} />
             <Switch label="Llamar sola a la que sigue" hint="Al acabar una partida, a los siguientes les sale «¡Te toca!»." checked={open.config.auto} onChange={(auto) => void set({ auto })} />
           </StudioCard>
         ) : null}
@@ -111,14 +112,69 @@ function Now({ torneos, open, onMatch }: { torneos: TorneosState; open: TorneoOp
         <StudioCard className="p-[18px] text-[13px] text-st-subtle">Preparando la que sigue…</StudioCard>
       )}
       {called ? (
-        <StudioButton className="self-start" onClick={() => onMatch(called.id)}>
-          <UserRoundPen className="h-4 w-4" /> Alguien no llega
-        </StudioButton>
+        <NoShow key={called.id} match={called} torneos={torneos} open={open} waiting={table?.status === "WAITING"} onMore={() => onMatch(called.id)} />
       ) : null}
       <MyGame sala={sala} />
       <PersonDrawer id={person} sala={sala} onClose={() => setPerson(null)} onQuick={() => setPerson(null)} />
 
     </>
+  );
+}
+
+/** Cuánto llevan esperando, «2:05». */
+function useWaited(since: number | undefined) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (!since) return null;
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** «Si no llega la otra persona, yo elijo al ganador» (dueño 2027-01-01): en 1 contra 1, a dos toques; en grupo, desde la partida. */
+function NoShow({ match, torneos, open, waiting, onMore }: { match: TorneoMatch; torneos: TorneosState; open: TorneoOpen; waiting: boolean; onMore: () => void }) {
+  const { busy, act } = torneos;
+  const [sure, setSure] = useState<number | null>(null);
+  const waited = useWaited(match.since);
+  if (!waiting) return null;
+  const people = match.slots.map((s) => open.players.find((p) => p.id === s.id)!);
+  const duel = people.length === 2;
+  return (
+    <StudioCard className="flex flex-col gap-3 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-semibold text-st-ink">{duel ? "¿No llega alguien? Elige quién gana" : "¿No llega alguien?"}</span>
+        {waited ? <span className="shrink-0 text-xs tabular-nums text-st-subtle">{`Esperando ${waited}`}</span> : null}
+      </div>
+      {duel ? (
+        <div className="grid grid-cols-2 gap-2">
+          {people.map((p) => {
+            const inside = p.host || open.inside.includes(p.id);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                disabled={busy}
+                aria-pressed={sure === p.id}
+                onBlur={() => setSure(null)}
+                onClick={() => (sure === p.id ? void act("decide", { match: match.id, ids: [p.id] }) : setSure(p.id))}
+                className={cn("flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-st border bg-st-surface px-3 text-left hover:bg-st-hover disabled:opacity-50", sure === p.id ? "border-st-gold bg-st-gold-soft" : "border-st-border", STUDIO_FOCUS)}
+              >
+                <Avatar url={p.avatarUrl} name={p.name} size={28} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium text-st-ink">{sure === p.id ? "Sí, que gane" : `@${p.name}`}</span>
+                  <span className={cn("truncate text-xs", inside ? "text-st-ok-ink" : "text-st-subtle")}>{sure === p.id ? `@${p.name}` : inside ? "Ya entró" : "No ha entrado"}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <StudioButton variant={duel ? "ghost" : "secondary"} size={duel ? "sm" : "md"} className={duel ? "self-center" : "self-start"} onClick={onMore}>
+        <UserRoundPen className="h-4 w-4" /> {duel ? "Que entre otra persona o cambiar el juego" : "Decidir quién pasa o que entre otra persona"}
+      </StudioButton>
+    </StudioCard>
   );
 }
 

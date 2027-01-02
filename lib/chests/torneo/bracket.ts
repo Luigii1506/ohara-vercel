@@ -54,7 +54,25 @@ export type TorneoConfig = {
   prizes: { id: number; place: number }[];
   /** A quiénes sacó el dueño al armarlo, por si regresan. */
   out: { id: number; name: string; avatarUrl: string | null }[];
+  /** Se pasó lista: quién escribió «!torneo»; null = todavía no. */
+  roll: Roll | null;
+  /** Mientras se pasa lista, quien escriba «!torneo» y tenga ficha entra solo, aunque no esté en la lista. Sin live = torneo abierto: empieza vacío. */
+  walkIn: boolean;
+  /** Que salga en el stream a quién le toca y quién no ha entrado. */
+  stream: boolean;
 };
+
+/**
+ * Pasar lista (dueño 2027-01-01: «hacer un comando !torneo… se pondrá verde para indicar que sí está la persona, y ya con los verdes hacer el verdadero bracket»).
+ * `people` en el orden en que llegaron; también quien lo escribió sin estar en la lista («Quieren entrar»).
+ */
+export type Roll = { /** Se está viendo en el stream. */ open: boolean; /** Desde cuándo cuentan los mensajes. */ at: string; people: RollPerson[] };
+export type RollPerson = { id: number; name: string; avatarUrl: string | null; /** Lo escribió en TikTok. */ tt?: true };
+
+export const TORNEO_COMMAND = "!torneo";
+// También «¡torneo» (el teclado en español lo pone fácil) y «!torneos».
+const COMMAND_RE = /^\s*[!¡]\s*torneos?(?![a-zà-öø-ÿ0-9_])/i;
+export const isTorneoCommand = (text: string | null | undefined) => COMMAND_RE.test(text ?? "");
 
 export type TorneoPlayer = {
   id: number;
@@ -64,6 +82,8 @@ export type TorneoPlayer = {
   fichas: number;
   /** Lo agregó el dueño. */
   extra?: true;
+  /** Entró solo, con «!torneo» y su ficha. */
+  walk?: true;
   /** Es el dueño. */
   host?: true;
   /** La ficha que gastó para entrar. */
@@ -91,6 +111,8 @@ export type TorneoMatch = {
   table: number | null;
   /** Se está preparando su mesa (hora en ms). */
   calling?: number;
+  /** Desde cuándo los espera su mesa (hora en ms). */
+  since?: number;
   /** El dueño canceló su mesa: no se llama sola. */
   held?: true;
   /** Cuántos pasan. */
@@ -105,14 +127,20 @@ export const THIRD = "t";
 
 // ─── Ajustes ──────────────────────────────────────────────────────────────
 
-export const DEFAULT_CONFIG: TorneoConfig = { liveIds: [], liveAt: null, fair: true, size: 2, pass: null, series: 1, finalSeries: 3, third: true, pick: "uno", game: "espadas", pool: [], sameRound: true, seeding: "nivel", clean: true, spend: true, auto: true, berries: [50, 25, 15, 10], prizes: [], out: [] };
+export const DEFAULT_CONFIG: TorneoConfig = { liveIds: [], liveAt: null, fair: true, size: 2, pass: null, series: 1, finalSeries: 3, third: true, pick: "uno", game: "espadas", pool: [], sameRound: true, seeding: "nivel", clean: true, spend: true, auto: true, berries: [50, 25, 15, 10], prizes: [], out: [], roll: null, walkIn: false, stream: true };
 /** A cuántas partidas: entre dos siempre impar. */
 export const seriesOf = (size: number) => (size === 2 ? [1, 3, 5] : [1, 2, 3]);
 const near = (list: readonly number[], raw: unknown, base: number) => (list.includes(raw as number) ? (raw as number) : list.includes(base) ? base : list[0]);
 
+function readRoll(raw: unknown): Roll | null {
+  const r = (raw && typeof raw === "object" ? raw : null) as Partial<Roll> | null;
+  if (!r || typeof r.at !== "string" || !Array.isArray(r.people)) return null;
+  return { open: r.open === true, at: r.at, people: r.people.filter((p) => Number.isInteger(p?.id) && typeof p.name === "string") };
+}
+
 export function readConfig(raw: unknown, base: TorneoConfig = DEFAULT_CONFIG): TorneoConfig {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const flag = (key: "fair" | "third" | "sameRound" | "clean" | "spend" | "auto") => (typeof r[key] === "boolean" ? (r[key] as boolean) : base[key]);
+  const flag = (key: "fair" | "third" | "sameRound" | "clean" | "spend" | "auto" | "stream" | "walkIn") => (typeof r[key] === "boolean" ? (r[key] as boolean) : base[key]);
   const size = near(SIZES, r.size, base.size);
   const pass = r.pass === null ? null : Number.isInteger(r.pass) ? (r.pass as number) : base.pass;
   const games = (value: unknown) => (Array.isArray(value) ? GAME_KEYS.filter((g) => value.includes(g)) : null);
@@ -139,6 +167,9 @@ export function readConfig(raw: unknown, base: TorneoConfig = DEFAULT_CONFIG): T
     }),
     prizes: Array.isArray(r.prizes) ? (r.prizes as { id: number; place: number }[]).filter((p) => Number.isInteger(p?.id) && p.place >= 1 && p.place <= 4).slice(0, 20) : base.prizes,
     out: Array.isArray(r.out) ? (r.out as TorneoConfig["out"]).filter((p) => Number.isInteger(p?.id) && typeof p.name === "string") : base.out,
+    roll: r.roll === undefined ? base.roll : readRoll(r.roll),
+    walkIn: flag("walkIn"),
+    stream: flag("stream"),
   };
 }
 
@@ -336,6 +367,14 @@ export const withoutPeople = <T extends { config: TorneoConfig; players: TorneoP
   const gone = t.players.filter((p) => ids.includes(p.id));
   return { ...t, players: t.players.filter((p) => !ids.includes(p.id)), config: { ...t.config, out: [...t.config.out.filter((p) => !ids.includes(p.id)), ...gone.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }))] } };
 };
+
+/** Cómo va la lista: quién confirmó, quién falta y quién quiere entrar sin estar en la lista. El dueño siempre está. */
+export function rollOf<P extends Pick<TorneoPlayer, "id" | "host">>(t: { config: Pick<TorneoConfig, "roll">; players: P[] }) {
+  const people = t.config.roll?.people ?? [];
+  const said = new Set(people.map((p) => p.id));
+  const here = (p: P) => Boolean(p.host) || said.has(p.id);
+  return { here: t.players.filter(here), missing: t.players.filter((p) => !here(p)), asking: people.filter((p) => !t.players.some((x) => x.id === p.id)) };
+}
 
 export const lastRound = (matches: TorneoMatch[]) => Math.max(0, ...matches.map((m) => m.round));
 export const finalOf = (matches: TorneoMatch[]) => matches.find((m) => m.round === lastRound(matches) && m.id !== THIRD) ?? null;

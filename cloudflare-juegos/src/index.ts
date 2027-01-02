@@ -111,7 +111,7 @@ interface Rules {
   view(state: any): unknown;
   /** De una jugada que no cambia nada más (solo caminó): el pedacito que basta mandar. null = se manda todo. */
   ligero?(state: any, seat: number, data: any): unknown;
-  /** Juegos con secretos («La luz de Imu»): lo que le toca ver a ese lugar (−1 = quien solo mira y OBS). Sin esto, todos ven lo mismo. */
+  /** Juegos con secretos («La luz de Imu»): lo que le toca ver a ese lugar (−1 = quien solo mira y OBS; −2 = OBS con la llave que ve todo). Sin esto, todos ven lo mismo. */
   para?(view: any, seat: number): unknown;
   /** ¿Ese pedacito le llega a ese lugar? */
   toca?(state: any, bit: unknown, seat: number): boolean;
@@ -159,7 +159,9 @@ type Room = {
   played?: Record<string, true>;
 };
 /** `at` = la última vez que dijo que sigue ahí (manda su reloj cada 8 s mientras se ve). */
-type Who = { k: string; at?: number; /** OBS mirando lo que ve la persona de ese color. */ ojo?: number };
+type Who = { k: string; at?: number; /** OBS mirando lo que ve la persona de ese color; TODAS = lo de todos. */ ojo?: number };
+/** Lo mismo en lib/chests/room.ts (SEES_ALL) y en las reglas que lo entienden (póker). */
+const TODAS = -2;
 
 const MAX_SOCKETS = 60;
 const RETRY_MS = 3000;
@@ -233,6 +235,8 @@ export default {
         headers.set("x-seat", token.k ?? "");
         // `o` = lo pidió con su cuenta: puede pasarse a otro de sus teléfonos.
         headers.set("x-own", token.o ? "1" : "");
+        // La llave de OBS en el póker: desde que entra ve las cartas de todos.
+        headers.set("x-todas", !token.k && token.c === TODAS ? "1" : "");
         return stub.fetch(new Request(request.url, { headers }));
       }
       return trusted ? stub.fetch(request) : new Response("Forbidden", { status: 403 });
@@ -385,6 +389,7 @@ export class Mesa {
   /** Lo que le toca ver: lo de su lugar o, en OBS, lo de la persona que escogió el dueño. */
   private miraDe = (ws: WebSocket) => {
     const { k, ojo } = (ws.deserializeAttachment() as Who | null) ?? { k: "" };
+    if (!k && ojo === TODAS) return TODAS;
     return !k && ojo !== undefined ? (this.room?.seats.findIndex((s) => s.color === ojo) ?? -1) : this.seatOf(ws);
   };
   private here(except?: WebSocket) {
@@ -590,7 +595,7 @@ export class Mesa {
     if (k) for (const ws of sockets) if (this.keyOf(ws) === k) ws.close(4001, "moved");
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    pair[1].serializeAttachment({ k, at: Date.now() } satisfies Who);
+    pair[1].serializeAttachment({ k, at: Date.now(), ...(!k && request.headers.get("x-todas") ? { ojo: TODAS } : {}) } satisfies Who);
     this.tellAll();
     await this.start(false);
     return new Response(null, { status: 101, webSocket: pair[0] });

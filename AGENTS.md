@@ -2123,6 +2123,8 @@ en su waver con alas de Skypiea y su color. **Ohara chan de Gan Fall**, sobre Pi
   sin, cuántos traes 1–**3**, frenesí, llenar con computadoras, volante inteligente, espejo y acostado (apagado). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. **Sin Kamikaze.** 2 vueltas = ~2 minutos más la entrada; la copa, como 6.
 - **Ranking**: récord de **mejor vuelta en cada pista** (`lib/chests/laps.ts`; sale de `registro` → `ChestPlay.log`); no cuenta si la acabó la computadora.
 - OBS y quien mira ven dos cámaras (quien va ganando y la mejor pelea) con el mapa en medio, o a quien escojas (`table.camera`), con la tabla de los 8 abajo.
+- **Los objetos se ven en el stream** (dueño 2027-01-01: «no me muestras los items que tiene cada uno ni qué le salió»): arriba del letrero de cada cámara, lo que trae esa persona en grande, con su ruleta girando y, con letras, «Le salió: …» y «¡Usó …!» (`llevan`); en la tabla, TODO lo que
+  trae cada quien, y se prende en dorado cuando le sale algo. Es el mismo dibujo que ve quien juega (`pintaHuecos`). Un objeto nuevo solo necesita su `DIBUJO` y su nombre en `NOMBRES`.
 - `wavers-reglas.js` (`cloudflare-juegos/prueba-wavers.mjs [carreras] [--sim]`) · `wavers.js` = director, cámaras, lo que se lee · `corredores.js` = waver y persona · `cosas.js` = objetos en la pista · `modelos.js`, `kit.js`, `mundo.js`, `pisos.js` = dibujo, todo en código ·
   `bot.js` (cómo maneja) y `wavers-bot.js` (qué hace) · `muestra.js` · `podio.js` · `audio.js` (una tonada por pista). Traje `ganfall` en `motor/ropa.js`. Si el teléfono va lento baja solo la nitidez y luego qué tan lejos dibuja.
 - Probar: `/juegos/wavers/index.html#prueba=1&d=2&pista=1` (`pista` 0 = al azar, 4 = copa; `&vueltas=2&objetos=1&traes=3&espejo=1&llena=0`, `&a=@uno,@dos,…`, `&ver=1` = todos solos, `&auto=1` = tu waver se maneja solo, `&ya=1` = sin entrada, `&espera=1` = esperando a
@@ -2147,13 +2149,16 @@ sin inventarle nada. En el casino Gran Tesoro, **Ohara chan de Gild Tesoro** rep
   - Cancelada, terminada antes, sala que se perdió o cuentas que no cuadran = **cada quien recupera su entrada**. Apostar no cuenta como ganar ni gastar Berries (`NOT_EARNED`).
   - Salas privadas, mesas de prueba y contra la computadora: nunca con Berries (`sinApuesta`).
   - **Viene apagada**: en México un juego con apuesta puede pedir permiso de Segob (Ley Federal de Juegos y Sorteos) y los Berries se ganan comprando y se canjean. Studio lo avisa al prenderla. No cambiar el valor por defecto.
-- **SECRETO**: el mazo nunca sale en `view`; `para` le manda a cada quien solo sus cartas. OBS, quien mira y los demás no reciben nada hasta que se enseñan. Se baraja con `crypto`, NO con la semilla de la mesa (con ella alguien podría adivinar las demás).
+- **El stream ve la mano de todos** (dueño 2027-01-01: «en el obs debería de poder ver la mano de todos»): en OBS las cartas van de frente, con qué tiene cada quien y su porcentaje de ganar (`tele`, `porcentajes`); las de quien se retiró, en gris. Quien juegue con el live abierto también las puede ver:
+  por eso se apaga con «Cartas de todos en el stream» (`POKER_OPTIONS.vistas`, prendido por defecto), y conviene apagarlo si se apuestan Berries.
+- **SECRETO**: el mazo nunca sale en `view`; `para` le manda a cada quien solo sus cartas. Quien mira y los demás no reciben nada hasta que se enseñan. Las de todos (`todas`) solo le llegan a OBS, con una llave que firma Ohara para la escena del overlay (`SEES_ALL` en `lib/chests/room.ts` = `TODAS` −2 en el
+  worker y en las reglas): un teléfono no la puede pedir (`prueba-poker-sala.mjs`). Se baraja con `crypto`, NO con la semilla de la mesa (con ella alguien podría adivinar las demás).
 - Reglas en Studio (`POKER_OPTIONS`; salen por `countsOf`): Dificultad (`NIVEL` = segundos para decidir, 30 / 20 / 14 / 9, y cada cuánto suben las ciegas), **con cuántos Berries entran** y **cuánto dura** 10 · **15** · 20 · 30 minutos o hasta que quede uno (0). Berries sin apostar 50 / 25 / 15 / 10 y 5 del 5.º
   al 8.º. **Sin Kamikaze.** Si en 3 manos seguidas nadie toca nada, se acaba.
 - El teléfono manda `{ k: turno, j: "f" | "c" | "r", n }`, `{ e }` (un gesto), `{ v: 1 }` (aquí estoy) o `{ m: 1 }` (enseño mis cartas).
 - `poker-reglas.js` (mismo contrato + `para`; `cloudflare-juegos/prueba-poker.mjs [partidas]` revisa que la suma siempre sea la misma y que nada se escape) · `poker-manos.js` = qué mano es y quién gana · `poker.js` = control, cámara, gente, podio · `mundo.js` = casino, mesa, cartas, monedas,
   hacerse de oro, todo en código · `poker-bot.js` (juega solo con lo que ve una persona) · `poker-audio.js`. Trajes `tesoro` y `gala` en `motor/ropa-codigo.js` / `motor/ropa.js`. No pide cambios en la base.
-- Probar: `/juegos/poker/index.html#prueba=1&d=2&dura=10` (`&e=50` = como se ve con Berries, sin cobrar nada; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = esperando a alguien, `&lag=160`, `&lado=1`).
+- Probar: `/juegos/poker/index.html#prueba=1&d=2&dura=10` (`&obs=muestra&ver=1` = como sale en el stream, `&vistas=0` = ahí con las cartas tapadas, `&e=50` = como se ve con Berries, sin cobrar nada; `&a=@uno,@dos,…` = de 2 a 8 nombres, `&ver=1` = todos solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&espera=1` = esperando a alguien, `&lag=160`, `&lado=1`).
 
 ### 🍩 La subida de Katakuri (`katakuri`)
 

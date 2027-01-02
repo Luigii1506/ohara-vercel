@@ -1201,12 +1201,12 @@ const WAVERS_DEFAULT: WaversOptions = { pista: 0, vueltas: 2, objetos: 1, traes:
 const readWavers = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(WAVERS_OPTIONS) as WaversKey[]).filter((k) => (WAVERS_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<WaversOptions>;
 /**
  * «Póker en el Gran Tesoro» (dueño 2027-01-01: «donde pueda apostar mis berries»): con cuántos Berries suyos entra cada quien (0 = no se apuesta nada, 100 monedas de juego) y
- * cuántos minutos dura (0 = hasta que alguien se quede con todo). Los mismos valores que `ENTRADAS` y `MINUTOS` en poker-reglas.js. El cobro: lib/chests/apuestas.ts.
+ * cuántos minutos dura (0 = hasta que alguien se quede con todo) y si el stream ve las cartas de todos (`vistas`). Los mismos valores que `ENTRADAS` y `MINUTOS` en poker-reglas.js. El cobro: lib/chests/apuestas.ts.
  */
-export const POKER_OPTIONS = { entrada: [0, 50, 100, 200, 500], dura: [10, 15, 20, 30, 0] } as const;
+export const POKER_OPTIONS = { entrada: [0, 50, 100, 200, 500], dura: [10, 15, 20, 30, 0], vistas: [1, 0] } as const;
 export type PokerKey = keyof typeof POKER_OPTIONS;
 export type PokerOptions = { [K in PokerKey]: (typeof POKER_OPTIONS)[K][number] };
-const POKER_DEFAULT: PokerOptions = { entrada: 0, dura: 15 };
+const POKER_DEFAULT: PokerOptions = { entrada: 0, dura: 15, vistas: 1 };
 const readPoker = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(POKER_OPTIONS) as PokerKey[]).filter((k) => (POKER_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<PokerOptions>;
 /** Cuántos Berries pone cada quien para entrar; 0 = ese juego no se apuesta. */
 export const entradaOf = (game: GameKey, options: GameOptions): number => (game === "poker" ? options.poker.entrada : 0);
@@ -1410,6 +1410,7 @@ export type MesaOwn = {
   dura?: KizaruOptions["dura"] | DressrosaOptions["dura"] | SogekingOptions["dura"] | FutbolOptions["dura"] | JalaOptions["dura"] | PokerOptions["dura"];
   /** Póker: con cuántos Berries entra cada quien. */
   entrada?: PokerOptions["entrada"];
+  vistas?: PokerOptions["vistas"];
   aguante?: SogekingOptions["aguante"];
   lejos?: SogekingOptions["lejos"];
   pista?: WaversOptions["pista"];
@@ -1515,6 +1516,16 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
       many: { es: "minutos", en: "minutes" },
       none: { button: { es: "Sin límite", en: "No limit" }, text: { es: "sin límite de tiempo", en: "no time limit" } },
       hint: { es: "Al acabarse el tiempo se juega la última mano y gana quien tenga más. Si alguien se queda con todo, acaba antes.", en: "When time runs out the last hand is played and whoever has the most wins. It ends sooner if someone takes it all." },
+    },
+    {
+      own: "vistas",
+      values: POKER_OPTIONS.vistas,
+      label: { es: "Cartas de todos en el stream", en: "Everyone’s cards on stream" },
+      one: { es: "", en: "" },
+      many: { es: "", en: "" },
+      quiet: true,
+      names: YES_NO,
+      hint: { es: "El stream ve la mano de cada quien y su porcentaje de ganar. Quien juegue con el live abierto también las puede ver: con «No», se enseñan hasta el final de la mano.", en: "The stream sees everyone’s hand and their odds. Anyone playing with the live open can see them too: with “No”, they’re shown at the end of the hand." },
     },
   ],
   wavers: [
@@ -1796,7 +1807,7 @@ const roleHash = (game: GameKey, options: GameOptions, role: DemoRole) => {
 };
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "nieve" ? `&vidas=${options.nieve.vidas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "puertas" ? `&rondas=${options.puertas.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : game === "wavers" ? `&${new URLSearchParams(Object.keys(WAVERS_OPTIONS).map((k) => [k, String(options.wavers[k as WaversKey])]))}` : game === "poker" ? `&dura=${options.poker.dura}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "nieve" ? `&vidas=${options.nieve.vidas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "puertas" ? `&rondas=${options.puertas.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : game === "wavers" ? `&${new URLSearchParams(Object.keys(WAVERS_OPTIONS).map((k) => [k, String(options.wavers[k as WaversKey])]))}` : game === "poker" ? `&dura=${options.poker.dura}&vistas=${options.poker.vistas}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : MALDAD_ON.includes(game) ? "&mal=0" : "") : "") +
   (hasSiempre(game) && !options[game].siempre ? "&siempre=0" : "") +

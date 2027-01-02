@@ -5,6 +5,7 @@
 //     dos.escoge([{ i, lider, vale }])  = a quién enseña cada mitad ([a, b]; −1 = a nadie). `vale` = qué tan interesante está lo que hace (0 a 10).
 //     dos.parte({ x, y, w, h })         = las dos ventanas dentro de ese hueco: una arriba de la otra, o lado a lado si el hueco es ancho (`una` = no se parte).
 //     dos.rotula([{ color, lugar, nombre, dice }, …] | null) = el letrero de cada mitad: quién es, en qué lugar va y qué está haciendo (`sube` = más arriba, si algo le cae encima).
+//     dos.altos = lo alto de cada letrero (para poner algo encima)
 //     dos.pinta(stage, dt, [{ box, pon }, …]) = dibuja las dos; `pon()` deja la cámara (y lo que se esconde) lista para esa mitad.
 const lim = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -35,6 +36,7 @@ export function crearDirector({ queda = 5000, rota = 13_000 } = {}) {
       const k = L && en[0] === L.i ? 1 : L && en[1] === L.i ? 0 : 1, fuera = lista.filter((q) => !en.includes(q.i)).sort((a, b) => b.vale - a.vale || Math.random() - 0.5)[0], hoy = de(en[k]);
       if (fuera && (!hoy || (t - desde[k] > queda && fuera.vale > hoy.vale + 1) || (t - desde[k] > rota && fuera.vale >= hoy.vale - 1))) pon(k, fuera.i); return en;
     },
+    /** Lo alto de cada letrero, para poner algo justo arriba. */ get altos() { return caras?.map((e) => e.offsetHeight) ?? []; },
     olvida() { en.fill(-1); desde.fill(-1e9); },
     parte({ x, y, w, h }, hueco = 4, una = false) {
       arma(); if (una) return (cajas = [{ x, y, w, h }]); const lado = w / h > 1.25, a = lado ? (w - hueco) / 2 : w, b = lado ? h : (h - hueco) / 2; cajas = lado ? [{ x, y, w: a, h: b }, { x: x + a + hueco, y, w: a, h: b }] : [{ x, y, w: a, h: b }, { x, y: y + b + hueco, w: a, h: b }];

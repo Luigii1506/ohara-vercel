@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { roomToken } from "@/lib/chests/room";
+import { SEES_ALL, roomToken } from "@/lib/chests/room";
 import { CHESTS_SCENE_ID, DEFAULT_GAME_BOX, GAMES, GUEST_MODE, OBS_GUESTS, STREAM_TABLES, camIn, fitGameBox, obsHref, gameOf, isPlayingNow, isTableGame, readOnAir, readOwn, type ChestsOnAir, type GameKey, type ObsCam, type StagePreview } from "@/lib/chests/rules";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayPreviewToken, getLiveOverlayToken } from "@/lib/live-overlay/token";
@@ -87,7 +87,8 @@ const NOTHING = { visible: false, hold: false, playId: null, tableId: null, watc
 /** Un juego de una persona se ve por su partida; los de mesa, por su sala. */
 function showOf(table: { id: number; key: string; game: string; seats: unknown }): Show | null {
   const game = gameOf(table.game);
-  if (isTableGame(game)) return { playId: null, tableId: table.id, watch: roomToken(table.key), game, name: "" };
+  // En el póker el stream ve las cartas de todos (dueño 2027-01-01). Esa llave solo va en la escena de OBS: con ella se ven todas.
+  if (isTableGame(game)) return { playId: null, tableId: table.id, watch: roomToken(table.key, "", game === "poker" ? { eye: SEES_ALL } : {}), game, name: "" };
   const [seat] = (Array.isArray(table.seats) ? table.seats : []) as { playId: number | null; name: string }[];
   return seat?.playId ? { playId: seat.playId, tableId: null, watch: null, game, name: seat.name } : null;
 }

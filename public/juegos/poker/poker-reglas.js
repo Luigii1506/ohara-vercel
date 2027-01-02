@@ -6,12 +6,15 @@
 //   · LO QUE TIENES ENFRENTE ES LO TUYO: entras con `entrada` y sales con lo que te quede. Se acaba cuando alguien se queda con todo o, pasado el tiempo, al terminar esa mano.
 //     `score` = con cuánto terminó. Lo de todos junto siempre suma lo mismo que al empezar: nunca se crea ni se pierde nada (lo revisa prueba-poker.mjs, y otra vez Ohara antes de pagar).
 //
-// SECRETO: el mazo nunca sale en `view`, y `para` le manda a cada quien solo sus cartas; a los demás, a quien mira y a OBS, nada hasta que se enseñan. Se baraja con el azar fuerte
+// SECRETO: el mazo nunca sale en `view`, y `para` le manda a cada quien solo sus cartas; a los demás y a quien mira, nada hasta que se enseñan. Solo OBS ve las de todos (dueño 2027-01-01;
+// `TODAS`, con una llave firmada por Ohara; se apaga con `vistas: 0`). Se baraja con el azar fuerte
 // del sistema (crypto), NO con la semilla de la mesa: con una semilla de 32 bits alguien podría adivinar las demás cartas viendo las suyas.
 // El teléfono manda { k: qué turno, j: "f" retirarse | "c" pasar o pagar | "r" subir, n: a cuánto } · { e: gesto } · { v: 1 } «aquí estoy» · { m: 1 } «enseño mis cartas».
 // Contrato de un juego de mesa: ver cloudflare-juegos/README.md.
 import { evalua } from "./poker-manos.js";
 export const KEY = "poker", MIN = 2, MAX = 8;
+/** El lugar de OBS en `para`: ve las cartas de todos. Lo da la llave que firma lib/chests/obs.ts, nunca un teléfono. */
+export const TODAS = -2;
 /** Con cuánto entra cada quien cuando no se juegan Berries de verdad. */
 export const DE_JUEGO = 100;
 export const ENTRADAS = [0, 50, 100, 200, 500], MINUTOS = [10, 15, 20, 30, 0];
@@ -55,7 +58,7 @@ export function subir(s, i) {
 export function create(count, _seed, now, options = {}) {
   const level = NIVEL[options.level] ? options.level : 2, entrada = ENTRADAS.includes(options.entrada) ? options.entrada : 0, E = entrada || DE_JUEGO, dura = MINUTOS.includes(options.dura) ? options.dura : 15;
   return {
-    phase: "intro", at: now, until: now + INTRO, wait: 0, level, entrada, E, base: Math.max(1, Math.round(E / 100)), dura, finAt: null, cAt: null, nivel: 0, ultima: false, solas: 0, toco: false,
+    phase: "intro", at: now, until: now + INTRO, wait: 0, level, entrada, vistas: options.vistas !== 0, E, base: Math.max(1, Math.round(E / 100)), dura, finAt: null, cAt: null, nivel: 0, ultima: false, solas: 0, toco: false,
     players: Array.from({ length: count }, () => ({ m: E, m0: E, ap: 0, tot: 0, mano: false, f: false, a: false, h: false, ah: 0, u: null, c: [], ve: false, bk: NIVEL[level].banco, aus: false, out: null, lugar: 0, gan: 0, top: 0, e: null })),
     n: 0, d: -1, sb: -1, bb: count - 1, calle: 0, mesa: [], mazo: [], turno: -1, tn: 0, ini: 0, hasta: 0, extra: false, tope: 0, sube: 0, paso: "", sig: now + INTRO, desde: now, abierta: false, botes: [], cayeron: 0, hechos: [], hn: 0, over: false,
     ...(options.mazos ? { mazos: options.mazos } : {}), // solo las pruebas
@@ -171,8 +174,8 @@ export function resume(s, now, pausedAt) {
 
 /** Lo que se manda. `sec` = las cartas de cada quien: `para` se las quita a los demás SIEMPRE antes de que salga de la sala. El mazo no sale nunca. */
 export function view(s) { const { mazo, mazos, cuenta, toco, solas, ...v } = s; return { ...v, sec: s.players.map((p) => p.c), players: s.players.map(({ c, ...p }) => ({ ...p, c: p.ve ? c : null })) }; }
-/** `i` = ese lugar; −1 = quien solo mira y OBS. */
-export function para(v, i) { const { sec, ...resto } = v; return { ...resto, mias: (i >= 0 && sec?.[i]) || [] }; }
+/** `i` = ese lugar; −1 = quien solo mira; `TODAS` = OBS (`todas` = las cartas de cada lugar). */
+export function para(v, i) { const { sec, ...resto } = v; return { ...resto, mias: (i >= 0 && sec?.[i]) || [], ...(i === TODAS && v.vistas ? { todas: sec } : {}) }; }
 
 /** Quién va en qué lugar: primero quien tiene más; luego quienes cayeron, del último al primero. Con lo mismo, quien ganó más botes. */
 export const orden = (s) => s.players.map((p, seat) => ({ seat, p })).sort((a, b) => b.p.m - a.p.m || b.p.lugar * (b.p.out !== null) - a.p.lugar * (a.p.out !== null) || b.p.gan - a.p.gan || a.seat - b.seat).map(({ seat, p }, k) => ({ seat, place: k + 1, score: p.m }));

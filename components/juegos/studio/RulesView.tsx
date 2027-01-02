@@ -7,7 +7,7 @@ import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, SLAP_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -548,6 +548,27 @@ export function RulesView({ game }: { game: GameKey }) {
                   </p>
                   <p className="text-[13px] text-st-subtle">
                     <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
+                  </p>
+                </>
+              ) : game === "nervioso" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {SLAP_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.nervioso.rondas === rondas}
+                        title={rondas === 1 ? "1 ronda" : `${rondas} rondas`}
+                        hint={rondas === 1 ? "Rápida: como 2 minutos." : rondas === 2 ? "La normal: como 3 minutos y medio." : "Larga: como 5 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, nervioso: { rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Es El Nervioso (Manotazo), de 2 a 8 personas. Las cartas caen solas mientras se cuenta y <b className="font-semibold">hay que pegarle a la pila cuando la carta es el número de la cuenta</b>. El último en pegar se lleva todas, y quien pega cuando no era también. Gana la ronda quien se quede sin cartas y se salve del siguiente manotazo.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Con 2 personas son las reglas originales:</b> se cuenta del As al Rey y solo se pega si la carta es el número. Dura menos, como 40 segundos por ronda. <b className="font-semibold text-st-text">Con 3 o más</b> se cuenta del 1 al 10 y también se pega con dos iguales seguidas, para que haya manotazos más seguido. <b className="font-semibold text-st-text">Es parejo:</b> cada teléfono mide desde que enseñó la carta, así que no gana quien tiene mejor internet. <b className="font-semibold text-st-text">Puntos:</b> 3, 2 y 1 a quienes acaban con menos cartas; si empatan en primer lugar, juegan otra solo ellos.
                   </p>
                 </>
               ) : game === "puertas" ? (

@@ -1361,6 +1361,13 @@ export const CODIGO = {
     pon(giraX(copa, t), "#fffdf6", 0.032); pon(giraX(ala(0.5, 0.86, 1.43, (a) => 0.13 * Math.sin(a) ** 2 - 0.03, 0.94), t), "#fffdf6", 0.028); pon(giraX(new THREE.CylinderGeometry(0.575, 0.6, 0.17, 44, 1, true).scale(1, 1, 0.95).translate(0, 1.53, 0), t), "jugador", 0.014);
     pon(giraX(new THREE.ExtrudeGeometry(ESTRELLA(0.1), { depth: 0.03, bevelEnabled: false }).rotateY(0.75).translate(0.41, 1.53, 0.41), t), "#ffc93c", 0.014);
   },
+  // ---------- El Nervioso: Basil Hawkins ----------
+  hawkins_pelo(pon) { CODIGO.imu_pelo((g, c, l) => pon(g, c === "#243145" ? "#f0d48a" : "#fff3cc", l)); },
+  hawkins_melena(pon) { CODIGO.imu_melena((g, c, l) => pon(g, "#f0d48a", l)); },
+  hawkins_paja(pon) { // los hombros de paja y la cruz en el pecho
+    const l = []; for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3, x = Math.cos(a) * 0.1; l.push(mechon([s * (0.3 + x), 0.56 - Math.abs(a) * 0.03, Math.sin(a) * 0.26], [s * (0.56 + x), 0.56, Math.sin(a) * 0.4], [s * (0.68 + (i % 2) * 0.05), 0.28 - (i % 3) * 0.05, Math.sin(a) * 0.5], 0.06, 0.5)); } pon(junta(l), "#e2b85a", 0.016);
+    pon(new THREE.TorusGeometry(0.34, 0.05, 8, 40).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, 0.55, 0.02), "#c99a3c", 0.014); pon(junta([new THREE.BoxGeometry(0.07, 0.3, 0.04).translate(0, 0.28, 0.43), new THREE.BoxGeometry(0.2, 0.07, 0.04).translate(0, 0.34, 0.43)]), "#ffd45a", 0.014);
+  },
   gala_mono(pon) { // las solapas blancas, el moño de su color y el pañuelito
     pon(junta([-1, 1].map((s) => new THREE.ConeGeometry(0.16, 0.42, 4).scale(1, 1, 0.3).rotateX(Math.PI).rotateX(-0.2).rotateZ(s * 0.4).translate(s * 0.2, 0.4, 0.365).toNonIndexed())), "#fffdf6", 0.018);
     pon(junta([-1, 1].map((s) => new THREE.ConeGeometry(0.115, 0.19, 4).scale(1, 1, 0.5).rotateZ(s * Math.PI / 2).translate(s * 0.105, 0.5, 0.41).toNonIndexed()).concat(new THREE.SphereGeometry(0.052, 12, 10).translate(0, 0.5, 0.43))), "jugador", 0.018);

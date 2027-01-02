@@ -193,6 +193,7 @@ qué comentario de TikTok toca y lo **escribe y envía** en el chat del live des
 `ps-chat.js` pone en la página del live (`/seller/broadcast…?live_id=…`) los comentarios de Palmstreet y de TikTok en una sola lista,
 con el ícono de dónde viene cada uno. Arriba: **Todos · Palmstreet · TikTok**, el tamaño de la letra (**A− / A+**, 12 a 40), **Flotar** y **Original**.
 
+- **Comentario fijado** (v0.17.2): sale hasta arriba de este chat, con tu tamaño de letra; tócalo para leerlo completo. «Quitar» lo deja de fijar para todos.
 - **Eventos** (v0.17.0): compras, giveaways ganados (los de Palmstreet y el de fichas de Ohara), propinas, suscriptores nuevos y regalos de TikTok, cada uno con su hora. Si llega uno mientras ves el
   chat, la pestaña lo cuenta en rojo.
 - **En su lugar** (así empieza): tapa la lista del chat de Palmstreet; su cuadro para escribir sigue abajo.

@@ -213,11 +213,12 @@ function vuelo(u) {
 }
 let ojo = -1;
 // ---------- El stream: dos cámaras ----------
-// Siempre se ve a quien va en primer lugar y, en la otra mitad, la mejor pelea del momento (motor/director.js). Con una persona escogida a mano, solo esa.
+// Siempre se ve a quien va en primer lugar y, en la otra mitad, la mejor pelea del momento (motor/director.js); con una sola cámara, va y viene entre los dos. Con una persona escogida a mano, solo esa.
 let vistas = null; const suyas = new Map(), cerca = (k, d = 1) => { const n = orden.indexOf(k) - d, o = orden[n]; return o === undefined ? null : { k: o, m: Math.abs(VE[o].rec - VE[k].rec) }; };
+/** Usar uno de estos siempre es para verlo. */ const GRANDES = new Set(["thor", "raigo", "silbato", "tiburon", "mantra"]);
 const ID = (k) => (k === undefined ? "" : arroba(k));
 /** Qué tan interesante está lo que le pasa. */
-function interes(v, k) { const q = VE[k], a = cerca(k), b = cerca(k, -1), n = orden.indexOf(k), m = Math.min(a?.m ?? 99, b?.m ?? 99); return (m < 3.5 ? 5 : m < 7 ? 3.5 : m < 14 ? 1.5 : 0) + (q.cae > 0 || q.golpe > 0 ? 3 : 0) + (q.pierre || q.mantra ? 3 : 0) + (q.turbo > 0 ? 0.5 : 0) + 1.5 * (1 - n / orden.length); }
+function interes(v, k) { const q = VE[k], a = cerca(k), b = cerca(k, -1), n = orden.indexOf(k), m = Math.min(a?.m ?? 99, b?.m ?? 99); return (m < 3.5 ? 5 : m < 7 ? 3.5 : m < 14 ? 1.5 : 0) + (q.cae > 0 || q.golpe > 0 ? 3 : 0) + (q.pierre || q.mantra ? 3 : 0) + (q.turbo > 0 ? 0.5 : 0) + (usos.has(k) && GRANDES.has(usos.get(k).o) && real() - usos.get(k).t < 2600 ? 2.5 : 0) + 1.5 * (1 - n / orden.length); }
 function queHace(v, k) {
   const p = v.players[k], q = VE[k], a = cerca(k), b = cerca(k, -1), n = orden.indexOf(k) + 1; if (p.fin !== null) return T(`Llegó en ${seg(p.fin)}`, `Finished in ${seg(p.fin)}`); if (q.cae > 0) return T("¡Se cayó!", "Fell off!"); if (q.golpe > 0) return T("¡Le pegaron!", "Got hit!"); if (q.pierre) return T("¡Va en Pierre!", "Riding Pierre!"); if (q.mantra) return T("¡Con Mantra, nada le hace daño!", "Mantra: untouchable!");
   if (a && a.m < 8) return T(`Le pelea el ${n - 1}.º a ${ID(a.k)}`, `Fighting ${ID(a.k)} for ${n - 1}${ORD(n - 1)}`); if (b && b.m < 8) return T(`${ID(b.k)} le viene pegando`, `${ID(b.k)} is right behind`);
@@ -227,13 +228,13 @@ const letra = new Map(); /** Lo que dice cada letrero se queda un momento, para 
 const fijo = (k, s) => { const o = letra.get(k), ms = performance.now(); if (!o || (o.s !== s && ms - o.t > 1100)) letra.set(k, { s, t: ms }); return letra.get(k).s; };
 let cuento = { a: "", b: "", hasta: 0 }; /** Lo que acaba de pasar, arriba. */ const relata = (a, b = "") => { cuento = { a, b, hasta: performance.now() + 2600 }; };
 function doble(v, t, dt, l) {
-  const W = innerWidth, H = innerHeight, b = $("tabla").hidden ? null : $("tabla").getBoundingClientRect(), cajas = dos.parte({ x: 0, y: 0, w: W, h: (b && b.height ? b.top : H) - (b?.height ? 6 : 0) }), va = dos.escoge(l.map((k) => ({ i: k, lider: k === l[0], vale: interes(v, k) }))), antes = vistas; vistas = [];
+  const una = lente.cuantas(room.camaras) === 1, falta = v.vueltas * pista().largo - VE[l[0]].rec; document.body.classList.toggle("una", una); const W = innerWidth, H = innerHeight, b = $("tabla").hidden ? null : $("tabla").getBoundingClientRect(), cajas = dos.parte({ x: 0, y: 0, w: W, h: (b && b.height ? b.top : H) - (b?.height ? 6 : 0) }, 4, una), va = dos.escoge(l.map((k) => ({ i: k, lider: k === l[0], final: falta < 130, vale: interes(v, k) })), una ? 1 : 2), antes = vistas; vistas = [];
   for (const k of [0, 1]) { const i = va[k]; if (i < 0) continue; if (!suyas.has(i) || !antes?.some((w) => w.i === i)) suyas.set(i, nueva()); camara = suyas.get(i); hueco = cajas[k]; sigueA(VE[i], dt, v.players[i].fin !== null ? 2.2 : 0); vistas.push({ i, box: cajas[k], p: camera.position.clone(), q: camera.quaternion.clone(), f: camera.fov }); } hueco = null; ojo = va[0] >= 0 ? va[0] : va[1];
   dos.rotula(vistas.map((w) => ({ color: gi(w.i).color, lugar: `${orden.indexOf(w.i) + 1}${ORD(orden.indexOf(w.i) + 1)}`, nombre: arroba(w.i), dice: fijo(`${w.i}·${orden.indexOf(w.i)}`, queHace(v, w.i)) })));
 }
 /** Deja la cámara en una de las dos mitades. Quien queda pegado a esa cámara no se dibuja ahí: taparía todo. */
 const pega = (w) => { camera.position.copy(w.p); camera.quaternion.copy(w.q); camera.fov = w.f; camera.aspect = w.box.w / w.box.h; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
-const sola = () => { if (!vistas) return; vistas = null; dos.rotula(null); dos.olvida(); camara = nueva(); ojo = -1; };
+const sola = () => { if (!vistas) return; vistas = null; document.body.classList.remove("una"); dos.rotula(null); dos.olvida(); camara = nueva(); ojo = -1; };
 function camaras(v, t, dt) {
   const i = yo(); if (v.phase !== "play" || i >= 0) sola(); if (v.phase === "play" && camera.view?.enabled) { camera.clearViewOffset(); corre.x = corre.y = 0; }
   if (v.phase === "play") {

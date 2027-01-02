@@ -420,6 +420,7 @@ export class Mesa {
       vidas: (room.options as { vidas?: number } | undefined)?.vidas,
       mapa: (room.options as { mapa?: number } | undefined)?.mapa, // Dressrosa: de qué tamaño es el pueblo, para practicar en el mismo
       lado: (room.options as { lado?: boolean } | undefined)?.lado === true, // «Siempre de lado»: cómo se ve, también mientras esperan (las reglas no lo usan)
+      camaras: (room.options as { camaras?: number } | undefined)?.camaras, // una o dos cámaras para quien mira (a OBS se lo dice el overlay)
       kizarus: (room.options as { kizarus?: number } | undefined)?.kizarus, // Kizaru dispara: cuántos son, para que cada quien practique de su lado
       disparo: (room.options as { disparo?: number } | undefined)?.disparo, // Kizaru dispara: con aviso o al instante, para practicar igual
       justo: (room.options as { siempre?: boolean } | undefined)?.siempre === false, // Los muros de Pica: lo bajo solo se brinca antes de que te agarre, para practicar igual

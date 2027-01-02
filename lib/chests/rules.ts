@@ -17,7 +17,8 @@ export const isGameKey = (value: unknown): value is GameKey => value === "wavers
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 /** Juegos en 3D donde OBS va atrás de alguien (dueño 2026-12-30): `auto` = a quién sigue solo · `top` = también se puede ver todo desde arriba · `secret` = ver a alguien que se esconde enseña dónde está. */
-export type GameCamera = { auto: Text; hint: Text; top?: Text; secret?: true };
+/** `una` = este juego puede ir con dos cámaras a la vez o con una sola (Reglas), y qué enseña si es una. */
+export type GameCamera = { auto: Text; hint: Text; una?: Text; top?: Text; secret?: true };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De equipos: rojos contra azules (lib/chests/teams.ts). */ teams?: true; /** Uno contra todos los demás: cómo se llama el jefe. Lo es el lugar 1, en todas las rondas (lib/chests/teams.ts). */ boss?: string; camera?: GameCamera } }> = {
   dice: {
     name: { es: "Ohara chan dice", en: "Ohara chan Says" },
@@ -209,7 +210,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live en la isla de Jaya, durante 100 segundos y con el teléfono acostado. Gana quien tenga más puntos en su corral al final: cada pájaro vale 1 y el dorado 3.", en: "2 to 8 people from the live play on Jaya for 100 seconds, phone held sideways. Whoever has the most points in their pen at the end wins: each bird is worth 1 and the golden one 3." },
     cover: "/juegos/pajaros/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y lo más emocionante que hace alguien más, con el mapa.", en: "Whoever is winning and the most exciting thing someone else is doing, at once, with the map." }, top: { es: "Toda la isla", en: "Whole island" } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y lo más emocionante que hace alguien más, con el mapa.", en: "Whoever is winning and the most exciting thing someone else is doing, at once, with the map." }, una: { es: "Empieza con quien va ganando y se va sola a donde pasa algo bueno; luego regresa. También trae el mapa.", en: "Starts on whoever is winning, cuts to where the action is, then comes back. The map is there too." }, top: { es: "Toda la isla", en: "Whole island" } } },
   },
   bandera: {
     name: { es: "La bandera de Barbablanca", en: "Whitebeard's Flag" },
@@ -273,7 +274,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live en la torre de dulces de Katakuri. En cada ronda, los primeros en llegar ganan 3, 2 y 1 puntos. Gana quien junte más; si hay empate, corren otra vez solo los empatados.", en: "2 to 8 people from the live race up Katakuri's tower of sweets. Each round, the first ones to the top get 3, 2 and 1 points. Most points wins; if it's a tie, only the tied ones race again." },
     cover: "/juegos/katakuri/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va adelante y lo más emocionante que hace alguien más.", en: "Whoever is in front and the most exciting thing someone else is doing, at once." }, top: { es: "Toda la torre", en: "Whole tower" } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va adelante y lo más emocionante que hace alguien más.", en: "Whoever is in front and the most exciting thing someone else is doing, at once." }, una: { es: "Empieza con quien va adelante y se va sola a donde pasa algo bueno; luego regresa.", en: "Starts on whoever is in front, cuts to where the action is, then comes back." }, top: { es: "Toda la torre", en: "Whole tower" } } },
   },
   puertas: {
     name: { es: "Las puertas de Enies Lobby", en: "The Doors of Enies Lobby" },
@@ -297,7 +298,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Corren entre 2 y 8 personas del live en una de las tres pistas de Skypiea, con objetos y atajos. Gana quien llegue primero; en la copa, quien junte más puntos en las tres.", en: "2 to 8 people from the live race on one of Skypiea's three tracks, with items and shortcuts. First across the line wins; in the cup, most points over all three." },
     cover: "/juegos/wavers/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y la mejor pelea de atrás, con el mapa.", en: "Whoever is winning and the best fight behind them, at once, with the map." } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y la mejor pelea de atrás, con el mapa.", en: "Whoever is winning and the best fight behind them, at once, with the map." }, una: { es: "Empieza con el primer lugar y se va sola a la mejor pelea; luego regresa. En la recta final no se despega del primero.", en: "Starts on first place, cuts to the best fight, then comes back. On the final stretch it stays with the leader." } } },
   },
   impel: {
     name: { es: "La fuga de Impel Down", en: "Escape from Impel Down" },
@@ -313,7 +314,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live, con el teléfono acostado. A todos les toca buscar. Encontrar a alguien vale 2 puntos, seguir escondido cuando encuentran a otro 1, y que no te encuentren 3. Gana quien junte más puntos.", en: "2 to 8 people from the live play, phone held sideways. Everyone takes a turn seeking. Finding someone is worth 2 points, staying hidden when someone else is found 1, and never being found 3. Most points wins." },
     cover: "/juegos/dressrosa/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, dos de los que buscan, con el mapa. Nunca enseña dónde están los demás.", en: "Two of the seekers at once, with the map. It never shows where the others are." }, secret: true } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, dos de los que buscan, con el mapa. Nunca enseña dónde están los demás.", en: "Two of the seekers at once, with the map. It never shows where the others are." }, una: { es: "Sigue a una Sugar y se va sola con quien anda más cerca de alguien. Nunca enseña dónde están los demás.", en: "Follows a Sugar and cuts to whoever is closest to someone. It never shows where the others are." }, secret: true } },
   },
   imu: {
     name: { es: "La luz de Imu", en: "Imu's Light" },
@@ -1040,6 +1041,14 @@ const CUERDA_PARADA: typeof ACOSTADO = {
 export const ladoText = (game: GameKey) => (game === "jala" ? CUERDA_PARADA : game === "estampida" ? DE_LADO : game === "kizaru" || game === "banaro" ? MEJOR_PARADO : ACOSTADO);
 export const ladoOf = (game: GameKey, options: GameOptions) => options.lados[game] === true;
 /**
+ * Los juegos que en el stream van con dos cámaras (dueño 2027-01-01: «quiero tener la opción de solo poner una cámara… que esté mostrando al primer lugar y después de otro rato
+ * cambie a otros lugares donde hay más acción»): con una o con dos, la que escoge sola es la misma (public/juegos/motor/director.js). Por defecto, dos.
+ */
+export const CAMERAS = { name: { es: "Cámaras en el stream", en: "Cameras on stream" }, options: [{ value: 2, label: { es: "Dos cámaras", en: "Two cameras" } }, { value: 1, label: { es: "Una cámara", en: "One camera" } }] } as const;
+export const hasCameras = (game: GameKey) => Boolean(GAMES[game].table?.camera?.una);
+export const camerasOf = (game: GameKey, options: GameOptions): 1 | 2 => (hasCameras(game) && options.unaCamara[game] ? 1 : 2);
+export const cameraHint = (game: GameKey, cameras: 1 | 2) => (cameras === 1 ? GAMES[game].table?.camera?.una : GAMES[game].table?.camera?.hint);
+/**
  * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): cuántos Kizarus (2026-12-31), rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar, segundos por
  * ronda y cómo dispara (1 = la luz tarda en caer y se ve dónde · 2 = al instante · 3 = trae los tres rayos y cambia cuando quiera). Los mismos valores que `ESCOGE` en kizaru-reglas.js.
  */
@@ -1214,7 +1223,7 @@ export const entradaOf = (game: GameKey, options: GameOptions): number => (game 
 export const sinApuesta = (options: GameOptions): GameOptions => (options.poker.entrada ? { ...options, poker: { ...options.poker, entrada: 0 } } : options);
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
-export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; bandera: BanderaOptions; buggy: BuggyOptions; jaula: JaulaOptions; sumo: SumoOptions; pica: PicaOptions; bigmom: BigmomOptions; hielo: HieloOptions; impel: ImpelOptions; nieve: NieveOptions; katakuri: KatakuriOptions; puertas: PuertasOptions; wavers: WaversOptions; poker: PokerOptions; dressrosa: DressrosaOptions; kizaru: KizaruOptions; banaro: BanaroOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; boxeo: DuelOptions; patadas: PatadasOptions; sogeking: SogekingOptions; futbol: FutbolOptions; jala: JalaOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean>; /** «Empieza sola», juego por juego. */ autos: PerGame; /** Cuáles se juegan acostados en el teléfono (`ACOSTADO`). */ lados: PerGame };
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; bandera: BanderaOptions; buggy: BuggyOptions; jaula: JaulaOptions; sumo: SumoOptions; pica: PicaOptions; bigmom: BigmomOptions; hielo: HieloOptions; impel: ImpelOptions; nieve: NieveOptions; katakuri: KatakuriOptions; puertas: PuertasOptions; wavers: WaversOptions; poker: PokerOptions; dressrosa: DressrosaOptions; kizaru: KizaruOptions; banaro: BanaroOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; boxeo: DuelOptions; patadas: PatadasOptions; sogeking: SogekingOptions; futbol: FutbolOptions; jala: JalaOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean>; /** «Empieza sola», juego por juego. */ autos: PerGame; /** Cuáles se juegan acostados en el teléfono (`ACOSTADO`). */ unaCamara: PerGame; lados: PerGame };
 type PerGame = Partial<Record<GameKey, boolean>>;
 const readPerGame = (raw: unknown): PerGame => Object.fromEntries(Object.entries((raw ?? {}) as Record<string, unknown>).filter(([game, on]) => isGameKey(game) && typeof on === "boolean"));
 export function readOptions(raw: unknown): GameOptions {
@@ -1383,6 +1392,7 @@ export function readOptions(raw: unknown): GameOptions {
     jala: { ...JALA_DEFAULT, ...readJala(jala) },
     dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true },
     autos: readPerGame(r.autos),
+    unaCamara: readPerGame(r.unaCamara),
     lados: readPerGame(r.lados), // el `lado` que cada juego guardaba antes ya no cuenta: venía prendido solo
   };
 }
@@ -1425,6 +1435,8 @@ export type MesaOwn = {
   kamikaze?: Kamikaze;
   maldad?: boolean;
   lado?: boolean;
+  /** En el stream, una sola cámara. */
+  unaCamara?: boolean;
   quietos?: boolean;
   fiestas?: BigmomOptions["fiestas"];
   esconde?: boolean;
@@ -1628,6 +1640,7 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
     lado: typeof r.lado === "boolean" ? r.lado : undefined,
+    unaCamara: hasCameras(game) && typeof r.unaCamara === "boolean" ? r.unaCamara : undefined,
     fiestas: game === "bigmom" ? parties(r.fiestas) : undefined,
     esconde: hasEsconde(game) && typeof r.esconde === "boolean" ? r.esconde : undefined,
     siempre: hasSiempre(game) && typeof r.siempre === "boolean" ? r.siempre : undefined,
@@ -1682,6 +1695,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     jala: game === "jala" ? { ...options.jala, ...readJala(own as Record<string, unknown>) } : options.jala,
     kamikaze: own.kamikaze && hasKamikaze(game) ? { ...options.kamikaze, [game]: own.kamikaze } : options.kamikaze,
     maldad: own.maldad !== undefined && hasMaldad(game) ? { ...options.maldad, [game]: own.maldad } : options.maldad,
+    unaCamara: own.unaCamara === undefined ? options.unaCamara : { ...options.unaCamara, [game]: own.unaCamara },
     lados: own.lado === undefined ? options.lados : { ...options.lados, [game]: own.lado },
   };
 }
@@ -1810,6 +1824,7 @@ export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false
   (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "nieve" ? `&vidas=${options.nieve.vidas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "puertas" ? `&rondas=${options.puertas.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : game === "wavers" ? `&${new URLSearchParams(Object.keys(WAVERS_OPTIONS).map((k) => [k, String(options.wavers[k as WaversKey])]))}` : game === "poker" ? `&dura=${options.poker.dura}&vistas=${options.poker.vistas}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : MALDAD_ON.includes(game) ? "&mal=0" : "") : "") +
+  (camerasOf(game, options) === 1 ? "&camaras=1" : "") +
   (hasSiempre(game) && !options[game].siempre ? "&siempre=0" : "") +
   (ladoOf(game, options) ? "&lado=1" : "") +
   (role && isBossGame(game) ? roleHash(game, options, role) : "");
@@ -1962,13 +1977,17 @@ export type ChestsOnAir = {
   hold: boolean;
   /** A quién sigue la cámara. */
   cam: ObsCam;
+  /** Cuántas cámaras, en los juegos que pueden llevar dos: las de esa mesa, o lo que se escogió a media partida. */
+  cams: 1 | 2;
   /** De qué mesa es la persona que se escogió. */
   camTable: number | null;
   /** Juegos con secretos: con esto la sala le enseña a OBS lo que ve esa persona. */
   camKey: string | null;
 };
-/** Solo (lo que toca en cada juego), todo desde arriba o una persona de esa mesa, por su color. */
-export type ObsCam = "auto" | "arriba" | number;
+/** Solo (lo que toca en cada juego), una o dos cámaras que escogen solas, todo desde arriba o una persona de esa mesa, por su color. */
+export type ObsCam = "auto" | "una" | "dos" | "arriba" | number;
+/** Lo que se le dice al juego (public/juegos/motor/sigue.js). */
+export const camMessage = (cam: ObsCam, cams: 1 | 2, key: string | null) => ({ camara: cam === "una" || cam === "dos" ? "auto" : cam, camaras: cam === "una" ? 1 : cam === "dos" ? 2 : cams, llave: key });
 /** Lo escogido, en esa mesa: una persona solo vale en la suya. */
 export const camIn = (onAir: Pick<ChestsOnAir, "cam" | "camTable">, tableId: number | null): ObsCam => (typeof onAir.cam === "number" && onAir.camTable !== tableId ? "auto" : onAir.cam);
 export function readOnAir(raw: unknown): ChestsOnAir {
@@ -1985,6 +2004,7 @@ export function readOnAir(raw: unknown): ChestsOnAir {
     name: typeof r.name === "string" ? r.name : "",
     hold: r.hold === true,
     cam: r.cam === "arriba" || (Number.isInteger(r.cam) && (r.cam as number) >= 0) ? (r.cam as ObsCam) : "auto",
+    cams: r.cams === 1 ? 1 : 2,
     camTable: id(r.camTable),
     camKey: typeof r.camKey === "string" ? r.camKey : null,
   };

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SAFE_ZONE, gameFrame } from "@/components/live-overlay/overlayTheme";
-import { CHESTS_SCENE_ID, OVERLAY_SIZE, camIn, obsHref, readOnAir, type GameBox, type ObsCam } from "@/lib/chests/rules";
+import { CHESTS_SCENE_ID, OVERLAY_SIZE, camIn, camMessage, obsHref, readOnAir, type GameBox, type ObsCam } from "@/lib/chests/rules";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
 
 /**
@@ -38,6 +38,7 @@ export default function ChestsScene({
       src={obsHref(token, onAir)}
       box={onAir.box}
       cam={camIn(onAir, onAir.tableId)}
+      cams={onAir.cams}
       camKey={onAir.camTable === onAir.tableId ? onAir.camKey : null}
       hidden={hidden || onAir.hold}
       onShowing={onShowing}
@@ -59,7 +60,7 @@ function tellServer(token: string, shownAt: string, attempt = 0) {
     });
 }
 
-function GameWindow({ src, box, cam, camKey, hidden, onShowing, onDone }: { src: string; box: GameBox; cam: ObsCam; camKey: string | null; hidden: boolean; onShowing: (showing: boolean) => void; onDone: () => void }) {
+function GameWindow({ src, box, cam, cams, camKey, hidden, onShowing, onDone }: { src: string; box: GameBox; cam: ObsCam; cams: 1 | 2; camKey: string | null; hidden: boolean; onShowing: (showing: boolean) => void; onDone: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   // Prender o quitar el sonido a media partida no la recarga: vale desde la siguiente.
@@ -86,8 +87,8 @@ function GameWindow({ src, box, cam, camKey, hidden, onShowing, onDone }: { src:
 
   // A quién sigue la cámara (public/juegos/motor/sigue.js): cambia a media partida, sin recargar.
   useEffect(() => {
-    if (ready) frame.current?.contentWindow?.postMessage({ camara: cam, llave: camKey }, window.location.origin);
-  }, [ready, cam, camKey]);
+    if (ready) frame.current?.contentWindow?.postMessage(camMessage(cam, cams, camKey), window.location.origin);
+  }, [ready, cam, cams, camKey]);
 
   const visible = ready && !hidden;
   // Fuera de la zona segura no le estorba a la fila ni a los contadores: se quedan.

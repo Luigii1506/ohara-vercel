@@ -2978,6 +2978,9 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
     OFICIAL de suscripción (`seller_subscription_created`; nunca `live_subscribed`), regalos de TikTok, compras (aviso oficial con su orden) y giveaways ganados: los de Palmstreet
     (`giveaway_order_created`) y el nuestro de fichas (`id` negativo; sale ya que terminó de girar en el stream). Van en `events` de la misma ruta, aparte de `items`. Uno
     nuevo mientras ves el chat = número rojo en la pestaña; los de antes de abrir la página no cuentan.
+  - **Comentario fijado** (dueño 2027-01-02: «se chinga el chat»; 0.17.2): Palmstreet lo dibuja ENCIMA de su lista, pegado abajo, y tapaba nuestros últimos comentarios. Lo de ellos queda
+    debajo del nuestro (`.pagina` en z 11: sobre su fijado y su «Último mensaje», 10; bajo los menús de su cuadro para escribir, 20) y el fijado sale hasta arriba de nuestro chat, con la letra
+    elegida, en 2 renglones (tocar = completo). Se lee de su página (`pinned-comment-layer`), no de Ohara. «Quitar» aprieta su propio «Dejar de fijar mensaje», solo si el dueño lo toca.
   - **Plegar el cuadro de OBS** (dueño 2027-01-01: «como acordeón para tener más espacio en mis comentarios»; 0.16.0, `ps-obs.js`): «Ocultar» en `.live-obs-controls`; plegado = un
     renglón con el título y el estado de OBS (en rojo si se desconecta), y el chat crece. Se recuerda. Solo lo esconde con CSS. Desde 0.17.0 también
     esconde su encabezado (`.live-console-header`, 52 px más de chat) y pone «Share LIVE» dentro del cuadro, junto a «Ocultar».

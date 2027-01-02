@@ -434,7 +434,7 @@ export async function cancelTorneo(id: unknown) {
 /** Cambia una sola partida; lo que queda en `undefined` se quita. */
 const patch = (matches: TorneoMatch[], id: string, next: Partial<TorneoMatch>) => matches.map((m) => (m.id === id ? (JSON.parse(JSON.stringify({ ...m, ...next })) as TorneoMatch) : m));
 
-/** Llama a una partida: arma su mesa con su gente ya sentada. Les sale «¡Te toca!» y aparece primero en la Sala. */
+/** Llama a una partida: arma su mesa con su gente ya sentada. Les sale «¡Te toca!» y aparece primero en la Sala. Siempre la empieza el dueño, aunque ese juego tenga «Empieza sola». */
 export async function callMatch(id: unknown, matchId: unknown) {
   /** Otra del mismo torneo que estaba esperando: se quita, a menos que ya se juegue. */
   let other: number[] = [];
@@ -470,7 +470,7 @@ export async function callMatch(id: unknown, matchId: unknown) {
       plays.push(playId);
       seats.push({ ...seatOf({ playId, customerId: p.id, name: face.name, avatarUrl: face.avatarUrl }, color, true), ...(p.host ? { host: true as const } : {}) });
     }
-    const table = await createTable(prisma, { game, size: people.length, level: null, own: readOwn(game, { torneo: t.config.clean ? "limpio" : "normal" }), mode: "elige", free: true, liveId, mesaId: `torneo:${t.id}:${m.id}` });
+    const table = await createTable(prisma, { game, size: people.length, level: null, own: readOwn(game, { torneo: t.config.clean ? "limpio" : "normal", auto: false }), mode: "elige", free: true, liveId, mesaId: `torneo:${t.id}:${m.id}` });
     tableId = table.id;
     await reseat(table, seats.sort((a, b) => a.color - b.color));
     await change(t.id, "ACTIVE", (now) => ({ ...now, matches: patch(now.matches, m.id, { table: tableId, calling: undefined, since: Date.now() }) }));

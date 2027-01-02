@@ -15,6 +15,7 @@ import { botonera } from "../motor/botonera.js";
 import { crearEntrada, paso } from "../motor/entrada.js";
 import { acercar, volar } from "../motor/golpe.js";
 import { abre, completa } from "../motor/abre.js";
+import { agranda, aTodos } from "../motor/director.js";
 import { calm, crearEscena } from "../motor/escena.js";
 import { crearPalanca } from "../motor/palanca.js";
 import { TRAJES } from "../motor/ropa.js";
@@ -334,7 +335,8 @@ function toma(v, t) {
   const toda = { x: 0, y: 0.3, z: -0.4, w: plaza * 2 + 1.2, h: plaza * 1.68 + 2, tilt: 0.92, dist: 34, e: 5 }; if (!v) return toda;
   if (v.phase === "fin" && v.gana >= 0) { const o = guys[v.gana].root.position; return { x: o.x, y: 1.25, z: o.z, w: mix(5.4, 9, k), h: 5, tilt: 0.5, dist: 17, e: 3.4 }; }
   const b = REGLAS.ondea(v, t), bx = B.who >= 0 && guys[B.who]?.root.visible ? guys[B.who].root.position.x : b.x, bz = B.who >= 0 && guys[B.who]?.root.visible ? guys[B.who].root.position.z : b.z;
-  if (me() < 0 || !esta(v.players[me()])) { // donde está la bandera, sin dejar fuera a la gente de cerca
+  if (me() < 0) return v.phase === "play" ? aTodos(toda, guys.flatMap((g, i) => (esta(v.players[i]) ? [g.root.position] : [])).concat({ x: bx, z: bz })) : toda; // en el stream, nadie se queda fuera del cuadro
+  if (!esta(v.players[me()])) { // donde está la bandera, sin dejar fuera a la gente de cerca
     if (v.phase !== "play") return toda; let x0 = bx - 2, x1 = bx + 2, z0 = bz - 2, z1 = bz + 2; guys.forEach((g, i) => { if (!esta(v.players[i])) return; const q = g.root.position; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }); const w = clamp(x1 - x0 + 2.6, 9.5, plaza * 2 + 1.2), h = clamp((z1 - z0) * 0.8 + 3.6, 7, plaza * 1.68 + 2); return { x: mix((x0 + x1) / 2, bx, 0.18), y: 0.8, z: mix((z0 + z1) / 2, bz, 0.18) - 0.2, w, h, tilt: 0.9, dist: 30, e: 2 };
   }
   // la tuya: tú al centro, jalada hacia la bandera; si está lejos se abre un poco
@@ -349,8 +351,9 @@ function plano() {
 }
 const raiz = document.documentElement.style; let topes = ""; const pone = (a, b) => { const k = `${a}·${b}`; if (k === topes) return; topes = k; raiz.setProperty("--mapa-top", `${a}px`); raiz.setProperty("--sacri-top", `calc(${b}px - var(--sat,env(safe-area-inset-top)))`); };
 function frameCamera(dt, v, t) {
+  if (MIRA && !ended) agranda(guys, SIZE, 1.25, v?.phase === "play" && u === null && !sacri.activo(), dt);
   const W = innerWidth, H = innerHeight, wide = W >= H, shown = (e) => !e.hidden && e.getBoundingClientRect(), pnl = shown($("panel")), marca = shown($("marca")), esp = shown($("espera")); if (marca) { const y = Math.round(marca.bottom) + 8; pone(y, wide ? 70 : y); $("reloj").style.top = wide ? `${Math.round((shown($("say")) || marca).bottom) + 6}px` : ""; }
-  const free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 10 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : sacri.activo() ? Math.round(H * (H < 480 ? 0.16 : 0.2)) : wide ? 10 : !$("pad").hidden ? 118 : 24, left: 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
+  const free = { top: ended ? 24 : esp ? (wide ? 8 : esp.bottom + 6) : wide ? 10 : marca ? marca.bottom + 4 : 120, bottom: pnl && !wide ? H - pnl.top + 34 : ended ? 60 : sacri.activo() ? Math.round(H * (H < 480 ? 0.16 : 0.2)) : wide ? 10 : !$("pad").hidden ? 118 : 24, left: me() < 0 && wide && marca && !ended && !sacri.activo() && v?.phase === "play" ? marca.right + 4 : 4, right: wide && pnl ? W - pnl.left + 14 : 4 };
   const goal = { yaw: 0, ...free, ...toma(v, t) }, p = plano(), e = goal.e; delete goal.e; if (p) view = { ...goal, ...p }; else if (!view) view = { ...goal }; else { const q = 1 - Math.exp(-(calm ? Math.max(20, e) : e) * dt); for (const key in goal) view[key] = view[key] == null ? goal[key] : view[key] + (goal[key] - view[key]) * q; }
   shake = Math.max(0, shake - dt * 3); const q = calm ? 0 : Math.min(1.2, shake * shake) * 0.15, ms = performance.now(); at.set(view.x + Math.sin(ms / 13) * q, view.y + Math.sin(ms / 17) * q, view.z); stage.encuadre({ at, width: view.w, height: view.h, dist: view.dist }, view);
   camera.position.set(at.x + Math.sin(view.yaw) * Math.cos(view.tilt) * view.dist, at.y + Math.sin(view.tilt) * view.dist, at.z + Math.cos(view.yaw) * Math.cos(view.tilt) * view.dist); camera.lookAt(at); camera.updateMatrixWorld(); etiquetas(v, W, H); pintaGlobos(); flecha(v, t, W, H);

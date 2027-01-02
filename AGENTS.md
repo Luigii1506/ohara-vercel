@@ -1882,7 +1882,7 @@ las gallinas de Zelda). En la isla de **Jaya**, con su montaña de tres pisos, M
 - **Nadie manda su posición ni qué agarró**: el teléfono manda `{ q, t, d, g, v }` y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 160 ms). Lo que viene (`rng`) NUNCA sale en `view`. ~12 KB/s por teléfono con 6.
 - **Lo que se ve es lo que se pisa**: `pajaros-mapa.js` (pisos, subidas, techos, árboles) lo usan las reglas y el dibujo. Solo suma, resta, multiplica, divide y saca raíz: nada de `sin` ni `hypot` en lo que se cuenta.
 - **En el teléfono, parado o acostado** (parado por defecto desde 2026-12-31; el 30 había pedido siempre acostado). Con poca altura (< 480 px) la cámara va más cerca (`tel` en `detras`).
-- Tu cámara va detrás de ti y se acomoda sola; lo que te tape se desvanece (`mundo.despeja`). OBS y quien solo mira van detrás de quien va ganando (o de quien escojas, o toda la isla: ver «A quién sigue la cámara en OBS»).
+- Tu cámara va detrás de ti y se acomoda sola; lo que te tape se desvanece (`mundo.despeja`). OBS y quien solo mira ven dos cámaras y el mapa (o a quien escojas, o toda la isla: ver «A quién sigue la cámara en OBS»).
 - Reglas en Studio: solo Dificultad (`NIVEL`: qué tan rápido y desde qué tan lejos huyen los pájaros, y cuántos hay). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º.
 - `pajaros-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-pajaros.mjs [partidas]`) · `pajaros.js` = control, cámara, gente, podio · `mundo.js` = isla, pájaros, corrales, todo en código · `pajaros-bot.js` · `pajaros-audio.js`. Trajes
   `cricket` y `pajarero` en `motor/ropa.js`. Se practica solo mientras llegan los demás.
@@ -2122,7 +2122,7 @@ en su waver con alas de Skypiea y su color. **Ohara chan de Gan Fall**, sobre Pi
 - Reglas en Studio (`WAVERS_OPTIONS`, los mismos valores que `ESCOGE`; salen solas en la mesa, Juego rápido e Invitar a jugar por `countsOf`): Dificultad (`NIVEL` = velocidad), **pista** (al azar · cada una · copa de las 3), vueltas 1 · **2** · 3, objetos normales / a lo loco /
   sin, cuántos traes 1–**3**, frenesí, llenar con computadoras, volante inteligente, espejo y acostado (apagado). Berries 50 / 25 / 15 / 10 y 5 del 5.º al 8.º. **Sin Kamikaze.** 2 vueltas = ~2 minutos más la entrada; la copa, como 6.
 - **Ranking**: récord de **mejor vuelta en cada pista** (`lib/chests/laps.ts`; sale de `registro` → `ChestPlay.log`); no cuenta si la acabó la computadora.
-- OBS y quien mira van atrás de quien va ganando o de quien escojas (`table.camera`), con la tabla de los 8 abajo.
+- OBS y quien mira ven dos cámaras (quien va ganando y la mejor pelea) con el mapa en medio, o a quien escojas (`table.camera`), con la tabla de los 8 abajo.
 - `wavers-reglas.js` (`cloudflare-juegos/prueba-wavers.mjs [carreras] [--sim]`) · `wavers.js` = director, cámaras, lo que se lee · `corredores.js` = waver y persona · `cosas.js` = objetos en la pista · `modelos.js`, `kit.js`, `mundo.js`, `pisos.js` = dibujo, todo en código ·
   `bot.js` (cómo maneja) y `wavers-bot.js` (qué hace) · `muestra.js` · `podio.js` · `audio.js` (una tonada por pista). Traje `ganfall` en `motor/ropa.js`. Si el teléfono va lento baja solo la nitidez y luego qué tan lejos dibuja.
 - Probar: `/juegos/wavers/index.html#prueba=1&d=2&pista=1` (`pista` 0 = al azar, 4 = copa; `&vueltas=2&objetos=1&traes=3&espejo=1&llena=0`, `&a=@uno,@dos,…`, `&ver=1` = todos solos, `&auto=1` = tu waver se maneja solo, `&ya=1` = sin entrada, `&espera=1` = esperando a
@@ -2179,7 +2179,7 @@ Mesa de **2 a 8** en vivo (dueño 2026-12-31: «empecemos con el juego de Kataku
 - **Habilidad, no suerte**: las trampas solo dependen de la hora y son iguales para todos. Sin poderes: no agregar. Cada ronda va 6 % más rápida (`lleno`, `trampas`).
 - **Nadie manda su posición ni a quién agarró**: el teléfono manda `{ q, t, d, g, a, v }` (número, hora, rumbo, 1 = brincar o clavado, 1 = agarrar o soltar, a quién alcanzaba en su pantalla) y `cuenta()` saca la MISMA cuenta en la sala y en cada teléfono (`GRACIA` 380 ms). Nada de `sin` ni `hypot`: tablas redondeadas.
 - **Lo que se ve es lo que se pisa**: `katakuri-mapa.js` (pisos, vueltas, rejas y dónde está cada trampa a cada hora) lo usan las reglas y el dibujo. `suelo(x, z, y)` lleva la altura: por debajo de los troncos se pasa.
-- **OBS y quien solo mira van detrás de quien va adelante** (o de quien escojas, o toda la torre: ver «A quién sigue la cámara en OBS»). Arriba, la barra del camino dice por dónde va cada quien y hasta dónde llegó la masa. En tu teléfono, la orilla se pone café cuando la tienes cerca y quien corre pegado a tu
+- **OBS y quien solo mira ven dos cámaras**: a quien va adelante y a alguien más (o a quien escojas, o toda la torre: ver «A quién sigue la cámara en OBS»). En medio, la barra del camino dice por dónde va cada quien y hasta dónde llegó la masa. En tu teléfono, la orilla se pone café cuando la tienes cerca y quien corre pegado a tu
   cámara no se dibuja.
 - **Kamikaze**: los dos que vuelan regresan en la ronda siguiente con sus puntos; uno por ronda, en escena aparte (`reune`). Si queda uno solo, todavía tiene que llegar.
 - Reglas en Studio: Dificultad (`NIVEL`: en cuánto llega la masa hasta arriba, 158 / 128 / 110 / 96 s, qué tan seguido va todo y cuántas trampas hay), **cuántas rondas** (`options.katakuri.rondas` 1 · 2 · 3 · 5, por defecto 2; `MesaOwn.rondas`, el mismo campo que El hielo) y «Maldad: agarrar». Berries
@@ -2233,7 +2233,7 @@ jugada de muestra.
   nunca sale en `view`), para que no la ubiquen juntando silbidos. Arriba dice en cuánto silban; en los últimos 20 s, cada 5 (`FINAL`, `CADA`).
 - **El corazón de quien busca** late en tres niveles si tiene a alguien cerca (`R.cerca`, `NIVEL.late`); de cerquita (4.5 m) ya no sube, para que no señale el objeto. Lo del silbido y el corazón también se ve en OBS cuando va detrás de quien busca.
 - Sugar corre más (5.8) que las personas (5) y los objetos (4.2). Ya que buscan se pueden cambiar 2 veces de objeto y hacen ruido.
-- **Nadie sabe quién es cada objeto**: los disfrazados viajan anónimos (`cosas`), y mientras se esconden, a quien busca, a OBS y a quien solo mira no les llega nada. **OBS va detrás de quien busca** (salvo que el dueño escoja a otra persona, ver «A quién sigue la cámara en OBS») y ve lo mismo que él: ver el live no sirve para hacer
+- **Nadie sabe quién es cada objeto**: los disfrazados viajan anónimos (`cosas`), y mientras se esconden, a quien busca, a OBS y a quien solo mira no les llega nada. **OBS va detrás de los que buscan, dos a la vez** (salvo que el dueño escoja a otra persona, ver «A quién sigue la cámara en OBS») y ve lo mismo que ellos: ver el live no sirve para hacer
   trampa. Los nombres nunca se ven a través de una pared.
 - Al final de cada ronda la cámara va con cada quien que no encontraron, enseña el objeto y luego quién era.
 - **Cada teléfono manda dónde está** (`{ q, t, p, g, a, m, c }`) y la sala revisa que se pueda (velocidad, paredes); los demás se ven `DEMORA` 150 ms atrás. Es la excepción a «nadie manda su posición»: en primera persona, corregirla marea.
@@ -2459,11 +2459,17 @@ live**; empate en primer lugar = partida de desempate.
   que empieza hasta el podio. **A mano**: botón de pantalla en cada partida. Al terminar, la página de OBS avisa (`POST`, `chestsDone`) y se quita.
   «Quitar» o prender «Sale sola» = de ahí en adelante. Solo efectos de sonido, sin música (se puede callar). Guardado en la escena `chests` de
   `scenes`; también en el menú «En OBS» de En vivo (apagarlo quita la que está).
-- **A quién sigue la cámara en OBS** (dueño 2026-12-30; juegos en 3D: `pajaros`, `katakuri`, `puertas`, `wavers` y `dressrosa`; `table.camera` en `GAMES`): **sola** = quien va ganando y, si van empatados, cualquiera de ellos (cambia
-  cada 12 s); en Dressrosa, quien busca. **A mano** = «Cámara en OBS» (`ObsCamera`): cualquier persona o, en los pájaros, toda la isla. Sale en la mesa de la Sala (En vivo y Juegos) y en la sala privada, solo mientras esa partida se ve en
+- **A quién sigue la cámara en OBS** (dueño 2026-12-30; juegos en 3D: `pajaros`, `katakuri`, `puertas`, `wavers` y `dressrosa`; `table.camera` en `GAMES`): **sola** = dos cámaras a la vez (ver «Que se entienda viéndolo»). **A mano** = «Cámara en OBS» (`ObsCamera`): cualquier persona o, en los pájaros, toda la isla. Sale en la mesa de la Sala (En vivo y Juegos) y en la sala privada, solo mientras esa partida se ve en
   el stream; cambia al instante (`setObsCam` → escena `chests` → `postMessage` → `motor/sigue.js`). Una persona escogida vale solo en esa mesa.
   - Seguir a alguien ESCONDIDO enseña dónde está: solo pasa a mano y Studio lo avisa. La sala no le manda a OBS lo que ve esa persona sin una llave firmada de esa mesa (`camKey`, mensaje `o`, `miraDe` en el worker).
   - Otro juego donde la cámara va atrás de alguien = `table.camera` + `crearSigue` en su pantalla.
+- **Que se entienda viéndolo** (dueño 2027-01-01: «hay muchos juegos que no se entiende qué está pasando por la forma en que los observamos»; `public/juegos/motor/director.js`; solo OBS y quien solo mira, la pantalla de quien juega no cambia):
+  - **Si el lugar cabe, se ve COMPLETO siempre**, nunca solo a una persona (`aTodos`: se acerca un poco si todos andan juntos, nadie queda fuera del cuadro), con la gente dibujada más grande (`agranda`: solo el dibujo): Davy Back,
+    La bandera, La carta, el puente (del último a dos filas adelante del primero), la cuerda de Enies Lobby y La jaula.
+  - **Si el mundo es grande, dos cámaras a la vez** (`crearDirector`; wavers, pájaros, Katakuri, Dressrosa): una mitad SIEMPRE con quien va ganando (en Dressrosa, con una Sugar) y la otra con lo más emocionante que hace alguien más
+    (`vale`, lo dice cada juego en `queHace`). Cada una con su letrero (lugar, @ y qué está haciendo: «¡Trae el dorado! Vale 3») y, entre las dos, el mapa con todos. Abajo los puntos. Con una persona escogida a mano, o «toda la isla», una sola.
+  - En Dressrosa el mapa enseña a quien busca, la ZONA de donde silbaron y dónde ya encontraron a alguien; NUNCA a alguien escondido.
+  - **Un juego nuevo se revisa así antes de subirlo**: `#prueba=1&ver=1&ya=1&obs=1` a 537×648. Sin `obs=1` no es lo que sale en el stream.
 - **El juego** (`public/juegos/cofres/`: three.js 0.170 de `motor/three/`): `juego.js` (escena y reglas de pantalla),
   `chan.js` (cuerpo, caras y movimientos), `audio.js`; `chan2.glb` = nueva, `chan.glb` = original, `tienda.glb` + luces horneadas en
   `.webp`. Los modelos se hacen en Blender en la carpeta aparte `ohara-juego-prototipo/blender/*.py`. Cuidar: la tapa abre `OPEN` = 1.5

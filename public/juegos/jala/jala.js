@@ -225,8 +225,8 @@ function cabe(pts, { yaw, tilt, dist }) {
 }
 /** La toma del juego: los dos equipos completos. En tu teléfono, desde atrás del tuyo; en el stream, de lado y cambiando de orilla cada ronda. `cerca` = se acerca a esa orilla (−1 … 1). */
 function arena(sig = 5, { zoom = 0 } = {}) {
-  const e = miEquipo(), parada = !ancha(), l = e >= 0 ? R.lado(e) : (room.view?.ronda ?? 1) % 2 ? 1 : -1, n = k4, de_ = e >= 0 && parada ? { yaw: l * 0.98, tilt: 0.34, dist: 10.5 } : parada ? { yaw: l * 0.86, tilt: 0.4, dist: 14 } : { yaw: l * (e >= 0 ? 0.34 : 0.26), tilt: 0.2, dist: 15 }, pts = []; for (const q of [0, 1]) for (const j of [0, n[q] - 1]) { const l2 = R.lado(q), x = puesto(l2, j), atras = j === n[q] - 1 ? 0.95 : 0.1; pts.push(V(x + l2 * 0.1, 0, 0.5), V(x + l2 * atras, 1.95, 0), V(x + l2 * atras * 0.7, 1.3, 0.6), V(x + l2 * atras * 0.7, 1.3, -0.6)); }
-  toma("arena", { ...de_, ...cabe(pts, de_) }, sig); corte.w *= (parada ? 1.04 : 1.24) - zoom * 0.18; corte.h *= 1.06 - zoom * 0.18; if (zoom) corte.at[0] += cx * zoom;
+  const e = miEquipo(), parada = !ancha(), l = e >= 0 ? R.lado(e) : (room.view?.ronda ?? 1) % 2 ? 1 : -1, n = k4, de_ = e >= 0 && parada ? { yaw: l * 0.98, tilt: 0.34, dist: 10.5 } : parada ? { yaw: l * 0.6, tilt: 0.36, dist: 16 } : { yaw: l * (e >= 0 ? 0.34 : 0.26), tilt: 0.2, dist: 15 }, pts = []; for (const q of [0, 1]) for (const j of [0, n[q] - 1]) { const l2 = R.lado(q), x = puesto(l2, j), atras = j === n[q] - 1 ? 0.95 : 0.1; pts.push(V(x + l2 * 0.1, 0, 0.5), V(x + l2 * atras, 1.95, 0), V(x + l2 * atras * 0.7, 1.3, 0.6), V(x + l2 * atras * 0.7, 1.3, -0.6)); }
+  toma("arena", { ...de_, ...cabe(pts, de_) }, sig); corte.w *= (parada ? (e < 0 ? 1.13 : 1.04) : 1.24) - zoom * 0.18; corte.h *= 1.06 - zoom * 0.18; if (zoom) corte.at[0] += cx * zoom;
 }
 
 // ---------- La entrada ----------

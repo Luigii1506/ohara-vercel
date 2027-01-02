@@ -111,7 +111,7 @@ export function crearSacrificio({ stage, T, room, me, guys, tags, real, jugada, 
   function arma(s) {
     ejes(); const gs = guys(), rivales = activos(vista()).filter((i) => i !== s.a), fin = rivales.indexOf(s.b); let n = rivales.length > 1 ? 7 : 1; while (n % rivales.length !== fin) n++;
     const alto = (g) => { const b = new THREE.Box3().setFromObject(g.root, true); return b.max.y - g.root.position.y; }, A = gs[s.a], B = gs[s.b], H = clamp(alto(B), 0.8, 3.2);
-    k = { id: s.t0, s, n, rivales, H, casa: A.root.position.clone(), casaB: B.root.position.clone(), qa: A.root.quaternion.clone(), qb: B.root.quaternion.clone(), lado: tmp.copy(A.root.position).sub(B.root.position).dot(der) < 0 ? -1 : 1, paso: -1, hop: -1, humo: 0, soltaron: false, golpe: -1, S: A.root.scale.x };
+    k = { id: s.t0, s, n, rivales, H, casa: A.root.position.clone(), casaB: B.root.position.clone(), qa: A.root.quaternion.clone(), qb: B.root.quaternion.clone(), lado: tmp.copy(A.root.position).sub(B.root.position).dot(der) < 0 ? -1 : 1, paso: -1, hop: -1, humo: 0, soltaron: false, golpe: -1, S: A.root.scale.x / (A.tam ?? 1) };
     const S = sprites(); S.flecha.scale.set(H * 0.34, H * 0.374, 1);
   }
   let fijos = null; const sprites = () => (fijos ??= Object.fromEntries([["flecha", 62, false], ["brasa", -1, true]].map(([n, orden, suma]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: arte[n], transparent: true, depthWrite: false, depthTest: !suma ? false : true, toneMapped: false, blending: suma ? THREE.AdditiveBlending : THREE.NormalBlending })); s.renderOrder = orden; s.visible = false; s.userData.fijo = true; scene.add(s); return [n, s]; })));

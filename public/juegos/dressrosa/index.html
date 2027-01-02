@@ -33,7 +33,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #mira.sobre{transform:scale(1.15)}#mira.sobre:after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 1.5px #14202f99}
 #que{left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:3px 10px;border-radius:8px;background:#14202fb3;font-size:14px;white-space:nowrap}
 /* Un silbido: ondas en toda la zona (nunca en el lugar exacto) y qué tan lejos; si queda fuera de la pantalla, una flecha hacia ese lado */
-#silbo{inset:0;overflow:hidden}.onda{position:absolute;left:0;top:0;width:0;height:0;transform:var(--at);transition:opacity .3s}.onda.no{opacity:0}
+#silbo{inset:0;overflow:hidden}.medio{position:absolute;inset:0;overflow:hidden}.onda{position:absolute;left:0;top:0;width:0;height:0;transform:var(--at);transition:opacity .3s}.onda.no{opacity:0}
 .onda i{position:absolute;left:calc(var(--r)*-1);top:calc(var(--r)*-1);width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%;border:5px solid var(--gold);background:#ffc53a1f;box-shadow:0 0 0 2px #14202f80,inset 0 0 0 2px #14202f80;animation:onda 1.35s ease-out infinite}.onda i+i{animation-delay:.45s}.onda i+i+i{animation-delay:.9s}@keyframes onda{0%{transform:scale(.25);opacity:0}25%{opacity:1}to{transform:scale(1);opacity:0}}.onda.lado i{display:none}
 .onda b{position:absolute;left:0;top:var(--sube);transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;padding:6px 12px 7px;border-radius:11px;background:#102642eb;box-shadow:0 0 0 2.5px var(--gold);font:400 18px/1 var(--fat);color:#fff;white-space:nowrap}.onda svg{width:17px;height:17px;color:var(--gold);flex:none}
 /* Quien busca: hay alguien cerca. Tres niveles, nunca dice cuál objeto */
@@ -91,6 +91,9 @@ body:not(.obs) #espera{top:calc(62px + var(--arriba));width:calc(100% - 24px)}bo
 body:not(.obs) #uno{right:26px;bottom:calc(66px + env(safe-area-inset-bottom))}body:not(.obs) #brinca{right:142px;bottom:calc(48px + env(safe-area-inset-bottom))}body:not(.obs) #gira{right:30px;bottom:calc(192px + env(safe-area-inset-bottom))}body:not(.obs) #cerca{bottom:calc(206px + env(safe-area-inset-bottom))}
 body:not(.obs) #nota{white-space:normal;width:94%;text-wrap:balance;font-size:34px}body:not(.obs) #panel{padding-bottom:max(16px,env(safe-area-inset-bottom))}}
 @media(max-width:375px) and (max-aspect-ratio:9/10){body:not(.obs) #brinca{width:64px;height:64px;right:136px;bottom:calc(36px + env(safe-area-inset-bottom))}}
+/* El stream mientras buscan: dos cámaras, los puntos abajo y el mapa en medio */
+#plano{inset:auto;z-index:2;border-radius:9px;box-shadow:0 0 0 3px #12203a,0 2px 8px #0008}body.tele{background:#12203a}body.tele #gente{top:auto!important;bottom:8px;left:8px!important;right:8px!important;width:auto!important;gap:4px;grid-template-columns:repeat(2,1fr)!important}body.tele #gente:is(.m3,.m5,.m6){grid-template-columns:repeat(3,1fr)!important}body.tele #gente:is(.m7,.m8){grid-template-columns:repeat(4,1fr)!important}body.tele #top{top:8px}
+body.tele #dice{top:58px!important;bottom:auto!important;font-size:20px}body.tele #gente small:not(:empty){font-size:10.5px}
 html.cine :is(#gente,#top,#espera,#clic,#cerca){visibility:hidden}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}#nota.ya,.pop,#corte.ya,.onda i,#cerca svg{animation:none}.pop{opacity:0}.onda i+i{display:none}}
 </style>
@@ -104,7 +107,7 @@ html.cine :is(#gente,#top,#espera,#clic,#cerca){visibility:hidden}
 <div id="ciego" hidden><h3 data-en="You're Sugar. No peeking!">Eres Sugar. ¡No espíes!</h3><b>0</b><span></span></div>
 <div id="hud" hidden>
   <div id="tags"></div>
-  <div id="gente" class="hud" hidden></div>
+  <div id="gente" class="hud" hidden></div><canvas id="plano" hidden aria-hidden="true"></canvas>
   <div id="top" class="hud" hidden><div id="reloj">0:00</div><div id="faltan"></div><div id="silban" hidden></div></div>
   <div id="espera" class="hud" hidden></div><div id="dice" class="hud no" aria-live="polite"></div>
   <div id="mira" class="hud" hidden></div><div id="que" class="hud" hidden></div><div id="silbo" class="hud"></div><div id="cerca" class="hud" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21S3 14.500 3 8.700A4.800 4.800 0 0 1 12 6.300a4.800 4.800 0 0 1 9 2.400C21 14.500 12 21 12 21z"/></svg><span></span></div><div id="nota" class="hud" hidden></div><div id="pops" class="hud" style="inset:0"></div>

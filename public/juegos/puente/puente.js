@@ -287,8 +287,14 @@ function toma(v, t) {
   if (v.phase === "mira" && t - v.at < R.LEE) { const L = (v.filas + 1) * LARGO + 2.4, tilt = 1.02 - k * 0.4; return { x: 0, y: 0, z: -L / 2 + 1.9, w: 5.4, h: L * Math.sin(tilt) + 2.2, tilt, dist: 46, e: 5 }; }
   if (v.phase === "sale" && v.gano !== null) { const g = guys[v.gano].root.position; return { x: g.x * 0.7, y: g.y + 0.7, z: g.z, w: 4, h: 3.2, tilt: 0.24, dist: 11, e: 5 }; }
   // Cruzando: la mía (al caer, regresa con ella a la salida); en el stream, quien va adelante.
+  if (me() < 0 && v.phase === "play") return atodoElPuente(v, k);
   const own = me() >= 0 && !SOLO && v.players[me()].in ? me() : primero(v), g = guys[own], cayo = g.cae !== null, zg = cayo && v.players[own].vuelve - t > 750 ? lugar(g, g.f, g.s, a0).z : g.root.position.z, zf = v.phase === "mira" ? 0.55 : zg;
   return { x: (v.phase === "mira" ? 0 : g.root.position.x) * 0.16, y: 0.2, z: zf - 2.5 + k * 0.3, w: own === me() && !MIRA ? 4.9 : muchos() ? 6.2 : 5.7, h: own === me() && !MIRA ? 4.9 - k * 0.5 : 5.7 - k * 0.7, tilt: own === me() && !MIRA ? 0.36 : 0.5 - k * 0.08, dist: own === me() && !MIRA ? 10.5 : 13, e: v.phase === "mira" ? 3.6 : cayo || v.players[own].f < 0 ? 5 : 7 };
+}
+/** En el stream: desde quien va hasta atrás hasta dos filas adelante de quien va ganando. Mientras más separados van, más desde arriba se ve. */
+function atodoElPuente(v, k) {
+  let a = 99, b = -99; for (const g of guys) { const p = v.players[g.i]; if (!p?.in) continue; const z = p.cae !== null ? lugar(g, -1, 0, a0).z : g.root.position.z; a = Math.min(a, z); b = Math.max(b, z); } if (a > b) a = b = 0;
+  const z0 = Math.max(mundo.zMeta - 0.6, a - LARGO * 2.1), z1 = b + 1.3, L = Math.max(7.5, z1 - z0), q = clamp((L - 7.5) / 15), tilt = 0.62 + 0.36 * q - k * 0.1; return { x: 0, y: 0.3, z: z1 - L / 2, w: 5.6, h: L * Math.sin(tilt) + 1.5, tilt, dist: 20 + q * 22, e: 2.2 };
 }
 /** Las tomas de la entrada (null = la de la partida). */
 function plano(v) {

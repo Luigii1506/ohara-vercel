@@ -209,7 +209,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live en la isla de Jaya, durante 100 segundos y con el teléfono acostado. Gana quien tenga más puntos en su corral al final: cada pájaro vale 1 y el dorado 3.", en: "2 to 8 people from the live play on Jaya for 100 seconds, phone held sideways. Whoever has the most points in their pen at the end wins: each bird is worth 1 and the golden one 3." },
     cover: "/juegos/pajaros/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Quien va ganando", en: "Whoever is winning" }, hint: { es: "Sigue a quien va ganando. Si van empatados, a cualquiera de ellos.", en: "Follows whoever is winning. If it’s a tie, any one of them." }, top: { es: "Toda la isla", en: "Whole island" } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y lo más emocionante que hace alguien más, con el mapa.", en: "Whoever is winning and the most exciting thing someone else is doing, at once, with the map." }, top: { es: "Toda la isla", en: "Whole island" } } },
   },
   bandera: {
     name: { es: "La bandera de Barbablanca", en: "Whitebeard's Flag" },
@@ -273,7 +273,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live en la torre de dulces de Katakuri. En cada ronda, los primeros en llegar ganan 3, 2 y 1 puntos. Gana quien junte más; si hay empate, corren otra vez solo los empatados.", en: "2 to 8 people from the live race up Katakuri's tower of sweets. Each round, the first ones to the top get 3, 2 and 1 points. Most points wins; if it's a tie, only the tied ones race again." },
     cover: "/juegos/katakuri/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Quien va adelante", en: "Whoever is in front" }, hint: { es: "Sigue a quien va adelante en la carrera.", en: "Follows whoever is leading the race." }, top: { es: "Toda la torre", en: "Whole tower" } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va adelante y lo más emocionante que hace alguien más.", en: "Whoever is in front and the most exciting thing someone else is doing, at once." }, top: { es: "Toda la torre", en: "Whole tower" } } },
   },
   puertas: {
     name: { es: "Las puertas de Enies Lobby", en: "The Doors of Enies Lobby" },
@@ -297,7 +297,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Corren entre 2 y 8 personas del live en una de las tres pistas de Skypiea, con objetos y atajos. Gana quien llegue primero; en la copa, quien junte más puntos en las tres.", en: "2 to 8 people from the live race on one of Skypiea's three tracks, with items and shortcuts. First across the line wins; in the cup, most points over all three." },
     cover: "/juegos/wavers/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Quien va ganando", en: "Whoever is winning" }, hint: { es: "Va atrás de quien va en primer lugar.", en: "Rides behind whoever is in first place." } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y la mejor pelea de atrás, con el mapa.", en: "Whoever is winning and the best fight behind them, at once, with the map." } } },
   },
   impel: {
     name: { es: "La fuga de Impel Down", en: "Escape from Impel Down" },
@@ -313,7 +313,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live, con el teléfono acostado. A todos les toca buscar. Encontrar a alguien vale 2 puntos, seguir escondido cuando encuentran a otro 1, y que no te encuentren 3. Gana quien junte más puntos.", en: "2 to 8 people from the live play, phone held sideways. Everyone takes a turn seeking. Finding someone is worth 2 points, staying hidden when someone else is found 1, and never being found 3. Most points wins." },
     cover: "/juegos/dressrosa/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Quien busca", en: "Whoever seeks" }, hint: { es: "Sigue a quien busca (si son dos, a quien lleva más puntos). Nunca enseña dónde están los demás.", en: "Follows the seeker (with two, the one with more points). It never shows where the others are." }, secret: true } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, dos de los que buscan, con el mapa. Nunca enseña dónde están los demás.", en: "Two of the seekers at once, with the map. It never shows where the others are." }, secret: true } },
   },
   imu: {
     name: { es: "La luz de Imu", en: "Imu's Light" },

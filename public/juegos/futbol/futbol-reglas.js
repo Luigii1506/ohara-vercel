@@ -53,8 +53,9 @@ export const NIVEL = {
   3: { vel: 5.5, por: [2.8, 6.5, 100, 0.36], boca: 0.97 },
   4: { vel: 5.9, por: [3, 6.9, 92, 0.42], boca: 0.94 },
 };
-/** Media cancha de largo y de ancho, y media portería, según cuántos van por equipo. */
-export const CANCHA = [null, [6.6, 4.3, 1.5], [8.2, 5.2, 1.65], [9.6, 6, 1.85], [10.6, 6.6, 2]];
+/** Media cancha de largo y de ancho, y media portería, según cuántos van por equipo. Crece PAREJO con la gente (dueño 2027-01-01: «que la pista crezca proporcional»): cada quien tiene los mismos ~57 m² que en
+ *  1 contra 1. Antes en 4 contra 4 tocaban 35 y era un amontonadero. La portería se abre un poco para que sigan cayendo goles. */
+export const CANCHA = [null, [6.6, 4.3, 1.5], [9.4, 6.1, 1.75], [11.5, 7.4, 2], [13.3, 8.5, 2.2]];
 
 const TAU = Math.PI * 2, DT = PASO / 1000, corta = (n) => Math.round(n * 1000) / 1000, sube = (t) => Math.ceil(t / PASO) * PASO, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const next = (s) => { s.rng = (s.rng + 0x6d2b79f5) >>> 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -135,7 +136,7 @@ function patea(s, i, t, w, v, tiro, para = -1) {
 export function blanco(s, i) {
   const p = s.players[i], b = s.bola, u = lado(p.e), h = hacia(p.d >= 0 ? p.d : p.f), dx = Math.max(0.4, u * (u * s.L - b.x)), m = s.G - BALON - 0.16, pasa = (q) => (b.z * q > s.G ? Math.max(0, s.G - 0.42 * Math.min(4, Math.hypot(dx, b.z - q * s.G) / dx)) : m), z = h.x * u > 0.12 ? b.z + (h.z / h.x) * (u * s.L - b.x) : Math.abs(h.z) > 0.3 ? Math.sign(h.z) * 9 : b.z; return clamp(z, -Math.min(m, pasa(-1)), Math.min(m, pasa(1))); // `pasa` = de lado, el palo de cerca tapa más
 }
-function chuta(s, i, t, primera) { const b = s.bola, u = lado(s.players[i].e); patea(s, i, t, Math.atan2(blanco(s, i) - b.z, Math.max(0.3, Math.abs(u * s.L - b.x)) * u), TIRO * (primera ? PRIMERA : 1), primera ? 2 : 1); }
+function chuta(s, i, t, primera) { const b = s.bola, u = lado(s.players[i].e), dx = Math.max(0.3, Math.abs(u * s.L - b.x)), dz = blanco(s, i) - b.z; patea(s, i, t, Math.atan2(dz, dx * u), Math.max(TIRO * (primera ? PRIMERA : 1), Math.hypot(dx, dz) * FRENA + 4), primera ? 2 : 1); } // en la cancha grande, desde el otro lado también llega (ya sin fuerza)
 /** A quién se la pasaría: el compañero hacia donde apuntas; sin apuntar, el que esté mejor. −1 = va solo. */
 export function receptor(s, i, t) {
   const p = s.players[i], b = s.bola, apunta = p.d >= 0, a = Math.atan2(hacia(apunta ? p.d : p.f).z, hacia(apunta ? p.d : p.f).x), rivales = s.players.filter((q) => q.e !== p.e); let who = -1, best = 99;
@@ -143,7 +144,7 @@ export function receptor(s, i, t) {
 }
 /** Va a donde va a estar, con la fuerza justa para que la controle. */
 function pasala(s, i, j, t, primera) {
-  const b = s.bola, q = s.players[j], v0 = (l) => clamp(7.2 + l * 0.8, ...PASE); let o = { x: q.x, z: q.z }; for (let k = 0; k < 2; k++) { const l = lejos(o, b), T = l / (v0(l) * 0.84); o = { x: q.x + q.vx * T * 0.85, z: q.z + q.vz * T * 0.85 }; pared(s, o, CUERPO + 0.15); }
+  const b = s.bola, q = s.players[j], v0 = (l) => Math.max(clamp(7.2 + l * 0.8, ...PASE), l * FRENA + 2.5); let o = { x: q.x, z: q.z }; for (let k = 0; k < 2; k++) { const l = lejos(o, b), T = l / (v0(l) * 0.84); o = { x: q.x + q.vx * T * 0.85, z: q.z + q.vz * T * 0.85 }; pared(s, o, CUERPO + 0.15); }
   patea(s, i, t, Math.atan2(o.z - b.z, o.x - b.x), v0(lejos(o, b)) * (primera ? 1.05 : 1), 0, j);
 }
 /** Se barrió justo cuando lo burlaban: se va de largo, y quien trae el balón sale corriendo. */
@@ -252,8 +253,8 @@ function decide(s, i, t, azar, listo) {
   }
   if (leViene(s, i)) return { d: va(b.x + b.vx * 0.3, b.z + b.vz * 0.3) }; // va por el pase
   const dueno = b.who >= 0 ? s.players[b.who] : null, mio = (dueno && dueno.e === p.e) || b.por === p.e || (b.para >= 0 && s.players[b.para].e === p.e), frena = 0.35, o = { x: b.x + b.vx * frena, z: b.z + b.vz * frena }, cerca = [i, ...mates].filter((j) => !tirado(s.players[j], t)).sort((a, c) => lejos(s.players[a], o) - lejos(s.players[c], o) || a - c)[0];
-  if (mio) { // se desmarca: de unos lugares adelante, al que esté más solo y se le pueda pasar
-    const orden = mates.concat(i).filter((j) => j !== b.who).sort((a, c) => a - c).indexOf(i), base = b.x + u * (orden ? 1.2 : 2.8); let best = -99, q = null; for (const z of [-0.72, -0.3, 0.3, 0.72]) { const c = { x: clamp(base, -s.L + 1.5, s.L - 1.8), z: z * s.W }, v = Math.min(3, solo(c)) + Math.min(1.2, cruza(rivales, b, c)) * 1.4 - lejos(c, p) * 0.22 - (mates.some((j) => j !== b.who && lejos(s.players[j], c) < 2.2) ? 2 : 0) - (Math.abs(c.z - b.z) < 1.6 ? 1 : 0); if (v > best) { best = v; q = c; } } return { d: va(q.x, q.z) };
+  if (mio) { // se desmarca: de unos lugares adelante (el tercero, atrás), al que esté más solo y se le pueda pasar. Mientras más grande la cancha, más abiertos
+    const orden = mates.concat(i).filter((j) => j !== b.who).sort((a, c) => a - c).indexOf(i), a = s.L / 8.2, base = b.x + u * [2.8, 1.2, -2.2, 0][orden] * a; let best = -99, q = null; for (const z of [-0.72, -0.3, 0.3, 0.72]) { const c = { x: clamp(base, -s.L + 1.5, s.L - 1.8), z: z * s.W }, v = Math.min(3, solo(c)) + Math.min(1.2, cruza(rivales, b, c)) * 1.4 - lejos(c, p) * 0.22 - (mates.some((j) => j !== b.who && lejos(s.players[j], c) < 2.2 * a) ? 2 : 0) - (Math.abs(c.z - b.z) < 1.6 * a ? 1 : 0); if (v > best) { best = v; q = c; } } return { d: va(q.x, q.z) };
   }
   if (b.por >= 0) return { d: va(-u * s.L * 0.15 + (i % 2) * u, (i % 2 ? 1 : -1) * s.W * 0.4) };
   if (cerca !== i && mates.length) { // cubre a uno de ellos, del lado de su portería

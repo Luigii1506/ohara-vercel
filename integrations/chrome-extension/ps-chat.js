@@ -12,6 +12,10 @@
  * Pestaña «Eventos» (0.17.0; dueño 2027-01-01): compras, giveaways ganados (los de Palmstreet y el nuestro de fichas), propinas y
  * suscriptores nuevos de Palmstreet y regalos de TikTok, con su hora. Si llega uno mientras ves el chat, la pestaña lo cuenta.
  *
+ * Comentario fijado (0.17.2; dueño 2027-01-02: «se chinga el chat»): Palmstreet lo pone encima de su lista, pegado abajo, y tapaba los
+ * últimos comentarios del nuestro. Ahora lo de ellos queda debajo y el fijado sale hasta arriba de nuestro chat. Se lee de su página
+ * (`[data-testid="pinned-comment-layer"]`); «Quitar» aprieta su propio «Dejar de fijar mensaje», solo cuando tú lo tocas.
+ *
  * Solo lee: los comentarios los da Ohara (GET /api/live/stream/chat, por background.js, que tiene la llave). Pregunta cada 1.5 s y
  * al momento en que Ohara guarda algo nuevo de Palmstreet (`chat_ready`). Todo va en un shadow DOM: sus estilos no nos tocan.
  */
@@ -66,7 +70,7 @@
     .ic{display:none}
     @container (max-width:450px){.ic{display:block}.w,.barra:has(.n:not([hidden])) .px{display:none}.barra{gap:4px;padding:7px 6px}.barra button{min-width:26px;padding:0 5px}}
     .caja{container-type:inline-size;display:flex;flex-direction:column;min-height:0;background:#15171c;color:#f4f5f7;font:500 14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
-    .pagina{position:absolute;inset:0;z-index:5}
+    .pagina{position:absolute;inset:0;z-index:11} /* arriba de su fijado y de su «Último mensaje» (10), debajo de lo que sale de su cuadro para escribir (20) */
     .flota{position:fixed;z-index:2147483000;border:1px solid #3a3f4a;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
     .barra{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 8px;border-bottom:1px solid #2b2f38;background:#1b1e25;flex:none}
     .flota .barra{cursor:grab;touch-action:none;user-select:none}.flota .barra.va{cursor:grabbing}
@@ -100,6 +104,12 @@
     .ev time{flex:none;margin-left:auto;color:#aab0bd;font-size:max(.72em,11px);line-height:1.9;font-variant-numeric:tabular-nums;white-space:nowrap}
     .compra{--tono:#7cc4ff}.giveaway{--tono:#ff8f8f}.propina{--tono:#7ee08a}.suscriptor{--tono:#f4cc62}.regalo{--tono:#ff9d5c}
     .aviso{margin:auto;padding:16px;text-align:center;color:#aab0bd;font-size:15px;line-height:1.45;text-wrap:balance}
+    .fijo{flex:none;max-height:45%;overflow-y:auto;padding:.45em 12px .5em;border-bottom:1px solid #6b5620;background:#2a2413;font-size:var(--letra);line-height:1.32;overflow-wrap:anywhere}
+    .fijo .u{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .fijo .pin{flex:none;width:.95em;height:.95em;color:#e9b83f}
+    .fijo button{flex:none;margin-left:auto;height:26px;border-color:#6b5620;color:#ffe9b0}
+    .fijo .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+    .fijo .t.mas{cursor:pointer}.fijo .t.todo{display:block}
     .franja{flex:none;padding:6px 12px;background:#5b3410;color:#ffe2b8;font-size:13px}
     .nuevos{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);height:32px;padding:0 14px;border-radius:16px;background:#e9b83f;color:#15171c;box-shadow:0 4px 14px rgba(0,0,0,.5)}.nuevos:hover{background:#f4cc62;color:#15171c}
     .jala{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;z-index:2;color:#8b92a0}.jala svg{width:100%;height:100%}
@@ -140,10 +150,11 @@
   const cerrar = button("Ver el chat original de Palmstreet", [dibujo("M18 6 6 18", "M6 6l12 12"), palabra("Original")], () => set({ donde: "no" }), "suelto");
   const barra = el("div", { className: "barra" }, el("div", { className: "grupo" }, ...filters.map(([, b]) => b)), el("div", { className: "grupo" }, menos, px, mas), el("span", { className: "hueco" }), mover, cerrar);
   const franja = el("div", { className: "franja", hidden: true });
+  const fijo = el("div", { className: "fijo palmstreet", hidden: true });
   const lista = el("div", { className: "lista" });
   const nuevos = button("Ir al último comentario", [], () => bottom(), "nuevos");
   const jala = el("div", { className: "jala", title: "Jala para cambiar el tamaño" }, svg(["M20 11 11 20", "M20 16l-4 4"], true));
-  const caja = el("div", { className: "caja" }, barra, franja, el("div", { className: "marco" }, lista, nuevos), jala);
+  const caja = el("div", { className: "caja" }, barra, franja, fijo, el("div", { className: "marco" }, lista, nuevos), jala);
   const abre = button("Ver el chat junto de Palmstreet y TikTok", ["Chat Ohara"], () => set({ donde: "pagina" }), "abre");
   nuevos.hidden = true;
   root.append(caja, abre);
@@ -177,7 +188,7 @@
     return [`Regalo: ${item.gift}${item.count > 1 ? ` ×${num(item.count)}` : ""}`, item.coins ? `${num(item.coins)} ${item.coins === 1 ? "moneda" : "monedas"}` : ""];
   }
   const initial = (user) => el("b", {}, el("span", { textContent: (user[0] || "?").toUpperCase() }));
-  function row(item) {
+  function photo(item) {
     const face = el("span", { className: "foto" });
     if (item.avatar) {
       const img = el("img", { src: item.avatar, alt: "", referrerPolicy: "no-referrer" });
@@ -185,8 +196,11 @@
       face.append(img);
     } else face.append(initial(item.user));
     face.append(el("span", { className: "de", title: item.p === "tiktok" ? "TikTok" : "Palmstreet" }, icon(item.p)));
+    return face;
+  }
+  function row(item) {
     // Arriba la foto y quién; abajo lo que dijo, empezando debajo del @ (dueño 2027-01-01).
-    const who = el("div", { className: "q" }, face, el("span", { className: "u", textContent: `@${item.user}` }));
+    const who = el("div", { className: "q" }, photo(item), el("span", { className: "u", textContent: `@${item.user}` }));
     const text = el("div", { className: "t" });
     if (item.vip) who.append(el("span", { className: "vip", textContent: "VIP" }));
     if (item.ev) {
@@ -252,6 +266,54 @@
     unseen += shown.length;
     nuevos.hidden = false;
     nuevos.textContent = `${unseen} ${unseen === 1 ? "nuevo" : "nuevos"} ↓`;
+  }
+
+  // ── El comentario fijado ──────────────────────────────────────────────────
+  const PIN = ["M12 17v5", "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"];
+  const pinLayer = () => document.querySelector('.host-console-chat-viewport [data-testid="pinned-comment-layer"]');
+  const pinMenu = () => pinLayer()?.querySelector('button[aria-haspopup="menu"]:not([disabled])') ?? null;
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  let shownPin = "";
+  function pinned() {
+    const layer = pinLayer();
+    const text = ((layer?.querySelector('[data-testid="pinned-comment-text"]') ?? layer)?.textContent ?? "").trim();
+    const user = (layer?.querySelector('button [class*="truncate"]')?.textContent ?? "").trim().replace(/^@+/, "");
+    const avatar = layer?.querySelector("img")?.src ?? null;
+    const now = text ? JSON.stringify([user, text, avatar, Boolean(pinMenu()), cfg.letra, caja.clientWidth]) : "";
+    if (now === shownPin) return;
+    shownPin = now;
+    fijo.hidden = !now;
+    if (!now) return fijo.replaceChildren();
+    const mark = svg(PIN, true);
+    mark.setAttribute("class", "pin");
+    const who = el("div", { className: "q" }, photo({ p: "palmstreet", user, avatar }), el("span", { className: "u", textContent: user ? `@${user}` : "Fijado" }), mark);
+    if (pinMenu()) who.append(button("Quitar el comentario fijado, para todos", ["Quitar"], (e) => unpin(e.currentTarget), "suelto"));
+    const body = el("div", { className: "t", textContent: text });
+    fijo.replaceChildren(who, body);
+    const long = body.scrollHeight > body.clientHeight + 1;
+    if (!long) return;
+    body.classList.add("mas");
+    body.title = "Toca para verlo completo";
+    body.onclick = () => body.classList.toggle("todo");
+  }
+  /** Aprieta el «Dejar de fijar mensaje» de Palmstreet. Si cambiaron su menú, lo dice y se quita desde «Original». */
+  async function unpin(b) {
+    b.disabled = true;
+    b.textContent = "Quitando…";
+    const before = shownPin;
+    const item = () => document.querySelector('[role="menuitem"][data-action="unpin-message"]:not([aria-disabled="true"])');
+    const menu = pinMenu();
+    if (menu && menu.getAttribute("aria-expanded") !== "true") menu.click();
+    for (let i = 0; i < 30 && !item(); i += 1) await wait(50);
+    if (item()) item().click();
+    else if (pinMenu()?.getAttribute("aria-expanded") === "true") pinMenu().click(); // se abrió sin esa opción: se cierra
+    for (let i = 0; i < 60 && shownPin === before; i += 1) await wait(100);
+    if (shownPin !== before) return;
+    b.textContent = "No se pudo";
+    b.title = "Quítalo desde «Original»: toca el nombre de quien lo escribió";
+    await wait(4000);
+    b.textContent = "Quitar";
+    b.disabled = false;
   }
 
   // ── Pedirle a Ohara ───────────────────────────────────────────────────────
@@ -413,6 +475,7 @@
       paint();
     }
     place();
+    if (caja.isConnected && !caja.hidden) pinned();
     if (liveId && Date.now() >= nextAt) pull();
   }
   let timer = 0;

@@ -356,13 +356,14 @@ export async function resolveSearchSetMatch(
     topNormalizedTitle.includes(normalizedQuery) ||
     normalizedQuery.includes(topNormalizedTitle);
 
-  if (!hasSetIntent && !hasCodeLikeToken && !hasStrongSetMatch) {
+  // Un código con algo más («op19 luffy») NO es «solo el set»: eso tiraba lo demás que se escribió.
+  if (!hasStrongSetMatch && (!hasSetIntent || hasCodeLikeToken)) {
     return null;
   }
 
   return {
     ids: [topCandidate.id],
-    exclusive: hasStrongSetMatch || hasCodeLikeToken,
+    exclusive: hasStrongSetMatch,
   };
 }
 

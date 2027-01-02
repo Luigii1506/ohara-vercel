@@ -128,6 +128,7 @@ import {
   getFilteredAlternates,
   cardMatchesActiveFilters,
 } from "@/lib/cardFilters";
+import { clientSearchOf } from "@/lib/cards/setQuery";
 import { SnapshotsDrawer } from "@/components/lists/snapshots";
 import { CollectionReportDrawer } from "@/components/lists/report";
 import {
@@ -2756,14 +2757,14 @@ const AddCardsPage = () => {
 
         const matchesSearch =
           cardMatchesActiveFilters(card, {
-            search,
+            search: clientSearchOf(search, selectedAltArts.length > 0),
             selectedSets,
             selectedCodes,
             selectedAltArts,
           }) ||
           (card.alternates ?? []).some((alt) =>
             cardMatchesActiveFilters(alt, {
-              search,
+              search: clientSearchOf(search, selectedAltArts.length > 0),
               selectedSets,
               selectedCodes,
               selectedAltArts,

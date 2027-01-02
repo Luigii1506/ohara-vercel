@@ -18,6 +18,7 @@ import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import { appendChatMessages } from "@/lib/live-overlay/unifiedChatServer";
 import { recordTikTokEvent, type TikTokEventMeta, type TikTokLoggedEvent } from "@/lib/tiktok/liveLog";
 import { applyTikTokChat } from "@/lib/tiktok/chatGames";
+import { registerTikTokPerson } from "@/lib/tiktok/people";
 import { pushLiveChat } from "@/lib/chests/room";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,13 @@ export async function POST(request: NextRequest) {
     console.error("[tiktok-event] no se pudo guardar", body.type, String(error));
     return null;
   });
+
+  // Quien comenta o regala ya es cliente en ese momento (Studio → Clientes). Si falla, su ficha nace al abrir la lista.
+  if (logged && !logged.duplicate && (body.type === "gift" || (body.type === "chat" && String(body.text ?? "").trim()))) {
+    await registerTikTokPerson({ userId: body.userId, username: String(body.user ?? ""), avatarUrl: body.userAvatar, streamer: body.streamer }).catch((error) =>
+      console.error("[tiktok-event] no se pudo guardar al cliente", String(error))
+    );
+  }
 
   if (body.type === "join" || body.type === "shop" || body.type === "raw") {
     return NextResponse.json({ ok: true, saved: !!logged });

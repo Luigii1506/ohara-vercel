@@ -12,6 +12,8 @@ import { GAMES, GAME_KEYS, MAX_BERRIES, isBossGame, isGameKey, isTableGame, isTe
  *   · Cada llave puede ser a una o a varias partidas: entre dos gana quien junte la mayoría; en grupo se suman puntos por lugar.
  *   · En equipos (dueño 2027-01-02, con 30 personas en La cuerda: «ponmelo de 4vs4 directo»): los equipos son fijos y pelean de dos en dos. En la llave cada equipo es UNA
  *     entrada, con su número en negativo (−3 = Equipo 3; `unitOf` / `membersOf`); quién va en cuál lo dice `team` de cada persona.
+ *   · Las rondas se juegan una tras otra: si falta alguien, su partida se salta y se regresa a ella, en círculo, antes de pasar a la ronda que sigue (`turnsOf`).
+ *   · A medio torneo la llave se puede cambiar (más gente, equipos, otro juego): lo jugado se queda en `before`.
  *   · Un empate nunca lo decide la suerte: se juega otra, o el dueño dice quién pasa.
  */
 
@@ -66,7 +68,10 @@ export type TorneoConfig = {
   walkIn: boolean;
   /** Que salga en el stream a quién le toca y quién no ha entrado. */
   stream: boolean;
+  /** Las llaves de antes, si se cambió a medio torneo: lo que ya se jugó, con quiénes. La más vieja primero. */
+  before: Stage[];
 };
+export type Stage = { size: number; team: number; players: TorneoPlayer[]; matches: TorneoMatch[] };
 
 /**
  * Pasar lista (dueño 2027-01-01: «hacer un comando !torneo… se pondrá verde para indicar que sí está la persona, y ya con los verdes hacer el verdadero bracket»).
@@ -123,6 +128,8 @@ export type TorneoMatch = {
   since?: number;
   /** El dueño canceló su mesa: no se llama sola. */
   held?: true;
+  /** Se saltó porque faltaba alguien (hora en ms): le vuelve a tocar después de las demás de su ronda. */
+  skipped?: number;
   /** Cuántos pasan. */
   pass: number;
   /** Cómo quedaron, del primero al último; null = todavía no se decide. */
@@ -135,7 +142,7 @@ export const THIRD = "t";
 
 // ─── Ajustes ──────────────────────────────────────────────────────────────
 
-export const DEFAULT_CONFIG: TorneoConfig = { liveIds: [], liveAt: null, fair: true, size: 2, team: 0, pass: null, series: 1, finalSeries: 3, third: true, pick: "uno", game: "espadas", pool: [], sameRound: true, seeding: "nivel", clean: true, spend: true, auto: true, berries: [50, 25, 15, 10], prizes: [], out: [], roll: null, walkIn: false, stream: true };
+export const DEFAULT_CONFIG: TorneoConfig = { liveIds: [], liveAt: null, fair: true, size: 2, team: 0, pass: null, series: 1, finalSeries: 3, third: true, pick: "uno", game: "espadas", pool: [], sameRound: true, seeding: "nivel", clean: true, spend: true, auto: true, berries: [50, 25, 15, 10], prizes: [], out: [], roll: null, walkIn: false, stream: true, before: [] };
 /** A cuántas partidas: entre dos siempre impar. */
 export const seriesOf = (size: number) => (size === 2 ? [1, 3, 5] : [1, 2, 3]);
 const near = (list: readonly number[], raw: unknown, base: number) => (list.includes(raw as number) ? (raw as number) : list.includes(base) ? base : list[0]);
@@ -180,6 +187,7 @@ export function readConfig(raw: unknown, base: TorneoConfig = DEFAULT_CONFIG): T
     roll: r.roll === undefined ? base.roll : readRoll(r.roll),
     walkIn: flag("walkIn"),
     stream: flag("stream"),
+    before: Array.isArray(r.before) ? (r.before as Stage[]).filter((s) => Array.isArray(s?.players) && Array.isArray(s.matches)) : base.before,
   };
 }
 
@@ -543,8 +551,20 @@ export const gameNow = (m: TorneoMatch): GameKey | null => m.games[Math.min(m.pl
 export const isReady = (m: TorneoMatch) => m.slots.length > 1 && m.rank === null && m.slots.every((s) => s.id !== null);
 /** En qué orden se juegan: por ronda, y el tercer lugar antes de la final. */
 export const inOrder = (matches: TorneoMatch[]) => [...realMatches(matches)].sort((a, b) => a.round - b.round || Number(b.id === THIRD) - Number(a.id === THIRD) || a.n - b.n);
-/** La que sigue: la primera con su gente completa y su juego elegido. */
-export const nextMatch = (matches: TorneoMatch[]) => inOrder(matches).find((m) => isReady(m) && !m.held && gameNow(m)) ?? null;
+/** La ronda que se está jugando: la primera a la que le falta decidir algo. 0 = ya no falta nada. */
+export const roundNow = (matches: TorneoMatch[]) => inOrder(matches).find((m) => m.rank === null)?.round ?? 0;
+/**
+ * Las que faltan de esta ronda, en el orden en que tocan (dueño 2027-01-02: «brincar a los siguientes y así consecutivamente en círculo»). Primero la que va a la mitad, luego
+ * las que no se han intentado y, al final, las que se saltaron: la que lleva más tiempo esperando primero. Nunca salen las de la ronda que sigue.
+ */
+export function turnsOf(matches: TorneoMatch[]): TorneoMatch[] {
+  const round = roundNow(matches);
+  return inOrder(matches)
+    .filter((m) => m.round === round && isReady(m))
+    .sort((a, b) => (a.skipped ?? 0) - (b.skipped ?? 0) || Number(!a.plays.length) - Number(!b.plays.length));
+}
+/** La que sigue: la primera con su juego elegido que el dueño no haya quitado. */
+export const nextMatch = (matches: TorneoMatch[]) => turnsOf(matches).find((m) => !m.held && gameNow(m)) ?? null;
 /** A dónde van los que salen de aquí; si pasan directo una ronda, a la que sí juegan. */
 export const nextOf = (matches: TorneoMatch[], id: string): TorneoMatch[] => matches.filter((m) => m.slots.some((s) => s.from?.match === id)).flatMap((m) => (m.slots.length === 1 ? nextOf(matches, m.id) : [m]));
 /** ¿Alguien que sale de aquí ya jugó la que sigue? Entonces ya no se puede repetir. */
@@ -572,6 +592,42 @@ export const hasPlayed = (matches: TorneoMatch[], id: number) => matches.some((m
 export function aliveOf<P extends Member>(players: P[], matches: TorneoMatch[]): P[] {
   const out = new Set(realMatches(matches).flatMap((m) => m.rank?.slice(m.pass) ?? []));
   return players.filter((p) => !out.has(unitOf(p)));
+}
+
+/** Todos los que han estado en el torneo, también quienes salieron antes de que cambiara la llave. */
+export function everyoneOf(t: { config: Pick<TorneoConfig, "before">; players: TorneoPlayer[] }): TorneoPlayer[] {
+  const all = new Map<number, TorneoPlayer>();
+  for (const p of [...t.config.before.flatMap((s) => s.players), ...t.players]) all.set(p.id, p);
+  return Array.from(all.values());
+}
+/** ¿Ya jugó algo en este torneo, aunque la llave haya cambiado? */
+export const playedEver = (t: { config: Pick<TorneoConfig, "before">; players: TorneoPlayer[]; matches: TorneoMatch[] }, id: number) =>
+  [...t.config.before, t].some((s) => s.players.some((p) => p.id === id && hasPlayed(s.matches, unitOf(p))));
+/** Cambia en cuanto se decide o se juega algo: para saber si la llave que se está viendo sigue siendo la misma. */
+export const markOf = (matches: TorneoMatch[]) => matches.map((m) => `${m.id}:${m.plays.length}:${m.rank?.join(".") ?? ""}:${m.slots.map((s) => s.id ?? "").join(".")}`).join("|");
+
+/** Lo que se cambia a medio torneo. */
+export type Change = { config: Partial<TorneoConfig>; /** Quiénes juegan, en el orden en que entran a la llave: con el mismo orden sale la misma. */ order: number[]; games: Record<string, (GameKey | null)[]> };
+/**
+ * La llave que sale de un cambio a medio torneo. Studio la enseña antes y el servidor arma la misma: el orden de la gente y los juegos ya vienen dichos. `known` = los datos de cada
+ * quien. null = no alcanza la gente.
+ */
+export function reshaped(t: { config: TorneoConfig; players: TorneoPlayer[]; matches: TorneoMatch[] }, change: Change, known: Map<number, TorneoPlayer>) {
+  const players = change.order.flatMap((id) => {
+    const p = known.get(id);
+    if (!p) return [];
+    const { team: _team, place: _place, ...rest } = p;
+    return [rest as TorneoPlayer];
+  });
+  if (players.length < MIN_PLAYERS) return null;
+  const { team, size, fair, pass, series, finalSeries, third, pick, game, pool, sameRound } = change.config;
+  const config = readConfig({ team, size, fair, pass, series, finalSeries, third, pick, game, pool, sameRound }, t.config);
+  const made = remake({ config: { ...config, seeding: "mano" as const }, players, matches: [] as TorneoMatch[] }, () => 0);
+  const matches = made.matches.map((m) => ({ ...m, games: m.games.map((g, i) => { const said = change.games[m.id]?.[i]; return isGameKey(said) && fits(said, m.slots.length, config.team) ? said : g; }) }));
+  // Sin nada jugado no hay qué guardar.
+  const played = t.matches.some((m) => m.plays.length || m.by === "mano");
+  const stage: Stage = { size: t.config.size, team: t.config.team, players: t.players, matches: t.matches.map((m) => ({ ...m, table: null, calling: undefined })) };
+  return { config: { ...made.config, seeding: t.config.seeding, before: played ? [...t.config.before, stage] : t.config.before }, players: made.players, matches };
 }
 
 // ─── Cómo se dice ─────────────────────────────────────────────────────────

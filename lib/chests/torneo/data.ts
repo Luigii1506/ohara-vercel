@@ -1,6 +1,6 @@
 import type { GameTournament, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { readConfig, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { everyoneOf, readConfig, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 
 /** Un torneo como está guardado. */
 export type Torneo = Omit<GameTournament, "config" | "players" | "matches"> & { config: TorneoConfig; players: TorneoPlayer[]; matches: TorneoMatch[] };
@@ -30,13 +30,15 @@ export async function joinInTorneos(from: number, into: number) {
         t.config.roll.people = said.some((p) => p.id === into) ? said.filter((p) => p.id !== from) : said.map((p) => (p.id === from ? { ...p, id: into } : p));
         await save(tx, t);
       }
-      if (!t.players.some((p) => p.id === from) || t.players.some((p) => p.id === into)) continue;
+      const all = everyoneOf(t);
+      if (!all.some((p) => p.id === from) || all.some((p) => p.id === into)) continue;
       const id = (x: number) => (x === from ? into : x);
-      await save(tx, {
-        ...t,
-        players: t.players.map((p) => ({ ...p, id: id(p.id) })),
-        matches: t.matches.map((m) => ({ ...m, slots: m.slots.map((s) => ({ ...s, id: s.id === null ? null : id(s.id) })), rank: m.rank?.map(id) ?? null, plays: m.plays.map((play) => ({ ...play, places: play.places.map((x) => ({ ...x, id: id(x.id) })) })) })),
+      const renamed = <S extends { players: TorneoPlayer[]; matches: TorneoMatch[] }>(s: S): S => ({
+        ...s,
+        players: s.players.map((p) => ({ ...p, id: id(p.id) })),
+        matches: s.matches.map((m) => ({ ...m, slots: m.slots.map((s) => ({ ...s, id: s.id === null ? null : id(s.id) })), rank: m.rank?.map(id) ?? null, plays: m.plays.map((play) => ({ ...play, places: play.places.map((x) => ({ ...x, id: id(x.id) })) })) })),
       });
+      await save(tx, { ...renamed(t), config: { ...t.config, before: t.config.before.map(renamed) } });
     }
   });
 }

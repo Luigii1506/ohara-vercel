@@ -1,6 +1,6 @@
 /** La llave de los torneos, sin base ni servidor: npx tsx scripts/prueba-torneo.ts */
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, SIZES, THIRD, buildMatches, canRedo, dealGames, finalOf, fits, gameNow, gamesFor, groupRounds, inOrder, isOver, nextMatch, readConfig, realMatches, remake, roundName, roundsFor, roundsOf, settle, slotText, standings, verdict, withoutPeople, TEAM_SIZES, hasPlayed, membersOf, teamCount, teamPlaces, teamSeat, teamsText, unitOf, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "../lib/chests/torneo/bracket";
+import { DEFAULT_CONFIG, SIZES, THIRD, buildMatches, canRedo, dealGames, finalOf, fits, gameNow, gamesFor, groupRounds, inOrder, isOver, nextMatch, readConfig, realMatches, remake, roundName, roundsFor, roundsOf, settle, slotText, standings, verdict, withoutPeople, TEAM_SIZES, hasPlayed, membersOf, teamCount, teamPlaces, teamSeat, teamsText, unitOf, aliveOf, everyoneOf, isReady, markOf, playedEver, reshaped, roundNow, turnsOf, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "../lib/chests/torneo/bracket";
 import { GAMES, GAME_KEYS } from "../lib/chests/rules";
 import { championsOf, viewOf } from "../lib/chests/torneo/vista";
 import { teamsOf } from "../lib/chests/teams";
@@ -271,4 +271,98 @@ console.log(`${checked} torneos jugados completos: todo bien`);
   // Lo guardado antes de los equipos se lee igual.
   assert.equal(readConfig({ fair: true, size: 4 }).team, 0);
   console.log("equipos ✓");
+}
+
+// ─── Saltar a quien no llega, en círculo ──────────────────────────────────
+{
+  const jump = (all: TorneoMatch[], id: string, at: number) => all.map((m) => (m.id === id ? { ...m, skipped: at } : m));
+  const end = (all: TorneoMatch[], m: TorneoMatch) => settle(all.map((x) => (x.id === m.id ? { ...x, skipped: undefined, plays: [...x.plays, { game: gameNow(m)!, table: null, places: m.slots.map((s, i) => ({ id: s.id!, place: i + 1, score: 0 })) }] } : x)));
+  const config = set({ series: 1 });
+  let all = dealGames(buildMatches(ids(8), config), config, rand);
+  // A falta, B falta, C y D se juegan: regresa a A; A sigue faltando: B; luego otra vez A.
+  all = jump(all, "r1m1", 1);
+  assert.equal(nextMatch(all)!.id, "r1m2");
+  all = jump(all, "r1m2", 2);
+  for (const id of ["r1m3", "r1m4"]) {
+    assert.equal(nextMatch(all)!.id, id);
+    all = end(all, nextMatch(all)!);
+  }
+  assert.ok(all.some((m) => m.round === 2 && isReady(m)), "ya hay una semifinal con su gente…");
+  assert.equal(roundNow(all), 1);
+  assert.equal(nextMatch(all)!.id, "r1m1"); // …pero no se juega hasta acabar los cuartos
+  all = jump(all, "r1m1", 3);
+  assert.equal(nextMatch(all)!.id, "r1m2");
+  all = end(all, nextMatch(all)!);
+  assert.deepEqual(turnsOf(all).map((m) => m.id), ["r1m1"]);
+  all = end(all, nextMatch(all)!);
+  assert.equal(roundNow(all), 2);
+  // Una serie a la mitad sigue antes que las demás; si se salta, va al final.
+  const long = set({ series: 3 });
+  let three = end(dealGames(buildMatches(ids(8), long), long, rand), { ...nextMatch(dealGames(buildMatches(ids(8), long), long, rand))!, id: "r1m3" });
+  assert.equal(nextMatch(three)!.id, "r1m3");
+  three = jump(three, "r1m3", 5);
+  assert.deepEqual(turnsOf(three).map((m) => m.id), ["r1m1", "r1m2", "r1m4", "r1m3"]);
+  // Saltando al azar, todo torneo acaba y nunca se adelanta una ronda.
+  for (let k = 0; k < 2000; k += 1) {
+    const c = set({ size: 2 + rand(4), series: 1, pick: "azar", team: k % 4 === 0 ? 2 + rand(3) : 0 });
+    const t = remake({ config: c, players: ids(2 + rand(40)).map(person), matches: [] as TorneoMatch[] }, rand);
+    let m = t.matches;
+    let clock = 1;
+    for (let step = 0; nextMatch(m); step += 1) {
+      assert.ok(step < 3000);
+      const now = nextMatch(m)!;
+      assert.ok(m.every((x) => x.slots.length < 2 || x.round >= now.round || x.rank), "se adelantó una ronda");
+      m = turnsOf(m).length > 1 && Math.random() < 0.5 ? jump(m, now.id, (clock += 1)) : end(m, now);
+    }
+    assert.ok(isOver(m));
+  }
+  console.log("saltar en círculo ✓");
+}
+
+// ─── Cambiar la llave a medio torneo ──────────────────────────────────────
+{
+  let changes = 0;
+  for (let k = 0; k < 3000; k += 1) {
+    type T = { config: TorneoConfig; players: TorneoPlayer[]; matches: TorneoMatch[] };
+    let t: T = remake({ config: set({ fair: k % 3 === 0, pick: k % 5 ? "uno" : "azar", game: "sumo", finalSeries: 1 }), players: ids(4 + rand(36)).map(person), matches: [] as TorneoMatch[] }, rand);
+    let fresh = 1000;
+    for (let turn = 0; turn < 4 && !isOver(t.matches); turn += 1) {
+      for (let n = rand(8); n > 0 && nextMatch(t.matches); n -= 1) {
+        const m = nextMatch(t.matches)!;
+        const order = m.slots.map((s) => s.id!).sort(() => Math.random() - 0.5);
+        t = { ...t, matches: settle(t.matches.map((x) => (x.id === m.id ? { ...x, plays: [...x.plays, { game: gameNow(m)!, table: null, places: order.map((id, i) => ({ id, place: i + 1, score: 0 })) }] } : x))) };
+      }
+      if (isOver(t.matches)) break;
+      const alive = aliveOf(t.players, t.matches);
+      const added = Array.from({ length: rand(5) }, () => person((fresh += 1)));
+      const people = [...alive.filter(() => Math.random() > 0.05), ...added];
+      if (people.length < 2) continue;
+      const team = people.length >= 4 ? [0, 2, 3, 4][rand(4)] : 0;
+      const config = readConfig(team ? { team, fair: false, size: 2, pick: "uno", game: "jala" } : { team: 0, fair: Math.random() < 0.5, size: 2, pick: k % 5 ? "uno" : "azar", game: "sumo" }, t.config);
+      // Lo que arma Studio…
+      const seen = remake({ config: { ...config, seeding: "nivel" }, players: people.map(({ team: _t, ...p }) => p), matches: [] as TorneoMatch[] }, rand);
+      // …y lo que arma el servidor con lo que Studio le manda.
+      const known = new Map([...everyoneOf(t), ...added].map((p) => [p.id, p]));
+      const next = reshaped(t, { config: seen.config, order: seen.players.map((p) => p.id), games: Object.fromEntries(seen.matches.map((m) => [m.id, m.games])) }, known)!;
+      assert.equal(markOf(next.matches), markOf(seen.matches), "la llave que se vio no es la que queda");
+      assert.deepEqual(next.matches.map((m) => m.games), seen.matches.map((m) => m.games));
+      assert.deepEqual(next.players.map((p) => [p.id, p.team ?? 0]), seen.players.map((p) => [p.id, p.team ?? 0]));
+      assert.ok(next.matches.every((m) => m.slots.length < 2 || m.games.every(Boolean)));
+      // Nadie se pierde de la memoria, y quien ya jugó sigue contando como que jugó.
+      const was = { ids: everyoneOf(t).map((p) => p.id), played: everyoneOf(t).filter((p) => playedEver(t, p.id)).map((p) => p.id) };
+      const any = t.matches.some((m) => m.plays.length);
+      t = { ...t, ...next };
+      if (any) for (const id of was.ids) assert.ok(everyoneOf(t).some((p) => p.id === id));
+      for (const id of was.played) assert.ok(playedEver(t, id));
+      const view = viewOf({ id: 1, name: "", status: "ACTIVE", at: "", config: t.config, players: t.players, matches: t.matches });
+      for (const old of view.before ?? []) assert.ok(old.rounds.every((r) => r.matches.length && r.matches.every((m) => m.state === "fin" && m.slots.every((s) => s.who !== null))));
+      assert.deepEqual(readConfig(JSON.parse(JSON.stringify(t.config))).before.length, t.config.before.length);
+      changes += 1;
+    }
+    const { all } = play(t.matches, false, 0);
+    assert.ok(isOver(all));
+    const places = standings(all);
+    assert.ok(t.players.every((p) => places.has(unitOf(p))));
+  }
+  console.log(`${changes} cambios a medio torneo ✓`);
 }

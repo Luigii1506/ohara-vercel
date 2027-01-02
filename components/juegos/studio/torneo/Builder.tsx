@@ -298,7 +298,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
   );
 }
 
-function GameRow({ game, title, several, missing, onPick }: { game: GameKey | null; /** La ronda. */ title?: string; /** Cada partida trae el suyo. */ several?: boolean; /** A alguna le falta. */ missing?: boolean; onPick: () => void }) {
+export function GameRow({ game, title, several, missing, onPick }: { game: GameKey | null; /** La ronda. */ title?: string; /** Cada partida trae el suyo. */ several?: boolean; /** A alguna le falta. */ missing?: boolean; onPick: () => void }) {
   return (
     <div className="flex items-center gap-3">
       {game ? (

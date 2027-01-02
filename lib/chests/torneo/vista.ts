@@ -1,5 +1,5 @@
 import { isGameKey, type GameKey, type Text } from "@/lib/chests/rules";
-import { THIRD, gameNow, inOrder, isReady, matchName, membersOf, roundName, roundsOf, slotText, tally, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { THIRD, gameNow, isReady, matchName, membersOf, roundName, roundsOf, slotText, tally, turnsOf, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 
 /**
  * La llave lista para dibujarse. Puro: la misma para Studio, /juegos → Bracket y el stream. La gente va por su número en `players` (nunca el id de cliente).
@@ -22,18 +22,20 @@ export type ViewSlot = {
 };
 /** falta = todavía no se sabe quiénes · lista = se puede jugar · llamada = su mesa los espera · jugando · fin · pase = pasó directo. */
 export type ViewState = "falta" | "lista" | "llamada" | "jugando" | "fin" | "pase";
-export type ViewMatch = { id: string; name: Text; state: ViewState; /** El que toca ahorita (o el último que se jugó). */ game: GameKey | null; games: (GameKey | null)[]; played: number; slots: ViewSlot[]; pass: number; byHand: boolean; third: boolean; /** Es la que sigue. */ next: boolean; /** De cuáles de la ronda anterior sale su gente, por su lugar en la ronda. */ feeds: number[] };
+export type ViewMatch = { id: string; name: Text; state: ViewState; /** El que toca ahorita (o el último que se jugó). */ game: GameKey | null; games: (GameKey | null)[]; played: number; slots: ViewSlot[]; pass: number; byHand: boolean; third: boolean; /** Es la que sigue. */ next: boolean; /** Se saltó porque faltaba alguien: se juega antes de pasar a la otra ronda. */ skipped?: true; /** De cuáles de la ronda anterior sale su gente, por su lugar en la ronda. */ feeds: number[] };
 export type ViewRound = { name: Text; matches: ViewMatch[] };
 export type TorneoStatus = "DRAFT" | "ACTIVE" | "DONE";
-export type TorneoView = { id: number; name: string; status: TorneoStatus; /** Cuándo empezó o terminó. */ at: string; size: number; /** De cuántos es cada equipo; sin él, cada quien por su cuenta. */ team?: number; players: ViewPlayer[]; rounds: ViewRound[]; third: ViewMatch | null; /** Qué ronda se está jugando. */ now: number; /** Solo pasa uno de cada partida: se dibuja con líneas. */ tree: boolean };
+export type TorneoView = { id: number; name: string; status: TorneoStatus; /** Cuándo empezó o terminó. */ at: string; size: number; /** De cuántos es cada equipo; sin él, cada quien por su cuenta. */ team?: number; players: ViewPlayer[]; rounds: ViewRound[]; third: ViewMatch | null; /** Qué ronda se está jugando. */ now: number; /** Solo pasa uno de cada partida: se dibuja con líneas. */ tree: boolean; /** Lo que se jugó antes de cambiar la llave: solo las partidas que acabaron. */ before?: TorneoView[] };
 
-type Source = { id: number; name: string; status: string; at: string; config: Pick<TorneoConfig, "size" | "team">; players: Pick<TorneoPlayer, "id" | "name" | "avatarUrl" | "place" | "team">[]; matches: TorneoMatch[] };
+type Person = Pick<TorneoPlayer, "id" | "name" | "avatarUrl" | "place" | "team">;
+type Old = { size: number; team: number; players: Person[]; matches: TorneoMatch[] };
+type Source = { id: number; name: string; status: string; at: string; config: Pick<TorneoConfig, "size" | "team"> & { before?: Old[] }; players: Person[]; matches: TorneoMatch[] };
 
 /** `playing` = las mesas que ya empezaron (las demás esperan a su gente). */
 export function viewOf(t: Source, playing: number[] = []): TorneoView {
   const index = new Map(t.players.map((p, i) => [p.id, i]));
   const all = t.matches;
-  const next = inOrder(all).find((m) => isReady(m) && m.table === null)?.id;
+  const next = turnsOf(all).find((m) => m.table === null)?.id;
   const draw = (m: TorneoMatch): ViewMatch => {
     const sum = tally(m);
     const long = m.games.length > 1 || m.plays.length > 1;
@@ -50,6 +52,7 @@ export function viewOf(t: Source, playing: number[] = []): TorneoView {
       byHand: m.by === "mano",
       third: m.id === THIRD,
       next: m.id === next && t.status === "ACTIVE",
+      ...(m.skipped && state === "lista" ? { skipped: true as const } : {}),
       // En un grupo que ya terminó, del primero al último; entre dos, cada quien se queda en su lugar de la llave.
       slots: m.slots.map((s): ViewSlot => {
         const rank = s.id !== null && m.rank ? m.rank.indexOf(s.id) + 1 : 0;
@@ -73,7 +76,13 @@ export function viewOf(t: Source, playing: number[] = []): TorneoView {
     third: third ? draw(third) : null,
     tree: all.every((m) => m.pass === 1),
     now: now < 0 ? Math.max(0, rounds.length - 1) : now,
+    ...(t.config.before?.length ? { before: t.config.before.map((s) => playedView(t, s)) } : {}),
   };
+}
+/** Una llave de antes: solo las partidas que se acabaron. */
+function playedView(t: Source, s: Old): TorneoView {
+  const view = viewOf({ ...t, status: "DONE", config: { size: s.size, team: s.team }, players: s.players, matches: s.matches });
+  return { ...view, third: view.third?.state === "fin" ? view.third : null, rounds: view.rounds.map((r) => ({ ...r, matches: r.matches.filter((m) => m.state === "fin") })).filter((r) => r.matches.length) };
 }
 export const matchesOfView = (v: TorneoView) => [...v.rounds.flatMap((r) => r.matches), ...(v.third ? [v.third] : [])];
 /** Quien ganó el torneo; en equipos, todos los de ese equipo. */

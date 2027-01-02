@@ -86,7 +86,7 @@ function Round({ page, view }: { page: Page; view: TorneoView }) {
 const STATE: Partial<Record<ViewMatch["state"], string>> = { lista: "Sigue", llamada: "¡Les toca!", jugando: "Jugando" };
 function Match({ m, view, wide }: { m: ViewMatch; view: TorneoView; wide: boolean }) {
   const hot = m.state === "llamada" || m.state === "jugando";
-  const state = m.state === "lista" && !m.next ? undefined : STATE[m.state];
+  const state = m.state === "lista" && !m.next ? (m.skipped ? "Pendiente" : undefined) : STATE[m.state];
   const width = wide ? 236 : 486;
   const group = m.slots.length > 2;
   const row = wide ? ROW - 4 : ROW;

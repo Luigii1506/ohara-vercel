@@ -2912,6 +2912,8 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   se mueve y se estira, «Original» = el chat de ellos). Su cuadro para escribir se queda; solo se lee. Datos: `GET /api/live/stream/chat?liveId&after`
   (`lib/live-stream/pluginChat.ts`, llave del plugin; sin el eco de la tienda), cada 1.5 s + aviso `chat_ready` en cuanto Ohara guarda lo de Palmstreet. Va en un
   shadow DOM y nunca cambia lo de ellos; si no encuentra `.host-console-chat-viewport`, sale flotando.
+  - **Plegar el cuadro de OBS** (dueño 2027-01-01: «como acordeón para tener más espacio en mis comentarios»; 0.16.0, `ps-obs.js`): «Ocultar» en `.live-obs-controls`; plegado = un
+    renglón con el título y el estado de OBS (en rojo si se desconecta), y el chat crece. Se recuerda. Solo lo esconde con CSS.
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

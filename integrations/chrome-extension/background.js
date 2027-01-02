@@ -271,7 +271,7 @@ async function reinjectOpenTabs() {
   for (const tab of await broadcastTabs()) {
     try {
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["inject.js"], world: "MAIN" });
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js", "ps-relay.js", "ps-chat.js"] });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js", "ps-relay.js", "ps-chat.js", "ps-obs.js"] });
     } catch (_) {
       // pestaña dormida o sin permiso: se engancha al recargarla
     }

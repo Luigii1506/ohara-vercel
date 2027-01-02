@@ -7,7 +7,7 @@ import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -259,12 +259,23 @@ export function RulesView({ game }: { game: GameKey }) {
                 </>
               ) : game === "nieve" ? (
                 <>
+                  <Choice label="¿Cuántos golpes aguanta cada soldado?" columns="grid-cols-2 sm:grid-cols-4">
+                    {SOLDIER_LIVES.map((vidas) => (
+                      <Option
+                        key={vidas}
+                        active={settings.options.nieve.vidas === vidas}
+                        title={!vidas ? "No se congelan" : vidas === 1 ? "1 golpe" : `${vidas} golpes`}
+                        hint={!vidas ? "Solo se caen un momento." : vidas === 1 ? "Como el original: caen rápido y Wapol se queda solo." : vidas === 2 ? "El más parejo: al primero se cae, al segundo se congela." : "Más ayuda para Wapol."}
+                        onClick={() => void save({ options: { ...settings.options, nieve: { ...settings.options.nieve, vidas } } })}
+                      />
+                    ))}
+                  </Choice>
                   {start}
                   <p className="text-sm text-st-text">
-                    Por turnos de 30 segundos, uno es Wapol con sus soldados contra los demás. Se mantiene el botón para hacer una bola de nieve y se suelta para aventarla hacia donde uno va caminando. Un golpe y quedas congelado el resto del turno. Si dos bolas chocan, se deshacen. Wapol tiene que congelar a todos; a los demás les basta darle a él. Sus soldados avientan solos y lo que congelan cuenta para él; si les pegan, se caen un momento. Con 4 personas dura unos 2 minutos.
+                    Por turnos de 30 segundos, uno es Wapol con sus soldados contra los demás. Se mantiene el botón para hacer una bola de nieve y se suelta para aventarla hacia donde uno va caminando. Un golpe y quedas congelado el resto del turno. Si dos bolas chocan, se deshacen. Wapol tiene que congelar a todos; a los demás les basta darle a él. Sus soldados avientan solos y lo que congelan cuenta para él; también se congelan, según los golpes que escojas arriba. <b className="font-semibold">Los que van contra Wapol pueden cargar a un compañero congelado y llevarlo de escudo</b>: tapa lo que viene de frente, pero caminan más lento y no pueden aventar hasta bajarlo. Con 4 personas dura unos 2 minutos.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Gana quien congele a más</b> cuando le toque ser Wapol. <b className="font-semibold text-st-text">Si empatan:</b> quien lo hizo más rápido; si nadie congeló a nadie, el Wapol que más aguantó. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los congelados regresan en el siguiente turno. Con 2 o 3 personas, cada quien es Wapol dos veces y tiene menos soldados. No tiene kamikaze.
+                    <b className="font-semibold text-st-text">Gana quien congele a más</b> cuando le toque ser Wapol. <b className="font-semibold text-st-text">Si empatan:</b> quien lo hizo más rápido; si nadie congeló a nadie, el Wapol que más aguantó y luego quien le dio más veces a Wapol. <b className="font-semibold text-st-text">Nadie queda fuera:</b> los congelados regresan en el siguiente turno. Con 2 o 3 personas, cada quien es Wapol dos veces y tiene menos soldados. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "plaga" ? (

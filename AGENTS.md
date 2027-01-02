@@ -1667,17 +1667,20 @@ para que quede igual. Entrada de 14.2 s: el barco, Mr. 2 cambiando de cara y una
 ### ❄️ Guerra de nieve en Drum (`nieve`)
 
 **Uno contra los demás**, mesa de 2 a 4 en vivo (dueño 2026-12-28: «Wapol y sus soldados contra tres… hermoso, profesional»; es la mecánica de *Snow Brawl* de Mario Party 6 y Jamboree). En la isla Drum, con
-el castillo en lo alto de la montaña, cada quien es **Wapol** un turno, con sus soldados; los otros van con sombrero de reno y abrigo de su color. Entrada de 15 s: la isla, Wapol llega sobre Robson con sus soldados,
+el castillo en lo alto de la montaña, cada quien es **Wapol** un turno, con sus soldados; los otros van con sombrero de reno y abrigo de su color. Entrada de 17.7 s: la isla, Wapol llega sobre Robson con sus soldados,
 **Ohara chan de la doctora Kureha** da el aviso y una jugada de muestra.
 
 - **Palanca y un solo botón** (también WASD/flechas y Espacio): MANTENER = hacer la bola (caminas más lento), SOLTAR = aventarla hacia donde vas. Si sueltas antes de tiempo no sale nada. Cada bando en su mitad; en medio pasa
   el arroyo.
 - Una bola te **congela** el resto del turno y tu hielo tapa las demás. Dos bolas que chocan se deshacen. A los de tu lado no les haces nada. Wapol tiene que congelar a todos; a los demás les basta darle a él: ahí se acaba el turno.
-- **Soldados** (`soldados`: 4 con cuatro personas, 2 con tres, 1 con dos): caminan y avientan solos, avisan antes (`AVISO`) y si les pegan se caen un momento. Lo que congelan cuenta para su Wapol. Lo que hacen sale de `sal` (cambia en
+- **Soldados** (`soldados`: 4 con cuatro personas, 2 con tres, 1 con dos): caminan y avientan solos y avisan antes (`AVISO`). **También se congelan** (dueño 2027-01-01; en el original se congelan al primero): al primer golpe se caen un momento y les queda nieve en la
+  cabeza, al segundo se quedan de hielo todo el turno y su hielo tapa bolas. Se escoge (`options.nieve.vidas` 1 · **2** · 3 · 0 = nunca; `MesaOwn.vidas`; `SOLDIER_LIVES`). Con 1, Wapol se queda solo y la mitad de los turnos se acaba por tiempo. Lo que congelan cuenta para su Wapol. Lo que hacen sale de `sal` (cambia en
   cada partida) y del turno: sin eso repetían los mismos movimientos siempre y el tercer turno salía perjudicado.
-- **Gana quien congeló a más cuando fue Wapol**; si empatan, quien lo hizo más rápido (`ms`); sin congelados, quien aguantó más. Darle a Wapol NO da puntos (medido: con puntos ahí pesaba más la suerte). El marcador ES el resultado.
+- **El compañero congelado es un escudo** (dueño 2027-01-01): los que van contra Wapol lo cargan (botón **Cargar**, K; sale solo si hay a quién) y va adelante tapando las bolas. Se camina más lento (`PESA`) y no se avienta; el botón de la bola lo
+  baja y empieza una. A los `AGUANTA` 3 bolazos se resbala y tardas `RESBALA` 1.5 s en poder cargarlo otra vez: sin eso, el último se escondía todo el turno. Wapol no carga a nadie. El teléfono manda `c: 1` (cargar) o `c: 2` (bajar); dónde va lo dice `sitio()`, nunca `donde()`.
+- **Gana quien congeló a más cuando fue Wapol**; si empatan, quien lo hizo más rápido (`ms`); sin congelados, quien aguantó más y luego quien le dio más veces a Wapol. Darle a Wapol NO da puntos (medido: con puntos ahí pesaba más la suerte). El marcador ES el resultado.
 - Turnos de 30 s. Con 4 personas cada quien es Wapol una vez; con 2 o 3, dos veces. **Sin Kamikaze** (`hasKamikaze`).
-- Reglas en Studio: solo Dificultad (`NIVEL`: qué tan rápido va la bola, qué tanto avientan los soldados, cuánto se acomoda sola la puntería; en Extremo hay ventisca, con flecha que dice hacia dónde sopla).
+- Reglas en Studio: cuántos golpes aguanta un soldado y Dificultad (`NIVEL`: qué tan rápido va la bola, qué tanto avientan los soldados, cuánto se acomoda sola la puntería; en Extremo hay ventisca, con flecha que dice hacia dónde sopla).
 - **Balance medido** (no mover sin volver a simular): en Normal con 4 le dan a Wapol en ~la mitad de los turnos; quien juega mejor gana ~50 % (al azar sería 25 %) y ningún lugar ni turno tiene ventaja. ~2 min con 4 y ~2:40 con 3 en Normal,
   ~1:20 en Extremo.
 - **Si te toca ser Wapol, tu pantalla se voltea** (`volteado`): tu lado siempre es el de abajo. OBS y quien solo mira ven desde el lado de los demás.
@@ -1685,7 +1688,7 @@ el castillo en lo alto de la montaña, cada quien es **Wapol** un turno, con sus
 - `nieve-reglas.js` (mismo contrato; `cloudflare-juegos/prueba-nieve.mjs [partidas]`, tarda unos 3 min) · `nieve.js` = control, gente, cámara, podio · `mundo.js` = isla, castillo, cerezos, fortines, Robson, conejos Lapahn, bolas, hielo,
   ventisca, todo en código · `nieve-bot.js` · `nieve-audio.js`. Trajes `wapol`, `kureha`, `drum` (soldado) y `nieve` en `motor/ropa.js`. Cada lugar trae sus DOS muñecas ya cargadas. En el podio florecen los cerezos de Hiriluk y el
   último queda congelado. Se practica solo mientras llegan los demás (un soldado y un Wapol distraído).
-- Probar: `/juegos/nieve/index.html#prueba=1&d=2` (`&primero=1` = tú empiezas de Wapol, `&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
+- Probar: `/juegos/nieve/index.html#prueba=1&d=2` (`&primero=1` = tú empiezas de Wapol, `&vidas=2` = golpes que aguanta un soldado, `&ver=1` = los 4 solos, `&solo=1` = tu lugar también juega solo, `&ya=1` = sin entrada, `&lag=160`, `&a=@uno,@dos` = nombres).
 
 
 ### 🎨 La trampa de colores (`colores`)

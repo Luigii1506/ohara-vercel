@@ -12,6 +12,7 @@ import {
   Crown,
   History,
   FolderOpen,
+  Gift,
   Link2,
   Loader2,
   MapPin,
@@ -54,6 +55,7 @@ import {
   studioButtonClass,
 } from "@/components/studio/ui";
 import type { CustomerProfile } from "@/lib/customers/profile";
+import { coinsLabel, tipLabel } from "@/lib/customers/supportLabel";
 import { birthdaySoon, MONTH_NAMES, validBirthday } from "@/lib/customers/birthday";
 import { streetIncomplete } from "@/lib/shipping/address";
 
@@ -63,7 +65,7 @@ import { streetIncomplete } from "@/lib/shipping/address";
  */
 
 type Profile = NonNullable<CustomerProfile>;
-type Tab = "sales" | "history" | "chat" | "muse" | "shipping";
+type Tab = "sales" | "support" | "history" | "chat" | "muse" | "shipping";
 
 const TZ = SHOP_TZ;
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
@@ -209,6 +211,7 @@ function CustomerProfile({ refParam, printer }: { refParam: string; printer: Lab
               onChange={setTab}
               items={[
                 { key: "sales", label: "Compras", badge: profile.stats.salesCount || undefined },
+                ...(profile.support ? [{ key: "support" as const, label: "Donaciones", badge: profile.support.tips + profile.support.gifts }] : []),
                 ...(profile.platformHistory ? [{ key: "history" as const, label: "Historial Palmstreet", badge: profile.platformHistory.orders }] : []),
                 { key: "chat", label: "Chat", badge: profile.stats.messages ? (profile.stats.messages > 999 ? "999+" : profile.stats.messages) : undefined },
                 { key: "muse", label: "Muse" },
@@ -217,6 +220,7 @@ function CustomerProfile({ refParam, printer }: { refParam: string; printer: Lab
             />
 
             {tab === "sales" && <CustomerSales customerId={profile.id} />}
+            {tab === "support" && <SupportTab profile={profile} />}
             {tab === "history" && <HistoryTab profile={profile} />}
             {tab === "chat" && <ChatTab profile={profile} />}
             {tab === "muse" && <MuseTab profile={profile} busy={busy} act={act} />}
@@ -856,6 +860,59 @@ const ORDER_STATUS: Record<string, { label: string; tone: "neutral" | "success" 
   "Ready to pickup": { label: "Para recoger", tone: "info" },
   Canceled: { label: "Cancelada", tone: "danger" },
 };
+
+/** Propinas de Palmstreet y regalos de TikTok, de todas sus cuentas. Solo informa: no cuentan como compras. */
+function SupportTab({ profile }: { profile: Profile }) {
+  const s = profile.support;
+  const [all, setAll] = useState(false);
+  if (!s) return null;
+  const rows = all ? s.rows : s.rows.slice(0, 25);
+  return (
+    <StudioCard className="overflow-hidden">
+      <div className="grid grid-cols-2 gap-px border-b border-st-border-soft bg-st-muted">
+        <Stat label={`Propinas en Palmstreet · ${s.tips}`} value={tipLabel(s.tipsMxn)} />
+        <Stat label={`Regalos en TikTok · ${s.gifts.toLocaleString("es-MX")}`} value={coinsLabel(s.coins)} />
+      </div>
+      <ul className="divide-y divide-st-border-soft">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center gap-3 px-4 py-2.5">
+            <PlatformIcon platform={row.platform} className="h-4 w-4 shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex min-w-0 items-center gap-1.5 text-sm text-st-ink">
+                {row.kind === "gift" ? <Gift className="h-3.5 w-3.5 shrink-0 text-st-gold-ink" /> : null}
+                <span className="truncate">{row.kind === "tip" ? "Propina" : `${row.gift}${row.count > 1 ? ` ×${row.count.toLocaleString("es-MX")}` : ""}`}</span>
+              </span>
+              <span className="truncate text-[11px] tabular-nums text-st-subtle">
+                {dateLabel(row.at)} {timeLabel(row.at)}
+              </span>
+            </span>
+            <span className="shrink-0 text-sm font-medium tabular-nums text-st-ink">
+              {row.kind === "tip" ? tipLabel(row.amountMxn) : row.coins ? coinsLabel(row.coins) : "—"}
+            </span>
+            {row.liveId ? (
+              <Link
+                href={`/studio/historial/${encodeURIComponent(row.liveId)}${row.platform === "tiktok" ? "?platform=tiktok" : ""}`}
+                className="shrink-0 text-xs font-medium text-st-subtle hover:text-st-ink"
+              >
+                Ver live
+              </Link>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {s.rows.length > rows.length ? (
+        <div className="flex items-center justify-between border-t border-st-border-soft px-4 py-2 text-[11px] text-st-subtle">
+          <span>
+            {rows.length} de {s.rows.length}
+          </span>
+          <button type="button" onClick={() => setAll(true)} className="font-medium text-st-text hover:text-st-ink">
+            Ver todas
+          </button>
+        </div>
+      ) : null}
+    </StudioCard>
+  );
+}
 
 function HistoryTab({ profile }: { profile: Profile }) {
   // Solo informativo: lo que dice el export de Palmstreet. Empacar/enviar sigue en Pedidos.

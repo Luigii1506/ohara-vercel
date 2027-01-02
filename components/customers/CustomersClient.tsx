@@ -25,6 +25,7 @@ import {
 } from "@/components/studio/ui";
 import ClueList from "@/components/customers/ClueList";
 import type { CustomerListItem, CustomerVip } from "@/lib/customers/profile";
+import { supportLabel } from "@/lib/customers/supportLabel";
 import type { WebAccount } from "@/lib/customers/facts";
 import {
   cluesBetween,
@@ -48,14 +49,15 @@ import { LabelPrinterProvider, useLabelPrinterState, type LabelPrinter } from "@
  * Tocar = su ficha. Aquí viven los VIPs y desde la ficha se une a la gente.
  */
 
-type Filter = "all" | "buyers" | "toShip" | "vip" | "chat" | "tiktok" | "notes" | "optout";
-type Sort = "recent" | "spent" | "chat" | "lives" | "new";
+type Filter = "all" | "buyers" | "toShip" | "vip" | "donors" | "chat" | "tiktok" | "notes" | "optout";
+type Sort = "recent" | "spent" | "donated" | "chat" | "lives" | "new";
 
 const FILTERS: { key: Filter; label: string }[] = [
   // Se abre aquí: sin quien nunca ha comprado (dueño 2026-12-28). Los demás siguen en «En el chat» y «Todos».
   { key: "buyers", label: "Compraron" },
   { key: "toShip", label: "Por enviar" },
   { key: "vip", label: "VIP" },
+  { key: "donors", label: "Donaron" },
   { key: "chat", label: "En el chat" },
   { key: "tiktok", label: "TikTok" },
   { key: "notes", label: "Con notas" },
@@ -65,6 +67,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 const SORTS: { key: Sort; label: string }[] = [
   { key: "recent", label: "Recientes" },
   { key: "spent", label: "Más gastado" },
+  { key: "donated", label: "Más donado" },
   { key: "chat", label: "Más mensajes" },
   { key: "lives", label: "Más lives" },
   { key: "new", label: "Nuevos" },
@@ -77,6 +80,8 @@ const matches = (c: CustomerListItem, filter: Filter) =>
       ? c.stats.toShip > 0
       : filter === "vip"
         ? c.vip
+        : filter === "donors"
+          ? c.support.tips + c.support.gifts > 0
         : filter === "chat"
           ? c.messages > 0
           : filter === "tiktok"
@@ -110,6 +115,7 @@ const webPerson = (w: WebAccount): Person => ({
   avatarUrl: w.avatarUrl,
   identities: [{ key: w.key, label: w.name, kind: "u" }],
   stats: { salesCount: 0, totalMxn: 0, toPack: 0, toShip: 0, lastSaleAt: null },
+  support: { tips: 0, tipsMxn: 0, gifts: 0, coins: 0 },
   bought: false,
   vip: false,
   hasAddress: false,
@@ -316,6 +322,8 @@ function CustomersList({ printer }: { printer: LabelPrinter }) {
       .sort((a, b) =>
         sort === "spent"
           ? b.stats.totalMxn - a.stats.totalMxn
+          : sort === "donated" // primero pesos, luego monedas de TikTok: no se convierten
+            ? b.support.tipsMxn - a.support.tipsMxn || b.support.coins - a.support.coins
           : sort === "chat"
             ? b.messages - a.messages
             : sort === "lives"
@@ -625,9 +633,10 @@ function CustomerRow({ customer: c, why }: { customer: CustomerListItem; why?: s
         ) : c.museSummary ? (
           <span className="line-clamp-1 text-xs text-st-subtle">{c.museSummary}</span>
         ) : null}
-        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-st-subtle">
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-st-subtle">
           {seen && <span className="shrink-0">{seen}</span>}
           {c.messages > 0 && <span className="shrink-0 tabular-nums">{c.messages.toLocaleString("es-MX")} msgs</span>}
+          {supportLabel(c.support) && <span className="shrink-0 tabular-nums text-st-ok-ink">Donó {supportLabel(c.support)}</span>}
           {c.lives > 1 && <span className="shrink-0 tabular-nums">{c.lives} lives</span>}
           {c.hasMuse && (
             <span title="Tiene perfil de Muse" className="shrink-0">
@@ -668,7 +677,7 @@ function CustomerRow({ customer: c, why }: { customer: CustomerListItem; why?: s
 function CustomersTable({ customers, why }: { customers: CustomerListItem[]; why?: Map<number, string | null> }) {
   const router = useRouter();
   return (
-    <StudioTable className="hidden md:block" minWidth={860}>
+    <StudioTable className="hidden md:block" minWidth={960}>
       <thead>
         <tr>
           <th className={STUDIO_TH}>Cliente</th>
@@ -676,6 +685,7 @@ function CustomersTable({ customers, why }: { customers: CustomerListItem[]; why
           <th className={`${STUDIO_TH} w-24 text-right`}>Mensajes</th>
           <th className={`${STUDIO_TH} w-20 text-right`}>Lives</th>
           <th className={`${STUDIO_TH} w-28 text-right`}>Gastado</th>
+          <th className={`${STUDIO_TH} w-32 text-right`}>Donó</th>
           <th className={`${STUDIO_TH} w-28 text-right`}>Por enviar</th>
           <th className={`${STUDIO_TH} w-20`}>
             <span className="sr-only">Etiqueta y abrir</span>
@@ -731,6 +741,13 @@ function CustomersTable({ customers, why }: { customers: CustomerListItem[]; why
               <td className={`${STUDIO_TD} text-right font-st-mono text-xs tabular-nums text-st-text`}>{c.lives > 0 ? c.lives : "—"}</td>
               <td className={`${STUDIO_TD} text-right font-semibold tabular-nums text-st-ink`}>
                 {c.stats.salesCount > 0 ? mxn(c.stats.totalMxn) : <span className="font-normal text-st-subtle">—</span>}
+              </td>
+              <td className={`${STUDIO_TD} text-right tabular-nums`}>
+                <span className="flex flex-col items-end text-xs leading-tight">
+                  {c.support.tipsMxn > 0 ? <b className="text-sm font-semibold text-st-ink">{supportLabel({ ...c.support, gifts: 0, coins: 0 })}</b> : null}
+                  {c.support.gifts > 0 ? <span className="text-st-text">{supportLabel({ ...c.support, tipsMxn: 0 })}</span> : null}
+                  {c.support.tips + c.support.gifts ? null : <span className="text-sm text-st-subtle">—</span>}
+                </span>
               </td>
               <td className={`${STUDIO_TD} text-right tabular-nums`}>
                 {c.stats.toShip > 0 ? (

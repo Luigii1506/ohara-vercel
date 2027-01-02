@@ -2669,7 +2669,7 @@ qué es de TikTok y qué de Palmstreet** (ícono en lives, comentarios, órdenes
   está cerrado o TikTok no contesta: revisión del worker cada 20 min + aviso sin body al empezar el live de Palmstreet
   (`hintTikTokLive`, revisa cada 3 min por 15 min, una ventana por hora).
 - **Clientes**: identidad `tt:<userId de TikTok>` (`lib/tiktok/people.ts`): tiene ficha quien comentó o regaló (entrar o
-  dar like no). `listCustomers` la crea y suma mensajes/lives/visto; la ficha junta el chat de las dos plataformas (cada
+  dar like no). nace al momento en que comenta o regala (`registerTikTokPerson`, también le cambia el @) y `listCustomers` crea las que falten y suma mensajes/lives/visto; la ficha junta el chat de las dos plataformas (cada
   mensaje con `platform`, agrupado por live con su ícono) y trae `tiktok` (cuenta principal). Filtro «TikTok» (sale si hay),
   ícono por plataforma en la lista, ficha y «unir» (`PalmstreetIcon` / `TikTokIcon`). Unir con su Palmstreet = a mano
   («¿Misma persona?» ya los sugiere por el @). VIP, Berries, envíos y ranking Rey/Yonko son SOLO de Palmstreet (dueño
@@ -2912,8 +2912,13 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   se mueve y se estira, «Original» = el chat de ellos). Su cuadro para escribir se queda; solo se lee. Datos: `GET /api/live/stream/chat?liveId&after`
   (`lib/live-stream/pluginChat.ts`, llave del plugin; sin el eco de la tienda), cada 1.5 s + aviso `chat_ready` en cuanto Ohara guarda lo de Palmstreet. Va en un
   shadow DOM y nunca cambia lo de ellos; si no encuentra `.host-console-chat-viewport`, sale flotando.
+  - **Pestaña «Eventos»** (dueño 2027-01-01: «donaciones, regalos que nos mandan de TikTok, suscriptores nuevos de la palmera»; 0.17.0): propinas (`send_tip`), el aviso
+    OFICIAL de suscripción (`seller_subscription_created`; nunca `live_subscribed`), regalos de TikTok, compras (aviso oficial con su orden) y giveaways ganados: los de Palmstreet
+    (`giveaway_order_created`) y el nuestro de fichas (`id` negativo; sale ya que terminó de girar en el stream). Van en `events` de la misma ruta, aparte de `items`. Uno
+    nuevo mientras ves el chat = número rojo en la pestaña; los de antes de abrir la página no cuentan.
   - **Plegar el cuadro de OBS** (dueño 2027-01-01: «como acordeón para tener más espacio en mis comentarios»; 0.16.0, `ps-obs.js`): «Ocultar» en `.live-obs-controls`; plegado = un
-    renglón con el título y el estado de OBS (en rojo si se desconecta), y el chat crece. Se recuerda. Solo lo esconde con CSS.
+    renglón con el título y el estado de OBS (en rojo si se desconecta), y el chat crece. Se recuerda. Solo lo esconde con CSS. Desde 0.17.0 también
+    esconde su encabezado (`.live-console-header`, 52 px más de chat) y pone «Share LIVE» dentro del cuadro, junto a «Ocultar».
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para
@@ -3190,6 +3195,9 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
   Al unir clientes se queda el del dueño o el más reciente. Backfill: `npm run customers:birthdays [-- --dry]`. Muse:
   `quien_es` («🎂 Cumpleaños: …» / «¡HOY es su cumpleaños!») e «Ideas para ti» («🎉 HOY es su CUMPLEAÑOS: @x», «Cumple
   pronto»); el cumpleaños ya no va en «NO tocar» del perfil (se filtra en `normalizeViewerProfile`).
+- **Regalos y donaciones** (dueño 2027-01-01; `lib/customers/support.ts`): propinas de Palmstreet (pesos) y regalos de TikTok (monedas; nunca se suman ni se convierten), de todas sus cuentas
+  unidas. Salen de los eventos del live ya guardados (sin tabla nueva). Lista: columna «Donó», filtro «Donaron» y orden «Más donado»; ficha: pestaña «Donaciones». No son compras: no cuentan en
+  «Gastado», Berries ni ranking.
 - **Un solo lugar**: `components/customers/VipDrawer.tsx` (lista de VIPs: agregar/quitar, cada uno abre su ficha; en Clientes
   y en el live con «Probar anuncio») y `components/customers/MergeDrawer.tsx` («Es la misma persona que…», en la ficha y en
   Pedidos; busca entre TODOS los clientes). La corona de la ficha y la de una orden siguen como atajo.

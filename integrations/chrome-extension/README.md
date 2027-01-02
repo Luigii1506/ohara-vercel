@@ -193,6 +193,8 @@ qué comentario de TikTok toca y lo **escribe y envía** en el chat del live des
 `ps-chat.js` pone en la página del live (`/seller/broadcast…?live_id=…`) los comentarios de Palmstreet y de TikTok en una sola lista,
 con el ícono de dónde viene cada uno. Arriba: **Todos · Palmstreet · TikTok**, el tamaño de la letra (**A− / A+**, 12 a 40), **Flotar** y **Original**.
 
+- **Eventos** (v0.17.0): compras, giveaways ganados (los de Palmstreet y el de fichas de Ohara), propinas, suscriptores nuevos y regalos de TikTok, cada uno con su hora. Si llega uno mientras ves el
+  chat, la pestaña lo cuenta en rojo.
 - **En su lugar** (así empieza): tapa la lista del chat de Palmstreet; su cuadro para escribir sigue abajo.
 - **Flotar**: ventana que se mueve (de la barra) y se estira (de la esquina). **Fijar** la regresa.
 - **Original**: el chat de ellos, para silenciar o borrar; el botón dorado «Chat Ohara» regresa al tuyo.
@@ -203,7 +205,10 @@ con el ícono de dónde viene cada uno. Arriba: **Todos · Palmstreet · TikTok*
 ## Plegar el cuadro de OBS (v0.16.0)
 
 `ps-obs.js` le pone **Ocultar** al cuadro de OBS que va arriba del chat (`.live-obs-controls`). Plegado queda un renglón con el título y el
-estado de OBS, y el chat ocupa ese espacio. Un toque en el renglón lo regresa; se recuerda. Nunca aprieta los botones de Palmstreet.
+estado de OBS, y el chat ocupa ese espacio. Un toque en el renglón lo regresa; se recuerda.
+
+Desde la v0.17.0 también esconde el renglón de arriba («palmstreet» y **Share LIVE**): son 52 px más de chat. **Share LIVE** queda dentro del
+cuadro, junto a **Ocultar**, y copia el link igual que antes. Ningún botón de Palmstreet se aprieta sin que lo toques.
 
 ## Servidor
 

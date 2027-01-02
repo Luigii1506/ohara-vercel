@@ -7,6 +7,7 @@ export type CardsSortBy =
   | "code_desc"
   | "name_asc"
   | "name_desc"
+  | "newest" // los sets del más nuevo al más viejo; promos y lo demás al final (lib/cards/releaseOrder.ts)
   | "collection"; // default sort by collection order
 
 export type CardsFilters = {

@@ -47,6 +47,7 @@ model Card {
   order                 String                      @default("0")
   officialVariantCode   String? // token oficial "p1"/"p2"/... para matching cross-región (officialSync). Nunca mostrar al usuario. null = desconocido / alterna curada a mano.
   collectionOrder       String                      @default("")
+  releaseRank           Int                         @default(0) // qué tan nuevo es su set (mayor = más nuevo; 0 = promos, DON!! y lo demás, al final). lib/cards/releaseOrder.ts
   isPro                 Boolean                     @default(false)
   region                String? // US, JP, CN, KR, TH, FR
   language              String? // en, ja, zh-Hans, zh-Hant, ko, th, fr
@@ -92,6 +93,7 @@ model Card {
   @@index([code, isFirstEdition]) // Índice compuesto para buscar cartas base por code
   @@index([code, region, isFirstEdition]) // Índice para cartas base por region
   @@index([collectionOrder])
+  @@index([releaseRank(sort: Desc), collectionOrder, code, id]) // «Más nuevas primero» de /card-list
 }
 
 enum CharacterLinkRelationType {

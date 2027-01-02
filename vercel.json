@@ -13,6 +13,10 @@
       "schedule": "30 20 * * *"
     },
     {
+      "path": "/api/cron/release-order",
+      "schedule": "35 * * * *"
+    },
+    {
       "path": "/api/cron/catalog-reconcile",
       "schedule": "20 */6 * * *"
     },

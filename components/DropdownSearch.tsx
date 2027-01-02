@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { SearchField } from "@/components/oh/primitives";
+import { StudioSearchInput } from "@/components/studio/ui/primitives";
 import { useI18n } from "@/components/i18n/I18nProvider";
 
 type SearchSuggestion = {
@@ -24,7 +25,30 @@ interface DropdownSearchProps {
   suggestionsEndpoint?: string;
   onSuggestionSelect?: (suggestion: SearchSuggestion) => void;
   onSearchInputChange?: (value: string) => void;
+  /** `studio` = el mismo buscador con los colores de Ohara Studio. */
+  look?: "web" | "studio";
 }
+
+const LOOKS = {
+  web: {
+    panel: "oh-fade rounded-oh-card border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop",
+    title: "border-oh-border/70 text-oh-subtle",
+    on: "bg-oh-gold-soft text-oh-gold-ink",
+    off: "text-oh-ink hover:bg-oh-muted",
+    code: "rounded-oh-badge bg-oh-primary font-oh-mono text-oh-on-primary",
+    subtle: "text-oh-subtle",
+    dot: "oh-live-dot bg-oh-gold",
+  },
+  studio: {
+    panel: "rounded-xl border-st-border bg-st-surface font-st-sans text-st-ink shadow-st-pop",
+    title: "border-st-border text-st-subtle",
+    on: "bg-st-gold-soft text-st-ink",
+    off: "text-st-ink hover:bg-st-hover",
+    code: "rounded-md bg-st-primary font-st-mono text-st-on-primary",
+    subtle: "text-st-subtle",
+    dot: "animate-pulse bg-st-gold",
+  },
+};
 
 export type DropdownSearchHandle = {
   focus: () => void;
@@ -45,10 +69,12 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
       suggestionsEndpoint,
       onSuggestionSelect,
       onSearchInputChange,
+      look = "web",
     }: DropdownSearchProps,
     ref
   ) {
   const { tx } = useI18n();
+  const skin = LOOKS[look];
   const placeholder = placeholderProp ?? tx("Buscar en la lista de cartas", "Search from card list");
   const [inputValue, setInputValue] = React.useState(search);
   const [suggestions, setSuggestions] = React.useState<SearchSuggestion[]>([]);
@@ -319,10 +345,10 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
   const suggestionsDropdown =
     suggestionsEndpoint && isSuggestionsOpen && suggestions.length > 0 ? (
       <div
-        className="oh-fade fixed z-[100000] overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop"
+        className={`fixed z-[100000] overflow-hidden border ${skin.panel}`}
         style={floatingStyle}
       >
-        <div className="border-b border-oh-border/70 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">
+        <div className={`border-b px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] ${skin.title}`}>
           Sets
         </div>
         <div className="max-h-72 overflow-y-auto py-1">
@@ -337,13 +363,11 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
                   handleSuggestionSelect(suggestion);
                 }}
                 className={`flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2 text-left transition-colors ${
-                  isActive
-                    ? "bg-oh-gold-soft text-oh-gold-ink"
-                    : "text-oh-ink hover:bg-oh-muted"
+                  isActive ? skin.on : skin.off
                 }`}
               >
                 {suggestion.code ? (
-                  <span className="inline-flex h-7 w-[84px] shrink-0 items-center justify-center rounded-oh-badge bg-oh-primary px-1.5 font-oh-mono text-[11px] font-bold tracking-wide text-oh-on-primary">
+                  <span className={`inline-flex h-7 w-[84px] shrink-0 items-center justify-center px-1.5 text-[11px] font-bold tracking-wide ${skin.code}`}>
                     {suggestion.code}
                   </span>
                 ) : null}
@@ -352,7 +376,7 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
                     {suggestion.label ?? suggestion.value}
                   </span>
                   {suggestion.kind ? (
-                    <span className="text-xs leading-4 text-oh-subtle">{suggestion.kind}</span>
+                    <span className={`text-xs leading-4 ${skin.subtle}`}>{suggestion.kind}</span>
                   ) : null}
                 </span>
               </button>
@@ -366,47 +390,48 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
     suggestionsEndpoint &&
     isLoadingSuggestions &&
     inputValue.trim().length >= 2 &&
-    suggestions.length === 0 ? (
+    suggestions.length === 0 &&
+    // Solo en el que se está escribiendo: la copia escondida (celular / escritorio) lo pintaba en la esquina.
+    document.activeElement === inputRef.current ? (
       <div
-        className="fixed z-[100000] flex items-center gap-2 rounded-oh-card border border-oh-border bg-oh-raised px-3.5 py-2.5 font-oh-sans text-sm text-oh-subtle shadow-oh-pop"
+        className={`fixed z-[100000] flex items-center gap-2 border px-3.5 py-2.5 text-sm ${skin.panel}`}
         style={floatingStyle}
       >
-        <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
-        {tx("Buscando sets…", "Searching sets…")}
+        <span className={`h-1.5 w-1.5 rounded-full ${skin.dot}`} aria-hidden />
+        <span className={skin.subtle}>{look === "studio" ? "Buscando sets…" : tx("Buscando sets…", "Searching sets…")}</span>
       </div>
     ) : null;
+
+  const typed = (nextValue: string) => {
+    skipAutoOpenRef.current = false;
+    setInputValue(nextValue);
+    onSearchInputChange?.(nextValue);
+    setHighlightedIndex(-1);
+  };
+  const field = {
+    placeholder,
+    value: inputValue,
+    onKeyDown: handleKeyDown,
+    onFocus: () => {
+      if (!skipAutoOpenRef.current && suggestions.length > 0) setIsSuggestionsOpen(true);
+    },
+    onBlur: () => {
+      window.setTimeout(() => setIsSuggestionsOpen(false), 120);
+    },
+    onClear: handleClear,
+    "aria-label": placeholder,
+    enterKeyHint: "search" as const,
+    autoComplete: "off",
+  };
 
   return (
     // Mismo buscador de toda la web (SearchField): busca mientras escribes (0.5 s) o con Enter.
     <div ref={wrapperRef} className="w-full min-w-0">
-      <SearchField
-        ref={inputRef}
-        placeholder={placeholder}
-        value={inputValue}
-        onChange={(e) => {
-          const nextValue = e.target.value;
-          skipAutoOpenRef.current = false;
-          setInputValue(nextValue);
-          onSearchInputChange?.(nextValue);
-          setHighlightedIndex(-1);
-        }}
-        onKeyDown={handleKeyDown}
-        onFocus={() => {
-          if (skipAutoOpenRef.current) return;
-          if (suggestions.length > 0) {
-            setIsSuggestionsOpen(true);
-          }
-        }}
-        onBlur={() => {
-          window.setTimeout(() => {
-            setIsSuggestionsOpen(false);
-          }, 120);
-        }}
-        onClear={handleClear}
-        aria-label={placeholder}
-        enterKeyHint="search"
-        autoComplete="off"
-      />
+      {look === "studio" ? (
+        <StudioSearchInput ref={inputRef} onChange={typed} containerClassName="w-full" {...field} />
+      ) : (
+        <SearchField ref={inputRef} onChange={(e) => typed(e.target.value)} {...field} />
+      )}
       {portalReady && typeof document !== "undefined"
         ? createPortal(
             <>

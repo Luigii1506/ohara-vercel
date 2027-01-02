@@ -955,6 +955,11 @@ gente extra… 1 vs 1, todos contra todos de 4 u 8… un juego, al azar o los qu
   1.º al 4.º y premios.
 - **Justo** (`bracket.ts`, puro): los mejores van en lados opuestos y solo se topan al final; los grupos salen parejos (serpentina) y quienes venían juntos se reparten. «Por nivel»
   = `nivel.ts` (tipo Elo, con las partidas ya jugadas). El sorteo no usa Big Mom (pura suerte) ni el póker (muy largo) salvo que el dueño los marque (`NOT_DRAWN`). Empate en una serie = otra partida, o decide el dueño.
+- **En equipos: 2 contra 2, 3 contra 3 o 4 contra 4** (dueño 2027-01-02, con 30 personas en La cuerda: «ponmelo de 4vs4 directo»; «Cómo es» → «Equipos», `TorneoConfig.team`, 0 = sin equipos): solo con los juegos de equipos donde quepan
+  (`fits(game, 2, team)`). Los equipos son FIJOS: el que gana pasa completo. 30 personas = 8 equipos (6 de 4 y 2 de 3) y 8 partidas con el tercer lugar; se llevan una persona como mucho y «Por nivel» reparte a los mejores en equipos distintos.
+  - En la llave cada equipo es UNA entrada con número negativo (−3 = Equipo 3) y quién va en cuál lo dice `team` de cada persona: siempre `unitOf` / `membersOf`, nunca buscar a alguien por el `id` del lugar. Tocar a dos personas las cambia de equipo.
+  - `teamPlaces` dice qué equipo ganó por cómo quedó la mayoría de los suyos: si llegan muy pocos de un lado, el juego pasa a alguien al otro. En una serie cambian de lado cada partida (`teamSeat`).
+  - Se puede cambiar a alguien aunque su equipo ya haya jugado. Las Berries del lugar son para CADA persona del equipo; una carta es de una sola (la segunda de ese lugar, de otra persona).
 - **Cada partida es una mesa normal de la Sala** (`GameTable` con `mesaId: "torneo:<id>:<partida>"`, `own.torneo`): «¡Te toca!», sus teléfonos, OBS, ranking y «Empezar» funcionan igual, sin tocar Cloudflare. Al terminar,
   `tickTorneos` (`index.ts`; lo llaman el aviso de la sala y el panel) apunta cómo quedó, pasa a quien ganó y llama a la que sigue. La fila no sienta en su mesa a quien ya llamaron aquí (`places` en `sala.ts`).
 - **Una ficha por persona para TODO el torneo** (a quien tenga; primero las de ese live): queda usada con `setup.torneo`; cancelar el torneo la regresa. Berries y premios se dan una sola vez, al terminar

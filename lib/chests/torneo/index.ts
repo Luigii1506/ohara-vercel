@@ -12,7 +12,7 @@ import { readPresence, roomsReady } from "@/lib/chests/room";
 import { GAMES, gameOf, isBossGame, isGameKey, readOwn, type GameKey, type PrizeCard } from "@/lib/chests/rules";
 import { createTable, personOf, syncSala, type Person } from "@/lib/chests/sala";
 import { cancelTable, dropFree, freePlay, json, readSeats, reseat, seatOf, whoIs } from "@/lib/chests/tables";
-import { MAX_PLAYERS, MIN_PLAYERS, canRedo, finalOf, fits, gameNow, hasPlayed, isOver, isReady, nextMatch, nextOf, readConfig, realMatches, remake, roundsFor, settle, standings, rollOf, swapPerson, tally, withoutPeople, type RollPerson, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { MAX_PLAYERS, MIN_PLAYERS, canRedo, finalOf, fits, gameNow, hasPlayed, isOver, isReady, membersOf, nextMatch, nextOf, readConfig, realMatches, remake, roundsFor, settle, standings, rollOf, swapPerson, tally, teamPlaces, teamSeat, unitOf, withoutPeople, type RollPerson, type TorneoConfig, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 import { locked, readTorneo, save, type Torneo } from "@/lib/chests/torneo/data";
 import { tellStream } from "@/lib/chests/torneo/envivo";
 import { ensureCustomers } from "@/lib/customers";
@@ -291,7 +291,7 @@ export async function setGame(id: unknown, { match, round, index, game }: { matc
   const t = await change(id, "any", (t) => {
     const mine = t.matches.filter((m) => m.slots.length > 1 && m.rank === null && (match === undefined ? m.round === int(round) : m.id === match));
     if (!mine.length) throw new ChestError("Esa partida ya se jugó.");
-    if (mine.some((m) => !fits(game, m.slots.length))) throw new ChestError(`«${GAMES[game].name.es}» no se puede jugar con las personas de esa partida.`);
+    if (mine.some((m) => !fits(game, m.slots.length, t.config.team))) throw new ChestError(`«${GAMES[game].name.es}» no se puede jugar ${t.config.team ? `${t.config.team} contra ${t.config.team}` : "con las personas de esa partida"}.`);
     const matches = t.matches.map((m) => (mine.includes(m) ? { ...m, games: m.games.map((g, i) => (i >= m.plays.length && (index === undefined || index === null || i === int(index)) ? game : g)) } : m));
     return { ...t, config: { ...t.config, pick: "elige" as const }, matches };
   });
@@ -396,19 +396,24 @@ export async function callMatch(id: unknown, matchId: unknown) {
   for (const table of other) await cancelTable(table).catch(() => null);
   const m = t.matches.find((x) => x.id === matchId)!;
   const game = gameNow(m)!;
-  const people = m.slots.map((s) => t.players.find((p) => p.id === s.id)!);
+  const { team } = t.config;
+  // Cada partida de la serie cambian de lugar (o de lado, en equipos): nadie juega siempre del mismo.
+  const count = m.slots.length;
+  const people = m.slots.flatMap((s, i) => {
+    const side = (i + m.plays.length) % count;
+    return membersOf(t.players, s.id).map((p, k) => ({ p, color: team ? teamSeat(game, side, k) : side }));
+  });
   const plays: number[] = [];
   let tableId: number | null = null;
   try {
     const liveId = await liveNow();
-    // Cada partida de la serie cambian de lugar: nadie juega siempre del mismo lado.
-    const faces = await facesOf(people.map((p) => p.id));
+    const faces = await facesOf(people.map(({ p }) => p.id));
     const seats = [];
-    for (const [i, p] of Array.from(people.entries())) {
+    for (const { p, color } of people) {
       const face = faces.get(p.id) ?? p;
       const playId = await freePlay(p.id, face.name, game, "gift", liveId);
       plays.push(playId);
-      seats.push({ ...seatOf({ playId, customerId: p.id, name: face.name, avatarUrl: face.avatarUrl }, (i + m.plays.length) % people.length, true), ...(p.host ? { host: true as const } : {}) });
+      seats.push({ ...seatOf({ playId, customerId: p.id, name: face.name, avatarUrl: face.avatarUrl }, color, true), ...(p.host ? { host: true as const } : {}) });
     }
     const table = await createTable(prisma, { game, size: people.length, level: null, own: readOwn(game, { torneo: t.config.clean ? "limpio" : "normal" }), mode: "elige", free: true, liveId, mesaId: `torneo:${t.id}:${m.id}` });
     tableId = table.id;
@@ -430,7 +435,7 @@ export async function decideMatch(id: unknown, matchId: unknown, rawIds: unknown
   await change(id, "ACTIVE", async (t, tx) => {
     const m = t.matches.find((x) => x.id === matchId);
     if (!m || !isReady(m)) throw new ChestError("Esa partida ya se decidió, o le falta gente.");
-    if (ids.length !== m.pass || new Set(ids).size !== ids.length || !ids.every((x) => m.slots.some((s) => s.id === x))) throw new ChestError(m.pass === 1 ? "Elige a quién pasa." : `Elige a ${m.pass} personas.`);
+    if (ids.length !== m.pass || new Set(ids).size !== ids.length || !ids.every((x) => m.slots.some((s) => s.id === x))) throw new ChestError(m.pass === 1 ? (t.config.team ? "Elige qué equipo pasa." : "Elige a quién pasa.") : `Elige a ${m.pass} personas.`);
     table = m.table;
     if (table !== null && (await tx.gameTable.count({ where: { id: table, status: "PLAYING" } }))) throw new ChestError("Esa partida se está jugando. Termínala primero.");
     const sum = tally(m);
@@ -459,7 +464,7 @@ export async function redoMatch(id: unknown, matchId: unknown) {
   await syncSala();
 }
 
-/** Alguien ya no puede: entra otra persona en su lugar, si no ha jugado. La ficha de quien sale regresa. */
+/** Alguien ya no puede: entra otra persona en su lugar, si no ha jugado, y la ficha de quien sale regresa. En equipos también se puede ya empezado: su equipo no se queda con uno menos. */
 export async function replacePerson(id: unknown, rawOut: unknown, rawInto: unknown) {
   const into = await personOf(rawInto);
   const face = (await facesOf([into.customerId])).get(into.customerId);
@@ -469,12 +474,13 @@ export async function replacePerson(id: unknown, rawOut: unknown, rawInto: unkno
     const out = t.players.find((p) => p.id === int(rawOut));
     if (!out) throw new ChestError("Esa persona ya no está en el torneo.");
     if (t.players.some((p) => p.id === into.customerId)) throw new ChestError(`@${into.name} ya está en el torneo.`);
-    if (hasPlayed(t.matches, out.id)) throw new ChestError(`@${out.name} ya jugó: di quién pasa en esa partida.`);
-    const called = t.matches.find((m) => m.table !== null && m.slots.some((s) => s.id === out.id));
+    const played = hasPlayed(t.matches, unitOf(out));
+    if (played && !out.team) throw new ChestError(`@${out.name} ya jugó: di quién pasa en esa partida.`);
+    const called = t.matches.find((m) => m.table !== null && m.slots.some((s) => s.id === unitOf(out)));
     if (called && (await tx.gameTable.count({ where: { id: called.table!, status: "PLAYING" } }))) throw new ChestError("Esa partida ya se está jugando.");
     again = called ? { match: called.id, table: called.table! } : null;
-    if (out.ficha) await returnFichas(tx, { ...t, players: [out] });
-    const fresh: TorneoPlayer = { id: into.customerId, name: face?.name ?? into.name, avatarUrl: into.avatarUrl, fichas: 0, extra: true, level: START, games: 0 };
+    if (out.ficha && !played) await returnFichas(tx, { ...t, players: [out] });
+    const fresh: TorneoPlayer = { id: into.customerId, name: face?.name ?? into.name, avatarUrl: into.avatarUrl, fichas: 0, extra: true, level: START, games: 0, ...(out.team ? { team: out.team } : {}) };
     const [ready] = t.config.spend ? await spendFichas(tx, { ...t, players: [fresh] }) : [fresh];
     return { ...t, players: t.players.map((p) => (p === out ? ready : p)), matches: swapPerson(t.matches.map((m) => (m === called ? { ...m, table: null } : m)), out.id, into.customerId) };
   });
@@ -518,16 +524,18 @@ async function readResults(tx: Tx): Promise<Torneo[]> {
       // El dueño la quitó, o se perdió: que no se llame sola otra vez.
       if (table?.status !== "DONE") return { ...m, table: null, held: true };
       const seats = readSeats(table.seats);
-      const places = m.slots.map((s) => {
-        const seat = seats.find((x) => x.customerId === s.id);
-        return { id: s.id!, place: seat?.place ?? null, score: seat?.score ?? 0 };
-      });
+      const places = t.config.team
+        ? teamPlaces(m.slots.map((s) => s.id!), t.players, seats.map((s) => ({ customerId: s.customerId ?? null, place: s.place ?? null, score: s.score ?? 0 })))
+        : m.slots.map((s) => {
+            const seat = seats.find((x) => x.customerId === s.id);
+            return { id: s.id!, place: seat?.place ?? null, score: seat?.score ?? 0 };
+          });
       return { ...m, table: null, plays: [...m.plays, { game: gameOf(table.game), table: table.id, places }] };
     });
     let next: Torneo = changed ? { ...t, matches: settle(matches) } : t;
     if (isOver(next.matches)) {
       const places = standings(next.matches);
-      next = { ...next, status: "DONE", endedAt: new Date(), players: next.players.map((p) => ({ ...p, place: places.get(p.id) })) };
+      next = { ...next, status: "DONE", endedAt: new Date(), players: next.players.map((p) => ({ ...p, place: places.get(unitOf(p)) })) };
       changed = true;
     } else left.push(next);
     if (changed) await save(tx, next);
@@ -543,9 +551,13 @@ async function pay(t: Torneo) {
   }
   await locked(async (tx) => {
     const table = finalOf(t.matches)?.plays.at(-1)?.table ?? null;
+    const given = new Set<number>();
     for (const prize of t.config.prizes) {
       // Si dos quedaron en el mismo lugar (no hubo partida por el tercero), es de quien iba mejor sembrado.
-      const winner = t.players.find((p) => p.place === prize.place && !p.host);
+      // En equipos cada premio es de una persona: el segundo de ese lugar le toca a otra del mismo equipo.
+      const there = t.players.filter((p) => p.place === prize.place && !p.host);
+      const winner = (t.config.team ? there.find((p) => !given.has(p.id)) : undefined) ?? there[0];
+      if (winner) given.add(winner.id);
       const play = winner && (await tx.chestPlay.findFirst({ where: { customerId: winner.id, tableId: { in: t.matches.flatMap((m) => m.plays.flatMap((x) => x.table ?? [])) } }, orderBy: { id: "desc" }, select: { id: true, tableId: true } }));
       if (winner) await tx.gamePrize.updateMany({ where: { id: prize.id, status: "HELD", playId: null }, data: { status: "WON", customerId: winner.id, wonAt: new Date(), playId: play?.id ?? null, tableId: play?.tableId ?? table } });
       else await freePrizes(tx, [prize.id]);
@@ -613,7 +625,7 @@ export async function torneoBoard(rawOpen: unknown, changed = false) {
     shown,
     list: rows.map((row) => {
       const t = readTorneo(row);
-      return { id: t.id, name: t.name, status: t.status as "DRAFT" | "ACTIVE" | "DONE", at: (t.endedAt ?? t.startedAt ?? t.createdAt).toISOString(), people: t.players.length, size: t.config.size, champion: t.players.find((p) => p.place === 1)?.name ?? null };
+      return { id: t.id, name: t.name, status: t.status as "DRAFT" | "ACTIVE" | "DONE", at: (t.endedAt ?? t.startedAt ?? t.createdAt).toISOString(), people: t.players.length, size: t.config.size, team: t.config.team, champions: t.players.filter((p) => p.place === 1).map((p) => p.name) };
     }),
     open: torneo && {
       id: torneo.id,

@@ -13,7 +13,7 @@ import { Bracket } from "@/components/juegos/torneo/Bracket";
 import { StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioIconButton, StudioInput, StudioSegmented, StudioSelect } from "@/components/studio/ui";
 import { GAMES, GAME_KEYS, MAX_BERRIES, type GameKey } from "@/lib/chests/rules";
 import type { TorneoLive } from "@/lib/chests/torneo";
-import { TORNEO_COMMAND, MAX_PLAYERS, SIZES, drawable, fairText, finalOf, fits, formatText, gamesFor, matchName, realMatches, roundName, roundsFor, seriesOf, type GamePick as Picks, type Round, type Seeding, type TorneoConfig, type TorneoMatch } from "@/lib/chests/torneo/bracket";
+import { TORNEO_COMMAND, MAX_PLAYERS, SIZES, TEAM_SIZES, drawable, fairTeams, fairText, finalOf, fits, formatText, gamesFor, matchName, realMatches, roundName, roundsFor, seriesOf, teamText, teamsText, type GamePick as Picks, type Round, type Seeding, type TorneoConfig, type TorneoMatch } from "@/lib/chests/torneo/bracket";
 import { viewOf } from "@/lib/chests/torneo/vista";
 import { SHOP_TZ } from "@/lib/time/shopZone";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
  * Armar un torneo: a la izquierda quién juega y cómo; a la derecha la llave, que se vuelve a armar con cada cambio. Ahí mismo se toca a dos personas para cambiarlas de
  * lugar, o una partida para escoger su juego.
  */
-type Shape = "justa" | "duelo" | "grupo";
+type Shape = "justa" | "duelo" | "grupo" | "equipos";
 type Asking = { kind: "people" } | { kind: "one" } | { kind: "pool" } | { kind: "match"; id: string; index: number } | { kind: "round"; round: number } | { kind: "prize"; place: number };
 const PICKS: { value: Picks; label: string; hint: string }[] = [
   { value: "uno", label: "Uno solo", hint: "Todo el torneo es del mismo juego." },
@@ -34,11 +34,18 @@ const SEEDS: { value: Seeding; label: string; hint: string }[] = [
   { value: "azar", label: "Al azar", hint: "Sorteo: cualquiera puede tocarle a cualquiera." },
   { value: "mano", label: "A mi modo", hint: "Toca a dos personas en la llave y cambian de lugar." },
 ];
+/** Lo mismo, cuando van en equipos. */
+const TEAM_SEEDS: Record<Seeding, string> = {
+  nivel: "Con lo que ha ganado cada quien en los juegos. Los mejores se reparten en equipos distintos, para que queden parejos.",
+  azar: "Sorteo: a cualquiera le puede tocar con cualquiera.",
+  mano: "Toca a dos personas en la llave y cambian de equipo.",
+};
 const liveName = (live: TorneoLive) => `${new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: SHOP_TZ }).format(new Date(live.at)).replace(/\./g, "")}${live.online ? " · al aire" : ""} · ${live.people} ${live.people === 1 ? "persona" : "personas"}, ${live.fichas} ${live.fichas === 1 ? "ficha" : "fichas"}`;
 const people = (n: number) => (n === 1 ? "1 persona" : `${n} personas`);
 /** «8 grupos de 5 · pasan 2», «1 de 4 y 2 de 3 · pasan 2», «10 partidas de 1 contra 1». */
-function roundText({ sizes, pass }: Round, last: boolean) {
+function roundText({ sizes, pass }: Round, last: boolean, team = 0) {
   const real = sizes.filter((n) => n > 1);
+  if (team) return last ? teamText(team).es : `${real.length} ${real.length === 1 ? "partida" : "partidas"} de ${teamText(team).es}${real.length < sizes.length ? " · 1 equipo pasa directo" : ""}`;
   if (last) return real[0] === 2 ? "1 contra 1" : `${real[0]} personas`;
   const bye = real.length < sizes.length ? " · 1 pasa directo" : "";
   const duels = (n: number) => `${n} ${n === 1 ? "partida" : "partidas"} de 1 contra 1`;
@@ -49,20 +56,20 @@ function roundText({ sizes, pass }: Round, last: boolean) {
 }
 
 /** Cómo va a ser con la gente que hay ahorita, ronda por ronda. */
-function Plan({ n, rounds, matches }: { n: number; rounds: Round[]; matches: TorneoMatch[] }) {
+function Plan({ n, team, rounds, matches }: { n: number; /** De cuántos es cada equipo; 0 = sin equipos. */ team: number; rounds: Round[]; matches: TorneoMatch[] }) {
   if (!rounds.length) return null;
   return (
     <div className="flex flex-col gap-2 rounded-st bg-st-muted px-3.5 py-3">
-      <p className="text-[13px] font-semibold text-st-ink">Con {people(n)}</p>
+      <p className="text-[13px] font-semibold text-st-ink">Con {people(n)}{team ? ` · ${teamsText(n, team)}` : ""}</p>
       <ol className="flex flex-col gap-1">
         {rounds.map((r, i) => (
           <li key={i} className="grid grid-cols-[104px_minmax(0,1fr)] gap-2 text-[13px] leading-snug">
             <span className="text-st-subtle">{roundName(matches, i + 1).es}</span>
-            <span className="text-st-ink">{roundText(r, i === rounds.length - 1)}</span>
+            <span className="text-st-ink">{roundText(r, i === rounds.length - 1, team)}</span>
           </li>
         ))}
       </ol>
-      <p className="text-xs leading-snug text-st-subtle">{fairText(rounds)}</p>
+      <p className="text-xs leading-snug text-st-subtle">{team ? fairTeams(n, team) : fairText(rounds)}</p>
     </div>
   );
 }
@@ -79,7 +86,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
   const sizes = real.map((m) => m.slots.length);
   const rounds = useMemo(() => roundsFor(players.length, config, matches) ?? [], [players.length, config, matches]);
   // Con «Más justa» la llave se acomoda al juego: sirven todos los que alcancen para esta gente.
-  const good = useMemo(() => (config.fair ? GAME_KEYS.filter((g) => SIZES.some((n) => fits(g, n))).filter((g) => players.length < 2 || roundsFor(players.length, { ...config, pick: "uno", game: g }) !== null) : gamesFor(sizes.length ? sizes : [config.size])), [config, players.length, matches]); // eslint-disable-line react-hooks/exhaustive-deps
+  const good = useMemo(() => (config.fair ? GAME_KEYS.filter((g) => SIZES.some((n) => fits(g, n))).filter((g) => players.length < 2 || roundsFor(players.length, { ...config, pick: "uno", game: g }) !== null) : gamesFor(sizes.length ? sizes : [config.size], config.team)), [config, players.length, matches]); // eslint-disable-line react-hooks/exhaustive-deps
   const duels = sizes.every((n) => n === 2);
   const end = finalOf(matches);
   const missing = real.filter((m) => m.games.some((g) => g === null)).length;
@@ -144,10 +151,12 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
           <StudioCardHeader title="Cómo es" />
           <div className="flex flex-col gap-5 p-[18px]">
             <Group label="Cada partida">
-              <StudioSegmented<Shape> fullWidth value={config.fair ? "justa" : config.size === 2 ? "duelo" : "grupo"} onChange={(next) => void set(next === "justa" ? { fair: true } : { fair: false, size: next === "duelo" ? 2 : Math.max(4, config.size) })} options={[{ value: "justa", label: "Más justa" }, { value: "duelo", label: "1 contra 1" }, { value: "grupo", label: "En grupo" }]} />
+              <StudioSegmented<Shape> fullWidth value={config.team ? "equipos" : config.fair ? "justa" : config.size === 2 ? "duelo" : "grupo"} onChange={(next) => void set(next === "equipos" ? { fair: false, size: 2, team: config.team || 4 } : next === "justa" ? { fair: true, team: 0 } : { fair: false, team: 0, size: next === "duelo" ? 2 : Math.max(4, config.size) })} options={[{ value: "justa", label: "Más justa" }, { value: "duelo", label: "1 contra 1" }, { value: "grupo", label: "En grupo" }, { value: "equipos", label: "Equipos" }]} />
+              {config.team ? <StudioChips label="De cuántos es cada equipo" className="pt-1" value={config.team} onChange={(team) => void set({ team })} options={TEAM_SIZES.map((n) => ({ value: n as number, label: teamText(n).es }))} /> : null}
+              {config.team ? <p className="text-xs text-st-subtle">Los equipos son fijos: el que gana pasa completo.</p> : null}
               {config.fair ? <p className="text-xs text-st-subtle">De cuántos es cada partida sale solo, según la gente y el juego. Si sacas o agregas a alguien, se vuelve a armar.</p> : null}
               {!config.fair && config.size > 2 ? <StudioChips label="De cuántas personas" className="pt-1" value={config.size} onChange={(size) => void set({ size })} options={SIZES.slice(1).map((n) => ({ value: n as number, label: `De ${n}` }))} /> : null}
-              <Plan n={players.length} rounds={rounds} matches={matches} />
+              <Plan n={players.length} team={config.team} rounds={rounds} matches={matches} />
             </Group>
             {!config.fair && config.size > 2 ? (
               <Group label="Cuántos pasan de cada grupo">
@@ -174,7 +183,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
               <>
                 <div className="flex flex-wrap gap-2">
                   <StudioButton onClick={() => setAsking({ kind: "pool" })}>
-                    <Gamepad2 className="h-4 w-4" /> {config.pool.length ? `De ${config.pool.length} que elegí` : `De los ${drawable(sizes.length ? sizes : [config.size], []).length} que sirven`}
+                    <Gamepad2 className="h-4 w-4" /> {config.pool.length ? `De ${config.pool.length} que elegí` : `De los ${drawable(sizes.length ? sizes : [config.size], [], config.team).length} que sirven`}
                   </StudioButton>
                   <StudioButton disabled={busy} onClick={() => void act("draw", { what: "juegos" })}>
                     <Dices className="h-4 w-4" /> Sortear otra vez
@@ -193,10 +202,10 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
         </StudioCard>
 
         <StudioCard>
-          <StudioCardHeader title="Quién contra quién" />
+          <StudioCardHeader title={config.team ? "Cómo se arman los equipos" : "Quién contra quién"} />
           <div className="flex flex-col gap-4 p-[18px]">
             <StudioSegmented fullWidth value={config.seeding} onChange={(seeding) => void set({ seeding })} options={SEEDS.map(({ value, label }) => ({ value, label }))} />
-            <p className="text-xs text-st-subtle">{seed.hint}</p>
+            <p className="text-xs text-st-subtle">{config.team ? TEAM_SEEDS[seed.value] : seed.hint}</p>
             {config.seeding === "mano" ? null : (
               <StudioButton className="self-start" disabled={busy || players.length < 2} title={config.seeding === "nivel" ? "Solo cambian de lugar quienes tienen el mismo nivel" : undefined} onClick={() => void act("draw", { what: "gente" })}>
                 <Shuffle className="h-4 w-4" /> Sortear otra vez
@@ -208,7 +217,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
         <StudioCard>
           <StudioCardHeader title="Qué se gana" />
           <div className="flex flex-col gap-4 p-[18px]">
-            <BerriesField value={config.berries} onSave={(berries) => void set({ berries })} />
+            <BerriesField label={config.team ? "Berries por lugar, a cada quien del equipo" : "Berries por lugar"} value={config.berries} onSave={(berries) => void set({ berries })} />
             {open.prizes.map((p) => (
               <div key={p.id} className="flex items-center gap-3">
                 <PrizeThumb src={p.image} />
@@ -221,6 +230,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
                 </StudioIconButton>
               </div>
             ))}
+            {config.team ? <p className="text-xs text-st-subtle">Cada carta es para una persona: si quieres que gane todo el equipo, pon {config.team} del mismo lugar.</p> : null}
             <StudioButton className="self-start" disabled={busy} onClick={() => setAsking({ kind: "prize", place: 1 })}>
               <Gift className="h-4 w-4" /> {open.prizes.length ? "Poner otro premio" : "Poner una carta de premio"}
             </StudioButton>
@@ -238,7 +248,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
         <StudioCard className="flex flex-col gap-3 p-[18px] sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-[15px] font-semibold text-st-ink">{people(players.length)}</span>
-            <span className="text-[13px] text-st-subtle">{open.problems[0] ?? [formatText(config.size).es, config.series > 1 || config.finalSeries > 1 ? `hasta ${plays} partidas` : `${plays} partidas`, missing ? `${missing === 1 ? "falta" : "faltan"} ${missing} por darle juego` : "", late ? `${late} no ${late === 1 ? "ha" : "han"} entrado` : ""].filter(Boolean).join(" · ")}</span>
+            <span className="text-[13px] text-st-subtle">{open.problems[0] ?? [formatText(config.size, config.team).es, config.series > 1 || config.finalSeries > 1 ? `hasta ${plays} partidas` : `${plays} partidas`, missing ? `${missing === 1 ? "falta" : "faltan"} ${missing} por darle juego` : "", late ? `${late} no ${late === 1 ? "ha" : "han"} entrado` : ""].filter(Boolean).join(" · ")}</span>
           </div>
           <div className="flex items-center gap-2">
             <StudioButton size="lg" variant={erase ? "danger" : "danger-ghost"} disabled={busy} onBlur={() => setErase(false)} onClick={() => (erase ? void act("cancel") : setErase(true))}>
@@ -251,7 +261,7 @@ export function Builder({ torneos, open }: { torneos: TorneosState; open: Torneo
         </StudioCard>
         {matches.length ? (
           <StudioCard className="flex min-w-0 flex-col gap-4 p-[18px]">
-            <p className="text-[13px] text-st-subtle">{picked === null ? "Toca a dos personas para cambiarlas de lugar, o una partida para escoger su juego." : `¿Con quién cambia de lugar @${players[picked]?.name}?`}</p>
+            <p className="text-[13px] text-st-subtle">{picked === null ? `Toca a dos personas para cambiarlas de ${config.team ? "equipo" : "lugar"}, o una partida para escoger su juego.` : `¿Con quién cambia de ${config.team ? "equipo" : "lugar"} @${players[picked]?.name}?`}</p>
             <Bracket view={view} skin="st" askGame onMatch={(id) => setAsking({ kind: "match", id, index: 0 })} onPerson={tapPerson} picked={picked} />
           </StudioCard>
         ) : null}
@@ -310,10 +320,10 @@ function GameRow({ game, title, several, missing, onPick }: { game: GameKey | nu
   );
 }
 
-function BerriesField({ value, onSave }: { value: number[]; onSave: (next: number[]) => void }) {
+function BerriesField({ label, value, onSave }: { label: string; value: number[]; onSave: (next: number[]) => void }) {
   const field = useTyping(value, onSave);
   return (
-    <Group label="Berries por lugar">
+    <Group label={label}>
       <div className="grid grid-cols-4 gap-2">
         {field.shown.map((n, i) => (
           <label key={i} className="flex flex-col gap-1">
@@ -364,7 +374,7 @@ function GameDrawers({ asking, open, good, act, set, setAsking }: { asking: Aski
         {asking?.kind === "round" ? (
           <GamePick
             value={null}
-            only={gamesFor(round.map((m) => m.slots.length))}
+            only={gamesFor(round.map((m) => m.slots.length), config.team)}
             onChange={(game) => {
               void act("game", { round: asking.round, game });
               close();
@@ -373,14 +383,14 @@ function GameDrawers({ asking, open, good, act, set, setAsking }: { asking: Aski
         ) : null}
       </DrawerFrame>
       <DrawerFrame open={Boolean(match)} title={match ? `Juego de ${matchName(matches, match).es}` : ""} width="max-w-2xl" onClose={close}>
-        {match && asking?.kind === "match" ? <MatchGame match={match} index={asking.index} onIndex={(index) => setAsking({ ...asking, index })} onPick={(index, game) => void act("game", { match: match.id, index, game }).then((ok) => ok && index === match.games.length - 1 && close())} /> : null}
+        {match && asking?.kind === "match" ? <MatchGame match={match} team={config.team} index={asking.index} onIndex={(index) => setAsking({ ...asking, index })} onPick={(index, game) => void act("game", { match: match.id, index, game }).then((ok) => ok && index === match.games.length - 1 && close())} /> : null}
       </DrawerFrame>
     </>
   );
 }
 
 /** El juego de una partida; si es a varias, uno para cada una. */
-export function MatchGame({ match, index, onIndex, onPick }: { match: TorneoMatch; index: number; onIndex: (index: number) => void; onPick: (index: number, game: GameKey) => void }) {
+export function MatchGame({ match, team, index, onIndex, onPick }: { match: TorneoMatch; /** De cuántos es cada equipo; 0 = sin equipos. */ team: number; index: number; onIndex: (index: number) => void; onPick: (index: number, game: GameKey) => void }) {
   const at = Math.max(index, match.plays.length);
   return (
     <>
@@ -389,7 +399,7 @@ export function MatchGame({ match, index, onIndex, onPick }: { match: TorneoMatc
       ) : null}
       <GamePick
         value={match.games[at] ?? null}
-        only={(Object.keys(GAMES) as GameKey[]).filter((g) => fits(g, match.slots.length))}
+        only={(Object.keys(GAMES) as GameKey[]).filter((g) => fits(g, match.slots.length, team))}
         onChange={(game) => {
           onPick(at, game);
           if (at < match.games.length - 1) onIndex(at + 1);

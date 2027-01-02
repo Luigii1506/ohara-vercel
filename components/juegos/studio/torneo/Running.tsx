@@ -15,7 +15,7 @@ import { Bracket } from "@/components/juegos/torneo/Bracket";
 import { Avatar } from "@/components/live-stream/ui";
 import { STUDIO_FOCUS, StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioIconButton } from "@/components/studio/ui";
 import { GAMES } from "@/lib/chests/rules";
-import { canRedo, formatText, gameNow, hasPlayed, inOrder, isReady, matchName, realMatches, slotText, tally, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
+import { canRedo, formatText, gameNow, hasPlayed, inOrder, isReady, matchName, membersOf, realMatches, slotText, tally, teamName, unitOf, type TorneoMatch, type TorneoPlayer } from "@/lib/chests/torneo/bracket";
 import { viewOf } from "@/lib/chests/torneo/vista";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +49,7 @@ export function Running({ torneos, open }: { torneos: TorneosState; open: Torneo
         <div className="flex flex-col gap-3 border-b border-st-border-soft px-[18px] py-3.5 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[15px] font-semibold text-st-ink">{open.name}</span>
-            <span className="text-[13px] text-st-subtle">{`${formatText(open.config.size).es} · ${players.length} personas · ${done} de ${real.length} listas`}</span>
+            <span className="text-[13px] text-st-subtle">{`${formatText(open.config.size, open.config.team).es} · ${players.length} personas · ${done} de ${real.length} listas`}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StudioButton variant={shown ? "gold" : "secondary"} disabled={busy} title={shown ? "La llave se ve en el stream" : "Se esconde sola mientras se ve una partida y regresa al terminar"} onClick={() => void act("show", { on: !shown })}>
@@ -139,32 +139,36 @@ function NoShow({ match, torneos, open, waiting, onMore }: { match: TorneoMatch;
   const [sure, setSure] = useState<number | null>(null);
   const waited = useWaited(match.since);
   if (!waiting) return null;
-  const people = match.slots.map((s) => open.players.find((p) => p.id === s.id)!);
-  const duel = people.length === 2;
+  const units = match.slots.map((s) => ({ id: s.id!, people: membersOf(open.players, s.id) }));
+  const duel = units.length === 2;
+  const team = Boolean(open.config.team);
   return (
     <StudioCard className="flex flex-col gap-3 p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-semibold text-st-ink">{duel ? "¿No llega alguien? Elige quién gana" : "¿No llega alguien?"}</span>
+        <span className="text-sm font-semibold text-st-ink">{team ? "¿No llega un equipo? Elige cuál gana" : duel ? "¿No llega alguien? Elige quién gana" : "¿No llega alguien?"}</span>
         {waited ? <span className="shrink-0 text-xs tabular-nums text-st-subtle">{`Esperando ${waited}`}</span> : null}
       </div>
       {duel ? (
         <div className="grid grid-cols-2 gap-2">
-          {people.map((p) => {
-            const inside = p.host || open.inside.includes(p.id);
+          {units.map(({ id, people }) => {
+            const [p] = people;
+            const came = people.filter((x) => x.host || open.inside.includes(x.id)).length;
+            const inside = came === people.length;
+            const name = team ? teamName(id).es : `@${p.name}`;
             return (
               <button
-                key={p.id}
+                key={id}
                 type="button"
                 disabled={busy}
-                aria-pressed={sure === p.id}
+                aria-pressed={sure === id}
                 onBlur={() => setSure(null)}
-                onClick={() => (sure === p.id ? void act("decide", { match: match.id, ids: [p.id] }) : setSure(p.id))}
-                className={cn("flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-st border bg-st-surface px-3 text-left hover:bg-st-hover disabled:opacity-50", sure === p.id ? "border-st-gold bg-st-gold-soft" : "border-st-border", STUDIO_FOCUS)}
+                onClick={() => (sure === id ? void act("decide", { match: match.id, ids: [id] }) : setSure(id))}
+                className={cn("flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-st border bg-st-surface px-3 text-left hover:bg-st-hover disabled:opacity-50", sure === id ? "border-st-gold bg-st-gold-soft" : "border-st-border", STUDIO_FOCUS)}
               >
-                <Avatar url={p.avatarUrl} name={p.name} size={28} />
+                {team ? null : <Avatar url={p.avatarUrl} name={p.name} size={28} />}
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-medium text-st-ink">{sure === p.id ? "Sí, que gane" : `@${p.name}`}</span>
-                  <span className={cn("truncate text-xs", inside ? "text-st-ok-ink" : "text-st-subtle")}>{sure === p.id ? `@${p.name}` : inside ? "Ya entró" : "No ha entrado"}</span>
+                  <span className="truncate text-sm font-medium text-st-ink">{sure === id ? "Sí, que gane" : name}</span>
+                  <span className={cn("truncate text-xs", inside ? "text-st-ok-ink" : "text-st-subtle")}>{sure === id ? name : team ? `${came} de ${people.length} ya entraron` : inside ? "Ya entró" : "No ha entrado"}</span>
                 </span>
               </button>
             );
@@ -181,7 +185,7 @@ function NoShow({ match, torneos, open, waiting, onMore }: { match: TorneoMatch;
 function NextCard({ match, torneos, open, onMatch }: { match: TorneoMatch; torneos: TorneosState; open: TorneoOpen; onMatch: (id: string) => void }) {
   const { busy, act } = torneos;
   const game = gameNow(match);
-  const people = match.slots.map((s) => open.players.find((p) => p.id === s.id)!);
+  const units = match.slots.map((s) => ({ id: s.id!, people: membersOf(open.players, s.id) }));
   return (
     <StudioCard className="flex flex-col gap-3 p-4">
       <div className="flex items-center gap-3">
@@ -194,6 +198,9 @@ function NextCard({ match, torneos, open, onMatch }: { match: TorneoMatch; torne
           <span className="truncate text-lg font-semibold leading-tight text-st-ink">{game ? GAMES[game].name.es : "Falta su juego"}</span>
         </div>
       </div>
+      {units.map(({ id, people }) => (
+      <div key={id} className="flex flex-col gap-1">
+      {open.config.team ? <span className="text-[13px] font-semibold text-st-ink">{teamName(id).es}</span> : null}
       <ul className="flex flex-col gap-1">
         {people.map((p) => (
           <li key={p.id} className="flex h-11 items-center gap-2.5 rounded-st bg-st-muted/60 px-3">
@@ -203,6 +210,8 @@ function NextCard({ match, torneos, open, onMatch }: { match: TorneoMatch; torne
           </li>
         ))}
       </ul>
+      </div>
+      ))}
       {game ? (
         <StudioButton variant="primary" className="h-14 w-full text-base" disabled={busy || Boolean(match.calling && Date.now() - match.calling < 15_000)} onClick={() => void act("call", { match: match.id })}>
           <BellRing className="h-5 w-5" /> Llamar a la mesa
@@ -254,29 +263,30 @@ function MatchDrawer({ id, torneos, open, onClose }: { id: string | null; torneo
       <DrawerFrame open={id !== null && !out} title={doing === "game" ? `Juego de ${matchName(open.matches, m).es}` : matchName(open.matches, m).es} width={doing === "game" ? "max-w-2xl" : undefined} step={doing} onClose={close}>
         {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
         {doing === "game" ? (
-          <MatchGame match={m} index={index} onIndex={setIndex} onPick={(i, game) => void act("game", { match: m.id, index: i, game }).then((ok) => ok && i === m.games.length - 1 && setDoing("menu"))} />
+          <MatchGame match={m} team={open.config.team} index={index} onIndex={setIndex} onPick={(i, game) => void act("game", { match: m.id, index: i, game }).then((ok) => ok && i === m.games.length - 1 && setDoing("menu"))} />
         ) : (
           <>
-            {doing === "decide" ? <p className="text-[13px] text-st-subtle">{m.pass === 1 ? "Toca a quien pasa." : `Toca a ${m.pass} personas, de la mejor a la que sigue.`}</p> : null}
+            {doing === "decide" ? <p className="text-[13px] text-st-subtle">{open.config.team ? "Toca al equipo que pasa." : m.pass === 1 ? "Toca a quien pasa." : `Toca a ${m.pass} personas, de la mejor a la que sigue.`}</p> : null}
             <ul className="flex flex-col gap-1.5">
               {(m.rank ?? m.slots.map((s) => s.id)).map((who, i) => {
                 const p = open.players.find((x) => x.id === who);
+                const team = open.config.team && who !== null ? membersOf(open.players, who) : null;
                 const points = who !== null ? sum.get(who)?.points : 0;
                 const through = m.rank !== null && i < m.pass;
                 const at = who === null ? -1 : order.indexOf(who);
                 const row = (
                   <>
-                    {p ? <Avatar url={p.avatarUrl} name={p.name} size={30} /> : <span className="h-[30px] w-[30px] shrink-0 rounded-full border-2 border-dashed border-st-border" />}
+                    {team ? null : p ? <Avatar url={p.avatarUrl} name={p.name} size={30} /> : <span className="h-[30px] w-[30px] shrink-0 rounded-full border-2 border-dashed border-st-border" />}
                     <span className="flex min-w-0 flex-1 flex-col text-left">
-                      <span className="truncate text-sm font-medium text-st-ink">{p ? `@${p.name}` : slotText(open.matches, m.slots[i]).es}</span>
-                      {m.plays.length && p ? <span className="text-xs text-st-subtle">{duel ? `${points} ${points === 1 ? "ganada" : "ganadas"}` : `${points} puntos`}</span> : p && open.inside.includes(p.id) ? <span className="text-xs text-st-ok-ink">Adentro</span> : null}
+                      <span className="truncate text-sm font-medium text-st-ink">{team ? teamName(who!).es : p ? `@${p.name}` : slotText(open.matches, m.slots[i]).es}</span>
+                      {m.plays.length && (p || team) ? <span className="text-xs text-st-subtle">{duel ? `${points} ${points === 1 ? "ganada" : "ganadas"}` : `${points} puntos`}</span> : p && open.inside.includes(p.id) ? <span className="text-xs text-st-ok-ink">Adentro</span> : null}
                     </span>
                     {through ? <Check className="h-4 w-4 shrink-0 text-st-gold-ink" aria-label="Pasa" /> : null}
                     {at >= 0 ? <b className="shrink-0 text-sm tabular-nums text-st-gold-ink">{at + 1}.º</b> : null}
                   </>
                 );
                 return (
-                  <li key={who ?? `f${i}`} className={cn("flex items-center rounded-st bg-st-muted/60 pr-1.5", at >= 0 && "bg-st-gold-soft")}>
+                  <li key={who ?? `f${i}`} className={cn("flex flex-wrap items-center rounded-st bg-st-muted/60 pr-1.5", at >= 0 && "bg-st-gold-soft")}>
                     {doing === "decide" && who !== null ? (
                       <button type="button" disabled={busy} aria-pressed={at >= 0} onClick={() => pick(who)} className={cn("flex min-h-[52px] min-w-0 flex-1 items-center gap-3 rounded-st px-3 hover:bg-st-hover", STUDIO_FOCUS)}>
                         {row}
@@ -284,10 +294,26 @@ function MatchDrawer({ id, torneos, open, onClose }: { id: string | null; torneo
                     ) : (
                       <span className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 px-3">{row}</span>
                     )}
-                    {doing === "menu" && p && !p.host && !hasPlayed(open.matches, p.id) ? (
+                    {doing === "menu" && p && !p.host && !hasPlayed(open.matches, unitOf(p)) ? (
                       <StudioIconButton label={`Que entre alguien en lugar de @${p.name}`} disabled={busy} onClick={() => setOut(p)}>
                         <UserRoundPen className="h-4 w-4" />
                       </StudioIconButton>
+                    ) : null}
+                    {team ? (
+                      <ul className="flex w-full flex-col pb-1.5 pl-3">
+                        {team.map((x) => (
+                          <li key={x.id} className="flex min-h-9 items-center gap-2.5">
+                            <Avatar url={x.avatarUrl} name={x.name} size={24} />
+                            <span className="min-w-0 flex-1 truncate text-[13px] text-st-text">@{x.name}</span>
+                            {m.rank === null && (x.host || open.inside.includes(x.id)) ? <span className="shrink-0 text-xs text-st-ok-ink">Adentro</span> : null}
+                            {doing === "menu" && m.rank === null && !playing && !x.host ? (
+                              <StudioIconButton label={`Que entre alguien en lugar de @${x.name}`} disabled={busy} onClick={() => setOut(x)}>
+                                <UserRoundPen className="h-4 w-4" />
+                              </StudioIconButton>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
                     ) : null}
                   </li>
                 );
@@ -298,7 +324,7 @@ function MatchDrawer({ id, torneos, open, onClose }: { id: string | null; torneo
                 {m.plays.map((play, i) => (
                   <li key={i} className="flex justify-between gap-3">
                     <span className="truncate">{`${i + 1}. ${GAMES[play.game].name.es}`}</span>
-                    <span className="shrink-0 font-medium text-st-ink">{play.places.filter((x) => x.place === 1).map((x) => `@${open.players.find((p) => p.id === x.id)?.name}`).join(" y ") || "Nadie ganó"}</span>
+                    <span className="shrink-0 font-medium text-st-ink">{play.places.filter((x) => x.place === 1).map((x) => (open.config.team ? teamName(x.id).es : `@${open.players.find((p) => p.id === x.id)?.name}`)).join(" y ") || "Nadie ganó"}</span>
                   </li>
                 ))}
               </ol>
@@ -330,7 +356,7 @@ function MatchDrawer({ id, torneos, open, onClose }: { id: string | null; torneo
                 ) : null}
                 {ready && !playing ? (
                   <StudioButton size="lg" onClick={() => setDoing("decide")}>
-                    <Check className="h-4 w-4" /> Decidir quién pasa sin jugarla
+                    <Check className="h-4 w-4" /> {open.config.team ? "Decidir qué equipo pasa sin jugarla" : "Decidir quién pasa sin jugarla"}
                   </StudioButton>
                 ) : null}
                 {(m.plays.length || m.by === "mano") && !playing && canRedo(open.matches.map((x) => (open.playing.includes(x.table ?? 0) ? x : { ...x, table: null })), m.id) ? (
@@ -362,14 +388,17 @@ function MatchDrawer({ id, torneos, open, onClose }: { id: string | null; torneo
 // ─── Ya terminó ───────────────────────────────────────────────────────────
 
 function Podium({ open }: { open: TorneoOpen }) {
-  const top = open.players.filter((p) => p.place && p.place <= 8).sort((a, b) => a.place! - b.place!);
+  const top = open.players.filter((p) => p.place && p.place <= (open.config.team ? 4 : 8)).sort((a, b) => a.place! - b.place!);
   return (
     <StudioCard>
       <StudioCardHeader title="Cómo quedaron" />
       <ul className="divide-y divide-st-border-soft">
         {top.map((p) => {
           const berries = p.host ? 0 : (open.config.berries[p.place! - 1] ?? 0);
-          const prizes = open.prizes.filter((x) => x.place === p.place);
+          // En equipos, la primera carta es de la primera persona de ese lugar; la segunda, de la que sigue (como en `pay`).
+          const mates = top.filter((x) => x.place === p.place && !x.host);
+          const there = open.prizes.filter((x) => x.place === p.place);
+          const prizes = open.config.team ? there.filter((_, i) => mates[i < mates.length ? i : 0] === p) : there;
           return (
             <li key={p.id} className="flex items-center gap-3 px-[18px] py-2.5">
               <span className={cn("w-7 shrink-0 text-center text-[15px] font-bold tabular-nums", p.place === 1 ? "text-st-gold-ink" : "text-st-subtle")}>{p.place}.º</span>

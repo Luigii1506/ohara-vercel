@@ -163,7 +163,9 @@ function Duel({ t }: { t: Extract<TorneoOnStream, { kind: "duelo" }> }) {
           <div style={{ flexShrink: 0, fontSize: 23, lineHeight: 1, padding: "9px 12px 10px", borderRadius: 12, background: missing ? PALM.white : PALM.lime, border: `3px solid ${PALM.ink}` }}>{missing === 0 ? "¡Listos!" : missing === 1 ? "Falta 1" : `Faltan ${missing}`}</div>
         ) : null}
       </div>
-      {versus ? (
+      {t.teams ? (
+        <Teams key={t.of} t={t} teams={t.teams} />
+      ) : versus ? (
         <div key={t.of} style={{ display: "grid", gridTemplateColumns: "1fr 62px 1fr", alignItems: "center", padding: "14px 10px 12px" }}>
           <Fighter p={t.people[0]} />
           <span style={{ justifySelf: "center", display: "grid", placeItems: "center", width: 62, height: 62, borderRadius: 999, background: PALM.ink, color: PALM.yellow, fontSize: 30, lineHeight: 1, animation: "torneo-in 520ms 260ms ease-out both" }}>VS</span>
@@ -186,6 +188,34 @@ function Duel({ t }: { t: Extract<TorneoOnStream, { kind: "duelo" }> }) {
         {known && !missing ? "¡Ya va a empezar!" : <>Entra ya en <span style={{ color: PALM.yellow }}>{SALA_URL}</span></>}
       </div>
     </>
+  );
+}
+
+/** Equipo contra equipo: cada quien con su nombre y si ya entró. */
+function Teams({ t, teams }: { t: Extract<TorneoOnStream, { kind: "duelo" }>; teams: { name: string; score: number | null }[] }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 58px 1fr", alignItems: "center", padding: "9px 10px 10px" }}>
+      {teams.map((team, side) => (
+        <div key={team.name} style={{ gridColumn: side * 2 + 1, gridRow: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: 25, lineHeight: 1.1, paddingBottom: 3 }}>
+            <span>{team.name}</span>
+            {team.score !== null ? <span style={{ fontSize: 18 }}>{`${team.score} ${team.score === 1 ? "ganada" : "ganadas"}`}</span> : null}
+          </div>
+          {t.people
+            .filter((p) => p.side === side)
+            .map((p) => (
+              <div key={p.name} style={{ display: "flex", alignItems: "center", gap: 9, height: 50, minWidth: 0, animation: "torneo-in 420ms ease-out both" }}>
+                <Photo who={p} size={40} ring={PALM.ink} dim={p.here === false} />
+                <span style={{ minWidth: 0 }}>
+                  <Name text={`@${p.name}`} size={20} width={166} />
+                  <Tag p={p} small />
+                </span>
+              </div>
+            ))}
+        </div>
+      ))}
+      <span style={{ gridColumn: 2, gridRow: 1, justifySelf: "center", display: "grid", placeItems: "center", width: 42, height: 42, borderRadius: 999, background: PALM.ink, color: PALM.yellow, fontSize: 20, lineHeight: 1 }}>VS</span>
+    </div>
   );
 }
 

@@ -375,6 +375,11 @@ export const PIEZAS = [
     },
   },
   // La foto de SE BUSCA
+  // La ruta del Grand Line: Gol D. Roger y el abrigo de capitán de quien juega
+  { id: "pelo_roger", ranura: "pelo", es: "Pelo negro de Roger", en: "Roger's black hair", tipo: "codigo", hueso: "head" },
+  { id: "roger_bigote", ranura: "nariz", es: "Bigote del Rey de los Piratas", en: "Pirate King's moustache", tipo: "codigo", hueso: "head" },
+  P("roger_abrigo", "abrigo", "Abrigo rojo de capitán", "Red captain coat", { malla: "garp_capa", tono: "#c9302c" }),
+  P("capitan_abrigo", "abrigo", "Abrigo de capitán de tu color", "Captain coat in your color", { malla: "garp_capa", tono: "jugador" }),
   { id: "novato_sombrero", ranura: "cabeza", es: "Tricornio pirata", en: "Pirate tricorn", tipo: "codigo", hueso: "head" },
   { id: "attachan_gorra", ranura: "cabeza", es: "Gorra de fotógrafo de la Marina", en: "Marine photographer cap", tipo: "codigo", hueso: "head" },
   // Con la plaga: cuernos de hielo y ojos rojos
@@ -907,6 +912,8 @@ export const TRAJES = {
   kalifa: { es: "Kalifa", en: "Kalifa", ropa: ["kalifa_pelo", "kalifa_lentes", "vivi_aretes", "kalifa_vestido", "kalifa_falda", "botas_negras"] },
   spandam: { es: "Spandam", en: "Spandam", ropa: ["pelo_spandam", "spandam_mascara", "garp_traje", "spandam_saco", "garp_cinturon", "spandam_pantalon", "botas_negras"] },
   discipulo: { es: "Discípulo de los dugongos", en: "Kung Fu Dugong disciple", ropa: ["pelo_discipulo", "discipulo_cinta", "samurai_haori", "discipulo_faja", "discipulo_pantalon", "luffy_sandalias"] },
+  roger: { es: "Gol D. Roger", en: "Gol D. Roger", ropa: ["pelo_roger", "roger_bigote", "buggy_camisa", "roger_abrigo", "barba_cuello", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
+  capitan: { es: "Capitán de la ruta", en: "Captain on the route", ropa: ["novato_sombrero", "buggy_camisa", "capitan_abrigo", "garp_cinturon", "zoro_pantalon", "botas_negras"] },
   novato: { es: "Pirata novato", en: "Rookie pirate", ropa: ["novato_sombrero", "buggy_camisa", "luffy_chaleco", "faja_amarilla", "zoro_pantalon", "botas_negras"] },
   attachan: { es: "Attachan", en: "Attachan", ropa: ["pelo_samurai", "attachan_gorra", "garp_traje", "luffy_chaleco", "garp_cinturon", "garp_pantalon", "botas_negras"] }, // el chaleco en café (color #b98a4a)
   mr2: { es: "Mr. 2 Bon Clay", en: "Mr. 2 Bon Clay", ropa: ["pelo_mr2", "mr2_cara", "buggy_camisa", "mr2_abrigo", "mr2_cisnes", "mr2_tutu", "mr2_zapatillas"] }, // con la camisa en celeste (color #59bdea)

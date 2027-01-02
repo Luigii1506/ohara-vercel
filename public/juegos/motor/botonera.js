@@ -52,6 +52,8 @@ export function botonera({ T, abrir, efectos }) {
   document.addEventListener("pointerdown", (e) => { if (!caja.hidden && !boton.contains(e.target)) cierra(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !caja.hidden) { cierra(); boton.focus(); } }); addEventListener("resize", cierra);
   addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.ohara === "habla" && typeof e.data.voz === "boolean") { va.voz = e.data.voz; pinta(); } });
+  // Lo cambió en el juego que se abre adentro de «La ruta del Grand Line».
+  addEventListener("storage", (e) => { for (const k in LLAVE) if (e.key === LLAVE[k]) { va[k] = e.newValue !== "0"; aplica(); } });
   // El teléfono todavía no lo deja sonar: se dice junto al botón y se quita con el primer toque (o solo, para no estorbar).
   const pide = () => {
     if (suena() || (!va.musica && !va.efectos) || !boton.offsetParent && getComputedStyle(boton).position !== "fixed") return; if (!boton.getBoundingClientRect().width) return;

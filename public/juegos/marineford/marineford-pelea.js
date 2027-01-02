@@ -1,5 +1,5 @@
 // La pelea de «La batalla de Marineford» (dueño 2027-01-01), cuadro por cuadro y sin nada de dibujo. La partida completa (escoger, tiempos, sala) va en marineford-reglas.js. Pelea tipo Smash de 2 a 4; el manejo es el de Flash Party, que ya resolvió cómo se pelea en un
-// teléfono («ellos ya resolvieron todos los problemas»). Cuatro peleadores con sus propias habilidades y TODOS pueden regresar al escenario. Lo medido y de dónde salió: docs/batalla-de-marineford/flash-party.md.
+// teléfono («ellos ya resolvieron todos los problemas»). Cada peleador con sus propias habilidades y TODOS pueden regresar al escenario. Lo medido y de dónde salió: docs/batalla-de-marineford/flash-party.md.
 //
 // Todo va en cuadros de 1/60 s (`paso`) y solo con + − × ÷ y raíz: da igual en cualquier teléfono. Cada quien manda { n: cuadro, i: lugar, x, y: palanca (−10…10),
 // h: qué trae apretado (1 ataque · 2 especial · 4 escudo · 8 brinco), k: lo que acaba de apretar (a ataque · s especial · j brinco · e escudo · g agarrar),
@@ -24,6 +24,8 @@ export const MUEVE = { anda: 0.11, corre: 0.235, arranca: 0.045, frena: 0.026, a
 export const VUELO = 0.95;
 /** Un toque que llega tantito antes de poder se guarda estos cuadros · para caer bien. */
 export const GUARDA = 8, TEC = 14;
+/** Después de quedarse sin poder moverse, este rato no le vuelve a pasar. */
+export const INMUNE = 300;
 export const ESCUDO = { lleno: 50, gasta: 0.14, sube: 0.085, perfecto: 4, mareo: 190 };
 /** Medido en 72 vidas perdidas: desde el escenario se sale casi siempre entre 110 y 150 %. Una de cada tres se pierde peleando afuera, con mucho menos. */
 export const EMPUJE = 1.16;
@@ -43,10 +45,10 @@ export function puno(G, t) { const m = G.m; if (t <= m[0][0]) return [m[0][1], m
 export const CUERPO = [[0, 0.5, 0.42], [0, 1.25, 0.62]], BAJITO = [[0, 0.42, 0.42], [0.1, 0.8, 0.55]];
 
 // ---------- Empieza ----------
-const nuevo = (i, x, q = "luffy") => ({ i, q, x, y: 0, vx: 0, vy: 0, lx: 0, ly: 0, f: x > 0 ? -1 : 1, e: "piso", t: 0, a: null, g: [], car: 0, pis: 0, baja: 0, abajo: 0, rapido: false, pct: 0, v: 3, br: 1, esq: 1, lado: 1, coh: 1, inv: 0, hs: 0, st: 0, D: 0, esc: ESCUDO.lleno, orN: 0, orV: 0, con: -1, por: -1, porN: 0, b: null, c: { x: 0, y: 0, h: 0 }, hizo: 0, saco: 0, dio: 0, cayo: 0, resto: 0 });
+const nuevo = (i, x, q = "luffy") => ({ i, q, x, y: 0, vx: 0, vy: 0, lx: 0, ly: 0, f: x > 0 ? -1 : 1, e: "piso", t: 0, a: null, g: [], car: 0, pis: 0, baja: 0, abajo: 0, rapido: false, pct: 0, v: 3, br: 1, esq: 1, lado: 1, coh: 1, inv: 0, hs: 0, st: 0, D: 0, esc: ESCUDO.lleno, orN: 0, orV: 0, con: -1, por: -1, porN: 0, b: null, c: { x: 0, y: 0, h: 0 }, hizo: 0, saco: 0, dio: 0, cayo: 0, resto: 0, mal: "", inm: 0 });
 /**
  * e = qué hace: piso · prep (se agacha para brincar) · aire · ataca · escudo · bajaE (guarda el escudo) · aturde (le pegaron) · tirado · para · rueda · tec · esquiva · aterriza ·
- * tiene (agarró a alguien) · preso · mareo (se le rompió el escudo) · orilla · sube · cae (ya usó su especial de arriba) · fuera · espera (regresa). br = brincos que le quedan en el aire.
+ * piedra (no se puede mover: `mal` = "piedra" por Hancock, "luz" por el destello de Kizaru; picarle a los botones lo acorta y luego un rato `inm` no le vuelve a pasar) · tiene (agarró a alguien) · preso · mareo (se le rompió el escudo) · orilla · sube · cae (ya usó su especial de arriba) · fuera · espera (regresa). br = brincos que le quedan en el aire.
  */
 export function empieza(count, { vidas = 3, dura = 360, k = {}, munecos = [], quienes = [] } = {}) {
   return { n: 0, fin: null, sub: 0, lim: dura * 60, vidas, k: { ...PERILLAS, ...k }, munecos, ev: [], en: 0, o: [], on: 0, final: null, p: Array.from({ length: count }, (_, i) => ({ ...nuevo(i, SALIDAS[i], PERSONAJES[quienes[i]] ? quienes[i] : "luffy"), v: vidas })) };
@@ -81,6 +83,7 @@ function manda(b, p, k, d) {
   if (e === "tirado" && p.t >= 16) { if (k === "a") { ataca(b, p, "parate"); p.inv = b.n + 8; return true; } pon(p, "para"); p.inv = b.n + 14; return true; }
   if (e === "esquiva" && k === "g" && DIR[d] && p.t <= 7) { p.vx = DIR[d] * 0.2; return true; } // tocó y luego deslizó el escudo: esquiva para ese lado
   if (e === "preso") { const o = b.p[p.con]; if (o && o.e === "tiene") o.t += 3; return true; } // picarle a lo que sea te zafa antes
+  if (e === "piedra") { p.st -= 3; return true; }
   if (e === "orilla" && p.t >= 6) {
     if (k === "j") { p.x = -p.f * (MEDIO + 0.3); p.y = -1.2; p.vy = M.brinco * b.k.brinco * quien(p).brinco; p.vx = p.f * 0.05; pon(p, "aire"); p.orN = b.n + 24; apunta(b, "brinca", p.i); return true; }
     p.car = k === "a" || k === "s" ? 2 : k === "e" ? 1 : 0; pon(p, "sube"); p.inv = b.n + 20; return true;
@@ -122,6 +125,7 @@ function actua(b, p) {
   if (p.e === "escudo") { p.vx = acerca(p.vx, 0, 0.012); p.esc -= ESCUDO.gasta; if (p.esc <= 0) return rompe(b, p); if (!(c.h & 4) && p.t >= 9) pon(p, "bajaE"); return; }
   if (p.e === "ataca") return golpe(b, p);
   if (p.e === "aturde") { if (--p.st <= 0) { p.st = 0; libre(b, p); } if (!enAire(p)) p.vx = acerca(p.vx, 0, 0.01); return; }
+  if (p.e === "piedra") { p.vx = acerca(p.vx, 0, 0.02); if (--p.st <= 0) { p.st = 0; p.mal = ""; p.inm = b.n + INMUNE; libre(b, p); apunta(b, "suelta", p.i); } return; }
   if (p.e === "bajaE" || p.e === "aterriza" || p.e === "para" || p.e === "tec") { p.vx = acerca(p.vx, 0, M.frena); if (p.t >= (p.e === "aterriza" ? p.car : { bajaE: 6, para: 18, tec: 18 }[p.e])) libre(b, p); return; }
   if (p.e === "rueda") { p.vx = p.t < 20 ? p.car * 0.2 : 0; if (p.t >= 28) { p.vx = 0; libre(b, p); } return; }
   if (p.e === "tirado") { p.vx = acerca(p.vx, 0, 0.008); if (p.t >= 16 && abs(c.x) >= 6) { p.car = signo(c.x); p.f = -p.car; pon(p, "rueda"); p.inv = b.n + 18; } else if (p.t > 60 || (p.t >= 16 && c.y > 6)) { pon(p, "para"); p.inv = b.n + 12; } return; }
@@ -150,6 +154,9 @@ function golpe(b, p) {
   if (!aire) p.vx = n === "carrera" ? (p.t < 18 ? p.f * 0.27 * quien(p).vel : acerca(p.vx, 0, 0.02)) : acerca(p.vx, 0, MUEVE.frena * 0.8);
   if (G.avanza) { const [de, a, v] = G.avanza; if (p.t < de) { p.vx *= 0.8; p.vy = aire ? 0 : p.vy; } else if (p.t < a) { p.vx = p.f * v; p.vy = 0; } else if (p.t === a) p.vx = p.f * 0.12; }
   if (G.despega) { const [t, vy, va] = G.despega; if (p.t < t) { p.vx *= 0.8; if (aire) p.vy = -0.01; } else if (p.t === t) { p.pis = -1; p.vy = vy; p.vx = (c.x / 10) * va; p.lx = p.ly = 0; p.rapido = false; } }
+  if (G.luz) { const [de, a, vx, vy, fin] = G.luz; if (p.t >= de && p.t < a) { p.pis = -1; p.vx = (c.x / 10) * vx; p.vy = vy; p.lx = p.ly = 0; } else if (p.t === a) { p.vx *= 0.35; p.vy = fin; } }
+  if (G.temblor && p.t === G.de && !aire) apunta(b, "tiembla", p.i, { a: n });
+  if (G.intocable && p.t >= G.intocable[0] && p.t < G.intocable[1]) p.inv = Math.max(p.inv, b.n + 1); // hecho luz: nadie le puede pegar
   if (n === "pisa" && p.t < 12 && p.vy < 0.03) p.vy = 0.03; // se detiene tantito antes de bajar
   if (G.cada && p.t > G.de && p.t <= G.a && (p.t - G.de) % G.cada === 0) p.g = [];
   if (G.tira && p.t === G.tira[0]) tira(b, p, G.tira);
@@ -194,27 +201,31 @@ function aterriza(b, p, i, baja) {
     p.ly = 0; if (p.b && (p.b.k === "e" || p.b.k === "g")) { const rumbo = DIR[p.b.d] ?? (abs(p.c.x) >= 6 ? signo(p.c.x) : 0); p.b = null; p.lx = p.vx = 0; p.st = 0; if (rumbo) { p.car = rumbo; pon(p, "rueda"); } else pon(p, "tec"); p.inv = b.n + 20; return apunta(b, "tec", p.i); }
     p.st = 0; return pon(p, "tirado");
   }
-  if (p.e === "mareo") return; if (p.e === "ataca") { const G = golpes(p)[p.a]; if (["toca", "lado", "abajo"].includes(p.a) || G.otra || G.tira || G.suelta) return; p.car = G.lag ?? 4; return pon(p, "aterriza"); }
+  if (p.e === "mareo" || p.e === "piedra") return; if (p.e === "ataca") { const G = golpes(p)[p.a]; if (["toca", "lado", "abajo"].includes(p.a) || G.otra || G.tira || G.suelta) return; p.car = G.lag ?? 4; return pon(p, "aterriza"); }
   p.car = p.e === "cae" ? 20 : p.e === "esquiva" ? 10 : duro ? 3 : 1; pon(p, "aterriza");
 }
 
 // ---------- Golpes ----------
 /** ¿Le dio? 2 = con el puño, 1 = con lo largo del brazo, 0 = no. */
 function toca(p, G, o) {
-  const [mx, my] = puno(G, p.t), pata = G.con[0] === "P", h = pata ? CADERA : HOMBRO, ax = p.x + h[0] * p.f, ay = p.y + h[1], bx = p.x + mx * p.f, by = p.y + my, solo = "GCBF".includes(G.con), bajo = o.e === "tirado" || (o.e === "piso" && o.c.y <= -6 && abs(o.c.x) < 7); let sale = 0;
+  const [mx, my] = puno(G, p.t), pata = G.con[0] === "P", h = pata ? CADERA : HOMBRO, ax = p.x + h[0] * p.f, ay = p.y + h[1], bx = p.x + mx * p.f, by = p.y + my, solo = G.suelto || "GCBF".includes(G.con), bajo = o.e === "tirado" || (o.e === "piso" && o.c.y <= -6 && abs(o.c.x) < 7); let sale = 0;
   for (const [cx, cy, cr] of bajo ? BAJITO : CUERPO) {
     const x = o.x + cx * o.f, y = o.y + cy, R = cr + G.r, d2 = (x - bx) * (x - bx) + (y - by) * (y - by); if (d2 < R * R) return 2; if (solo) continue;
     const ux = bx - ax, uy = by - ay, L = ux * ux + uy * uy || 1; let k = ((x - ax) * ux + (y - ay) * uy) / L; k = k < 0 ? 0 : k > 1 ? 1 : k; const qx = ax + ux * k - x, qy = ay + uy * k - y, r = cr + G.r * 0.6; if (qx * qx + qy * qy < r * r) sale = 1;
   }
   return sale;
 }
+/** El terremoto de Barbablanca: a todo el que esté parado en el mismo piso, aunque no lo toque. Se brinca. */
+const tiembla = (p, G, o) => Boolean(G.temblor) && p.pis >= 0 && o.pis === p.pis && abs(o.x - p.x) < G.temblor;
 /** `p` le da a `o`. `f` = hacia dónde iba; `lejos` = fue con algo que voló, así que quien pega no se detiene. */
 function dale(b, p, o, G, parte, carga, [x, y], { f = p.f, lejos = false } = {}) {
   const K = b.k, antes = o.e, Go = antes === "ataca" ? golpes(o)[o.a] : null, flojo = parte === 1 && G.largo ? G.largo : 1, d = G.d * flojo * carga * K.dano * quien(p).dano;
   const est = Go ? (Go.a && o.t > Go.a ? "castigo" : "contra") : null, firme = Go?.aguanta && o.t >= Go.aguanta[0] && o.t <= Go.aguanta[1];
   o.pct = Math.round((o.pct + d) * 10) / 10; p.hizo += d; p.dio++; o.por = p.i; o.porN = b.n;
   if (firme) { o.hs = 4; if (!lejos) p.hs = Math.round((6 + d * 0.5) * K.pausa); apunta(b, "pega", p.i, { v: o.i, x, y, d, D: 0, a: p.a, hs: 4, firme: 1 }); return; } // aguanta: le duele, pero no se mueve
-  suelta(b, o); let [dx, dy] = parte === 1 && G.alto?.length ? G.alto : G.dir; dx *= f; if (G.con === "G" || G.con === "B" || G.lados) dx = abs(dx) * signo(o.x - p.x || f); const D = ((G.b + (G.g * o.pct) / 100) * flojo * carga * K.empuje * EMPUJE) / quien(o).peso, piso = !enAire(o);
+  if (G.mal && antes !== "piedra" && o.inm <= b.n && abs(o.x) < MEDIO && o.y > -0.1) { suelta(b, o); Object.assign(o, { vx: 0, vy: 0, lx: 0, ly: 0, a: null, b: null, rapido: false, mal: G.mal[0], st: G.mal[1] }); pon(o, "piedra"); o.hs = 6; if (!lejos) p.hs = 6; apunta(b, "pega", p.i, { v: o.i, x, y, d, D: 0, a: p.a, hs: 6, mal: G.mal[0] }); return; }
+  if (antes === "piedra") { o.mal = ""; o.inm = b.n + INMUNE; }
+  suelta(b, o); let [dx, dy] = parte === 1 && G.alto?.length ? G.alto : G.dir; dx *= f; if (G.con === "G" || G.con === "B" || G.lados) dx = abs(dx) * signo(o.x - p.x || f); const D = ((G.b + (G.g * o.pct) / 100) * flojo * carga * K.empuje * EMPUJE * (antes === "piedra" ? 0.8 : 1)) / quien(o).peso, piso = !enAire(o);
   if (piso && dy < 0) dy = -dy * 0.8; dx += (o.c.x / 10) * 0.17; dy += (o.c.y / 10) * 0.17; const L = Math.sqrt(dx * dx + dy * dy) || 1; dx /= L; dy /= L; // la palanca cambia tantito tu vuelo
   o.lx = dx * D * (1 - VUELO); o.ly = dy * D * (1 - VUELO); o.vx = 0; o.vy = 0; o.D = D; o.st = Math.round(14 + D * 1.2); o.f = lejos ? -f : signo(p.x - o.x || -p.f); o.a = null; o.b = null; o.rapido = false; o.br = Math.max(o.br, 1); o.coh = o.lado = o.esq = 1; pon(o, "aturde");
   if (D > 1.6 || !piso) { o.pis = -1; if (piso) o.y += 0.02; } else o.ly = 0;
@@ -230,25 +241,30 @@ function seVa(b, o) {
 
 // ---------- Lo que vuela solo ----------
 function tira(b, p, [, k, x, y]) {
-  const T = TIROS[k]; for (const [dx, dy] of T.n ?? [[0, 0]]) { const mios = b.o.filter((o) => o.i === p.i && o.k === k); if (mios.length >= T.solo) b.o.splice(b.o.indexOf(mios[0]), 1); b.o.push({ id: ++b.on, i: p.i, k, f: p.f, x: p.x + (x + dx) * p.f, y: p.y + y + dy, v: T.v * p.f, vy: 0, t: 0, g: [] }); }
+  const T = TIROS[k]; if (T.vuelve && b.o.some((o) => o.i === p.i && o.k === k)) return; for (const [dx, dy, vy = 0] of T.n ?? [[0, 0]]) { const mios = b.o.filter((o) => o.i === p.i && o.k === k); if (mios.length >= T.solo) b.o.splice(b.o.indexOf(mios[0]), 1); b.o.push({ id: ++b.on, i: p.i, k, f: p.f, x: p.x + (x + dx) * p.f, y: p.y + y + dy, v: T.v * p.f, vy: vy + (T.abanico ? (((p.car * 3) % 5) - 2) * T.abanico : 0), t: 0, g: [] }); }
   apunta(b, "tira", p.i, { a: k, x: p.x + x * p.f, y: p.y + y });
 }
-const quita = (b, o, k = "deshace") => { o.fin = true; apunta(b, k, o.i, { x: o.x, y: o.y, a: o.k }); };
+const quita = (b, o, k = "deshace") => { if (o.fin) return; o.fin = true; const t = TIROS[o.k].truena; apunta(b, t ? "truena" : k, o.i, { x: o.x, y: o.y, a: o.k }); if (t) b.o.push({ id: ++b.on, i: o.i, k: t, f: o.f, x: o.x, y: o.y + 0.5, v: 0, vy: 0, t: 0, g: [] }); };
 /** ¿Toca este cuerpo? `alto` = es más alto que ancho (un corte, un remolino). */
 function alcanza(T, o, q) { const c = [q.x + 0, q.y + 0.9], dx = Math.max(0, abs(o.x - c[0]) - 0.45), alto = T.alto ?? 0, y = o.y + (T.piso ? alto : 0), dy = Math.max(0, abs(y - c[1]) - 0.85 - alto); return dx * dx + dy * dy < T.r * T.r; }
 function vuelan(b) {
   for (const o of b.o) {
     const T = TIROS[o.k], p = b.p[o.i]; if (o.hs > 0) { o.hs--; continue; } o.t++; o.x += o.v; if (T.frena) o.v *= T.frena;
     if (T.piso) { const s = PISOS.find((s) => o.x >= s.x0 && o.x <= s.x1 && o.y >= s.y - 0.02 && o.y - s.y < 0.35); if (s) { o.y = s.y; o.vy = 0; } else { o.vy = Math.max(-0.3, o.vy - 0.02); const y0 = o.y; o.y += o.vy; const t = PISOS.find((s) => o.x >= s.x0 && o.x <= s.x1 && y0 >= s.y && o.y <= s.y); if (t) { o.y = t.y; o.vy = 0; } } }
-    if (o.t >= T.vida || abs(o.x) > FUERA.x || o.y < FUERA.abajo || (!T.piso && o.y < 0 && o.y > -GRUESO && abs(o.x) < MEDIO)) { quita(b, o, "apaga"); continue; }
-    if (T.cada && o.t % T.cada === 0) o.g = []; if (T.arma && o.t < T.arma) continue;
+    if (!T.piso && !T.vuelve && o.vy) o.y += o.vy;
+    if (T.vuelve && o.t >= T.vuelve) { // la mano de Buggy regresa a su dueño, esté donde esté
+      if (o.t === T.vuelve) o.g = []; const dx = p.x - o.x, dy = p.y + 1 - o.y, L = Math.sqrt(dx * dx + dy * dy) || 1, v = Math.min(0.62, 0.12 + (o.t - T.vuelve) * 0.03); if (L < 0.9 || p.e === "fuera") { o.fin = true; apunta(b, "vuelve", o.i, { x: o.x, y: o.y }); continue; } o.v = (dx / L) * v; o.vy = (dy / L) * v; o.y += o.vy;
+    }
+    if (o.t >= T.vida || abs(o.x) > FUERA.x || o.y < FUERA.abajo || (!T.piso && !T.vuelve && o.y < 0 && o.y > -GRUESO && abs(o.x) < MEDIO)) { quita(b, o, "apaga"); continue; }
+    if (T.cada && o.t % T.cada === 0) o.g = []; if (o.fin || (T.arma && o.t < T.arma)) continue;
     for (const q of b.p) {
       if (q === p || o.g.includes(q.i) || q.inv > b.n || (QUIETO.has(q.e) && q.e !== "orilla" && q.e !== "sube") || (q.e === "esquiva" && q.t >= 3 && q.t <= 24) || !alcanza(T, o, q)) continue;
+      if (T.truena) { quita(b, o); break; } // una bomba no pega: truena
       const G = { ...T, alto: null }, Gq = q.e === "ataca" ? golpes(q)[q.a] : null; o.g.push(q.i);
       if (q.e === "escudo") { if (q.t <= ESCUDO.perfecto) { apunta(b, "perfecto", q.i, { x: o.x, y: o.y }); q.hs = 4; } else { q.esc -= T.d * 1.1; q.vx = signo(o.v || 1) * (0.04 + T.d * 0.008); q.hs = Math.round(2 + T.d * 0.35); if (q.esc <= 0) rompe(b, q); else apunta(b, "escudo", q.i, { x: o.x, y: o.y, d: T.d }); } if (!T.queda) quita(b, o); break; }
       if (Gq?.rebota && q.t >= Gq.rebota[0] && q.t <= Gq.rebota[1]) { o.i = q.i; o.v = -o.v * 1.15; o.f = -o.f; o.t = 0; o.g = []; apunta(b, "perfecto", q.i, { x: o.x, y: o.y }); break; }
       if (Gq?.contra && q.t >= Gq.contra[0] && q.t <= Gq.contra[1]) { contesta(b, q, signo(o.x - q.x || -o.f), T.d); quita(b, o); break; }
-      dale(b, p, q, G, 2, 1, [(o.x + q.x) / 2, (o.y + q.y + 1) / 2], { f: signo(o.v || o.f), lejos: true }); if (!T.queda) { quita(b, o); break; }
+      dale(b, p, q, G, 2, 1, [(o.x + q.x) / 2, (o.y + q.y + 1) / 2], { f: T.centro ? signo(q.x - o.x || o.f) : signo(o.v || o.f), lejos: true }); if (!T.queda) { quita(b, o); break; }
     }
   }
   // Si chocan dos de gente distinta, gana el más fuerte; iguales, se deshacen los dos.
@@ -259,9 +275,9 @@ function vuelan(b) {
 function contesta(b, p, lado, d) { p.f = lado; apunta(b, "perfecto", p.i, { x: p.x + lado * 0.6, y: p.y }); ataca(b, p, "replica"); p.car = Math.min(60, Math.round(d * 4)); p.inv = b.n + 12; p.hs = 8; }
 function pelea(b) {
   const L = [];
-  for (const p of b.p) { if (p.e !== "ataca" || p.hs > 0) continue; const G = golpes(p)[p.a]; if (!G.de || p.t < G.de || p.t > G.a) continue; for (const o of b.p) { if (o === p || p.g.includes(o.i) || o.inv > b.n || QUIETO.has(o.e) && o.e !== "orilla" && o.e !== "sube" || (o.e === "esquiva" && o.t >= 3 && o.t <= 24) || o.e === "fuera") continue; const s = toca(p, G, o); if (s) L.push([p, o, G, s]); } }
-  for (const [p, o, G, s] of L) {
-    const [mx, my] = puno(G, p.t), x = (p.x + mx * p.f + o.x) / 2, y = (p.y + my + o.y + 1) / 2; const agarre = p.a === "agarra" || G.agarre; if (o.e === "preso" && agarre) continue; p.g.push(o.i);
+  for (const p of b.p) { if (p.e !== "ataca" || p.hs > 0) continue; const G = golpes(p)[p.a]; if (!G.de || p.t < G.de || p.t > G.a) continue; for (const o of b.p) { if (o === p || p.g.includes(o.i) || o.inv > b.n || QUIETO.has(o.e) && o.e !== "orilla" && o.e !== "sube" || (o.e === "esquiva" && o.t >= 3 && o.t <= 24) || o.e === "fuera") continue; const s = toca(p, G, o) || (tiembla(p, G, o) ? 3 : 0); if (s) L.push([p, o, G, s]); } }
+  for (const [p, o, G, z] of L) {
+    const s = z === 3 ? 1 : z, [mx, my] = puno(G, p.t), x = z === 3 ? o.x : (p.x + mx * p.f + o.x) / 2, y = z === 3 ? o.y + 0.3 : (p.y + my + o.y + 1) / 2; const agarre = p.a === "agarra" || G.agarre; if (o.e === "preso" && agarre) continue; p.g.push(o.i);
     if (agarre) { if (p.con >= 0 || o.con >= 0 || (enAire(o) && !G.agarre) || o.e === "orilla" || o.e === "sube" || p.e !== "ataca") continue; p.con = o.i; o.con = p.i; o.vx = o.lx = 0; o.vy = o.ly = 0; pon(o, "preso"); if (enAire(p)) ataca(b, p, "tiraA"); else pon(p, "tiene"); p.car = 0; p.vx *= 0.3; apunta(b, "agarra", p.i, { v: o.i }); continue; }
     if (o.e === "escudo") {
       if (o.t <= ESCUDO.perfecto) { p.hs = 22; o.hs = 5; apunta(b, "perfecto", o.i, { x, y }); continue; }

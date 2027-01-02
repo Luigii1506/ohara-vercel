@@ -355,7 +355,7 @@ function loQueVe() { const o = guys[quien()].root.position, c = Math.cos(camara.
 // ---------- El stream: dos cámaras ----------
 // Siempre se ve a quien va ganando y, en la otra mitad, lo más emocionante que hace alguien más (motor/director.js); en medio, el mapa con todos. Con una persona escogida a mano (o toda la isla), solo eso.
 const suyas = new Map(), corren = (v) => v.players.flatMap((p, i) => (esta(p) && REGLAS.juega(v, i) ? [i] : [])), dobles = (v) => me() < 0 && Boolean(v) && !ended && !ensayo && u === null && v.phase === "play" && !sacri.activo() && lente.lugar(room.seats) < 0 && !lente.arriba && corren(v).length > 1;
-const sola = () => { if (!vistas) return; vistas = null; dos.rotula(null); dos.olvida(); camara = nueva(); view = null; document.body.classList.remove("dos"); for (const e of tags2.concat(cuentas2)) e.hidden = true; $("isla").hidden = true; };
+const sola = () => { if (!vistas) return; vistas = null; dos.rotula(null); dos.olvida(); camara = nueva(); view = null; document.body.classList.remove("dos", "una"); for (const e of tags2.concat(cuentas2)) e.hidden = true; $("isla").hidden = true; };
 /** Qué hace alguien ahorita y qué tan interesante es: [qué tan bueno, cómo se dice]. */
 function queHace(v, i, t) {
   const p = v.players[i], o = guys[i].root.position, oro = p.b >= 0 && v.aves.find((a) => a.id === p.b)?.v > 1, lejos = (x, z) => Math.hypot(o.x - x, o.z - z), otros = corren(v).filter((j) => j !== i); if (REGLAS.aturdido(p, t)) return [2.5, T("¡Lo tumbaron!", "Knocked down!")];
@@ -366,12 +366,12 @@ function queHace(v, i, t) {
 const letra = new Map(); /** Cada letrero se queda un momento, para alcanzar a leerlo. */ const fijo = (k, s) => { const o = letra.get(k), ms = performance.now(); if (!o || (o.s !== s && ms - o.t > 1000)) letra.set(k, { s, t: ms }); return letra.get(k).s; };
 let cuento = { a: "", hasta: 0 }; /** Lo que acaba de pasar entre dos personas, arriba. */ const relata = (a) => { cuento = { a, hasta: performance.now() + 2600 }; };
 function doble(dt, v, t, W, H) {
-  document.body.classList.add("dos"); document.body.classList.toggle("lados", dos.lado); const l = corren(v), m = $("marca").hidden ? H : $("marca").getBoundingClientRect().top - 6, cajas = dos.parte({ x: 0, y: 0, w: W, h: m }), hace = new Map(l.map((i) => [i, queHace(v, i, t)])), top = Math.max(...l.map((i) => v.players[i].score)), van = l.filter((i) => v.players[i].score === top), lid = van.find((i) => dos.en.includes(i)) ?? van[0];
-  const va = dos.escoge(l.map((i) => ({ i, lider: i === lid, vale: hace.get(i)[0] }))), antes = vistas; vistas = []; const ve = [];
+  const una = lente.cuantas(room.camaras) === 1; document.body.classList.add("dos"); document.body.classList.toggle("una", una); document.body.classList.toggle("lados", dos.lado); const l = corren(v), m = $("marca").hidden ? H : $("marca").getBoundingClientRect().top - 6, cajas = dos.parte({ x: 0, y: 0, w: W, h: m }, 4, una), hace = new Map(l.map((i) => [i, queHace(v, i, t)])), top = Math.max(...l.map((i) => v.players[i].score)), van = l.filter((i) => v.players[i].score === top), lid = van.find((i) => dos.en.includes(i)) ?? van[0];
+  const va = dos.escoge(l.map((i) => ({ i, lider: i === lid, vale: hace.get(i)[0] })), una ? 1 : 2), antes = vistas; vistas = []; const ve = [];
   va.forEach((i, k) => {
     if (i < 0) return; if (!suyas.has(i) || !antes?.some((w) => w.i === i)) suyas.set(i, nueva()); ojo = i; camara = suyas.get(i); hueco = cajas[k]; detras(dt, v, t); ve.push([camera.position.clone(), loQueVe()]); const o = guys[i].root.position; vistas.push({ i, box: hueco, p: camera.position.clone(), q: camera.quaternion.clone(), f: camera.fov, o: V(o.x, o.y + 0.9, o.z) });
     etiquetas(v, hueco.w, hueco.h, k ? tags2 : tags); corrales(v, hueco.w, hueco.h, k ? cuentas2 : cuentas); if (!k) pintaGlobos();
-  }); hueco = null; ojo = vistas[0].i; camara = suyas.get(ojo); mundo.despeja(ve, null, dt);
+  }); if (vistas.length < 2) for (const e of tags2.concat(cuentas2)) e.hidden = true; hueco = null; ojo = vistas[0].i; camara = suyas.get(ojo); mundo.despeja(ve, null, dt);
   dos.rotula(vistas.map((w) => { const n = 1 + l.filter((i) => v.players[i].score > v.players[w.i].score).length; return { color: color(w.i), lugar: T(`${n}.º`, `#${n}`), nombre: arroba(w.i), dice: fijo(w.i, hace.get(w.i)[1]) }; })); $("flecha").hidden = true; isla(v);
 }
 const pega = (w) => { camera.position.copy(w.p); camera.quaternion.copy(w.q); camera.fov = w.f; camera.aspect = w.box.w / w.box.h; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); mundo.U.jug.value.copy(w.o); mundo.U.hoyo.value = 1; };

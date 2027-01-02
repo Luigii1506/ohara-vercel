@@ -7,7 +7,7 @@ import { useTyping } from "@/components/juegos/studio/parts";
 import { useSetup } from "@/components/juegos/studio/useSetup";
 import { StudioBanner, StudioButton, StudioCard, StudioCardHeader, StudioChips, StudioField, StudioInput } from "@/components/studio/ui";
 import type { ChestSettings } from "@/lib/chests";
-import { SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
+import { CAMERAS, cameraHint, camerasOf, hasCameras, SOLDIER_LIVES, BUGGY_CUTS, ESCONDE, PARTIES, DRESSROSA_MAPS, DRESSROSA_SECONDS, entradaOf, PUBLICO, QUIETOS, SIEMPRE, ICE_FLOORS, ICE_ROUNDS, CHEST_MODELS, FLAG_SECONDS, GAMES, GAME_KEYS, JAULA_POINTS, SUMO_POINTS, PICA_POINTS, KICK_POINTS, IMPEL_ROUNDS, CLIMB_LIVES, CLIMB_ROUNDS, DOOR_ROUNDS, SLAP_ROUNDS, MALDADES, MANTRA_CARDS, MATCH_SECONDS, MAX_BERRIES, TREN_MODES, berryLabels, bossesIn, demoHref, hasKamikaze, hasMaldad, isTableGame, isBossGame, bossName, countsOf, isTeamGame, kamikazeMax, ladoOf, ladoText, levelOf, levelsOf, publicoOn, publicoTo, tableDemoHref, withLevel, type DiceOptions, type GameKey, type GameLevel, type Kamikaze, type KamikazeGame, type MaldadGame } from "@/lib/chests/rules";
 import { cn } from "@/lib/utils";
 
 /** Lo que dura «El hielo de Aokiji» con la entrada, redondeado a medios minutos (medido en Normal). */
@@ -550,6 +550,27 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">3 puntos al último en el ring, 2 al que sigue y 1 al otro</b>; con 2 o 3 personas, el último lugar no gana nada. No hay nada al azar: gana quien adivina a los demás. <b className="font-semibold text-st-text">Para comentar:</b> las flechas no salen en el stream hasta que salen todos, así que ver el live no sirve para hacer trampa; si las ves cruzarse, ya sabes quién va a volar; y al final se dice quién sacó a más gente.
                   </p>
                 </>
+              ) : game === "nervioso" ? (
+                <>
+                  <Choice label="¿Cuántas rondas?" columns="grid-cols-1 sm:grid-cols-3">
+                    {SLAP_ROUNDS.map((rondas) => (
+                      <Option
+                        key={rondas}
+                        active={settings.options.nervioso.rondas === rondas}
+                        title={rondas === 1 ? "1 ronda" : `${rondas} rondas`}
+                        hint={rondas === 1 ? "Rápida: como 2 minutos." : rondas === 2 ? "La normal: como 3 minutos y medio." : "Larga: como 5 minutos."}
+                        onClick={() => void save({ options: { ...settings.options, nervioso: { rondas } } })}
+                      />
+                    ))}
+                  </Choice>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    Es El Nervioso (Manotazo), de 2 a 8 personas. Las cartas caen solas mientras se cuenta y <b className="font-semibold">hay que pegarle a la pila cuando la carta es el número de la cuenta</b>. El último en pegar se lleva todas, y quien pega cuando no era también. Gana la ronda quien se quede sin cartas y se salve del siguiente manotazo.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Con 2 personas son las reglas originales:</b> se cuenta del As al Rey y solo se pega si la carta es el número. Dura menos, como 40 segundos por ronda. <b className="font-semibold text-st-text">Con 3 o más</b> se cuenta del 1 al 10 y también se pega con dos iguales seguidas, para que haya manotazos más seguido. <b className="font-semibold text-st-text">Es parejo:</b> cada teléfono mide desde que enseñó la carta, así que no gana quien tiene mejor internet. <b className="font-semibold text-st-text">Puntos:</b> 3, 2 y 1 a quienes acaban con menos cartas; si empatan en primer lugar, juegan otra solo ellos.
+                  </p>
+                </>
               ) : game === "puertas" ? (
                 <>
                   <Choice label="¿Cuántas rondas?" columns="grid-cols-2 sm:grid-cols-4">
@@ -835,6 +856,23 @@ export function RulesView({ game }: { game: GameKey }) {
                     <b className="font-semibold text-st-text">Pura puntería:</b> el tiro va derecho a donde está la mira, nada al azar. <b className="font-semibold text-st-text">Si ya estás tapado cuando llega la bala,</b> no te da. <b className="font-semibold text-st-text">Si se dan casi a la vez,</b> nadie suma y se repite. <b className="font-semibold text-st-text">Es parejo:</b> cuenta lo que cada quien vio en su teléfono, no quién tiene mejor internet. <b className="font-semibold text-st-text">En el stream</b> se ve a los dos a la vez, cada quien en su mitad, y cuando alguien cae se ve el golpe y luego la repetición con la bala.
                   </p>
                 </>
+              ) : game === "memorama" ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {countsOf("memorama", settings.options).map((count) => (
+                      <StudioField key={count.key} label={count.label} hint={count.hint}>
+                        <StudioChips label={count.label} value={count.value} options={count.options} onChange={(n) => void save({ options: { ...settings.options, memorama: { ...settings.options.memorama, [count.key]: n } } })} />
+                      </StudioField>
+                    ))}
+                  </div>
+                  {start}
+                  <p className="text-sm text-st-text">
+                    El memorama de siempre, de 2 a 8 personas, en una barra de chocolate gigante con una carta de One Piece en cada cuadrito: de 16 a 30 cartas según cuántos jueguen. En tu turno tocas dos: si son par, te las llevas y sigues; si no, se tapan y le toca a otra persona. Gana quien junte más parejas. Cada partida trae otros personajes.
+                  </p>
+                  <p className="text-[13px] text-st-subtle">
+                    <b className="font-semibold text-st-text">Pudding cambia los recuerdos:</b> cada tanto abre su tercer ojo, marca cartas y las cambia de lugar a la vista de todos; quien las siga con la mirada no pierde la cuenta. En Fácil no lo hace. <b className="font-semibold text-st-text">Nadie puede hacer trampa viendo el stream:</b> dónde está cada carta no sale en ningún teléfono hasta que alguien la voltea. <b className="font-semibold text-st-text">Si empatan en primer lugar,</b> salen 6 cartas más solo entre ellos: la primera pareja gana.
+                  </p>
+                </>
               ) : game === "poker" ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -852,7 +890,7 @@ export function RulesView({ game }: { game: GameKey }) {
                     Texas Hold’em de verdad, de 2 a 8 personas, en el casino flotante de Ohara chan de Gild Tesoro. A cada quien le dan 2 cartas que solo ve en su teléfono y en la mesa van saliendo 5. En su turno cada quien pasa, paga, sube o se retira. A quien se queda sin nada, Tesoro lo vuelve estatua de oro.
                   </p>
                   <p className="text-[13px] text-st-subtle">
-                    <b className="font-semibold text-st-text">Nadie ve las cartas de nadie,</b> tampoco en el stream: se enseñan hasta el final de la mano. Cuando todos van con todo salen boca arriba, con el porcentaje de ganar de cada quien. <b className="font-semibold text-st-text">Con entrada de Berries:</b> se cobran al empezar y al terminar cada quien se lleva lo que tenga enfrente; si cancelas o terminas la partida antes, se le regresan completos a todos. Solo entra quien acepte en su teléfono, con su cuenta y su Palmstreet vinculado. <b className="font-semibold text-st-text">Si tú juegas,</b> también pones y te llevas Berries de tu saldo. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le pasa o se retira solo hasta que vuelva. No tiene kamikaze.
+                    <b className="font-semibold text-st-text">Jugando, nadie ve las cartas de nadie:</b> se enseñan hasta el final de la mano. El stream sí ve las de todos, con lo que tiene cada quien y su porcentaje de ganar; se apaga arriba. <b className="font-semibold text-st-text">Con entrada de Berries:</b> se cobran al empezar y al terminar cada quien se lleva lo que tenga enfrente; si cancelas o terminas la partida antes, se le regresan completos a todos. Solo entra quien acepte en su teléfono, con su cuenta y su Palmstreet vinculado. <b className="font-semibold text-st-text">Si tú juegas,</b> también pones y te llevas Berries de tu saldo. <b className="font-semibold text-st-text">A quien se le va el internet,</b> se le pasa o se retira solo hasta que vuelva. No tiene kamikaze.
                   </p>
                 </>
               ) : game === "wavers" ? (
@@ -1000,6 +1038,15 @@ export function RulesView({ game }: { game: GameKey }) {
                   <Option key={String(on)} active={ladoOf(game, settings.options) === on} title={on ? ladoText(game).name : game === "estampida" ? "Según la pantalla" : "Parado, o como lo traigan"} hint={on ? ladoText(game).hint : ladoText(game).off} onClick={() => void save({ options: { ...settings.options, lados: { ...settings.options.lados, [game]: on } } })} />
                 ))}
               </Choice>
+              {hasCameras(game) ? (
+                <div className="mt-5">
+                  <Choice label="En el stream" columns="grid-cols-1 sm:grid-cols-2">
+                    {CAMERAS.options.map((o) => (
+                      <Option key={o.value} active={camerasOf(game, settings.options) === o.value} title={o.label.es} hint={cameraHint(game, o.value)?.es ?? ""} onClick={() => void save({ options: { ...settings.options, unaCamara: { ...settings.options.unaCamara, [game]: o.value === 1 } } })} />
+                    ))}
+                  </Choice>
+                </div>
+              ) : null}
             </div>
           </StudioCard>
           {hasKamikaze(game) ? <KamikazeCard key={`kamikaze-${game}`} game={game} settings={settings} save={save} /> : null}

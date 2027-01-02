@@ -7,7 +7,7 @@ import { PrizeList, PrizeThumb } from "@/components/juegos/studio/PrizePicker";
 import { chestApi, errorText } from "@/components/juegos/studio/shared";
 import { StudioBanner, StudioButton, StudioChips, StudioIconButton, StudioInput } from "@/components/studio/ui";
 import type { PrizeGroup } from "@/lib/chests/prizes";
-import { ESCONDE, GAMES, MALDADES, MAX_BERRIES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, berryLabels, countsOf, entradaOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, isTeamGame, kamikazeSeconds, ladoOf, ladoText, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
+import { CAMERAS, ESCONDE, cameraHint, camerasOf, hasCameras, GAMES, MALDADES, MAX_BERRIES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, berryLabels, countsOf, entradaOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, isTeamGame, kamikazeSeconds, ladoOf, ladoText, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, type GameKey, type GameLevel, type MesaOwn, type PrizeCard } from "@/lib/chests/rules";
 import type { SalaBoard } from "@/lib/chests/sala";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +46,12 @@ export function MesaRules({ game, size, level, own, rules, free, extra, lead, on
           {count.hint ? <p className="text-xs text-st-subtle">{count.hint}</p> : null}
         </Group>
       ))}
+      {hasCameras(game) ? (
+        <Group label={CAMERAS.name.es}>
+          <StudioChips label={CAMERAS.name.es} value={camerasOf(game, options)} onChange={(n) => set({ unaCamara: n === 1 })} options={CAMERAS.options.map((o) => ({ value: o.value, label: o.label.es }))} />
+          <p className="text-xs text-st-subtle">{cameraHint(game, camerasOf(game, options))?.es}</p>
+        </Group>
+      ) : null}
       <div className="divide-y divide-st-border-soft rounded-st-md border border-st-border bg-st-surface [&>*]:px-3.5 [&>*]:py-3">
         {lead}
         {kamikaze && hasKamikaze(game) ? (

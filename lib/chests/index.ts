@@ -78,7 +78,7 @@ export const getChestSettings = async () => settingsFrom(await prisma.chestGameS
 
 /** Todo lo de un juego en las reglas: sirve para saber a cuáles se les movió algo. */
 const ofGame = ({ berries, options: o }: ChestSettings, game: GameKey) =>
-  JSON.stringify([o.levels[game], o[game as "dice"], o.kamikaze[game as "dice"], o.maldad[game as "kaido"], o.autos[game], o.lados[game], berries[game]]);
+  JSON.stringify([o.levels[game], o[game as "dice"], o.kamikaze[game as "dice"], o.maldad[game as "kaido"], o.autos[game], o.lados[game], o.unaCamara[game], berries[game]]);
 
 /**
  * Guarda las reglas de siempre, un cambio a la vez: dos admins al mismo tiempo no se borran lo suyo. Las mesas del live de ese juego se quedan sin reglas propias, también

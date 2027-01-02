@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { Chip, FilterToggle } from "@/components/oh";
-import { ESCONDE, MALDADES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, countText, countsOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, kamikazeSeconds, ladoOf, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, sinApuesta, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
+import { CAMERAS, ESCONDE, cameraHint, camerasOf, hasCameras, MALDADES, PUBLICO, QUIETOS, SIEMPRE, TREN_MODES, countText, countsOf, hasEsconde, hasKamikaze, hasMaldad, hasPublico, hasQuietos, hasSiempre, isTableGame, kamikazeSeconds, ladoOf, ladoText, levelName, levelOf, levelsOf, optionsOfMesa, publicoOn, publicoTo, sinApuesta, type GameKey, type GameLevel, type GameOptions, type MesaOwn } from "@/lib/chests/rules";
 import type { Lang } from "@/lib/i18n/lang";
 
 /**
@@ -69,6 +69,9 @@ export function GameRules({ game, base, value, onChange, auto }: { game: GameKey
       {counts.map((count) => (
         <Pick key={count.key} title={count.label} value={count.value} options={count.options} hint={count.hint} onChange={(n) => set(count.own(n))} />
       ))}
+      {hasCameras(game) ? (
+        <Pick title={CAMERAS.name[lang]} value={camerasOf(game, options)} options={CAMERAS.options.map((o) => ({ value: o.value, label: o.label[lang] }))} hint={cameraHint(game, camerasOf(game, options))?.[lang]} onChange={(n) => set({ unaCamara: n === 1 })} />
+      ) : null}
       <Group title={tx("Más reglas", "More rules")}>
         {kamikaze && hasKamikaze(game) ? (
           <>

@@ -24,11 +24,13 @@ export const isFromRoom = (authorization: string | null) => {
 };
 
 const TOKEN_MS = 12 * 60 * 60_000;
+/** Para `eye`: ve las cartas de todos (póker en OBS). Lo mismo que TODAS en cloudflare-juegos/src/index.ts y poker-reglas.js. */
+export const SEES_ALL = -2;
 /** La llave de un jugador (`k` = su lugar) o de quien solo mira (`k` vacío). `own` = la pidió con su cuenta: puede cambiar de teléfono solo. `eye` = quien mira (OBS) ve lo mismo que la persona de ese color. */
 export function roomToken(key: string, k = "", { own = false, test = false, eye = -1 } = {}, now = Date.now()) {
   const c = config();
   if (!c) return "";
-  const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS, ...(own ? { o: 1 } : {}), ...(test ? { p: 1 } : {}), ...(eye >= 0 ? { c: eye } : {}) })).toString("base64url");
+  const body = Buffer.from(JSON.stringify({ r: key, k, e: now + TOKEN_MS, ...(own ? { o: 1 } : {}), ...(test ? { p: 1 } : {}), ...(eye >= 0 || eye === SEES_ALL ? { c: eye } : {}) })).toString("base64url");
   return `${body}.${createHmac("sha256", c.secret).update(`mesa:${body}`).digest("hex")}`;
 }
 

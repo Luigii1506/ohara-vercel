@@ -494,6 +494,11 @@ export const PIEZAS = [
       if (cara === "ouch" || cara === "cry") return; const m = [], w = 0.36; for (let i = 0; i <= 14; i++) { const u = -1 + i / 7; m.push([u * w, -0.36 + 0.1 * u * u - 0.03 * Math.exp(-u * u * 40)]); } for (let i = 14; i >= 0; i--) { const u = -1 + i / 7; m.push([u * w, -0.56 + 0.3 * u * u]); } path(m); g.closePath(); g.fillStyle = "#b3173f"; g.fill(); g.strokeStyle = "#5c0a22"; g.lineWidth = 5; g.stroke(); path([[-w * 0.9, -0.29], [-w * 0.4, -0.4], [w * 0.4, -0.4], [w * 0.9, -0.29]]); g.lineWidth = 4; g.stroke(); // la boca pintada, siempre sonriendo
     },
   },
+  { id: "pelo_pudding", ranura: "pelo", es: "Pelo chocolate con dos coletas", en: "Chocolate-brown twin tails", tipo: "codigo", hueso: "head" },
+  { id: "pudding_ojo", ranura: "cara", es: "Tercer ojo", en: "Third eye", tipo: "codigo", hueso: "head" },
+  { id: "pudding_vestido", ranura: "abrigo", es: "Vestido de la chocolatería", en: "Chocolate shop dress", tipo: "codigo", hueso: "chest" },
+  { id: "pudding_falda", ranura: "piernas", es: "Falda con mandil", en: "Skirt with apron", tipo: "codigo", hueso: "spine" },
+  { id: "bombon_gorro", ranura: "cabeza", es: "Bombón de tu color", en: "Bonbon in your color", tipo: "codigo", hueso: "head" },
   { id: "pastelito_gorro", ranura: "cabeza", es: "Pastelito de tu color", en: "Cupcake in your color", tipo: "codigo", hueso: "head" },
   P("pastelito_pantalon", "piernas", "Pantalón de rayas de dulce", "Candy-striped pants", { malla: "buggy_pantalon", tono: "#fff6e6", rayas: "#ff9fc0" }),
   { id: "pastelito_mono", ranura: "cuello", es: "Moño de fiesta", en: "Party bow tie", tipo: "codigo", hueso: "chest" },
@@ -838,6 +843,16 @@ export const PIEZAS = [
     id: "tesoro_cara", ranura: "cara", es: "Sonrisa de dueño del casino", en: "Casino owner's smirk", tipo: "dibujo",
     dibuja(g, on) { const path = (pts, c, w) => { g.beginPath(); pts.forEach((p) => g.lineTo(...on(...p))); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; g.lineCap = g.lineJoin = "round"; for (const s of [-1, 1]) path([[s * 0.17, 0.33], [s * 0.38, 0.45], [s * 0.66, 0.44]], "#3f8a5c", 13); },
   },
+  // El Nervioso de Hawkins
+  { id: "pelo_hawkins", ranura: "pelo", es: "Pelo rubio larguísimo", en: "Very long blond hair", tipo: "codigo", partes: [{ id: "hawkins_pelo", hueso: "head" }, { id: "hawkins_melena", hueso: "chest" }] },
+  { id: "hawkins_paja", ranura: "cuello", es: "Hombros de paja y cruz", en: "Straw shoulders and cross", tipo: "codigo", hueso: "chest" },
+  P("hawkins_camisa", "torso", "Camisa oscura", "Dark shirt", { malla: "buggy_camisa", tono: "#4a4360", aros: "#4a4360" }),
+  P("hawkins_abrigo", "abrigo", "Abrigo claro", "Pale coat", { malla: "garp_capa", tono: "#f7f1e2" }),
+  P("hawkins_pantalon", "piernas", "Pantalón oscuro", "Dark pants", { malla: "garp_pantalon", tono: "#5a5070" }),
+  {
+    id: "hawkins_cara", ranura: "cara", es: "Marcas de Hawkins", en: "Hawkins's marks", tipo: "dibujo",
+    dibuja(g, on) { for (const s of [-1, 1]) for (const [x, y, h] of [[0.2, 0.29, 0.12], [0.36, 0.33, 0.13], [0.52, 0.3, 0.12]]) { g.beginPath(); for (const p of [[s * (x - 0.06), y], [s * (x + 0.06), y], [s * (x + 0.01), y + h]]) g.lineTo(...on(...p)); g.closePath(); g.fillStyle = "#3b3550"; g.fill(); } },
+  },
   { id: "gala_sombrero", ranura: "cabeza", es: "Sombrero blanco de gala", en: "White gala hat", tipo: "codigo", hueso: "head" },
   { id: "gala_mono", ranura: "cuello", es: "Moño de gala", en: "Gala bow tie", tipo: "codigo", hueso: "chest" },
   P("gala_camisa", "torso", "Camisa de gala", "Gala shirt", { malla: "buggy_camisa", tono: "jugador", aros: "jugador" }),
@@ -945,10 +960,13 @@ export const TRAJES = {
   pica: { es: "Pica", en: "Pica", ropa: ["pica_pelo", "pica_casco", "pica_cara", "pica_pecho", "pica_brazos", "faja_amarilla", "pica_short", "pica_botas"] },
   // El berrinche de Big Mom: ella, y los invitados a su fiesta (como los de Mont-d'Or, sin nada rosa: OBS lo borra).
   bigmom: { es: "Big Mom", en: "Big Mom", ropa: ["pelo_bigmom", "bigmom_sombrero", "bigmom_cara", "bigmom_vestido", "bigmom_capa", "bigmom_brazos", "bigmom_zapatos"] },
+  pudding: { es: "Pudding", en: "Pudding", ropa: ["pelo_pudding", "pudding_ojo", "pudding_vestido", "pudding_falda", "conis_zapatos"] },
+  bombon: { es: "Cliente de la chocolatería", en: "Chocolate shop guest", ropa: ["pelo_pintor", "bombon_gorro", "buggy_camisa", "pastelito_mono", "goloso_pantalon", "zapatos_cafes"] },
   goloso: { es: "Invitado de Big Mom", en: "Big Mom's guest", ropa: ["pelo_pintor", "pastelito_gorro", "buggy_camisa", "pastelito_mono", "goloso_pantalon", "zapatos_cafes"] },
   tontatta: { es: "Enanito Tontatta", en: "Tontatta dwarf", ropa: ["tonta_pelo", "tonta_gorro", "tonta_nariz", "buggy_camisa", "luffy_chaleco", "tonta_cola", "garp_cinturon", "luffy_short", "zapatos_cafes"] },
   // Póker en el Gran Tesoro: el dueño del casino, y quienes se sientan a la mesa.
   tesoro: { es: "Gild Tesoro", en: "Gild Tesoro", ropa: ["pelo_tesoro", "tesoro_cara", "tesoro_aretes", "tesoro_camisa", "tesoro_saco", "tesoro_solapa", "tesoro_botones", "tesoro_pantalon", "gala_zapatos"] },
+  hawkins: { es: "Basil Hawkins", en: "Basil Hawkins", ropa: ["pelo_hawkins", "hawkins_cara", "hawkins_camisa", "hawkins_abrigo", "hawkins_paja", "hawkins_pantalon", "botas_negras"] },
   gala: { es: "Traje blanco de gala", en: "White gala suit", ropa: ["pelo_pintor", "gala_sombrero", "gala_camisa", "gala_saco", "gala_mono", "gala_pantalon", "gala_zapatos"] },
   // Las puertas de Enies Lobby: quien se esconde atrás de las puertas, quienes las rompen y los dos gigantes de la reja.
   blueno: { es: "Blueno", en: "Blueno", ropa: ["pelo_blueno", "blueno_cara", "garp_traje", "lucci_saco", "lucci_corbata", "blueno_guantes", "garp_cinturon", "lucci_pantalon", "botas_negras"] },

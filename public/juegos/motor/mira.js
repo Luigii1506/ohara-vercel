@@ -1,22 +1,23 @@
 // Controles de juego en 3D, parado o acostado, como CoD Mobile o PUBG (dueño 2026-12-30: «con uno te mueves y con otro, donde sea que toques la pantalla, mueves la puntería»):
-//   · Mitad izquierda: la palanca nace donde pones el dedo y lo sigue si te pasas.
-//   · Mitad derecha: TODA mueve la mira, también encima de los botones (aprietas y sigues apuntando con el mismo dedo).
+//   · La palanca SIEMPRE está en el mismo lugar, abajo a la izquierda, como en ./palanca.js (dueño 2027-01-01): se toma desde `ZONA` veces su tamaño y no persigue al dedo.
+//   · Lo demás de la pantalla TODO mueve la mira, también encima de los botones (aprietas y sigues apuntando con el mismo dedo).
 //   · Giro parejo, sin aceleración: la misma pasada del dedo siempre gira lo mismo. Media vuelta = una pasada del pulgar.
 //   · En computadora: WASD, clic para atrapar el ratón, y sus teclas. El ratón gira lo mismo de lado que para arriba (en diagonal va derecho). `clics` = qué hace cada botón del ratón ya atrapado
 //     ({ 0: "uno", 2: "dos" }), aunque se aprieten dos a la vez; sin eso, todos son "uno".
-const ARRIBA = 0.78; // con el dedo, para arriba gira menos que de lado
+const ZONA = 3, ARRIBA = 0.78; // con el dedo, para arriba gira menos que de lado
 export function crearMira({ caja, palanca, R = 54, sirve = () => true, aprieta = () => {}, suelta = () => {}, teclas = {}, clics = null }) {
   const pon = (k, v) => palanca.style.setProperty(`--${k}`, `${v}px`), tactil = matchMedia("(pointer: coarse)").matches; let base = null, mira = null, gx = 0, gy = 0, W = innerWidth, H = innerHeight; const vivos = new Map(), teclasOn = new Set(), dejados = new Set();
   function mide() { W = innerWidth; H = innerHeight; Object.assign(caja.style, { width: `${W}px`, height: `${H}px` }); if (!base) reposo(); }
-  function reposo() { pon("x", Math.max(92, W * 0.13)); pon("y", H - (H > W ? 128 : Math.max(88, H * 0.27))); pon("dx", 0); pon("dy", 0); palanca.classList.remove("on", "corre"); }
+  const casa = () => [Math.max(92, W * 0.13), H - (H > W ? 128 : Math.max(88, H * 0.27))], cerca = (x, y) => { const c = casa(); return Math.hypot(x - c[0], y - c[1]) < R * ZONA; };
+  function reposo() { const [x, y] = casa(); pon("x", x); pon("y", y); pon("dx", 0); pon("dy", 0); palanca.classList.remove("on", "corre"); }
   function dibuja() { const l = Math.hypot(base.dx, base.dy), k = l > R ? R / l : 1; pon("x", base.x); pon("y", base.y); pon("dx", base.dx * k); pon("dy", base.dy * k); palanca.classList.toggle("corre", l > R * 0.92); }
-  function camina(x, y) { base.dx = x - base.x; base.dy = y - base.y; const l = Math.hypot(base.dx, base.dy), max = R * 1.3; if (l > max) { const k = (l - max) / l; base.x += base.dx * k; base.y += base.dy * k; base.dx = x - base.x; base.dy = y - base.y; } dibuja(); }
+  function camina(x, y) { [base.x, base.y] = casa(); base.dx = x - base.x; base.dy = y - base.y; dibuja(); }
   /** `real` = de verdad levantó el dedo (no se perdió la ventana ni lo soltó el juego): `suelta(botón, real)`. */
   const fuera = (id, real = false) => { const b = vivos.get(id); vivos.delete(id); if (b) suelta(b, real); if (base?.id === id) { base = null; reposo(); } if (mira?.id === id) mira = null; };
   addEventListener("pointerdown", (e) => {
     if (e.target.closest?.("[data-ui]")) return; const b = e.target.closest?.("[data-b]"), [x, y] = [e.clientX, e.clientY]; if (!sirve()) return; if (e.pointerType === "mouse") { if (document.pointerLockElement) { if (clics) return; vivos.set(e.pointerId, "uno"); aprieta("uno"); } else if (!b) caja.requestPointerLock?.()?.catch?.(() => {}); else { vivos.set(e.pointerId, b.dataset.b); aprieta(b.dataset.b); } return; }
     e.preventDefault(); if (e.isPrimary) { for (const id of [...vivos.keys()]) fuera(id); base = mira = null; } // un dedo que se fue sin avisar no deja nada trabado
-    vivos.set(e.pointerId, b?.dataset.b ?? ""); if (b) aprieta(b.dataset.b); if (!b && x < W * 0.44) { if (!base) { base = { id: e.pointerId, x, y, dx: 0, dy: 0 }; palanca.classList.add("on"); dibuja(); } } else mira = { id: e.pointerId, x, y };
+    vivos.set(e.pointerId, b?.dataset.b ?? ""); if (b) aprieta(b.dataset.b); if (!b && x < W * 0.44 && cerca(x, y)) { if (!base) { base = { id: e.pointerId, x, y, dx: 0, dy: 0 }; palanca.classList.add("on"); camina(x, y); } } else mira = { id: e.pointerId, x, y };
   }, { passive: false });
   addEventListener("pointermove", (e) => {
     if (document.pointerLockElement && e.pointerType === "mouse") { gx += e.movementX * 0.55; gy += (e.movementY * 0.55) / ARRIBA; return; } const [x, y] = [e.clientX, e.clientY];

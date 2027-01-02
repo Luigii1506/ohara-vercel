@@ -1,8 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { ChestError } from "@/lib/chests/errors";
-import { roomToken } from "@/lib/chests/room";
-import { CHESTS_SCENE_ID, DEFAULT_GAME_BOX, GAMES, GUEST_MODE, OBS_GUESTS, STREAM_TABLES, camIn, fitGameBox, obsHref, gameOf, isPlayingNow, isTableGame, readOnAir, readOwn, type ChestsOnAir, type GameKey, type ObsCam, type StagePreview } from "@/lib/chests/rules";
+import { SEES_ALL, roomToken } from "@/lib/chests/room";
+import { CHESTS_SCENE_ID, DEFAULT_GAME_BOX, GAMES, GUEST_MODE, OBS_GUESTS, STREAM_TABLES, camIn, fitGameBox, hasCameras, obsHref, gameOf, isPlayingNow, isTableGame, readOnAir, readOwn, type ChestsOnAir, type GameKey, type ObsCam, type StagePreview } from "@/lib/chests/rules";
+import { camerasAt } from "@/lib/chests/tables";
 import { updateLiveOverlayScene } from "@/lib/live-overlay/store";
 import { getLiveOverlayPreviewToken, getLiveOverlayToken } from "@/lib/live-overlay/token";
 import type { LiveOverlayScene } from "@/lib/live-overlay/types";
@@ -43,7 +44,7 @@ export async function chestsOnAir() {
   if (!overlay) return null;
   const { onAir, visible } = await readScene(overlay);
   const on = visible && !onAir.hold;
-  return { follow: onAir.follow, sound: onAir.sound, box: onAir.box, playId: on ? onAir.playId : null, tableId: on ? onAir.tableId : null, name: on ? onAir.name : "", cam: onAir.cam, camTable: onAir.camTable };
+  return { follow: onAir.follow, sound: onAir.sound, box: onAir.box, playId: on ? onAir.playId : null, tableId: on ? onAir.tableId : null, name: on ? onAir.name : "", cam: onAir.cam, cams: onAir.cams, camTable: onAir.camTable };
 }
 
 /**
@@ -87,7 +88,8 @@ const NOTHING = { visible: false, hold: false, playId: null, tableId: null, watc
 /** Un juego de una persona se ve por su partida; los de mesa, por su sala. */
 function showOf(table: { id: number; key: string; game: string; seats: unknown }): Show | null {
   const game = gameOf(table.game);
-  if (isTableGame(game)) return { playId: null, tableId: table.id, watch: roomToken(table.key), game, name: "" };
+  // En el póker el stream ve las cartas de todos (dueño 2027-01-01). Esa llave solo va en la escena de OBS: con ella se ven todas.
+  if (isTableGame(game)) return { playId: null, tableId: table.id, watch: roomToken(table.key, "", game === "poker" ? { eye: SEES_ALL } : {}), game, name: "" };
   const [seat] = (Array.isArray(table.seats) ? table.seats : []) as { playId: number | null; name: string }[];
   return seat?.playId ? { playId: seat.playId, tableId: null, watch: null, game, name: seat.name } : null;
 }
@@ -106,10 +108,11 @@ export async function syncObs() {
   const all = open.filter((t) => t.status === "PLAYING");
   const playing = all.find((t) => visible && sameShow(onAir, showOf(t))) ?? all[0];
   const show = playing ? showOf(playing) : null;
+  const cams = playing && (!is(show!) || onAir.hold) ? await camerasAt(playing) : onAir.cams;
   if (playing && show && !is(show) && visible && !onAir.hold && (await onPodium(onAir, playing.startedAt))) return;
   if (show) {
-    if (!is(show)) await save(overlay, () => ({ visible: true, again: true, hold: false, ...show }));
-    else if (onAir.hold) await save(overlay, () => ({ hold: false }));
+    if (!is(show)) await save(overlay, () => ({ visible: true, again: true, hold: false, cams, ...show }));
+    else if (onAir.hold) await save(overlay, () => ({ hold: false, cams }));
     return;
   }
   // Nadie juega: lo que está en pantalla (el podio) se quita solo cuando acabe.
@@ -152,7 +155,8 @@ export async function guestOnObs(where: Prisma.GameTableWhereInput, on: boolean)
   const table = await markGuest(where, on);
   if (!table) throw new ChestError("Esa partida ya terminó.");
   const show = showOf(table);
-  if (on && show && table.status === "PLAYING") await save(overlay, () => ({ visible: true, again: true, hold: false, ...show }));
+  const cams = await camerasAt(table);
+  if (on && show && table.status === "PLAYING") await save(overlay, () => ({ visible: true, again: true, hold: false, cams, ...show }));
   else if (!on) await save(overlay, (now) => (sameShow(now.onAir, show) ? NOTHING : null));
   await syncObs();
 }
@@ -161,6 +165,7 @@ export function camOf(table: { id: number; game: string; status: string }, onAir
   const camera = GAMES[gameOf(table.game)].table?.camera;
   if (!camera || !onAir || onAir.tableId !== table.id || table.status !== "PLAYING") return null;
   const cam = camIn(onAir, table.id);
+  if (camera.una && (cam === "auto" || (cam === "arriba" && !camera.top))) return onAir.cams === 1 ? "una" : "dos";
   return cam === "arriba" && !camera.top ? "auto" : cam;
 }
 /** ¿La mesa se está viendo, y hay un OBS abierto? null = no hay overlay configurado. */
@@ -171,7 +176,7 @@ export async function obsOf(table: Parameters<typeof showOf>[0] & { status: stri
   return { showing: sameShow(air, showOf(table)), open: Boolean(row?.mainSeenAt && Date.now() - row.mainSeenAt.getTime() < OBS_OPEN_MS), cam: camOf(table, air) };
 }
 
-/** A quién sigue la cámara en esa mesa: "auto", "arriba" o el color de alguien. */
+/** A quién sigue la cámara en esa mesa: "auto", "arriba" o el color de alguien. «Una» o «dos» cámaras valen solo para esta partida: lo de siempre va en Reglas. */
 export async function setObsCam(where: Prisma.GameTableWhereInput, raw: unknown) {
   const overlay = token();
   const table = await prisma.gameTable.findFirst({ where: { ...where, status: "PLAYING" } });
@@ -180,8 +185,9 @@ export async function setObsCam(where: Prisma.GameTableWhereInput, raw: unknown)
   if (!camera) throw new ChestError("En este juego la cámara no se escoge.");
   const colors = (Array.isArray(table.seats) ? (table.seats as { color?: unknown }[]) : []).map((s) => s.color);
   const cam: ObsCam = raw === "arriba" && camera.top ? "arriba" : typeof raw === "number" ? raw : "auto";
+  const cams = hasCameras(gameOf(table.game)) && (raw === "una" || raw === "dos") ? { cams: raw === "una" ? (1 as const) : (2 as const) } : {};
   if (typeof cam === "number" && !colors.includes(cam)) throw new ChestError("Esa persona ya no está en la mesa.");
-  await save(overlay, () => ({ cam, camTable: typeof cam === "number" ? table.id : null, camKey: camera.secret && typeof cam === "number" ? roomToken(table.key, "", { eye: cam }) : null }));
+  await save(overlay, () => ({ cam, ...cams, camTable: typeof cam === "number" ? table.id : null, camKey: camera.secret && typeof cam === "number" ? roomToken(table.key, "", { eye: cam }) : null }));
 }
 
 /** El overlay de OBS terminó de enseñar la que apareció en `shownAt`. */
@@ -207,7 +213,8 @@ export async function setChestsOnAir(input: { playId?: unknown; tableId?: unknow
     const table = await prisma.gameTable.findFirst({ where: { id: Math.floor(Number(input.tableId)) || 0, status: { in: ["WAITING", "PLAYING"] } } });
     const show = table && showOf(table);
     if (!show) throw new ChestError("Esa mesa ya terminó.");
-    await save(overlay, () => ({ visible: true, again: true, hold: false, ...show }));
+    const cams = await camerasAt(table);
+    await save(overlay, () => ({ visible: true, again: true, hold: false, cams, ...show }));
   }
   if (input.box && typeof input.box === "object") await save(overlay, () => ({ box: fitGameBox(input.box) }));
   if (typeof input.sound === "boolean") await save(overlay, () => ({ sound: input.sound as boolean }));

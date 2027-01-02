@@ -12,12 +12,13 @@
 /** La portada en grande, para donde ocupa todo el ancho: la chica (640 px, scripts/juegos-portadas.mjs) o la completa (960 px), según la pantalla. `w` = qué tanto se nota de verdad. */
 export const coverSet = (cover: string, w = "(min-width:768px) 600px, 62vw") => ({ src: cover, srcSet: `${cover} 640w, ${cover.replace("-chica", "")} 960w`, sizes: w });
 
-export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "pajaros" | "bandera" | "buggy" | "jaula" | "sumo" | "pica" | "bigmom" | "hielo" | "impel" | "katakuri" | "puertas" | "dressrosa" | "imu" | "kizaru" | "banaro" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "boxeo" | "patadas" | "sogeking" | "corte" | "futbol" | "jala" | "wavers" | "poker" | "tren" | "cofres";
-export const isGameKey = (value: unknown): value is GameKey => value === "wavers" || value === "poker" || value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "pajaros" || value === "bandera" || value === "buggy" || value === "jaula" || value === "sumo" || value === "pica" || value === "bigmom" || value === "hielo" || value === "impel" || value === "katakuri" || value === "puertas" || value === "dressrosa" || value === "imu" || value === "kizaru" || value === "banaro" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "boxeo" || value === "patadas" || value === "sogeking" || value === "corte" || value === "futbol" || value === "jala" || value === "tren" || value === "cofres";
+export type GameKey = "dice" | "domino" | "lluvia" | "haki" | "cuerda" | "carta" | "mantra" | "bombas" | "puente" | "kaido" | "caceria" | "saqueo" | "foto" | "hancock" | "nieve" | "mueca" | "colores" | "plaga" | "crocodile" | "estampida" | "libro" | "castillo" | "banquete" | "pajaros" | "bandera" | "buggy" | "jaula" | "sumo" | "pica" | "bigmom" | "memorama" | "hielo" | "impel" | "katakuri" | "puertas" | "nervioso" | "dressrosa" | "imu" | "kizaru" | "banaro" | "coliseo" | "espadas" | "devuelvela" | "manotas" | "boxeo" | "patadas" | "sogeking" | "corte" | "futbol" | "jala" | "wavers" | "poker" | "tren" | "cofres";
+export const isGameKey = (value: unknown): value is GameKey => value === "memorama" || value === "wavers" || value === "poker" || value === "dice" || value === "domino" || value === "lluvia" || value === "haki" || value === "cuerda" || value === "carta" || value === "mantra" || value === "bombas" || value === "puente" || value === "kaido" || value === "caceria" || value === "saqueo" || value === "foto" || value === "hancock" || value === "nieve" || value === "mueca" || value === "colores" || value === "plaga" || value === "crocodile" || value === "estampida" || value === "libro" || value === "castillo" || value === "banquete" || value === "pajaros" || value === "bandera" || value === "buggy" || value === "jaula" || value === "sumo" || value === "pica" || value === "bigmom" || value === "hielo" || value === "impel" || value === "katakuri" || value === "puertas" || value === "nervioso" || value === "dressrosa" || value === "imu" || value === "kizaru" || value === "banaro" || value === "coliseo" || value === "espadas" || value === "devuelvela" || value === "manotas" || value === "boxeo" || value === "patadas" || value === "sogeking" || value === "corte" || value === "futbol" || value === "jala" || value === "tren" || value === "cofres";
 export const gameOf = (value: unknown): GameKey => (isGameKey(value) ? value : "cofres");
 type Text = { es: string; en: string };
 /** Juegos en 3D donde OBS va atrás de alguien (dueño 2026-12-30): `auto` = a quién sigue solo · `top` = también se puede ver todo desde arriba · `secret` = ver a alguien que se esconde enseña dónde está. */
-export type GameCamera = { auto: Text; hint: Text; top?: Text; secret?: true };
+/** `una` = este juego puede ir con dos cámaras a la vez o con una sola (Reglas), y qué enseña si es una. */
+export type GameCamera = { auto: Text; hint: Text; una?: Text; top?: Text; secret?: true };
 export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover: string; score: (n: number) => Text; table?: { min: number; max: number; /** De equipos: rojos contra azules (lib/chests/teams.ts). */ teams?: true; /** Uno contra todos los demás: cómo se llama el jefe. Lo es el lugar 1, en todas las rondas (lib/chests/teams.ts). */ boss?: string; camera?: GameCamera } }> = {
   dice: {
     name: { es: "Ohara chan dice", en: "Ohara chan Says" },
@@ -209,7 +210,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live en la isla de Jaya, durante 100 segundos y con el teléfono acostado. Gana quien tenga más puntos en su corral al final: cada pájaro vale 1 y el dorado 3.", en: "2 to 8 people from the live play on Jaya for 100 seconds, phone held sideways. Whoever has the most points in their pen at the end wins: each bird is worth 1 and the golden one 3." },
     cover: "/juegos/pajaros/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y lo más emocionante que hace alguien más, con el mapa.", en: "Whoever is winning and the most exciting thing someone else is doing, at once, with the map." }, top: { es: "Toda la isla", en: "Whole island" } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y lo más emocionante que hace alguien más, con el mapa.", en: "Whoever is winning and the most exciting thing someone else is doing, at once, with the map." }, una: { es: "Empieza con quien va ganando y se va sola a donde pasa algo bueno; luego regresa. También trae el mapa.", en: "Starts on whoever is winning, cuts to where the action is, then comes back. The map is there too." }, top: { es: "Toda la isla", en: "Whole island" } } },
   },
   bandera: {
     name: { es: "La bandera de Barbablanca", en: "Whitebeard's Flag" },
@@ -259,6 +260,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     score: (n) => ({ es: `${n} ${n === 1 ? "fiesta" : "fiestas"}`, en: `${n} ${n === 1 ? "party" : "parties"}` }),
     table: { min: 2, max: 8 },
   },
+  memorama: {
+    name: { es: "Los recuerdos de Pudding", en: "Pudding's Memories" },
+    hint: { es: "El memorama de siempre con cartas de One Piece. En tu turno tocas dos cartas: si son par, te las llevas y sigues; si no, se tapan y le toca a otra persona. Pero ojo: cada tanto, Pudding cambia cartas de lugar a la vista de todos.", en: "The classic memory match with One Piece cards. On your turn, tap two cards: if they match, keep them and go again; if not, they flip back and it's someone else's turn. Watch out: every so often, Pudding swaps cards around in plain sight." },
+    goal: { es: "Se juega entre 2 y 8 personas del live en la chocolatería de Pudding. Gana quien junte más parejas.", en: "2 to 8 people from the live play at Pudding's chocolate shop. Most pairs wins." },
+    cover: "/juegos/memorama/portada-chica.webp",
+    score: (n) => ({ es: `${n} ${n === 1 ? "pareja" : "parejas"}`, en: `${n} ${n === 1 ? "pair" : "pairs"}` }),
+    table: { min: 2, max: 8 },
+  },
   hielo: {
     name: { es: "El hielo de Aokiji", en: "Aokiji's Ice" },
     hint: { es: "El hielo que pisas se rompe y ya no regresa. Brinca de pedazo en pedazo: correr gasta más piso. Toca otra vez en el aire para lanzarte más lejos. Si te caes, sigues en el piso de abajo; del último caes al mar.", en: "The ice you step on breaks and won't come back. Jump from piece to piece: running uses up more floor. Tap again in the air to dive farther. If you fall, you keep going one floor down. Below the last floor is the sea." },
@@ -273,7 +282,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live en la torre de dulces de Katakuri. En cada ronda, los primeros en llegar ganan 3, 2 y 1 puntos. Gana quien junte más; si hay empate, corren otra vez solo los empatados.", en: "2 to 8 people from the live race up Katakuri's tower of sweets. Each round, the first ones to the top get 3, 2 and 1 points. Most points wins; if it's a tie, only the tied ones race again." },
     cover: "/juegos/katakuri/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va adelante y lo más emocionante que hace alguien más.", en: "Whoever is in front and the most exciting thing someone else is doing, at once." }, top: { es: "Toda la torre", en: "Whole tower" } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va adelante y lo más emocionante que hace alguien más.", en: "Whoever is in front and the most exciting thing someone else is doing, at once." }, una: { es: "Empieza con quien va adelante y se va sola a donde pasa algo bueno; luego regresa.", en: "Starts on whoever is in front, cuts to where the action is, then comes back." }, top: { es: "Toda la torre", en: "Whole tower" } } },
   },
   puertas: {
     name: { es: "Las puertas de Enies Lobby", en: "The Doors of Enies Lobby" },
@@ -282,6 +291,14 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     cover: "/juegos/puertas/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
     table: { min: 2, max: 8, camera: { auto: { es: "Quien va adelante", en: "Whoever is in front" }, hint: { es: "Sigue a quien va adelante en la carrera.", en: "Follows whoever is leading the race." }, top: { es: "Todo el grupo", en: "The whole group" } } },
+  },
+  nervioso: {
+    name: { es: "El Nervioso de Hawkins", en: "Hawkins’s Nervous Slap" },
+    hint: { es: "El juego de manotazos con cartas. Las cartas caen solas mientras se cuenta. Pégale a la pila si la carta es el número de la cuenta. El último en pegar se lleva todas, y quien se equivoca también. Con 3 personas o más, también se pega con dos iguales seguidas.", en: "The card-slapping game. Cards drop on their own while the count goes up. Slap the pile when the card matches the count. The last one to slap takes them all, and so does anyone who slaps by mistake. With 3 or more players, two in a row counts too." },
+    goal: { es: "Juegan entre 2 y 8 personas del live. Gana la ronda quien se quede sin cartas. Con 2 personas son las reglas de siempre: del As al Rey.", en: "2 to 8 people from the live play. Run out of cards to win the round. With 2 players it’s the classic rules: Ace to King." },
+    cover: "/juegos/nervioso/portada-chica.webp",
+    score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
+    table: { min: 2, max: 8 },
   },
   poker: {
     name: { es: "Póker en el Gran Tesoro", en: "Poker at Gran Tesoro" },
@@ -297,7 +314,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Corren entre 2 y 8 personas del live en una de las tres pistas de Skypiea, con objetos y atajos. Gana quien llegue primero; en la copa, quien junte más puntos en las tres.", en: "2 to 8 people from the live race on one of Skypiea's three tracks, with items and shortcuts. First across the line wins; in the cup, most points over all three." },
     cover: "/juegos/wavers/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y la mejor pelea de atrás, con el mapa.", en: "Whoever is winning and the best fight behind them, at once, with the map." } } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, quien va ganando y la mejor pelea de atrás, con el mapa.", en: "Whoever is winning and the best fight behind them, at once, with the map." }, una: { es: "Empieza con el primer lugar y se va sola a la mejor pelea; luego regresa. En la recta final no se despega del primero.", en: "Starts on first place, cuts to the best fight, then comes back. On the final stretch it stays with the leader." } } },
   },
   impel: {
     name: { es: "La fuga de Impel Down", en: "Escape from Impel Down" },
@@ -313,7 +330,7 @@ export const GAMES: Record<GameKey, { name: Text; hint: Text; goal: Text; cover:
     goal: { es: "Se juega entre 2 y 8 personas del live, con el teléfono acostado. A todos les toca buscar. Encontrar a alguien vale 2 puntos, seguir escondido cuando encuentran a otro 1, y que no te encuentren 3. Gana quien junte más puntos.", en: "2 to 8 people from the live play, phone held sideways. Everyone takes a turn seeking. Finding someone is worth 2 points, staying hidden when someone else is found 1, and never being found 3. Most points wins." },
     cover: "/juegos/dressrosa/portada-chica.webp",
     score: (n) => ({ es: n === 1 ? "1 punto" : `${n} puntos`, en: n === 1 ? "1 point" : `${n} points` }),
-    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, dos de los que buscan, con el mapa. Nunca enseña dónde están los demás.", en: "Two of the seekers at once, with the map. It never shows where the others are." }, secret: true } },
+    table: { min: 2, max: 8, camera: { auto: { es: "Dos cámaras", en: "Two cameras" }, hint: { es: "A la vez, dos de los que buscan, con el mapa. Nunca enseña dónde están los demás.", en: "Two of the seekers at once, with the map. It never shows where the others are." }, una: { es: "Sigue a una Sugar y se va sola con quien anda más cerca de alguien. Nunca enseña dónde están los demás.", en: "Follows a Sugar and cuts to whoever is closest to someone. It never shows where the others are." }, secret: true } },
   },
   imu: {
     name: { es: "La luz de Imu", en: "Imu's Light" },
@@ -474,7 +491,7 @@ const BY_PLACE = [50, 25, 15, 10];
 /** Los de más de 4 personas: del 5.º en adelante, por haber jugado. */
 const BY_PLACE_8 = [...BY_PLACE, 5, 5, 5, 5];
 const BY_PLACE_9 = [...BY_PLACE_8, 5];
-const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE_8, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, banquete: BY_PLACE_8, pajaros: BY_PLACE_8, bandera: BY_PLACE_8, buggy: BY_PLACE_8, jaula: BY_PLACE_8, sumo: BY_PLACE_8, pica: BY_PLACE_8, bigmom: BY_PLACE_8, hielo: BY_PLACE_8, impel: BY_PLACE_8, katakuri: BY_PLACE_8, puertas: BY_PLACE_8, wavers: BY_PLACE_8, poker: BY_PLACE_8, dressrosa: BY_PLACE_8, imu: BY_PLACE_9, kizaru: BY_PLACE_9, banaro: BY_PLACE_9, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], boxeo: [50, 25], patadas: [50, 25], sogeking: [50, 25], corte: [40, 10], futbol: [40, 10], jala: [40, 10], tren: [50], cofres: [10, 50] };
+const DEFAULT_BERRIES: GameBerries = { dice: BY_PLACE, domino: BY_PLACE, lluvia: BY_PLACE, haki: BY_PLACE, cuerda: BY_PLACE, carta: BY_PLACE, mantra: BY_PLACE, bombas: BY_PLACE, puente: BY_PLACE_8, kaido: BY_PLACE, caceria: BY_PLACE, saqueo: BY_PLACE, foto: BY_PLACE, hancock: BY_PLACE, nieve: BY_PLACE, mueca: BY_PLACE, colores: BY_PLACE, plaga: BY_PLACE_8, crocodile: BY_PLACE_8, estampida: BY_PLACE_8, libro: BY_PLACE_8, castillo: BY_PLACE, banquete: BY_PLACE_8, pajaros: BY_PLACE_8, bandera: BY_PLACE_8, buggy: BY_PLACE_8, jaula: BY_PLACE_8, sumo: BY_PLACE_8, pica: BY_PLACE_8, bigmom: BY_PLACE_8, memorama: BY_PLACE_8, hielo: BY_PLACE_8, impel: BY_PLACE_8, katakuri: BY_PLACE_8, puertas: BY_PLACE_8, nervioso: BY_PLACE_8, wavers: BY_PLACE_8, poker: BY_PLACE_8, dressrosa: BY_PLACE_8, imu: BY_PLACE_9, kizaru: BY_PLACE_9, banaro: BY_PLACE_9, coliseo: [50, 25], espadas: [50, 25], devuelvela: [50, 25], manotas: [50, 25], boxeo: [50, 25], patadas: [50, 25], sogeking: [50, 25], corte: [40, 10], futbol: [40, 10], jala: [40, 10], tren: [50], cofres: [10, 50] };
 /** Lo guardado sin esta versión es de antes (30 el primer lugar; tren y cofres por partida): no cuenta. */
 export const BERRIES_V = 2;
 const readAmounts = (game: GameKey, raw: unknown) =>
@@ -486,7 +503,7 @@ export function readBerries(raw: unknown): GameBerries {
   const all = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const saved = all.v === BERRIES_V ? all : {};
   const read = (game: GameKey) => readAmounts(game, saved[game]);
-  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), banquete: read("banquete"), pajaros: read("pajaros"), bandera: read("bandera"), buggy: read("buggy"), jaula: read("jaula"), sumo: read("sumo"), pica: read("pica"), bigmom: read("bigmom"), hielo: read("hielo"), impel: read("impel"), katakuri: read("katakuri"), puertas: read("puertas"), wavers: read("wavers"), poker: read("poker"), dressrosa: read("dressrosa"), imu: read("imu"), kizaru: read("kizaru"), banaro: read("banaro"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), boxeo: read("boxeo"), patadas: read("patadas"), sogeking: read("sogeking"), corte: read("corte"), futbol: read("futbol"), jala: read("jala"), tren: read("tren"), cofres: read("cofres") };
+  return { dice: read("dice"), domino: read("domino"), lluvia: read("lluvia"), haki: read("haki"), cuerda: read("cuerda"), carta: read("carta"), mantra: read("mantra"), bombas: read("bombas"), puente: read("puente"), kaido: read("kaido"), caceria: read("caceria"), saqueo: read("saqueo"), foto: read("foto"), hancock: read("hancock"), nieve: read("nieve"), mueca: read("mueca"), colores: read("colores"), plaga: read("plaga"), crocodile: read("crocodile"), estampida: read("estampida"), libro: read("libro"), castillo: read("castillo"), banquete: read("banquete"), pajaros: read("pajaros"), bandera: read("bandera"), buggy: read("buggy"), jaula: read("jaula"), sumo: read("sumo"), pica: read("pica"), bigmom: read("bigmom"), memorama: read("memorama"), hielo: read("hielo"), impel: read("impel"), katakuri: read("katakuri"), puertas: read("puertas"), nervioso: read("nervioso"), wavers: read("wavers"), poker: read("poker"), dressrosa: read("dressrosa"), imu: read("imu"), kizaru: read("kizaru"), banaro: read("banaro"), coliseo: read("coliseo"), espadas: read("espadas"), devuelvela: read("devuelvela"), manotas: read("manotas"), boxeo: read("boxeo"), patadas: read("patadas"), sogeking: read("sogeking"), corte: read("corte"), futbol: read("futbol"), jala: read("jala"), tren: read("tren"), cofres: read("cofres") };
 }
 /** Cuántos Berries da una partida que ya terminó. `list` = lo configurado para ese juego. */
 export function berriesFor(game: GameKey, list: number[], { place, keys }: { place: number | null; keys: number }) {
@@ -693,6 +710,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 3, label: "Difícil", hint: "5 segundos para escoger. Desde 4 personas hay dos postres malos." },
     { value: 4, label: "Extremo", hint: "3 segundos y medio para escoger. Dos postres malos desde 3 personas y tres desde 6." },
   ],
+  memorama: [
+    { value: 1, label: "Fácil", hint: "12 segundos para escoger cada carta y Pudding no cambia nada." },
+    { value: 2, label: "Normal", hint: "10 segundos. Cada 4 turnos sin par, Pudding cambia dos cartas de lugar." },
+    { value: 3, label: "Difícil", hint: "8 segundos. La pareja es el mismo personaje con otro dibujo, y Pudding cambia cuatro cartas cada 3 turnos sin par." },
+    { value: 4, label: "Extremo", hint: "6 segundos. También con otro dibujo, y Pudding revuelve tres cartas cada 2 turnos sin par." },
+  ],
   hielo: [
     { value: 1, label: "Fácil", hint: "El hielo aguanta casi un segundo: da tiempo de pensar. Con 3 pisos, el sol sale a los 45 segundos." },
     { value: 2, label: "Normal", hint: "El hielo aguanta poco más de medio segundo. Con 3 pisos, el sol sale a los 40 segundos y derrite la orilla." },
@@ -710,6 +733,12 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 2, label: "Normal", hint: "Como la pista original: cada fila trae menos puertas buenas. Blueno está atrás de una y los gigantes pegan cada 3 segundos y medio." },
     { value: 3, label: "Difícil", hint: "De la quinta fila en adelante solo una se rompe. Blueno está atrás de dos y los garrotes pegan más seguido." },
     { value: 4, label: "Extremo", hint: "Desde la tercera fila solo una puerta se rompe, Blueno está atrás de tres y los gigantes casi no descansan." },
+  ],
+  nervioso: [
+    { value: 1, label: "Fácil", hint: "Las cartas caen despacio: da tiempo de ver la cuenta y la carta." },
+    { value: 2, label: "Normal", hint: "Ritmo parejo que se va apurando mientras más larga es la cuenta." },
+    { value: 3, label: "Difícil", hint: "Caen rápido: casi no da tiempo de pensar y es más fácil equivocarse." },
+    { value: 4, label: "Extremo", hint: "Rapidísimo y a ratos se esconde el número de la cuenta: hay que llevarla de memoria." },
   ],
   poker: [
     { value: 1, label: "Fácil", hint: "30 segundos para decidir y las ciegas suben cada 5 minutos. Para quien apenas está aprendiendo." },
@@ -821,7 +850,7 @@ export const GAME_LEVELS: Record<GameKey, LevelInfo[]> = {
     { value: 4, label: "Extremo", hint: "4 cofres y pocos cambios (2, luego 3 y máximo 4), pero rapidísimos y todos dobles. Cada llave, más rápido." },
   ],
 };
-const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, banquete: 2, pajaros: 2, bandera: 2, buggy: 2, jaula: 2, sumo: 2, pica: 2, bigmom: 2, hielo: 2, impel: 2, katakuri: 2, puertas: 2, wavers: 2, poker: 2, dressrosa: 2, imu: 2, kizaru: 2, banaro: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, boxeo: 2, patadas: 2, sogeking: 2, corte: 2, futbol: 2, jala: 2, cofres: 0 };
+const DEFAULT_LEVELS: GameLevels = { tren: 3, dice: 3, domino: 1, lluvia: 2, haki: 2, cuerda: 2, carta: 2, mantra: 2, bombas: 2, puente: 2, kaido: 2, caceria: 2, saqueo: 2, foto: 2, hancock: 2, nieve: 2, mueca: 2, colores: 2, plaga: 2, crocodile: 2, estampida: 2, libro: 2, castillo: 2, banquete: 2, pajaros: 2, bandera: 2, buggy: 2, jaula: 2, sumo: 2, pica: 2, bigmom: 2, memorama: 2, hielo: 2, impel: 2, katakuri: 2, puertas: 2, nervioso: 2, wavers: 2, poker: 2, dressrosa: 2, imu: 2, kizaru: 2, banaro: 2, coliseo: 2, espadas: 2, devuelvela: 2, manotas: 2, boxeo: 2, patadas: 2, sogeking: 2, corte: 2, futbol: 2, jala: 2, cofres: 0 };
 const isLevelOf = (game: GameKey, value: unknown): value is GameLevel => GAME_LEVELS[game].some((l) => l.value === value);
 
 /** «Los dos cofres»: cuántos cofres hay y cómo se revuelven en la ronda `round` (desde 1). Nivel 0 = clásico, no se revuelve. */
@@ -960,8 +989,8 @@ export type DiceOptions = {
 export type Kamikaze = { on: boolean; sec: number };
 export type TableGameKey = Exclude<GameKey, "tren" | "cofres">;
 /** Los que tienen kamikaze: pide más de 2 en pie, así que en un 1 contra 1 no existe. En «La mirada de Hancock» y «Guerra de nieve» tampoco (explotar rompería el 3 contra 1), ni en «La cara de Mr. 2» (cada quien está en su espejo), ni en «Escondidos en Dressrosa» (diría dónde anda cada quien), ni en los de parejas, ni en los de uno contra todos. */
-export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas" | "devuelvela" | "manotas" | "boxeo" | "patadas" | "sogeking" | "corte" | "futbol" | "jala" | "hancock" | "nieve" | "mueca" | "dressrosa" | "wavers" | "poker" | "imu" | "kizaru" | "banaro">;
-export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2 && game !== "hancock" && game !== "nieve" && game !== "mueca" && game !== "dressrosa" && game !== "wavers" && game !== "poker" && !isTeamGame(game) && !isBossGame(game);
+export type KamikazeGame = Exclude<TableGameKey, "coliseo" | "espadas" | "devuelvela" | "manotas" | "boxeo" | "patadas" | "sogeking" | "corte" | "futbol" | "jala" | "hancock" | "nieve" | "mueca" | "dressrosa" | "wavers" | "poker" | "nervioso" | "memorama" | "imu" | "kizaru" | "banaro">;
+export const hasKamikaze = (game: GameKey): game is KamikazeGame => (GAMES[game].table?.max ?? 0) > 2 && game !== "hancock" && game !== "nieve" && game !== "mueca" && game !== "dressrosa" && game !== "wavers" && game !== "poker" && game !== "nervioso" && game !== "memorama" && !isTeamGame(game) && !isBossGame(game);
 /** Dominó dura 10 segundos: a los 5, y nunca después de los 9. El puente y La fuga de Impel Down también empiezan en 5, pero duran más y se puede subir. */
 export const kamikazeMax = (game: KamikazeGame) => (game === "domino" ? 9 : 60);
 /** Los segundos que se ofrecen con un toque, con el que ya tenga. */
@@ -984,6 +1013,7 @@ export const MALDADES = {
   katakuri: { name: "Agarrar", hint: "Un botón para agarrar a quien tienes enfrente: lo detienes, lo arrastras y al soltarlo lo jalas para atrás. Quien está agarrado se zafa picándole a Brincar.", en: { name: "Grab", hint: "A button to grab whoever is in front of you: hold them, drag them and yank them back when you let go. Mash Jump to break free." } },
   pica: { name: "Tomatazos", hint: "Quien ya se cayó le avienta tomates a los que siguen: toca la plaza y cae ahí un segundo después. Si le da a alguien, lo tumba medio segundo. Se ve venir y se puede esquivar.", en: { name: "Tomatoes", hint: "Whoever already fell off throws tomatoes at the players still standing: tap the plaza and it lands there a second later. A hit knocks them down for half a second. You can see it coming and dodge it." } },
   puertas: { name: "Agarrar y lanzar", hint: "Un botón para cargar a quien tienes enfrente y otra vez para lanzarlo hacia donde corres: contra una puerta la prueba por ti, contra la gente los tumba. Un clavado contra alguien también lo tumba. Quien va cargado se zafa picándole a Brincar.", en: { name: "Grab and throw", hint: "A button to pick up whoever is in front of you, and again to throw them where you’re running: at a door, they test it for you; at people, they knock them down. Diving into someone knocks them down too. Mash Jump to break free." } },
+  nervioso: { name: "Amagar", hint: "Un botón para aventar la mano y detenerla antes de pegar: quien se la cree, pega y se lleva la pila. Una cada 4 segundos por persona.", en: { name: "Fake", hint: "A button to lunge your hand and stop short: whoever falls for it slaps and takes the pile. One every 4 seconds per player." } },
 } as const satisfies Partial<Record<GameKey, { name: string; hint: string; en: { name: string; hint: string } }>>;
 export type MaldadGame = keyof typeof MALDADES;
 /** Las que vienen prendidas mientras el dueño no diga otra cosa. */
@@ -1039,6 +1069,14 @@ const CUERDA_PARADA: typeof ACOSTADO = {
 };
 export const ladoText = (game: GameKey) => (game === "jala" ? CUERDA_PARADA : game === "estampida" ? DE_LADO : game === "kizaru" || game === "banaro" ? MEJOR_PARADO : ACOSTADO);
 export const ladoOf = (game: GameKey, options: GameOptions) => options.lados[game] === true;
+/**
+ * Los juegos que en el stream van con dos cámaras (dueño 2027-01-01: «quiero tener la opción de solo poner una cámara… que esté mostrando al primer lugar y después de otro rato
+ * cambie a otros lugares donde hay más acción»): con una o con dos, la que escoge sola es la misma (public/juegos/motor/director.js). Por defecto, dos.
+ */
+export const CAMERAS = { name: { es: "Cámaras en el stream", en: "Cameras on stream" }, options: [{ value: 2, label: { es: "Dos cámaras", en: "Two cameras" } }, { value: 1, label: { es: "Una cámara", en: "One camera" } }] } as const;
+export const hasCameras = (game: GameKey) => Boolean(GAMES[game].table?.camera?.una);
+export const camerasOf = (game: GameKey, options: GameOptions): 1 | 2 => (hasCameras(game) && options.unaCamara[game] ? 1 : 2);
+export const cameraHint = (game: GameKey, cameras: 1 | 2) => (cameras === 1 ? GAMES[game].table?.camera?.una : GAMES[game].table?.camera?.hint);
 /**
  * «Kizaru dispara» (dueño 2026-12-30: «que eso sea configurable todo eso»): cuántos Kizarus (2026-12-31), rondas, vidas de cada quien por ronda (0 = sin límite), rayos antes de recargar, segundos por
  * ronda y cómo dispara (1 = la luz tarda en caer y se ve dónde · 2 = al instante · 3 = trae los tres rayos y cambia cuando quiera). Los mismos valores que `ESCOGE` en kizaru-reglas.js.
@@ -1168,6 +1206,10 @@ const climbRounds = (value: unknown) => CLIMB_ROUNDS.find((n) => n === value);
 export type PuertasOptions = { rondas: 1 | 2 | 3 | 5 };
 export const DOOR_ROUNDS = [1, 2, 3, 5] as const;
 const doorRounds = (value: unknown) => DOOR_ROUNDS.find((n) => n === value);
+/** «El Nervioso de Hawkins»: cuántas rondas se juegan (`RONDAS` en nervioso-reglas.js). */
+export type NerviosoOptions = { rondas: 1 | 2 | 3 };
+export const SLAP_ROUNDS = [1, 2, 3] as const;
+const slapRounds = (value: unknown) => SLAP_ROUNDS.find((n) => n === value);
 /**
  * «Escondidos en Dressrosa»: cuántos segundos hay para buscar en cada ronda y si, ya que buscan, quien es objeto se queda quieto (`QUIETOS`). El dueño los pidió
  * configurables el 2026-12-30.
@@ -1201,12 +1243,12 @@ const WAVERS_DEFAULT: WaversOptions = { pista: 0, vueltas: 2, objetos: 1, traes:
 const readWavers = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(WAVERS_OPTIONS) as WaversKey[]).filter((k) => (WAVERS_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<WaversOptions>;
 /**
  * «Póker en el Gran Tesoro» (dueño 2027-01-01: «donde pueda apostar mis berries»): con cuántos Berries suyos entra cada quien (0 = no se apuesta nada, 100 monedas de juego) y
- * cuántos minutos dura (0 = hasta que alguien se quede con todo). Los mismos valores que `ENTRADAS` y `MINUTOS` en poker-reglas.js. El cobro: lib/chests/apuestas.ts.
+ * cuántos minutos dura (0 = hasta que alguien se quede con todo) y si el stream ve las cartas de todos (`vistas`). Los mismos valores que `ENTRADAS` y `MINUTOS` en poker-reglas.js. El cobro: lib/chests/apuestas.ts.
  */
-export const POKER_OPTIONS = { entrada: [0, 50, 100, 200, 500], dura: [10, 15, 20, 30, 0] } as const;
+export const POKER_OPTIONS = { entrada: [0, 50, 100, 200, 500], dura: [10, 15, 20, 30, 0], vistas: [1, 0] } as const;
 export type PokerKey = keyof typeof POKER_OPTIONS;
 export type PokerOptions = { [K in PokerKey]: (typeof POKER_OPTIONS)[K][number] };
-const POKER_DEFAULT: PokerOptions = { entrada: 0, dura: 15 };
+const POKER_DEFAULT: PokerOptions = { entrada: 0, dura: 15, vistas: 1 };
 const readPoker = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(POKER_OPTIONS) as PokerKey[]).filter((k) => (POKER_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<PokerOptions>;
 /** Cuántos Berries pone cada quien para entrar; 0 = ese juego no se apuesta. */
 export const entradaOf = (game: GameKey, options: GameOptions): number => (game === "poker" ? options.poker.entrada : 0);
@@ -1214,7 +1256,17 @@ export const entradaOf = (game: GameKey, options: GameOptions): number => (game 
 export const sinApuesta = (options: GameOptions): GameOptions => (options.poker.entrada ? { ...options, poker: { ...options.poker, entrada: 0 } } : options);
 /** «La cara de Mr. 2»: cuántas caras hay que copiar en una partida. */
 export type MuecaOptions = { caras: 1 | 2 | 3 };
-export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; bandera: BanderaOptions; buggy: BuggyOptions; jaula: JaulaOptions; sumo: SumoOptions; pica: PicaOptions; bigmom: BigmomOptions; hielo: HieloOptions; impel: ImpelOptions; nieve: NieveOptions; katakuri: KatakuriOptions; puertas: PuertasOptions; wavers: WaversOptions; poker: PokerOptions; dressrosa: DressrosaOptions; kizaru: KizaruOptions; banaro: BanaroOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; boxeo: DuelOptions; patadas: PatadasOptions; sogeking: SogekingOptions; futbol: FutbolOptions; jala: JalaOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean>; /** «Empieza sola», juego por juego. */ autos: PerGame; /** Cuáles se juegan acostados en el teléfono (`ACOSTADO`). */ lados: PerGame };
+/**
+ * «Los recuerdos de Pudding» (dueño 2027-01-01: «el memorama clásico… pero deja también la opción que tú dijiste»): por turnos (0) o todos a la vez (1), y cuántos tableros
+ * (0 = automático: uno por turnos, tres si van todos a la vez; `TABLEROS` en memorama-reglas.js).
+ */
+export const MEMORAMA_OPTIONS = { juntos: [0, 1], tableros: [0, 1, 2, 3] } as const;
+export type MemoramaKey = keyof typeof MEMORAMA_OPTIONS;
+export type MemoramaOptions = { [K in MemoramaKey]: (typeof MEMORAMA_OPTIONS)[K][number] };
+const MEMORAMA_DEFAULT: MemoramaOptions = { juntos: 0, tableros: 0 };
+const readMemorama = (raw: Record<string, unknown>) => Object.fromEntries((Object.keys(MEMORAMA_OPTIONS) as MemoramaKey[]).filter((k) => (MEMORAMA_OPTIONS[k] as readonly unknown[]).includes(raw[k])).map((k) => [k, raw[k]])) as Partial<MemoramaOptions>;
+
+export type GameOptions = { dice: DiceOptions; tren: TrenOptions; carta: CartaOptions; mantra: MantraOptions; bombas: BombasOptions; puente: PuenteOptions; kaido: KaidoOptions; mueca: MuecaOptions; estampida: EstampidaOptions; bandera: BanderaOptions; buggy: BuggyOptions; jaula: JaulaOptions; sumo: SumoOptions; pica: PicaOptions; bigmom: BigmomOptions; memorama: MemoramaOptions; hielo: HieloOptions; impel: ImpelOptions; nieve: NieveOptions; katakuri: KatakuriOptions; puertas: PuertasOptions; nervioso: NerviosoOptions; wavers: WaversOptions; poker: PokerOptions; dressrosa: DressrosaOptions; kizaru: KizaruOptions; banaro: BanaroOptions; coliseo: DuelOptions; espadas: DuelOptions; devuelvela: DuelOptions; manotas: DuelOptions; boxeo: DuelOptions; patadas: PatadasOptions; sogeking: SogekingOptions; futbol: FutbolOptions; jala: JalaOptions; levels: GameLevels; kamikaze: Record<KamikazeGame, Kamikaze>; maldad: Record<MaldadGame, boolean>; /** «Empieza sola», juego por juego. */ autos: PerGame; /** Cuáles se juegan acostados en el teléfono (`ACOSTADO`). */ unaCamara: PerGame; lados: PerGame };
 type PerGame = Partial<Record<GameKey, boolean>>;
 const readPerGame = (raw: unknown): PerGame => Object.fromEntries(Object.entries((raw ?? {}) as Record<string, unknown>).filter(([game, on]) => isGameKey(game) && typeof on === "boolean"));
 export function readOptions(raw: unknown): GameOptions {
@@ -1234,11 +1286,13 @@ export function readOptions(raw: unknown): GameOptions {
   const sumo = (r.sumo ?? {}) as Record<string, unknown>;
   const pica = (r.pica ?? {}) as Record<string, unknown>;
   const bigmom = (r.bigmom ?? {}) as Record<string, unknown>;
+  const memorama = (r.memorama ?? {}) as Record<string, unknown>;
   const hielo = (r.hielo ?? {}) as Record<string, unknown>;
   const impel = (r.impel ?? {}) as Record<string, unknown>;
   const nieve = (r.nieve ?? {}) as Record<string, unknown>;
   const katakuri = (r.katakuri ?? {}) as Record<string, unknown>;
   const puertas = (r.puertas ?? {}) as Record<string, unknown>;
+  const nervioso = (r.nervioso ?? {}) as Record<string, unknown>;
   const dressrosa = (r.dressrosa ?? {}) as Record<string, unknown>;
   const kizaru = (r.kizaru ?? {}) as Record<string, unknown>;
   const banaro = (r.banaro ?? {}) as Record<string, unknown>;
@@ -1288,10 +1342,12 @@ export function readOptions(raw: unknown): GameOptions {
     sumo: isLevelOf("sumo", saved.sumo) ? saved.sumo : DEFAULT_LEVELS.sumo,
     pica: isLevelOf("pica", saved.pica) ? saved.pica : DEFAULT_LEVELS.pica,
     bigmom: isLevelOf("bigmom", saved.bigmom) ? saved.bigmom : DEFAULT_LEVELS.bigmom,
+    memorama: isLevelOf("memorama", saved.memorama) ? saved.memorama : DEFAULT_LEVELS.memorama,
     hielo: isLevelOf("hielo", saved.hielo) ? saved.hielo : DEFAULT_LEVELS.hielo,
     impel: isLevelOf("impel", saved.impel) ? saved.impel : DEFAULT_LEVELS.impel,
     katakuri: isLevelOf("katakuri", saved.katakuri) ? saved.katakuri : DEFAULT_LEVELS.katakuri,
     puertas: isLevelOf("puertas", saved.puertas) ? saved.puertas : DEFAULT_LEVELS.puertas,
+    nervioso: isLevelOf("nervioso", saved.nervioso) ? saved.nervioso : DEFAULT_LEVELS.nervioso,
     dressrosa: isLevelOf("dressrosa", saved.dressrosa) ? saved.dressrosa : DEFAULT_LEVELS.dressrosa,
     imu: isLevelOf("imu", saved.imu) ? saved.imu : DEFAULT_LEVELS.imu,
     kizaru: isLevelOf("kizaru", saved.kizaru) ? saved.kizaru : DEFAULT_LEVELS.kizaru,
@@ -1314,7 +1370,7 @@ export function readOptions(raw: unknown): GameOptions {
   const maldad = (r.maldad ?? {}) as Record<string, unknown>;
   return {
     levels,
-    maldad: { puente: maldad.puente === true, mueca: maldad.mueca === true, kaido: maldad.kaido === true, libro: maldad.libro === true, katakuri: maldad.katakuri !== false, pica: maldad.pica !== false, puertas: maldad.puertas !== false },
+    maldad: { puente: maldad.puente === true, mueca: maldad.mueca === true, kaido: maldad.kaido === true, libro: maldad.libro === true, katakuri: maldad.katakuri !== false, pica: maldad.pica !== false, puertas: maldad.puertas !== false, nervioso: maldad.nervioso === true },
     kamikaze: {
       dice: readKamikaze("dice", kamikaze.dice),
       domino: readKamikaze("domino", kamikaze.domino),
@@ -1367,6 +1423,7 @@ export function readOptions(raw: unknown): GameOptions {
     nieve: { vidas: soldierLives(nieve.vidas) ?? 2 },
     katakuri: { rondas: climbRounds(katakuri.rondas) ?? 2, vidas: climbLives(katakuri.vidas) ?? 3 },
     puertas: { rondas: doorRounds(puertas.rondas) ?? 3 },
+    nervioso: { rondas: slapRounds(nervioso.rondas) ?? 2 },
     dressrosa: { dura: dressrosaSeconds(dressrosa.dura) ?? 60, quietos: dressrosa.quietos === true, mapa: dressrosaMap(dressrosa.mapa) ?? 0 },
     kizaru: { ...KIZARU_DEFAULT, ...readKizaru(kizaru) },
     banaro: { ...BANARO_DEFAULT, ...readBanaro(banaro) },
@@ -1379,10 +1436,12 @@ export function readOptions(raw: unknown): GameOptions {
     sogeking: { ...SOGEKING_DEFAULT, ...readSogeking(sogeking) },
     wavers: { ...WAVERS_DEFAULT, ...readWavers(wavers) },
     poker: { ...POKER_DEFAULT, ...readPoker(poker) },
+    memorama: { ...MEMORAMA_DEFAULT, ...readMemorama(memorama) },
     futbol: { dura: matchSeconds(futbol.dura) ?? 120, publico: typeof futbol.publico === "boolean" ? futbol.publico : null },
     jala: { ...JALA_DEFAULT, ...readJala(jala) },
     dice: { mode: diceModeOf(levels.dice), lives: dice.lives === 1 || dice.lives === 2 ? dice.lives : 3, auto: dice.auto === true },
     autos: readPerGame(r.autos),
+    unaCamara: readPerGame(r.unaCamara),
     lados: readPerGame(r.lados), // el `lado` que cada juego guardaba antes ya no cuenta: venía prendido solo
   };
 }
@@ -1401,7 +1460,7 @@ export type MesaOwn = {
   gana?: 1 | 2 | 3;
   caras?: MuecaOptions["caras"];
   meta?: BanderaOptions["meta"] | BuggyOptions["meta"] | JaulaOptions["meta"] | PatadasOptions["meta"];
-  rondas?: KizaruOptions["rondas"] | HieloOptions["rondas"] | KatakuriOptions["rondas"] | PuertasOptions["rondas"] | ImpelOptions["rondas"] | SogekingOptions["rondas"];
+  rondas?: KizaruOptions["rondas"] | HieloOptions["rondas"] | KatakuriOptions["rondas"] | PuertasOptions["rondas"] | NerviosoOptions["rondas"] | ImpelOptions["rondas"] | SogekingOptions["rondas"];
   pisos?: HieloOptions["pisos"];
   kizarus?: KizaruOptions["kizarus"];
   disparo?: KizaruOptions["disparo"];
@@ -1410,6 +1469,10 @@ export type MesaOwn = {
   dura?: KizaruOptions["dura"] | DressrosaOptions["dura"] | SogekingOptions["dura"] | FutbolOptions["dura"] | JalaOptions["dura"] | PokerOptions["dura"];
   /** Póker: con cuántos Berries entra cada quien. */
   entrada?: PokerOptions["entrada"];
+  vistas?: PokerOptions["vistas"];
+  /** Memorama: 1 = todos a la vez. */
+  juntos?: MemoramaOptions["juntos"];
+  tableros?: MemoramaOptions["tableros"];
   aguante?: SogekingOptions["aguante"];
   lejos?: SogekingOptions["lejos"];
   pista?: WaversOptions["pista"];
@@ -1424,6 +1487,8 @@ export type MesaOwn = {
   kamikaze?: Kamikaze;
   maldad?: boolean;
   lado?: boolean;
+  /** En el stream, una sola cámara. */
+  unaCamara?: boolean;
   quietos?: boolean;
   fiestas?: BigmomOptions["fiestas"];
   esconde?: boolean;
@@ -1450,7 +1515,7 @@ const three = (value: unknown) => (value === 1 || value === 2 || value === 3 ? v
  * mesa en Studio, los de «Invitar a jugar» y los de las pruebas del admin: un juego nuevo que se juegue a N se agrega aquí y sale en todos.
  */
 type Count = {
-  own: "gana" | "fiestas" | "cartas" | "caras" | "lives" | "meta" | "pisos" | "mapa" | KizaruKey | SogekingKey | JalaKey | WaversKey | PokerKey;
+  own: "gana" | "fiestas" | "cartas" | "caras" | "lives" | "meta" | "pisos" | "mapa" | KizaruKey | SogekingKey | JalaKey | WaversKey | PokerKey | MemoramaKey;
   values: readonly number[];
   label: Text;
   one: Text;
@@ -1494,7 +1559,29 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
     { own: "rondas", values: CLIMB_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como minuto y medio y va un poco más rápida.", en: "Each round takes about a minute and a half and is a bit faster." } },
     { own: "vidas", values: CLIMB_LIVES, label: { es: "Vidas por ronda", en: "Lives per round" }, one: { es: "vida", en: "life" }, many: { es: "vidas", en: "lives" }, none: { button: { es: "Sin límite", en: "No limit" }, text: { es: "vidas sin límite", en: "unlimited lives" } }, hint: { es: "Si la masa te traga y te queda una vida, regresas a la bandera de la mitad, o a la salida si todavía no llegabas. Con 1, quedas fuera de esa ronda.", en: "If the mochi gets you and you have a life left, you're back at the halfway flag, or at the start if you hadn't reached it. With 1, you're out for the round." } },
   ],
+  nervioso: { own: "rondas", values: SLAP_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como minuto y medio; con 2 personas, menos de un minuto.", en: "Each round takes about a minute and a half; under a minute with 2 players." } },
   puertas: { own: "rondas", values: DOOR_ROUNDS, label: { es: "Rondas", en: "Rounds" }, one: { es: "ronda", en: "round" }, many: { es: "rondas", en: "rounds" }, hint: { es: "Cada ronda dura como medio minuto y las puertas buenas ya son otras.", en: "Each round takes about half a minute and the right doors change." } },
+  memorama: [
+    {
+      own: "juntos",
+      values: MEMORAMA_OPTIONS.juntos,
+      label: { es: "¿Cómo se juega?", en: "How do you play?" },
+      one: { es: "", en: "" },
+      many: { es: "", en: "" },
+      none: { button: { es: "Por turnos", en: "Taking turns" }, text: { es: "", en: "" } },
+      names: { 1: { button: { es: "Todos a la vez", en: "Everyone at once" }, text: { es: "todos a la vez", en: "everyone at once" } } },
+      hint: { es: "Por turnos es el memorama de siempre: si te sale par, sigues; si no, le toca a otra persona. Todos a la vez: nadie espera turno; la pareja es de quien voltea la segunda carta y, si fallas, esperas 2 segundos.", en: "Taking turns is the classic game: match and go again, miss and it's someone else's turn. Everyone at once: nobody waits; the pair goes to whoever flips the second card, and a miss costs you 2 seconds." },
+    },
+    {
+      own: "tableros",
+      values: MEMORAMA_OPTIONS.tableros,
+      label: { es: "Cuántos tableros", en: "How many boards" },
+      one: { es: "tablero", en: "board" },
+      many: { es: "tableros", en: "boards" },
+      none: { button: { es: "Automático", en: "Automatic" }, text: { es: "", en: "" } },
+      hint: { es: "Las parejas se suman. Automático: uno por turnos (unos 2 minutos) o tres si van todos a la vez (como minuto y medio).", en: "Pairs add up. Automatic: one when taking turns (about 2 minutes), or three when everyone plays at once (about a minute and a half)." },
+    },
+  ],
   poker: [
     {
       own: "entrada",
@@ -1515,6 +1602,16 @@ const COUNTS: Partial<Record<GameKey, Count | Count[]>> = {
       many: { es: "minutos", en: "minutes" },
       none: { button: { es: "Sin límite", en: "No limit" }, text: { es: "sin límite de tiempo", en: "no time limit" } },
       hint: { es: "Al acabarse el tiempo se juega la última mano y gana quien tenga más. Si alguien se queda con todo, acaba antes.", en: "When time runs out the last hand is played and whoever has the most wins. It ends sooner if someone takes it all." },
+    },
+    {
+      own: "vistas",
+      values: POKER_OPTIONS.vistas,
+      label: { es: "Cartas de todos en el stream", en: "Everyone’s cards on stream" },
+      one: { es: "", en: "" },
+      many: { es: "", en: "" },
+      quiet: true,
+      names: YES_NO,
+      hint: { es: "El stream ve la mano de cada quien y su porcentaje de ganar. Quien juegue con el live abierto también las puede ver: con «No», se enseñan hasta el final de la mano.", en: "The stream sees everyone’s hand and their odds. Anyone playing with the live open can see them too: with “No”, they’re shown at the end of the hand." },
     },
   ],
   wavers: [
@@ -1612,11 +1709,12 @@ export function readOwn(game: GameKey, raw: unknown): MesaOwn {
     gana: game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "jala" ? three(r.gana) : undefined,
     caras: game === "mueca" ? three(r.caras) : undefined,
     meta: game === "bandera" ? flagSeconds(r.meta) : game === "buggy" ? buggyCuts(r.meta) : game === "jaula" ? jaulaPoints(r.meta) : game === "sumo" ? sumoPoints(r.meta) : game === "pica" ? picaPoints(r.meta) : game === "patadas" ? kickPoints(r.meta) : undefined,
-    ...(game === "kizaru" ? readKizaru(r) : game === "banaro" ? readBanaro(r) : game === "sogeking" ? readSogeking(r) : game === "hielo" ? { rondas: iceRounds(r.rondas), pisos: iceFloors(r.pisos) } : game === "impel" ? { rondas: impelRounds(r.rondas) } : game === "nieve" ? { vidas: soldierLives(r.vidas) } : game === "katakuri" ? { rondas: climbRounds(r.rondas), vidas: climbLives(r.vidas) } : game === "puertas" ? { rondas: doorRounds(r.rondas) } : game === "dressrosa" ? { dura: dressrosaSeconds(r.dura), mapa: dressrosaMap(r.mapa) } : game === "futbol" ? { dura: matchSeconds(r.dura) } : game === "jala" ? readJala(r) : game === "wavers" ? readWavers(r) : game === "poker" ? readPoker(r) : {}),
+    ...(game === "kizaru" ? readKizaru(r) : game === "banaro" ? readBanaro(r) : game === "sogeking" ? readSogeking(r) : game === "hielo" ? { rondas: iceRounds(r.rondas), pisos: iceFloors(r.pisos) } : game === "impel" ? { rondas: impelRounds(r.rondas) } : game === "nieve" ? { vidas: soldierLives(r.vidas) } : game === "katakuri" ? { rondas: climbRounds(r.rondas), vidas: climbLives(r.vidas) } : game === "puertas" ? { rondas: doorRounds(r.rondas) } : game === "nervioso" ? { rondas: slapRounds(r.rondas) } : game === "dressrosa" ? { dura: dressrosaSeconds(r.dura), mapa: dressrosaMap(r.mapa) } : game === "futbol" ? { dura: matchSeconds(r.dura) } : game === "jala" ? readJala(r) : game === "wavers" ? readWavers(r) : game === "poker" ? readPoker(r) : game === "memorama" ? readMemorama(r) : {}),
     mode: game === "tren" && (r.mode === "clasico" || r.mode === "libre") ? r.mode : undefined,
     kamikaze: hasKamikaze(game) && r.kamikaze && typeof r.kamikaze === "object" ? readKamikaze(game, r.kamikaze) : undefined,
     maldad: hasMaldad(game) && typeof r.maldad === "boolean" ? r.maldad : undefined,
     lado: typeof r.lado === "boolean" ? r.lado : undefined,
+    unaCamara: hasCameras(game) && typeof r.unaCamara === "boolean" ? r.unaCamara : undefined,
     fiestas: game === "bigmom" ? parties(r.fiestas) : undefined,
     esconde: hasEsconde(game) && typeof r.esconde === "boolean" ? r.esconde : undefined,
     siempre: hasSiempre(game) && typeof r.siempre === "boolean" ? r.siempre : undefined,
@@ -1654,6 +1752,7 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     impel: { rondas: (game === "impel" && impelRounds(own.rondas)) || options.impel.rondas },
     nieve: { vidas: (game === "nieve" ? soldierLives(own.vidas) : undefined) ?? options.nieve.vidas },
     katakuri: { rondas: (game === "katakuri" && climbRounds(own.rondas)) || options.katakuri.rondas, vidas: (game === "katakuri" ? climbLives(own.vidas) : undefined) ?? options.katakuri.vidas },
+    nervioso: { rondas: (game === "nervioso" && slapRounds(own.rondas)) || options.nervioso.rondas },
     puertas: { rondas: (game === "puertas" && doorRounds(own.rondas)) || options.puertas.rondas },
     dressrosa: game === "dressrosa" ? { dura: dressrosaSeconds(own.dura) ?? options.dressrosa.dura, quietos: own.quietos ?? options.dressrosa.quietos, mapa: own.mapa ?? options.dressrosa.mapa } : options.dressrosa,
     kizaru: game === "kizaru" ? { ...options.kizaru, ...readKizaru(own as Record<string, unknown>) } : options.kizaru,
@@ -1666,11 +1765,13 @@ export function optionsOfMesa(game: GameKey, base: GameOptions, level: GameLevel
     patadas: game === "patadas" ? { meta: kickPoints(own.meta) ?? options.patadas.meta } : options.patadas,
     wavers: game === "wavers" ? { ...options.wavers, ...readWavers(own as Record<string, unknown>) } : options.wavers,
     poker: game === "poker" ? { ...options.poker, ...readPoker(own as Record<string, unknown>) } : options.poker,
+    memorama: game === "memorama" ? { ...options.memorama, ...readMemorama(own as Record<string, unknown>) } : options.memorama,
     sogeking: game === "sogeking" ? { ...options.sogeking, ...readSogeking(own as Record<string, unknown>) } : options.sogeking,
     futbol: game === "futbol" ? { dura: matchSeconds(own.dura) ?? options.futbol.dura, publico: own.publico !== undefined ? own.publico : options.futbol.publico } : options.futbol,
     jala: game === "jala" ? { ...options.jala, ...readJala(own as Record<string, unknown>) } : options.jala,
     kamikaze: own.kamikaze && hasKamikaze(game) ? { ...options.kamikaze, [game]: own.kamikaze } : options.kamikaze,
     maldad: own.maldad !== undefined && hasMaldad(game) ? { ...options.maldad, [game]: own.maldad } : options.maldad,
+    unaCamara: own.unaCamara === undefined ? options.unaCamara : { ...options.unaCamara, [game]: own.unaCamara },
     lados: own.lado === undefined ? options.lados : { ...options.lados, [game]: own.lado },
   };
 }
@@ -1796,9 +1897,10 @@ const roleHash = (game: GameKey, options: GameOptions, role: DemoRole) => {
 };
 /** Un juego de mesa en este aparato, contra los demás que juegan solos (`watch` = juegan todos solos, en bucle: la muestra de Studio). */
 export const tableDemoHref = (game: GameKey, options: GameOptions, watch = false, role?: DemoRole) =>
-  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "nieve" ? `&vidas=${options.nieve.vidas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "puertas" ? `&rondas=${options.puertas.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : game === "wavers" ? `&${new URLSearchParams(Object.keys(WAVERS_OPTIONS).map((k) => [k, String(options.wavers[k as WaversKey])]))}` : game === "poker" ? `&dura=${options.poker.dura}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
+  (game === "dice" ? diceDemoHref(options.dice, watch) : `${page(game)}#prueba=1&d=${options.levels[game]}${game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" ? `&g=${options[game].gana}` : game === "carta" ? `&c=${options.carta.cartas}` : game === "mantra" ? `&n=${options.mantra.cartas}` : game === "mueca" ? `&n=${options.mueca.caras}` : game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "patadas" ? `&meta=${options[game].meta}` : game === "bigmom" ? `&f=${options.bigmom.fiestas}${options.bigmom.esconde ? "" : "&esconde=0"}` : game === "hielo" ? `&n=${options.hielo.rondas}&p=${options.hielo.pisos}` : game === "impel" ? `&r=${options.impel.rondas}` : game === "nieve" ? `&vidas=${options.nieve.vidas}` : game === "katakuri" ? `&rondas=${options.katakuri.rondas}&vidas=${options.katakuri.vidas}` : game === "puertas" ? `&rondas=${options.puertas.rondas}` : game === "nervioso" ? `&rondas=${options.nervioso.rondas}` : game === "dressrosa" ? `&dura=${options.dressrosa.dura}${options.dressrosa.quietos ? "&quietos=1" : ""}&mapa=${options.dressrosa.mapa}` : game === "kizaru" ? `&${new URLSearchParams(Object.keys(KIZARU_OPTIONS).map((k) => [k, String(options.kizaru[k as KizaruKey])]))}` : game === "banaro" ? `&${new URLSearchParams(Object.keys(BANARO_OPTIONS).map((k) => [k, String(options.banaro[k as BanaroKey])]))}` : game === "futbol" ? `&dura=${options.futbol.dura}&publico=${publicoOn(options) ? 1 : 0}` : game === "jala" ? `&g=${options.jala.gana}&dura=${options.jala.dura}` : game === "sogeking" ? `&${new URLSearchParams(Object.keys(SOGEKING_OPTIONS).map((k) => [k, String(options.sogeking[k as SogekingKey])]))}` : game === "wavers" ? `&${new URLSearchParams(Object.keys(WAVERS_OPTIONS).map((k) => [k, String(options.wavers[k as WaversKey])]))}` : game === "poker" ? `&dura=${options.poker.dura}&vistas=${options.poker.vistas}` : game === "memorama" ? `&juntos=${options.memorama.juntos}&tab=${options.memorama.tableros}` : ""}${watch ? "&ver=1&bucle=1" : ""}`) +
   (hasKamikaze(game) ? `&k=${options.kamikaze[game].on ? options.kamikaze[game].sec : 0}` : "") +
   (hasMaldad(game) ? (options.maldad[game] ? "&mal=1" : MALDAD_ON.includes(game) ? "&mal=0" : "") : "") +
+  (camerasOf(game, options) === 1 ? "&camaras=1" : "") +
   (hasSiempre(game) && !options[game].siempre ? "&siempre=0" : "") +
   (ladoOf(game, options) ? "&lado=1" : "") +
   (role && isBossGame(game) ? roleHash(game, options, role) : "");
@@ -1951,13 +2053,17 @@ export type ChestsOnAir = {
   hold: boolean;
   /** A quién sigue la cámara. */
   cam: ObsCam;
+  /** Cuántas cámaras, en los juegos que pueden llevar dos: las de esa mesa, o lo que se escogió a media partida. */
+  cams: 1 | 2;
   /** De qué mesa es la persona que se escogió. */
   camTable: number | null;
   /** Juegos con secretos: con esto la sala le enseña a OBS lo que ve esa persona. */
   camKey: string | null;
 };
-/** Solo (lo que toca en cada juego), todo desde arriba o una persona de esa mesa, por su color. */
-export type ObsCam = "auto" | "arriba" | number;
+/** Solo (lo que toca en cada juego), una o dos cámaras que escogen solas, todo desde arriba o una persona de esa mesa, por su color. */
+export type ObsCam = "auto" | "una" | "dos" | "arriba" | number;
+/** Lo que se le dice al juego (public/juegos/motor/sigue.js). */
+export const camMessage = (cam: ObsCam, cams: 1 | 2, key: string | null) => ({ camara: cam === "una" || cam === "dos" ? "auto" : cam, camaras: cam === "una" ? 1 : cam === "dos" ? 2 : cams, llave: key });
 /** Lo escogido, en esa mesa: una persona solo vale en la suya. */
 export const camIn = (onAir: Pick<ChestsOnAir, "cam" | "camTable">, tableId: number | null): ObsCam => (typeof onAir.cam === "number" && onAir.camTable !== tableId ? "auto" : onAir.cam);
 export function readOnAir(raw: unknown): ChestsOnAir {
@@ -1974,6 +2080,7 @@ export function readOnAir(raw: unknown): ChestsOnAir {
     name: typeof r.name === "string" ? r.name : "",
     hold: r.hold === true,
     cam: r.cam === "arriba" || (Number.isInteger(r.cam) && (r.cam as number) >= 0) ? (r.cam as ObsCam) : "auto",
+    cams: r.cams === 1 ? 1 : 2,
     camTable: id(r.camTable),
     camKey: typeof r.camKey === "string" ? r.camKey : null,
   };

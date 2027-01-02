@@ -761,6 +761,27 @@ export const CODIGO = {
     pon(at(new THREE.SphereGeometry(0.12, 18, 14).translate(0, 0.97, 0)), "#ff3b4f", 0.02); pon(at(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 1.06, 0), V(0.05, 1.17, 0), V(0.13, 1.25, 0.02)]), 8, 0.017, 6)), "#5c8a3a", 0.01); const g = []; for (let i = 0; i < 13; i++) { const a = i * 2.4, q = i / 13, R = 0.62 - q * 0.42, y = 0.4 + q * 0.42; g.push(new THREE.CapsuleGeometry(0.02, 0.06, 4, 8).rotateZ(i).rotateY(a).translate(Math.sin(a) * R, y, Math.cos(a) * R * 0.94)); } pon(at(junta(g)), "#fff6c8", 0);
   },
   pastelito_mono(pon) { pon(junta([mechon([0, 0.5, 0.34], [0.12, 0.6, 0.38], [0.25, 0.53, 0.33], 0.1, 0.6), mechon([0, 0.5, 0.34], [-0.12, 0.6, 0.38], [-0.25, 0.53, 0.33], 0.1, 0.6)]), "jugador", 0.018); pon(new THREE.SphereGeometry(0.062, 14, 10).translate(0, 0.51, 0.38), "#ffcf4a", 0.012); },
+  // ---------- Charlotte Pudding: pelo chocolate con dos coletas, el vestido de la chocolatería y su tercer ojo (se abre con escala, ver memorama.js) ----------
+  pelo_pudding(pon) {
+    const l = [casco(1.06), liso(1.045, 0.07, 0.03)]; for (const s of [-1, 1]) for (const [az, m, to, r] of [[4, 20, 30, 0.13], [10, 34, 46, 0.14], [18, 48, 60, 0.13]]) l.push(mechon(enCabeza(s * az, 70, 0.99), enCabeza(s * m, 50, 1.15), enCabeza(s * to, 16, 1.09), r, 0.6));
+    for (const s of [-1, 1]) { l.push(mechon(enCabeza(s * 62, 30, 0.99), enCabeza(s * 74, 2, 1.13), enCabeza(s * 66, -26, 1.1), 0.1)); for (const [dx, dz, y, r] of [[0.14, 0, -0.02, 0.2], [0.26, 0.1, 0.1, 0.16], [0.04, -0.12, 0.04, 0.17]]) l.push(mechon([s * 0.68, 1.02, -0.2], [s * (0.98 + dx), 0.84, -0.16 + dz], [s * (0.8 + dx), 0.24 + y, -0.02 + dz], r, 0.75)); }
+    pon(junta(l), "#7b4526", 0.028); pon(junta([-1, 1].flatMap((s) => [new THREE.TorusGeometry(0.12, 0.05, 10, 20).rotateY(Math.PI / 2).rotateZ(s * -0.5).translate(s * 0.74, 0.99, -0.2), new THREE.SphereGeometry(0.075, 12, 10).translate(s * 0.77, 1.1, -0.08)])), "#ff8fa8", 0.018);
+  },
+  pudding_ojo(pon) { // en medio de la frente, entre los dos lados del fleco
+    const at = (g, z) => g.rotateX(-0.42).translate(0, 1.4, z); pon(at(new THREE.SphereGeometry(1, 24, 16).scale(0.15, 0.105, 0.045), 0.575), "#ffffff", 0.018); pon(at(new THREE.SphereGeometry(1, 20, 14).scale(0.077, 0.085, 0.03), 0.61), "#c2571d", 0); pon(at(new THREE.SphereGeometry(1, 16, 12).scale(0.036, 0.046, 0.02), 0.632), "#1c0f16", 0); pon(at(new THREE.SphereGeometry(0.019, 10, 8).translate(0.03, 0.032, 0), 0.648), "#ffffff", 0);
+  },
+  pudding_vestido(pon) { CODIGO.conis_vestido((g, c, l) => pon(g, c === "#ff7f7a" ? "#ffb0bf" : c === "#ffd3dc" ? "#fff6e6" : "#7b4526", l)); },
+  pudding_falda(pon) {
+    CODIGO.conis_falda((g, c, l) => pon(g, c === "#ff7f7a" ? "#8a4d30" : "#fff6e6", l)); const S = new THREE.Shape(); S.moveTo(-0.2, 0.17); S.lineTo(0.2, 0.17); S.quadraticCurveTo(0.33, -0.1, 0.2, -0.17); S.quadraticCurveTo(0, -0.24, -0.2, -0.17); S.quadraticCurveTo(-0.33, -0.1, -0.2, 0.17); // el mandil
+    const g = parte(new THREE.ShapeGeometry(S, 10).toNonIndexed(), 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = 0.47 + ((0.17 - y) / 0.42) * 0.215; p.setXYZ(i, x, y, Math.sqrt(Math.max(0.01, r * r - x * x)) * 0.88); } g.computeVertexNormals(); pon(g, "#fff6e6", 0.014);
+    const H = new THREE.Shape(); H.moveTo(0, -0.07); H.bezierCurveTo(-0.13, 0.02, -0.07, 0.1, 0, 0.045); H.bezierCurveTo(0.07, 0.1, 0.13, 0.02, 0, -0.07); pon(new THREE.ExtrudeGeometry(H, { depth: 0.02, bevelEnabled: false }).rotateX(-0.45).translate(0, -0.03, 0.525), "#ff6f8d", 0.008);
+  },
+  bombon_gorro(pon) { // un bombón de sombrero: capacillo y chorritos de su color, y un corazón arriba
+    const at = (g) => g.scale(0.88, 0.86, 0.88).rotateX(-0.14).rotateZ(-0.09).translate(0.03, 1.42, -0.03), N = 72, pos = [], idx = []; for (let i = 0; i < 2; i++) for (let j = 0; j < N; j++) { const a = (j / N) * 6.28319, r = (i ? 0.68 : 0.5) + Math.cos(a * 18) * 0.03; pos.push(Math.sin(a) * r, i ? 0.24 : -0.05, Math.cos(a) * r * 0.94); } for (let j = 0; j < N; j++) { const w = (j + 1) % N; idx.push(j, w, j + N, w, w + N, j + N); } const c = new THREE.BufferGeometry(); c.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); c.setIndex(idx); c.computeVertexNormals(); pon(at(c), "jugador", 0.028);
+    const R = 0.57, H = 0.56, sobre = (x, z, k = 1.02) => { const q = Math.min(0.98, Math.hypot(x, z)); return V(x * R * k, 0.1 + Math.sqrt(1 - q * q) * H * k, z * R * k * 0.94); }; pon(at(new THREE.SphereGeometry(1, 32, 16, 0, 6.28319, 0, 1.6).scale(R, H, R * 0.94).translate(0, 0.1, 0)), "#6a3820", 0.028);
+    const zig = []; for (let i = 0; i <= 10; i++) zig.push(sobre(-0.82 + i * 0.164, (i % 2 ? 0.62 : -0.3) * Math.sqrt(1 - (-0.82 + i * 0.164) ** 2) + 0.12)); const fino = []; for (let i = 0; i < 10; i++) for (let k = 0; k < 6; k++) { const a = zig[i], b = zig[i + 1], x = (a.x + (b.x - a.x) * (k / 6)) / (R * 1.02), z = (a.z + (b.z - a.z) * (k / 6)) / (R * 1.02 * 0.94); fino.push(sobre(x, z)); } pon(at(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fino), 110, 0.034, 7)), "jugador", 0.01);
+    const S = new THREE.Shape(); S.moveTo(0, -0.17); S.bezierCurveTo(-0.3, 0.05, -0.17, 0.25, 0, 0.11); S.bezierCurveTo(0.17, 0.25, 0.3, 0.05, 0, -0.17); pon(at(new THREE.ExtrudeGeometry(S, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 2 }).translate(0, 0.84, -0.035)), "jugador", 0.022);
+  },
   // ---------- Big Mom: la melena rosa que explota hacia los lados, Napoleón de sombrero (con su paliacate), el vestidote de bolas y la capa ----------
   bigmom_pelo(pon) { // todo el volumen va a los lados y hacia abajo, en picos; la cara queda libre
     const a = [liso(1.08, 0.12, 0.03, 0.2)], b = [], c = [];
@@ -1360,6 +1381,13 @@ export const CODIGO = {
     const t = -0.16, copa = new THREE.SphereGeometry(1, 40, 26, 0, 6.2832, 0, 1.7), p = copa.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hoyo = Math.max(0, y - 0.5) * Math.exp(-x * x * 10) * 0.5; p.setXYZ(i, x * 0.58 * (1 - Math.max(0, y) * 0.06), 1.44 + y * 0.5 - hoyo, z * 0.55); } copa.computeVertexNormals();
     pon(giraX(copa, t), "#fffdf6", 0.032); pon(giraX(ala(0.5, 0.86, 1.43, (a) => 0.13 * Math.sin(a) ** 2 - 0.03, 0.94), t), "#fffdf6", 0.028); pon(giraX(new THREE.CylinderGeometry(0.575, 0.6, 0.17, 44, 1, true).scale(1, 1, 0.95).translate(0, 1.53, 0), t), "jugador", 0.014);
     pon(giraX(new THREE.ExtrudeGeometry(ESTRELLA(0.1), { depth: 0.03, bevelEnabled: false }).rotateY(0.75).translate(0.41, 1.53, 0.41), t), "#ffc93c", 0.014);
+  },
+  // ---------- El Nervioso: Basil Hawkins ----------
+  hawkins_pelo(pon) { CODIGO.imu_pelo((g, c, l) => pon(g, c === "#243145" ? "#f0d48a" : "#fff3cc", l)); },
+  hawkins_melena(pon) { CODIGO.imu_melena((g, c, l) => pon(g, "#f0d48a", l)); },
+  hawkins_paja(pon) { // los hombros de paja y la cruz en el pecho
+    const l = []; for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3, x = Math.cos(a) * 0.1; l.push(mechon([s * (0.3 + x), 0.56 - Math.abs(a) * 0.03, Math.sin(a) * 0.26], [s * (0.56 + x), 0.56, Math.sin(a) * 0.4], [s * (0.68 + (i % 2) * 0.05), 0.28 - (i % 3) * 0.05, Math.sin(a) * 0.5], 0.06, 0.5)); } pon(junta(l), "#e2b85a", 0.016);
+    pon(new THREE.TorusGeometry(0.34, 0.05, 8, 40).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, 0.55, 0.02), "#c99a3c", 0.014); pon(junta([new THREE.BoxGeometry(0.07, 0.3, 0.04).translate(0, 0.28, 0.43), new THREE.BoxGeometry(0.2, 0.07, 0.04).translate(0, 0.34, 0.43)]), "#ffd45a", 0.014);
   },
   gala_mono(pon) { // las solapas blancas, el moño de su color y el pañuelito
     pon(junta([-1, 1].map((s) => new THREE.ConeGeometry(0.16, 0.42, 4).scale(1, 1, 0.3).rotateX(Math.PI).rotateX(-0.2).rotateZ(s * 0.4).translate(s * 0.2, 0.4, 0.365).toNonIndexed())), "#fffdf6", 0.018);

@@ -5,12 +5,13 @@ import { chargeBets, payBets, refundBets } from "@/lib/chests/apuestas";
 import { newCode } from "@/lib/chests/codes";
 import { ChestError } from "@/lib/chests/errors";
 import { keepFichas } from "@/lib/chests/fichas";
+import { memoramaDeck } from "@/lib/chests/memorama";
 import { mantraDeck } from "@/lib/chests/mantra";
 import { liveNow } from "@/lib/chests/onair";
 import { payPlays } from "@/lib/chests/pay";
 import { releasePrize } from "@/lib/chests/prizes";
 import { closeRoom, freeRoomSeat, pauseRoom, readRoom, roomToken, setRoomRules, setupRoom, showStakes, startRoom, type RoomPlace, type RoomRules } from "@/lib/chests/room";
-import { GAMES, GUEST_MODE, GUEST_MS, STREAM_TABLES, bossesIn, entradaOf, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, ladoOf, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, sinApuesta, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
+import { GAMES, GUEST_MODE, camerasOf, GUEST_MS, STREAM_TABLES, bossesIn, entradaOf, gameOf, isGameKey, levelOf, hasKamikaze, hasMaldad, isTableGame, ladoOf, isTeamGame, optionsOfMesa, playsAnytime, readOptions, readOwn, sinApuesta, tableHref, testName, type GameKey, type GameLevel, type GameOptions } from "@/lib/chests/rules";
 import { isLapLog } from "@/lib/chests/laps";
 import { isPullLog } from "@/lib/chests/pulls";
 import { isReactionLog } from "@/lib/chests/reactions";
@@ -63,10 +64,10 @@ async function stakesOf(table: Pick<GameTable, "id" | "berries"> & Ruled) {
 /** Lo que la sala le pasa al juego (create) y si empieza sola. */
 const rulesOf = async (options: GameOptions, game: string): Promise<RoomRules> => {
   if (!isGameKey(game) || !isTableGame(game)) return { options: null, auto: false };
-  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "nieve" || game === "katakuri" || game === "puertas" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" || game === "jala" || game === "wavers" || game === "poker" ? options[game] : {}) };
+  const own = game === "dice" ? options.dice : { level: options.levels[game], ...(game === "coliseo" || game === "espadas" || game === "devuelvela" || game === "manotas" || game === "boxeo" || game === "patadas" || game === "sogeking" || game === "carta" || game === "mantra" || game === "bombas" || game === "puente" || game === "kaido" || game === "estampida" || game === "mueca" || game === "bandera" || game === "buggy" || game === "jaula" || game === "sumo" || game === "pica" || game === "bigmom" || game === "hielo" || game === "impel" || game === "nieve" || game === "katakuri" || game === "puertas" || game === "nervioso" || game === "dressrosa" || game === "kizaru" || game === "banaro" || game === "futbol" || game === "jala" || game === "wavers" || game === "poker" || game === "memorama" ? options[game] : {}) };
   // Sus cartas las arma Ohara, con llaves nuevas cada vez: la sala no las manda a los teléfonos.
-  const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : null;
-  return { options: { ...own, lado: ladoOf(game, options), ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
+  const lote = game === "mantra" ? { lote: await mantraDeck(options.levels.mantra, options.mantra.cartas) } : game === "memorama" ? { lote: await memoramaDeck().catch((error) => (console.error("[juegos] memorama: sin cartas", error), null)) } : null; // sin cartas también se juega: salen con su número
+  return { options: { ...own, lado: ladoOf(game, options), ...(camerasOf(game, options) === 1 ? { camaras: 1 } : {}), ...lote, ...(hasKamikaze(game) ? { sac: options.kamikaze[game] } : {}), ...(hasMaldad(game) && options.maldad[game] ? { maldad: true } : {}) }, auto: options.dice.auto };
 };
 type Ruled = Pick<GameTable, "game" | "level" | "own"> & Partial<Pick<GameTable, "mode" | "test">>;
 /** Las reglas de siempre (Juegos → Reglas). */
@@ -77,6 +78,8 @@ const withOwn = (options: GameOptions, table: Ruled | null): GameOptions => {
   const now = table && isGameKey(table.game) ? optionsOfMesa(table.game, options, table.level as GameLevel | null, readOwn(table.game, table.own)) : options;
   return table?.test || table?.mode === GUEST_MODE ? sinApuesta(now) : now;
 };
+/** Cuántas cámaras lleva esa mesa en el stream. */
+export const camerasAt = async (table: Ruled) => camerasOf(gameOf(table.game), withOwn(await optionsNow(), table));
 /** Cuántos Berries pone cada quien para entrar a esa mesa. */
 export const entradaDe = (options: GameOptions, table: Ruled) => entradaOf(gameOf(table.game), withOwn(options, table));
 /** Cuántos van contra los demás en esa mesa: uno o, si así se escogió, dos Kizarus. Mientras espera cuenta para cuántos es; ya jugada, cuántos fueron. */
